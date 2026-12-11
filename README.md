@@ -2,7 +2,17 @@
 
 Lokales Lichtpult für macOS und Windows mit virtueller Bühne, Cue-Liste, Überblendungen und USB-DMX-Ausgabe. Die App läuft im Browser und verbindet sich über einen lokalen Node.js-Prozess mit dem Interface.
 
-## Start
+## Installieren
+
+Lade die passende Datei aus den [GitHub Releases](https://github.com/cmoere/lichtregie/releases/latest).
+
+- **Mac mit Apple-Chip:** Öffne die `mac-arm64.dmg` und ziehe Lichtregie in den Programme-Ordner.
+- **Mac mit Intel-Chip:** Verwende die `mac-x64.dmg`.
+- **Windows 64 Bit:** Starte die `windows-x64.exe` und folge dem Installationsassistenten.
+
+Die Installer enthalten die Laufzeit. Lichtregie startet als Desktop-App. Der macOS-Build ist ad hoc signiert und ohne Apple-Notarisierung. Der Windows-Installer ist unsigniert.
+
+## Aus dem Quellcode starten
 
 Installiere [Node.js LTS](https://nodejs.org/de/download) ab Version 22. Öffne ein Terminal im Projektordner.
 
@@ -20,7 +30,7 @@ npm.cmd install
 npm.cmd start
 ```
 
-Öffne anschließend <http://127.0.0.1:4397>. Cue-Liste und Patch werden im lokalen Browser-Profil gespeichert.
+Öffne anschließend <http://127.0.0.1:4397>. Wenn du aus dem Projektordner das Desktop-Fenster starten willst, nutze `npm run desktop` oder unter Windows `npm.cmd run desktop`. Cue-Liste und Patch werden im Profil der Desktop-App oder bei Browser-Nutzung im jeweiligen Browser-Profil gespeichert.
 
 ## EUROLITE USB-DMX512 PRO Interface MK2
 

@@ -1,0 +1,104 @@
+name: Desktop installers
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - package.json
+      - .github/workflows/installers.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  installer:
+    name: ${{ matrix.platform }} ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: mac
+            arch: arm64
+            runner: macos-15
+            extension: dmg
+          - platform: mac
+            arch: x64
+            runner: macos-15-intel
+            extension: dmg
+          - platform: windows
+            arch: x64
+            runner: windows-latest
+            extension: exe
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install
+      - run: npm test
+      - if: runner.os == 'macOS'
+        run: npm run dist -- --mac dmg --${{ matrix.arch }} --publish never
+      - if: runner.os == 'Windows'
+        run: npm run dist -- --win nsis --x64 --publish never
+      - name: Check packaged macOS app and disk image
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          apps=(dist/mac*/Lichtregie.app)
+          codesign --verify --deep "${apps[0]}"
+          "${apps[0]}/Contents/MacOS/Lichtregie" --smoke-test
+          hdiutil verify dist/*.dmg
+      - name: Check packaged Windows app
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $process = Start-Process -FilePath 'dist/win-unpacked/Lichtregie.exe' -ArgumentList '--smoke-test' -PassThru
+          if (-not $process.WaitForExit(45000)) {
+            $process.Kill()
+            throw 'The packaged app timed out.'
+          }
+          if ($process.ExitCode -ne 0) {
+            throw "The packaged app exited with code $($process.ExitCode)."
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-${{ matrix.platform }}-${{ matrix.arch }}
+          path: dist/*-${{ matrix.platform }}-${{ matrix.arch }}.${{ matrix.extension }}
+          if-no-files-found: error
+
+  release:
+    if: github.ref == 'refs/heads/main'
+    needs: installer
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: installer-*
+          merge-multiple: true
+          path: installers
+      - name: Publish installers on GitHub Releases
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(node -p "require('./package.json').version")
+          tag="v$version"
+          assets=("installers/Lichtregie-$version-mac-arm64.dmg" "installers/Lichtregie-$version-mac-x64.dmg" "installers/Lichtregie-$version-windows-x64.exe")
+          for asset in "${assets[@]}"; do test -s "$asset"; done
+          if draft=$(gh release view "$tag" --json isDraft --jq '.isDraft'); then
+            if [[ "$draft" == false ]]; then exit 0; fi
+          else
+            gh release create "$tag" --draft --target "$GITHUB_SHA" --title "Lichtregie $version" --notes 'Desktop-Installer für macOS (Apple-Chip und Intel) und Windows x64.'
+          fi
+          gh release upload "$tag" "${assets[@]}" --clobber
+          gh release edit "$tag" --draft=false

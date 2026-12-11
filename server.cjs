@@ -15,6 +15,7 @@ const keepaliveMs = 2500;
 
 let output = null;
 let changing = false;
+let shuttingDown = false;
 const publicFiles = new Map([
   ["/", ["index.html", "text/html; charset=utf-8"]],
   ["/styles.css", ["styles.css", "text/css; charset=utf-8"]],
@@ -59,6 +60,7 @@ function serialFailure(error) {
 }
 
 async function connectInterface(path, enableOutput) {
+  if (shuttingDown) throw Error("Das Lichtpult wird beendet.");
   if (output || changing) throw Error("Es läuft bereits eine DMX-Verbindung.");
   if (!isSerialPort(path)) throw Error("Wähle den USB-Seriell-Port deines Interfaces.");
   changing = true;
@@ -70,6 +72,7 @@ async function connectInterface(path, enableOutput) {
     port.on("error", serialFailure);
     await portCall(port, "open");
     await widgetHandshake(port);
+    if (shuttingDown) throw Error("Das Lichtpult wird beendet.");
     if (!enableOutput) {
       await portCall(port, "close");
       return null;
@@ -179,27 +182,57 @@ const server = http.createServer((req, res) => {
     else res.end();
   });
 });
-const clock = setInterval(sendLatestFrame, 40);
-server.listen(portNumber, host, () => {
-  console.log("Lichtpult öffnen: http://" + host + ":" + server.address().port);
-  console.log("Zum Beenden erst DMX stoppen, dann Ctrl+C drücken.");
-});
-server.on("error", error => {
-  clearInterval(clock);
-  console.error(error.code === "EADDRINUSE" ? "Port 4397 ist bereits belegt. Prüfe, ob das Lichtpult schon läuft." : error.message);
-  process.exitCode = 1;
-});
-for (const signal of ["SIGINT", "SIGTERM"]) {
-  process.once(signal, () => {
-    clearInterval(clock);
-    const fallback = setTimeout(() => process.exit(1), 2000);
-    if (output) endOutput().catch(error => console.error(error.message)).finally(closeServer);
-    else closeServer();
-    function closeServer() {
-      server.close(() => {
-        clearTimeout(fallback);
-        process.exit();
-      });
-    }
+let clock;
+
+async function startServer() {
+  await new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(portNumber, host, () => {
+      server.off("error", reject);
+      resolve();
+    });
   });
+  clock = setInterval(sendLatestFrame, 40);
+  return `http://${host}:${portNumber}`;
+}
+
+async function stopServer() {
+  shuttingDown = true;
+  clearInterval(clock);
+  const closed = new Promise((resolve, reject) => {
+    server.close(error => error ? reject(error) : resolve());
+    server.closeAllConnections();
+  });
+  const outputStopped = (async () => {
+    const deadline = Date.now() + 1800;
+    while (changing && Date.now() < deadline) {
+      await new Promise(resolve => setTimeout(resolve, 25));
+    }
+    await endOutput();
+  })();
+  await Promise.all([closed, outputStopped]);
+}
+
+function startupError(error) {
+  return error.code === "EADDRINUSE"
+    ? "Port 4397 ist bereits belegt. Schließe eine andere laufende Instanz von Lichtregie."
+    : error.message;
+}
+
+module.exports = {startServer, stopServer, startupError};
+
+if (require.main === module) {
+  startServer().then(url => console.log("Lichtpult öffnen: " + url), error => {
+    console.error(startupError(error));
+    process.exitCode = 1;
+  });
+  for (const signal of ["SIGINT", "SIGTERM"]) {
+    process.once(signal, () => {
+      const deadline = setTimeout(() => process.exit(1), 2500);
+      stopServer().catch(error => {
+        console.error(error.message);
+        process.exitCode = 1;
+      }).finally(() => clearTimeout(deadline));
+    });
+  }
 }

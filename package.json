@@ -1,16 +1,43 @@
 {
   "name": "lichtregie",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
+  "productName": "Lichtregie",
+  "main": "desktop.cjs",
   "description": "Lokales Lichtpult für macOS und Windows mit USB-DMX-Ausgabe",
   "scripts": {
     "start": "node server.cjs",
-    "test": "node --check server.cjs && node --check public/app.js && node --test"
+    "desktop": "electron .",
+    "dist": "electron-builder",
+    "test": "node --check desktop.cjs && node --check server.cjs && node --check public/app.js && node --test"
   },
   "engines": {
     "node": ">=22"
   },
   "dependencies": {
     "serialport": "13.0.0"
+  },
+  "devDependencies": {
+    "electron": "^45.0.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "io.github.cmoere.lichtregie",
+    "files": ["desktop.cjs", "server.cjs", "lib/**", "public/**", "package.json"],
+    "mac": {
+      "target": "dmg",
+      "artifactName": "Lichtregie-${version}-mac-${arch}.${ext}",
+      "category": "public.app-category.utilities",
+      "identity": "-",
+      "notarize": false
+    },
+    "win": {
+      "target": "nsis",
+      "artifactName": "Lichtregie-${version}-windows-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    }
   }
 }
