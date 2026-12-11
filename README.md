@@ -34,8 +34,8 @@ npm.cmd start
 
 ## EUROLITE USB-DMX512 PRO Interface MK2
 
-1. Stecke das Interface per USB an. Wähle im Pult den seriellen Port. Unter Windows erscheint ein erkanntes Interface als COM-Port, zum Beispiel `COM3`. Die Nummer steht im Geräte-Manager unter **Anschlüsse (COM & LPT)**. Auf dem Mac beginnen die Ports mit `/dev/cu.`.
-2. Klicke **Interface prüfen**. Der Test fragt Geräteparameter über das USB-DMX-Pro-Protokoll ab und sendet keine DMX-Frames.
+1. Stecke das Interface per USB an und wähle unter **Patch** den Typ **EUROLITE USB-DMX512 PRO MK2**. Wähle den FTDI-Port des Interfaces. Unter Windows erscheint er im Geräte-Manager unter **Anschlüsse (COM & LPT)**, etwa als `COM3`. Auf dem Mac beginnt der Port meist mit `/dev/cu.usbserial-`. Wenn kein passender Port erscheint, prüfe den [FTDI-VCP-Treiber](https://ftdichip.com/drivers/vcp-drivers/) für dein System.
+2. Klicke **Interface prüfen**. Lichtregie öffnet den gewählten FTDI-Port mit 250.000 Baud und schließt ihn wieder. Dabei sendet die App keine DMX-Frames. Die Typwahl **Enttec USB-DMX Pro oder kompatibel** verwendet stattdessen die Geräteabfrage des Enttec-Pro-Protokolls.
 3. Trage die absoluten DMX-Kanäle für Dimmer und gegebenenfalls RGB ein. Bei Startadresse 17 und Dimmer auf Gerätekanal 1 trägst du `17` ein.
 4. Stelle **Helligkeit** auf 0 % und klicke **DMX starten**. Sobald der erste DMX-Frame an den seriellen Port geschrieben wurde, meldet die App **DMX-Ausgabe aktiv**. Wähle eine Szene, klicke **Licht einschalten** und ziehe die Helligkeit hoch. **DMX stoppen** beendet die Ausgabe.
 

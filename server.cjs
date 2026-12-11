@@ -6,7 +6,7 @@ const {SerialPort} = require("serialport");
 const {readFileSync} = require("node:fs");
 const {join} = require("node:path");
 const {widgetHandshake, blackPacket, frameFromLevels} = require("./lib/dmx.cjs");
-const {isSerialPort} = require("./lib/serial-ports.cjs");
+const {isSerialPort, isEuroliteMk2Port, serialSettings} = require("./lib/serial-ports.cjs");
 
 const host = "127.0.0.1";
 const portNumber = 4397;
@@ -67,7 +67,7 @@ async function endOutput() {
   }
 }
 
-async function connectInterface(path, firstFrame) {
+async function connectInterface(path, profile, firstFrame) {
   if (shuttingDown) throw Error("Das Lichtpult wird beendet.");
   if (output || changing) throw Error("Es läuft bereits eine DMX-Verbindung.");
   if (!isSerialPort(path)) throw Error("Wähle den USB-Seriell-Port deines Interfaces.");
@@ -75,8 +75,9 @@ async function connectInterface(path, firstFrame) {
   let port;
   try {
     const devices = await SerialPort.list();
-    if (!devices.some(entry => entry.path === path)) throw Error("Der gewählte Port wurde nicht gefunden.");
-    port = new SerialPort({path, baudRate: 57600, autoOpen: false, lock: true});
+    const device = devices.find(entry => entry.path === path);
+    if (!device) throw Error("Der gewählte Port wurde nicht gefunden.");
+    port = new SerialPort({path, ...serialSettings(device, profile), autoOpen: false, lock: true});
     const disconnected = error => {
       if (output?.port !== port) return;
       if (error) console.error(error.message);
@@ -85,7 +86,7 @@ async function connectInterface(path, firstFrame) {
     port.on("error", disconnected);
     port.on("close", disconnected);
     await portCall(port, "open");
-    await widgetHandshake(port);
+    if (profile === "usb-dmx-pro") await widgetHandshake(port);
     if (shuttingDown) throw Error("Das Lichtpult wird beendet.");
     if (!firstFrame) {
       await portCall(port, "close");
@@ -167,7 +168,8 @@ async function route(req, res) {
     if (req.method === "GET" && req.url === "/ports") {
       const devices = await SerialPort.list();
       return response(res, 200, devices.filter(device => isSerialPort(device.path)).map(device => ({
-        path: device.path, name: device.manufacturer || ""
+        path: device.path, name: device.manufacturer || "", serialNumber: device.serialNumber || "",
+        mk2Candidate: isEuroliteMk2Port(device)
       })));
     }
     if (req.method !== "POST" || !["/probe", "/start", "/frame", "/stop"].includes(req.url)) {
@@ -176,12 +178,12 @@ async function route(req, res) {
     const body = await requestJson(req);
     if (!body || typeof body !== "object") throw Error("Ungültige Anfrage.");
     if (req.url === "/probe") {
-      await connectInterface(body.path);
+      await connectInterface(body.path, body.profile);
       return response(res, 200, {});
     }
     if (req.url === "/start") {
       const firstFrame = frameFromLevels(body.levels);
-      return response(res, 200, {id: await connectInterface(body.path, firstFrame)});
+      return response(res, 200, {id: await connectInterface(body.path, body.profile, firstFrame)});
     }
     const current = output;
     if (!current || body.id !== current.id) {

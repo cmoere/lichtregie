@@ -119,11 +119,17 @@
   <h2 id="lp-patch-heading">USB-DMX-Patch</h2>
   <fieldset data-dmx-config aria-label="Port und Patch">
     <div class="lp-port">
+      <label for="lp-interface">Interface</label>
+      <select id="lp-interface" data-dmx-profile>
+        <option value="eurolite-mk2">EUROLITE USB-DMX512 PRO MK2</option>
+        <option value="usb-dmx-pro">Enttec USB-DMX Pro oder kompatibel</option>
+      </select>
       <label for="lp-serial">Port</label>
       <select id="lp-serial" data-dmx-port><option value="">USB-Port wählen</option></select>
       <button type="button" data-dmx-refresh>Aktualisieren</button>
       <button type="button" data-dmx-probe>Interface prüfen</button>
     </div>
+    <p class="lp-caption" data-mk2-hint>Das MK2 kann als FTDI-Port erscheinen. Wähle den Anschluss deines Interfaces.</p>
     <form class="lp-add-device" data-add-device>
       <label>Gerätename <input name="fixtureName" maxlength="40" required></label>
       <label>Geräteprofil <select name="fixtureProfile" aria-label="Geräteprofil"></select></label>

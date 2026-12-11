@@ -169,10 +169,11 @@ async function openWindow() {
       const key = document.querySelector('meta[name=lichtregie-session]').content;
       const rejected = await fetch('/start', {
         method: 'POST', headers: {'Content-Type': 'application/json', 'X-Lichtpult-Key': key},
-        body: JSON.stringify({path: 'ungültiger-port', levels: Array(512).fill(0)})
+        body: JSON.stringify({path: 'ungültiger-port', profile: 'eurolite-mk2', levels: Array(512).fill(0)})
       });
       expect(!rejected.ok && !(await rejected.json()).id, 'DMX konnte ohne USB-Interface gestartet werden');
       field('patch-tab').click();
+      expect(field('dmx-profile').value === 'eurolite-mk2', 'EUROLITE MK2 ist nicht als Standard ausgewählt');
       expect(field('dmx-addresses').children.length === 0, 'Vorgefüllte Geräte im neuen Projekt');
       expect(getComputedStyle(field('monitor')).display === 'none' && !field('monitor-offline').hidden, 'DMX-Werte ohne laufende Ausgabe');
       const add = field('add-device');

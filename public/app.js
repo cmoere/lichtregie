@@ -566,6 +566,8 @@ form.addEventListener("submit", event => {
 
 const dmxKey = document.querySelector('meta[name="lichtregie-session"]').content;
 const portKey = "lichtregie-dmx-port";
+const profileKey = "lichtregie-dmx-profile";
+const interfaceProfile = field("dmx-profile");
 let deviceRows = [];
 const addDevice = field("add-device");
 for (const [id, info] of Object.entries(deviceProfiles)) addDevice.elements.fixtureProfile.add(new Option(info.name, id));
@@ -774,11 +776,14 @@ function renderMonitor() {
   });
 }
 function rememberPort() {
-  try { window.localStorage.setItem(portKey, field("dmx-port").value); }
+  try { window.localStorage.setItem(portKey + "-" + interfaceProfile.value, field("dmx-port").value); }
   catch { /* The port can still be selected for this session. */ }
 }
 function savedPort() {
-  try { return window.localStorage.getItem(portKey) || ""; }
+  try {
+    const saved = window.localStorage.getItem(portKey + "-" + interfaceProfile.value);
+    return saved ?? (interfaceProfile.value === "usb-dmx-pro" ? window.localStorage.getItem(portKey) || "" : "");
+  }
   catch { return ""; }
 }
 async function request(path, data) {
@@ -811,19 +816,26 @@ async function refreshPorts() {
   try {
     const ports = await request("/ports");
     const select = field("dmx-port");
+    const mk2 = interfaceProfile.value === "eurolite-mk2";
+    const compatible = mk2 ? ports.filter(port => port.mk2Candidate) : ports;
     const previous = select.value || savedPort();
     select.replaceChildren(new Option("USB-Port wählen", ""));
-    for (const port of ports) {
-      select.add(new Option(port.name ? port.name + " · " + port.path : port.path, port.path));
+    for (const port of compatible) {
+      select.add(new Option([port.path, port.name, port.serialNumber].filter(Boolean).join(" · "), port.path));
     }
-    if (ports.some(port => port.path === previous)) select.value = previous;
-    if (!session && !busy) status(ports.length ? "DMX-Ausgabe aus" : "Kein serieller Port gefunden. Schließe das USB-DMX-Interface an.");
+    if (compatible.some(port => port.path === previous)) select.value = previous;
+    if (!session && !busy) {
+      const missing = mk2 ? "Kein FTDI-Port für das MK2 gefunden. Prüfe den USB-Anschluss und den FTDI-Treiber."
+        : "Kein serieller Port gefunden. Schließe das USB-DMX-Interface an.";
+      status(compatible.length ? "DMX-Ausgabe aus" : missing);
+    }
   } catch (error) {
     status(error.message);
   }
 }
 async function probeInterface() {
   const path = field("dmx-port").value;
+  const profile = interfaceProfile.value;
   if (!path) {
     status("Wähle zuerst den seriellen Port deines Interfaces.");
     return;
@@ -832,8 +844,9 @@ async function probeInterface() {
   renderDmx();
   status("Interface wird geprüft …");
   try {
-    await request("/probe", {path});
-    status("USB-DMX-Pro-Antwort erkannt · Ausgabe aus");
+    await request("/probe", {path, profile});
+    status(profile === "eurolite-mk2" ? "FTDI-Port mit 250.000 Baud geöffnet · Ausgabe aus"
+      : "USB-DMX-Pro-Antwort erkannt · Ausgabe aus");
   } catch (error) {
     status(error.message);
   } finally {
@@ -862,7 +875,7 @@ async function startDmx() {
     rememberPort();
     status("Interface wird geprüft …");
     const lastLevels = outputLevels(patch, {...state, blackout: true});
-    const {id} = await request("/start", {path, levels: lastLevels});
+    const {id} = await request("/start", {path, profile: interfaceProfile.value, levels: lastLevels});
     state.blackout = true;
     session = {id, patch, lastLevels, sending: false};
     status(`DMX-Ausgabe aktiv · ${path}`);
@@ -924,6 +937,18 @@ field("dmx-addresses").addEventListener("change", event => {
 addDevice.addEventListener("submit", event => { event.preventDefault(); addFixture(); });
 addDevice.elements.fixtureProfile.addEventListener("change", renderAddAddress);
 range.addEventListener("change", renderMonitor);
+try {
+  const saved = window.localStorage.getItem(profileKey);
+  if ([...interfaceProfile.options].some(option => option.value === saved)) interfaceProfile.value = saved;
+} catch { /* Use the default interface for this session. */ }
+field("mk2-hint").hidden = interfaceProfile.value !== "eurolite-mk2";
+interfaceProfile.addEventListener("change", () => {
+  try { window.localStorage.setItem(profileKey, interfaceProfile.value); }
+  catch { /* The interface can still be selected for this session. */ }
+  field("mk2-hint").hidden = interfaceProfile.value !== "eurolite-mk2";
+  field("dmx-port").value = "";
+  refreshPorts();
+});
 field("dmx-port").addEventListener("change", rememberPort);
 field("dmx-refresh").addEventListener("click", refreshPorts);
 field("dmx-probe").addEventListener("click", probeInterface);
