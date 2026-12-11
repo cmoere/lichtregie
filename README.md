@@ -41,10 +41,14 @@ npm.cmd start
 
 Ein Universum mit 512 Kanälen und bis zu vier Dimmer- oder RGB-Geräten ist vorgesehen. Unbelegte Kanäle bleiben auf null. Die USB-Protokolllogik und Portauswahl sind mit simulierten Geräten getestet. Der Praxistest am EUROLITE MK2 steht noch aus.
 
-## Gottesdienst bedienen
+## Lichtshow programmieren und bedienen
 
-- Öffne **Gottesdienst** und tippe auf eine Szene. Die aktive Szene ist markiert und wird mit ihrer gespeicherten Überblendzeit aufgerufen.
-- Neue Profile beginnen mit Einlass, Lobpreis, Predigt, Gebet, Abendmahl und Ausklang. In einem bestehenden Profil kannst du sie unter **Einrichtung** über **Gemeinde-Szenen hinzufügen** ergänzen. Eigene Szenen erstellst du, indem du die Scheinwerfer einstellst und einen Namen sowie die Überblendzeit speicherst.
+- **Patch** enthält die USB-Auswahl, generische Geräteprofile mit Startadresse, die manuelle Kanalzuordnung und einen Monitor für die 512 Ausgangswerte. Ein bestehender manueller Patch wird weiterverwendet.
+- **Programmer** zeigt die Bühne mit einem unabhängigen Entwurf. Wähle einzelne Geräte oder die Gruppen Spots, Wash und Alle Geräte. Klicke eine Szene in der Szenenfolge an, um ihren Namen, ihre Überblendzeit, Farben und Intensitäten zu bearbeiten. **Entwurf live ausgeben** überträgt den Entwurf auf die laufende Ausgabe.
+- **Live** zeigt die Ausgabevorschau und die Szenentasten. **GO** ruft die nächste Szene in der gespeicherten Reihenfolge auf.
+
+- Tippe in **Live** auf eine Szene. Lichtregie markiert die Auswahl und ruft sie mit ihrer gespeicherten Überblendzeit auf.
+- Neue Profile beginnen mit Einlass, Lobpreis, Predigt, Gebet, Abendmahl und Ausklang. In einem bestehenden Profil kannst du sie im **Programmer** über **Gemeinde-Szenen hinzufügen** ergänzen.
 - **Helligkeit** regelt alle Geräte. **Licht aus** setzt die Ausgabe auf null. Mit **Licht einschalten** kehrst du zur zuletzt gewählten Szene zurück.
 
 ## Einstellungen und Online-Szenenplan

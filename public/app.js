@@ -1,3 +1,5 @@
+import {deviceProfiles, moveCue, profileChannels, validatePatch} from "./show-model.mjs";
+
 (() => {
 
 const fixtures = [
@@ -70,8 +72,10 @@ function effectiveLevel(state, light) {
 
 const root = document.getElementById("lps");
 const field = name => root.querySelector("[data-" + name + "]");
-const canvas = root.querySelector("canvas");
-const ctx = canvas.getContext("2d");
+const stages = {
+  live: field("live-stage"),
+  setup: field("draft-stage")
+};
 const form = root.querySelector("form");
 const nameInput = form.elements.cueName;
 const fadeInput = form.elements.fade;
@@ -85,11 +89,14 @@ const swatches = [
 ];
 const fadeFormat = new Intl.NumberFormat("de-DE", {maximumFractionDigits: 1});
 let state = restore(window.openai?.widgetState?.privateContent) || readLocal() || defaults();
-let selected = 0;
+const fixtureGroups = {all: [0, 1, 2, 3], spots: [0, 3], washes: [1, 2]};
+let selected = new Set([0]);
+let view = "live";
+let draftLights = cloneLook(state.lights);
+let editingCue = null;
+let draftDirty = false;
 let animationId = 0;
 let destination;
-let stageWidth = 0;
-let stageHeight = 0;
 let onlineRevision = null;
 
 function readLocal() {
@@ -116,6 +123,7 @@ window.addEventListener("openai:set_globals", event => {
   if (JSON.stringify(restored) === JSON.stringify(snapshot)) return;
   stopFade();
   state = restored;
+  resetProgrammer();
   renderCues();
   render();
 });
@@ -127,12 +135,15 @@ function button(label, action) {
   element.addEventListener("click", action);
   return element;
 }
-function showView(view) {
-  for (const page of ["live", "setup", "settings"]) {
-    field(page).hidden = page !== view;
-    field(page + "-tab").setAttribute("aria-pressed", String(page === view));
+function showView(next) {
+  view = next;
+  for (const page of ["live", "setup", "patch", "settings"]) {
+    field(page).hidden = page !== next;
+    field(page + "-tab").setAttribute("aria-pressed", String(page === next));
   }
-  if (view === "setup") resizeStage();
+  if (next === "setup" && !editingCue && !draftDirty) draftLights = cloneLook(state.lights);
+  render();
+  if (next === "patch") renderPatch();
 }
 function setAppearance(value) {
   const mode = appearanceModes.has(value) ? value : "system";
@@ -171,6 +182,7 @@ async function importOnline() {
     state.cues = approved.cues;
     state.active = -1;
     onlineRevision = plan.revision;
+    resetProgrammer();
     renderCues();
     renderTransport();
     persist();
@@ -197,17 +209,21 @@ async function publishLocalScenes() {
     showOnlineError(error);
   }
 }
-function select(index) {
-  selected = index;
+function select(index, event) {
+  if (event.shiftKey || event.metaKey || event.ctrlKey) {
+    if (!selected.has(index)) selected.add(index);
+    else if (selected.size > 1) selected.delete(index);
+  } else {
+    selected = new Set([index]);
+  }
   renderSelection();
-  drawStage();
 }
 const fixtureButtons = fixtures.map((fixture, index) => {
-  const stageButton = button(String(index + 1), () => select(index));
+  const stageButton = button(fixture.short, event => select(index, event));
   stageButton.style.left = (fixture.x * 100) + "%";
   stageButton.setAttribute("aria-label", fixture.name + " auf der Bühne auswählen");
   field("stage-hits").append(stageButton);
-  const patchButton = button(fixture.short, () => select(index));
+  const patchButton = button(fixture.short, event => select(index, event));
   patchButton.setAttribute("aria-label", fixture.name + " auswählen");
   const marker = document.createElement("i");
   marker.setAttribute("aria-hidden", "true");
@@ -216,10 +232,7 @@ const fixtureButtons = fixtures.map((fixture, index) => {
   return {stageButton, patchButton, marker};
 });
 const colorButtons = swatches.map(([name, color]) => {
-  const swatch = button("", () => {
-    editLight({color});
-    persist();
-  });
+  const swatch = button("", () => editLight({color}));
   swatch.setAttribute("aria-label", name);
   swatch.title = name;
   swatch.style.setProperty("--swatch", color);
@@ -227,22 +240,22 @@ const colorButtons = swatches.map(([name, color]) => {
   return swatch;
 });
 
-function resizeStage() {
+function drawStage() {
+  const canvas = stages[view];
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
   if (!ctx) return;
   const rect = canvas.getBoundingClientRect();
   if (!rect.width || !rect.height) return;
   const density = Math.min(window.devicePixelRatio || 1, 2);
-  stageWidth = rect.width;
-  stageHeight = rect.height;
-  canvas.width = Math.round(rect.width * density);
-  canvas.height = Math.round(rect.height * density);
+  const pixelWidth = Math.round(rect.width * density);
+  const pixelHeight = Math.round(rect.height * density);
+  if (canvas.width !== pixelWidth) canvas.width = pixelWidth;
+  if (canvas.height !== pixelHeight) canvas.height = pixelHeight;
   ctx.setTransform(canvas.width / rect.width, 0, 0, canvas.height / rect.height, 0, 0);
-  drawStage();
-}
-function drawStage() {
-  if (!ctx || !stageWidth || !stageHeight) return;
-  const width = stageWidth;
-  const height = stageHeight;
+  const show = view === "setup" ? {lights: draftLights, master: 100, blackout: false} : state;
+  const width = rect.width;
+  const height = rect.height;
   const floor = height * 0.79;
   const truss = height * 0.36;
   const background = ctx.createLinearGradient(0, 0, 0, height);
@@ -276,8 +289,8 @@ function drawStage() {
   ctx.save();
   ctx.globalCompositeOperation = "screen";
   fixtures.forEach((fixture, index) => {
-    const light = state.lights[index];
-    const level = effectiveLevel(state, light);
+    const light = show.lights[index];
+    const level = effectiveLevel(show, light);
     if (!level) return;
     const x = fixture.x * width;
     const target = fixture.center * width;
@@ -310,43 +323,48 @@ function drawStage() {
   ctx.restore();
 
   fixtures.forEach((fixture, index) => {
-    const light = state.lights[index];
+    const light = show.lights[index];
     const x = fixture.x * width;
     ctx.fillStyle = "#333648";
     ctx.fillRect(x - 10, truss - 2, 20, 10);
-    ctx.fillStyle = effectiveLevel(state, light) > 0 ? light.color : "#55596a";
+    ctx.fillStyle = effectiveLevel(show, light) > 0 ? light.color : "#55596a";
     ctx.fillRect(x - 6, truss + 4, 12, 4);
   });
 }
 
 function renderSelection() {
-  field("selected").textContent = fixtures[selected].name;
+  field("selected").textContent = selected.size === 1 ? fixtures[[...selected][0]].name : `${selected.size} Geräte ausgewählt`;
   fixtureButtons.forEach(({stageButton, patchButton}, index) => {
-    const pressed = String(index === selected);
+    const pressed = String(selected.has(index));
     stageButton.setAttribute("aria-pressed", pressed);
     patchButton.setAttribute("aria-pressed", pressed);
   });
+  for (const control of root.querySelectorAll("[data-fixture-group]")) {
+    const members = fixtureGroups[control.dataset.fixtureGroup];
+    control.setAttribute("aria-pressed", String(members.length === selected.size && members.every(index => selected.has(index))));
+  }
   renderLevels();
 }
 function renderLevels() {
-  const light = state.lights[selected];
+  const [light, ...others] = [...selected].map(index => draftLights[index]);
   field("level").value = String(Math.round(light.level));
-  field("level-label").textContent = Math.round(light.level) + " %";
+  field("level-label").textContent = others.some(item => item.level !== light.level) ? "Gemischt" : Math.round(light.level) + " %";
   field("color").value = light.color;
   colorButtons.forEach((swatch, index) => {
-    swatch.setAttribute("aria-pressed", String(light.color.toLowerCase() === swatches[index][1]));
+    const color = swatches[index][1];
+    swatch.setAttribute("aria-pressed", String([light, ...others].every(item => item.color.toLowerCase() === color)));
   });
   fixtureButtons.forEach(({marker}, index) => {
-    const item = state.lights[index];
+    const item = draftLights[index];
     marker.style.backgroundColor = item.color;
-    marker.style.opacity = String(0.18 + effectiveLevel(state, item) * 0.82);
+    marker.style.opacity = String(0.18 + item.level / 100 * 0.82);
   });
 }
 function renderTransport() {
   const active = state.cues[state.active];
   const activeTitle = active ? "Aktiv · " + active.name : "Manuelle Einstellung";
   const label = state.blackout ? "Licht ist aus" : activeTitle;
-  field("state").textContent = label;
+  field("state").textContent = editingCue ? `Entwurf · ${editingCue.name}` : "Neuer Entwurf";
   if (field("live-state").textContent !== label) field("live-state").textContent = label;
   field("master").value = String(state.master);
   field("master-label").textContent = state.master + " %";
@@ -354,10 +372,14 @@ function renderTransport() {
   field("black").textContent = state.blackout ? "Licht einschalten" : "Licht aus";
   field("go").disabled = state.active + 1 >= state.cues.length;
   field("back").disabled = state.active < 1;
-  field("add").disabled = state.cues.length >= cueLimit;
+  const editingIndex = state.cues.indexOf(editingCue);
+  field("add").disabled = editingIndex === -1 && state.cues.length >= cueLimit;
+  field("add").textContent = editingIndex === -1 ? "Szene speichern" : "Änderungen speichern";
+  field("cue-up").disabled = editingIndex <= 0;
+  field("cue-down").disabled = editingIndex === -1 || editingIndex >= state.cues.length - 1;
   field("add").title = field("add").disabled ? "Maximal " + cueLimit + " Szenen" : "";
   Array.from(field("cues").children).forEach((row, index) => {
-    row.firstElementChild.setAttribute("aria-current", String(state.active === index));
+    row.firstElementChild.setAttribute("aria-pressed", String(editingIndex === index));
   });
   Array.from(field("scene-grid").children).forEach((tile, index) => {
     tile.setAttribute("aria-current", String(state.active === index));
@@ -367,6 +389,28 @@ function render() {
   renderSelection();
   renderTransport();
   drawStage();
+  if (view === "patch") renderMonitor();
+}
+function resetProgrammer() {
+  draftLights = cloneLook(state.lights);
+  editingCue = null;
+  draftDirty = false;
+  nameInput.value = "";
+  fadeInput.value = "1.5";
+  nameInput.setCustomValidity("");
+}
+function discardDraft() {
+  return !draftDirty || window.confirm("Ungespeicherte Programmer-Änderungen verwerfen?");
+}
+function editCue(cue) {
+  if (editingCue === cue || !discardDraft()) return;
+  editingCue = cue;
+  draftLights = cloneLook(cue.lights);
+  draftDirty = false;
+  nameInput.value = cue.name;
+  fadeInput.value = String(cue.fade);
+  nameInput.setCustomValidity("");
+  render();
 }
 function missingTemplates() {
   const names = new Set(state.cues.map(cue => cue.name));
@@ -384,15 +428,18 @@ function renderCues() {
   field("empty").hidden = state.cues.length > 0;
   field("cues").replaceChildren(...state.cues.map((cue, index) => {
     const row = document.createElement("li");
-    const play = button("", () => playCue(index));
-    play.className = "lp-cue";
+    const edit = button("", () => editCue(cue));
+    edit.className = "lp-cue";
+    edit.setAttribute("aria-label", cue.name + " bearbeiten");
     for (const [part, value] of [String(index + 1), cue.name, fadeFormat.format(cue.fade) + " s"].entries()) {
       const span = document.createElement("span");
       if (part !== 1) span.className = "lp-caption";
       span.textContent = value;
-      play.append(span);
+      edit.append(span);
     }
     const remove = button("×", () => {
+      if (!window.confirm(`Szene „${cue.name}“ löschen?`)) return;
+      if (cue === editingCue) resetProgrammer();
       if (index === state.active) stopFade();
       removeCue(state, index);
       renderCues();
@@ -403,7 +450,7 @@ function renderCues() {
       else nameInput.focus();
     });
     remove.setAttribute("aria-label", "Szene „" + cue.name + "“ löschen");
-    row.append(play, remove);
+    row.append(edit, remove);
     return row;
   }));
 }
@@ -440,8 +487,8 @@ function playCue(index) {
     const ratio = clamp(0, (now - started) / (cue.fade * 1000), 1);
     state.lights = ratio === 1 ? to : interpolateLights(from, to, ratio);
     showFade(ratio, true);
-    renderLevels();
     drawStage();
+    if (view === "patch") renderMonitor();
     if (ratio < 1) {
       animationId = requestAnimationFrame(frame);
     } else {
@@ -452,25 +499,21 @@ function playCue(index) {
   animationId = requestAnimationFrame(frame);
 }
 function editLight(patch) {
-  stopFade();
-  state.active = -1;
-  Object.assign(state.lights[selected], patch);
+  for (const index of selected) Object.assign(draftLights[index], patch);
+  draftDirty = true;
   render();
 }
 
 field("level").addEventListener("input", event => editLight({level: Number(event.target.value)}));
-field("level").addEventListener("change", persist);
 field("color").addEventListener("input", event => editLight({color: event.target.value}));
-field("color").addEventListener("change", persist);
 field("master").addEventListener("input", event => {
   state.master = Number(event.target.value);
-  renderTransport();
-  renderLevels();
-  drawStage();
+  render();
 });
 field("master").addEventListener("change", persist);
 field("live-tab").addEventListener("click", () => showView("live"));
 field("setup-tab").addEventListener("click", () => showView("setup"));
+field("patch-tab").addEventListener("click", () => showView("patch"));
 field("settings-tab").addEventListener("click", () => showView("settings"));
 field("appearance").addEventListener("change", event => setAppearance(event.target.value));
 if (window.lichtregie) {
@@ -491,6 +534,33 @@ field("empty-setup").addEventListener("click", () => {
   showView("setup");
   nameInput.focus();
 });
+for (const control of root.querySelectorAll("[data-fixture-group]")) {
+  control.addEventListener("click", () => {
+    selected = new Set(fixtureGroups[control.dataset.fixtureGroup]);
+    renderSelection();
+  });
+}
+field("preview-output").addEventListener("click", () => {
+  stopFade();
+  state.active = -1;
+  state.lights = cloneLook(draftLights);
+  render();
+  persist();
+});
+field("new-cue").addEventListener("click", () => {
+  if (!discardDraft()) return;
+  resetProgrammer();
+  render();
+  nameInput.focus();
+});
+for (const [control, offset] of [["cue-up", -1], ["cue-down", 1]]) {
+  field(control).addEventListener("click", () => {
+    if (!moveCue(state, editingCue, offset)) return;
+    renderCues();
+    renderTransport();
+    persist();
+  });
+}
 field("add-templates").addEventListener("click", () => {
   state.cues.push(...missingTemplates().map(cloneCue));
   renderCues();
@@ -506,6 +576,7 @@ field("black").addEventListener("click", () => {
 field("go").addEventListener("click", () => playCue(state.active + 1));
 field("back").addEventListener("click", () => playCue(state.active - 1));
 nameInput.addEventListener("input", () => nameInput.setCustomValidity(""));
+form.addEventListener("input", () => { draftDirty = true; });
 form.addEventListener("submit", event => {
   event.preventDefault();
   const name = nameInput.value.trim();
@@ -514,9 +585,14 @@ form.addEventListener("submit", event => {
     nameInput.reportValidity();
     return;
   }
-  if (state.cues.length >= cueLimit || !validNumber(fadeInput.valueAsNumber, 30)) return;
-  state.cues.push({name, fade: fadeInput.valueAsNumber, lights: cloneLook(state.lights)});
-  nameInput.value = "";
+  if ((!editingCue && state.cues.length >= cueLimit) || !validNumber(fadeInput.valueAsNumber, 30)) return;
+  const saved = {name, fade: fadeInput.valueAsNumber, lights: cloneLook(draftLights)};
+  if (editingCue) Object.assign(editingCue, saved);
+  else {
+    state.cues.push(saved);
+    editingCue = saved;
+  }
+  draftDirty = false;
   renderCues();
   renderTransport();
   persist();
@@ -525,10 +601,9 @@ form.addEventListener("submit", event => {
 });
 renderCues();
 render();
-resizeStage();
 if (typeof ResizeObserver === "function") {
-  const resizeObserver = new ResizeObserver(resizeStage);
-  resizeObserver.observe(canvas);
+  const resizeObserver = new ResizeObserver(drawStage);
+  for (const canvas of Object.values(stages)) resizeObserver.observe(canvas);
 }
 
 
@@ -536,12 +611,27 @@ const dmxKey = document.querySelector('meta[name="lichtregie-session"]').content
 const patchKey = "lichtpult-dmx-patch-v1";
 const portKey = "lichtregie-dmx-port";
 const attributes = ["Dimmer", "Rot", "Grün", "Blau"];
-const patchFields = fixtures.map(fixture => {
+const deviceRows = fixtures.map((fixture, index) => {
   const row = document.createElement("tr");
   const name = document.createElement("th");
   name.scope = "row";
-  name.textContent = fixture.short;
+  name.textContent = fixture.name;
   row.append(name);
+  const profileCell = document.createElement("td");
+  const profileFields = document.createElement("div");
+  profileFields.className = "lp-profile";
+  const profile = document.createElement("select");
+  profile.setAttribute("aria-label", fixture.name + " Profil");
+  profile.add(new Option("Manuell", ""));
+  for (const [id, info] of Object.entries(deviceProfiles)) profile.add(new Option(info.name, id));
+  const start = document.createElement("input");
+  Object.assign(start, {type: "number", min: "1", max: "512", step: "1", placeholder: "Start"});
+  start.setAttribute("aria-label", fixture.name + " Startadresse");
+  const apply = button("Setzen", () => applyProfile(index));
+  apply.setAttribute("aria-label", fixture.name + " Geräteprofil setzen");
+  profileFields.append(profile, start, apply);
+  profileCell.append(profileFields);
+  row.append(profileCell);
   const fields = attributes.map(attribute => {
     const cell = document.createElement("td");
     const input = document.createElement("input");
@@ -549,37 +639,18 @@ const patchFields = fixtures.map(fixture => {
     input.min = "1";
     input.max = "512";
     input.step = "1";
+    input.dataset.dmxChannel = String(index);
     input.setAttribute("aria-label", fixture.name + " " + attribute + " DMX-Kanal");
     cell.append(input);
     row.append(cell);
     return input;
   });
   field("dmx-addresses").append(row);
-  return fields;
+  return {fields, profile, start};
 });
 let session = null;
 let transmission = null;
 let busy = false;
-
-function validatePatch(addresses) {
-  const occupied = new Set();
-  for (const [dimmer, red, green, blue] of addresses) {
-    const colors = [red, green, blue].filter(value => value !== null);
-    if (colors.length !== 0 && colors.length !== 3) {
-      throw Error("Trage für RGB-Geräte alle drei Farbkanäle ein.");
-    }
-    for (const address of [dimmer, ...colors]) {
-      if (address === null) continue;
-      if (!Number.isInteger(address) || address < 1 || address > 512) {
-        throw Error("DMX-Kanäle müssen zwischen 1 und 512 liegen.");
-      }
-      if (occupied.has(address)) throw Error("DMX-Kanal " + address + " ist doppelt belegt.");
-      occupied.add(address);
-    }
-  }
-  if (occupied.size === 0) throw Error("Trage mindestens einen DMX-Kanal ein.");
-  return addresses;
-}
 
 function outputLevels(addresses, state) {
   const frame = Array(512).fill(0);
@@ -597,9 +668,74 @@ function outputLevels(addresses, state) {
 }
 
 function readPatch() {
-  return patchFields.map(row => row.map(input => (
+  return deviceRows.map(({fields}) => fields.map(input => (
     input.validity.badInput ? NaN : (input.value === "" ? null : Number(input.value))
   )));
+}
+function showProfile(index) {
+  const {profile, start} = deviceRows[index];
+  const assigned = readPatch()[index];
+  const first = Math.min(...assigned.filter(address => address !== null));
+  if (!Number.isFinite(first)) {
+    profile.value = "";
+    start.value = "";
+    return;
+  }
+  const match = Object.entries(deviceProfiles).find(([, candidate]) => candidate.offsets.every((offset, index) =>
+    assigned[index] === (offset === null ? null : first + offset)));
+  profile.value = match ? match[0] : "";
+  start.value = String(first);
+}
+function applyProfile(index) {
+  const {profile, start, fields} = deviceRows[index];
+  try {
+    const mapped = profileChannels(profile.value, start.valueAsNumber);
+    const next = readPatch();
+    next[index] = mapped;
+    validatePatch(next, true);
+    fields.forEach((input, slot) => { input.value = mapped[slot] ?? ""; });
+    storePatch();
+    renderPatch();
+  } catch (error) {
+    field("patch-status").textContent = error.message;
+  }
+}
+function renderPatch() {
+  const addresses = readPatch();
+  try {
+    validatePatch(addresses, true);
+    const patched = addresses.filter(row => row.some(channel => channel !== null)).length;
+    field("patch-status").textContent = patched ? `${patched} von ${fixtures.length} Geräten gepatcht.` : "Noch sind keine Geräte gepatcht.";
+  } catch (error) {
+    field("patch-status").textContent = error.message;
+  }
+  renderMonitor();
+}
+const range = field("monitor-range");
+for (let start = 1; start <= 512; start += 64) range.add(new Option(`${start}–${start + 63}`, start));
+const monitorCells = Array.from({length: 64}, () => {
+  const cell = document.createElement("div");
+  const address = document.createElement("span");
+  const value = document.createElement("strong");
+  cell.append(address, value);
+  field("monitor").append(cell);
+  return {cell, address, value};
+});
+function renderMonitor() {
+  if (view !== "patch") return;
+  let channels;
+  try { channels = session?.patch || validatePatch(readPatch(), true); }
+  catch { channels = []; }
+  const values = outputLevels(channels, state);
+  const occupied = new Set(channels.flat());
+  const first = Number(range.value);
+  monitorCells.forEach(({cell, address, value}, offset) => {
+    const channel = first + offset;
+    const byte = values[channel - 1];
+    if (address.textContent !== String(channel)) address.textContent = channel;
+    if (value.textContent !== String(byte)) value.textContent = byte;
+    cell.classList.toggle("lp-channel-assigned", occupied.has(channel));
+  });
 }
 function storePatch() {
   try { window.localStorage.setItem(patchKey, JSON.stringify(readPatch())); }
@@ -617,8 +753,8 @@ function restorePatch() {
   try {
     const saved = JSON.parse(window.localStorage.getItem(patchKey));
     if (!Array.isArray(saved)) return;
-    patchFields.forEach((row, fixture) => {
-      row.forEach((input, attribute) => {
+    deviceRows.forEach(({fields}, fixture) => {
+      fields.forEach((input, attribute) => {
         const address = saved[fixture]?.[attribute];
         if (Number.isInteger(address) && address >= 1 && address <= 512) input.value = String(address);
       });
@@ -704,7 +840,7 @@ async function startDmx() {
     transmission = setInterval(transmit, 40);
     transmit();
   } catch (error) {
-    if (!configured) showView("setup");
+    if (!configured) showView("patch");
     status(error.message);
   } finally {
     busy = false;
@@ -742,12 +878,19 @@ async function stopDmx() {
     renderDmx();
   }
 }
-field("dmx-addresses").addEventListener("change", storePatch);
+field("dmx-addresses").addEventListener("change", event => {
+  if (!Object.hasOwn(event.target.dataset, "dmxChannel")) return;
+  storePatch();
+  showProfile(Number(event.target.dataset.dmxChannel));
+  renderPatch();
+});
+range.addEventListener("change", renderMonitor);
 field("dmx-port").addEventListener("change", rememberPort);
 field("dmx-refresh").addEventListener("click", refreshPorts);
 field("dmx-probe").addEventListener("click", probeInterface);
 field("dmx-toggle").addEventListener("click", () => session ? stopDmx() : startDmx());
 restorePatch();
+deviceRows.forEach((_, index) => showProfile(index));
 refreshPorts();
 
 })();

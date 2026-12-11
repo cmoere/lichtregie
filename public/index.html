@@ -7,7 +7,7 @@
   <title>Lichtregie</title>
   <link rel="icon" href="/gemeinde.png" type="image/png">
   <link rel="stylesheet" href="/styles.css">
-  <script src="/app.js" defer></script>
+  <script src="/app.js" type="module"></script>
 </head>
 <body>
 <div id="lps">
@@ -17,8 +17,9 @@
       <div><h1>Lichtregie</h1><span class="lp-mode">Simulation</span></div>
     </div>
     <nav class="lp-view-switch" aria-label="Ansicht">
-      <button type="button" data-live-tab aria-pressed="true" aria-controls="lp-live">Gottesdienst</button>
-      <button type="button" data-setup-tab aria-pressed="false" aria-controls="lp-setup">Einrichtung</button>
+      <button type="button" data-live-tab aria-pressed="true" aria-controls="lp-live">Live</button>
+      <button type="button" data-setup-tab aria-pressed="false" aria-controls="lp-setup">Programmer</button>
+      <button type="button" data-patch-tab aria-pressed="false" aria-controls="lp-patch">Patch</button>
       <button type="button" data-settings-tab aria-pressed="false" aria-controls="lp-settings">Einstellungen</button>
     </nav>
     <div class="lp-transport">
@@ -31,45 +32,62 @@
   </header>
   <main>
   <section class="lp-live" id="lp-live" data-live aria-labelledby="lp-scenes-heading">
-    <div class="lp-live-heading">
-      <h2 id="lp-scenes-heading">Szenen</h2>
-      <p data-live-state role="status"></p>
+    <div class="lp-live-grid">
+      <section class="lp-live-scenes">
+        <div class="lp-live-heading">
+          <h2 id="lp-scenes-heading">Szenen</h2>
+          <div class="lp-play">
+            <button type="button" data-back>Zurück</button>
+            <button class="lp-go" type="button" data-go>GO</button>
+          </div>
+        </div>
+        <div class="lp-scene-grid" data-scene-grid></div>
+        <div class="lp-empty" data-empty hidden>
+          <p>Noch sind keine Szenen gespeichert.</p>
+          <button type="button" data-empty-setup>Programmer öffnen</button>
+        </div>
+      </section>
+      <section class="lp-live-preview" aria-labelledby="lp-output-heading">
+        <div class="lp-titlebar"><h2 id="lp-output-heading">Bühne</h2><span class="lp-caption lp-state" data-live-state role="status"></span></div>
+        <div class="lp-stage"><canvas data-live-stage aria-hidden="true"></canvas></div>
+        <progress class="lp-progress lp-live-progress" max="1" value="0" hidden data-live-progress aria-label="Überblendung"></progress>
+      </section>
     </div>
-    <div class="lp-scene-grid" data-scene-grid></div>
-    <div class="lp-empty" data-empty hidden>
-      <p>Noch sind keine Szenen gespeichert.</p>
-      <button type="button" data-empty-setup>Einrichtung öffnen</button>
-    </div>
-    <progress class="lp-progress lp-live-progress" max="1" value="0" hidden data-live-progress aria-label="Überblendung"></progress>
   </section>
   <div class="lp-body" id="lp-setup" data-setup hidden>
     <section class="lp-panel" aria-label="Virtuelle Bühne">
-      <div class="lp-titlebar"><h2>Bühne</h2><span class="lp-caption lp-state" data-state role="status"></span></div>
+      <div class="lp-titlebar"><h2>Programmer-Vorschau</h2><span class="lp-caption lp-state" data-state role="status"></span></div>
       <div class="lp-stage">
-        <canvas aria-hidden="true"></canvas>
+        <canvas data-draft-stage aria-hidden="true"></canvas>
         <div class="lp-stage-hits" data-stage-hits></div>
       </div>
       <div class="lp-patch" data-fixtures aria-label="Scheinwerfer"></div>
+      <div class="lp-groups" aria-label="Gerätegruppen">
+        <button type="button" data-fixture-group="all">Alle Geräte</button>
+        <button type="button" data-fixture-group="spots">Spots</button>
+        <button type="button" data-fixture-group="washes">Wash</button>
+      </div>
     </section>
     <section class="lp-panel lp-editor" aria-label="Scheinwerfer bearbeiten">
       <h3 data-selected></h3>
-      <label>
+      <label for="lp-intensity">
         <span class="lp-field">Intensität <output data-level-label></output></span>
-        <input type="range" min="0" max="100" data-level>
+        <input id="lp-intensity" type="range" min="0" max="100" data-level>
       </label>
       <label class="lp-field lp-color">Farbe <input type="color" data-color></label>
       <div class="lp-swatches" data-swatches></div>
+      <button class="lp-preview-output" type="button" data-preview-output>Entwurf live ausgeben</button>
     </section>
     <section class="lp-panel lp-cues" aria-label="Cue-Liste">
       <div class="lp-titlebar">
-        <h2>Szenen bearbeiten</h2>
-        <div class="lp-play">
-          <button type="button" data-back>Zurück</button>
-          <button class="lp-go" type="button" data-go>GO</button>
-        </div>
+        <h2>Szenenfolge</h2>
+        <button type="button" data-new-cue>Neue Szene</button>
       </div>
-      <progress class="lp-progress" max="1" value="0" hidden aria-label="Überblendung"></progress>
       <ol class="lp-list" data-cues></ol>
+      <div class="lp-order" aria-label="Szenenfolge sortieren">
+        <button type="button" data-cue-up disabled>Nach oben</button>
+        <button type="button" data-cue-down disabled>Nach unten</button>
+      </div>
       <form class="lp-form">
         <input name="cueName" aria-label="Szenenname" placeholder="Szenenname" maxlength="32" required>
         <label>Überblendung <input name="fade" type="number" step="0.1" min="0" max="30" value="1.5" required aria-label="Überblendzeit in Sekunden"> s</label>
@@ -77,8 +95,9 @@
       </form>
       <button class="lp-templates" type="button" data-add-templates hidden>Gemeinde-Szenen hinzufügen</button>
     </section>
-<section class="lp-panel lp-dmx" aria-label="DMX-Patch">
-  <h2>USB-DMX</h2>
+  </div>
+<section class="lp-panel lp-dmx" id="lp-patch" data-patch hidden aria-labelledby="lp-patch-heading">
+  <h2 id="lp-patch-heading">USB-DMX-Patch</h2>
   <fieldset data-dmx-config aria-label="Port und Patch">
     <div class="lp-port">
       <label for="lp-serial">Port</label>
@@ -86,11 +105,18 @@
       <button type="button" data-dmx-refresh>Aktualisieren</button>
       <button type="button" data-dmx-probe>Interface prüfen</button>
     </div>
-    <p class="lp-caption">Trage die absoluten DMX-Kanäle aus dem Handbuch ein. Freie Felder bleiben unbelegt.</p>
-    <table><thead><tr><th scope="col">Gerät</th><th scope="col">Dimmer</th><th scope="col">R</th><th scope="col">G</th><th scope="col">B</th></tr></thead><tbody data-dmx-addresses></tbody></table>
+    <p class="lp-caption">Wähle ein Geräteprofil und eine Startadresse oder setze die Kanäle einzeln.</p>
+    <div class="lp-patch-table">
+      <table><thead><tr><th scope="col">Gerät</th><th scope="col">Profil und Startadresse</th><th scope="col">Dimmer</th><th scope="col">R</th><th scope="col">G</th><th scope="col">B</th></tr></thead><tbody data-dmx-addresses></tbody></table>
+    </div>
+    <p class="lp-caption" role="status" data-patch-status></p>
   </fieldset>
-</section>
+  <div class="lp-monitor-heading">
+    <h3>DMX-Monitor</h3>
+    <label>Kanäle <select data-monitor-range aria-label="DMX-Kanalbereich"></select></label>
   </div>
+  <div class="lp-dmx-monitor" data-monitor></div>
+</section>
   <section class="lp-settings" id="lp-settings" data-settings hidden aria-labelledby="lp-settings-heading">
     <h2 id="lp-settings-heading">Einstellungen</h2>
     <div class="lp-setting">

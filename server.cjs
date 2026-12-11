@@ -20,6 +20,7 @@ const publicFiles = new Map([
   ["/", ["index.html", "text/html; charset=utf-8"]],
   ["/styles.css", ["styles.css", "text/css; charset=utf-8"]],
   ["/app.js", ["app.js", "text/javascript; charset=utf-8"]],
+  ["/show-model.mjs", ["show-model.mjs", "text/javascript; charset=utf-8"]],
   ["/gemeinde.png", ["gemeinde.png", "image/png"]]
 ].map(([route, [file, type]]) => [
   route, {type, body: type.startsWith("text/")
