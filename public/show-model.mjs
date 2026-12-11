@@ -1,13 +1,174 @@
+export const channelNames = ["Dimmer", "Rot", "Grün", "Blau", "Pan", "Tilt", "Zoom", "Gobo", "Shutter"];
+export const fixtureLimit = 32;
+export const cueLimit = 32;
+export const validNumber = (value, max) => Number.isFinite(value) && value >= 0 && value <= max;
+const clamp = (value, max) => Math.min(max, Math.max(0, value));
+
 export const deviceProfiles = {
   dimmer: {name: "Dimmer · 1 Kanal", offsets: [0, null, null, null]},
   rgb: {name: "RGB · 3 Kanäle", offsets: [null, 0, 1, 2]},
   dimmerRgb: {name: "Dimmer + RGB · 4 Kanäle", offsets: [0, 1, 2, 3]},
-  rgbDimmer: {name: "RGB + Dimmer · 4 Kanäle", offsets: [3, 0, 1, 2]}
+  rgbDimmer: {name: "RGB + Dimmer · 4 Kanäle", offsets: [3, 0, 1, 2]},
+  moving: {name: "Moving Head · manuell", offsets: null},
+  custom: {name: "Benutzerdefiniert", offsets: null}
 };
+
+export const effects = {pulse: "Pulsieren", color: "Farbwechsel", circle: "Kreisbewegung"};
+export const effectProperties = {pulse: "level", color: "color", circle: "position"};
+const numericProperties = {level: 100, pan: 100, tilt: 100, zoom: 100, gobo: 255, shutter: 255};
+const defaults = {level: 0, color: "#ffffff", pan: 50, tilt: 50, zoom: 0, gobo: 0, shutter: 0, effect: null};
+const rgb = hex => [1, 3, 5].map(offset => parseInt(hex.slice(offset, offset + 2), 16));
+const hexColor = channels => "#" + channels.map(value => Math.round(value).toString(16).padStart(2, "0")).join("");
+const effectColors = ["#ff6d74", "#ffbd50", "#6ddd6d", "#63e5ff", "#9574ff", "#f169be"];
+
+export function newLight() {
+  return {...defaults};
+}
+
+export function normalizeLight(light) {
+  if (!light || !validNumber(light.level, 100) || typeof light.color !== "string" || !/^#[\da-f]{6}$/i.test(light.color)) return null;
+  const clean = newLight();
+  clean.color = light.color;
+  for (const [property, max] of Object.entries(numericProperties)) {
+    if (validNumber(light[property], max)) clean[property] = light[property];
+  }
+  const effect = light.effect;
+  if (effect && Object.hasOwn(effects, effect.kind) && validNumber(effect.amount, 100) && validNumber(effect.bpm, 180) && effect.bpm >= 20) {
+    clean.effect = {kind: effect.kind, amount: effect.amount, bpm: effect.bpm};
+  }
+  return clean;
+}
+
+export function normalizeCues(cues, fixtureCount) {
+  if (!Array.isArray(cues) || cues.length > cueLimit) return null;
+  const clean = [];
+  for (const cue of cues) {
+    if (!cue || typeof cue.name !== "string" || !cue.name.trim() || cue.name.length > 32 || !validNumber(cue.fade, 30) ||
+      !Array.isArray(cue.lights) || cue.lights.length !== fixtureCount) return null;
+    const lights = cue.lights.map(normalizeLight);
+    if (lights.some(light => !light)) return null;
+    clean.push({name: cue.name, fade: cue.fade, lights});
+  }
+  return clean;
+}
+
+export function normalizeChannels(channels) {
+  return channelNames.map((_, index) => {
+    const value = channels?.[index];
+    return Number.isInteger(value) && value >= 1 && value <= 512 ? value : null;
+  });
+}
+
+export function emptyChannels() {
+  return normalizeChannels();
+}
+
+export function normalizeFixture(fixture) {
+  if (!fixture || typeof fixture.id !== "string" || !/^[a-z0-9-]{1,48}$/i.test(fixture.id) ||
+    typeof fixture.name !== "string" || !fixture.name.trim() || fixture.name.length > 40 ||
+    !Object.hasOwn(deviceProfiles, fixture.profile)) return null;
+  return {id: fixture.id, name: fixture.name, profile: fixture.profile,
+    channels: normalizeChannels(fixture.channels), x: validNumber(fixture.x, 100) ? fixture.x : 50,
+    y: validNumber(fixture.y, 100) ? fixture.y : 36};
+}
+
+export function legacyFixtures(patch = []) {
+  return ["Spot links", "Wash links", "Wash rechts", "Spot rechts"].map((name, index) => {
+    const channels = normalizeChannels(patch[index]);
+    const hasColor = channels.slice(1, 4).some(Boolean);
+    const profile = channels.some(Boolean) ? (hasColor ? (channels[0] ? "dimmerRgb" : "rgb") : "dimmer") : "dimmerRgb";
+    return {id: `legacy-${index + 1}`, name, profile, channels, x: [13, 37, 63, 87][index], y: 36};
+  });
+}
+
+export function restoreProject(value, oldPatch) {
+  if (!value || ![1, 2].includes(value.version) || typeof value.blackout !== "boolean" || !validNumber(value.master, 100)) return null;
+  const fixtures = value.version === 1 ? legacyFixtures(oldPatch) : Array.isArray(value.fixtures) && value.fixtures.map(normalizeFixture);
+  if (!fixtures || fixtures.length > fixtureLimit || fixtures.some(fixture => !fixture) || new Set(fixtures.map(fixture => fixture.id)).size !== fixtures.length) return null;
+  const cues = normalizeCues(value.cues, fixtures.length);
+  const lights = Array.isArray(value.lights) && value.lights.map(normalizeLight);
+  if (!cues || !lights || lights.length !== fixtures.length || lights.some(light => !light) ||
+    !Number.isInteger(value.active) || value.active < -1 || value.active >= cues.length) return null;
+  return {version: 2, fixtures, lights, cues, active: value.active, master: value.master, blackout: value.blackout};
+}
+
+export function supports(fixture, property) {
+  if (["pan", "tilt", "position", "zoom", "gobo", "shutter"].includes(property) &&
+    !["moving", "custom"].includes(fixture.profile)) return false;
+  if (property === "color" && fixture.profile === "dimmer") return false;
+  const hasPatch = fixture.channels.some(channel => channel !== null);
+  const rgb = fixture.channels.slice(1, 4).every(Boolean);
+  const shown = {
+    level: Boolean(fixture.channels[0]) || rgb,
+    color: rgb, pan: Boolean(fixture.channels[4]), tilt: Boolean(fixture.channels[5]),
+    zoom: Boolean(fixture.channels[6]), gobo: Boolean(fixture.channels[7]), shutter: Boolean(fixture.channels[8])
+  };
+  if (!hasPatch) {
+    shown.level = true;
+    shown.color = ["rgb", "dimmerRgb", "rgbDimmer", "moving"].includes(fixture.profile);
+    shown.pan = fixture.profile === "moving";
+    shown.tilt = fixture.profile === "moving";
+  }
+  if (property === "position") return shown.pan && shown.tilt;
+  return Boolean(shown[property]);
+}
+
+export function sampleLight(light, fixture, elapsed, index = 0) {
+  const effect = light.effect;
+  if (!effect || !supports(fixture, effectProperties[effect.kind])) return light;
+  const turn = elapsed * effect.bpm / 60 + index * 0.13;
+  const angle = turn * 2 * Math.PI;
+  const amount = effect.amount / 100;
+  if (effect.kind === "pulse") return {...light, level: light.level * (1 - amount * (1 - Math.sin(angle)) / 2)};
+  if (effect.kind === "color") {
+    const position = (turn % 1) * effectColors.length;
+    const stop = Math.floor(position);
+    const color = rgb(effectColors[stop]);
+    const next = rgb(effectColors[(stop + 1) % effectColors.length]);
+    const base = rgb(light.color);
+    return {...light, color: hexColor(base.map((value, channel) => value * (1 - amount) +
+      (color[channel] + (next[channel] - color[channel]) * (position - stop)) * amount))};
+  }
+  return {...light, pan: clamp(light.pan + Math.cos(angle) * amount * 35, 100),
+    tilt: clamp(light.tilt + Math.sin(angle) * amount * 25, 100)};
+}
+
+export function interpolateLights(from, to, elapsed) {
+  const progress = clamp(elapsed, 1);
+  return from.map((light, index) => {
+    const target = to[index];
+    const startColor = rgb(light.color);
+    const endColor = rgb(target.color);
+    const color = hexColor(startColor.map((value, channel) => value + (endColor[channel] - value) * progress));
+    const traits = Object.keys(numericProperties).map(key => [key, light[key] + (target[key] - light[key]) * progress]);
+    return {...Object.fromEntries(traits), color, effect: null};
+  });
+}
+
+export function outputLevels(addresses, state, elapsed = 0) {
+  const frame = Array(512).fill(0);
+  addresses.forEach(([dimmer, red, green, blue, pan, tilt, zoom, gobo, shutter], index) => {
+    const fixture = state.fixtures[index];
+    const light = sampleLight(state.lights[index], fixture, elapsed, index);
+    const level = state.blackout ? 0 : light.level * state.master / 10000;
+    if (dimmer) frame[dimmer - 1] = Math.round(level * 255);
+    if (red && green && blue && supports(fixture, "color")) {
+      const gain = state.blackout || state.master === 0 ? 0 : (dimmer ? 1 : level);
+      const colors = rgb(light.color);
+      [red, green, blue].forEach((channel, component) => { frame[channel - 1] = Math.round(colors[component] * gain); });
+    }
+    for (const [property, channel, value] of [["pan", pan, light.pan * 255 / 100], ["tilt", tilt, light.tilt * 255 / 100],
+      ["zoom", zoom, light.zoom * 255 / 100], ["gobo", gobo, light.gobo], ["shutter", shutter, light.shutter]]) {
+      if (channel && supports(fixture, property)) frame[channel - 1] = Math.round(value);
+    }
+  });
+  return frame;
+}
 
 export function profileChannels(profile, start) {
   if (!Object.hasOwn(deviceProfiles, profile)) throw Error("Wähle ein Geräteprofil.");
   const {offsets} = deviceProfiles[profile];
+  if (!offsets) throw Error("Trage die Kanäle für dieses Profil manuell ein.");
   if (!Number.isInteger(start) || start < 1 || start + Math.max(...offsets) > 512) {
     throw Error("Das Profil muss vollständig in das DMX-Universum passen.");
   }
@@ -16,10 +177,10 @@ export function profileChannels(profile, start) {
 
 export function validatePatch(addresses, allowEmpty = false) {
   const occupied = new Set();
-  for (const [dimmer, red, green, blue] of addresses) {
+  for (const [dimmer, red, green, blue, ...extras] of addresses) {
     const colors = [red, green, blue].filter(value => value !== null);
     if (colors.length !== 0 && colors.length !== 3) throw Error("Trage für RGB-Geräte alle drei Farbkanäle ein.");
-    for (const address of [dimmer, ...colors]) {
+    for (const address of [dimmer, ...colors, ...extras]) {
       if (address === null) continue;
       if (!Number.isInteger(address) || address < 1 || address > 512) throw Error("DMX-Kanäle müssen zwischen 1 und 512 liegen.");
       if (occupied.has(address)) throw Error("DMX-Kanal " + address + " ist doppelt belegt.");

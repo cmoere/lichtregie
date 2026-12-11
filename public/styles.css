@@ -58,14 +58,20 @@
   transform: translateX(-50%);
   top: 8%;
   min-width: 42px;
+  max-width: 104px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   padding: 3px 4px;
   background: #171922e8;
   color: #d7d9e8;
   font-size: 12px;
 }
 #lps .lp-stage-hits button[aria-pressed=true] { border-color: #b7de93; color: #e6f3dd; background: #2a4425; }
+#lps .lp-stage-arranging button { cursor: move; touch-action: none; }
+#lps .lp-stage-heading { flex-wrap: wrap; }
 #lps button[aria-pressed=true]:not(.lp-black) { border-color: var(--accent); }
-#lps .lp-patch { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; padding: 8px; }
+#lps .lp-patch { display: grid; grid-template-columns: repeat(auto-fit, minmax(95px, 1fr)); gap: 5px; padding: 8px; }
 #lps .lp-patch button { display: grid; gap: 4px; padding: 6px 3px; font-size: 12px; }
 #lps .lp-patch i { height: 3px; width: min(80%, 48px); border-radius: 3px; justify-self: center; }
 #lps .lp-editor { padding: 12px; }
@@ -278,6 +284,37 @@ body { margin: 0; padding: 18px; background: var(--canvas); }
 #lps .lp-profile { display: flex; align-items: center; flex-wrap: nowrap; gap: 5px; }
 #lps .lp-profile input { width: 68px; }
 #lps .lp-profile select { max-width: 168px; }
+#lps .lp-add-device {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+  padding: 12px 0;
+  margin-top: 12px;
+  border-top: 1px solid var(--line);
+}
+#lps .lp-add-device label, #lps .lp-channel-fields label, #lps .lp-patch-table td > label {
+  display: grid;
+  gap: 3px;
+  color: var(--muted);
+  font-size: 13px;
+}
+#lps .lp-add-device input[name=fixtureName] { width: min(220px, 100%); }
+#lps .lp-add-device input[name=fixtureStart] { width: 82px; }
+#lps .lp-patch-table td, #lps .lp-patch-table th { vertical-align: top; }
+#lps .lp-patch-table th input { width: 128px; display: block; margin-bottom: 5px; }
+#lps .lp-patch-table td > label { display: inline-grid; margin-right: 4px; }
+#lps .lp-channel-fields { display: grid; grid-template-columns: repeat(4, minmax(51px, 1fr)); gap: 5px; }
+#lps .lp-channel-fields label[hidden], #lps [data-control][hidden], #lps .lp-effects[hidden], #lps .lp-swatches[hidden] { display: none; }
+#lps .lp-attributes label { display: block; margin: 8px 0; }
+#lps .lp-effects { border: 1px solid var(--line); border-radius: 8px; margin: 14px 0; padding: 8px; min-width: 0; }
+#lps .lp-effects legend { color: var(--muted); }
+#lps .lp-effects select, #lps .lp-effects input { border: 1px solid var(--line); background: var(--inset); color: var(--ink); border-radius: 6px; padding: 6px; font: inherit; }
+#lps .lp-effects select { width: 100%; }
+#lps .lp-effect-settings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+#lps .lp-effect-settings[hidden] { display: none; }
+#lps .lp-effect-settings label { display: grid; gap: 5px; font-size: 13px; }
+#lps .lp-effect-settings input { min-width: 0; width: 100%; }
 #lps .lp-monitor-heading { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 20px 0 10px; }
 #lps .lp-monitor-heading select { margin-left: 6px; }
 #lps .lp-dmx-monitor { display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); gap: 4px; }

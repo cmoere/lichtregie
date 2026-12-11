@@ -39,12 +39,12 @@ npm.cmd start
 3. Trage die absoluten DMX-Kanäle für Dimmer und gegebenenfalls RGB ein. Bei Startadresse 17 und Dimmer auf Gerätekanal 1 trägst du `17` ein.
 4. Beginne mit einem Scheinwerfer und Master auf 0 %. Klicke **DMX starten** und ziehe den Master langsam hoch. Beende die Ausgabe über **DMX stoppen**.
 
-Ein Universum mit 512 Kanälen und bis zu vier Dimmer- oder RGB-Geräten ist vorgesehen. Unbelegte Kanäle bleiben auf null. Die USB-Protokolllogik und Portauswahl sind mit simulierten Geräten getestet. Der Praxistest am EUROLITE MK2 steht noch aus.
+Ein Universum mit 512 Kanälen unterstützt bis zu 32 Geräte. Für Dimmer und RGB-Geräte stehen allgemeine Kanalprofile bereit. Beim Moving-Head-Profil ordnest du die Kanäle anhand des Gerätehandbuchs zu. Für Pan, Tilt und Zoom werden 8-Bit-Kanäle verwendet. Gobo und Shutter verwenden den eingestellten DMX-Wert. Unbelegte Kanäle bleiben auf null. Der Praxistest am EUROLITE MK2 steht noch aus.
 
 ## Lichtshow programmieren und bedienen
 
-- **Patch** enthält die USB-Auswahl, generische Geräteprofile mit Startadresse, die manuelle Kanalzuordnung und einen Monitor für die 512 Ausgangswerte. Ein bestehender manueller Patch wird weiterverwendet.
-- **Programmer** zeigt die Bühne mit einem unabhängigen Entwurf. Wähle einzelne Geräte oder die Gruppen Spots, Wash und Alle Geräte. Klicke eine Szene in der Szenenfolge an, um ihren Namen, ihre Überblendzeit, Farben und Intensitäten zu bearbeiten. **Entwurf live ausgeben** überträgt den Entwurf auf die laufende Ausgabe.
+- **Patch** enthält die Geräteliste, USB-Auswahl, die Kanalzuordnung, Bühnenpositionen und einen Monitor für die 512 Ausgangswerte. Beim Update werden vorhandene DMX-Adressen und Szenen übernommen.
+- **Programmer** zeigt die Bühne mit einem unabhängigen Entwurf. Über **Bühne anordnen** kannst du Geräte mit der Maus oder den Pfeiltasten auf der Vorschau verschieben. Bei einer Mehrfachauswahl stehen die gemeinsamen Geräteeigenschaften zur Verfügung. Kreisbewegung erscheint bei Geräten mit Pan und Tilt. Für Intensität und RGB gibt es Pulsieren und Farbwechsel. **Entwurf live ausgeben** überträgt den Entwurf auf die laufende Ausgabe.
 - **Live** zeigt die Ausgabevorschau und die Szenentasten. **GO** ruft die nächste Szene in der gespeicherten Reihenfolge auf.
 
 - Tippe in **Live** auf eine Szene. Lichtregie markiert die Auswahl und ruft sie mit ihrer gespeicherten Überblendzeit auf.
@@ -56,7 +56,7 @@ Ein Universum mit 512 Kanälen und bis zu vier Dimmer- oder RGB-Geräten ist vor
 - **Darstellung** wechselt zwischen Hell, Dunkel und der Systemeinstellung.
 - **Nach Updates suchen** prüft GitHub Releases. Nach Bestätigung lädt die Desktop-App den passenden Installer und prüft seine SHA-256-Prüfsumme, bevor sie ihn öffnet.
 - Unter **Einstellungen** führt **Online-Szenenplan öffnen** zur privaten Anmeldung und zum gemeinsamen Editor. Jede eingeladene Person verwendet ihr eigenes ChatGPT-Konto.
-- Wenn du schon einen lokalen Szenenplan hast, kannst du ihn über **Lokale Szenen online speichern** als Ausgangspunkt verwenden. Speichere weitere Änderungen im Online-Editor. Am Gemeinderechner lädt **Online-Plan übernehmen** die gespeicherte Szenenliste. Die Lichtausgabe bleibt beim Übernehmen auf dem aktuellen Zustand. Erst die Wahl einer Szene ändert die Ausgabe.
+- **Lokale Szenen online speichern** überträgt den Szenenplan mit den Gerätenamen und ihren verfügbaren Eigenschaften. Die DMX-Kanalzuordnung bleibt lokal. Nach der Bearbeitung im Online-Editor lädt **Online-Plan übernehmen** die gespeicherten Szenen. Neu hinzugekommene Geräte lassen sich danach am Gemeinderechner patchen.
 
 ## Änderungen prüfen
 
