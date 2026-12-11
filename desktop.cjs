@@ -34,10 +34,32 @@ async function openWindow() {
   await window.loadURL(url);
 
   if (smokeTest) {
-    const ready = await window.webContents.executeJavaScript(
-      'document.querySelector("[data-cues]").children.length === 3'
-    );
-    if (!ready) throw Error("Die Lichtpult-Oberfläche wurde nicht initialisiert.");
+    await window.webContents.executeJavaScript(`(async () => {
+      const field = name => document.querySelector('[data-' + name + ']');
+      const scenes = field('scene-grid');
+      const expect = (condition, message) => { if (!condition) throw Error(message); };
+      await document.querySelector('.lp-brand img').decode();
+      expect(scenes.children.length === 6 && field('setup').hidden, 'Gottesdienst-Ansicht fehlt');
+      scenes.children[2].click();
+      expect(scenes.children[2].getAttribute('aria-current') === 'true', 'Szene wurde nicht gewählt');
+      expect(field('live-state').textContent.includes('Predigt'), 'Szenenname fehlt');
+      expect(!field('live-progress').hidden, 'Überblendung fehlt');
+      field('black').click();
+      expect(field('live-state').textContent === 'Licht ist aus', 'Licht aus fehlt');
+      field('black').click();
+      field('setup-tab').click();
+      expect(!field('setup').hidden && field('live').hidden, 'Einrichtung fehlt');
+      const form = document.querySelector('.lp-form');
+      form.elements.cueName.value = 'Abendgottesdienst';
+      form.elements.fade.value = '0';
+      form.requestSubmit();
+      field('live-tab').click();
+      expect(scenes.children[6].textContent === 'Abendgottesdienst', 'Eigene Szene fehlt');
+      scenes.children[6].click();
+      await new Promise(resolve => setTimeout(resolve, 50));
+      const saved = JSON.parse(localStorage.getItem('lichtpult-simulator-v1'));
+      expect(saved.active === 6 && saved.cues[6].name === 'Abendgottesdienst', 'Szene wurde nicht gespeichert');
+    })()`);
     app.quit();
   }
 }

@@ -10,13 +10,17 @@ const cueLimit = 32;
 const clamp = (min, value, max) => Math.min(max, Math.max(min, value));
 const look = (levels, colors) => levels.map((level, index) => ({level, color: colors[index]}));
 const cloneLook = lights => lights.map(light => ({...light}));
+const cloneCue = cue => ({...cue, lights: cloneLook(cue.lights)});
 const initialCues = [
-  {name: "Warm-up", fade: 1.4, lights: look([78, 42, 54, 72], ["#ffc48f", "#ff914c", "#e464b9", "#ffd9b1"])},
-  {name: "Nachtblau", fade: 2, lights: look([38, 72, 81, 49], ["#bddeff", "#2c70ff", "#704fff", "#9acaff"])},
-  {name: "Finale", fade: 0.8, lights: look([100, 91, 91, 100], ["#fff1c8", "#ff6d74", "#59e5ff", "#fff1c8"])}
+  {name: "Einlass", fade: 1.5, lights: look([66, 53, 56, 64], ["#ffd59d", "#e49c56", "#ffc28a", "#ffddb2"])},
+  {name: "Lobpreis", fade: 1.8, lights: look([68, 87, 87, 68], ["#fff6dc", "#47b3be", "#496cbd", "#fff6dc"])},
+  {name: "Predigt", fade: 1, lights: look([90, 36, 36, 90], ["#fff0d6", "#e6d6ad", "#e6d6ad", "#fff0d6"])},
+  {name: "Gebet", fade: 2.5, lights: look([25, 30, 30, 25], ["#e6bb86", "#7868bc", "#6e75b5", "#e6bb86"])},
+  {name: "Abendmahl", fade: 2, lights: look([58, 45, 45, 58], ["#ffb970", "#e68155", "#e68155", "#ffb970"])},
+  {name: "Ausklang", fade: 2, lights: look([48, 62, 62, 48], ["#fff2dc", "#99bc83", "#94c9ac", "#fff2dc"])}
 ];
 function defaults() {
-  const cues = initialCues.map(cue => ({...cue, lights: cloneLook(cue.lights)}));
+  const cues = initialCues.map(cloneCue);
   return {version: 1, master: 100, blackout: false, active: 0, lights: cloneLook(cues[0].lights), cues};
 }
 function validNumber(value, max) {
@@ -71,7 +75,7 @@ const ctx = canvas.getContext("2d");
 const form = root.querySelector("form");
 const nameInput = form.elements.cueName;
 const fadeInput = form.elements.fade;
-const progress = root.querySelector("progress");
+const progressBars = root.querySelectorAll("progress");
 const storageKey = "lichtpult-simulator-v1";
 const swatches = [
   ["Warmweiß", "#fff1c8"], ["Amber", "#ff914c"], ["Koralle", "#ff6d74"],
@@ -119,6 +123,13 @@ function button(label, action) {
   element.textContent = label;
   element.addEventListener("click", action);
   return element;
+}
+function showSetup(visible) {
+  field("setup").hidden = !visible;
+  field("live").hidden = visible;
+  field("setup-tab").setAttribute("aria-pressed", String(visible));
+  field("live-tab").setAttribute("aria-pressed", String(!visible));
+  if (visible) resizeStage();
 }
 function select(index) {
   selected = index;
@@ -267,19 +278,23 @@ function renderLevels() {
 }
 function renderTransport() {
   const active = state.cues[state.active];
-  let status = "Manuell";
-  if (active) status = "Cue " + (state.active + 1) + " · " + active.name;
-  if (state.blackout) status = "Blackout";
-  field("state").textContent = status;
+  const activeTitle = active ? "Aktiv · " + active.name : "Manuelle Einstellung";
+  const label = state.blackout ? "Licht ist aus" : activeTitle;
+  field("state").textContent = label;
+  if (field("live-state").textContent !== label) field("live-state").textContent = label;
   field("master").value = String(state.master);
   field("master-label").textContent = state.master + " %";
-  field("black").setAttribute("aria-pressed", String(state.blackout));
+  field("black").dataset.active = String(state.blackout);
+  field("black").textContent = state.blackout ? "Licht einschalten" : "Licht aus";
   field("go").disabled = state.active + 1 >= state.cues.length;
   field("back").disabled = state.active < 1;
   field("add").disabled = state.cues.length >= cueLimit;
-  field("add").title = field("add").disabled ? "Maximal " + cueLimit + " Cues" : "";
+  field("add").title = field("add").disabled ? "Maximal " + cueLimit + " Szenen" : "";
   Array.from(field("cues").children).forEach((row, index) => {
     row.firstElementChild.setAttribute("aria-current", String(state.active === index));
+  });
+  Array.from(field("scene-grid").children).forEach((tile, index) => {
+    tile.setAttribute("aria-current", String(state.active === index));
   });
 }
 function render() {
@@ -287,7 +302,20 @@ function render() {
   renderTransport();
   drawStage();
 }
+function missingTemplates() {
+  const names = new Set(state.cues.map(cue => cue.name));
+  return initialCues.filter(cue => !names.has(cue.name)).slice(0, cueLimit - state.cues.length);
+}
 function renderCues() {
+  field("add-templates").hidden = missingTemplates().length === 0;
+  field("scene-grid").replaceChildren(...state.cues.map((cue, index) => {
+    const tile = button(cue.name, () => playCue(index));
+    const brightest = cue.lights.reduce((best, light) => light.level > best.level ? light : best);
+    tile.className = "lp-scene";
+    tile.style.setProperty("--scene-color", brightest.color);
+    return tile;
+  }));
+  field("empty").hidden = state.cues.length > 0;
   field("cues").replaceChildren(...state.cues.map((cue, index) => {
     const row = document.createElement("li");
     const play = button("", () => playCue(index));
@@ -308,25 +336,29 @@ function renderCues() {
       if (neighbor) neighbor.firstElementChild.focus();
       else nameInput.focus();
     });
-    remove.setAttribute("aria-label", "Cue " + cue.name + " löschen");
+    remove.setAttribute("aria-label", "Szene „" + cue.name + "“ löschen");
     row.append(play, remove);
     return row;
   }));
+}
+function showFade(ratio, visible) {
+  for (const progress of progressBars) {
+    progress.value = ratio;
+    progress.hidden = !visible;
+  }
 }
 function stopFade() {
   if (animationId) cancelAnimationFrame(animationId);
   animationId = 0;
   destination = null;
-  progress.hidden = true;
-  progress.value = 0;
+  showFade(0, false);
 }
 function playCue(index) {
   const cue = state.cues[index];
   if (!cue) return;
   stopFade();
   state.active = index;
-  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (cue.fade === 0 || reducedMotion) {
+  if (cue.fade === 0) {
     state.lights = cloneLook(cue.lights);
     render();
     persist();
@@ -336,12 +368,12 @@ function playCue(index) {
   const to = cloneLook(cue.lights);
   const started = performance.now();
   destination = to;
-  progress.hidden = false;
+  showFade(0, true);
   renderTransport();
   function frame(now) {
     const ratio = clamp(0, (now - started) / (cue.fade * 1000), 1);
     state.lights = ratio === 1 ? to : interpolateLights(from, to, ratio);
-    progress.value = ratio;
+    showFade(ratio, true);
     renderLevels();
     drawStage();
     if (ratio < 1) {
@@ -371,6 +403,19 @@ field("master").addEventListener("input", event => {
   drawStage();
 });
 field("master").addEventListener("change", persist);
+field("live-tab").addEventListener("click", () => showSetup(false));
+field("setup-tab").addEventListener("click", () => showSetup(true));
+field("empty-setup").addEventListener("click", () => {
+  showSetup(true);
+  nameInput.focus();
+});
+field("add-templates").addEventListener("click", () => {
+  state.cues.push(...missingTemplates().map(cloneCue));
+  renderCues();
+  renderTransport();
+  persist();
+  nameInput.focus();
+});
 field("black").addEventListener("click", () => {
   state.blackout = !state.blackout;
   render();
@@ -383,7 +428,7 @@ form.addEventListener("submit", event => {
   event.preventDefault();
   const name = nameInput.value.trim();
   if (!name) {
-    nameInput.setCustomValidity("Bitte gib einen Cue-Namen ein.");
+    nameInput.setCustomValidity("Bitte gib einen Szenennamen ein.");
     nameInput.reportValidity();
     return;
   }
@@ -407,6 +452,7 @@ if (typeof ResizeObserver === "function") {
 
 const dmxKey = document.querySelector('meta[name="lichtregie-session"]').content;
 const patchKey = "lichtpult-dmx-patch-v1";
+const portKey = "lichtregie-dmx-port";
 const attributes = ["Dimmer", "Rot", "Grün", "Blau"];
 const patchFields = fixtures.map(fixture => {
   const row = document.createElement("tr");
@@ -477,6 +523,14 @@ function storePatch() {
   try { window.localStorage.setItem(patchKey, JSON.stringify(readPatch())); }
   catch { /* Storage is optional. */ }
 }
+function rememberPort() {
+  try { window.localStorage.setItem(portKey, field("dmx-port").value); }
+  catch { /* The port can still be selected for this session. */ }
+}
+function savedPort() {
+  try { return window.localStorage.getItem(portKey) || ""; }
+  catch { return ""; }
+}
 function restorePatch() {
   try {
     const saved = JSON.parse(window.localStorage.getItem(patchKey));
@@ -506,8 +560,8 @@ function status(label) {
   field("dmx-status").textContent = label;
 }
 function renderDmx() {
-  field("dmx-start").disabled = !!session || busy;
-  field("dmx-stop").disabled = !session || busy;
+  field("dmx-toggle").disabled = busy;
+  field("dmx-toggle").textContent = session ? "DMX stoppen" : "DMX starten";
   field("dmx-config").disabled = !!session || busy;
   root.querySelector(".lp-mode").textContent = session ? "USB-DMX aktiv" : "Simulation";
 }
@@ -515,7 +569,7 @@ async function refreshPorts() {
   try {
     const ports = await request("/ports");
     const select = field("dmx-port");
-    const previous = select.value;
+    const previous = select.value || savedPort();
     select.replaceChildren(new Option("USB-Port wählen", ""));
     for (const port of ports) {
       select.add(new Option(port.name ? port.name + " · " + port.path : port.path, port.path));
@@ -554,10 +608,13 @@ async function startDmx() {
   if (busy || session) return;
   busy = true;
   renderDmx();
+  let configured = false;
   try {
     const patch = validatePatch(readPatch());
     const path = field("dmx-port").value;
     if (!path) throw Error("Wähle zuerst den seriellen Port deines Interfaces.");
+    configured = true;
+    rememberPort();
     status("Interface wird geprüft …");
     const {id} = await request("/start", {path});
     session = {id, patch, sending: false};
@@ -565,6 +622,7 @@ async function startDmx() {
     transmission = setInterval(transmit, 40);
     transmit();
   } catch (error) {
+    if (!configured) showSetup(true);
     status(error.message);
   } finally {
     busy = false;
@@ -603,10 +661,10 @@ async function stopDmx() {
   }
 }
 field("dmx-addresses").addEventListener("change", storePatch);
+field("dmx-port").addEventListener("change", rememberPort);
 field("dmx-refresh").addEventListener("click", refreshPorts);
 field("dmx-probe").addEventListener("click", probeInterface);
-field("dmx-start").addEventListener("click", startDmx);
-field("dmx-stop").addEventListener("click", stopDmx);
+field("dmx-toggle").addEventListener("click", () => session ? stopDmx() : startDmx());
 restorePatch();
 refreshPorts();
 

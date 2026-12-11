@@ -19,9 +19,12 @@ let shuttingDown = false;
 const publicFiles = new Map([
   ["/", ["index.html", "text/html; charset=utf-8"]],
   ["/styles.css", ["styles.css", "text/css; charset=utf-8"]],
-  ["/app.js", ["app.js", "text/javascript; charset=utf-8"]]
+  ["/app.js", ["app.js", "text/javascript; charset=utf-8"]],
+  ["/gemeinde.png", ["gemeinde.png", "image/png"]]
 ].map(([route, [file, type]]) => [
-  route, {type, text: readFileSync(join(__dirname, "public", file), "utf8").replace("__LOCAL_API_KEY__", secret)}
+  route, {type, body: type.startsWith("text/")
+    ? readFileSync(join(__dirname, "public", file), "utf8").replace("__LOCAL_API_KEY__", secret)
+    : readFileSync(join(__dirname, "public", file))}
 ]));
 
 function portCall(port, method, ...args) {
@@ -124,9 +127,9 @@ function response(res, status, data, mime = "application/json; charset=utf-8") {
     "Content-Type": mime,
     "Cache-Control": "no-store",
     "X-Content-Type-Options": "nosniff",
-    "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'"
+    "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'"
   });
-  res.end(mime.startsWith("text/") ? data : JSON.stringify(data));
+  res.end(Buffer.isBuffer(data) || mime.startsWith("text/") ? data : JSON.stringify(data));
 }
 
 async function route(req, res) {
@@ -136,8 +139,8 @@ async function route(req, res) {
     return;
   }
   if (req.method === "GET" && publicFiles.has(req.url)) {
-    const {type, text} = publicFiles.get(req.url);
-    return response(res, 200, text, type);
+    const {type, body} = publicFiles.get(req.url);
+    return response(res, 200, body, type);
   }
   if (req.headers["x-lichtpult-key"] !== secret) {
     response(res, 403, {error: "Lade das lokale Lichtpult erneut."});

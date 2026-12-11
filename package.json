@@ -1,6 +1,6 @@
 {
   "name": "lichtregie",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "productName": "Lichtregie",
   "main": "desktop.cjs",
@@ -26,6 +26,7 @@
     "files": ["desktop.cjs", "server.cjs", "lib/**", "public/**", "package.json"],
     "mac": {
       "target": "dmg",
+      "icon": "public/gemeinde.png",
       "artifactName": "Lichtregie-${version}-mac-${arch}.${ext}",
       "category": "public.app-category.utilities",
       "identity": "-",
@@ -33,6 +34,7 @@
     },
     "win": {
       "target": "nsis",
+      "icon": "public/gemeinde.png",
       "artifactName": "Lichtregie-${version}-windows-${arch}.${ext}"
     },
     "nsis": {

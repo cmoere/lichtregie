@@ -41,6 +41,12 @@ npm.cmd start
 
 Ein Universum mit 512 Kanälen und bis zu vier Dimmer- oder RGB-Geräten ist vorgesehen. Unbelegte Kanäle bleiben auf null. Die USB-Protokolllogik und Portauswahl sind mit simulierten Geräten getestet. Der Praxistest am EUROLITE MK2 steht noch aus.
 
+## Gottesdienst bedienen
+
+- Öffne **Gottesdienst** und tippe auf eine Szene. Die aktive Szene ist markiert und wird mit ihrer gespeicherten Überblendzeit aufgerufen.
+- Neue Profile beginnen mit Einlass, Lobpreis, Predigt, Gebet, Abendmahl und Ausklang. In einem bestehenden Profil kannst du sie unter **Einrichtung** über **Gemeinde-Szenen hinzufügen** ergänzen. Eigene Szenen erstellst du, indem du die Scheinwerfer einstellst und einen Namen sowie die Überblendzeit speicherst.
+- **Helligkeit** regelt alle Geräte. **Licht aus** setzt die Ausgabe auf null. Mit **Licht einschalten** kehrst du zur zuletzt gewählten Szene zurück.
+
 ## Änderungen prüfen
 
 Nutze `npm test` auf dem Mac oder `npm.cmd test` in Windows PowerShell. GitHub Actions führt die Tests auf beiden Betriebssystemen aus und erzeugt nach erfolgreichen Checks ein ZIP mit dem Quellcode.

@@ -5,22 +5,43 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="lichtregie-session" content="__LOCAL_API_KEY__">
   <title>Lichtregie</title>
+  <link rel="icon" href="/gemeinde.png" type="image/png">
   <link rel="stylesheet" href="/styles.css">
   <script src="/app.js" defer></script>
 </head>
 <body>
 <div id="lps">
   <header class="lp-header">
-    <div class="lp-brand"><h1>Lichtregie</h1><span class="lp-mode">Simulation</span></div>
+    <div class="lp-brand">
+      <img src="/gemeinde.png" width="42" height="42" alt="">
+      <div><h1>Lichtregie</h1><span class="lp-mode">Simulation</span></div>
+    </div>
+    <nav class="lp-view-switch" aria-label="Ansicht">
+      <button type="button" data-live-tab aria-pressed="true" aria-controls="lp-live">Gottesdienst</button>
+      <button type="button" data-setup-tab aria-pressed="false" aria-controls="lp-setup">Einrichtung</button>
+    </nav>
     <div class="lp-transport">
-      <label class="lp-master">Master
+      <label class="lp-master">Helligkeit
         <input data-master type="range" min="0" max="100" value="100">
         <output data-master-label>100 %</output>
       </label>
-      <button class="lp-black" type="button" aria-pressed="false" data-black>Blackout</button>
+      <button class="lp-black" type="button" data-black>Licht aus</button>
     </div>
   </header>
-  <div class="lp-body">
+  <main>
+  <section class="lp-live" id="lp-live" data-live aria-labelledby="lp-scenes-heading">
+    <div class="lp-live-heading">
+      <h2 id="lp-scenes-heading">Szenen</h2>
+      <p data-live-state role="status"></p>
+    </div>
+    <div class="lp-scene-grid" data-scene-grid></div>
+    <div class="lp-empty" data-empty hidden>
+      <p>Noch sind keine Szenen gespeichert.</p>
+      <button type="button" data-empty-setup>Einrichtung öffnen</button>
+    </div>
+    <progress class="lp-progress lp-live-progress" max="1" value="0" hidden data-live-progress aria-label="Überblendung"></progress>
+  </section>
+  <div class="lp-body" id="lp-setup" data-setup hidden>
     <section class="lp-panel" aria-label="Virtuelle Bühne">
       <div class="lp-titlebar"><h2>Bühne</h2><span class="lp-caption lp-state" data-state role="status"></span></div>
       <div class="lp-stage">
@@ -40,7 +61,7 @@
     </section>
     <section class="lp-panel lp-cues" aria-label="Cue-Liste">
       <div class="lp-titlebar">
-        <h2>Cues</h2>
+        <h2>Szenen bearbeiten</h2>
         <div class="lp-play">
           <button type="button" data-back>Zurück</button>
           <button class="lp-go" type="button" data-go>GO</button>
@@ -49,10 +70,11 @@
       <progress class="lp-progress" max="1" value="0" hidden aria-label="Überblendung"></progress>
       <ol class="lp-list" data-cues></ol>
       <form class="lp-form">
-        <input name="cueName" aria-label="Cue-Name" placeholder="Cue-Name" maxlength="32" required>
-        <label>Fade <input name="fade" type="number" step="0.1" min="0" max="30" value="1.5" required aria-label="Überblendzeit in Sekunden"> s</label>
-        <button data-add>Cue speichern</button>
+        <input name="cueName" aria-label="Szenenname" placeholder="Szenenname" maxlength="32" required>
+        <label>Überblendung <input name="fade" type="number" step="0.1" min="0" max="30" value="1.5" required aria-label="Überblendzeit in Sekunden"> s</label>
+        <button data-add>Szene speichern</button>
       </form>
+      <button class="lp-templates" type="button" data-add-templates hidden>Gemeinde-Szenen hinzufügen</button>
     </section>
 <section class="lp-panel lp-dmx" aria-label="DMX-Patch">
   <h2>USB-DMX</h2>
@@ -66,13 +88,13 @@
     <p class="lp-caption">Trage die absoluten DMX-Kanäle aus dem Handbuch ein. Freie Felder bleiben unbelegt.</p>
     <table><thead><tr><th scope="col">Gerät</th><th scope="col">Dimmer</th><th scope="col">R</th><th scope="col">G</th><th scope="col">B</th></tr></thead><tbody data-dmx-addresses></tbody></table>
   </fieldset>
-  <div class="lp-dmx-actions">
-    <button type="button" data-dmx-start>DMX starten</button>
-    <button type="button" data-dmx-stop disabled>DMX stoppen</button>
-    <span role="status" data-dmx-status>Ausgabe aus</span>
-  </div>
 </section>
   </div>
+  </main>
+  <footer class="lp-output">
+    <span role="status" data-dmx-status>DMX-Ausgabe aus</span>
+    <button type="button" data-dmx-toggle>DMX starten</button>
+  </footer>
 </div>
 </body>
 </html>
