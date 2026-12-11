@@ -20,7 +20,7 @@ jobs:
         include:
           - platform: mac
             arch: arm64
-            runner: macos-15
+            runner: macos-latest
             extension: dmg
           - platform: mac
             arch: x64
