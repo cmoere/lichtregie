@@ -174,7 +174,7 @@ async function openWindow() {
       expect(!rejected.ok && !(await rejected.json()).id, 'DMX konnte ohne USB-Interface gestartet werden');
       field('patch-tab').click();
       expect(field('dmx-addresses').children.length === 0, 'Vorgefüllte Geräte im neuen Projekt');
-      expect(field('monitor').hidden && !field('monitor-offline').hidden, 'DMX-Werte ohne laufende Ausgabe');
+      expect(getComputedStyle(field('monitor')).display === 'none' && !field('monitor-offline').hidden, 'DMX-Werte ohne laufende Ausgabe');
       const add = field('add-device');
       add.elements.fixtureName.value = 'Dimmer vorne';
       add.elements.fixtureProfile.value = 'dimmer';

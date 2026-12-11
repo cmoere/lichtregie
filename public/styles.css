@@ -320,6 +320,7 @@ body { margin: 0; padding: 18px; background: var(--canvas); }
 #lps .lp-monitor-heading select { margin-left: 6px; }
 #lps .lp-monitor-note { margin: 0 0 10px; }
 #lps .lp-dmx-monitor { display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); gap: 4px; }
+#lps .lp-dmx-monitor[hidden] { display: none; }
 #lps .lp-dmx-monitor div {
   display: grid;
   justify-items: center;
