@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="lichtregie-session" content="__LOCAL_API_KEY__">
+  <title>Lichtregie</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+<div id="lps">
+  <header class="lp-header">
+    <div class="lp-brand"><h1>Lichtregie</h1><span class="lp-mode">Simulation</span></div>
+    <div class="lp-transport">
+      <label class="lp-master">Master
+        <input data-master type="range" min="0" max="100" value="100">
+        <output data-master-label>100 %</output>
+      </label>
+      <button class="lp-black" type="button" aria-pressed="false" data-black>Blackout</button>
+    </div>
+  </header>
+  <div class="lp-body">
+    <section class="lp-panel" aria-label="Virtuelle Bühne">
+      <div class="lp-titlebar"><h2>Bühne</h2><span class="lp-caption lp-state" data-state role="status"></span></div>
+      <div class="lp-stage">
+        <canvas aria-hidden="true"></canvas>
+        <div class="lp-stage-hits" data-stage-hits></div>
+      </div>
+      <div class="lp-patch" data-fixtures aria-label="Scheinwerfer"></div>
+    </section>
+    <section class="lp-panel lp-editor" aria-label="Scheinwerfer bearbeiten">
+      <h3 data-selected></h3>
+      <label>
+        <span class="lp-field">Intensität <output data-level-label></output></span>
+        <input type="range" min="0" max="100" data-level>
+      </label>
+      <label class="lp-field lp-color">Farbe <input type="color" data-color></label>
+      <div class="lp-swatches" data-swatches></div>
+    </section>
+    <section class="lp-panel lp-cues" aria-label="Cue-Liste">
+      <div class="lp-titlebar">
+        <h2>Cues</h2>
+        <div class="lp-play">
+          <button type="button" data-back>Zurück</button>
+          <button class="lp-go" type="button" data-go>GO</button>
+        </div>
+      </div>
+      <progress class="lp-progress" max="1" value="0" hidden aria-label="Überblendung"></progress>
+      <ol class="lp-list" data-cues></ol>
+      <form class="lp-form">
+        <input name="cueName" aria-label="Cue-Name" placeholder="Cue-Name" maxlength="32" required>
+        <label>Fade <input name="fade" type="number" step="0.1" min="0" max="30" value="1.5" required aria-label="Überblendzeit in Sekunden"> s</label>
+        <button data-add>Cue speichern</button>
+      </form>
+    </section>
+<section class="lp-panel lp-dmx" aria-label="DMX-Patch">
+  <h2>USB-DMX</h2>
+  <fieldset data-dmx-config aria-label="Port und Patch">
+    <div class="lp-port">
+      <label for="lp-serial">Port</label>
+      <select id="lp-serial" data-dmx-port><option value="">USB-Port wählen</option></select>
+      <button type="button" data-dmx-refresh>Aktualisieren</button>
+      <button type="button" data-dmx-probe>Interface prüfen</button>
+    </div>
+    <p class="lp-caption">Trage die absoluten DMX-Kanäle aus dem Handbuch ein. Freie Felder bleiben unbelegt.</p>
+    <table><thead><tr><th scope="col">Gerät</th><th scope="col">Dimmer</th><th scope="col">R</th><th scope="col">G</th><th scope="col">B</th></tr></thead><tbody data-dmx-addresses></tbody></table>
+  </fieldset>
+  <div class="lp-dmx-actions">
+    <button type="button" data-dmx-start>DMX starten</button>
+    <button type="button" data-dmx-stop disabled>DMX stoppen</button>
+    <span role="status" data-dmx-status>Ausgabe aus</span>
+  </div>
+</section>
+  </div>
+</div>
+</body>
+</html>
