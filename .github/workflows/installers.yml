@@ -58,12 +58,15 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $process = Start-Process -FilePath 'dist/win-unpacked/Lichtregie.exe' -ArgumentList '--smoke-test' -PassThru
+          $stdout = Join-Path $env:RUNNER_TEMP 'lichtregie-smoke-stdout.log'
+          $stderr = Join-Path $env:RUNNER_TEMP 'lichtregie-smoke-stderr.log'
+          $process = Start-Process -FilePath 'dist/win-unpacked/Lichtregie.exe' -ArgumentList '--smoke-test' -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
           if (-not $process.WaitForExit(45000)) {
             $process.Kill()
             throw 'The packaged app timed out.'
           }
           if ($process.ExitCode -ne 0) {
+            Get-Content $stdout, $stderr
             throw "The packaged app exited with code $($process.ExitCode)."
           }
       - uses: actions/upload-artifact@v4

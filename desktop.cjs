@@ -157,7 +157,7 @@ async function openWindow() {
 
   if (smokeTest) {
     await window.webContents.executeJavaScript(`(async () => {
-      const field = name => document.querySelector('[data-' + name + ']');
+      const field = name => document.getElementById('lps').querySelector('[data-' + name + ']');
       const scenes = field('scene-grid');
       const expect = (condition, message) => { if (!condition) throw Error(message); };
       await document.querySelector('.lp-brand img').decode();
