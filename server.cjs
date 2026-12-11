@@ -34,11 +34,17 @@ function portCall(port, method, ...args) {
   });
 }
 
+async function writeFrame(port, frame) {
+  if (!port.isOpen) throw Error("Die DMX-Verbindung ist unterbrochen.");
+  await portCall(port, "write", frame);
+  if (!port.isOpen) throw Error("Die DMX-Verbindung ist unterbrochen.");
+  await portCall(port, "drain");
+}
+
 async function clearPort(port) {
   if (!port.isOpen) return;
   for (let count = 0; count < 3; count += 1) {
-    await portCall(port, "write", blackPacket);
-    await portCall(port, "drain");
+    await writeFrame(port, blackPacket);
     if (count < 2) await new Promise(resolve => setTimeout(resolve, 45));
   }
 }
@@ -49,7 +55,10 @@ async function endOutput() {
   changing = true;
   output = null;
   try {
-    try { await clearPort(previous.port); }
+    try {
+      await previous.pending?.catch(() => {});
+      await clearPort(previous.port);
+    }
     finally {
       if (previous.port.isOpen) await portCall(previous.port, "close");
     }
@@ -58,12 +67,7 @@ async function endOutput() {
   }
 }
 
-function serialFailure(error) {
-  console.error(error.message);
-  endOutput().catch(problem => console.error(problem.message));
-}
-
-async function connectInterface(path, enableOutput) {
+async function connectInterface(path, firstFrame) {
   if (shuttingDown) throw Error("Das Lichtpult wird beendet.");
   if (output || changing) throw Error("Es läuft bereits eine DMX-Verbindung.");
   if (!isSerialPort(path)) throw Error("Wähle den USB-Seriell-Port deines Interfaces.");
@@ -73,20 +77,28 @@ async function connectInterface(path, enableOutput) {
     const devices = await SerialPort.list();
     if (!devices.some(entry => entry.path === path)) throw Error("Der gewählte Port wurde nicht gefunden.");
     port = new SerialPort({path, baudRate: 57600, autoOpen: false, lock: true});
-    port.on("error", serialFailure);
+    const disconnected = error => {
+      if (output?.port !== port) return;
+      if (error) console.error(error.message);
+      endOutput().catch(problem => console.error(problem.message));
+    };
+    port.on("error", disconnected);
+    port.on("close", disconnected);
     await portCall(port, "open");
     await widgetHandshake(port);
     if (shuttingDown) throw Error("Das Lichtpult wird beendet.");
-    if (!enableOutput) {
+    if (!firstFrame) {
       await portCall(port, "close");
       return null;
     }
+    await writeFrame(port, firstFrame);
+    if (!port.isOpen) throw Error("Die DMX-Verbindung wurde beim Start unterbrochen.");
+    if (shuttingDown) throw Error("Das Lichtpult wird beendet.");
     output = {
       port,
       id: crypto.randomBytes(16).toString("hex"),
       lastFrame: Date.now(),
-      frame: blackPacket,
-      writing: false
+      pending: null
     };
     return output.id;
   } catch (error) {
@@ -97,19 +109,23 @@ async function connectInterface(path, enableOutput) {
   }
 }
 
-function sendLatestFrame() {
+function checkOutputTimeout() {
   const current = output;
   if (!current) return;
   if (Date.now() - current.lastFrame > keepaliveMs || !current.port.isOpen) {
     endOutput().catch(error => console.error(error.message));
-    return;
   }
-  if (current.writing) return;
-  current.writing = true;
-  current.port.write(current.frame, error => {
-    current.writing = false;
-    if (error && output === current) serialFailure(error);
-  });
+}
+
+async function sendOutputFrame(current, frame) {
+  current.pending = writeFrame(current.port, frame);
+  try {
+    await current.pending;
+    if (output !== current || !current.port.isOpen) throw Error("Die DMX-Verbindung ist unterbrochen.");
+    current.lastFrame = Date.now();
+  } finally {
+    current.pending = null;
+  }
 }
 
 async function requestJson(req) {
@@ -160,20 +176,29 @@ async function route(req, res) {
     const body = await requestJson(req);
     if (!body || typeof body !== "object") throw Error("Ungültige Anfrage.");
     if (req.url === "/probe") {
-      await connectInterface(body.path, false);
+      await connectInterface(body.path);
       return response(res, 200, {});
     }
-    if (req.url === "/start") return response(res, 200, {id: await connectInterface(body.path, true)});
-    if (!output || body.id !== output.id) {
+    if (req.url === "/start") {
+      const firstFrame = frameFromLevels(body.levels);
+      return response(res, 200, {id: await connectInterface(body.path, firstFrame)});
+    }
+    const current = output;
+    if (!current || body.id !== current.id) {
       return response(res, 409, {error: "Die DMX-Verbindung ist unterbrochen."});
     }
     if (req.url === "/stop") {
       await endOutput();
       return response(res, 200, {});
     }
+    if (current.pending) return response(res, 409, {error: "Ein DMX-Frame wird bereits übertragen."});
     const frame = frameFromLevels(body.levels);
-    output.frame = frame;
-    output.lastFrame = Date.now();
+    try {
+      await sendOutputFrame(current, frame);
+    } catch (error) {
+      if (output === current) endOutput().catch(problem => console.error(problem.message));
+      throw error;
+    }
     return response(res, 200, {});
   } catch (error) {
     response(res, 400, {error: error.message});
@@ -196,7 +221,7 @@ async function startServer() {
       resolve();
     });
   });
-  clock = setInterval(sendLatestFrame, 40);
+  clock = setInterval(checkOutputTimeout, 100);
   return `http://${host}:${portNumber}`;
 }
 

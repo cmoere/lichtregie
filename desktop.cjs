@@ -133,7 +133,8 @@ async function openWindow() {
       preload: join(__dirname, "preload.cjs"),
       sandbox: true,
       contextIsolation: true,
-      nodeIntegration: false
+      nodeIntegration: false,
+      backgroundThrottling: false
     }
   });
   window.webContents.setWindowOpenHandler(() => ({action: "deny"}));
@@ -161,46 +162,42 @@ async function openWindow() {
       const scenes = field('scene-grid');
       const expect = (condition, message) => { if (!condition) throw Error(message); };
       await document.querySelector('.lp-brand img').decode();
-      expect(scenes.children.length === 6 && field('setup').hidden, 'Gottesdienst-Ansicht fehlt');
-      scenes.children[2].click();
-      expect(scenes.children[2].getAttribute('aria-current') === 'true', 'Szene wurde nicht gewählt');
-      expect(field('live-state').textContent.includes('Predigt'), 'Szenenname fehlt');
-      expect(!field('live-progress').hidden, 'Überblendung fehlt');
-      field('black').click();
-      expect(field('live-state').textContent === 'Licht ist aus', 'Licht aus fehlt');
-      field('black').click();
+      expect(scenes.children.length === 0 && !field('empty').hidden && field('setup').hidden, 'Ein neues Projekt muss leer sein');
+      expect(!document.querySelector('canvas'), 'Bühnenanimation im Pult');
+      expect(field('go').disabled && field('black').disabled && field('live-progress').hidden, 'Live-Steuerung ist ohne USB aktiv');
+      expect(field('live-state').textContent === 'Ausgabe aus', 'Ausgabestatus ohne USB ist falsch');
+      const key = document.querySelector('meta[name=lichtregie-session]').content;
+      const rejected = await fetch('/start', {
+        method: 'POST', headers: {'Content-Type': 'application/json', 'X-Lichtpult-Key': key},
+        body: JSON.stringify({path: 'ungültiger-port', levels: Array(512).fill(0)})
+      });
+      expect(!rejected.ok && !(await rejected.json()).id, 'DMX konnte ohne USB-Interface gestartet werden');
+      field('patch-tab').click();
+      expect(field('dmx-addresses').children.length === 0, 'Vorgefüllte Geräte im neuen Projekt');
+      expect(field('monitor').hidden && !field('monitor-offline').hidden, 'DMX-Werte ohne laufende Ausgabe');
+      const add = field('add-device');
+      add.elements.fixtureName.value = 'Dimmer vorne';
+      add.elements.fixtureProfile.value = 'dimmer';
+      add.elements.fixtureStart.value = '21';
+      add.requestSubmit();
       field('setup-tab').click();
       expect(!field('setup').hidden && field('live').hidden, 'Programmer fehlt');
       expect(field('pan').closest('label').hidden && field('gobo').closest('label').hidden, 'Ungepatchte Eigenschaften sind sichtbar');
       const form = document.querySelector('.lp-form');
-      field('cues').children[2].firstElementChild.click();
-      expect(form.elements.cueName.value === 'Predigt', 'Szene wurde nicht zum Bearbeiten geladen');
-      document.querySelector('[data-fixture-group=all]').click();
+      form.elements.cueName.value = 'Predigt';
+      form.elements.fade.value = '0';
       field('level').value = '37';
       field('level').dispatchEvent(new Event('input', {bubbles: true}));
       form.requestSubmit();
-      const programmed = JSON.parse(localStorage.getItem('lichtpult-simulator-v1'));
-      expect(programmed.cues[2].lights.every(light => light.level === 37), 'Gruppenprogrammierung fehlt');
-      expect(programmed.lights[0].level === 90, 'Der Programmer hat die Live-Ausgabe geändert');
-      field('new-cue').click();
-      form.elements.cueName.value = 'Abendgottesdienst';
-      form.elements.fade.value = '0';
-      form.requestSubmit();
+      const project = () => JSON.parse(localStorage.getItem('lichtregie-project-v2'));
+      expect(project().cues[0].lights[0].level === 37, 'Gerätewert wurde nicht gespeichert');
+      expect(project().lights[0].level === 0 && field('draft-output').disabled, 'Offline-Entwurf verändert die Live-Ausgabe');
       field('live-tab').click();
-      expect(scenes.children[6].textContent === 'Abendgottesdienst', 'Eigene Szene fehlt');
-      scenes.children[6].click();
-      await new Promise(resolve => setTimeout(resolve, 50));
-      const saved = JSON.parse(localStorage.getItem('lichtpult-simulator-v1'));
-      expect(saved.active === 6 && saved.cues[6].name === 'Abendgottesdienst', 'Szene wurde nicht gespeichert');
+      expect(scenes.children[0].textContent === 'Predigt' && scenes.children[0].disabled, 'Szenentaste ist offline bedienbar oder fehlt');
+      scenes.children[0].click();
+      expect(project().active === -1 && scenes.children[0].getAttribute('aria-current') === 'false', 'Offline-Szene wird als aktiv angezeigt');
       field('patch-tab').click();
-      const patchRow = field('dmx-addresses').firstElementChild;
-      patchRow.querySelector('select').value = 'dimmerRgb';
-      patchRow.querySelector('.lp-profile input').value = '21';
-      patchRow.querySelector('.lp-profile button').click();
-      const patch = JSON.parse(localStorage.getItem('lichtpult-simulator-v1')).fixtures;
-      expect(patch[0].channels.slice(0, 4).join(',') === '21,22,23,24', 'Geräteprofil fehlt');
-      expect(field('monitor').children[20].classList.contains('lp-channel-assigned'), 'DMX-Monitor fehlt');
-      const add = field('add-device');
+      expect(project().fixtures[0].channels[0] === 21, 'DMX-Startadresse fehlt');
       add.elements.fixtureName.value = 'Proben-Head';
       add.elements.fixtureProfile.value = 'moving';
       add.elements.fixtureProfile.dispatchEvent(new Event('change', {bubbles: true}));
@@ -213,10 +210,10 @@ async function openWindow() {
       }
       field('setup-tab').click();
       expect(!field('pan').closest('label').hidden && field('gobo').closest('label').hidden, 'Geräteauswahl filtert die Eigenschaften nicht');
-      const beforeLayout = JSON.parse(localStorage.getItem('lichtpult-simulator-v1')).fixtures[4].x;
+      const beforeLayout = project().fixtures[1].x;
       field('stage-layout').click();
       field('stage-hits').lastElementChild.dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowRight', bubbles: true}));
-      const afterLayout = JSON.parse(localStorage.getItem('lichtpult-simulator-v1')).fixtures[4].x;
+      const afterLayout = project().fixtures[1].x;
       expect(afterLayout === beforeLayout + 1, 'Position im Bühnenlayout wurde nicht gespeichert');
       field('stage-layout').click();
       field('pan').value = '75';
@@ -224,9 +221,9 @@ async function openWindow() {
       field('effect-kind').value = 'circle';
       field('effect-kind').dispatchEvent(new Event('change', {bubbles: true}));
       form.requestSubmit();
-      const programmedHead = JSON.parse(localStorage.getItem('lichtpult-simulator-v1'));
-      expect(programmedHead.cues[6].lights[4].pan === 75 && programmedHead.cues[6].lights[4].effect.kind === 'circle', 'Der Bewegungseffekt fehlt in der Szene');
-      expect(programmedHead.lights[4].pan === 50, 'Programmer verändert die Live-Position');
+      const programmedHead = project();
+      expect(programmedHead.cues[0].lights[1].pan === 75 && programmedHead.cues[0].lights[1].effect.kind === 'circle', 'Der Bewegungseffekt fehlt in der Szene');
+      expect(programmedHead.lights[1].pan === 50, 'Programmer verändert die Live-Position');
       field('patch-tab').click();
       window.confirm = () => true;
       field('dmx-addresses').lastElementChild.querySelector('th button').click();
@@ -241,6 +238,16 @@ async function openWindow() {
       appearance.value = 'light';
       appearance.dispatchEvent(new Event('change', {bubbles: true}));
       expect(localStorage.getItem('lichtregie-appearance') === 'light', 'Darstellung wurde nicht gespeichert');
+      localStorage.setItem('lichtpult-simulator-v1', JSON.stringify(project()));
+      localStorage.removeItem('lichtregie-project-v2');
+    })()`);
+    await window.loadURL(url);
+    await window.webContents.executeJavaScript(`(() => {
+      const scene = document.querySelector('[data-scene-grid] button');
+      const dimmer = document.querySelector('[data-dmx-channel="0"]');
+      if (scene?.textContent !== 'Predigt' || !scene.disabled || dimmer?.value !== '21') {
+        throw Error('Szenenliste oder DMX-Patch aus dem bisherigen Projekt fehlt');
+      }
     })()`);
     app.quit();
   }

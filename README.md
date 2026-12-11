@@ -1,6 +1,6 @@
 # Lichtregie
 
-Lokales Lichtpult für macOS und Windows mit virtueller Bühne, Cue-Liste, Überblendungen und USB-DMX-Ausgabe. Die App läuft im Browser und verbindet sich über einen lokalen Node.js-Prozess mit dem Interface.
+Desktop-Lichtpult für macOS und Windows mit Geräte-Patch, Szenentasten, Überblendungen und USB-DMX-Ausgabe.
 
 ## Installieren
 
@@ -37,19 +37,16 @@ npm.cmd start
 1. Stecke das Interface per USB an. Wähle im Pult den seriellen Port. Unter Windows erscheint ein erkanntes Interface als COM-Port, zum Beispiel `COM3`. Die Nummer steht im Geräte-Manager unter **Anschlüsse (COM & LPT)**. Auf dem Mac beginnen die Ports mit `/dev/cu.`.
 2. Klicke **Interface prüfen**. Der Test fragt Geräteparameter über das USB-DMX-Pro-Protokoll ab und sendet keine DMX-Frames.
 3. Trage die absoluten DMX-Kanäle für Dimmer und gegebenenfalls RGB ein. Bei Startadresse 17 und Dimmer auf Gerätekanal 1 trägst du `17` ein.
-4. Beginne mit einem Scheinwerfer und Master auf 0 %. Klicke **DMX starten** und ziehe den Master langsam hoch. Beende die Ausgabe über **DMX stoppen**.
+4. Stelle **Helligkeit** auf 0 % und klicke **DMX starten**. Sobald der erste DMX-Frame an den seriellen Port geschrieben wurde, meldet die App **DMX-Ausgabe aktiv**. Wähle eine Szene, klicke **Licht einschalten** und ziehe die Helligkeit hoch. **DMX stoppen** beendet die Ausgabe.
 
 Ein Universum mit 512 Kanälen unterstützt bis zu 32 Geräte. Für Dimmer und RGB-Geräte stehen allgemeine Kanalprofile bereit. Beim Moving-Head-Profil ordnest du die Kanäle anhand des Gerätehandbuchs zu. Für Pan, Tilt und Zoom werden 8-Bit-Kanäle verwendet. Gobo und Shutter verwenden den eingestellten DMX-Wert. Unbelegte Kanäle bleiben auf null. Der Praxistest am EUROLITE MK2 steht noch aus.
 
 ## Lichtshow programmieren und bedienen
 
-- **Patch** enthält die Geräteliste, USB-Auswahl, die Kanalzuordnung, Bühnenpositionen und einen Monitor für die 512 Ausgangswerte. Beim Update werden vorhandene DMX-Adressen und Szenen übernommen.
-- **Programmer** zeigt die Bühne mit einem unabhängigen Entwurf. Über **Bühne anordnen** kannst du Geräte mit der Maus oder den Pfeiltasten auf der Vorschau verschieben. Bei einer Mehrfachauswahl stehen die gemeinsamen Geräteeigenschaften zur Verfügung. Kreisbewegung erscheint bei Geräten mit Pan und Tilt. Für Intensität und RGB gibt es Pulsieren und Farbwechsel. **Entwurf live ausgeben** überträgt den Entwurf auf die laufende Ausgabe.
-- **Live** zeigt die Ausgabevorschau und die Szenentasten. **GO** ruft die nächste Szene in der gespeicherten Reihenfolge auf.
-
-- Tippe in **Live** auf eine Szene. Lichtregie markiert die Auswahl und ruft sie mit ihrer gespeicherten Überblendzeit auf.
-- Neue Profile beginnen mit Einlass, Lobpreis, Predigt, Gebet, Abendmahl und Ausklang. In einem bestehenden Profil kannst du sie im **Programmer** über **Gemeinde-Szenen hinzufügen** ergänzen.
-- **Helligkeit** regelt alle Geräte. **Licht aus** setzt die Ausgabe auf null. Mit **Licht einschalten** kehrst du zur zuletzt gewählten Szene zurück.
+- **Patch** enthält die Geräteliste, USB-Auswahl und Kanalzuordnung. Unter **Gesendete DMX-Werte** stehen die 512 zuletzt erfolgreich an den USB-Port geschriebenen Werte. Beim Update werden vorhandene DMX-Adressen und Szenen übernommen. Eine Neuinstallation beginnt mit einem leeren Projekt.
+- **Programmer** bearbeitet Szenen auch ohne angeschlossenes Interface. Auf dem Geräteplan kannst du die Positionen mit der Maus oder den Pfeiltasten anordnen. Bei einer Mehrfachauswahl stehen die gemeinsamen Geräteeigenschaften zur Verfügung. **Entwurf live ausgeben** überträgt den Entwurf bei laufender USB-DMX-Ausgabe.
+- **Live** zeigt die Szenentasten und den Ausgabestatus. Die Tasten sind bei laufender Ausgabe verfügbar. **GO** ruft die nächste Szene mit ihrer gespeicherten Überblendzeit auf.
+- **Licht aus** setzt die Helligkeit auf null und erhält die Position von Moving Heads. **Licht einschalten** gibt die Helligkeit wieder frei. Nach jedem Start der USB-DMX-Ausgabe ist der Blackout zunächst aktiv.
 
 ## Einstellungen und Online-Szenenplan
 

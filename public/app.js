@@ -1,48 +1,29 @@
 import {
   channelNames, cueLimit, deviceProfiles, effectProperties, effects, emptyChannels, fixtureLimit,
   interpolateLights, legacyFixtures, moveCue, newLight, normalizeCues, normalizeFixture,
-  outputLevels, profileChannels, restoreProject, sampleLight, supports, validNumber, validatePatch
+  outputLevels, profileChannels, restoreProject, supports, validNumber, validatePatch
 } from "./show-model.mjs";
 
 (() => {
 
 const clamp = (min, value, max) => Math.min(max, Math.max(min, value));
-const look = (levels, colors) => levels.map((level, index) => ({...newLight(), level, color: colors[index]}));
 const cloneLook = lights => lights.map(light => ({...light, effect: light.effect && {...light.effect}}));
-const cloneCue = cue => ({...cue, lights: cloneLook(cue.lights)});
-const initialCues = [
-  {name: "Einlass", fade: 1.5, lights: look([66, 53, 56, 64], ["#ffd59d", "#e49c56", "#ffc28a", "#ffddb2"])},
-  {name: "Lobpreis", fade: 1.8, lights: look([68, 87, 87, 68], ["#fff6dc", "#47b3be", "#496cbd", "#fff6dc"])},
-  {name: "Predigt", fade: 1, lights: look([90, 36, 36, 90], ["#fff0d6", "#e6d6ad", "#e6d6ad", "#fff0d6"])},
-  {name: "Gebet", fade: 2.5, lights: look([25, 30, 30, 25], ["#e6bb86", "#7868bc", "#6e75b5", "#e6bb86"])},
-  {name: "Abendmahl", fade: 2, lights: look([58, 45, 45, 58], ["#ffb970", "#e68155", "#e68155", "#ffb970"])},
-  {name: "Ausklang", fade: 2, lights: look([48, 62, 62, 48], ["#fff2dc", "#99bc83", "#94c9ac", "#fff2dc"])}
-];
 function defaults() {
-  const cues = initialCues.map(cloneCue);
-  return {version: 2, master: 100, blackout: false, active: 0, fixtures: legacyFixtures(), lights: cloneLook(cues[0].lights), cues};
+  return {version: 2, master: 100, blackout: false, active: -1, fixtures: [], lights: [], cues: []};
 }
 function removeCue(state, index) {
   state.cues.splice(index, 1);
   if (state.active > index) state.active -= 1;
   else if (state.active === index) state.active = -1;
 }
-function effectiveLevel(state, light) {
-  return state.blackout ? 0 : light.level * state.master / 10000;
-}
-
-
 const root = document.getElementById("lps");
 const field = name => root.querySelector("[data-" + name + "]");
-const stages = {
-  live: field("live-stage"),
-  setup: field("draft-stage")
-};
 const form = root.querySelector("form");
 const nameInput = form.elements.cueName;
 const fadeInput = form.elements.fade;
 const progressBars = root.querySelectorAll("progress");
-const storageKey = "lichtpult-simulator-v1";
+const storageKey = "lichtregie-project-v2";
+const legacyStorageKey = "lichtpult-simulator-v1";
 const legacyPatchKey = "lichtpult-dmx-patch-v1";
 const appearanceKey = "lichtregie-appearance";
 const appearanceModes = new Set(["system", "light", "dark"]);
@@ -51,23 +32,27 @@ const swatches = [
   ["Pink", "#e464b9"], ["Violett", "#704fff"], ["Eisblau", "#59e5ff"]
 ];
 const fadeFormat = new Intl.NumberFormat("de-DE", {maximumFractionDigits: 1});
-let state = restoreProject(window.openai?.widgetState?.privateContent) || readLocal() || defaults();
+let state = readLocal() || defaults();
 let selected = new Set(state.fixtures.length ? [0] : []);
 let fixtureButtons = [];
 let view = "live";
 let layoutMode = false;
 let draftLights = cloneLook(state.lights);
 let liveClock = performance.now();
-let draftClock = liveClock;
 let editingCue = null;
 let draftDirty = false;
 let animationId = 0;
 let destination;
 let onlineRevision = null;
+let session = null;
+let transmission = null;
+let busy = false;
 
 function readLocal() {
   try {
-    const snapshot = JSON.parse(window.localStorage.getItem(storageKey));
+    const stored = restoreProject(JSON.parse(window.localStorage.getItem(storageKey)));
+    if (stored) return stored;
+    const snapshot = JSON.parse(window.localStorage.getItem(legacyStorageKey));
     let oldPatch = [];
     if (snapshot?.version === 1) {
       try {
@@ -81,30 +66,9 @@ function readLocal() {
 }
 function persist() {
   const snapshot = {...state, lights: destination || state.lights};
-  if (typeof window.openai?.setWidgetState === "function") {
-    const payload = JSON.parse(JSON.stringify(snapshot));
-    Promise.resolve(window.openai.setWidgetState({privateContent: payload})).catch(() => storeLocal(payload));
-  } else {
-    storeLocal(snapshot);
-  }
-}
-function storeLocal(snapshot) {
   try { window.localStorage.setItem(storageKey, JSON.stringify(snapshot)); }
-  catch { /* Storage can be unavailable in the viewer. */ }
+  catch { /* The project remains available for this session. */ }
 }
-window.addEventListener("openai:set_globals", event => {
-  const restored = restoreProject(event.detail?.globals?.widgetState?.privateContent);
-  if (!restored) return;
-  const snapshot = {...state, lights: destination || state.lights};
-  if (JSON.stringify(restored) === JSON.stringify(snapshot)) return;
-  stopFade();
-  state = restored;
-  selected = new Set(state.fixtures.length ? [0] : []);
-  renderRig();
-  resetProgrammer();
-  renderCues();
-  render();
-});
 
 function button(label, action) {
   const element = document.createElement("button");
@@ -235,9 +199,8 @@ function fixtureControls(fixture, index) {
     if (pointer !== event.pointerId) return;
     const area = field("stage-hits").getBoundingClientRect();
     fixture.x = clamp(8, Math.round((event.clientX - area.left) / area.width * 100), 92);
-    fixture.y = clamp(18, Math.round((event.clientY - area.top) / area.height * 100 + 12), 76);
+    fixture.y = clamp(8, Math.round((event.clientY - area.top) / area.height * 100), 92);
     placeMarker(stageButton, fixture);
-    drawStage();
   });
   stageButton.addEventListener("lostpointercapture", () => {
     if (pointer === null) return;
@@ -252,9 +215,8 @@ function fixtureControls(fixture, index) {
     const x = event.key === "ArrowLeft" ? -step : event.key === "ArrowRight" ? step : 0;
     const y = event.key === "ArrowUp" ? -step : event.key === "ArrowDown" ? step : 0;
     fixture.x = clamp(8, fixture.x + x, 92);
-    fixture.y = clamp(18, fixture.y + y, 76);
+    fixture.y = clamp(8, fixture.y + y, 92);
     placeMarker(stageButton, fixture);
-    drawStage();
     persist();
     renderPatchRows();
   });
@@ -262,15 +224,12 @@ function fixtureControls(fixture, index) {
   field("stage-hits").append(stageButton);
   const patchButton = button(fixture.name, event => select(index, event));
   patchButton.setAttribute("aria-label", fixture.name + " auswählen");
-  const marker = document.createElement("i");
-  marker.setAttribute("aria-hidden", "true");
-  patchButton.append(marker);
   field("fixtures").append(patchButton);
-  return {stageButton, patchButton, marker};
+  return {stageButton, patchButton};
 }
 function placeMarker(marker, fixture) {
   marker.style.left = fixture.x + "%";
-  marker.style.top = Math.max(2, fixture.y - 12) + "%";
+  marker.style.top = fixture.y + "%";
 }
 function setLayoutMode(enabled) {
   layoutMode = enabled;
@@ -282,6 +241,8 @@ function renderRig() {
   field("fixtures").replaceChildren();
   fixtureButtons = state.fixtures.map(fixtureControls);
   field("stage-layout").hidden = state.fixtures.length === 0;
+  field("stage-hits").hidden = state.fixtures.length === 0;
+  field("rig-empty").hidden = state.fixtures.length > 0;
   renderPatchRows();
   renderSelection();
 }
@@ -293,104 +254,6 @@ const colorButtons = swatches.map(([name, color]) => {
   field("swatches").append(swatch);
   return swatch;
 });
-
-function drawStage() {
-  const canvas = stages[view];
-  if (!canvas) return;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return;
-  const rect = canvas.getBoundingClientRect();
-  if (!rect.width || !rect.height) return;
-  const density = Math.min(window.devicePixelRatio || 1, 2);
-  const pixelWidth = Math.round(rect.width * density);
-  const pixelHeight = Math.round(rect.height * density);
-  if (canvas.width !== pixelWidth) canvas.width = pixelWidth;
-  if (canvas.height !== pixelHeight) canvas.height = pixelHeight;
-  ctx.setTransform(canvas.width / rect.width, 0, 0, canvas.height / rect.height, 0, 0);
-  const show = view === "setup" ? {lights: draftLights, master: 100, blackout: false} : state;
-  const elapsed = (performance.now() - (view === "setup" ? draftClock : liveClock)) / 1000;
-  const width = rect.width;
-  const height = rect.height;
-  const floor = height * 0.79;
-  const truss = height * 0.36;
-  const background = ctx.createLinearGradient(0, 0, 0, height);
-  background.addColorStop(0, "#111421");
-  background.addColorStop(0.78, "#10111a");
-  background.addColorStop(0.8, "#1a1c29");
-  background.addColorStop(1, "#10121b");
-  ctx.fillStyle = background;
-  ctx.fillRect(0, 0, width, height);
-
-  ctx.strokeStyle = "#2c3041";
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(0, truss - 9);
-  ctx.lineTo(width, truss - 9);
-  ctx.moveTo(0, truss - 1);
-  ctx.lineTo(width, truss - 1);
-  for (let x = 0; x < width; x += 16) {
-    ctx.moveTo(x, truss - 9);
-    ctx.lineTo(x + 8, truss - 1);
-    ctx.lineTo(x + 16, truss - 9);
-  }
-  ctx.moveTo(0, floor);
-  ctx.lineTo(width, floor);
-  for (let x = 0; x <= width; x += width / 8) {
-    ctx.moveTo(width / 2 + (x - width / 2) * 0.48, floor);
-    ctx.lineTo(x, height);
-  }
-  ctx.stroke();
-
-  ctx.save();
-  ctx.globalCompositeOperation = "screen";
-  const shownLights = state.fixtures.map((fixture, index) => sampleLight(show.lights[index], fixture, elapsed, index));
-  state.fixtures.forEach((fixture, index) => {
-    const light = shownLights[index];
-    const level = effectiveLevel(show, light);
-    if (!level) return;
-    const x = fixture.x / 100 * width;
-    const y = Math.min(floor - 15, fixture.y / 100 * height);
-    const target = width * clamp(0.04, 0.5 + (fixture.x / 100 - 0.5) * 0.47 + (supports(fixture, "pan") ? (light.pan - 50) / 115 : 0), 0.96);
-    const targetY = clamp(y + 10, floor + (supports(fixture, "tilt") ? (light.tilt - 50) * height / 200 : 0), height - 4);
-    const radius = width * (supports(fixture, "zoom") ? 0.046 + light.zoom / 650 : /wash/i.test(fixture.name) ? 0.12 : 0.062);
-    const color = supports(fixture, "color") ? light.color : "#fff0d6";
-    const channels = [1, 3, 5].map(offset => parseInt(color.slice(offset, offset + 2), 16)).join(",");
-    const rgba = amount => "rgba(" + channels + "," + (amount * level) + ")";
-    const beam = ctx.createLinearGradient(x, y, target, targetY);
-    beam.addColorStop(0, rgba(0.79));
-    beam.addColorStop(0.55, rgba(0.36));
-    beam.addColorStop(1, rgba(0.10));
-    ctx.beginPath();
-    ctx.moveTo(x - 5, y + 3);
-    ctx.lineTo(target - radius, targetY);
-    ctx.quadraticCurveTo(target, targetY + 11, target + radius, targetY);
-    ctx.lineTo(x + 5, y + 3);
-    ctx.closePath();
-    ctx.fillStyle = beam;
-    ctx.fill();
-
-    ctx.save();
-    ctx.translate(target, targetY + 2);
-    ctx.scale(1, 0.19);
-    const pool = ctx.createRadialGradient(0, 0, 0, 0, 0, radius * 1.24);
-    pool.addColorStop(0, rgba(0.95));
-    pool.addColorStop(1, rgba(0));
-    ctx.fillStyle = pool;
-    ctx.fillRect(-radius * 1.24, -radius * 1.24, radius * 2.48, radius * 2.48);
-    ctx.restore();
-  });
-  ctx.restore();
-
-  state.fixtures.forEach((fixture, index) => {
-    const light = shownLights[index];
-    const x = fixture.x / 100 * width;
-    const y = Math.min(floor - 15, fixture.y / 100 * height);
-    ctx.fillStyle = "#333648";
-    ctx.fillRect(x - 10, y - 2, 20, 10);
-    ctx.fillStyle = effectiveLevel(show, light) > 0 ? light.color : "#55596a";
-    ctx.fillRect(x - 6, y + 4, 12, 4);
-  });
-}
 
 function renderSelection() {
   field("selected").textContent = selected.size === 1 ? state.fixtures[[...selected][0]].name
@@ -432,15 +295,9 @@ function renderLevels() {
   root.querySelector("[data-control=color]").hidden = !hasColor;
   field("swatches").hidden = !hasColor;
   field("color").value = light.color;
-  field("preview-output").hidden = !state.fixtures.length;
   colorButtons.forEach((swatch, index) => {
     const color = swatches[index][1];
     swatch.setAttribute("aria-pressed", String([light, ...others].every(item => item.color.toLowerCase() === color)));
-  });
-  fixtureButtons.forEach(({marker}, index) => {
-    const item = draftLights[index];
-    marker.style.backgroundColor = item.color;
-    marker.style.opacity = String(0.18 + item.level / 100 * 0.82);
   });
   renderEffects(light, others);
 }
@@ -462,15 +319,19 @@ function renderEffects(light, others) {
 function renderTransport() {
   const active = state.cues[state.active];
   const activeTitle = active ? "Aktiv · " + active.name : "Manuelle Einstellung";
-  const label = state.blackout ? "Licht ist aus" : activeTitle;
+  const label = !session ? "Ausgabe aus" : state.blackout ? "Blackout aktiv" : activeTitle;
+  const ready = Boolean(session) && !busy;
   field("state").textContent = editingCue ? `Entwurf · ${editingCue.name}` : "Neuer Entwurf";
   if (field("live-state").textContent !== label) field("live-state").textContent = label;
   field("master").value = String(state.master);
   field("master-label").textContent = state.master + " %";
   field("black").dataset.active = String(state.blackout);
   field("black").textContent = state.blackout ? "Licht einschalten" : "Licht aus";
-  field("go").disabled = state.active + 1 >= state.cues.length;
-  field("back").disabled = state.active < 1;
+  field("black").disabled = !ready;
+  field("draft-output").disabled = !ready;
+  field("draft-output").hidden = state.fixtures.length === 0;
+  field("go").disabled = !ready || state.active + 1 >= state.cues.length;
+  field("back").disabled = !ready || state.active < 1;
   const editingIndex = state.cues.indexOf(editingCue);
   field("add").disabled = editingIndex === -1 && state.cues.length >= cueLimit;
   field("add").textContent = editingIndex === -1 ? "Szene speichern" : "Änderungen speichern";
@@ -481,20 +342,19 @@ function renderTransport() {
     row.firstElementChild.setAttribute("aria-pressed", String(editingIndex === index));
   });
   Array.from(field("scene-grid").children).forEach((tile, index) => {
-    tile.setAttribute("aria-current", String(state.active === index));
+    tile.disabled = !ready;
+    tile.setAttribute("aria-current", String(Boolean(session) && state.active === index));
   });
 }
 function render() {
   renderSelection();
   renderTransport();
-  drawStage();
   if (view === "patch") renderMonitor();
 }
 function resetProgrammer() {
   draftLights = cloneLook(state.lights);
   editingCue = null;
   draftDirty = false;
-  draftClock = performance.now();
   nameInput.value = "";
   fadeInput.value = "1.5";
   nameInput.setCustomValidity("");
@@ -507,20 +367,12 @@ function editCue(cue) {
   editingCue = cue;
   draftLights = cloneLook(cue.lights);
   draftDirty = false;
-  draftClock = performance.now();
   nameInput.value = cue.name;
   fadeInput.value = String(cue.fade);
   nameInput.setCustomValidity("");
   render();
 }
-function missingTemplates() {
-  const names = new Set(state.cues.map(cue => cue.name));
-  return initialCues.filter(cue => !names.has(cue.name)).slice(0, cueLimit - state.cues.length).map(cue => ({
-    ...cue, lights: state.fixtures.map(fixture => ({...(cue.lights[Number(fixture.id.match(/^legacy-([1-4])$/)?.[1]) - 1] || newLight())}))
-  }));
-}
 function renderCues() {
-  field("add-templates").hidden = missingTemplates().length === 0;
   field("scene-grid").replaceChildren(...state.cues.map((cue, index) => {
     const tile = button(cue.name, () => playCue(index));
     const brightest = cue.lights.reduce((best, light) => light.level > best.level ? light : best, newLight());
@@ -571,7 +423,7 @@ function stopFade() {
 }
 function playCue(index) {
   const cue = state.cues[index];
-  if (!cue) return;
+  if (!cue || !session || busy) return;
   stopFade();
   state.active = index;
   if (cue.fade === 0) {
@@ -591,8 +443,6 @@ function playCue(index) {
     const ratio = clamp(0, (now - started) / (cue.fade * 1000), 1);
     state.lights = ratio === 1 ? to : interpolateLights(from, to, ratio);
     showFade(ratio, true);
-    drawStage();
-    if (view === "patch") renderMonitor();
     if (ratio < 1) {
       animationId = requestAnimationFrame(frame);
     } else {
@@ -617,7 +467,6 @@ function updateEffect() {
   const kind = field("effect-kind").value;
   const bpm = clamp(20, field("effect-bpm").valueAsNumber || 60, 180);
   const amount = clamp(0, Number(field("effect-amount").value), 100);
-  draftClock = performance.now();
   editLight({effect: kind ? {kind, bpm, amount} : null});
 }
 for (const key of ["effect-kind", "effect-bpm", "effect-amount"]) field(key).addEventListener("change", updateEffect);
@@ -648,15 +497,18 @@ if (window.lichtregie) {
 setAppearance(savedAppearance());
 field("empty-setup").addEventListener("click", () => {
   showView("setup");
-  nameInput.focus();
+  if (state.fixtures.length) nameInput.focus();
+  else field("empty-patch").focus();
 });
+field("empty-patch").addEventListener("click", () => showView("patch"));
 for (const control of root.querySelectorAll("[data-fixture-group]")) {
   control.addEventListener("click", () => {
     selected = new Set(groupMembers(control.dataset.fixtureGroup));
     renderSelection();
   });
 }
-field("preview-output").addEventListener("click", () => {
+field("draft-output").addEventListener("click", () => {
+  if (!session || busy) return;
   stopFade();
   state.active = -1;
   state.lights = cloneLook(draftLights);
@@ -678,14 +530,8 @@ for (const [control, offset] of [["cue-up", -1], ["cue-down", 1]]) {
     persist();
   });
 }
-field("add-templates").addEventListener("click", () => {
-  state.cues.push(...missingTemplates().map(cloneCue));
-  renderCues();
-  renderTransport();
-  persist();
-  nameInput.focus();
-});
 field("black").addEventListener("click", () => {
+  if (!session || busy) return;
   state.blackout = !state.blackout;
   render();
   persist();
@@ -716,12 +562,6 @@ form.addEventListener("submit", event => {
   field("cues").scrollTop = field("cues").scrollHeight;
   nameInput.focus();
 });
-renderCues();
-render();
-if (typeof ResizeObserver === "function") {
-  const resizeObserver = new ResizeObserver(drawStage);
-  for (const canvas of Object.values(stages)) resizeObserver.observe(canvas);
-}
 
 
 const dmxKey = document.querySelector('meta[name="lichtregie-session"]').content;
@@ -801,7 +641,6 @@ function createDeviceRow(fixture, index) {
       input.value = String(fixture[axis]);
       placeMarker(fixtureButtons[index].stageButton, fixture);
       persist();
-      drawStage();
     });
     label.append(input);
     placement.append(label);
@@ -867,10 +706,6 @@ function removeFixture(index) {
   render();
   renderPatch();
 }
-let session = null;
-let transmission = null;
-let busy = false;
-
 function readPatch() {
   return deviceRows.map(({fields}) => fields.map(input => (
     input.validity.badInput ? NaN : (input.value === "" ? null : Number(input.value))
@@ -923,7 +758,11 @@ function renderMonitor() {
   let channels;
   try { channels = session?.patch || validatePatch(readPatch(), true); }
   catch { channels = []; }
-  const values = outputLevels(channels, state, (performance.now() - liveClock) / 1000);
+  const values = session?.lastLevels;
+  field("monitor-offline").hidden = Boolean(values);
+  field("monitor").hidden = !values;
+  range.disabled = !values;
+  if (!values) return;
   const occupied = new Set(channels.flat());
   const first = Number(range.value);
   monitorCells.forEach(({cell, address, value}, offset) => {
@@ -962,7 +801,11 @@ function renderDmx() {
   field("dmx-toggle").disabled = busy;
   field("dmx-toggle").textContent = session ? "DMX stoppen" : "DMX starten";
   field("dmx-config").disabled = !!session || busy;
-  root.querySelector(".lp-mode").textContent = session ? "USB-DMX aktiv" : "Simulation";
+  const mode = field("dmx-mode");
+  mode.textContent = session ? "USB-DMX aktiv" : "DMX aus";
+  mode.dataset.active = String(Boolean(session));
+  renderTransport();
+  renderMonitor();
 }
 async function refreshPorts() {
   try {
@@ -974,7 +817,7 @@ async function refreshPorts() {
       select.add(new Option(port.name ? port.name + " · " + port.path : port.path, port.path));
     }
     if (ports.some(port => port.path === previous)) select.value = previous;
-    status(ports.length ? "Ausgabe aus" : "Kein serieller Port gefunden.");
+    if (!session && !busy) status(ports.length ? "DMX-Ausgabe aus" : "Kein serieller Port gefunden. Schließe das USB-DMX-Interface an.");
   } catch (error) {
     status(error.message);
   }
@@ -1002,6 +845,9 @@ function forgetSession() {
   clearInterval(transmission);
   transmission = null;
   session = null;
+  const target = destination;
+  stopFade();
+  if (target) state.lights = target;
 }
 async function startDmx() {
   if (busy || session) return;
@@ -1015,11 +861,12 @@ async function startDmx() {
     configured = true;
     rememberPort();
     status("Interface wird geprüft …");
-    const {id} = await request("/start", {path});
-    session = {id, patch, sending: false};
-    status("Ausgabe aktiv");
+    const lastLevels = outputLevels(patch, {...state, blackout: true});
+    const {id} = await request("/start", {path, levels: lastLevels});
+    state.blackout = true;
+    session = {id, patch, lastLevels, sending: false};
+    status(`DMX-Ausgabe aktiv · ${path}`);
     transmission = setInterval(transmit, 40);
-    transmit();
   } catch (error) {
     if (!configured) showView("patch");
     status(error.message);
@@ -1033,7 +880,12 @@ async function transmit() {
   if (!current || current.sending || busy) return;
   current.sending = true;
   try {
-    await request("/frame", {id: current.id, levels: outputLevels(current.patch, state, (performance.now() - liveClock) / 1000)});
+    const levels = outputLevels(current.patch, state, (performance.now() - liveClock) / 1000);
+    await request("/frame", {id: current.id, levels});
+    if (session === current) {
+      current.lastLevels = levels;
+      renderMonitor();
+    }
   } catch (error) {
     if (session === current && !busy) {
       forgetSession();
@@ -1050,7 +902,7 @@ async function stopDmx() {
   renderDmx();
   try {
     await request("/stop", {id: session.id});
-    status("Ausgabe aus");
+    status("DMX-Ausgabe aus");
   } catch (error) {
     status(error.message);
   } finally {
@@ -1078,12 +930,8 @@ field("dmx-probe").addEventListener("click", probeInterface);
 field("dmx-toggle").addEventListener("click", () => session ? stopDmx() : startDmx());
 renderRig();
 renderAddAddress();
+renderCues();
+renderDmx();
 refreshPorts();
-
-setInterval(() => {
-  if (view === "setup" && draftLights.some(light => light.effect)) drawStage();
-  if (view === "live" && state.lights.some(light => light.effect)) drawStage();
-  if (view === "patch" && state.lights.some(light => light.effect)) renderMonitor();
-}, 40);
 
 })();

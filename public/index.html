@@ -14,7 +14,7 @@
   <header class="lp-header">
     <div class="lp-brand">
       <img src="/gemeinde.png" width="42" height="42" alt="">
-      <div><h1>Lichtregie</h1><span class="lp-mode">Simulation</span></div>
+      <div><h1>Lichtregie</h1><span class="lp-mode" data-dmx-mode>DMX aus</span></div>
     </div>
     <nav class="lp-view-switch" aria-label="Ansicht">
       <button type="button" data-live-tab aria-pressed="true" aria-controls="lp-live">Live</button>
@@ -27,18 +27,17 @@
         <input data-master type="range" min="0" max="100" value="100">
         <output data-master-label>100 %</output>
       </label>
-      <button class="lp-black" type="button" data-black>Licht aus</button>
+      <button class="lp-black" type="button" data-black disabled>Licht aus</button>
     </div>
   </header>
   <main>
   <section class="lp-live" id="lp-live" data-live aria-labelledby="lp-scenes-heading">
-    <div class="lp-live-grid">
-      <section class="lp-live-scenes">
+    <div class="lp-live-scenes">
         <div class="lp-live-heading">
           <h2 id="lp-scenes-heading">Szenen</h2>
           <div class="lp-play">
-            <button type="button" data-back>Zurück</button>
-            <button class="lp-go" type="button" data-go>GO</button>
+            <button type="button" data-back disabled>Zurück</button>
+            <button class="lp-go" type="button" data-go disabled>GO</button>
           </div>
         </div>
         <div class="lp-scene-grid" data-scene-grid></div>
@@ -46,23 +45,25 @@
           <p>Noch sind keine Szenen gespeichert.</p>
           <button type="button" data-empty-setup>Programmer öffnen</button>
         </div>
-      </section>
-      <section class="lp-live-preview" aria-labelledby="lp-output-heading">
-        <div class="lp-titlebar"><h2 id="lp-output-heading">Bühne</h2><span class="lp-caption lp-state" data-live-state role="status"></span></div>
-        <div class="lp-stage"><canvas data-live-stage aria-hidden="true"></canvas></div>
-        <progress class="lp-progress lp-live-progress" max="1" value="0" hidden data-live-progress aria-label="Überblendung"></progress>
-      </section>
     </div>
+    <section class="lp-live-output" aria-labelledby="lp-output-heading">
+        <div class="lp-titlebar">
+          <h3 id="lp-output-heading">USB-DMX-Ausgabe</h3>
+          <span class="lp-caption lp-state" data-live-state role="status">Ausgabe aus</span>
+        </div>
+        <progress class="lp-progress lp-live-progress" max="1" value="0" hidden data-live-progress aria-label="Überblendung"></progress>
+    </section>
   </section>
   <div class="lp-body" id="lp-setup" data-setup hidden>
-    <section class="lp-panel" aria-label="Virtuelle Bühne">
+    <section class="lp-panel" aria-label="Geräteplan">
       <div class="lp-titlebar lp-stage-heading">
-        <h2>Programmer-Vorschau</h2><span class="lp-caption lp-state" data-state role="status"></span>
+        <h2>Geräteplan</h2><span class="lp-caption lp-state" data-state role="status"></span>
         <button type="button" data-stage-layout aria-pressed="false">Bühne anordnen</button>
       </div>
-      <div class="lp-stage">
-        <canvas data-draft-stage aria-hidden="true"></canvas>
-        <div class="lp-stage-hits" data-stage-hits></div>
+      <div class="lp-stage lp-stage-hits" data-stage-hits aria-label="Bühnenpositionen der Geräte"></div>
+      <div class="lp-rig-empty" data-rig-empty>
+        <p>Füge die Geräte deiner Anlage im Patch hinzu.</p>
+        <button type="button" data-empty-patch>Patch öffnen</button>
       </div>
       <div class="lp-patch" data-fixtures aria-label="Scheinwerfer"></div>
       <div class="lp-groups" aria-label="Gerätegruppen">
@@ -95,7 +96,7 @@
           <label>Stärke (%)<input type="number" min="0" max="100" step="1" data-effect-amount></label>
         </div>
       </fieldset>
-      <button class="lp-preview-output" type="button" data-preview-output>Entwurf live ausgeben</button>
+      <button class="lp-draft-output" type="button" data-draft-output disabled>Entwurf live ausgeben</button>
     </section>
     <section class="lp-panel lp-cues" aria-label="Cue-Liste">
       <div class="lp-titlebar">
@@ -112,7 +113,6 @@
         <label>Überblendung <input name="fade" type="number" step="0.1" min="0" max="30" value="1.5" required aria-label="Überblendzeit in Sekunden"> s</label>
         <button data-add>Szene speichern</button>
       </form>
-      <button class="lp-templates" type="button" data-add-templates hidden>Gemeinde-Szenen hinzufügen</button>
     </section>
   </div>
 <section class="lp-panel lp-dmx" id="lp-patch" data-patch hidden aria-labelledby="lp-patch-heading">
@@ -137,9 +137,10 @@
     <p class="lp-caption" role="status" data-patch-status></p>
   </fieldset>
   <div class="lp-monitor-heading">
-    <h3>DMX-Monitor</h3>
+    <h3>Gesendete DMX-Werte</h3>
     <label>Kanäle <select data-monitor-range aria-label="DMX-Kanalbereich"></select></label>
   </div>
+  <p class="lp-caption lp-monitor-note" data-monitor-offline>DMX-Ausgabe aus. Die Werte erscheinen nach dem Verbindungsaufbau.</p>
   <div class="lp-dmx-monitor" data-monitor></div>
 </section>
   <section class="lp-settings" id="lp-settings" data-settings hidden aria-labelledby="lp-settings-heading">
