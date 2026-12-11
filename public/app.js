@@ -77,6 +77,8 @@ const nameInput = form.elements.cueName;
 const fadeInput = form.elements.fade;
 const progressBars = root.querySelectorAll("progress");
 const storageKey = "lichtpult-simulator-v1";
+const appearanceKey = "lichtregie-appearance";
+const appearanceModes = new Set(["system", "light", "dark"]);
 const swatches = [
   ["Warmweiß", "#fff1c8"], ["Amber", "#ff914c"], ["Koralle", "#ff6d74"],
   ["Pink", "#e464b9"], ["Violett", "#704fff"], ["Eisblau", "#59e5ff"]
@@ -88,6 +90,7 @@ let animationId = 0;
 let destination;
 let stageWidth = 0;
 let stageHeight = 0;
+let onlineRevision = null;
 
 function readLocal() {
   try { return restore(JSON.parse(window.localStorage.getItem(storageKey))); }
@@ -124,12 +127,75 @@ function button(label, action) {
   element.addEventListener("click", action);
   return element;
 }
-function showSetup(visible) {
-  field("setup").hidden = !visible;
-  field("live").hidden = visible;
-  field("setup-tab").setAttribute("aria-pressed", String(visible));
-  field("live-tab").setAttribute("aria-pressed", String(!visible));
-  if (visible) resizeStage();
+function showView(view) {
+  for (const page of ["live", "setup", "settings"]) {
+    field(page).hidden = page !== view;
+    field(page + "-tab").setAttribute("aria-pressed", String(page === view));
+  }
+  if (view === "setup") resizeStage();
+}
+function setAppearance(value) {
+  const mode = appearanceModes.has(value) ? value : "system";
+  document.documentElement.dataset.appearance = mode;
+  field("appearance").value = mode;
+  try { window.localStorage.setItem(appearanceKey, mode); }
+  catch { /* The selected mode still applies for this session. */ }
+  window.lichtregie?.setAppearance(mode);
+}
+function savedAppearance() {
+  try { return window.localStorage.getItem(appearanceKey); }
+  catch { return "system"; }
+}
+async function openOnline() {
+  try { await window.lichtregie.signIn(); }
+  catch (error) { field("online-status").textContent = error.message; }
+}
+function showOnlineResult(message, busy = false) {
+  field("online-status").textContent = message;
+  field("online-import").disabled = busy;
+  field("online-save").disabled = busy;
+}
+function showOnlineError(error) {
+  showOnlineResult(error.message.replace(/^Error invoking remote method '[^']+': Error: /, ""));
+}
+async function importOnline() {
+  showOnlineResult("Online-Plan wird geladen …", true);
+  try {
+    const plan = await window.lichtregie.readOnlinePlan();
+    const approved = restore({...state, active: -1, cues: plan?.scenes});
+    if (!approved || !Number.isSafeInteger(plan.revision)) throw Error("Der Online-Plan ist ungültig.");
+    if (!window.confirm(`${approved.cues.length} Online-Szenen übernehmen? Das ersetzt die lokale Szenenliste.`)) {
+      showOnlineResult("Übernahme abgebrochen.");
+      return;
+    }
+    state.cues = approved.cues;
+    state.active = -1;
+    onlineRevision = plan.revision;
+    renderCues();
+    renderTransport();
+    persist();
+    showOnlineResult("Online-Plan übernommen.");
+  } catch (error) {
+    showOnlineError(error);
+  }
+}
+async function publishLocalScenes() {
+  showOnlineResult("Online-Plan wird geprüft …", true);
+  try {
+    const current = await window.lichtregie.readOnlinePlan();
+    if (current.revision !== 0 && current.revision !== onlineRevision) {
+      throw Error("Übernimm zuerst den aktuellen Online-Plan, bevor du Änderungen online speicherst.");
+    }
+    if (!window.confirm("Die lokale Szenenliste als gemeinsamen Online-Plan speichern?")) {
+      showOnlineResult("Speichern abgebrochen.");
+      return;
+    }
+    const saved = await window.lichtregie.saveOnlinePlan({revision: current.revision, scenes: state.cues});
+    onlineRevision = saved.revision;
+    showOnlineResult("Szenen online gespeichert.");
+  } catch (error) {
+    showOnlineError(error);
+  }
 }
 function select(index) {
   selected = index;
@@ -403,10 +469,26 @@ field("master").addEventListener("input", event => {
   drawStage();
 });
 field("master").addEventListener("change", persist);
-field("live-tab").addEventListener("click", () => showSetup(false));
-field("setup-tab").addEventListener("click", () => showSetup(true));
+field("live-tab").addEventListener("click", () => showView("live"));
+field("setup-tab").addEventListener("click", () => showView("setup"));
+field("settings-tab").addEventListener("click", () => showView("settings"));
+field("appearance").addEventListener("change", event => setAppearance(event.target.value));
+if (window.lichtregie) {
+  field("update-setting").hidden = false;
+  field("online-web").hidden = true;
+  field("online-signin").hidden = false;
+  field("online-import").hidden = false;
+  field("online-save").hidden = false;
+  field("update").addEventListener("click", () => window.lichtregie.update());
+  field("online-signin").addEventListener("click", openOnline);
+  field("online-import").addEventListener("click", importOnline);
+  field("online-save").addEventListener("click", publishLocalScenes);
+  window.lichtregie.onAppearance(setAppearance);
+  window.lichtregie.onSettings(() => showView("settings"));
+}
+setAppearance(savedAppearance());
 field("empty-setup").addEventListener("click", () => {
-  showSetup(true);
+  showView("setup");
   nameInput.focus();
 });
 field("add-templates").addEventListener("click", () => {
@@ -622,7 +704,7 @@ async function startDmx() {
     transmission = setInterval(transmit, 40);
     transmit();
   } catch (error) {
-    if (!configured) showSetup(true);
+    if (!configured) showView("setup");
     status(error.message);
   } finally {
     busy = false;

@@ -1,13 +1,121 @@
 "use strict";
 
-const {app, BrowserWindow, dialog} = require("electron");
+const {join} = require("node:path");
+const {app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, session, shell} = require("electron");
 const {startServer, stopServer, startupError} = require("./server.cjs");
+const {findUpdate, downloadUpdate} = require("./lib/updates.cjs");
 
 const smokeTest = process.argv.includes("--smoke-test");
+const onlineOrigin = "https://lichtregie-szenenplan.corbinmoerchen.chatgpt.site";
 let window;
+let onlineWindow;
 let starting;
 let closed = false;
 let quitting = false;
+let checkingUpdate = false;
+
+const appearanceChoices = new Map([["system", "Systemeinstellung"], ["light", "Hell"], ["dark", "Dunkel"]]);
+
+async function checkUpdates() {
+  if (!window || window.isDestroyed() || checkingUpdate || quitting) return;
+  checkingUpdate = true;
+  try {
+    const installed = app.getVersion();
+    const update = await findUpdate(installed);
+    if (!update) {
+      await dialog.showMessageBox(window, {
+        type: "info", title: "Softwareupdate", message: `Lichtregie ${installed} ist aktuell.`, buttons: ["OK"]
+      });
+      return;
+    }
+    const answer = await dialog.showMessageBox(window, {
+      type: "info", title: "Softwareupdate", message: `Lichtregie ${update.version} ist verfügbar.`,
+      detail: `Installiert ist ${installed}. Zum Öffnen des Installers wird Lichtregie geschlossen und die DMX-Ausgabe beendet.`,
+      buttons: ["Herunterladen und öffnen", "Später"], defaultId: 0, cancelId: 1
+    });
+    if (answer.response !== 0 || quitting) return;
+    window.setProgressBar(0);
+    const installer = await downloadUpdate(update, value => {
+      if (!window.isDestroyed()) window.setProgressBar(value);
+    });
+    if (quitting) return;
+    const error = await shell.openPath(installer);
+    if (error) throw Error(error);
+    app.quit();
+  } catch (error) {
+    if (!quitting) await dialog.showMessageBox(window, {
+      type: "error", title: "Softwareupdate", message: "Das Update konnte nicht geöffnet werden.",
+      detail: error.message, buttons: ["OK"]
+    });
+  } finally {
+    checkingUpdate = false;
+    if (!window.isDestroyed()) window.setProgressBar(-1);
+  }
+}
+
+function onlineSession() {
+  return session.fromPartition("persist:lichtregie-online");
+}
+
+async function openOnline() {
+  if (onlineWindow && !onlineWindow.isDestroyed()) {
+    onlineWindow.focus();
+    return;
+  }
+  onlineWindow = new BrowserWindow({
+    parent: window, width: 940, height: 730, title: "Lichtregie · Szenenplan",
+    webPreferences: {session: onlineSession(), sandbox: true, contextIsolation: true, nodeIntegration: false}
+  });
+  onlineWindow.webContents.on("will-navigate", (event, target) => {
+    if (new URL(target).protocol !== "https:") event.preventDefault();
+  });
+  onlineWindow.webContents.setWindowOpenHandler(({url}) => new URL(url).protocol === "https:"
+    ? {action: "allow", overrideBrowserWindowOptions: {webPreferences: {session: onlineSession(), sandbox: true, contextIsolation: true, nodeIntegration: false}}}
+    : {action: "deny"});
+  await onlineWindow.loadURL(onlineOrigin);
+}
+
+async function requestOnlinePlan(options) {
+  const response = await onlineSession().fetch(`${onlineOrigin}/api/plan`, {
+    credentials: "include", redirect: "manual", signal: AbortSignal.timeout(10000),
+    ...options
+  });
+  if ([401, 403, 302, 307].includes(response.status) || response.type === "opaqueredirect") {
+    throw Error("Melde dich zuerst über „Online-Szenenplan öffnen“ an.");
+  }
+  if (!response.headers.get("content-type")?.includes("application/json")) {
+    throw Error("Der Szenenplan ist gerade nicht erreichbar. Prüfe deine Anmeldung und die Internetverbindung.");
+  }
+  const plan = await response.json();
+  if (!response.ok) throw Error(plan.error || "Der Szenenplan ist gerade nicht erreichbar.");
+  return plan;
+}
+
+function setMenu() {
+  Menu.setApplicationMenu(Menu.buildFromTemplate([
+    {label: process.platform === "darwin" ? "Lichtregie" : "Datei", submenu: [
+      {label: "Einstellungen …", click: () => window?.webContents.send("lichtregie:open-settings")},
+      {label: "Nach Updates suchen …", click: checkUpdates},
+      {type: "separator"},
+      {label: "Lichtregie beenden", role: "quit"}
+    ]},
+    {label: "Bearbeiten", submenu: [
+      {label: "Rückgängig", role: "undo"}, {label: "Wiederholen", role: "redo"},
+      {type: "separator"},
+      {label: "Ausschneiden", role: "cut"}, {label: "Kopieren", role: "copy"},
+      {label: "Einfügen", role: "paste"}, {label: "Alles auswählen", role: "selectAll"}
+    ]},
+    {label: "Ansicht", submenu: [
+      {label: "Darstellung", submenu: Array.from(appearanceChoices, ([value, label]) => ({
+        type: "radio", label, checked: nativeTheme.themeSource === value,
+        click: () => window?.webContents.send("lichtregie:select-appearance", value)
+      }))},
+      {type: "separator"},
+      {label: "Vergrößern", role: "zoomIn"}, {label: "Verkleinern", role: "zoomOut"},
+      {label: "Originalgröße", role: "resetZoom"}, {label: "Vollbild", role: "togglefullscreen"}
+    ]}
+  ]));
+}
 
 async function openWindow() {
   starting = startServer();
@@ -22,6 +130,7 @@ async function openWindow() {
     show: !smokeTest,
     title: "Lichtregie",
     webPreferences: {
+      preload: join(__dirname, "preload.cjs"),
       sandbox: true,
       contextIsolation: true,
       nodeIntegration: false
@@ -31,6 +140,19 @@ async function openWindow() {
   window.webContents.on("will-navigate", (event, target) => {
     if (target !== `${url}/`) event.preventDefault();
   });
+  const isLocal = event => event.sender === window.webContents && event.senderFrame?.url === `${url}/`;
+  ipcMain.handle("lichtregie:update", event => isLocal(event) ? checkUpdates() : undefined);
+  ipcMain.handle("lichtregie:online-sign-in", event => isLocal(event) ? openOnline() : undefined);
+  ipcMain.handle("lichtregie:online-plan", event => isLocal(event) ? requestOnlinePlan() : undefined);
+  ipcMain.handle("lichtregie:online-save", (event, plan) => isLocal(event) ? requestOnlinePlan({
+    method: "PUT", headers: {"Content-Type": "application/json", Origin: onlineOrigin}, body: JSON.stringify(plan)
+  }) : undefined);
+  ipcMain.on("lichtregie:appearance", (event, value) => {
+    if (!isLocal(event) || !appearanceChoices.has(value) || nativeTheme.themeSource === value) return;
+    nativeTheme.themeSource = value;
+    setMenu();
+  });
+  setMenu();
   await window.loadURL(url);
 
   if (smokeTest) {
@@ -59,6 +181,15 @@ async function openWindow() {
       await new Promise(resolve => setTimeout(resolve, 50));
       const saved = JSON.parse(localStorage.getItem('lichtpult-simulator-v1'));
       expect(saved.active === 6 && saved.cues[6].name === 'Abendgottesdienst', 'Szene wurde nicht gespeichert');
+      field('settings-tab').click();
+      expect(!field('settings').hidden && !field('update-setting').hidden, 'Einstellungen fehlen');
+      const appearance = field('appearance');
+      appearance.value = 'dark';
+      appearance.dispatchEvent(new Event('change', {bubbles: true}));
+      expect(getComputedStyle(document.documentElement).colorScheme === 'dark', 'Dunkelmodus fehlt');
+      appearance.value = 'light';
+      appearance.dispatchEvent(new Event('change', {bubbles: true}));
+      expect(localStorage.getItem('lichtregie-appearance') === 'light', 'Darstellung wurde nicht gespeichert');
     })()`);
     app.quit();
   }

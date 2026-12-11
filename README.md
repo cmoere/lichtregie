@@ -47,6 +47,13 @@ Ein Universum mit 512 Kanälen und bis zu vier Dimmer- oder RGB-Geräten ist vor
 - Neue Profile beginnen mit Einlass, Lobpreis, Predigt, Gebet, Abendmahl und Ausklang. In einem bestehenden Profil kannst du sie unter **Einrichtung** über **Gemeinde-Szenen hinzufügen** ergänzen. Eigene Szenen erstellst du, indem du die Scheinwerfer einstellst und einen Namen sowie die Überblendzeit speicherst.
 - **Helligkeit** regelt alle Geräte. **Licht aus** setzt die Ausgabe auf null. Mit **Licht einschalten** kehrst du zur zuletzt gewählten Szene zurück.
 
+## Einstellungen und Online-Szenenplan
+
+- **Darstellung** wechselt zwischen Hell, Dunkel und der Systemeinstellung.
+- **Nach Updates suchen** prüft GitHub Releases. Nach Bestätigung lädt die Desktop-App den passenden Installer und prüft seine SHA-256-Prüfsumme, bevor sie ihn öffnet.
+- Unter **Einstellungen** führt **Online-Szenenplan öffnen** zur privaten Anmeldung und zum gemeinsamen Editor. Jede eingeladene Person verwendet ihr eigenes ChatGPT-Konto.
+- Wenn du schon einen lokalen Szenenplan hast, kannst du ihn über **Lokale Szenen online speichern** als Ausgangspunkt verwenden. Speichere weitere Änderungen im Online-Editor. Am Gemeinderechner lädt **Online-Plan übernehmen** die gespeicherte Szenenliste. Die Lichtausgabe bleibt beim Übernehmen auf dem aktuellen Zustand. Erst die Wahl einer Szene ändert die Ausgabe.
+
 ## Änderungen prüfen
 
 Nutze `npm test` auf dem Mac oder `npm.cmd test` in Windows PowerShell. GitHub Actions führt die Tests auf beiden Betriebssystemen aus und erzeugt nach erfolgreichen Checks ein ZIP mit dem Quellcode.

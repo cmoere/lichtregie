@@ -19,6 +19,7 @@
     <nav class="lp-view-switch" aria-label="Ansicht">
       <button type="button" data-live-tab aria-pressed="true" aria-controls="lp-live">Gottesdienst</button>
       <button type="button" data-setup-tab aria-pressed="false" aria-controls="lp-setup">Einrichtung</button>
+      <button type="button" data-settings-tab aria-pressed="false" aria-controls="lp-settings">Einstellungen</button>
     </nav>
     <div class="lp-transport">
       <label class="lp-master">Helligkeit
@@ -90,6 +91,34 @@
   </fieldset>
 </section>
   </div>
+  <section class="lp-settings" id="lp-settings" data-settings hidden aria-labelledby="lp-settings-heading">
+    <h2 id="lp-settings-heading">Einstellungen</h2>
+    <div class="lp-setting">
+      <label for="lp-appearance">Darstellung</label>
+      <select id="lp-appearance" data-appearance>
+        <option value="system">Systemeinstellung</option>
+        <option value="light">Hell</option>
+        <option value="dark">Dunkel</option>
+      </select>
+    </div>
+    <div class="lp-setting" data-update-setting hidden>
+      <span>Softwareupdate</span>
+      <button type="button" data-update>Nach Updates suchen</button>
+    </div>
+    <div class="lp-setting lp-online">
+      <div>
+        <h3>Gemeinsamer Szenenplan</h3>
+        <p>Öffne den Online-Plan, um dich anzumelden oder die Szenen zu bearbeiten.</p>
+      </div>
+      <div class="lp-online-actions">
+        <a data-online-web href="https://lichtregie-szenenplan.corbinmoerchen.chatgpt.site" target="_blank" rel="noopener">Online-Szenenplan öffnen</a>
+        <button type="button" data-online-signin hidden>Online-Szenenplan öffnen</button>
+        <button type="button" data-online-import hidden>Online-Plan übernehmen</button>
+        <button type="button" data-online-save hidden>Lokale Szenen online speichern</button>
+      </div>
+      <p data-online-status role="status"></p>
+    </div>
+  </section>
   </main>
   <footer class="lp-output">
     <span role="status" data-dmx-status>DMX-Ausgabe aus</span>
