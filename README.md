@@ -1,0 +1,36 @@
+# Lichtregie
+
+Lokales Lichtpult für macOS und Windows mit virtueller Bühne, Cue-Liste, Überblendungen und USB-DMX-Ausgabe. Die App läuft im Browser und verbindet sich über einen lokalen Node.js-Prozess mit dem Interface.
+
+## Start
+
+Installiere [Node.js LTS](https://nodejs.org/de/download) ab Version 22. Öffne ein Terminal im Projektordner.
+
+### macOS
+
+```sh
+npm install
+npm start
+```
+
+### Windows PowerShell
+
+```powershell
+npm.cmd install
+npm.cmd start
+```
+
+Öffne anschließend <http://127.0.0.1:4397>. Cue-Liste und Patch werden im lokalen Browser-Profil gespeichert.
+
+## EUROLITE USB-DMX512 PRO Interface MK2
+
+1. Stecke das Interface per USB an. Wähle im Pult den seriellen Port. Unter Windows erscheint ein erkanntes Interface als COM-Port, zum Beispiel `COM3`. Die Nummer steht im Geräte-Manager unter **Anschlüsse (COM & LPT)**. Auf dem Mac beginnen die Ports mit `/dev/cu.`.
+2. Klicke **Interface prüfen**. Der Test fragt Geräteparameter über das USB-DMX-Pro-Protokoll ab und sendet keine DMX-Frames.
+3. Trage die absoluten DMX-Kanäle für Dimmer und gegebenenfalls RGB ein. Bei Startadresse 17 und Dimmer auf Gerätekanal 1 trägst du `17` ein.
+4. Beginne mit einem Scheinwerfer und Master auf 0 %. Klicke **DMX starten** und ziehe den Master langsam hoch. Beende die Ausgabe über **DMX stoppen**.
+
+Ein Universum mit 512 Kanälen und bis zu vier Dimmer- oder RGB-Geräten ist vorgesehen. Unbelegte Kanäle bleiben auf null. Die USB-Protokolllogik und Portauswahl sind mit simulierten Geräten getestet. Der Praxistest am EUROLITE MK2 steht noch aus.
+
+## Änderungen prüfen
+
+Nutze `npm test` auf dem Mac oder `npm.cmd test` in Windows PowerShell. GitHub Actions führt die Tests auf beiden Betriebssystemen aus und erzeugt nach erfolgreichen Checks ein ZIP mit dem Quellcode.
