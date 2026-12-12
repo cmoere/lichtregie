@@ -1,0 +1,220 @@
+"use strict";
+
+const assert = require("node:assert/strict");
+const {EventEmitter, once} = require("node:events");
+const {test} = require("node:test");
+const {setImmediate: nextTurn} = require("node:timers/promises");
+const {artDmxPacket, sacnDataPacket, createOutputManager} = require("../lib/multi-output.cjs");
+
+const cid = Buffer.from("caa95141b72d4b36bcf9b42594119926", "hex");
+const levels = (first, last = first) => {
+  const slots = Array(512).fill(0);
+  slots[0] = first;
+  slots[511] = last;
+  return slots;
+};
+
+test("ArtDmx codiert Port-Adresse, Datagrammlänge und 512 Kanäle", () => {
+  const packet = artDmxPacket(0x6719, 254, levels(23, 255));
+  assert.equal(packet.length, 530);
+  assert.equal(packet.subarray(0, 8).toString("ascii"), "Art-Net\0");
+  assert.deepEqual([...packet.subarray(8, 18)], [0x00, 0x50, 0, 14, 254, 0, 0x19, 0x67, 2, 0]);
+  assert.equal(packet[18], 23);
+  assert.equal(packet.at(-1), 255);
+  assert.throws(() => artDmxPacket(32768, 0, levels(1)));
+  assert.throws(() => artDmxPacket(0, 256, levels(1)));
+  assert.throws(() => artDmxPacket(0, 1, Array(512)));
+});
+
+test("sACN codiert E1.31-Schichten, Null-Startcode und Stream_Terminated", () => {
+  const packet = sacnDataPacket(63999, 255, cid, levels(45, 99));
+  assert.equal(packet.length, 638);
+  assert.deepEqual([...packet.subarray(0, 4)], [0, 0x10, 0, 0]);
+  assert.equal(packet.subarray(4, 16).toString("ascii"), "ASC-E1.17\0\0\0");
+  assert.equal(packet.readUInt16BE(16), 0x726e);
+  assert.equal(packet.readUInt32BE(18), 4);
+  assert.deepEqual(packet.subarray(22, 38), cid);
+  assert.equal(packet.readUInt16BE(38), 0x7258);
+  assert.equal(packet.readUInt32BE(40), 2);
+  assert.equal(packet.subarray(44, 108).toString("ascii").replace(/\0+$/, ""), "Lichtregie");
+  assert.deepEqual([...packet.subarray(108, 126)], [100, 0, 0, 255, 0, 0xf9, 0xff,
+    0x72, 0x0b, 0x02, 0xa1, 0, 0, 0, 1, 2, 1, 0]);
+  assert.equal(packet[126], 45);
+  assert.equal(packet.at(-1), 99);
+  assert.equal(sacnDataPacket(1, 0, cid, levels(0), true)[112], 0x40);
+  assert.throws(() => sacnDataPacket(0, 0, cid, levels(0)));
+  assert.throws(() => sacnDataPacket(1, 0, Buffer.alloc(15), levels(0)));
+  assert.throws(() => sacnDataPacket(1, 0, cid, levels(256)));
+});
+
+function udpFixture(onSend = (_message, done) => done()) {
+  const sockets = [];
+  const sent = [];
+  function createSocket(type) {
+    assert.equal(type, "udp4");
+    const socket = new EventEmitter();
+    socket.bind = (port, callback) => {
+      socket.localPort = port;
+      callback();
+    };
+    socket.send = (packet, port, host, callback) => {
+      const message = {packet, port, host, socket};
+      sent.push(message);
+      onSend(message, callback);
+    };
+    socket.close = callback => {
+      socket.closed = true;
+      callback();
+      socket.emit("transport-closed");
+    };
+    sockets.push(socket);
+    return socket;
+  }
+  return {createSocket, sockets, sent};
+}
+
+function usbFixture() {
+  const ports = [];
+  const devices = [{path: "COM7", vendorId: "0403", productId: "6001"}, {path: "COM22"}];
+  class SerialPort extends EventEmitter {
+    static async list() { return devices; }
+    constructor(settings) {
+      super();
+      this.settings = settings;
+      this.writes = [];
+      this.isOpen = false;
+      ports.push(this);
+    }
+    open(done) {
+      this.isOpen = true;
+      done();
+    }
+    write(packet, done) {
+      this.writes.push(packet);
+      done();
+      if (packet[1] === 3) this.emit("data", Buffer.from([0x7e, 3, 5, 0, 0, 0, 0, 0, 0, 0xe7]));
+    }
+    drain(done) { done(); }
+    close(done) {
+      this.isOpen = false;
+      this.emit("close");
+      done();
+    }
+  }
+  return {SerialPort, ports};
+}
+
+const art = {kind: "artnet", host: "192.168.10.15", address: 0, universe: 1};
+const sacn = {kind: "sacn", host: "192.168.10.20", address: 15, universe: 2};
+
+test("mehrere USB- und Netzwerk-Ausgänge starten erst nach dem ersten geschriebenen Frame", async () => {
+  let releaseArt;
+  const {createSocket, sockets, sent} = udpFixture((message, done) => {
+    if (message.port === 6454 && !releaseArt) releaseArt = done;
+    else done();
+  });
+  const {SerialPort, ports} = usbFixture();
+  const manager = createOutputManager({createSocket, SerialPort, platform: "win32", repeatDelayMs: 1});
+  const usbMk2 = {kind: "usb", path: "com7", profile: "eurolite-mk2", universe: 3};
+  const usbPro = {kind: "usb", path: "COM22", profile: "usb-dmx-pro", universe: 4};
+  const starting = manager.start([art, sacn, usbMk2, usbPro], {
+    1: levels(11), 2: levels(22), 3: levels(33), 4: levels(44), 5: levels(55)
+  });
+  assert.equal(manager.busy, true);
+  await nextTurn();
+  assert.equal(manager.active, false);
+  assert.deepEqual(sent.map(message => [message.socket.localPort, message.port, message.host]),
+    [[6454, 6454, art.host], [0, 5568, sacn.host]]);
+  assert.deepEqual(ports.map(port => [port.settings.path, port.settings.baudRate,
+    port.writes.map(packet => packet[1])]), [["COM7", 250000, [6]], ["COM22", 57600, [3, 6]]]);
+  releaseArt();
+  const {id} = await starting;
+  assert.equal(manager.active, true);
+  assert.deepEqual(await manager.frame(id, {1: levels(12), 2: levels(23), 3: levels(34), 4: levels(45)}), {});
+  assert.equal(ports[0].writes.at(-1)[5], 34);
+  assert.equal(ports[1].writes.at(-1)[5], 45);
+  await manager.stop(id, {1: levels(1), 2: levels(2), 3: levels(3), 4: levels(4)});
+  assert.equal(manager.active, false);
+  assert.equal(manager.busy, false);
+  assert.ok(ports.every(port => !port.isOpen));
+  assert.ok(sockets.every(socket => socket.closed));
+  assert.deepEqual(ports[0].writes.slice(-3).map(packet => packet[5]), [3, 3, 3]);
+  assert.deepEqual(ports[1].writes.slice(-3).map(packet => packet[5]), [4, 4, 4]);
+  const artPackets = sent.filter(message => message.port === 6454).map(({packet}) => packet);
+  assert.deepEqual(artPackets.map(packet => [packet[12], packet[18]]), [[1, 11], [2, 12], [3, 1], [4, 1], [5, 1]]);
+  const sacnPackets = sent.filter(message => message.port === 5568).map(({packet}) => packet);
+  assert.deepEqual(sacnPackets.map(packet => [packet[111], packet[112], packet[126]]),
+    [[0, 0, 22], [1, 0, 23], [2, 0, 2], [3, 64, 2], [4, 64, 2], [5, 64, 2]]);
+  assert.ok(sacnPackets.every(packet => packet.subarray(22, 38).equals(sacnPackets[0].subarray(22, 38))));
+});
+
+test("ungültige Ziele, doppelte Ziele und fehlende Frames öffnen keine Ausgänge", async () => {
+  const {createSocket, sockets} = udpFixture();
+  const manager = createOutputManager({createSocket});
+  for (const host of ["licht.example", "192.168.0.205:5568", "::1", "224.0.0.1", "0.0.0.0", "255.255.255.255"]) {
+    await assert.rejects(manager.start([{...art, host}], {1: levels(40)}), /IPv4/);
+  }
+  await assert.rejects(manager.start([{...sacn, address: 0}], {2: levels(40)}), /63999/);
+  await assert.rejects(manager.start([art, {...art, universe: 2}], {1: levels(40), 2: levels(50)}), /mehrfach/);
+  await assert.rejects(manager.start([art, sacn], {1: levels(40)}), /Universum 2/);
+  await assert.rejects(manager.start([art], {1: levels(40)}, {safeFrames: {}}), /Universum 1/);
+  assert.equal(sockets.length, 0);
+});
+
+test("Watchdog verwendet den gespeicherten sicheren Frame und sperrt die alte Sitzung", async () => {
+  const {createSocket, sockets, sent} = udpFixture();
+  const manager = createOutputManager({createSocket, keepaliveMs: 30, repeatDelayMs: 1});
+  const safe = levels(47);
+  const {id} = await manager.start([art], {1: levels(89)}, {safeFrames: {1: safe}});
+  safe[0] = 100;
+  const deadline = new AbortController();
+  const timeout = setTimeout(() => deadline.abort(), 1500);
+  try { await once(sockets[0], "transport-closed", {signal: deadline.signal}); }
+  finally { clearTimeout(timeout); }
+  await nextTurn();
+  assert.equal(manager.active, false);
+  assert.equal(manager.busy, false);
+  assert.equal(sockets[0].closed, true);
+  assert.deepEqual(sent.map(({packet}) => packet[18]), [89, 47, 47, 47]);
+  await assert.rejects(manager.frame(id, {1: levels(25)}), /unterbrochen/);
+  await manager.shutdown();
+  await assert.rejects(manager.start([art], {1: levels(89)}), /beendet/);
+});
+
+test("Netzwerkfehler beendet auch gesunde Ausgänge und verwendet ohne Vorgabe Nullwerte", async () => {
+  const {createSocket, sockets, sent} = udpFixture((message, done) => {
+    done(message.port === 5568 && message.packet[126] === 31 ? Error("UDP unterbrochen") : undefined);
+  });
+  const manager = createOutputManager({createSocket, repeatDelayMs: 1});
+  const {id} = await manager.start([art, sacn], {1: levels(25), 2: levels(26)});
+  await assert.rejects(manager.frame(id, {1: levels(30), 2: levels(31)}), /UDP unterbrochen/);
+  await manager.shutdown();
+  assert.ok(sockets.every(socket => socket.closed));
+  const artPackets = sent.filter(message => message.port === 6454).map(({packet}) => packet);
+  assert.deepEqual(artPackets.map(packet => packet[18]), [25, 30, 0, 0, 0]);
+  const sacnPackets = sent.filter(message => message.port === 5568).map(({packet}) => packet);
+  assert.deepEqual(sacnPackets.map(packet => [packet[112], packet[126]]),
+    [[0, 26], [0, 31], [0, 0], [64, 0], [64, 0], [64, 0]]);
+});
+
+test("ein Stop vor der Übertragung lässt keinen wartenden Live-Frame auf das Netzwerk", async () => {
+  const {createSocket, sent} = udpFixture();
+  const manager = createOutputManager({createSocket, repeatDelayMs: 1});
+  const {id} = await manager.start([art], {1: levels(34)});
+  await assert.rejects(manager.stop("alte Sitzung"), /unterbrochen/);
+  assert.equal(manager.active, true);
+  const pending = manager.frame(id, {1: levels(90)});
+  const stopping = manager.stop(id);
+  await assert.rejects(pending, /unterbrochen/);
+  await stopping;
+  assert.deepEqual(sent.map(({packet}) => packet[18]), [34, 0, 0, 0]);
+});
+
+test("ein ungültiger Stop-Frame beendet die Ausgabe mit dem gespeicherten sicheren Frame", async () => {
+  const {createSocket, sent} = udpFixture();
+  const manager = createOutputManager({createSocket, repeatDelayMs: 1});
+  const {id} = await manager.start([art], {1: levels(34)}, {safeFrames: {1: levels(9)}});
+  await assert.rejects(manager.stop(id, {1: [1, 2, 3]}), /512 Werte/);
+  assert.equal(manager.busy, false);
+  assert.deepEqual(sent.map(({packet}) => packet[18]), [34, 9, 9, 9]);
+});

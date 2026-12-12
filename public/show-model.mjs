@@ -1,5 +1,8 @@
+import {isDangerousFunction, normalizeProfile} from "./profile-model.mjs";
+import {bindDefinition, cleanChannelValues, defaultUniverses, normalizeFixtureDetails, normalizeUniverse, profileKey, profileMode} from "./patch-model.mjs";
+
 export const channelNames = ["Dimmer", "Rot", "Grün", "Blau", "Pan", "Tilt", "Zoom", "Gobo", "Shutter"];
-export const fixtureLimit = 32;
+export const fixtureLimit = 256;
 export const cueLimit = 32;
 export const validNumber = (value, max) => Number.isFinite(value) && value >= 0 && value <= max;
 const clamp = (value, max) => Math.min(max, Math.max(0, value));
@@ -28,6 +31,8 @@ export function newLight() {
 export function normalizeLight(light) {
   if (!light || !validNumber(light.level, 100) || typeof light.color !== "string" || !/^#[\da-f]{6}$/i.test(light.color)) return null;
   const clean = newLight();
+  const values = cleanChannelValues(light.values);
+  if (Object.keys(values).length) clean.values = values;
   clean.color = light.color;
   for (const [property, max] of Object.entries(numericProperties)) {
     if (validNumber(light[property], max)) clean[property] = light[property];
@@ -35,6 +40,18 @@ export function normalizeLight(light) {
   const effect = light.effect;
   if (effect && Object.hasOwn(effects, effect.kind) && validNumber(effect.amount, 100) && validNumber(effect.bpm, 180) && effect.bpm >= 20) {
     clean.effect = {kind: effect.kind, amount: effect.amount, bpm: effect.bpm};
+  }
+  const pixels = light.pixelEffect;
+  if (pixels?.kind === "chase" && validNumber(pixels.bpm, 180) && pixels.bpm >= 20 && validNumber(pixels.amount, 100)) {
+    const observed = new Set();
+    const drafts = Array.isArray(pixels.steps) ? pixels.steps : Array.isArray(pixels.channelIds) ? pixels.channelIds.map(id => [id]) : [];
+    const steps = drafts.slice(0, 512).flatMap(draft => {
+      if (!Array.isArray(draft)) return [];
+      const step = draft.slice(0, 8).filter(id => typeof id === "string" && /^[a-z0-9][a-z0-9_-]{0,127}$/i.test(id) && !observed.has(id));
+      for (const id of step) observed.add(id);
+      return step.length ? [[...new Set(step)]] : [];
+    });
+    if (steps.length >= 2) clean.pixelEffect = {kind: "chase", bpm: pixels.bpm, amount: pixels.amount, steps};
   }
   return clean;
 }
@@ -67,7 +84,7 @@ export function normalizeFixture(fixture) {
   if (!fixture || typeof fixture.id !== "string" || !/^[a-z0-9-]{1,48}$/i.test(fixture.id) ||
     typeof fixture.name !== "string" || !fixture.name.trim() || fixture.name.length > 40 ||
     !Object.hasOwn(deviceProfiles, fixture.profile)) return null;
-  return {id: fixture.id, name: fixture.name, profile: fixture.profile,
+  return {id: fixture.id, name: fixture.name, profile: fixture.profile, ...normalizeFixtureDetails(fixture),
     channels: normalizeChannels(fixture.channels), x: validNumber(fixture.x, 100) ? fixture.x : 50,
     y: validNumber(fixture.y, 100) ? fixture.y : 36};
 }
@@ -77,7 +94,7 @@ export function legacyFixtures(patch = []) {
     const channels = normalizeChannels(patch[index]);
     const hasColor = channels.slice(1, 4).some(Boolean);
     const profile = channels.some(Boolean) ? (hasColor ? (channels[0] ? "dimmerRgb" : "rgb") : "dimmer") : "dimmerRgb";
-    return {id: `legacy-${index + 1}`, name, profile, channels, x: [13, 37, 63, 87][index], y: 36};
+    return normalizeFixture({id: `legacy-${index + 1}`, name, profile, channels, x: [13, 37, 63, 87][index], y: 36});
   });
 }
 
@@ -89,10 +106,44 @@ export function restoreProject(value, oldPatch) {
   const lights = Array.isArray(value.lights) && value.lights.map(normalizeLight);
   if (!cues || !lights || lights.length !== fixtures.length || lights.some(light => !light) ||
     !Number.isInteger(value.active) || value.active < -1 || value.active >= cues.length) return null;
-  return {version: 2, fixtures, lights, cues, active: value.active, master: value.master, blackout: value.blackout};
+  const universes = Array.isArray(value.universes) ? value.universes.map(normalizeUniverse).filter(Boolean) : defaultUniverses();
+  if (!universes.some(item => item.id === 1)) universes.unshift(...defaultUniverses());
+  const catalogue = Object.create(null);
+  for (const profile of Object.values(value.catalogue ?? {}).slice(0, fixtureLimit)) {
+    try {
+      const clean = normalizeProfile(profile);
+      catalogue[profileKey(clean.id, clean.revision)] = clean;
+    } catch { /* The other devices and scenes remain editable. */ }
+  }
+  for (const fixture of fixtures) {
+    const ref = fixture.profileRef;
+    if (ref) bindDefinition(fixture, catalogue[profileKey(ref.id, ref.revision)]);
+  }
+  const presets = (Array.isArray(value.presets) ? value.presets : []).slice(0, 64).flatMap(preset => {
+    if (typeof preset?.name !== "string" || !preset.name.trim() || !["all", "level", "color", "position"].includes(preset.kind) || !preset.lights) return [];
+    const looks = Object.fromEntries(fixtures.flatMap(fixture => {
+      const light = normalizeLight(preset.lights[fixture.id]);
+      return light ? [[fixture.id, light]] : [];
+    }));
+    return [{name: preset.name.trim().slice(0, 40), kind: preset.kind, lights: looks}];
+  });
+  const overlays = (Array.isArray(value.overlays) ? value.overlays : []).slice(0, 24).flatMap(item =>
+    item && ["truss", "wall", "stage"].includes(item.kind) && typeof item.name === "string" &&
+      [item.x, item.y, item.width, item.height].every(coordinate => validNumber(coordinate, 100))
+      ? [{kind: item.kind, name: item.name.trim().slice(0, 40), x: item.x, y: item.y, width: item.width, height: item.height}] : []);
+  return {version: 2, fixtures, lights, cues, active: value.active, master: value.master, blackout: value.blackout,
+    universes: [...new Map(universes.map(item => [item.id, item])).values()], catalogue, presets, overlays};
 }
 
 export function supports(fixture, property) {
+  const mode = profileMode(fixture);
+  if (mode) {
+    const names = new Set(mode.channels.flatMap(channel => [channel.function, ...channel.ranges.map(range => range.function)]));
+    if (property === "position") return names.has("pan") && names.has("tilt");
+    if (property === "level") return names.has("dimmer") || ["red", "green", "blue"].every(key => names.has(key));
+    if (property === "color") return ["red", "green", "blue"].every(key => names.has(key));
+    return names.has(property);
+  }
   if (["pan", "tilt", "position", "zoom", "gobo", "shutter"].includes(property) &&
     !["moving", "custom"].includes(fixture.profile)) return false;
   if (property === "color" && fixture.profile === "dimmer") return false;
@@ -133,7 +184,7 @@ export function sampleLight(light, fixture, elapsed, index = 0) {
     tilt: clamp(light.tilt + Math.sin(angle) * amount * 25, 100)};
 }
 
-export function interpolateLights(from, to, elapsed) {
+export function interpolateLights(from, to, elapsed, fixtures = []) {
   const progress = clamp(elapsed, 1);
   return from.map((light, index) => {
     const target = to[index];
@@ -141,15 +192,21 @@ export function interpolateLights(from, to, elapsed) {
     const endColor = rgb(target.color);
     const color = hexColor(startColor.map((value, channel) => value + (endColor[channel] - value) * progress));
     const traits = Object.keys(numericProperties).map(key => [key, light[key] + (target[key] - light[key]) * progress]);
-    return {...Object.fromEntries(traits), color, effect: null};
+    const mode = profileMode(fixtures[index] ?? {});
+    const values = cleanChannelValues(progress === 1 ? target.values : light.values);
+    for (const channel of mode?.channels ?? []) {
+      if (!["dimmer", "red", "green", "blue", "white", "warm-white", "cold-white", "cool-white", "amber", "uv", "pan", "tilt", "zoom", "focus"].includes(channel.function) ||
+          channel.ranges.length || !Number.isInteger(light.values?.[channel.id]) || !Number.isInteger(target.values?.[channel.id])) continue;
+      values[channel.id] = Math.round(light.values[channel.id] + (target.values[channel.id] - light.values[channel.id]) * progress);
+    }
+    return {...Object.fromEntries(traits), color, effect: null, values};
   });
 }
 
-export function outputLevels(addresses, state, elapsed = 0) {
-  const frame = Array(512).fill(0);
+export function outputLevels(addresses, state, elapsed = 0, originalIndexes = [], frame = Array(512).fill(0)) {
   addresses.forEach(([dimmer, red, green, blue, pan, tilt, zoom, gobo, shutter], index) => {
     const fixture = state.fixtures[index];
-    const light = sampleLight(state.lights[index], fixture, elapsed, index);
+    const light = sampleLight(state.lights[index], fixture, elapsed, originalIndexes[index] ?? index);
     const level = state.blackout ? 0 : light.level * state.master / 10000;
     if (dimmer) frame[dimmer - 1] = Math.round(level * 255);
     if (red && green && blue && supports(fixture, "color")) {

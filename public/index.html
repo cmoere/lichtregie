@@ -7,6 +7,11 @@
   <title>Lichtregie</title>
   <link rel="icon" href="/gemeinde.png" type="image/png">
   <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/fixture-library.css">
+  <link rel="stylesheet" href="/profile-ai.css">
+  <link rel="stylesheet" href="/patch-grid.css">
+  <link rel="stylesheet" href="/profile-controls.css">
+  <link rel="stylesheet" href="/inventory.css">
   <script src="/app.js" type="module"></script>
 </head>
 <body>
@@ -20,6 +25,8 @@
       <button type="button" data-live-tab aria-pressed="true" aria-controls="lp-live">Live</button>
       <button type="button" data-setup-tab aria-pressed="false" aria-controls="lp-setup">Programmer</button>
       <button type="button" data-patch-tab aria-pressed="false" aria-controls="lp-patch">Patch</button>
+      <button type="button" data-library-open>Gerätebibliothek</button>
+      <button type="button" data-inventory-open>Inventar</button>
       <button type="button" data-settings-tab aria-pressed="false" aria-controls="lp-settings">Einstellungen</button>
     </nav>
     <div class="lp-transport">
@@ -48,7 +55,7 @@
     </div>
     <section class="lp-live-output" aria-labelledby="lp-output-heading">
         <div class="lp-titlebar">
-          <h3 id="lp-output-heading">USB-DMX-Ausgabe</h3>
+          <h3 id="lp-output-heading">DMX-Ausgabe</h3>
           <span class="lp-caption lp-state" data-live-state role="status">Ausgabe aus</span>
         </div>
         <progress class="lp-progress lp-live-progress" max="1" value="0" hidden data-live-progress aria-label="Überblendung"></progress>
@@ -59,6 +66,7 @@
       <div class="lp-titlebar lp-stage-heading">
         <h2>Geräteplan</h2><span class="lp-caption lp-state" data-state role="status"></span>
         <button type="button" data-stage-layout aria-pressed="false">Bühne anordnen</button>
+        <button type="button" data-stage-edit>Bühnenobjekte</button>
       </div>
       <div class="lp-stage lp-stage-hits" data-stage-hits aria-label="Bühnenpositionen der Geräte"></div>
       <div class="lp-rig-empty" data-rig-empty>
@@ -71,10 +79,12 @@
         <button type="button" data-fixture-group="spots">Spots</button>
         <button type="button" data-fixture-group="washes">Wash</button>
         <button type="button" data-fixture-group="position">Positionierbare Geräte</button>
+        <span class="lp-device-groups" data-device-groups></span>
       </div>
     </section>
     <section class="lp-panel lp-editor" aria-label="Scheinwerfer bearbeiten">
       <h3 data-selected></h3>
+      <div class="lp-profile-controls" data-profile-controls></div>
       <label for="lp-intensity" data-control="level">
         <span class="lp-field">Intensität <output data-level-label></output></span>
         <input id="lp-intensity" type="range" min="0" max="100" data-level>
@@ -96,6 +106,14 @@
           <label>Stärke (%)<input type="number" min="0" max="100" step="1" data-effect-amount></label>
         </div>
       </fieldset>
+      <div class="lp-test-tools" data-test-tools hidden>
+        <button type="button" data-test-device>Gerät testen</button>
+        <label data-test-range hidden>DMX-Kanal <select data-test-channel></select></label>
+        <label data-test-range hidden>DMX-Wert <input data-test-value type="number" min="0" max="255" value="0"></label>
+        <button type="button" data-test-apply hidden>Wert senden</button>
+        <button type="button" data-test-reset hidden>Dokumentierte Standardwerte</button>
+        <output data-test-sent hidden aria-label="Gesendeter Testwert"></output>
+      </div>
       <button class="lp-draft-output" type="button" data-draft-output disabled>Entwurf live ausgeben</button>
     </section>
     <section class="lp-panel lp-cues" aria-label="Cue-Liste">
@@ -113,11 +131,18 @@
         <label>Überblendung <input name="fade" type="number" step="0.1" min="0" max="30" value="1.5" required aria-label="Überblendzeit in Sekunden"> s</label>
         <button data-add>Szene speichern</button>
       </form>
+      <section class="lp-presets" aria-label="Presets">
+        <div class="lp-titlebar"><h3>Presets</h3><button type="button" data-preset-add>Preset speichern</button></div>
+        <ul data-presets></ul>
+      </section>
     </section>
   </div>
 <section class="lp-panel lp-dmx" id="lp-patch" data-patch hidden aria-labelledby="lp-patch-heading">
-  <h2 id="lp-patch-heading">USB-DMX-Patch</h2>
+  <h2 id="lp-patch-heading">DMX-Patch</h2>
+  <div data-patch-grid></div>
   <fieldset data-dmx-config aria-label="Port und Patch">
+    <details>
+    <summary>USB-Ausgang und manuelle Kanalzuordnung</summary>
     <div class="lp-port">
       <label for="lp-interface">Interface</label>
       <select id="lp-interface" data-dmx-profile>
@@ -134,16 +159,18 @@
       <label>Gerätename <input name="fixtureName" maxlength="40" required></label>
       <label>Geräteprofil <select name="fixtureProfile" aria-label="Geräteprofil"></select></label>
       <label>Startadresse <input name="fixtureStart" type="number" min="1" max="512" step="1"></label>
-      <button>Gerät hinzufügen</button>
+      <button>Gerät manuell zuordnen</button>
     </form>
     <p class="lp-caption">Wähle ein Geräteprofil und eine Startadresse oder setze die Kanäle einzeln.</p>
     <div class="lp-patch-table">
       <table><thead><tr><th scope="col">Gerät</th><th scope="col">Profil und Startadresse</th><th scope="col">DMX-Kanäle</th><th scope="col">Bühnenposition</th></tr></thead><tbody data-dmx-addresses></tbody></table>
     </div>
     <p class="lp-caption" role="status" data-patch-status></p>
+    </details>
   </fieldset>
   <div class="lp-monitor-heading">
     <h3>Gesendete DMX-Werte</h3>
+    <label>Universum <select data-monitor-universe aria-label="DMX-Universum im Monitor"></select></label>
     <label>Kanäle <select data-monitor-range aria-label="DMX-Kanalbereich"></select></label>
   </div>
   <p class="lp-caption lp-monitor-note" data-monitor-offline>DMX-Ausgabe aus. Die Werte erscheinen nach dem Verbindungsaufbau.</p>
@@ -163,6 +190,14 @@
       <span>Softwareupdate</span>
       <button type="button" data-update>Nach Updates suchen</button>
     </div>
+    <div class="lp-setting">
+      <span>Geräte, Patch und Szenen</span>
+      <button type="button" data-project-export>Projekt sichern</button>
+      <button type="button" data-project-import>Sicherung öffnen</button>
+      <input type="file" accept=".json,application/json" data-project-file hidden>
+      <button type="button" data-project-restore>Letzte automatische Sicherung</button>
+      <p class="lp-caption" data-project-status role="status"></p>
+    </div>
     <div class="lp-setting lp-online">
       <div>
         <h3>Gemeinsamer Szenenplan</h3>
@@ -178,6 +213,9 @@
     </div>
   </section>
   </main>
+  <div data-fixture-library></div>
+  <div data-inventory></div>
+  <dialog class="lp-local-dialog" data-local-dialog></dialog>
   <footer class="lp-output">
     <span role="status" data-dmx-status>DMX-Ausgabe aus</span>
     <button type="button" data-dmx-toggle>DMX starten</button>

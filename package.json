@@ -1,6 +1,6 @@
 {
   "name": "lichtregie",
-  "version": "0.8.2",
+  "version": "0.9.0",
   "private": true,
   "productName": "Lichtregie",
   "main": "desktop.cjs",
@@ -12,9 +12,10 @@
     "test": "node --check desktop.cjs && node --check preload.cjs && node --check server.cjs && node --check public/app.js && node --test"
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=22.16.0"
   },
   "dependencies": {
+    "qrcode": "1.5.4",
     "serialport": "13.0.0"
   },
   "devDependencies": {
@@ -23,7 +24,14 @@
   },
   "build": {
     "appId": "io.github.cmoere.lichtregie",
-    "files": ["desktop.cjs", "preload.cjs", "server.cjs", "lib/**", "public/**", "package.json"],
+    "files": [
+      "desktop.cjs",
+      "preload.cjs",
+      "server.cjs",
+      "lib/**",
+      "public/**",
+      "package.json"
+    ],
     "mac": {
       "target": "dmg",
       "icon": "public/gemeinde.png",

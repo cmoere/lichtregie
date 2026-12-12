@@ -1,0 +1,177 @@
+export const universeLimit = 64;
+export const channelLimit = 512;
+
+const ID = /^[a-z0-9][a-z0-9_-]{0,127}$/i;
+
+export function universeNumber(value) {
+  return Number.isInteger(value) && value >= 1 && value <= universeLimit;
+}
+
+export function profileKey(id, revision) {
+  return id + ":" + revision;
+}
+
+export function cleanText(value, length) {
+  return typeof value === "string" ? value.trim().slice(0, length) : "";
+}
+
+export function cleanChannelValues(value) {
+  const values = Object.create(null);
+  if (!value || typeof value !== "object" || Array.isArray(value)) return values;
+  for (const [id, raw] of Object.entries(value).slice(0, channelLimit)) {
+    if (ID.test(id) && Number.isInteger(raw) && raw >= 0 && raw <= 65535) values[id] = raw;
+  }
+  return values;
+}
+
+export function normalizeFixtureDetails(fixture) {
+  const text = (name, length) => cleanText(fixture[name], length);
+  const number = Number.isInteger(fixture.number) && fixture.number > 0 && fixture.number <= 99999 ? fixture.number : null;
+  const rotation = Number.isFinite(fixture.rotation) ? (Math.round(fixture.rotation) % 360 + 360) % 360 : 0;
+  const groups = Array.isArray(fixture.groups) ? [...new Set(fixture.groups.map(group => cleanText(group, 36)).filter(Boolean))].slice(0, 24) : [];
+  const ref = fixture.profileRef;
+  const profileRef = ref && typeof ref.id === "string" && typeof ref.modeId === "string" &&
+    ID.test(ref.id) && ID.test(ref.modeId) && Number.isSafeInteger(ref.revision) && ref.revision >= 1
+    ? {id: ref.id, revision: ref.revision, modeId: ref.modeId} : null;
+  const start = Number.isInteger(fixture.start) && fixture.start >= 1 && fixture.start <= channelLimit ? fixture.start : null;
+  return {profileRef, start, universe: universeNumber(fixture.universe) ? fixture.universe : 1,
+    shortName: text("shortName", 20), number, groups, location: text("location", 80), notes: text("notes", 240),
+    rotation, shared: fixture.shared === true};
+}
+
+export function defaultUniverses() {
+  return [{id: 1, name: "Universum 1", kind: "usb", path: "", profile: "eurolite-mk2"}];
+}
+
+export function normalizeUniverse(item) {
+  if (!item || !universeNumber(item.id) || !["virtual", "usb", "artnet", "sacn"].includes(item.kind)) return null;
+  const name = cleanText(item.name, 50) || "Universum " + item.id;
+  const universe = {id: item.id, name, kind: item.kind};
+  if (item.kind === "usb") {
+    universe.path = cleanText(item.path, 200);
+    universe.profile = item.profile === "usb-dmx-pro" ? "usb-dmx-pro" : "eurolite-mk2";
+  }
+  if (item.kind === "artnet" || item.kind === "sacn") {
+    const min = item.kind === "sacn" ? 1 : 0;
+    const max = item.kind === "sacn" ? 63999 : 32767;
+    const parts = typeof item.host === "string" ? item.host.split(".") : [];
+    if (parts.length !== 4 || parts.some(part => !/^(0|[1-9]\d{0,2})$/.test(part) || Number(part) > 255) ||
+        Number(parts[0]) === 0 || Number(parts[0]) >= 224 ||
+        !Number.isInteger(item.address) || item.address < min || item.address > max) return null;
+    universe.host = parts.join(".");
+    universe.address = item.address;
+  }
+  return universe;
+}
+
+export function profileMode(fixture) {
+  return fixture.definition?.modes.find(mode => mode.id === fixture.profileRef?.modeId);
+}
+
+export function bindDefinition(fixture, definition) {
+  Object.defineProperty(fixture, "definition", {value: definition, configurable: true});
+  return fixture;
+}
+
+export function occupied(fixture) {
+  const mode = profileMode(fixture);
+  if (mode && fixture.start !== null) {
+    return Array.from({length: mode.footprint}, (_, offset) => fixture.start + offset);
+  }
+  return fixture.channels.filter(channel => channel !== null).sort((a, b) => a - b);
+}
+
+export function validateRig(fixtures, universes) {
+  const ids = new Set(universes.map(universe => universe.id));
+  const channels = new Map();
+  for (const fixture of fixtures) {
+    if (!ids.has(fixture.universe)) throw Error("Das Universum von „" + fixture.name + "“ fehlt.");
+    const addresses = occupied(fixture);
+    if (addresses.some(address => !Number.isInteger(address) || address < 1 || address > channelLimit)) {
+      throw Error("„" + fixture.name + "“ überschreitet Kanal 512.");
+    }
+    if (new Set(addresses).size !== addresses.length) throw Error("„" + fixture.name + "“ belegt einen Kanal mehrfach.");
+    const pattern = addresses.join(",");
+    for (const address of addresses) {
+      const key = fixture.universe + ":" + address;
+      const previous = channels.get(key);
+      if (previous && !(fixture.shared && previous.fixture.shared && pattern === previous.pattern)) {
+        throw Error("Universum " + fixture.universe + ", Kanal " + address + ": „" + previous.fixture.name + "“ überschneidet sich mit „" + fixture.name + "“.");
+      }
+      channels.set(key, {fixture, pattern});
+    }
+  }
+}
+
+export function nextAddress(fixtures, universe, footprint, from = 1) {
+  const busy = new Set(fixtures.filter(device => device.universe === universe).flatMap(occupied));
+  for (let first = Math.max(1, from); first + footprint - 1 <= channelLimit; first += 1) {
+    let count = 0;
+    while (count < footprint && !busy.has(first + count)) count += 1;
+    if (count === footprint) return first;
+    first += count;
+  }
+  throw Error("In Universum " + universe + " fehlen " + footprint + " zusammenhängende freie Kanäle.");
+}
+
+export function moveFixture(fixture, universe, offset) {
+  const result = {...fixture, universe};
+  if (fixture.profileRef) {
+    result.start = fixture.start + offset;
+    bindDefinition(result, fixture.definition);
+  } else {
+    result.channels = result.channels.map(channel => channel === null ? null : channel + offset);
+  }
+  return result;
+}
+
+function valueDomain(channel, range = channel) {
+  const scale = channel.fine == null ? 1 : 256;
+  return [range.min * scale, range.max * scale + scale - 1];
+}
+
+function matchValue(source, target, value) {
+  const oldRanges = source.ranges;
+  const newRanges = target.ranges;
+  let from = valueDomain(source);
+  let to = valueDomain(target);
+  if (oldRanges.length || newRanges.length) {
+    const active = oldRanges.find(range => {
+      const [min, max] = valueDomain(source, range);
+      return min <= value && max >= value;
+    });
+    const matching = active && newRanges.filter(range => range.function === active.function && range.name === active.name);
+    if (!matching || matching.length !== 1) return null;
+    from = valueDomain(source, active);
+    to = valueDomain(target, matching[0]);
+  }
+  if (value < from[0] || value > from[1]) return null;
+  const ratio = from[1] > from[0] ? (value - from[0]) / (from[1] - from[0]) : 0;
+  return Math.round(to[0] + (to[1] - to[0]) * ratio);
+}
+
+export function migrateLook(light, oldMode, newMode) {
+  if (!oldMode || !newMode) return {...light, values: {}};
+  const previous = oldMode.channels.filter(channel => !oldMode.channels.some(coarse => coarse.fine === channel.number));
+  const next = newMode.channels.filter(channel => !newMode.channels.some(coarse => coarse.fine === channel.number));
+  const channelMap = new Map();
+  for (const source of previous) {
+    const equivalent = next.filter(target => target.function === source.function && target.pixel === source.pixel);
+    const match = equivalent.find(target => target.id === source.id) ?? (equivalent.length === 1 ? equivalent[0] : null);
+    if (match) channelMap.set(source.id, {source, match});
+  }
+  const values = {};
+  for (const [id, raw] of Object.entries(light.values ?? {})) {
+    const pair = channelMap.get(id);
+    if (!pair) continue;
+    const updated = matchValue(pair.source, pair.match, raw);
+    if (updated !== null) values[pair.match.id] = updated;
+  }
+  const migrated = {...light, values};
+  if (light.pixelEffect) {
+    const steps = light.pixelEffect.steps.map(step => step.map(id => channelMap.get(id)?.match.id).filter(Boolean))
+      .filter(step => step.length);
+    migrated.pixelEffect = steps.length >= 2 ? {...light.pixelEffect, steps} : null;
+  }
+  return migrated;
+}

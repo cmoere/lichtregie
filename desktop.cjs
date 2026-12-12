@@ -1,6 +1,8 @@
 "use strict";
 
 const {join} = require("node:path");
+const {tmpdir} = require("node:os");
+const {mkdtemp, rm, writeFile} = require("node:fs/promises");
 const {app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, session, shell} = require("electron");
 const {startServer, stopServer, startupError} = require("./server.cjs");
 const {findUpdate, downloadUpdate} = require("./lib/updates.cjs");
@@ -13,6 +15,7 @@ let starting;
 let closed = false;
 let quitting = false;
 let checkingUpdate = false;
+let smokeInventory;
 
 const appearanceChoices = new Map([["system", "Systemeinstellung"], ["light", "Hell"], ["dark", "Dunkel"]]);
 
@@ -118,7 +121,10 @@ function setMenu() {
 }
 
 async function openWindow() {
-  starting = startServer();
+  if (smokeTest) smokeInventory = await mkdtemp(join(tmpdir(), "lichtregie-smoke-inventory-"));
+  const inventoryPath = smokeInventory ? join(smokeInventory, "inventory.sqlite") :
+    process.env.LICHTREGIE_INVENTORY_DB || join(app.getPath("userData"), "inventory.sqlite");
+  starting = startServer({inventoryPath, inventoryEnvironment: smokeTest ? {} : process.env});
   const url = await starting;
   if (quitting) return;
 
@@ -133,6 +139,7 @@ async function openWindow() {
       preload: join(__dirname, "preload.cjs"),
       sandbox: true,
       contextIsolation: true,
+      ...(smokeTest ? {partition: "lichtregie-smoke"} : {}),
       nodeIntegration: false,
       backgroundThrottling: false
     }
@@ -145,6 +152,33 @@ async function openWindow() {
   ipcMain.handle("lichtregie:update", event => isLocal(event) ? checkUpdates() : undefined);
   ipcMain.handle("lichtregie:online-sign-in", event => isLocal(event) ? openOnline() : undefined);
   ipcMain.handle("lichtregie:online-plan", event => isLocal(event) ? requestOnlinePlan() : undefined);
+  ipcMain.handle("lichtregie:open-source", (event, url) => {
+    if (!isLocal(event) || typeof url !== "string" || url.length > 2048) return;
+    const target = new URL(url);
+    if (!["http:", "https:"].includes(target.protocol) || target.username || target.password) return;
+    return shell.openExternal(target.href);
+  });
+  ipcMain.handle("lichtregie:print-patch", async event => {
+    if (!isLocal(event)) return;
+    const choice = await dialog.showMessageBox(window, {
+      type: "question", message: "DMX-Patch ausgeben", buttons: ["Als PDF speichern", "Drucken", "Abbrechen"],
+      defaultId: 0, cancelId: 2
+    });
+    if (choice.response === 0) {
+      const file = await dialog.showSaveDialog(window, {
+        title: "DMX-Patch als PDF speichern", defaultPath: "lichtregie-patch.pdf", filters: [{name: "PDF", extensions: ["pdf"]}]
+      });
+      if (!file.canceled && file.filePath) {
+        const pdf = await window.webContents.printToPDF({printBackground: true, pageSize: "A4"});
+        await writeFile(file.filePath, pdf);
+      }
+    } else if (choice.response === 1) {
+      await new Promise((resolve, reject) => window.webContents.print({printBackground: true}, (success, reason) => {
+        if (success || /cancel/i.test(reason)) resolve();
+        else reject(Error(reason || "Der Druckauftrag konnte nicht gestartet werden."));
+      }));
+    }
+  });
   ipcMain.handle("lichtregie:online-save", (event, plan) => isLocal(event) ? requestOnlinePlan({
     method: "PUT", headers: {"Content-Type": "application/json", Origin: onlineOrigin}, body: JSON.stringify(plan)
   }) : undefined);
@@ -167,6 +201,20 @@ async function openWindow() {
       expect(field('go').disabled && field('black').disabled && field('live-progress').hidden, 'Live-Steuerung ist ohne USB aktiv');
       expect(field('live-state').textContent === 'Ausgabe aus', 'Ausgabestatus ohne USB ist falsch');
       const key = document.querySelector('meta[name=lichtregie-session]').content;
+      const inventory = async (action, body) => {
+        const response = await fetch('/inventory', {
+          method: 'POST', headers: {'Content-Type': 'application/json', 'X-Lichtpult-Key': key},
+          body: JSON.stringify({action, body})
+        });
+        const result = await response.json();
+        if (!response.ok) throw Error(result.error);
+        return result;
+      };
+      expect((await inventory('snapshot')).assets.length === 0, 'Inventar ist nicht leer');
+      const [asset] = await inventory('create', {request: crypto.randomUUID(), kind: 'device', code: 'M', name: 'Starttest'});
+      const qr = await inventory('label', {id: asset.id});
+      expect(asset.label === 'M01' && qr.value === 'PGB:device:' + asset.id && qr.image.startsWith('data:image/png;base64,'), 'Inventaretikett fehlt');
+      expect(document.querySelector('[data-inventory-open]'), 'Inventar-Navigation fehlt');
       const rejected = await fetch('/start', {
         method: 'POST', headers: {'Content-Type': 'application/json', 'X-Lichtpult-Key': key},
         body: JSON.stringify({path: 'ungültiger-port', profile: 'eurolite-mk2', levels: Array(512).fill(0)})
@@ -269,7 +317,7 @@ if (!app.requestSingleInstanceLock()) {
     if (quitting) return;
     quitting = true;
     const deadline = setTimeout(() => app.exit(1), 2500);
-    starting.then(stopServer, () => {}).catch(error => {
+    starting.then(stopServer, () => {}).then(() => smokeInventory && rm(smokeInventory, {recursive: true, force: true})).catch(error => {
       console.error(error.message);
     }).finally(() => {
       closed = true;

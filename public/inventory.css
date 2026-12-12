@@ -1,0 +1,59 @@
+#lps .iv-dialog {
+  box-sizing: border-box;
+  width: min(1050px, calc(100vw - 28px));
+  max-height: calc(100vh - 28px);
+  padding: 18px;
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+#lps .iv-dialog::backdrop { background: rgb(0 0 0 / 55%); }
+#lps .iv-title, #lps .iv-tabs, #lps .iv-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+#lps .iv-title { justify-content: space-between; }
+#lps .iv-tabs, #lps .iv-actions { margin: 10px 0; }
+#lps .iv-tabs button[aria-pressed=true] { background: var(--selection); border-color: var(--accent); }
+#lps .iv-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(150px,100%),1fr));
+  gap: 9px;
+  margin-block: 10px;
+}
+#lps .iv-dialog label { display: grid; align-content: end; gap: 4px; font-size: 13px; }
+#lps .iv-dialog input, #lps .iv-dialog select {
+  min-width: 0;
+  padding: 7px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--inset);
+  color: var(--ink);
+  font: inherit;
+}
+#lps .iv-table { overflow-x: auto; margin-block: 8px 14px; }
+#lps .iv-table table { width: 100%; border-collapse: collapse; text-align: left; }
+#lps .iv-table td, #lps .iv-table th { padding: 8px; border-bottom: 1px solid var(--line); }
+#lps .iv-dialog section:empty, #lps .iv-dialog [role=status]:empty { display: none; }
+#lps .iv-dialog section + section { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 12px; }
+.iv-label {
+  box-sizing: border-box;
+  width: 50mm;
+  height: 30mm;
+  display: flex;
+  align-items: center;
+  gap: 1mm;
+  padding: 1mm;
+  margin-bottom: 8px;
+  color: #000;
+  background: #fff;
+  border: 1px solid #ccc;
+}
+.iv-label img { width: 22mm; height: 22mm; }
+.iv-label-text { display: grid; overflow-wrap: anywhere; font: 9px system-ui, sans-serif; }
+.iv-label-text strong { font-size: 13px; }
+.iv-print-label { display: none; }
+@page inventory-label { size: 50mm 30mm; margin: 0; }
+@media print {
+  body.iv-printing > :not(.iv-print-label) { display:none !important; }
+  body.iv-printing { display:block !important; background:white !important; margin:0 !important; padding:0 !important; }
+  body.iv-printing .iv-print-label { page:inventory-label; display:flex; margin:0; border:0; }
+}

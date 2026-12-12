@@ -1,0 +1,739 @@
+import {deviceProfiles} from "./show-model.mjs";
+import {channelLimit as addressCount, universeLimit} from "./patch-model.mjs";
+
+const validAddress = value => Number.isInteger(value) && value >= 1 && value <= addressCount;
+const fixtureNames = fixture => [fixture.shortName, fixture.name].filter(Boolean).join(" · ");
+const fixtureGroups = fixture => Array.isArray(fixture.groups) ? fixture.groups : [];
+const universeName = universe => universe.name || `Universum ${universe.id}`;
+const outputKinds = {virtual: "Virtuell", usb: "USB-DMX", artnet: "Art-Net", sacn: "sACN"};
+const profileName = fixture => fixture.profileName || deviceProfiles[fixture.profile]?.name || fixture.profile || "";
+const locationName = fixture => typeof fixture.location === "string" ? fixture.location : "";
+
+function outputLabel(universe) {
+  const destination = universe.host && universe.address != null ? `${universe.host} · ${universe.address}` : universe.path;
+  return [outputKinds[universe.kind] || universe.kind, destination].filter(Boolean).join(" · ");
+}
+
+function fixtureAddresses(fixture) {
+  if (validAddress(fixture.start) && Number.isInteger(fixture.footprint) && fixture.footprint > 0) {
+    const length = Math.min(fixture.footprint, addressCount + 1 - fixture.start);
+    return Array.from({length}, (_, index) => fixture.start + index);
+  }
+  return [...new Set((fixture.channels || []).filter(validAddress))].sort((a, b) => a - b);
+}
+
+function fixtureColor(id) {
+  let hash = 0;
+  for (const character of String(id)) hash = (Math.imul(31, hash) + character.codePointAt(0)) | 0;
+  const hue = (Math.imul(hash, 131) >>> 0) % 360;
+  return `hsl(${hue} 56% 51%)`;
+}
+
+function addressRanges(addresses) {
+  const ranges = [];
+  for (const address of addresses) {
+    const last = ranges.at(-1);
+    if (last && address === last[1] + 1) last[1] = address;
+    else ranges.push([address, address]);
+  }
+  return ranges.map(([start, end]) => start === end ? String(start) : `${start}–${end}`).join(", ");
+}
+
+function makePatch(fixtures, universes) {
+  const outputs = universes.length ? universes : [{id: 1, name: "Universum 1", kind: "virtual"}];
+  const byUniverse = new Map(outputs.map(universe => [universe.id, {
+    universe, fixtures: [], occupancy: Array.from({length: addressCount + 1}, () => []),
+    occupied: [], conflicts: [], shared: []
+  }]));
+  const byId = new Map();
+  for (const fixture of fixtures) {
+    const universe = fixture.universe ?? outputs[0].id;
+    const patch = byUniverse.get(universe);
+    if (!patch) continue;
+    const addresses = fixtureAddresses(fixture);
+    const device = {fixture, universe, addresses, start: addresses[0], addressKey: addresses.join(","), color: fixtureColor(fixture.id)};
+    patch.fixtures.push(device);
+    byId.set(fixture.id, device);
+    for (const address of addresses) patch.occupancy[address].push(device);
+  }
+  for (const patch of byUniverse.values()) {
+    patch.fixtures.sort((a, b) => (a.start ?? Infinity) - (b.start ?? Infinity) || a.fixture.name.localeCompare(b.fixture.name, "de"));
+    for (let address = 1; address <= addressCount; address += 1) {
+      const devices = patch.occupancy[address];
+      if (!devices.length) continue;
+      patch.occupied.push(address);
+      if (devices.length < 2) continue;
+      const [first] = devices;
+      const shared = devices.every(device => device.fixture.shared === true && device.addressKey === first.addressKey);
+      (shared ? patch.shared : patch.conflicts).push(address);
+    }
+    patch.sharedAddresses = new Set(patch.shared);
+    patch.conflictAddresses = new Set(patch.conflicts);
+  }
+  return {byId, byUniverse};
+}
+
+function node(document, tag, className, value) {
+  const element = document.createElement(tag);
+  if (className) element.className = className;
+  if (value !== undefined) element.textContent = value;
+  return element;
+}
+
+function csvField(value) {
+  const text = String(value ?? "");
+  const safe = /^[\s\uFEFF]*[=+@-]|^[\t\r\n]/.test(text) ? `'${text}` : text;
+  return `"${safe.replaceAll('"', '""')}"`;
+}
+
+function exportCsv(patch) {
+  const rows = [["Universum", "Ausgabe", "Gerät", "Kurzname", "Profil", "Modus", "Startadresse", "DMX-Adressen", "Gruppen", "Position", "Gemeinsam gepatcht"]];
+  for (const {universe, fixtures} of patch.byUniverse.values()) {
+    for (const {fixture, start, addresses} of fixtures) {
+      rows.push([universeName(universe), outputKinds[universe.kind] || universe.kind, fixture.name, fixture.shortName,
+        profileName(fixture), fixture.modeName || fixture.modeId, start, addressRanges(addresses), fixtureGroups(fixture).join(", "),
+        locationName(fixture), fixture.shared ? "Ja" : "Nein"]);
+    }
+  }
+  return `\uFEFF${rows.map(row => row.map(csvField).join(";")).join("\r\n")}\r\n`;
+}
+
+function download(document, name, content, type) {
+  const {URL, Blob} = document.defaultView;
+  const url = URL.createObjectURL(new Blob([content], {type}));
+  const link = node(document, "a");
+  link.href = url;
+  link.download = name;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  document.defaultView.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function printSheet(document, patch) {
+  const sheet = node(document, "main", "pg-print-sheet");
+  sheet.append(node(document, "h1", "", "Lichtregie · DMX-Patch"));
+  for (const {universe, fixtures, occupied, shared, conflicts} of patch.byUniverse.values()) {
+    const section = node(document, "section");
+    section.append(node(document, "h2", "", universeName(universe)));
+    section.append(node(document, "p", "", [outputLabel(universe), `${occupied.length} von ${addressCount} Adressen belegt`].filter(Boolean).join(" · ")));
+    if (conflicts.length) section.append(node(document, "p", "", `Konflikte · ${addressRanges(conflicts)}`));
+    if (shared.length) section.append(node(document, "p", "", `Gemeinsam belegt · ${addressRanges(shared)}`));
+    if (!fixtures.length) {
+      section.append(node(document, "p", "", "Keine Geräte in diesem Universum."));
+      sheet.append(section);
+      continue;
+    }
+    const table = node(document, "table");
+    const head = table.createTHead().insertRow();
+    for (const label of ["DMX-Adressen", "Gerät", "Profil / Modus", "Gruppen", "Position"]) {
+      const cell = node(document, "th", "", label);
+      cell.scope = "col";
+      head.append(cell);
+    }
+    const rows = table.createTBody();
+    for (const {fixture, addresses} of fixtures) {
+      const row = rows.insertRow();
+      for (const value of [addressRanges(addresses) || "Ungepatcht", fixtureNames(fixture),
+        [profileName(fixture), fixture.modeName || fixture.modeId].filter(Boolean).join(" · "), fixtureGroups(fixture).join(", "), locationName(fixture)]) {
+        row.insertCell().textContent = value;
+      }
+    }
+    section.append(table);
+    sheet.append(section);
+  }
+  return sheet;
+}
+
+export function mountPatchGrid(container, callbacks) {
+  const document = container.ownerDocument;
+  const window = document.defaultView;
+  container.classList.add("pg-root");
+  container.innerHTML = `
+    <div class="pg-top">
+      <nav class="pg-universes" aria-label="DMX-Universen"></nav>
+      <div class="pg-actions">
+        <button type="button" class="pg-add" data-pg="add">Gerät hinzufügen</button>
+        <button type="button" data-pg="universe">Ausgabe bearbeiten</button>
+        <button type="button" data-pg="undo">Rückgängig</button>
+        <button type="button" data-pg="redo">Wiederholen</button>
+        <details class="pg-exports">
+          <summary>Exportieren</summary>
+          <div class="pg-popover">
+            <button type="button" data-pg="csv">CSV herunterladen</button>
+            <button type="button" data-pg="json">JSON herunterladen</button>
+            <button type="button" data-pg="print">Drucken / PDF</button>
+          </div>
+        </details>
+      </div>
+    </div>
+    <div class="pg-map">
+      <div class="pg-map-heading">
+        <div class="pg-map-title"><h3>DMX-Adressen</h3><span data-pg="route"></span></div>
+        <div class="pg-stats" data-pg="stats" aria-label="Adressbelegung"></div>
+      </div>
+      <div class="pg-grid" role="group" aria-label="DMX-Adressen 1 bis 512"></div>
+    </div>
+    <div class="pg-inventory">
+      <div class="pg-inventory-heading">
+        <h3>Geräte im Universum</h3>
+        <div class="pg-filters">
+          <label>Geräte suchen <input type="search" placeholder="Name, Profil, Adresse" data-pg="search"></label>
+          <label>Gruppe <select data-pg="group"></select></label>
+        </div>
+      </div>
+      <div class="pg-selection-bar">
+        <span data-pg="selection" aria-live="polite">Keine Geräte ausgewählt</span>
+        <div class="pg-actions">
+          <button type="button" data-pg="select-all">Gefilterte Geräte auswählen</button>
+          <button type="button" data-pg="edit">Bearbeiten</button>
+          <button type="button" data-pg="duplicate">Duplizieren</button>
+          <button type="button" data-pg="delete">Löschen</button>
+        </div>
+        <form class="pg-move">
+          <label>Zieluniversum <select data-pg="target-universe"></select></label>
+          <label>Startadresse <input type="number" min="1" max="512" required data-pg="target-address"></label>
+          <button data-pg="move">Verschieben</button>
+        </form>
+      </div>
+      <ul class="pg-fixtures" aria-label="Geräte"></ul>
+      <p class="pg-empty" data-pg="empty"></p>
+      <p class="pg-status" role="status" data-pg="status"></p>
+    </div>
+    <div class="pg-context pg-popover" hidden></div>`;
+
+  const field = name => container.querySelector(`[data-pg="${name}"]`);
+  const universeNav = container.querySelector(".pg-universes");
+  const grid = container.querySelector(".pg-grid");
+  const fixtureList = container.querySelector(".pg-fixtures");
+  const moveForm = container.querySelector(".pg-move");
+  const context = container.querySelector(".pg-context");
+  const exportMenu = container.querySelector(".pg-exports");
+  const search = field("search");
+  const group = field("group");
+  const targetUniverse = field("target-universe");
+  const targetAddress = field("target-address");
+  const cells = Array.from({length: addressCount}, (_, index) => {
+    const address = index + 1;
+    const cell = node(document, "button", "pg-cell");
+    cell.type = "button";
+    cell.dataset.address = address;
+    cell.tabIndex = address === 1 ? 0 : -1;
+    cell.append(node(document, "span", "pg-address", address), node(document, "span", "pg-mark"));
+    return cell;
+  });
+  grid.append(...cells);
+
+  let state = {fixtures: [], universes: [], canUndo: false, canRedo: false};
+  let patch = makePatch([], []);
+  let snapshot;
+  let universeId = 1;
+  let displayed;
+  let visibleDevices = [];
+  let selected = new Set();
+  let rangeAnchor;
+  let currentAddress = 1;
+  let drag;
+  let previewCells = [];
+  let contextTrigger;
+  let printPending = false;
+
+  function button(label, action, className) {
+    const element = node(document, "button", className, label);
+    element.type = "button";
+    element.addEventListener("click", action);
+    return element;
+  }
+
+  function showStatus(message = "", error = false) {
+    const status = field("status");
+    status.textContent = message;
+    status.dataset.error = String(error);
+  }
+
+  function run(action, ...args) {
+    showStatus();
+    if (state.locked) {
+      showStatus("Beende zuerst die DMX-Ausgabe.", true);
+      return false;
+    }
+    try {
+      const result = callbacks[action]?.(...args);
+      return result instanceof Promise ? result.catch(error => showStatus(error.message, true)) : result;
+    } catch (error) {
+      showStatus(error.message, true);
+      return false;
+    }
+  }
+
+  function selectedDevices() {
+    return displayed?.fixtures.filter(device => selected.has(device.fixture.id)) || [];
+  }
+
+  function movableSelection() {
+    const devices = selectedDevices();
+    return devices.length > 0 && devices.every(device => device.start) ? devices : [];
+  }
+
+  function selectUniverse(next, preserveSelection = false) {
+    if (next === universeId || !patch.byUniverse.has(next)) return;
+    universeId = next;
+    if (!preserveSelection) selected.clear();
+    rangeAnchor = undefined;
+    showStatus();
+    refreshView();
+  }
+
+  function refreshView() {
+    displayed = patch.byUniverse.get(universeId);
+    selected = new Set([...selected].filter(id => patch.byId.get(id)?.universe === universeId));
+    if (patch.byId.get(rangeAnchor)?.universe !== universeId) rangeAnchor = undefined;
+    const focusedUniverse = document.activeElement?.dataset.universe;
+    const tabs = [];
+    const targetOptions = [];
+    for (const {universe, fixtures} of patch.byUniverse.values()) {
+      const label = universeName(universe);
+      const tab = button(label, () => selectUniverse(universe.id), "pg-universe");
+      tab.dataset.universe = universe.id;
+      tab.setAttribute("aria-pressed", String(universe.id === universeId));
+      tab.title = `${label} · ${outputKinds[universe.kind] || universe.kind || "Ausgabe"} · ${fixtures.length} Geräte`;
+      tabs.push(tab);
+      targetOptions.push(new window.Option(label, universe.id));
+    }
+    let nextId = 1;
+    while (patch.byUniverse.has(nextId)) nextId += 1;
+    const addUniverse = button("+ Universum", () => run("onUniverse", {id: nextId, name: `Universum ${nextId}`, kind: "virtual"}, true), "pg-new-universe");
+    addUniverse.disabled = nextId > universeLimit || Boolean(state.locked);
+    tabs.push(addUniverse);
+    universeNav.replaceChildren(...tabs);
+    if (focusedUniverse) tabs.find(tab => tab.dataset.universe === focusedUniverse)?.focus();
+    targetUniverse.replaceChildren(...targetOptions);
+    field("route").textContent = outputLabel(displayed.universe);
+    const stats = field("stats");
+    const values = [
+      [`${displayed.occupied.length} belegt`, "occupied"],
+      [`${addressCount - displayed.occupied.length} frei`, "free"],
+      [`${displayed.conflicts.length} Konflikte`, "conflict"],
+      [`${displayed.shared.length} gemeinsam`, "shared"]
+    ];
+    const statsItems = values.map(([label, kind]) => {
+      const item = node(document, "span", "pg-stat", label);
+      item.dataset.kind = kind;
+      return item;
+    });
+    stats.replaceChildren(...statsItems);
+    const groups = [...new Set(displayed.fixtures.flatMap(({fixture}) => fixtureGroups(fixture)))].sort((a, b) => a.localeCompare(b, "de"));
+    const previousGroup = group.value;
+    group.replaceChildren(new window.Option("Alle Gruppen", ""), ...groups.map(name => new window.Option(name, name)));
+    group.value = groups.includes(previousGroup) ? previousGroup : "";
+    refreshFilter();
+    updateSelection(true);
+  }
+
+  function refreshFilter() {
+    const terms = search.value.toLocaleLowerCase("de").trim().split(/\s+/).filter(Boolean);
+    visibleDevices = displayed.fixtures.filter(({fixture, addresses}) => {
+      const fields = [fixture.name, fixture.shortName, profileName(fixture), fixture.modeName, fixture.modeId,
+        locationName(fixture), ...fixtureGroups(fixture)].filter(Boolean).join(" ").toLocaleLowerCase("de");
+      return (!group.value || fixtureGroups(fixture).includes(group.value)) && terms.every(term =>
+        /^\d+$/.test(term) ? addresses.includes(Number(term)) || fields.includes(term) : fields.includes(term));
+    });
+    const visibleIds = new Set(visibleDevices.map(device => device.fixture.id));
+    const focusedFixture = document.activeElement?.dataset.fixture;
+    fixtureList.replaceChildren(...visibleDevices.map(device => {
+      const {fixture, addresses, color} = device;
+      const row = node(document, "li");
+      const trigger = node(document, "button", "pg-fixture");
+      trigger.type = "button";
+      trigger.dataset.fixture = fixture.id;
+      trigger.draggable = Boolean(device.start) && !state.locked;
+      trigger.style.setProperty("--pg-color", color);
+      const names = node(document, "span", "pg-fixture-names");
+      names.append(node(document, "strong", "", fixture.name));
+      const details = [fixture.shortName, profileName(fixture), fixture.modeName || fixture.modeId, locationName(fixture), ...fixtureGroups(fixture)].filter(Boolean);
+      if (details.length) names.append(node(document, "small", "", details.join(" · ")));
+      const range = addressRanges(addresses) || "Ungepatcht";
+      const conflict = addresses.some(address => displayed.conflictAddresses.has(address));
+      const shared = addresses.some(address => displayed.sharedAddresses.has(address));
+      const rangeLabel = node(document, "span", "pg-fixture-addresses", range);
+      if (conflict || shared) {
+        rangeLabel.dataset.kind = conflict ? "conflict" : "shared";
+        rangeLabel.append(node(document, "small", "", conflict ? "Konflikt" : "Gemeinsam belegt"));
+      }
+      trigger.append(names, rangeLabel);
+      row.append(trigger);
+      return row;
+    }));
+    if (focusedFixture) fixtureList.querySelectorAll("button").forEach(trigger => {
+      if (trigger.dataset.fixture === focusedFixture) trigger.focus();
+    });
+    const empty = field("empty");
+    empty.hidden = visibleDevices.length > 0;
+    empty.textContent = displayed.fixtures.length ? "Keine passenden Geräte." : "Keine Geräte in diesem Universum.";
+    for (const cell of cells) {
+      const address = Number(cell.dataset.address);
+      const devices = displayed.occupancy[address];
+      const [first] = devices;
+      const conflict = displayed.conflictAddresses.has(address);
+      const shared = displayed.sharedAddresses.has(address);
+      const kind = conflict ? "conflict" : shared ? "shared" : first ? "occupied" : "free";
+      const names = devices.map(({fixture}) => fixtureNames(fixture));
+      const label = conflict ? `Konflikt · ${names.join(", ")}` : shared ? `Gemeinsam belegt · ${names.join(", ")}` : names[0] || "Frei";
+      cell.dataset.kind = kind;
+      cell.dataset.dimmed = String(Boolean(first) && devices.every(device => !visibleIds.has(device.fixture.id)));
+      cell.draggable = Boolean(first);
+      cell.title = `${address} · ${label}`;
+      cell.setAttribute("aria-label", `Adresse ${address}, ${label}`);
+      if (first) cell.style.setProperty("--pg-color", first.color);
+      else cell.style.removeProperty("--pg-color");
+      const mark = cell.lastElementChild;
+      mark.textContent = conflict ? "!" : shared ? "↔" : "";
+      cell.toggleAttribute("data-fixture-start", Boolean(first && first.start === address));
+    }
+    updateSelection();
+  }
+
+  function updateSelection(resetTarget = false) {
+    const devices = selectedDevices();
+    for (const row of fixtureList.querySelectorAll("button[data-fixture]")) {
+      row.setAttribute("aria-pressed", String(selected.has(row.dataset.fixture)));
+    }
+    for (const cell of cells) {
+      const devices = displayed.occupancy[Number(cell.dataset.address)];
+      const pressed = devices.some(device => selected.has(device.fixture.id));
+      if (devices.length) cell.setAttribute("aria-pressed", String(pressed));
+      else cell.removeAttribute("aria-pressed");
+    }
+    field("selection").textContent = devices.length ? `${devices.length} ${devices.length === 1 ? "Gerät" : "Geräte"} ausgewählt` : "Keine Geräte ausgewählt";
+    field("select-all").disabled = !visibleDevices.length;
+    for (const action of ["edit", "duplicate", "delete"]) field(action).disabled = !devices.length || Boolean(state.locked);
+    const canMove = !state.locked && movableSelection().length > 0;
+    for (const element of moveForm.elements) element.disabled = !canMove;
+    if (resetTarget || !canMove) {
+      targetUniverse.value = universeId;
+      targetAddress.value = canMove ? devices[0].start : "";
+    }
+  }
+
+  function choose(id, event = {}) {
+    if (!id) {
+      selected.clear();
+      rangeAnchor = undefined;
+    } else if (event.shiftKey && rangeAnchor && rangeAnchor !== id) {
+      const list = visibleDevices.some(device => device.fixture.id === rangeAnchor) && visibleDevices.some(device => device.fixture.id === id)
+        ? visibleDevices : displayed.fixtures;
+      const from = list.findIndex(device => device.fixture.id === rangeAnchor);
+      const to = list.findIndex(device => device.fixture.id === id);
+      if (!(event.metaKey || event.ctrlKey)) selected.clear();
+      for (const device of list.slice(Math.min(from, to), Math.max(from, to) + 1)) selected.add(device.fixture.id);
+    } else {
+      if (event.metaKey || event.ctrlKey) {
+        if (selected.has(id)) selected.delete(id);
+        else selected.add(id);
+      } else selected = new Set([id]);
+      rangeAnchor = id;
+    }
+    showStatus();
+    updateSelection(true);
+  }
+
+  function addressFixture(address) {
+    const devices = displayed.occupancy[address] || [];
+    return devices.find(device => selected.has(device.fixture.id)) || devices[0];
+  }
+
+  function focusAddress(address, focus = true) {
+    cells[currentAddress - 1].tabIndex = -1;
+    currentAddress = Math.max(1, Math.min(addressCount, address));
+    const cell = cells[currentAddress - 1];
+    cell.tabIndex = 0;
+    if (focus) cell.focus();
+  }
+
+  function moveSelection(devices, targetId, address) {
+    const [anchor] = devices;
+    if (!anchor || !patch.byUniverse.has(targetId)) return;
+    const offset = address - anchor.start;
+    if (!devices.every(device => device.addresses.every(value => validAddress(value + offset)))) {
+      showStatus("Die Geräte passen an dieser Adresse nicht vollständig ins Universum.", true);
+      return;
+    }
+    if (anchor.universe === targetId && offset === 0) return;
+    const ids = devices.map(device => device.fixture.id);
+    const result = run("onMove", ids, targetId, address);
+    const followMove = () => {
+      if (targetId !== universeId && ids.every(id => patch.byId.get(id)?.universe === targetId)) {
+        selected = new Set(ids);
+        selectUniverse(targetId, true);
+      }
+    };
+    if (result instanceof Promise) result.then(followMove);
+    else if (result !== false) followMove();
+  }
+
+  function closeContext(restoreFocus = false) {
+    if (context.hidden) return;
+    context.hidden = true;
+    if (restoreFocus) contextTrigger?.focus();
+    contextTrigger = undefined;
+  }
+
+  function openContext(event, device, trigger, occupants = []) {
+    event.preventDefault();
+    if (!selected.has(device.fixture.id)) choose(device.fixture.id);
+    contextTrigger = trigger;
+    const actions = [
+      button("Bearbeiten", () => { closeContext(true); run("onEdit", [...selected]); }),
+      button("Duplizieren", () => { closeContext(true); run("onDuplicate", [...selected]); }),
+      button("Verschieben", () => { closeContext(); targetAddress.focus(); }, "pg-context-move"),
+      button("Löschen", () => { closeContext(true); run("onDelete", [...selected]); })
+    ];
+    actions[2].disabled = !movableSelection().length;
+    if (occupants.length > 1) {
+      for (const item of occupants) {
+        actions.unshift(button(`${item.fixture.name} auswählen`, () => { choose(item.fixture.id); closeContext(true); }));
+      }
+    }
+    context.replaceChildren(...actions);
+    context.hidden = false;
+    const bounds = trigger.getBoundingClientRect();
+    const x = event.clientX || bounds.left;
+    const y = event.clientY || bounds.bottom;
+    context.style.left = `${Math.max(4, Math.min(x, window.innerWidth - context.offsetWidth - 4))}px`;
+    context.style.top = `${Math.max(4, Math.min(y, window.innerHeight - context.offsetHeight - 4))}px`;
+    actions[0].focus();
+  }
+
+  function clearPreview() {
+    for (const cell of previewCells) delete cell.dataset.preview;
+    previewCells = [];
+  }
+
+  function startDrag(event, device, grabbedAddress) {
+    if (state.locked || !device?.start || !event.dataTransfer) return;
+    if (!selected.has(device.fixture.id)) choose(device.fixture.id);
+    const devices = movableSelection();
+    if (!devices.length) {
+      event.preventDefault();
+      return;
+    }
+    drag = {devices, offset: grabbedAddress - devices[0].start};
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("text/plain", device.fixture.name);
+  }
+
+  function previewMove(address) {
+    clearPreview();
+    const offset = address - drag.offset - drag.devices[0].start;
+    const addresses = new Set(drag.devices.flatMap(device => device.addresses.map(value => value + offset)));
+    const ids = new Set(drag.devices.map(device => device.fixture.id));
+    const outOfBounds = [...addresses].some(value => !validAddress(value));
+    for (const next of addresses) {
+      if (!validAddress(next)) continue;
+      const cell = cells[next - 1];
+      const occupied = displayed.occupancy[next].some(device => !ids.has(device.fixture.id));
+      cell.dataset.preview = outOfBounds ? "invalid" : occupied ? "occupied" : "move";
+      previewCells.push(cell);
+    }
+  }
+
+  function endDrag() {
+    clearPreview();
+    for (const tab of universeNav.querySelectorAll("[data-preview]")) delete tab.dataset.preview;
+    drag = undefined;
+  }
+
+  grid.addEventListener("click", event => {
+    const cell = event.target.closest(".pg-cell");
+    if (!cell) return;
+    const address = Number(cell.dataset.address);
+    focusAddress(address, false);
+    choose(addressFixture(address)?.fixture.id, event);
+  });
+  grid.addEventListener("dblclick", event => {
+    const device = addressFixture(Number(event.target.closest(".pg-cell")?.dataset.address));
+    if (device) run("onEdit", [device.fixture.id]);
+  });
+  grid.addEventListener("contextmenu", event => {
+    const cell = event.target.closest(".pg-cell");
+    const address = Number(cell?.dataset.address);
+    const device = addressFixture(address);
+    if (device) openContext(event, device, cell, displayed.occupancy[address]);
+  });
+  grid.addEventListener("keydown", event => {
+    const cell = event.target.closest(".pg-cell");
+    if (!cell) return;
+    const address = Number(cell.dataset.address);
+    const columns = Number(window.getComputedStyle(grid).getPropertyValue("--pg-columns")) || 16;
+    const offset = {ArrowLeft: -1, ArrowRight: 1, ArrowUp: -columns, ArrowDown: columns}[event.key];
+    let next = address;
+    if (offset) next += offset;
+    else if (event.key === "Home") next = event.ctrlKey ? 1 : address - (address - 1) % columns;
+    else if (event.key === "End") next = event.ctrlKey ? addressCount : address + columns - 1 - (address - 1) % columns;
+    else return;
+    event.preventDefault();
+    focusAddress(next);
+  });
+  grid.addEventListener("dragstart", event => {
+    const address = Number(event.target.closest(".pg-cell")?.dataset.address);
+    startDrag(event, addressFixture(address), address);
+  });
+  grid.addEventListener("dragover", event => {
+    const cell = event.target.closest(".pg-cell");
+    if (!drag || !cell) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "move";
+    previewMove(Number(cell.dataset.address));
+  });
+  grid.addEventListener("dragleave", event => {
+    if (!grid.contains(event.relatedTarget)) clearPreview();
+  });
+  grid.addEventListener("drop", event => {
+    const cell = event.target.closest(".pg-cell");
+    if (!drag || !cell) return;
+    event.preventDefault();
+    const address = Number(cell.dataset.address) - drag.offset;
+    const {devices} = drag;
+    endDrag();
+    moveSelection(devices, universeId, address);
+  });
+
+  universeNav.addEventListener("dragover", event => {
+    const tab = event.target.closest("[data-universe]");
+    if (!drag || !tab || Number(tab.dataset.universe) === universeId) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "move";
+    tab.dataset.preview = "move";
+  });
+  universeNav.addEventListener("dragleave", event => {
+    const tab = event.target.closest("[data-universe]");
+    if (tab && !tab.contains(event.relatedTarget)) delete tab.dataset.preview;
+  });
+  universeNav.addEventListener("drop", event => {
+    const tab = event.target.closest("[data-universe]");
+    if (!drag || !tab) return;
+    event.preventDefault();
+    const {devices} = drag;
+    delete tab.dataset.preview;
+    endDrag();
+    moveSelection(devices, Number(tab.dataset.universe), devices[0].start);
+  });
+
+  function rowDevice(event) {
+    return patch.byId.get(event.target.closest("[data-fixture]")?.dataset.fixture);
+  }
+  fixtureList.addEventListener("click", event => {
+    const device = rowDevice(event);
+    if (device) choose(device.fixture.id, event);
+  });
+  fixtureList.addEventListener("dblclick", event => {
+    const device = rowDevice(event);
+    if (device) run("onEdit", [device.fixture.id]);
+  });
+  fixtureList.addEventListener("contextmenu", event => {
+    const device = rowDevice(event);
+    if (device) openContext(event, device, event.target.closest("[data-fixture]"));
+  });
+  fixtureList.addEventListener("dragstart", event => {
+    const device = rowDevice(event);
+    startDrag(event, device, device?.start);
+  });
+  container.addEventListener("dragend", endDrag);
+  container.addEventListener("keydown", event => {
+    if (event.key === "Escape" && !context.hidden) {
+      closeContext(true);
+      return;
+    }
+    if (event.target.closest("input, select, textarea, [contenteditable=true]")) return;
+    const command = event.ctrlKey || event.metaKey;
+    const key = event.key.toLowerCase();
+    let action;
+    if (command && key === "z") action = event.shiftKey ? "redo" : "undo";
+    else if (command && key === "y") action = "redo";
+    else if (command && key === "d") action = "duplicate";
+    else if (key === "delete") action = "delete";
+    if (action && !field(action).disabled) {
+      event.preventDefault();
+      field(action).click();
+    }
+  });
+  document.addEventListener("pointerdown", event => {
+    if (!context.contains(event.target)) closeContext();
+    if (!exportMenu.contains(event.target)) exportMenu.open = false;
+  });
+  search.addEventListener("input", refreshFilter);
+  group.addEventListener("change", refreshFilter);
+  field("select-all").addEventListener("click", () => {
+    selected = new Set(visibleDevices.map(device => device.fixture.id));
+    rangeAnchor = visibleDevices[0]?.fixture.id;
+    updateSelection(true);
+  });
+  field("add").addEventListener("click", () => run("onAdd", universeId));
+  field("universe").addEventListener("click", () => run("onUniverse", displayed.universe));
+  field("undo").addEventListener("click", () => run("onUndo"));
+  field("redo").addEventListener("click", () => run("onRedo"));
+  field("edit").addEventListener("click", () => run("onEdit", [...selected]));
+  field("duplicate").addEventListener("click", () => run("onDuplicate", [...selected]));
+  field("delete").addEventListener("click", () => run("onDelete", [...selected]));
+  moveForm.addEventListener("submit", event => {
+    event.preventDefault();
+    moveSelection(movableSelection(), Number(targetUniverse.value), targetAddress.valueAsNumber);
+  });
+  field("csv").addEventListener("click", () => {
+    exportMenu.open = false;
+    download(document, "lichtregie-patch.csv", exportCsv(patch), "text/csv;charset=utf-8");
+  });
+  field("json").addEventListener("click", () => {
+    exportMenu.open = false;
+    const value = {version: 1, universes: [...patch.byUniverse.values()].map(item => item.universe), fixtures: state.fixtures};
+    download(document, "lichtregie-patch.json", `${JSON.stringify(value, null, 2)}\n`, "application/json");
+  });
+  field("print").addEventListener("click", async () => {
+    exportMenu.open = false;
+    if (printPending) return;
+    printPending = true;
+    const sheet = printSheet(document, patch);
+    document.body.append(sheet);
+    document.body.classList.add("pg-printing");
+    const done = () => {
+      sheet.remove();
+      document.body.classList.remove("pg-printing");
+      printPending = false;
+      window.removeEventListener("afterprint", done);
+    };
+    try {
+      if (window.lichtregie?.printPatch) {
+        await window.lichtregie.printPatch();
+        done();
+      } else {
+        window.addEventListener("afterprint", done, {once: true});
+        window.print();
+      }
+    } catch (error) {
+      done();
+      showStatus(error.message, true);
+    }
+  });
+
+  function render(next) {
+    state = next;
+    field("undo").disabled = state.locked || !state.canUndo;
+    field("redo").disabled = state.locked || !state.canRedo;
+    field("add").disabled = Boolean(state.locked);
+    field("universe").disabled = Boolean(state.locked);
+    if (state.active === false && displayed) {
+      closeContext();
+      exportMenu.open = false;
+      return;
+    }
+    const nextSnapshot = JSON.stringify([state.fixtures, state.universes, state.locked]);
+    if (nextSnapshot === snapshot) return;
+    snapshot = nextSnapshot;
+    patch = makePatch(state.fixtures, state.universes);
+    if (!patch.byUniverse.has(universeId)) universeId = patch.byUniverse.keys().next().value;
+    refreshView();
+  }
+
+  render(state);
+  return {render};
+}
