@@ -280,7 +280,10 @@ test("Wiederanlauf und Watchdog verwenden die hinterlegte zusätzliche Notfallau
   const {createSocket, sockets, sent} = udpFixture();
   const manager = createOutputManager({createSocket, keepaliveMs: 30, repeatDelayMs: 1});
   await manager.start([art], {1: levels(34)}, {safeFrames: {1: levels(8)}, incidentPlan: incidentPlan()});
-  await once(sockets[0], "transport-closed", {signal: AbortSignal.timeout(1500)});
+  const deadline = new AbortController();
+  const timeout = setTimeout(() => deadline.abort(), 1500);
+  try { await once(sockets[0], "transport-closed", {signal: deadline.signal}); }
+  finally { clearTimeout(timeout); }
   assert.deepEqual(sent.map(({packet}) => packet[18]), [91, 91, 91, 91]);
 });
 
