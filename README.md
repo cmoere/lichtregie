@@ -41,12 +41,12 @@ Ein Projekt umfasst bis zu 64 Universen mit je 512 Kanälen und bis zu 256 gepat
 
 | Ausgabe | Einstellungen |
 | --- | --- |
-| EUROLITE USB-DMX512 PRO MK2 | FTDI-VCP-Port mit 250.000 Baud. Unter Windows erscheint der Port etwa als `COM3`, auf dem Mac meist als `/dev/cu.usbserial-…`. [FTDI-VCP-Treiber](https://ftdichip.com/drivers/vcp-drivers/) |
+| EUROLITE USB-DMX512 PRO MK2 | Auf macOS direkter USB-Zugriff über die USB-Seriennummer oder FTDI-VCP. Unter Windows FTDI-VCP mit 250.000 Baud. [FTDI-VCP-Treiber](https://ftdichip.com/drivers/vcp-drivers/) |
 | Enttec USB-DMX Pro oder kompatibel | Serieller Port mit Pro-Geräteabfrage. |
 | Art-Net | IPv4-Unicast an Port 6454, Art-Net-Port-Adresse 0 bis 32767. |
 | sACN / E1.31 | IPv4-Unicast an Port 5568, sACN-Universum 1 bis 63999. |
 
-Neue Universen starten ohne physischen Ausgang. Unter **Geräte und DMX → DMX-Interfaces** zeigt die App die aktuell erkannten seriellen Anschlüsse und die USB-Geräte laut Betriebssystem. Wähle im Ausgabedialog für jedes gewünschte Universum den Anschluss und das Protokoll selbst. Die App übernimmt keine Portauswahl aus den früheren allgemeinen Interface-Einstellungen. Vollständige, im Projekt gespeicherte Zuordnungen bleiben erhalten. **Interface prüfen** beim MK2 öffnet den gewählten FTDI-Port ohne DMX-Frames. Ist kein serieller Anschluss vorhanden, prüfe den Treiber des Interfaces.
+Neue Universen starten ohne physischen Ausgang. Öffne **Geräte und DMX → DMX-Ausgabe → EUROLITE PRO**, wähle ein Universum und öffne **Ausgabe bearbeiten**. Wähle den Anschluss und das Protokoll und speichere die Zuordnung. **Interface prüfen** öffnet und initialisiert den Anschluss ohne DMX-Frames. Bei belegtem USB-Anschluss beende Lightkey und andere Lichtprogramme. Wenn der Mac direkten USB-Zugriff verweigert und einen seriellen FTDI-Port anzeigt, kannst du das MK2-Protokoll über VCP prüfen. Starte die Ausgabe anschließend über **DMX starten**. Die Ansicht zeigt die letzte lokal bestätigte Übertragung. Die Reaktion der Scheinwerfer lässt sich an der Anlage prüfen.
 
 Starte die Ausgabe mit **DMX starten**. Die App beginnt im Blackout und schaltet die Szenentasten nach dem ersten erfolgreich gesendeten Frame frei. **Licht einschalten** gibt die Intensität frei. Im Patch siehst du die zuletzt geschriebenen Bytes je physisch zugeordnetem Universum. Netzwerkstatus bestätigt die Übergabe an den lokalen UDP-Stack. Für Empfang und DMX-Signal am Node prüfe dessen Status oder die angeschlossenen Scheinwerfer.
 

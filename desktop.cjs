@@ -258,6 +258,15 @@ async function openWindow() {
         const usb = await fetch('/usb-devices', {headers: {'X-Lichtpult-Key': key}});
         expect(usb.ok && Array.isArray(await usb.json()), 'USB-Geräteliste ist nicht verfügbar');
       }
+      const usbDirect = await fetch('/eurolite-usb', {headers: {'X-Lichtpult-Key': key}});
+      const directList = await usbDirect.json();
+      expect(usbDirect.ok && directList.supported === ${JSON.stringify(process.platform === "darwin")} && Array.isArray(directList.devices), 'Direkte USB-Erkennung fehlt');
+      field('hardware-usb').click();
+      expect(!field('outputs').hidden && field('dmx-methods').children.length === 4, 'DMX-Ausgabemethoden fehlen');
+      field('dmx-methods').querySelector('[data-method=eurolite]').click();
+      expect(field('dmx-method-title').textContent === 'EUROLITE PRO' && field('dmx-configure').disabled &&
+        field('dmx-method-status').textContent.includes('Ausgabe aus'), 'EUROLITE-Ansicht aktiviert ungefragt einen Ausgang');
+      field('patch-tab').click();
       field('patch-grid').querySelector('[data-pg=universe]').click();
       const dialog = field('local-dialog');
       const [kind, port, profile] = dialog.querySelectorAll('select');

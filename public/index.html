@@ -180,20 +180,6 @@
 <section class="lp-panel lp-dmx" id="lp-patch" data-patch hidden aria-labelledby="lp-patch-heading">
   <h2 id="lp-patch-heading">DMX-Patch</h2>
   <div data-patch-grid></div>
-  <fieldset data-dmx-config aria-label="DMX-Interfaces">
-    <details>
-      <summary>Angeschlossene DMX-Interfaces und USB-Geräte</summary>
-      <div class="lp-port">
-        <button type="button" data-dmx-refresh>Hardware neu suchen</button>
-        <label>Universum <select data-dmx-universe-target aria-label="Universum für die Ausgabe"></select></label>
-        <button type="button" data-dmx-configure disabled>Ausgabe bearbeiten</button>
-      </div>
-      <p class="lp-caption" role="status" data-dmx-ports-status></p>
-      <ul class="lp-hardware-list" data-dmx-ports aria-label="Erkannte serielle Anschlüsse"></ul>
-      <p class="lp-caption" role="status" data-usb-devices-status></p>
-      <ul class="lp-hardware-list" data-usb-devices aria-label="Angeschlossene USB-Geräte"></ul>
-    </details>
-  </fieldset>
   <fieldset data-manual-patch aria-label="Manuelle Kanalzuordnung">
     <details>
     <summary>Manuelle Kanalzuordnung</summary>
@@ -217,6 +203,36 @@
   </div>
   <p class="lp-caption lp-monitor-note" data-monitor-offline>DMX-Ausgabe aus. Die Werte erscheinen nach dem Verbindungsaufbau.</p>
   <div class="lp-dmx-monitor" data-monitor hidden></div>
+</section>
+<section class="lp-panel lp-dmx" id="lp-outputs" data-outputs hidden aria-labelledby="lp-outputs-heading">
+  <div class="lp-titlebar">
+    <h2 id="lp-outputs-heading">DMX-Ausgabe</h2>
+    <button type="button" data-dmx-refresh>Hardware neu suchen</button>
+  </div>
+  <div class="lp-output-layout">
+    <nav data-dmx-methods aria-label="Ausgabemethoden"></nav>
+    <section class="lp-output-detail" aria-labelledby="lp-output-method-title">
+      <h3 id="lp-output-method-title" data-dmx-method-title>Ausgabemethoden</h3>
+      <p class="lp-caption" data-dmx-method-info></p>
+      <p role="status" data-dmx-method-status></p>
+      <p class="lp-caption" data-dmx-last-frame hidden></p>
+      <p role="alert" data-dmx-output-problem hidden></p>
+      <ul class="lp-hardware-list" data-dmx-assignments aria-label="Zugeordnete Universen"></ul>
+      <div class="lp-port">
+        <label>Universum <select data-dmx-universe-target aria-label="Universum für die Ausgabe"></select></label>
+        <button type="button" data-dmx-configure disabled>Ausgabe bearbeiten</button>
+        <button type="button" data-dmx-assignment-probe disabled>Interface prüfen</button>
+      </div>
+      <p class="lp-caption" role="status" data-dmx-assignment-test></p>
+    </section>
+  </div>
+  <details data-dmx-hardware>
+    <summary>USB-Geräte und serielle Anschlüsse</summary>
+    <p class="lp-caption" role="status" data-dmx-ports-status></p>
+    <ul class="lp-hardware-list" data-dmx-ports aria-label="Erkannte Anschlüsse"></ul>
+    <p class="lp-caption" role="status" data-usb-devices-status></p>
+    <ul class="lp-hardware-list" data-usb-devices aria-label="Angeschlossene USB-Geräte"></ul>
+  </details>
 </section>
   <section class="pgb-page" data-assistant hidden aria-labelledby="pgb-assistant-title">
     <h2 id="pgb-assistant-title">KI-Lichttechnikassistent</h2>

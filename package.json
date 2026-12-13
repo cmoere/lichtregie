@@ -1,6 +1,6 @@
 {
   "name": "lichtregie",
-  "version": "0.10.1",
+  "version": "0.10.2",
   "private": true,
   "productName": "Lichtregie",
   "main": "desktop.cjs",
@@ -17,7 +17,8 @@
   "dependencies": {
     "firebase": "13.5.0",
     "qrcode": "1.5.4",
-    "serialport": "13.0.0"
+    "serialport": "13.0.0",
+    "usb": "2.19.2"
   },
   "devDependencies": {
     "electron": "^45.0.0",

@@ -119,6 +119,14 @@
 #lps .lp-dmx .lp-port { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
 #lps .lp-dmx .lp-hardware-list { margin: 4px 0 10px; padding-inline-start: 20px; overflow-wrap: anywhere; }
 #lps .lp-dmx .lp-hardware-list:empty { display: none; }
+#lps .lp-output-layout { display: grid; grid-template-columns: minmax(155px, 218px) minmax(0, 1fr); gap: 12px; margin-block: 10px 14px; }
+#lps [data-dmx-methods] { display: grid; align-content: start; gap: 4px; }
+#lps [data-dmx-methods] button { justify-content: flex-start; text-align: left; width: 100%; }
+#lps [data-dmx-methods] button[aria-pressed=true] { border-color: var(--accent); background: var(--selection); }
+#lps .lp-output-detail { border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; min-width: 0; }
+#lps .lp-output-detail h3 { margin: 0 0 4px; }
+#lps [data-dmx-output-problem] { color: var(--danger, var(--ink)); overflow-wrap: anywhere; }
+@container (max-width: 565px) { #lps .lp-output-layout { grid-template-columns: 1fr; } }
 #lps .lp-dmx select, #lps .lp-dmx input { padding: 5px 6px; border-radius: 6px; border: 1px solid var(--line); background: var(--inset); color: var(--ink); min-width: 0; }
 #lps .lp-dmx select { font: inherit; max-width: 100%; }
 #lps .lp-dmx table { width: 100%; border-collapse: collapse; margin: 9px 0; }

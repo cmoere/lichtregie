@@ -49,7 +49,8 @@ export function normalizeUniverse(item) {
   const universe = {id: item.id, name, kind: item.kind};
   if (item.kind === "usb") {
     const path = cleanText(item.path, 200);
-    if (!path || !["eurolite-mk2", "usb-dmx-pro"].includes(item.profile)) return {id: item.id, name, kind: "virtual"};
+    const valid = item.profile === "eurolite-direct" ? /^ftdi:[-\w.]{1,100}$/.test(path) : path && ["eurolite-mk2", "usb-dmx-pro"].includes(item.profile);
+    if (!valid) return {id: item.id, name, kind: "virtual"};
     universe.path = path;
     universe.profile = item.profile;
     if (typeof item.identity === "string" && item.identity.length <= 256 && item.identity) universe.identity = item.identity;
