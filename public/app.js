@@ -1328,22 +1328,40 @@ function showForm(title, fields, submit, extra) {
 
 function configureUniverse(universe, create = false) {
   editingPatch();
+  let chosenPath = universe.path || "";
+  let chosenIdentity = universe.identity || "";
+  let testing = false;
+  const feedback = document.createElement("p");
+  feedback.className = "lp-caption";
+  feedback.setAttribute("role", "status");
+  const scan = attachIcon(button("Ports neu suchen", () => findPorts()), "refresh");
+  const probe = attachIcon(button("Interface prüfen", () => checkPort()), "check");
   const inputs = showForm(create ? "Universum hinzufügen" : universe.name + " konfigurieren", [
     ["name", "Name", universe.name, {required: true, maxLength: 50}],
-    ["kind", "Ausgang", universe.kind, [["virtual", "Patch ohne physischen Ausgang"], ["usb", universe.id === 1 ? "USB-DMX · Port im Patch" : "USB-DMX"], ["artnet", "Art-Net · Unicast"], ["sacn", "sACN · Unicast"]]],
-    ["profile", "USB-Interface", universe.profile || "eurolite-mk2", [["eurolite-mk2", "EUROLITE USB-DMX512 PRO MK2"], ["usb-dmx-pro", "Enttec USB-DMX Pro oder kompatibel"]]],
-    ["path", "USB-Port", universe.path, [["", "USB-Port wählen"]]],
+    ["kind", "Ausgang", universe.kind, [["virtual", "Kein DMX-Ausgang"], ["usb", "USB-DMX"], ["artnet", "Art-Net · Unicast"], ["sacn", "sACN · Unicast"]]],
+    ["path", "Erkannter serieller Anschluss", "", [["", "Anschluss wählen"]]],
+    ["profile", "Interface-Protokoll", universe.profile, [["", "Protokoll wählen"], ["eurolite-mk2", "EUROLITE USB-DMX512 PRO MK2"], ["usb-dmx-pro", "Enttec USB-DMX Pro oder kompatibel"]]],
     ["host", "IPv4-Adresse des Nodes", universe.host, {placeholder: "192.168.1.50", maxLength: 15}],
     ["address", "Universum am Node", universe.address ?? 1, {type: "number", min: 0, max: 63999}]
   ], values => {
     editingPatch();
+    if (values.kind === "usb") {
+      const port = selectedPort();
+      if (!port) throw Error("Wähle einen aktuell erkannten seriellen Anschluss.");
+      if (!values.profile) throw Error("Wähle das Protokoll deines USB-DMX-Interfaces.");
+      if (values.profile === "eurolite-mk2" && !port.mk2Candidate) throw Error("Das MK2-Protokoll benötigt einen passenden FTDI-Anschluss.");
+      if (state.universes.some(item => item.id !== universe.id && item.kind === "usb" && samePort(item.path, port.path))) {
+        throw Error("Dieser Anschluss ist bereits einem anderen Universum zugeordnet.");
+      }
+      values.identity = port.identity;
+    }
     const next = normalizeUniverse({id: universe.id, ...values});
     if (!next) throw Error("Prüfe IPv4-Adresse und Universumsnummer des Nodes.");
-    if (next.kind === "usb" && next.id !== 1 && !next.path) throw Error("Wähle den USB-Port für dieses Universum.");
     rememberPatch();
     state.universes = [...state.universes.filter(item => item.id !== next.id), next].sort((a, b) => a.id - b.id);
     patchedDevicesChanged();
   }, ({actions, dialog}) => {
+    actions.append(scan, probe);
     if (create || universe.id === 1) return;
     actions.append(button("Universum löschen", () => {
       if (state.fixtures.some(fixture => fixture.universe === universe.id)) {
@@ -1356,23 +1374,62 @@ function configureUniverse(universe, create = false) {
       dialog.close();
     }));
   });
-  let ports = [];
+  inputs.profile.parentElement.after(feedback);
+  function selectedPort() {
+    return usbPorts.find(port => samePort(port.path, chosenPath) && (!chosenIdentity || port.identity === chosenIdentity));
+  }
   function visibleFields() {
-    const usb = inputs.kind.value === "usb" && universe.id !== 1;
+    const usb = inputs.kind.value === "usb";
     const network = ["artnet", "sacn"].includes(inputs.kind.value);
     for (const key of ["profile", "path"]) inputs[key].parentElement.hidden = !usb;
     for (const key of ["host", "address"]) inputs[key].parentElement.hidden = !network;
-    const previous = inputs.path.value || universe.path;
-    inputs.path.replaceChildren(new Option("USB-Port wählen", ""));
-    for (const port of ports.filter(port => inputs.profile.value === "usb-dmx-pro" || port.mk2Candidate)) {
-      inputs.path.add(new Option([port.path, port.name, port.serialNumber].filter(Boolean).join(" · "), port.path));
+    const current = selectedPort();
+    inputs.path.replaceChildren(new Option("Anschluss wählen", ""), ...usbPorts.map(port => new Option(portLabel(port), port.path)));
+    if (current) inputs.path.value = current.path;
+    else if (chosenPath) {
+      const missing = new Option(`${chosenPath} · gespeichertes Gerät nicht verfügbar`, "missing", false, true);
+      missing.disabled = true;
+      inputs.path.add(missing);
     }
-    if ([...inputs.path.options].some(option => option.value === previous)) inputs.path.value = previous;
+    scan.hidden = probe.hidden = feedback.hidden = !usb;
+    scan.disabled = testing;
+    probe.disabled = testing || !current || !inputs.profile.value || (inputs.profile.value === "eurolite-mk2" && !current.mk2Candidate);
   }
-  inputs.kind.addEventListener("change", visibleFields);
-  inputs.profile.addEventListener("change", visibleFields);
+  async function findPorts() {
+    feedback.textContent = "Serielle Anschlüsse werden gesucht …";
+    await refreshPorts();
+    if (!inputs.kind.isConnected) return;
+    feedback.textContent = field("dmx-ports-status").textContent;
+    visibleFields();
+  }
+  async function checkPort() {
+    const port = selectedPort();
+    if (!port || probe.disabled) return;
+    testing = true;
+    visibleFields();
+    feedback.textContent = "Interface wird geprüft …";
+    feedback.textContent = await probeInterface({path: port.path, profile: inputs.profile.value, identity: port.identity});
+    testing = false;
+    visibleFields();
+  }
+  inputs.kind.addEventListener("change", () => {
+    visibleFields();
+    if (inputs.kind.value === "usb") void findPorts();
+  });
+  inputs.path.addEventListener("change", () => {
+    chosenPath = inputs.path.value;
+    chosenIdentity = usbPorts.find(port => port.path === chosenPath)?.identity || "";
+    feedback.textContent = "";
+    visibleFields();
+  });
+  inputs.profile.addEventListener("change", () => {
+    const port = selectedPort();
+    feedback.textContent = inputs.profile.value === "eurolite-mk2" && port && !port.mk2Candidate ?
+      "Dieser Port hat keine passende FTDI-Kennung für das MK2-Protokoll." : "";
+    visibleFields();
+  });
   visibleFields();
-  request("/ports").then(current => { ports = current; visibleFields(); }).catch(error => status(error.message));
+  if (inputs.kind.value === "usb") void findPorts();
 }
 
 function editDevices(ids) {
@@ -1446,9 +1503,9 @@ function updatePatchGrid() {
 }
 
 const dmxKey = document.querySelector('meta[name="lichtregie-session"]').content;
-const portKey = "lichtregie-dmx-port";
-const interfaceProfileKey = "lichtregie-dmx-profile";
-const interfaceProfile = field("dmx-profile");
+let usbPorts = [];
+let portScan;
+let deviceScan;
 let deviceRows = [];
 const addDevice = field("add-device");
 for (const [id, info] of Object.entries(deviceProfiles)) addDevice.elements.fixtureProfile.add(new Option(info.name, id));
@@ -1607,6 +1664,12 @@ function applyProfile(index) {
 }
 function renderPatch() {
   updatePatchGrid();
+  const targets = field("dmx-universe-target");
+  const before = targets.value;
+  targets.replaceChildren(new Option("Universum wählen", ""), ...state.universes.map(item =>
+    new Option([item.name, item.kind === "virtual" ? "Kein DMX-Ausgang" : item.path || item.host].filter(Boolean).join(" · "), item.id)));
+  if ([...targets.options].some(option => option.value === before)) targets.value = before;
+  field("dmx-configure").disabled = !targets.value;
   try {
     checkFixturePatch(state.fixtures);
     const patched = state.fixtures.filter(fixture => occupied(fixture).length).length;
@@ -1651,21 +1714,25 @@ function renderMonitor() {
     cell.classList.toggle("lp-channel-assigned", assigned.has(channel));
   });
 }
-function rememberPort() {
-  try { window.localStorage.setItem(portKey + "-" + interfaceProfile.value, field("dmx-port").value); }
-  catch { /* The port can still be selected for this session. */ }
+function samePort(left, right) {
+  return /^com[1-9]\d*$/i.test(left) ? left.toUpperCase() === right.toUpperCase() : left === right;
 }
-function savedPort() {
-  try {
-    const saved = window.localStorage.getItem(portKey + "-" + interfaceProfile.value);
-    return saved ?? (interfaceProfile.value === "usb-dmx-pro" ? window.localStorage.getItem(portKey) || "" : "");
-  }
-  catch { return ""; }
+function portLabel(port) {
+  const ids = port.vendorId && port.productId ? `${port.vendorId}:${port.productId}` : "";
+  return [port.path, port.name, ids, port.serialNumber, port.mk2Candidate ? "FTDI · MK2 möglich" : ""].filter(Boolean).join(" · ");
+}
+function hardwareList(name, labels) {
+  field(name).replaceChildren(...labels.map(label => {
+    const row = document.createElement("li");
+    row.textContent = label;
+    return row;
+  }));
 }
 async function request(path, data, {signal} = {}) {
   const headers = {"X-Lichtpult-Key": dmxKey};
   const timeout = AbortSignal.timeout(path === "/profiles/ai/analyze" ? 180000 :
-    path === "/outputs/start" || path === "/inventory" ? 15000 : path === "/firebase/workspace" ? 28000 : 2500);
+    path === "/outputs/start" || path === "/inventory" ? 15000 : path === "/firebase/workspace" ? 28000 :
+    path === "/usb-devices" ? 13500 : path === "/ports" ? 5000 : 2500);
   const options = {headers, signal: signal ? AbortSignal.any([signal, timeout]) : timeout};
   if (data !== undefined) {
     headers["Content-Type"] = "application/json";
@@ -1699,43 +1766,46 @@ function renderDmx() {
   renderTest();
   if (view === "patch") updatePatchGrid();
 }
-async function refreshPorts() {
-  try {
-    const ports = await request("/ports");
-    const select = field("dmx-port");
-    const mk2 = interfaceProfile.value === "eurolite-mk2";
-    const compatible = mk2 ? ports.filter(port => port.mk2Candidate) : ports;
-    const previous = select.value || savedPort();
-    select.replaceChildren(new Option("USB-Port wählen", ""));
-    for (const port of compatible) {
-      select.add(new Option([port.path, port.name, port.serialNumber].filter(Boolean).join(" · "), port.path));
-    }
-    if (compatible.some(port => port.path === previous)) select.value = previous;
-    if (!session && !busy && (field("dmx-config").querySelector("details").open || state.universes.some(universe=>universe.kind==="usb"))) {
-      const missing = mk2 ? "Kein FTDI-Port für das MK2 gefunden. Prüfe den USB-Anschluss und den FTDI-Treiber."
-        : "Kein serieller Port gefunden. Schließe das USB-DMX-Interface an.";
-      status(compatible.length ? "DMX-Ausgabe aus" : missing,compatible.length ? "info" : "warning");
-    }
-  } catch (error) {
-    status(error.message,"error");
-  }
+function refreshPorts() {
+  if (portScan) return portScan;
+  const note = field("dmx-ports-status");
+  note.textContent = "Serielle Anschlüsse werden gesucht …";
+  usbPorts = [];
+  portScan = request("/ports").then(ports => {
+    usbPorts = ports;
+    hardwareList("dmx-ports", ports.map(portLabel));
+    note.textContent = ports.length ? `Erkannte serielle Anschlüsse (${ports.length}). Wähle Anschluss und Protokoll unter „Ausgabe bearbeiten“.` :
+      "Kein serieller Anschluss erkannt. Prüfe USB-Verbindung und Treiber.";
+  }).catch(error => {
+    hardwareList("dmx-ports", []);
+    note.textContent = "Serielle Anschlüsse konnten nicht gelesen werden. " + error.message;
+  }).finally(() => { portScan = null; });
+  return portScan;
 }
-async function probeInterface() {
-  const path = field("dmx-port").value;
-  const profile = interfaceProfile.value;
-  if (!path) {
-    status("Wähle zuerst den seriellen Port deines Interfaces.");
-    return;
-  }
+function refreshInterfaces() {
+  void refreshPorts();
+  if (deviceScan) return deviceScan;
+  const note = field("usb-devices-status");
+  note.textContent = "USB-Geräte werden beim Betriebssystem abgefragt …";
+  deviceScan = request("/usb-devices").then(devices => {
+    hardwareList("usb-devices", devices.map(device => [device.name, device.manufacturer, `${device.vendorId}:${device.productId}`].filter(Boolean).join(" · ")));
+    note.textContent = devices.length ? `Angeschlossene USB-Geräte (${devices.length}). Für die USB-DMX-Ausgabe ist ein unterstützter serieller Anschluss erforderlich.` :
+      "Das Betriebssystem meldet keine USB-Geräte.";
+  }).catch(error => {
+    hardwareList("usb-devices", []);
+    note.textContent = error.message;
+  }).finally(() => { deviceScan = null; });
+  return deviceScan;
+}
+async function probeInterface({path, profile, identity}) {
   busy = true;
   renderDmx();
-  status("Interface wird geprüft …");
   try {
-    await request("/probe", {path, profile});
-    status(profile === "eurolite-mk2" ? "FTDI-Port mit 250.000 Baud geöffnet · Ausgabe aus"
-      : "USB-DMX-Pro-Antwort erkannt · Ausgabe aus");
+    await request("/probe", {path, profile, identity});
+    return profile === "eurolite-mk2" ? "FTDI-Port mit 250.000 Baud geöffnet · Ausgabe aus"
+      : "USB-DMX-Pro-Antwort erkannt · Ausgabe aus";
   } catch (error) {
-    status(error.message);
+    return error.message;
   } finally {
     busy = false;
     renderDmx();
@@ -1763,21 +1833,10 @@ async function startDmx() {
     assertSafeProfiles(state.fixtures);
     const used = new Set(state.fixtures.filter(fixture => occupied(fixture).length).map(fixture => fixture.universe));
     if (!used.size) throw Error("Füge zuerst ein Gerät mit gültiger DMX-Adresse hinzu.");
-    const destinations = state.universes.filter(item => used.has(item.id) && item.kind !== "virtual").map(item => {
-      const options = {universe: item.id, kind: item.kind, host: item.host, address: item.address, path: item.path, profile: item.profile};
-      if (item.kind === "usb" && item.id === 1) {
-        options.path = field("dmx-port").value;
-        options.profile = interfaceProfile.value;
-      }
-      if (item.kind === "usb" && !options.path) {
-        if (item.id === 1) field("dmx-config").querySelector("details").open = true;
-        throw Error("Wähle den USB-Port für „" + item.name + "“.");
-      }
-      return options;
-    });
+    const destinations = state.universes.filter(item => used.has(item.id) && item.kind !== "virtual")
+      .map(({id, name, ...route}) => ({universe: id, ...route}));
     if (!destinations.length) throw Error("Ordne einem gepatchten Universum einen physischen DMX-Ausgang zu.");
     configured = true;
-    rememberPort();
     status("DMX-Ausgänge werden geöffnet …");
     const lastFrames = outputUniverseLevels({...state, blackout: true});
     const activeFixtures=state.fixtures.filter(fixture=>occupied(fixture).length &&
@@ -1948,21 +2007,19 @@ addDevice.addEventListener("submit", event => { event.preventDefault(); addFixtu
 addDevice.elements.fixtureProfile.addEventListener("change", renderAddAddress);
 range.addEventListener("change", renderMonitor);
 monitorUniverse.addEventListener("change", renderMonitor);
-try {
-  const saved = window.localStorage.getItem(interfaceProfileKey);
-  if ([...interfaceProfile.options].some(option => option.value === saved)) interfaceProfile.value = saved;
-} catch { /* Use the default interface for this session. */ }
-field("mk2-hint").hidden = interfaceProfile.value !== "eurolite-mk2";
-interfaceProfile.addEventListener("change", () => {
-  try { window.localStorage.setItem(interfaceProfileKey, interfaceProfile.value); }
-  catch { /* The interface can still be selected for this session. */ }
-  field("mk2-hint").hidden = interfaceProfile.value !== "eurolite-mk2";
-  field("dmx-port").value = "";
-  refreshPorts();
+const interfaceDetails = field("dmx-config").querySelector("details");
+interfaceDetails.addEventListener("toggle", () => {
+  if (interfaceDetails.open && !session && !busy) void refreshInterfaces();
 });
-field("dmx-port").addEventListener("change", rememberPort);
-field("dmx-refresh").addEventListener("click", refreshPorts);
-field("dmx-probe").addEventListener("click", probeInterface);
+window.addEventListener("focus", () => {
+  if (view === "patch" && interfaceDetails.open && !session && !busy) void refreshPorts();
+});
+field("dmx-universe-target").addEventListener("change", event => { field("dmx-configure").disabled = !event.target.value; });
+field("dmx-configure").addEventListener("click", () => {
+  const selectedUniverse = state.universes.find(item => item.id === Number(field("dmx-universe-target").value));
+  if (selectedUniverse && !session && !busy) configureUniverse(selectedUniverse);
+});
+field("dmx-refresh").addEventListener("click", refreshInterfaces);
 field("dmx-toggle").addEventListener("click", () => session ? stopDmx() : startDmx());
 let preferredUniverse = 1;
 const library = mountFixtureLibrary(field("fixture-library"), {
@@ -2091,7 +2148,7 @@ function updateWorkspaceStatus() {
 workspaceMonitor?.addEventListener("message",event=>{if (event.data?.kind === "request") updateWorkspaceStatus();});
 function renderNotices() {
   const host = field("notices-list");
-  host.replaceChildren(button("USB-Prüfung öffnen",()=>field("hardware-usb").click()),
+  host.replaceChildren(button("DMX-Interfaces öffnen",()=>field("hardware-usb").click()),
     ...(window.lichtregie?.openMonitor?[button("Ausgabemonitor öffnen",()=>window.lichtregie.openMonitor())]:[]));
   if (!notices.length) {
     const message = document.createElement("p");
@@ -2227,15 +2284,11 @@ field("project-save-state").textContent = restoredState ? "Lokal gespeichert" : 
 for (const [control, icon] of Object.entries({
   "live-tab":"play", "setup-tab":"faders", "patch-tab":"patch", "library-open":"library",
   "inventory-open":"box", "settings-tab":"settings", go:"play", back:"arrowLeft", "new-cue":"plus",
-  "stage-layout":"map", "dmx-refresh":"refresh", "dmx-probe":"check", update:"refresh",
+  "stage-layout":"map", "dmx-refresh":"refresh", "dmx-configure":"settings", update:"refresh",
   "project-export":"download", "project-import":"upload", "project-restore":"history",
   "hardware-usb":"plug", "hardware-print":"print", "stop-fade":"stop"
 })) attachIcon(field(control), icon);
-field("hardware-usb").addEventListener("click", () => {
-  showView("patch");
-  field("dmx-config").querySelector("details").open = true;
-  field("dmx-port").focus();
-});
+field("hardware-usb").addEventListener("click", () => jump("patch", "dmx-config", true));
 field("hardware-print").addEventListener("click", () => printCenter.open({report:"calibration"}));
 field("stage-edit").addEventListener("click", editStageObjects);
 field("test-device").addEventListener("click", toggleTest);
@@ -2296,7 +2349,6 @@ renderRig();
 renderAddAddress();
 renderCues();
 renderDmx();
-refreshPorts();
 refreshInventory();
 
 })();

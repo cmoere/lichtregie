@@ -180,21 +180,23 @@
 <section class="lp-panel lp-dmx" id="lp-patch" data-patch hidden aria-labelledby="lp-patch-heading">
   <h2 id="lp-patch-heading">DMX-Patch</h2>
   <div data-patch-grid></div>
-  <fieldset data-dmx-config aria-label="Port und Patch">
+  <fieldset data-dmx-config aria-label="DMX-Interfaces">
     <details>
-    <summary>USB-Ausgang und manuelle Kanalzuordnung</summary>
-    <div class="lp-port">
-      <label for="lp-interface">Interface</label>
-      <select id="lp-interface" data-dmx-profile>
-        <option value="eurolite-mk2">EUROLITE USB-DMX512 PRO MK2</option>
-        <option value="usb-dmx-pro">Enttec USB-DMX Pro oder kompatibel</option>
-      </select>
-      <label for="lp-serial">Port</label>
-      <select id="lp-serial" data-dmx-port><option value="">USB-Port wählen</option></select>
-      <button type="button" data-dmx-refresh>Aktualisieren</button>
-      <button type="button" data-dmx-probe>Interface prüfen</button>
-    </div>
-    <p class="lp-caption" data-mk2-hint>Das MK2 kann als FTDI-Port erscheinen. Wähle den Anschluss deines Interfaces.</p>
+      <summary>Angeschlossene DMX-Interfaces und USB-Geräte</summary>
+      <div class="lp-port">
+        <button type="button" data-dmx-refresh>Hardware neu suchen</button>
+        <label>Universum <select data-dmx-universe-target aria-label="Universum für die Ausgabe"></select></label>
+        <button type="button" data-dmx-configure disabled>Ausgabe bearbeiten</button>
+      </div>
+      <p class="lp-caption" role="status" data-dmx-ports-status></p>
+      <ul class="lp-hardware-list" data-dmx-ports aria-label="Erkannte serielle Anschlüsse"></ul>
+      <p class="lp-caption" role="status" data-usb-devices-status></p>
+      <ul class="lp-hardware-list" data-usb-devices aria-label="Angeschlossene USB-Geräte"></ul>
+    </details>
+  </fieldset>
+  <fieldset data-manual-patch aria-label="Manuelle Kanalzuordnung">
+    <details>
+    <summary>Manuelle Kanalzuordnung</summary>
     <form class="lp-add-device" data-add-device>
       <label>Gerätename <input name="fixtureName" maxlength="40" required></label>
       <label>Geräteprofil <select name="fixtureProfile" aria-label="Geräteprofil"></select></label>
@@ -276,11 +278,11 @@
     <div class="lp-setting lp-online">
       <div>
         <h3>Hardware prüfen</h3>
-        <p>Die MK2-Prüfung kontrolliert den USB-Port. Die Reaktion eines Scheinwerfers prüfst du mit dem Gerätetest am angeschlossenen DMX-Ausgang.</p>
+        <p>Die Interface-Übersicht zeigt die am Rechner erkannten Anschlüsse. Im Ausgabedialog lässt sich ein Interface vor dem Speichern prüfen.</p>
         <p>Das Kalibrieretikett prüft Druckformat und Skalierung. Miss die Referenzlinie auf dem Ausdruck.</p>
       </div>
       <div class="lp-online-actions">
-        <button type="button" data-hardware-usb>USB-Prüfung öffnen</button>
+        <button type="button" data-hardware-usb>DMX-Interfaces öffnen</button>
         <button type="button" data-hardware-print>Kalibrieretikett drucken</button>
       </div>
     </div>

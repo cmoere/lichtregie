@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {bindDefinition, defaultUniverses, migrateLook, moveFixture, nextAddress, profileKey, validateRig} from "../public/patch-model.mjs";
+import {bindDefinition, defaultUniverses, migrateLook, moveFixture, nextAddress, normalizeUniverse, profileKey, validateRig} from "../public/patch-model.mjs";
 import {genericProfiles, importProfiles, normalizeProfile, validateProfile} from "../public/profile-model.mjs";
 import {interpolateLights, newLight, normalizeFixture, restoreProject} from "../public/show-model.mjs";
 import {assertIncidentSession, assertSafeProfiles, incidentFixturePatch, outputUniverseLevels, parseIncidentPlan} from "../public/universe-output.mjs";
@@ -13,6 +13,14 @@ function patch(profile, {id = "test", start = 1, modeId = profile.modes[0].id, u
     profileRef: {id: profile.id, revision: profile.revision, modeId}});
   return bindDefinition(fixture, profile);
 }
+
+test("ein neues und ein zuvor unbelegtes Universum haben keine USB-Voreinstellung", () => {
+  assert.deepEqual(defaultUniverses(), [universe(1)]);
+  assert.deepEqual(normalizeUniverse({id:1,kind:"usb",path:"",profile:"eurolite-mk2"}), universe(1));
+  assert.deepEqual(normalizeUniverse({id:2,kind:"usb",path:"COM5"}), universe(2));
+  const manual = {id:2,name:"Saal",kind:"usb",path:"COM5",profile:"usb-dmx-pro",identity:"0403:6001:local"};
+  assert.deepEqual(normalizeUniverse(manual), manual);
+});
 
 test("prüft Kanäle, Wertebereiche, Feinkanäle, Pixel und Pflichtfelder unabhängig vom Import", () => {
   const input = {

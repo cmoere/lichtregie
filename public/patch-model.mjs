@@ -40,7 +40,7 @@ export function normalizeFixtureDetails(fixture) {
 }
 
 export function defaultUniverses() {
-  return [{id: 1, name: "Universum 1", kind: "usb", path: "", profile: "eurolite-mk2"}];
+  return [{id: 1, name: "Universum 1", kind: "virtual"}];
 }
 
 export function normalizeUniverse(item) {
@@ -48,8 +48,11 @@ export function normalizeUniverse(item) {
   const name = cleanText(item.name, 50) || "Universum " + item.id;
   const universe = {id: item.id, name, kind: item.kind};
   if (item.kind === "usb") {
-    universe.path = cleanText(item.path, 200);
-    universe.profile = item.profile === "usb-dmx-pro" ? "usb-dmx-pro" : "eurolite-mk2";
+    const path = cleanText(item.path, 200);
+    if (!path || !["eurolite-mk2", "usb-dmx-pro"].includes(item.profile)) return {id: item.id, name, kind: "virtual"};
+    universe.path = path;
+    universe.profile = item.profile;
+    if (typeof item.identity === "string" && item.identity.length <= 256 && item.identity) universe.identity = item.identity;
   }
   if (item.kind === "artnet" || item.kind === "sacn") {
     const min = item.kind === "sacn" ? 1 : 0;

@@ -223,7 +223,7 @@ export function parseIncidentPlan(data, {logicals = []} = {}) {
   }
   const outputs = data.outputs.map(output => {
     const universe = normalizeUniverse({...output, id: output?.universe});
-    if (!universe || universe.kind === "virtual" || (universe.kind === "usb" && !universe.path)) {
+    if (!universe || universe.kind === "virtual") {
       throw Error("Der Notfallplan enthält einen ungültigen physischen Ausgang.");
     }
     const {id, name, ...destination} = universe;
@@ -284,7 +284,7 @@ function incidentDestination(output) {
 export function assertIncidentSession(plan, {outputs, fixturePatch}) {
   if (outputs.length !== plan.outputs.length || plan.outputs.some(expected => !outputs.some(actual =>
     actual.universe === expected.universe && incidentDestination(actual) === incidentDestination(expected) &&
-    (expected.kind !== "usb" || actual.profile === expected.profile)))) {
+    (expected.kind !== "usb" || (actual.profile === expected.profile && (!expected.identity || actual.identity === expected.identity)))))) {
     throw Error("Die aktiven physischen Ausgänge entsprechen dem freigegebenen Notfallplan nicht.");
   }
   if (!Array.isArray(fixturePatch) || fixturePatch.length !== plan.fixturePatch.length ||

@@ -3,13 +3,31 @@
 const test=require("node:test");
 const assert=require("node:assert/strict");
 const {randomUUID}=require("node:crypto");
-const {createFirebaseWorkspace}=require("../lib/firebase-workspace.cjs");
+const {createFirebaseWorkspace,verifyPrivateDatabase}=require("../lib/firebase-workspace.cjs");
 const settings=require("../lib/firebase-config.cjs");
 
 const origin="http://127.0.0.1:9000/";
 const ns=new URL(settings.databaseURL).hostname.split(".")[0];
 const active=process.env.PGB_FIREBASE_EMULATOR==="1";
 const password="Das-ist-nur-ein-Emulatorpasswort";
+
+test("öffentliche Firebase-Daten sperren die Anmeldung vor dem Senden der Zugangsdaten",async t=>{
+  const path="pgbLightV5/gemeinde/projects/show/draft";
+  const verifier=status=>verifyPrivateDatabase(path,async(url,options)=>{
+    assert.equal(url.origin,new URL(settings.databaseURL).origin);
+    assert.equal(url.pathname,`/${path}.json`);
+    assert.equal(url.searchParams.get("shallow"),"true");
+    assert.equal(options.headers,undefined);
+    return new Response(null,{status});
+  });
+  await verifier(401);
+  await verifier(403);
+  await assert.rejects(verifier(404),{status:503});
+  const service=createFirebaseWorkspace({verifyAccess:()=>verifier(200),openClient:()=>assert.fail("Cloud-Anmeldung trotz offenem Lesezugriff")});
+  t.after(()=>service.close());
+  await assert.rejects(service.run("login",{organization:"gemeinde",project:"show",email:"test@example.test",password}),
+    {status:403,message:/Lesen ohne Anmeldung/});
+});
 
 async function createUser() {
   const email=randomUUID()+"@example.test";

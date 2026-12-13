@@ -46,7 +46,7 @@ Ein Projekt umfasst bis zu 64 Universen mit je 512 Kanälen und bis zu 256 gepat
 | Art-Net | IPv4-Unicast an Port 6454, Art-Net-Port-Adresse 0 bis 32767. |
 | sACN / E1.31 | IPv4-Unicast an Port 5568, sACN-Universum 1 bis 63999. |
 
-Für den ersten USB-Ausgang bleiben **Interface prüfen** und die Portwahl unter **USB-Ausgang und manuelle Kanalzuordnung** verfügbar. Beim MK2 öffnet der Prüfvorgang den passenden FTDI-Port ohne DMX-Frames. Ein separates Universum kann einen eigenen USB-Port verwenden. Schließe andere Lichtsoftware, wenn sie das gleiche Interface belegt.
+Neue Universen starten ohne physischen Ausgang. Unter **Geräte und DMX → DMX-Interfaces** zeigt die App die aktuell erkannten seriellen Anschlüsse und die USB-Geräte laut Betriebssystem. Wähle im Ausgabedialog für jedes gewünschte Universum den Anschluss und das Protokoll selbst. Die App übernimmt keine Portauswahl aus den früheren allgemeinen Interface-Einstellungen. Vollständige, im Projekt gespeicherte Zuordnungen bleiben erhalten. **Interface prüfen** beim MK2 öffnet den gewählten FTDI-Port ohne DMX-Frames. Ist kein serieller Anschluss vorhanden, prüfe den Treiber des Interfaces.
 
 Starte die Ausgabe mit **DMX starten**. Die App beginnt im Blackout und schaltet die Szenentasten nach dem ersten erfolgreich gesendeten Frame frei. **Licht einschalten** gibt die Intensität frei. Im Patch siehst du die zuletzt geschriebenen Bytes je physisch zugeordnetem Universum. Netzwerkstatus bestätigt die Übergabe an den lokalen UDP-Stack. Für Empfang und DMX-Signal am Node prüfe dessen Status oder die angeschlossenen Scheinwerfer.
 
@@ -66,7 +66,7 @@ Die Profilanalyse erstellt einen Entwurf mit Quellenbezug. Unsichere Fundstellen
 
 ## Firebase und Ausgabeschutz
 
-**Verwaltung → Firebase-Projektentwürfe** verbindet berechtigte Firebase-Konten mit einem gemeinsamen Lichtprojektentwurf. Die Übernahme in die lokale Show ist ein eigener Prüfschritt. Die Installations- und Regelkonfiguration für den Emulator sowie der Stand der Produktionsfreigabe sind dokumentiert. [Inbetriebnahme des v5-Stands](docs/v5-inbetriebnahme.md)
+**Verwaltung → Firebase-Projektentwürfe** verbindet berechtigte Firebase-Konten mit einem gemeinsamen Lichtprojektentwurf. Die App prüft vor Anmeldung, Abruf und Übertragung, ob der betreffende Entwurf anonym lesbar ist. Bei öffentlichem Lesezugriff bleibt die Cloud-Verwaltung gesperrt. Die zulässigen Lese- und Schreibzugriffe müssen in den Firebase-Produktionsregeln durchgesetzt werden. [Inbetriebnahme des v5-Stands](docs/v5-inbetriebnahme.md)
 
 **Sicherheit → Sicherheitsbeleuchtung** führt die unabhängige Anlage in einer eigenen Dokumentationsansicht. Die lokale Ausgabesperre berücksichtigt dokumentierte physische Pfade. Das Verfahren für einen zusätzlichen Notfallplan für freigegebene Veranstaltungsleuchten ist separat beschrieben. [Sicherheitsbeleuchtung](docs/sicherheitsbeleuchtung.md) · [Ausgabeschutz und Notfallplan](docs/ausgabeschutz.md)
 

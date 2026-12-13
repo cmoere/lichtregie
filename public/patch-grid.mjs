@@ -8,7 +8,7 @@ const validAddress = value => Number.isInteger(value) && value >= 1 && value <= 
 const fixtureNames = fixture => [fixture.shortName, fixture.name].filter(Boolean).join(" · ");
 const fixtureGroups = fixture => Array.isArray(fixture.groups) ? fixture.groups : [];
 const universeName = universe => universe.name || `Universum ${universe.id}`;
-const outputKinds = {virtual: "Virtuell", usb: "USB-DMX", artnet: "Art-Net", sacn: "sACN"};
+const outputKinds = {virtual: "Kein DMX-Ausgang", usb: "USB-DMX", artnet: "Art-Net", sacn: "sACN"};
 const profileName = fixture => fixture.profileName || deviceProfiles[fixture.profile]?.name || fixture.profile || "";
 const locationName = fixture => typeof fixture.location === "string" ? fixture.location : "";
 const typeName = type => fixtureTypes.find(item => item.id === type)?.name || "";

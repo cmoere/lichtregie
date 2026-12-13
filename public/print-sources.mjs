@@ -17,7 +17,7 @@ const serviceResults = {pass:"Bestanden", fail:"Nicht bestanden / Mangel", open:
 const loanStatuses = {planned:"Vorgemerkt", out:"Ausgeliehen", returned:"Zurückgegeben", cancelled:"Storniert"};
 const purchaseStatuses = {proposed:"Vorgeschlagen", review:"In Prüfung", approval:"Genehmigung erforderlich", approved:"Genehmigt",
   rejected:"Abgelehnt", ordered:"Bestellt", delivered:"Geliefert", inventoried:"Inventarisiert", installed:"Installiert"};
-const outputKinds = {usb:"USB-DMX", artnet:"Art-Net", sacn:"sACN", virtual:"Virtuell"};
+const outputKinds = {usb:"USB-DMX", artnet:"Art-Net", sacn:"sACN", virtual:"Kein DMX-Ausgang"};
 const overlayNames = {truss:"Traverse", wall:"Wand", stage:"Bühne"};
 const svgNS = "http://www.w3.org/2000/svg";
 

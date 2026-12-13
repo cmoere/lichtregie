@@ -7,7 +7,8 @@ const {readFileSync} = require("node:fs");
 const {join} = require("node:path");
 const {homedir} = require("node:os");
 const {widgetHandshake} = require("./lib/dmx.cjs");
-const {isSerialPort, isEuroliteMk2Port, serialSettings} = require("./lib/serial-ports.cjs");
+const {isSerialPort, availableSerialPorts, findSerialDevice, serialSettings} = require("./lib/serial-ports.cjs");
+const {connectedUsbDevices} = require("./lib/usb-devices.cjs");
 const {createOutputManager,assertProtectedOutputs} = require("./lib/multi-output.cjs");
 const {createProfileAi} = require("./lib/profile-ai.cjs");
 const {createLocalAssistant} = require("./lib/local-assistant.cjs");
@@ -23,6 +24,7 @@ const printStyleNonce = crypto.randomBytes(24).toString("base64");
 let probing = false;
 let shuttingDown = false;
 let openingOutputs = false;
+let usbScan;
 const outputs = createOutputManager({assertOutputAllowed:(definitions,context,platform)=>
   assertProtectedOutputs(definitions,context?.restrictions,context,platform)});
 let profileAi;
@@ -57,7 +59,7 @@ function portCall(port, method, ...args) {
   });
 }
 
-async function probeInterface(path, profile) {
+async function probeInterface({path, profile, identity}) {
   if (shuttingDown) throw Error("Das Lichtpult wird beendet.");
   if (probing || outputs.busy || openingOutputs) throw Error("Es läuft bereits eine DMX-Verbindung.");
   if (!isSerialPort(path)) throw Error("Wähle den USB-Seriell-Port deines Interfaces.");
@@ -66,9 +68,8 @@ async function probeInterface(path, profile) {
   let portError;
   try {
     const devices = await SerialPort.list();
-    const device = devices.find(entry => entry.path === path);
-    if (!device) throw Error("Der gewählte Port wurde nicht gefunden.");
-    port = new SerialPort({path, ...serialSettings(device, profile), autoOpen:false, lock:true});
+    const device = findSerialDevice(devices, {path, identity});
+    port = new SerialPort({path:device.path, ...serialSettings(device, profile), autoOpen:false, lock:true});
     port.on("error",error=>{portError=error;});
     await portCall(port,"open");
     if (profile==="usb-dmx-pro") await widgetHandshake(port);
@@ -178,17 +179,19 @@ async function route(req, res) {
       return response(res, 200, await outputs.frame(body.id, body.frames) ?? {});
     }
     if (req.method === "GET" && req.url === "/ports") {
-      const devices = await SerialPort.list();
-      return response(res, 200, devices.filter(device => isSerialPort(device.path)).map(device => ({
-        path: device.path, name: device.manufacturer || "", serialNumber: device.serialNumber || "",
-        mk2Candidate: isEuroliteMk2Port(device)
-      })));
+      if (!["darwin", "win32"].includes(process.platform)) return response(res, 200, []);
+      return response(res, 200, availableSerialPorts(await SerialPort.list()));
+    }
+    if (req.method === "GET" && req.url === "/usb-devices") {
+      usbScan ??= connectedUsbDevices().finally(() => { usbScan = null; });
+      try { return response(res, 200, await usbScan); }
+      catch { return response(res, 503, {error:"Die USB-Geräteliste des Betriebssystems ist gerade nicht verfügbar."}); }
     }
     if (req.method === "POST" && req.url === "/probe") {
       const body = await requestJson(req);
       if (!isSerialPort(body?.path)) throw Error("Wähle den USB-Seriell-Port deines Interfaces.");
       assertProtectedOutputs([{kind:"usb",path:body.path}],await inventory.outputRestrictions());
-      await probeInterface(body?.path,body?.profile);
+      await probeInterface(body);
       return response(res,200,{});
     }
     return response(res,404,{error:"Unbekannte Aktion."});

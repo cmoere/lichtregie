@@ -245,13 +245,27 @@ async function openWindow() {
       const qr = await inventory('label', {id: asset.id});
       expect(asset.label === 'M01' && qr.value === 'PGB:device:' + asset.id && qr.image.startsWith('data:image/png;base64,'), 'Inventaretikett fehlt');
       expect(document.querySelector('[data-inventory-open]'), 'Inventar-Navigation fehlt');
-      const rejected = await fetch('/start', {
+      const rejected = await fetch('/outputs/start', {
         method: 'POST', headers: {'Content-Type': 'application/json', 'X-Lichtpult-Key': key},
-        body: JSON.stringify({path: 'ungültiger-port', profile: 'eurolite-mk2', levels: Array(512).fill(0)})
+        body: JSON.stringify({outputs: []})
       });
       expect(!rejected.ok && !(await rejected.json()).id, 'DMX konnte ohne USB-Interface gestartet werden');
       field('patch-tab').click();
-      expect(field('dmx-profile').value === 'eurolite-mk2', 'EUROLITE MK2 ist nicht als Standard ausgewählt');
+      const ports = await fetch('/ports', {headers: {'X-Lichtpult-Key': key}});
+      expect(ports.ok && Array.isArray(await ports.json()), 'Serielle Anschlusssuche ist nicht verfügbar');
+      const nativeUsb = ${JSON.stringify(["darwin", "win32"].includes(process.platform))};
+      if (nativeUsb) {
+        const usb = await fetch('/usb-devices', {headers: {'X-Lichtpult-Key': key}});
+        expect(usb.ok && Array.isArray(await usb.json()), 'USB-Geräteliste ist nicht verfügbar');
+      }
+      field('patch-grid').querySelector('[data-pg=universe]').click();
+      const dialog = field('local-dialog');
+      const [kind, port, profile] = dialog.querySelectorAll('select');
+      expect(dialog.open && kind.value === 'virtual', 'Ein neuer Patch hat einen vorkonfigurierten Ausgang');
+      kind.value = 'usb';
+      kind.dispatchEvent(new Event('change', {bubbles: true}));
+      expect(port.value === '' && profile.value === '', 'USB-Port oder Protokoll wurde automatisch ausgewählt');
+      dialog.close();
       expect(field('dmx-addresses').children.length === 0, 'Vorgefüllte Geräte im neuen Projekt');
       expect(getComputedStyle(field('monitor')).display === 'none' && !field('monitor-offline').hidden, 'DMX-Werte ohne laufende Ausgabe');
       const add = field('add-device');
@@ -270,6 +284,7 @@ async function openWindow() {
       form.requestSubmit();
       const project = () => JSON.parse(localStorage.getItem('lichtregie-project-v2'));
       expect(project().cues[0].lights[0].level === 37, 'Gerätewert wurde nicht gespeichert');
+      expect(project().universes[0].kind === 'virtual', 'Ein ungepatchter Ausgang wurde gespeichert');
       expect(project().lights[0].level === 0 && field('draft-output').disabled, 'Offline-Entwurf verändert die Live-Ausgabe');
       field('live-tab').click();
       expect(scenes.children[0].textContent === 'Predigt' && scenes.children[0].disabled, 'Szenentaste ist offline bedienbar oder fehlt');
