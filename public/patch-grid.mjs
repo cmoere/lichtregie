@@ -1,5 +1,8 @@
-import {deviceProfiles} from "./show-model.mjs";
+import {channelNames, deviceProfiles} from "./show-model.mjs";
 import {channelLimit as addressCount, universeLimit} from "./patch-model.mjs";
+import {attachActionIcon} from "./icons.mjs";
+import {fixtureTypes, functionNames} from "./profile-model.mjs";
+import {mountTechnicalTable, printTechnicalSheet} from "./technical-table.mjs";
 
 const validAddress = value => Number.isInteger(value) && value >= 1 && value <= addressCount;
 const fixtureNames = fixture => [fixture.shortName, fixture.name].filter(Boolean).join(" · ");
@@ -8,6 +11,10 @@ const universeName = universe => universe.name || `Universum ${universe.id}`;
 const outputKinds = {virtual: "Virtuell", usb: "USB-DMX", artnet: "Art-Net", sacn: "sACN"};
 const profileName = fixture => fixture.profileName || deviceProfiles[fixture.profile]?.name || fixture.profile || "";
 const locationName = fixture => typeof fixture.location === "string" ? fixture.location : "";
+const typeName = type => fixtureTypes.find(item => item.id === type)?.name || "";
+const formatRange = (start, end) => start === end ? String(start) : `${start}–${end}`;
+const formatUsage = new Intl.NumberFormat("de-DE", {style: "percent", maximumFractionDigits: 1});
+let tooltipSequence = 0;
 
 function outputLabel(universe) {
   const destination = universe.host && universe.address != null ? `${universe.host} · ${universe.address}` : universe.path;
@@ -29,14 +36,18 @@ function fixtureColor(id) {
   return `hsl(${hue} 56% 51%)`;
 }
 
-function addressRanges(addresses) {
+function contiguousRanges(addresses) {
   const ranges = [];
   for (const address of addresses) {
     const last = ranges.at(-1);
     if (last && address === last[1] + 1) last[1] = address;
     else ranges.push([address, address]);
   }
-  return ranges.map(([start, end]) => start === end ? String(start) : `${start}–${end}`).join(", ");
+  return ranges;
+}
+
+function addressRanges(addresses) {
+  return contiguousRanges(addresses).map(([start, end]) => formatRange(start, end)).join(", ");
 }
 
 function makePatch(fixtures, universes) {
@@ -58,9 +69,13 @@ function makePatch(fixtures, universes) {
   }
   for (const patch of byUniverse.values()) {
     patch.fixtures.sort((a, b) => (a.start ?? Infinity) - (b.start ?? Infinity) || a.fixture.name.localeCompare(b.fixture.name, "de"));
+    const free = [];
     for (let address = 1; address <= addressCount; address += 1) {
       const devices = patch.occupancy[address];
-      if (!devices.length) continue;
+      if (!devices.length) {
+        free.push(address);
+        continue;
+      }
       patch.occupied.push(address);
       if (devices.length < 2) continue;
       const [first] = devices;
@@ -69,8 +84,20 @@ function makePatch(fixtures, universes) {
     }
     patch.sharedAddresses = new Set(patch.shared);
     patch.conflictAddresses = new Set(patch.conflicts);
+    patch.freeRanges = contiguousRanges(free);
+    patch.freeByAddress = new Map();
+    for (const range of patch.freeRanges) {
+      for (let address = range[0]; address <= range[1]; address += 1) patch.freeByAddress.set(address, range);
+    }
   }
   return {byId, byUniverse};
+}
+
+function deviceStatus(device, universe) {
+  if (!device.addresses.length) return "Ungepatcht";
+  if (device.addresses.some(address => universe.conflictAddresses.has(address))) return "Konflikt";
+  if (device.addresses.some(address => universe.sharedAddresses.has(address))) return "Gemeinsam belegt";
+  return "Belegt";
 }
 
 function node(document, tag, className, value) {
@@ -110,10 +137,10 @@ function download(document, name, content, type) {
   document.defaultView.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function printSheet(document, patch) {
+function printSheet(document, universes, heading = "Lichtregie · DMX-Patch") {
   const sheet = node(document, "main", "pg-print-sheet");
-  sheet.append(node(document, "h1", "", "Lichtregie · DMX-Patch"));
-  for (const {universe, fixtures, occupied, shared, conflicts} of patch.byUniverse.values()) {
+  sheet.append(node(document, "h1", "", heading));
+  for (const {universe, fixtures, occupied, shared, conflicts} of universes) {
     const section = node(document, "section");
     section.append(node(document, "h2", "", universeName(universe)));
     section.append(node(document, "p", "", [outputLabel(universe), `${occupied.length} von ${addressCount} Adressen belegt`].filter(Boolean).join(" · ")));
@@ -145,7 +172,7 @@ function printSheet(document, patch) {
   return sheet;
 }
 
-export function mountPatchGrid(container, callbacks) {
+export function mountPatchGrid(container, callbacks = {}) {
   const document = container.ownerDocument;
   const window = document.defaultView;
   container.classList.add("pg-root");
@@ -163,6 +190,8 @@ export function mountPatchGrid(container, callbacks) {
             <button type="button" data-pg="csv">CSV herunterladen</button>
             <button type="button" data-pg="json">JSON herunterladen</button>
             <button type="button" data-pg="print">Drucken / PDF</button>
+            <button type="button" data-pg="print-visible">Sichtbare Geräte drucken</button>
+            <button type="button" data-pg="print-selected">Ausgewählte Geräte drucken</button>
           </div>
         </details>
       </div>
@@ -170,8 +199,19 @@ export function mountPatchGrid(container, callbacks) {
     <div class="pg-map">
       <div class="pg-map-heading">
         <div class="pg-map-title"><h3>DMX-Adressen</h3><span data-pg="route"></span></div>
-        <div class="pg-stats" data-pg="stats" aria-label="Adressbelegung"></div>
+        <div class="pg-map-controls">
+          <div class="pg-stats" data-pg="stats" aria-label="Adressbelegung"></div>
+          <div class="pg-view-switch" role="group" aria-label="Patch-Ansicht">
+            <button type="button" data-pg="matrix" aria-pressed="true">Matrix</button>
+            <button type="button" data-pg="table" aria-pressed="false">Tabelle</button>
+          </div>
+        </div>
       </div>
+      <p class="pg-total" data-pg="total" hidden></p>
+      <details class="pg-free-ranges" data-pg="free-ranges">
+        <summary>Freie Bereiche</summary>
+        <div class="pg-free-items"></div>
+      </details>
       <div class="pg-grid" role="group" aria-label="DMX-Adressen 1 bis 512"></div>
     </div>
     <div class="pg-inventory">
@@ -197,18 +237,25 @@ export function mountPatchGrid(container, callbacks) {
         </form>
       </div>
       <ul class="pg-fixtures" aria-label="Geräte"></ul>
+      <div class="pg-table" hidden></div>
       <p class="pg-empty" data-pg="empty"></p>
       <p class="pg-status" role="status" data-pg="status"></p>
     </div>
-    <div class="pg-context pg-popover" hidden></div>`;
+    <div class="pg-context pg-popover" hidden></div>
+    <div class="pg-tooltip" role="tooltip" hidden></div>`;
 
   const field = name => container.querySelector(`[data-pg="${name}"]`);
   const universeNav = container.querySelector(".pg-universes");
   const grid = container.querySelector(".pg-grid");
   const fixtureList = container.querySelector(".pg-fixtures");
+  const tableHost = container.querySelector(".pg-table");
   const moveForm = container.querySelector(".pg-move");
   const context = container.querySelector(".pg-context");
   const exportMenu = container.querySelector(".pg-exports");
+  const freeRanges = field("free-ranges");
+  const freeItems = freeRanges.querySelector(".pg-free-items");
+  const tooltip = container.querySelector(".pg-tooltip");
+  tooltip.id = `pg-tooltip-${++tooltipSequence}`;
   const search = field("search");
   const group = field("group");
   const targetUniverse = field("target-universe");
@@ -227,6 +274,7 @@ export function mountPatchGrid(container, callbacks) {
   let state = {fixtures: [], universes: [], canUndo: false, canRedo: false};
   let patch = makePatch([], []);
   let snapshot;
+  let view = "matrix";
   let universeId = 1;
   let displayed;
   let visibleDevices = [];
@@ -236,13 +284,51 @@ export function mountPatchGrid(container, callbacks) {
   let drag;
   let previewCells = [];
   let contextTrigger;
+  let tooltipTrigger;
   let printPending = false;
+  const table = mountTechnicalTable(tableHost, {
+    label: "DMX-Patch des aktiven Universums",
+    onRowsChange(rows) {
+      if (view !== "table") return;
+      visibleDevices = rows;
+      refreshVisibleDevices();
+    },
+    columns: [
+      {id: "address", label: "DMX-Adressen", width: 120, value: device => addressRanges(device.addresses),
+        sortValue: device => device.start},
+      {id: "name", label: "Gerät", width: 185, value: ({fixture}) => fixtureNames(fixture), render: renderTableName},
+      {id: "number", label: "Gerätenummer", width: 120, value: ({fixture}) => fixture.number},
+      {id: "profile", label: "Profil", width: 154, value: ({fixture}) => profileName(fixture)},
+      {id: "mode", label: "DMX-Modus", width: 132, value: ({fixture}) => fixture.modeName || fixture.modeId},
+      {id: "channels", label: "Kanäle", width: 80, value: device => device.addresses.length},
+      {id: "status", label: "Status", width: 116, value: device => deviceStatus(device, displayed),
+        render(device) {
+          const label = deviceStatus(device, displayed);
+          const badge = node(document, "span", "pg-table-status", label);
+          badge.dataset.kind = {Ungepatcht: "free", Konflikt: "conflict", "Gemeinsam belegt": "shared", Belegt: "occupied"}[label];
+          return badge;
+        }},
+      {id: "groups", label: "Gruppen", width: 135, value: ({fixture}) => fixtureGroups(fixture).join(", ")},
+      {id: "position", label: "Position", width: 148, value: ({fixture}) => locationName(fixture)}
+    ]
+  });
+
+  function renderTableName(device) {
+    const {fixture, color, start} = device;
+    const control = node(document, "button", "pg-table-device", fixture.name);
+    control.type = "button";
+    control.dataset.fixture = fixture.id;
+    control.draggable = Boolean(start) && !state.locked;
+    control.style.setProperty("--pg-color", color);
+    if (fixture.shortName) control.append(node(document, "small", "", fixture.shortName));
+    return control;
+  }
 
   function button(label, action, className) {
     const element = node(document, "button", className, label);
     element.type = "button";
     element.addEventListener("click", action);
-    return element;
+    return attachActionIcon(element, label);
   }
 
   function showStatus(message = "", error = false) {
@@ -314,7 +400,8 @@ export function mountPatchGrid(container, callbacks) {
       [`${displayed.occupied.length} belegt`, "occupied"],
       [`${addressCount - displayed.occupied.length} frei`, "free"],
       [`${displayed.conflicts.length} Konflikte`, "conflict"],
-      [`${displayed.shared.length} gemeinsam`, "shared"]
+      [`${displayed.shared.length} gemeinsam`, "shared"],
+      [`${displayed.fixtures.length} ${displayed.fixtures.length === 1 ? "Gerät" : "Geräte"} · ${formatUsage.format(displayed.occupied.length / addressCount)} belegt`, "usage"]
     ];
     const statsItems = values.map(([label, kind]) => {
       const item = node(document, "span", "pg-stat", label);
@@ -322,6 +409,15 @@ export function mountPatchGrid(container, callbacks) {
       return item;
     });
     stats.replaceChildren(...statsItems);
+    const total = field("total");
+    const universes = [...patch.byUniverse.values()];
+    total.hidden = universes.length < 2;
+    if (!total.hidden) {
+      const used = universes.reduce((count, item) => count + item.occupied.length, 0);
+      const capacity = addressCount * universes.length;
+      total.textContent = `Gesamt · ${universes.length} Universen · ${patch.byId.size} Geräte · ${used} von ${capacity} Adressen belegt (${formatUsage.format(used / capacity)})`;
+    }
+    refreshFreeRanges();
     const groups = [...new Set(displayed.fixtures.flatMap(({fixture}) => fixtureGroups(fixture)))].sort((a, b) => a.localeCompare(b, "de"));
     const previousGroup = group.value;
     group.replaceChildren(new window.Option("Alle Gruppen", ""), ...groups.map(name => new window.Option(name, name)));
@@ -330,15 +426,55 @@ export function mountPatchGrid(container, callbacks) {
     updateSelection(true);
   }
 
+  function refreshFreeRanges() {
+    const ranges = displayed.freeRanges;
+    const summary = freeRanges.querySelector("summary");
+    summary.textContent = `Freie Bereiche (${ranges.length})`;
+    const items = ranges.map(([start, end]) => {
+      const label = `${formatRange(start, end)} · ${end - start + 1} Kan.`;
+      const control = button(label, () => {
+        freeRanges.open = false;
+        setView("matrix");
+        focusAddress(start);
+      }, "pg-free-range");
+      control.title = `Zur freien Startadresse ${start} wechseln`;
+      return control;
+    });
+    freeItems.replaceChildren(...(items.length ? items : [node(document, "span", "", "Dieses Universum ist vollständig belegt.")]));
+  }
+
+  function setView(next) {
+    if (view === next) return;
+    view = next;
+    hideTooltip();
+    closeContext();
+    grid.hidden = next !== "matrix";
+    fixtureList.hidden = next !== "matrix";
+    tableHost.hidden = next !== "table";
+    field("matrix").setAttribute("aria-pressed", String(next === "matrix"));
+    field("table").setAttribute("aria-pressed", String(next === "table"));
+    refreshFilter();
+  }
+
   function refreshFilter() {
+    hideTooltip();
     const terms = search.value.toLocaleLowerCase("de").trim().split(/\s+/).filter(Boolean);
-    visibleDevices = displayed.fixtures.filter(({fixture, addresses}) => {
-      const fields = [fixture.name, fixture.shortName, profileName(fixture), fixture.modeName, fixture.modeId,
+    const devices = displayed.fixtures.filter(({fixture, addresses}) => {
+      const fields = [fixture.name, fixture.shortName, fixture.number, profileName(fixture), fixture.profileManufacturer,
+        typeName(fixture.profileType), fixture.modeName, fixture.modeId,
         locationName(fixture), ...fixtureGroups(fixture)].filter(Boolean).join(" ").toLocaleLowerCase("de");
       return (!group.value || fixtureGroups(fixture).includes(group.value)) && terms.every(term =>
         /^\d+$/.test(term) ? addresses.includes(Number(term)) || fields.includes(term) : fields.includes(term));
     });
-    const visibleIds = new Set(visibleDevices.map(device => device.fixture.id));
+    if (view === "table") {
+      fixtureList.replaceChildren();
+      const focusedFixture = document.activeElement?.dataset.fixture;
+      table.setRows(devices);
+      if (focusedFixture) focusFixture(tableHost, focusedFixture);
+      return;
+    }
+    table.setRows([]);
+    visibleDevices = devices;
     const focusedFixture = document.activeElement?.dataset.fixture;
     fixtureList.replaceChildren(...visibleDevices.map(device => {
       const {fixture, addresses, color} = device;
@@ -364,9 +500,16 @@ export function mountPatchGrid(container, callbacks) {
       row.append(trigger);
       return row;
     }));
-    if (focusedFixture) fixtureList.querySelectorAll("button").forEach(trigger => {
-      if (trigger.dataset.fixture === focusedFixture) trigger.focus();
-    });
+    if (focusedFixture) focusFixture(fixtureList, focusedFixture);
+    refreshVisibleDevices();
+  }
+
+  function focusFixture(parent, id) {
+    [...parent.querySelectorAll("[data-fixture]")].find(trigger => trigger.dataset.fixture === id)?.focus();
+  }
+
+  function refreshVisibleDevices() {
+    const visibleIds = new Set(visibleDevices.map(device => device.fixture.id));
     const empty = field("empty");
     empty.hidden = visibleDevices.length > 0;
     empty.textContent = displayed.fixtures.length ? "Keine passenden Geräte." : "Keine Geräte in diesem Universum.";
@@ -382,7 +525,6 @@ export function mountPatchGrid(container, callbacks) {
       cell.dataset.kind = kind;
       cell.dataset.dimmed = String(Boolean(first) && devices.every(device => !visibleIds.has(device.fixture.id)));
       cell.draggable = Boolean(first);
-      cell.title = `${address} · ${label}`;
       cell.setAttribute("aria-label", `Adresse ${address}, ${label}`);
       if (first) cell.style.setProperty("--pg-color", first.color);
       else cell.style.removeProperty("--pg-color");
@@ -395,7 +537,7 @@ export function mountPatchGrid(container, callbacks) {
 
   function updateSelection(resetTarget = false) {
     const devices = selectedDevices();
-    for (const row of fixtureList.querySelectorAll("button[data-fixture]")) {
+    for (const row of container.querySelectorAll("button[data-fixture]")) {
       row.setAttribute("aria-pressed", String(selected.has(row.dataset.fixture)));
     }
     for (const cell of cells) {
@@ -406,6 +548,8 @@ export function mountPatchGrid(container, callbacks) {
     }
     field("selection").textContent = devices.length ? `${devices.length} ${devices.length === 1 ? "Gerät" : "Geräte"} ausgewählt` : "Keine Geräte ausgewählt";
     field("select-all").disabled = !visibleDevices.length;
+    field("print-visible").disabled = !visibleDevices.length;
+    field("print-selected").disabled = !devices.length;
     for (const action of ["edit", "duplicate", "delete"]) field(action).disabled = !devices.length || Boolean(state.locked);
     const canMove = !state.locked && movableSelection().length > 0;
     for (const element of moveForm.elements) element.disabled = !canMove;
@@ -450,6 +594,56 @@ export function mountPatchGrid(container, callbacks) {
     if (focus) cell.focus();
   }
 
+  function hideTooltip() {
+    tooltip.hidden = true;
+    tooltipTrigger?.removeAttribute("aria-describedby");
+    tooltipTrigger = undefined;
+  }
+
+  function showTooltip(cell) {
+    if (!cell || drag || !context.hidden || cell === tooltipTrigger) return;
+    hideTooltip();
+    const address = Number(cell.dataset.address);
+    const kind = {free: "Frei", occupied: "Belegt", conflict: "Konflikt", shared: "Gemeinsam belegt"}[cell.dataset.kind];
+    tooltip.replaceChildren(node(document, "strong", "pg-tooltip-heading", `${universeName(displayed.universe)} · ${address} · ${kind}`));
+    const free = displayed.freeByAddress.get(address);
+    if (free) {
+      const [start, end] = free;
+      tooltip.append(node(document, "div", "", `Freier Bereich ${formatRange(start, end)} · ${end - start + 1} Kan.`));
+    }
+    const occupants = displayed.occupancy[address];
+    for (const device of occupants.slice(0, 4)) {
+      const {fixture} = device;
+      const info = node(document, "div", "pg-tooltip-device");
+      info.append(node(document, "strong", "", fixtureNames(fixture)));
+      const channel = fixture.modeChannels?.find(item => item.number === address - device.start + 1);
+      const legacyChannel = fixture.channels?.indexOf(address);
+      const channelName = channel
+        ? [`Kanal ${channel.number}`, channel.name,
+          functionNames[channel.function] !== channel.name && functionNames[channel.function]].filter(Boolean).join(" · ")
+        : legacyChannel >= 0 ? channelNames[legacyChannel] : "";
+      const range = channel && Number.isInteger(channel.min) && Number.isInteger(channel.max)
+        ? `Wertebereich ${formatRange(channel.min, channel.max)}` : "";
+      const fixtureInfo = [
+        [profileName(fixture), fixture.modeName, typeName(fixture.profileType)].filter(Boolean).join(" · "),
+        `DMX ${addressRanges(device.addresses)} · ${device.addresses.length} Kan.`,
+        [channelName, range].filter(Boolean).join(" · "),
+        [Number.isInteger(fixture.number) && `Nr. ${fixture.number}`, locationName(fixture), ...fixtureGroups(fixture)].filter(Boolean).join(" · "),
+        fixture.notes
+      ];
+      for (const text of fixtureInfo.filter(Boolean)) info.append(node(document, "div", "", text));
+      tooltip.append(info);
+    }
+    if (occupants.length > 4) tooltip.append(node(document, "div", "", `${occupants.length - 4} weitere Geräte an dieser Adresse`));
+    tooltip.hidden = false;
+    tooltipTrigger = cell;
+    cell.setAttribute("aria-describedby", tooltip.id);
+    const anchor = cell.getBoundingClientRect();
+    tooltip.style.left = `${Math.max(4, Math.min(anchor.left, window.innerWidth - tooltip.offsetWidth - 4))}px`;
+    const below = anchor.bottom + 5;
+    tooltip.style.top = `${below + tooltip.offsetHeight < window.innerHeight ? below : Math.max(4, anchor.top - tooltip.offsetHeight - 5)}px`;
+  }
+
   function moveSelection(devices, targetId, address) {
     const [anchor] = devices;
     if (!anchor || !patch.byUniverse.has(targetId)) return;
@@ -480,6 +674,7 @@ export function mountPatchGrid(container, callbacks) {
 
   function openContext(event, device, trigger, occupants = []) {
     event.preventDefault();
+    hideTooltip();
     if (!selected.has(device.fixture.id)) choose(device.fixture.id);
     contextTrigger = trigger;
     const actions = [
@@ -488,7 +683,8 @@ export function mountPatchGrid(container, callbacks) {
       button("Verschieben", () => { closeContext(); targetAddress.focus(); }, "pg-context-move"),
       button("Löschen", () => { closeContext(true); run("onDelete", [...selected]); })
     ];
-    actions[2].disabled = !movableSelection().length;
+    if (state.locked) for (const action of actions) action.disabled = true;
+    else actions[2].disabled = !movableSelection().length;
     if (occupants.length > 1) {
       for (const item of occupants) {
         actions.unshift(button(`${item.fixture.name} auswählen`, () => { choose(item.fixture.id); closeContext(true); }));
@@ -511,6 +707,7 @@ export function mountPatchGrid(container, callbacks) {
 
   function startDrag(event, device, grabbedAddress) {
     if (state.locked || !device?.start || !event.dataTransfer) return;
+    hideTooltip();
     if (!selected.has(device.fixture.id)) choose(device.fixture.id);
     const devices = movableSelection();
     if (!devices.length) {
@@ -543,6 +740,11 @@ export function mountPatchGrid(container, callbacks) {
     drag = undefined;
   }
 
+  grid.addEventListener("pointerover", event => showTooltip(event.target.closest(".pg-cell")));
+  grid.addEventListener("pointerleave", hideTooltip);
+  grid.addEventListener("focusin", event => showTooltip(event.target.closest(".pg-cell")));
+  grid.addEventListener("focusout", hideTooltip);
+  document.addEventListener("scroll", hideTooltip, {capture: true, passive: true});
   grid.addEventListener("click", event => {
     const cell = event.target.closest(".pg-cell");
     if (!cell) return;
@@ -620,30 +822,34 @@ export function mountPatchGrid(container, callbacks) {
   });
 
   function rowDevice(event) {
-    return patch.byId.get(event.target.closest("[data-fixture]")?.dataset.fixture);
+    const trigger = event.target.closest("[data-fixture]") || event.target.closest("tbody tr")?.querySelector("[data-fixture]");
+    return trigger && {device: patch.byId.get(trigger.dataset.fixture), trigger};
   }
-  fixtureList.addEventListener("click", event => {
-    const device = rowDevice(event);
-    if (device) choose(device.fixture.id, event);
-  });
-  fixtureList.addEventListener("dblclick", event => {
-    const device = rowDevice(event);
-    if (device) run("onEdit", [device.fixture.id]);
-  });
-  fixtureList.addEventListener("contextmenu", event => {
-    const device = rowDevice(event);
-    if (device) openContext(event, device, event.target.closest("[data-fixture]"));
-  });
-  fixtureList.addEventListener("dragstart", event => {
-    const device = rowDevice(event);
-    startDrag(event, device, device?.start);
-  });
+  for (const list of [fixtureList, tableHost]) {
+    list.addEventListener("click", event => {
+      const match = rowDevice(event);
+      if (match) choose(match.device.fixture.id, event);
+    });
+    list.addEventListener("dblclick", event => {
+      const match = rowDevice(event);
+      if (match) run("onEdit", [match.device.fixture.id]);
+    });
+    list.addEventListener("contextmenu", event => {
+      const match = rowDevice(event);
+      if (match) openContext(event, match.device, match.trigger);
+    });
+    list.addEventListener("dragstart", event => {
+      const device = rowDevice(event)?.device;
+      startDrag(event, device, device?.start);
+    });
+  }
   container.addEventListener("dragend", endDrag);
   container.addEventListener("keydown", event => {
     if (event.key === "Escape" && !context.hidden) {
       closeContext(true);
       return;
     }
+    if (event.key === "Escape" && !tooltip.hidden) hideTooltip();
     if (event.target.closest("input, select, textarea, [contenteditable=true]")) return;
     const command = event.ctrlKey || event.metaKey;
     const key = event.key.toLowerCase();
@@ -663,6 +869,8 @@ export function mountPatchGrid(container, callbacks) {
   });
   search.addEventListener("input", refreshFilter);
   group.addEventListener("change", refreshFilter);
+  field("matrix").addEventListener("click", () => setView("matrix"));
+  field("table").addEventListener("click", () => setView("table"));
   field("select-all").addEventListener("click", () => {
     selected = new Set(visibleDevices.map(device => device.fixture.id));
     rangeAnchor = visibleDevices[0]?.fixture.id;
@@ -688,32 +896,32 @@ export function mountPatchGrid(container, callbacks) {
     const value = {version: 1, universes: [...patch.byUniverse.values()].map(item => item.universe), fixtures: state.fixtures};
     download(document, "lichtregie-patch.json", `${JSON.stringify(value, null, 2)}\n`, "application/json");
   });
-  field("print").addEventListener("click", async () => {
+  async function print(scope = "all") {
     exportMenu.open = false;
     if (printPending) return;
-    printPending = true;
-    const sheet = printSheet(document, patch);
-    document.body.append(sheet);
-    document.body.classList.add("pg-printing");
-    const done = () => {
-      sheet.remove();
-      document.body.classList.remove("pg-printing");
-      printPending = false;
-      window.removeEventListener("afterprint", done);
-    };
-    try {
-      if (window.lichtregie?.printPatch) {
-        await window.lichtregie.printPatch();
-        done();
-      } else {
-        window.addEventListener("afterprint", done, {once: true});
-        window.print();
-      }
-    } catch (error) {
-      done();
-      showStatus(error.message, true);
+    const devices = scope === "selected" ? selectedDevices() : visibleDevices;
+    if (scope !== "all" && !devices.length) return;
+    if (callbacks.openPrint) {
+      const selection = scope === "all" ? undefined : devices.map(device => device.fixture.id);
+      try { await callbacks.openPrint({report: "patch", selection}); }
+      catch (error) { showStatus(error.message, true); }
+      return;
     }
-  });
+    printPending = true;
+    const universes = scope === "all" ? patch.byUniverse.values() : [{...displayed, fixtures: devices}];
+    const label = scope === "selected" ? " · Ausgewählte Geräte" : scope === "visible" ? " · Sichtbare Geräte" : "";
+    const sheet = printSheet(document, universes, `Lichtregie · DMX-Patch${label}`);
+    try {
+      await printTechnicalSheet(sheet, callbacks.onPrint || window.lichtregie?.printPatch, "pg-printing");
+    } catch (error) {
+      showStatus(error.message, true);
+    } finally {
+      printPending = false;
+    }
+  }
+  field("print").addEventListener("click", () => print());
+  field("print-visible").addEventListener("click", () => print("visible"));
+  field("print-selected").addEventListener("click", () => print("selected"));
 
   function render(next) {
     state = next;
@@ -723,6 +931,7 @@ export function mountPatchGrid(container, callbacks) {
     field("universe").disabled = Boolean(state.locked);
     if (state.active === false && displayed) {
       closeContext();
+      hideTooltip();
       exportMenu.open = false;
       return;
     }
@@ -735,5 +944,12 @@ export function mountPatchGrid(container, callbacks) {
   }
 
   render(state);
-  return {render};
+  return {
+    render,
+    print,
+    selectUniverse,
+    getView: () => ({
+      mode: view, universeId, visibleFixtureIds: visibleDevices.map(device => device.fixture.id), selectedFixtureIds: [...selected]
+    })
+  };
 }

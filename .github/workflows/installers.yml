@@ -39,7 +39,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm install
+      - run: npm ci
       - run: npm test
       - if: runner.os == 'macOS'
         run: npm run dist -- --mac dmg --${{ matrix.arch }} --publish never
@@ -98,10 +98,16 @@ jobs:
           tag="v$version"
           assets=("installers/Lichtregie-$version-mac-arm64.dmg" "installers/Lichtregie-$version-mac-x64.dmg" "installers/Lichtregie-$version-windows-x64.exe")
           for asset in "${assets[@]}"; do test -s "$asset"; done
+          (cd installers && sha256sum -- *.dmg *.exe > SHA256SUMS.txt)
           if draft=$(gh release view "$tag" --json isDraft --jq '.isDraft'); then
             if [[ "$draft" == false ]]; then exit 0; fi
           else
-            gh release create "$tag" --draft --target "$GITHUB_SHA" --title "Lichtregie $version" --notes 'Desktop-Installer für macOS (Apple-Chip und Intel) und Windows x64.'
+            notes="docs/releases/$version.md"
+            if [[ -f "$notes" ]]; then
+              gh release create "$tag" --draft --target "$GITHUB_SHA" --title "PGB Light $version" --notes-file "$notes"
+            else
+              gh release create "$tag" --draft --target "$GITHUB_SHA" --title "PGB Light $version" --notes 'Desktop-Installer für macOS (Apple-Chip und Intel) und Windows x64.'
+            fi
           fi
-          gh release upload "$tag" "${assets[@]}" --clobber
+          gh release upload "$tag" "${assets[@]}" installers/SHA256SUMS.txt --clobber
           gh release edit "$tag" --draft=false

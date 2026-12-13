@@ -7,7 +7,12 @@ export const fixtureTypes = [
   ["fresnel", "Fresnel"], ["halogen", "Halogen"], ["dimmer", "Dimmer / Dimmerpack"], ["relay-pack", "Relay Pack"],
   ["switch-pack", "Switchpack"], ["color-changer", "Farbwechsler"], ["fog", "Nebelmaschine"],
   ["hazer", "Hazer"], ["effect", "Effektgerät"], ["fan", "Ventilator"], ["laser", "Laser"],
-  ["rgb", "RGB"], ["rgbw", "RGBW"], ["rgbww", "RGBWW"], ["dmx-channel", "Einzelner DMX-Kanal"], ["custom", "Benutzerdefiniert"]
+  ["rgb", "RGB"], ["rgbw", "RGBW"], ["rgbww", "RGBWW"], ["dmx-channel", "Einzelner DMX-Kanal"],
+  ["halogen-par","Halogen-PAR"], ["led-tube","LED-Tube"], ["table-light","Tischleuchte"], ["uplight","Uplight"],
+  ["fazer","Fazer"], ["low-fog","Bodennebelmaschine"], ["mirror-ball","Spiegelkugel"],
+  ["dmx-interface","DMX-Interface"], ["dmx-splitter","DMX-Splitter"], ["dmx-node","DMX-Node"],
+  ["truss","Traverse"], ["power-distributor","Stromverteiler"], ["emergency-light","Notleuchte"],
+  ["exit-light","Rettungszeichenleuchte"], ["custom", "Benutzerdefiniert"]
 ].map(([id, name]) => ({id, name}));
 
 export const functionNames = Object.freeze({

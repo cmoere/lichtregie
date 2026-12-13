@@ -1,5 +1,7 @@
-import {isDangerousFunction, normalizeProfile} from "./profile-model.mjs";
+import {normalizeProfile} from "./profile-model.mjs";
+import {profileChannelHazard} from "./profile-controls.mjs";
 import {bindDefinition, cleanChannelValues, defaultUniverses, normalizeFixtureDetails, normalizeUniverse, profileKey, profileMode} from "./patch-model.mjs";
+import {normalizeEventLog} from "./event-log.mjs";
 
 export const channelNames = ["Dimmer", "Rot", "Grün", "Blau", "Pan", "Tilt", "Zoom", "Gobo", "Shutter"];
 export const fixtureLimit = 256;
@@ -19,6 +21,9 @@ export const deviceProfiles = {
 export const effects = {pulse: "Pulsieren", color: "Farbwechsel", circle: "Kreisbewegung"};
 export const effectProperties = {pulse: "level", color: "color", circle: "position"};
 const numericProperties = {level: 100, pan: 100, tilt: 100, zoom: 100, gobo: 255, shutter: 255};
+const discreteProperties = new Set(["gobo", "shutter"]);
+const fadeFunctions = new Set(["dimmer", "red", "green", "blue", "white", "warm-white", "cold-white",
+  "cool-white", "amber", "uv", "pan", "tilt", "zoom", "focus"]);
 const defaults = {level: 0, color: "#ffffff", pan: 50, tilt: 50, zoom: 0, gobo: 0, shutter: 0, effect: null};
 const rgb = hex => [1, 3, 5].map(offset => parseInt(hex.slice(offset, offset + 2), 16));
 const hexColor = channels => "#" + channels.map(value => Math.round(value).toString(16).padStart(2, "0")).join("");
@@ -64,7 +69,15 @@ export function normalizeCues(cues, fixtureCount) {
       !Array.isArray(cue.lights) || cue.lights.length !== fixtureCount) return null;
     const lights = cue.lights.map(normalizeLight);
     if (lights.some(light => !light)) return null;
-    clean.push({name: cue.name, fade: cue.fade, lights});
+    const tile = cue.tile;
+    const appearance = tile && typeof tile === "object" ? {
+      ...(Number.isInteger(tile.order) && tile.order >= 0 && tile.order < cueLimit ? {order:tile.order} : {}),
+      ...(Number.isInteger(tile.span) && tile.span >= 1 && tile.span <= 3 ? {span:tile.span} : {}),
+      ...(Number.isInteger(tile.height) && tile.height >= 64 && tile.height <= 180 ? {height:tile.height} : {}),
+      ...(typeof tile.color === "string" && /^#[\da-f]{6}$/i.test(tile.color) ? {color:tile.color} : {}),
+      ...(typeof tile.shortcut === "string" && /^[1-9]$/.test(tile.shortcut) ? {shortcut:tile.shortcut} : {})
+    } : null;
+    clean.push({name: cue.name, fade: cue.fade, lights,...(appearance && Object.keys(appearance).length ? {tile:appearance} : {})});
   }
   return clean;
 }
@@ -131,7 +144,9 @@ export function restoreProject(value, oldPatch) {
     item && ["truss", "wall", "stage"].includes(item.kind) && typeof item.name === "string" &&
       [item.x, item.y, item.width, item.height].every(coordinate => validNumber(coordinate, 100))
       ? [{kind: item.kind, name: item.name.trim().slice(0, 40), x: item.x, y: item.y, width: item.width, height: item.height}] : []);
+  const projectName = typeof value.projectName === "string" ? value.projectName.trim().slice(0,80) : "";
   return {version: 2, fixtures, lights, cues, active: value.active, master: value.master, blackout: value.blackout,
+    ...(projectName ? {projectName} : {}),...(value.eventLog ? {eventLog:normalizeEventLog(value.eventLog)} : {}),
     universes: [...new Map(universes.map(item => [item.id, item])).values()], catalogue, presets, overlays};
 }
 
@@ -191,13 +206,20 @@ export function interpolateLights(from, to, elapsed, fixtures = []) {
     const startColor = rgb(light.color);
     const endColor = rgb(target.color);
     const color = hexColor(startColor.map((value, channel) => value + (endColor[channel] - value) * progress));
-    const traits = Object.keys(numericProperties).map(key => [key, light[key] + (target[key] - light[key]) * progress]);
+    const traits = Object.keys(numericProperties).map(key => [key, discreteProperties.has(key)
+      ? (progress === 1 ? target[key] : light[key])
+      : light[key] + (target[key] - light[key]) * progress]);
     const mode = profileMode(fixtures[index] ?? {});
     const values = cleanChannelValues(progress === 1 ? target.values : light.values);
     for (const channel of mode?.channels ?? []) {
-      if (!["dimmer", "red", "green", "blue", "white", "warm-white", "cold-white", "cool-white", "amber", "uv", "pan", "tilt", "zoom", "focus"].includes(channel.function) ||
-          channel.ranges.length || !Number.isInteger(light.values?.[channel.id]) || !Number.isInteger(target.values?.[channel.id])) continue;
-      values[channel.id] = Math.round(light.values[channel.id] + (target.values[channel.id] - light.values[channel.id]) * progress);
+      if (!fadeFunctions.has(channel.function) || channel.ranges.length || profileChannelHazard(channel)) continue;
+      const fine = channel.fine == null ? null : mode.channels.find(candidate => candidate.number === channel.fine);
+      if (fine && (fine.ranges.length || profileChannelHazard(fine))) continue;
+      const first = light.values?.[channel.id];
+      const last = target.values?.[channel.id];
+      if (!Number.isInteger(first) || !Number.isInteger(last) ||
+          profileChannelHazard(channel, first) || profileChannelHazard(channel, last)) continue;
+      values[channel.id] = Math.round(first + (last - first) * progress);
     }
     return {...Object.fromEntries(traits), color, effect: null, values};
   });

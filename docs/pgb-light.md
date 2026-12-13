@@ -1,0 +1,39 @@
+# PGB Light
+
+## Arbeitsfläche
+
+PGB Light verwendet den vorhandenen Electron-Desktop, den lokalen DMX-Dienst und die bestehende Inventardatenbank. Projekt, Bibliothek und Inventar können lokal verwendet werden. Fenstersteuerungen, Druckdialog und Dateiauswahl kommen vom Betriebssystem. Die bestehenden Projektformate und Aufrufbefehle gelten weiter.
+
+- Die Seitenleiste gruppiert die vorhandenen Arbeitsbereiche. Sterne legen Favoriten an. Zuletzt verwendete Bereiche erscheinen darüber. Die Größen und Sichtbarkeit von Seitenleiste und Inspector bleiben im jeweiligen Rechnerprofil gespeichert. Persönliche Inventarkonten erhalten beim Anmelden ihren eigenen Satz an Einstellungen.
+- Der Inspector zeigt Eigenschaften der im Programmer ausgewählten Geräte. Gemeinsam bearbeitbare Felder lassen sich auf mehrere Geräte anwenden. Hersteller, Modus, Kanalfunktionen, Inventarbezug, Kabel und Wartungsdaten werden aus dem gespeicherten Projekt oder der berechtigten Inventaransicht gelesen.
+- **Cmd/Strg+F** öffnet die Suche. Pfeiltasten und Enter öffnen das gewählte Ergebnis. Bei Szenen führt die Suche zum Bearbeiten. **Cmd/Strg+P** öffnet das Druckzentrum. Patch-Rückgängig und Wiederherstellen sind in Patch und Programmer verfügbar.
+- Unter **Einstellungen** stehen System, Hell, Dunkel, hoher Kontrast und Nacht sowie fünf Akzentfarben zur Verfügung. Am Desktop darf der Ausgabemonitor in einem eigenen Fenster auf einem zweiten Bildschirm stehen. Er zeigt die vom lokalen Dienst bestätigten Werte und den Status der Hauptarbeitsfläche.
+- **Herstellerlogos verwalten** akzeptiert PNG, SVG und WebP. Es speichert eine lokale PNG-Fassung je Variante sowie Herstellerquelle, Nutzungsfreigabe und Datum. Bei fehlenden Bildern zeigt die Bibliothek Herstellerkürzel. Gerätemerkmale und offizielle Logos werden ausschließlich aus vorhandenen Informationen angezeigt.
+
+## Live und Betrieb
+
+Unter **Szenentasten anordnen** lassen sich Breite, Höhe, Farbe und Reihenfolge der Tasten unabhängig von der Cue-Reihenfolge ändern. Optionale Szenenkürzel verwenden Alt + Umschalt + eine Ziffer und gelten in der Live-Ansicht. Bei laufender Ausgabe kann eine Überblendung pausiert, fortgesetzt und auf dem aktuellen Stand beendet werden. Fader für benannte Gerätegruppen multiplizieren die Intensität mit dem Grand Master. Flash setzt den Gruppenmaster während des Haltens auf 100 Prozent. Solo senkt die Helligkeit außerhalb der gewählten Gruppen. Gemeinsam adressierte Geräte verwenden den niedrigsten beteiligten Master-Wert.
+
+Der zusätzliche Notfallmodus kann einen lokal freigegebenen Plan für Veranstaltungsleuchten ausgeben. Die neutrale Übergangsszene und der Wiederanlauf verwenden die geprüfte Fassung. Daneben bleibt das manuelle Halten des zuletzt bestätigten Show-Signals verfügbar. Gekennzeichnete Sicherheitsbeleuchtungsprofile sind von der Showausgabe ausgeschlossen. [Ausgabeschutz und Notfallplan](ausgabeschutz.md)
+
+Für die Bühne stehen Zoom, verschiebbare Geräte, Fangraster, Rahmenauswahl, Ausrichtung, Verteilung und Drehung zur Verfügung. Die Farbanzeige leitet sich aus den gesendeten Werten ab. **Veranstaltungen** verwaltet Termine und aktive Veranstaltungen zusammen mit tatsächlich erfassten Technikchecks, Störungen und Dienstübergaben. Diese Protokolle werden in der Projektsicherung gespeichert und können im Druckzentrum ausgegeben werden.
+
+## Druckzentrum und Etiketten
+
+Aus der Symbolleiste oder über **Cmd/Strg+P** öffnet sich die Druckvorschau. Je nach Arbeitsbereich stehen Patch, Kanallisten, Profile und Profilrevisionen, Hersteller, Universen, Bühne, Anlagenplan, Bestands-, Strom-, Kabel- und Netzwerkauswertungen sowie Wartung, Ausleihe, Beschaffung und Veranstaltungsprotokolle bereit. Berichte verwenden die aktuelle Installation und die Daten, auf die der angemeldete Benutzer Zugriff hat.
+
+Die Vorschau vermisst die endgültigen Seiten, zeigt Miniaturen und unterstützt Einzel- und fortlaufende Ansicht, Zoom und Seitenbereiche. Tabellenköpfe werden wiederholt. Tabellen lassen Datensatz- und Spaltenauswahl zu. Im Desktop exportiert **Als PDF speichern** dieselben Seiten als durchsuchbares PDF. DIN A0–A6, Letter und eigene Formate werden in Millimetern berechnet. Papierfach, Duplex, Druckerwahl und Kopien hängen vom nativen Druckdialog und Treiber ab. Papierformate und Druckvorlagen sind lokal speicherbar und als JSON übertragbar.
+
+Der **Etiketteneditor** arbeitet mit Echtmaßen und bietet Vorlagen für Etiketten und Beschriftungsband. Geräte- und Kabeldaten, Text, Rahmen, Linien, Logo, QR und Code 128 lassen sich positionieren, skalieren und ausrichten. Etiketten können als PDF, SVG und PNG ausgegeben werden. Die lokale Stapelverarbeitung unterstützt bis zu 100 Etiketten je Auftrag. Etikettendrucker werden über den Betriebssystemtreiber bedient. Das Kalibrieretikett unter **Einstellungen → Hardware prüfen** nutzt eine 30-mm-Referenzlinie. Die Wahl der tatsächlichen Größe im Druckertreiber ist für die Kalibrierung erforderlich.
+
+## Lokaler KI-Lichttechnikassistent
+
+Der KI-Assistent verwendet lokal installierte Ollama-Modelle am lokalen Ollama-Dienst. Er meldet verfügbare Modelle und unterstützte Eingaben. Modell, Chat und Quellen bleiben lokal. Textdateien lassen sich direkt übernehmen. Textbasierte PDFs benötigen die optionale lokale Anwendung `pdftotext`. Bilder können mit einem installierten Modell mit Bildunterstützung ausgewertet werden. Bestätigte Korrekturen und gespeicherte Antworten bleiben im lokalen Anwendungsprofil. Die Gerätebibliothek erstellt Profilentwürfe mit lokaler Ollama-Analyse und optionalem lokalem OCR. Links zu Herstellerunterlagen können als Quellen erfasst werden.
+
+## Entwicklungsstand und Prüfung
+
+Die Arbeitsfläche, Druckvorschau und Etikettenfunktionen sind im vorhandenen Quellprojekt integriert. Die Änderungen verwenden die bestehenden Abhängigkeiten. Die wichtigsten Komponenten sind `public/workspace.mjs`, `public/workspace.css`, `public/print-center.mjs`, `public/print-document.mjs`, `public/print-sources.mjs`, `public/label-editor.mjs`, `public/event-log.mjs` und `lib/document-output.cjs`.
+
+Für die Abnahme wurden automatisierte Modell- und Protokolltests, Chromium-Interaktionen, lokale sACN-Frames, der native Electron-PDF-Pfad und ein zweites Monitorfenster geprüft. QR und Code 128 wurden digital aus exportierten Etiketten gelesen. Physische Drucker, das EUROLITE MK2 und Installationen auf macOS und Windows benötigen weiterhin Vor-Ort-Tests. Der lokale KI-Ablauf wurde über die Ollama-Schnittstelle mit einem Test-Ersatz verifiziert.
+
+Offen bleiben unter anderem Firebase-Inventarsynchronisation, mobile Fernsteuerung, MIDI, Timecode, weitere Bühnenansichten und automatische Herstellerrecherche. Der v5-Stand ergänzt eine getrennte Sicherheitsdokumentation und Firebase-Projektentwürfe. [Inbetriebnahme und Grenzen](v5-inbetriebnahme.md) Druckvorschau und PDF enthalten derzeit keine vollständigen Bildkataloge mit Herstellerlogos. Der zusätzliche Monitor ist ein lesender Arbeitsbereich.

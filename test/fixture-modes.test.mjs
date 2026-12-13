@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import {test} from "node:test";
 import {bindDefinition, defaultUniverses, migrateLook, moveFixture, nextAddress, profileKey, validateRig} from "../public/patch-model.mjs";
 import {genericProfiles, importProfiles, normalizeProfile, validateProfile} from "../public/profile-model.mjs";
-import {newLight, normalizeFixture, restoreProject} from "../public/show-model.mjs";
-import {assertSafeProfiles, outputUniverseLevels} from "../public/universe-output.mjs";
+import {interpolateLights, newLight, normalizeFixture, restoreProject} from "../public/show-model.mjs";
+import {assertIncidentSession, assertSafeProfiles, incidentFixturePatch, outputUniverseLevels, parseIncidentPlan} from "../public/universe-output.mjs";
 
 const findProfile = id => genericProfiles.find(profile => profile.id === id);
 const universe = id => ({id, name: "Universum " + id, kind: "virtual"});
@@ -101,4 +101,92 @@ test("RGB-Lauflicht schaltet die Farbkanäle der Pixel gemeinsam", () => {
   const state = {fixtures: [fixture], lights: [light], master: 100, blackout: false, universes: defaultUniverses()};
   assert.deepEqual(outputUniverseLevels(state, 0)[1].slice(0, 6), [222, 18, 91, 0, 0, 0]);
   assert.deepEqual(outputUniverseLevels(state, 1)[1].slice(0, 6), [0, 0, 0, 9, 181, 255]);
+});
+
+test("Gruppenmaster, Solo und Flash ändern nur Helligkeit und respektieren Blackout",()=>{
+  const definition = normalizeProfile({id:"gruppe",model:"Testgerät",modes:[{
+    id:"normal",name:"Standard",footprint:2,channels:[
+      {id:"dimmer",number:1,name:"Dimmer",function:"dimmer",blackout:0},
+      {id:"pan",number:2,name:"Pan",function:"pan",default:128}
+    ]
+  }]});
+  const fixtures = [patch(definition,{id:"front"}),patch(definition,{id:"hinten",start:3})];
+  fixtures[0].groups=["Front"];
+  fixtures[1].groups=["Hinten"];
+  const light={...newLight(),values:{dimmer:200,pan:79}};
+  const state={fixtures,lights:[light,light],master:100,blackout:false,universes:[universe(1)]};
+  const mix={levels:new Map([["Front",50]]),solo:new Set(["Front"]),flash:new Set()};
+  assert.deepEqual(outputUniverseLevels(state,0,null,mix)[1].slice(0,4),[100,79,0,79]);
+  mix.flash.add("Front");
+  assert.deepEqual(outputUniverseLevels(state,0,null,mix)[1].slice(0,4),[200,79,0,79]);
+  assert.deepEqual(outputUniverseLevels({...state,blackout:true},0,null,mix)[1].slice(0,4),[0,79,0,79]);
+  const safetyFixture=patch({...definition,type:"exit-light"},{id:"rettungszeichen"});
+  assert.throws(()=>assertSafeProfiles([safetyFixture]),/Sicherheitsbeleuchtung/);
+});
+
+test("Geräte mit dokumentiertem Sicherheits- oder Spezialeffektpfad werden auch beim Rohkanaltest abgewiesen", () => {
+  const definition = findProfile("generic-rgb-pixels");
+  const light = newLight();
+  for (const [type, message] of [["exit-light", /Sicherheitsbeleuchtung/], ["laser", /Spezialeffekt/],
+    ["flame-projector", /Spezialeffekt/]]) {
+    const fixture = patch({...definition, type});
+    const state = {fixtures: [fixture], lights: [light], master: 100, blackout: false, universes: [universe(1)]};
+    assert.throws(() => outputUniverseLevels(state, 0, {
+      id: fixture.id, light, raw: {"channel-1": 255}, allowed: new Set(["channel-1"])
+    }), message);
+  }
+});
+
+test("Fades behalten diskrete Positionen und Reset-Steuerkanäle bis zum Cue-Wechsel bei", () => {
+  const definition = normalizeProfile({id: "diskret", model: "Diskrete Funktionen", modes: [{
+    id: "normal", name: "Standard", footprint: 3, channels: [
+      {id: "dimmer", number: 1, name: "Dimmer", function: "dimmer"},
+      {id: "control", number: 2, name: "Reset", function: "dimmer"},
+      {id: "relay", number: 3, name: "Relais", function: "relay"}
+    ]
+  }]});
+  const fixture = patch(definition);
+  const before = {...newLight(), gobo: 10, shutter: 20, values: {dimmer: 0, control: 0, relay: 0}};
+  const after = {...newLight(), gobo: 200, shutter: 210, values: {dimmer: 100, control: 255, relay: 255}};
+  const [mid] = interpolateLights([before], [after], 0.5, [fixture]);
+  assert.deepEqual({...mid.values}, {dimmer: 50, control: 0, relay: 0});
+  assert.equal(mid.gobo, 10);
+  assert.equal(mid.shutter, 20);
+});
+
+test("Notfallplan verlangt vollständige freigegebene Gerätewerte und den gleichen aktiven Patch", () => {
+  const profile = normalizeProfile({id: "saal", revision: 3, model: "Saallicht", type: "led-panel", modes: [{
+    id: "normal", name: "Standard", footprint: 4, channels: [
+      {id: "dimmer", number: 1, name: "Dimmer", function: "dimmer"},
+      {id: "pan", number: 2, name: "Pan", function: "pan", fine: 3},
+      {id: "fine", number: 3, name: "Pan fein", function: "fine"},
+      {id: "cmd", number: 4, name: "Reset", function: "reset",
+        ranges: [{min: 0, max: 199, name: "Keine Funktion", function: "no-function"},
+          {min: 200, max: 255, name: "Reset", function: "reset"}]}
+    ]
+  }]});
+  const fixture = patch(profile, {id: "saallicht", start: 17});
+  const [{id, ...approvedPatch}] = incidentFixturePatch([fixture]);
+  const approval = {id, approved: true, classification: "supplemental", patch: approvedPatch,
+    verifiedValues: {1: 199, 2: 128, 3: 16, 4: 0}};
+  const outputs = [{kind: "sacn", universe: 1, host: "192.168.3.15", address: 1}];
+  const fixtureData = {id, universe: 1, start: 17, modeId: "normal", profile,
+    incident: {dimmer: 199, pan: 0x8010, cmd: 0}, neutral: {dimmer: 81, pan: 0x8010, cmd: 0}};
+  const data = {version: 2, approvedAt: "2026-03-05T13:08:00.000Z", approvedBy: "Betriebsleitung", outputs, fixtures: [fixtureData]};
+  const options = {logicals: [approval]};
+  const plan = parseIncidentPlan(data, options);
+  assert.deepEqual(plan.incidentFrames[1].slice(15, 21), [0, 199, 128, 16, 0, 0]);
+  assert.deepEqual(plan.neutralFrames[1].slice(16, 20), [81, 128, 16, 0]);
+  assert.doesNotThrow(() => assertIncidentSession(plan, {outputs, fixturePatch: incidentFixturePatch([fixture])}));
+  assert.throws(() => assertIncidentSession(plan, {outputs, fixturePatch: [{...approvedPatch, id, start: 18}]}), /Gerätepatch/);
+  assert.throws(() => assertIncidentSession(plan, {outputs: [{...outputs[0], address: 33}], fixturePatch: [{...approvedPatch, id}]}),
+    /physischen Ausgänge/);
+  assert.throws(() => parseIncidentPlan(data), /Freigabe/);
+  assert.throws(() => parseIncidentPlan(data, {logicals: [{...approval, classification: "independent"}]}), /Freigabe/);
+  assert.throws(() => parseIncidentPlan(data, {logicals: [{...approval, verifiedValues: {...approval.verifiedValues, 3: 23}}]}),
+    /weichen/);
+  assert.throws(() => parseIncidentPlan({...data, fixtures: [{...fixtureData, neutral: {dimmer: 81, pan: 0x8010}}]}, options),
+    /vollständige/);
+  assert.throws(() => parseIncidentPlan({...data, fixtures: [{...fixtureData, neutral: {...fixtureData.neutral, cmd: 250}}]}, options),
+    /gesperrten Wert/);
 });

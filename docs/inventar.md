@@ -4,7 +4,7 @@
 
 Lichtregie ist eine Electron-Anwendung mit lokalem Node-Backend und einer HTML-/JavaScript-Oberfläche. Patch, Szenen, Presets und Geräteprofile sind im vorhandenen Anwendungsprofil gespeichert. Die USB- und Netzwerkausgabe hat eigene Sitzungen und einen Watchdog. Der bereits vorhandene Online-Szenenplan ist ein getrenntes System.
 
-Der neue Inventarbereich arbeitet zuerst mit physischen Objekten, unveränderlichen IDs und stabilen Kabelenden. Darauf bauen Zuordnungen zum vorhandenen Patch, Planungsverbindungen, QR-Etiketten und Datensicherung auf. Datenbankzugriffe, Sicherungen und QR-Erzeugung laufen in einem separaten Worker. Ein Inventareintrag oder ein Plan löst keine DMX-Übertragung aus.
+Der Inventarbereich verbindet physische Objekte, unveränderliche IDs und stabile Kabelenden mit dem vorhandenen Patch, Anlagenplänen, Betriebsprotokollen und QR-Etiketten. Datenbankzugriffe, Sicherungen und QR-Erzeugung laufen in einem separaten Worker. Die DMX-Ausgabe läuft in eigenen Sitzungen.
 
 ## Bestand erfassen
 
@@ -22,23 +22,46 @@ Erfasse unter **Details** beide tatsächlichen Kabelenden sowie die Anschlüsse 
 
 Über **Neue Planungsinstallation** legst du einen getrennten Verkabelungsentwurf an. Der Wechsel zwischen aktivem Bestand und Entwurf verändert die Echtzeitausgabe nicht. Physische Objekte sind gemeinsam referenziert. Jede Installation hat eigene Verbindungen.
 
+## Anlagenplan
+
+- **Inventar → Anlagenplan → Grafik** zeigt die dokumentierten Geräte, Ports und Kabel der gewählten Installation. Schalte Signalebenen wie DMX, Strom und Netzwerk einzeln ein. Platziere Geräte, Standorte oder Behälter aus dem Inventar. Positionen lassen sich ziehen oder über X und Y bearbeiten. Die Grafik übernimmt vorhandene Verbindungen automatisch.
+- **Strom** erfasst Stromkreise mit Phasen, Spannung und Nennstrom sowie zugeordnete Geräte und deren dokumentierte Leistungsaufnahme. Die App zeigt bekannte Lasten, offene Leistungsangaben und die rechnerische Reserve. Für den geschätzten einphasigen Strom gilt ein Leistungsfaktor von 1. Bei fehlenden Lastangaben bleibt die Gesamtschätzung offen. Die Eingaben und Berechnungen dienen der Planung. Eine elektrische Prüfung erfolgt an der Installation.
+- **Netzwerk** dokumentiert pro Gerät den vorhandenen Netzwerkport, die IPv4-Adresse mit Präfix, VLAN, Hostname und Notizen. Die App prüft die Adressformate und erkennt doppelte Einträge bei der jeweiligen Installation. Adressierung und Erreichbarkeit an Switches und Nodes werden vor Ort geprüft.
+
+## Wartung, Ausleihe und Beschaffung
+
+- **Inventar → Betrieb → Wartung** erfasst Prüfungen, Reinigung, Reparatur und Wartung mit Ergebnis, Personen, Mängeln, Messwerten, Protokollverweis und festgelegtem Folgetermin. Die Liste zeigt fällige und überfällige Termine. Eine dokumentierte Sperre verhindert neue Zuordnungen und Ausgaben für das betroffene Objekt. Eine Freigabe erfordert einen passenden bestandenen Prüfnachweis und eine Begründung.
+- **Ausleihe** erfasst Vormerkungen, Übergaben und Rückgaben für einzelne Objekte, mehrere Gegenstände oder komplette Behälter mit Inhalt. Die Software prüft Verfügbarkeit, vorhandene Ausleihen und aktive Installationszuordnungen. Ausgabe und Rückgabe protokollieren den Zustand pro Objekt und aktualisieren gemeinsam den Inventarstatus.
+- **Beschaffung** führt Vorschläge über Prüfung und Freigabe bis zur Bestellung, Lieferung, Inventarisierung und Installation. Abgelehnte Vorschläge bleiben dokumentiert. Preisquellen, Angebote, Kosten, Liefer- und Rechnungsdaten sowie tatsächlich angelegte Inventargegenstände werden miteinander verknüpft. Budgets und Kosten werden nach Jahr und Währung ausgewertet.
+
+Fotos, Rechnungen und Prüfprotokolle sind in diesem Stand als Verweise erfassbar. Die Inventarstatusverwaltung wirkt auf neue Zuordnungen und Ausgaben. Bereits angeschlossene Geräte bleiben unter Kontrolle des Lichtpults.
+
 ## Physisches Gerät zuordnen oder austauschen
 
-Stelle im Inventar beim physischen Gerät die tatsächlich geprüfte Profilrevision und den Modus ein. Wähle **Patch-Zuordnung** und verknüpfe den Eintrag mit einem logischen Gerät. Für einen Austausch wählst du ein kompatibles Inventargerät und gibst den Grund an. Die Verknüpfung ändert ausschließlich den Bezug zum physischen Inventar. Die bestehende logische Geräte-ID, DMX-Adresse, Gruppen und die Szenendaten bleiben bestehen. Die Historie zeigt den Austausch. Bereits vorhandene manuelle Patches bleiben nutzbar. Für den geprüften Austausch im Inventar brauchen sie eine konkrete Profilrevision.
+Stelle im Inventar beim physischen Gerät die tatsächlich geprüfte Profilrevision und den Modus ein. Dokumentiere vor einer aktiven Zuordnung die Freigabe für beide Geräte und die betroffenen Pfade unter **Inventar → Sicherheitsbeleuchtung**. Wähle **Patch-Zuordnung** und verknüpfe den Eintrag mit dem logischen Gerät. Für einen Austausch wählst du ein kompatibles Inventargerät und gibst den Grund an. Die Verknüpfung ändert den Bezug zum physischen Inventar. Die Historie zeigt den Austausch. [Sicherheitsbeleuchtung dokumentieren](sicherheitsbeleuchtung.md)
 
 ## Etikett und Objektsuche
 
 Öffne **Details → QR-Etikett**. Das Etikett enthält Inventarnummer oder Objektkennung, Modell oder Bezeichnung und einen QR-Code im Format `PGB:Objekttyp:ID`. Ein Scan enthält ausschließlich die Objektklasse und die dauerhafte ID. Über **Inventarcode öffnen** kann der Scanwert eingefügt oder mit einem als Tastatur arbeitenden Scanner eingegeben werden. Ein Zugriffsschlüssel bleibt bei geschützter Konfiguration erforderlich.
 
-Die Druckvorlage verwendet 50 × 30 mm. Wähle im Druckdialog die passende Etikettengröße und tatsächliche Größe. Druckränder und Skalierung sind abhängig vom Druckertreiber. Ein Bildschirmtest hat den erzeugten QR-Code mit einem unabhängigen Decoder gelesen und das zugehörige Objekt geöffnet. Die PDF-Druckseite wurde mit ungefähr 50 × 30 mm gerendert. Ein physischer Etikettendrucker war für den Test nicht angeschlossen.
+Die Druckvorlage verwendet 50 × 30 mm. Wähle im Druckdialog die passende Etikettengröße und tatsächliche Größe. Druckränder und Skalierung sind abhängig vom Druckertreiber.
+
+## Hardware-Prüfung vor Ort
+
+1. **USB-DMX**. Verbinde das EUROLITE USB-DMX512 PRO MK2 mit einem macOS- oder Windows-Rechner. Öffne **Einstellungen → Hardware prüfen → USB-Prüfung öffnen**, aktualisiere die Anschlussliste und wähle den FTDI-/COM-Anschluss des Interfaces. **Interface prüfen** prüft beim MK2, ob die App den Anschluss öffnen kann.
+2. Schließe für die Funktionsprüfung einen Scheinwerfer an, stelle seine dokumentierte DMX-Adresse und Betriebsart ein und richte den USB-Ausgang im Patch ein. Starte die Ausgabe und ändere im Gerätetest einen dokumentierten Dimmerwert. Prüfe die Reaktion des Scheinwerfers, beende den Test und kontrolliere die Rückkehr zur vorherigen Ausgabe. Prüfe das Stoppen der DMX-Ausgabe ebenfalls am Scheinwerfer.
+3. **Etiketten**. Wähle **Einstellungen → Hardware prüfen → Kalibrieretikett drucken**. Stelle deinen Etikettendrucker auf 50 × 30 mm und tatsächliche Größe. Die Referenzlinie soll auf Papier 30 mm messen. Drucke anschließend über **Inventar → Details → QR-Etikett** ein tatsächliches Inventaretikett, scanne den Code und öffne das zugehörige Inventarobjekt.
+
+Der Druckdialog und die PDF-Ausgabe lassen sich auf dem Entwicklungsrechner prüfen. Für ein Praxisprotokoll gehören Interface, Betriebssystem, Druckermodell, beobachtete Lichtausgabe und Ergebnis der QR-Prüfung zum Versuchsaufbau.
 
 ## Konfiguration und Sicherung
 
 - Die Desktop-App legt `inventory.sqlite` im Electron-Anwendungsprofil an. Der lokale Browser-Server verwendet standardmäßig `~/.lichtregie/inventory.sqlite`. Mit `LICHTREGIE_INVENTORY_DB` lässt sich ein eigener Dateipfad einstellen.
-- Standard ist der lokale Zugriff des Betriebssystem-Benutzers. Sobald mindestens ein Inventarschlüssel gesetzt ist, verlangt die Inventarroute einen der konfigurierten Schlüssel. Verwende `LICHTREGIE_INVENTORY_EDITOR_TOKEN` für Änderungen und `LICHTREGIE_INVENTORY_READER_TOKEN` für lesenden Zugriff. Schlüssel werden im Prozess konfiguriert und im aktuellen Inventarfenster eingegeben. Die Sitzung hält den eingegebenen Schlüssel im Arbeitsspeicher. In der Historie steht die Zugangsrolle, kein persönlicher Benutzername.
+- Richte unter **Inventar → Konten** das erste Administrationskonto ein. Danach ist ein persönliches Konto oder ein eingerichteter Zugriffsschlüssel erforderlich. Administration, Inventarbearbeitung, Wartung, Ausleihe, Beschaffung, Planung und Lesen sind getrennte Rollen. Die Planung darf Entwürfe bearbeiten und den aktiven Bestand lesen. Konten können gesperrt oder mit einer anderen Rolle versehen werden. Änderungen an Rolle, Passwort oder Kontostatus beenden bestehende Sitzungen des betroffenen Kontos. Persönliche Änderungen werden mit dem Benutzernamen protokolliert.
+- `LICHTREGIE_INVENTORY_EDITOR_TOKEN` und `LICHTREGIE_INVENTORY_READER_TOKEN` unterstützen bestehende gemeinsame Zugänge. `LICHTREGIE_INVENTORY_ADMIN_TOKEN` ist ein optionaler administrativer Wiederherstellungszugang. Persönliche Sitzungen laufen nach acht Stunden ab. Passwörter werden mit scrypt und individuellem Salt gespeichert. Die benannten Rollen gelten für das lokale Inventar samt Planung und Betrieb. Live-Steuerung und Online-Szenenplan haben eigene Zugriffswege.
 - **SQLite-Sicherung anlegen** erstellt eine konsistente Kopie. Bei Änderungen versucht der Worker höchstens alle 30 Minuten, eine automatische Kopie zu erstellen. Im Datenbankordner bleiben die letzten acht SQLite-Sicherungen im Ordner `inventory.sqlite-backups`.
 - Für die Wiederherstellung schließe die Anwendung und weise `LICHTREGIE_INVENTORY_DB` einer Kopie der geprüften Sicherung zu. Die vorherige Datenbank bleibt verfügbar. Die Inventar-Sicherung und der Export des Lichtprojekts sind getrennte Dateien.
-- Die Schema-Migration legt die getrennte Inventardatenbank erstmals mit Schema-Version 1 an. Patch-, Bibliotheks- und Szenendaten brauchen keine Datenmigration. Für ein Zurückgehen zum früheren Stand verwende den bisherigen Programmstand und bewahre die Inventardatenbank separat auf.
+- Die Inventardatenbank wird auf Schema-Version 2 erweitert. Bestehende Inventar-IDs und Zuordnungen bleiben erhalten. Patch-, Bibliotheks- und Szenendaten brauchen keine Datenmigration. Für ein Zurückgehen zu einer älteren Inventarversion verwende eine Kopie der vorherigen Sicherung.
 
 ## Geänderte Komponenten
 
@@ -46,13 +69,18 @@ Die Druckvorlage verwendet 50 × 30 mm. Wähle im Druckdialog die passende Etike
 | --- | --- |
 | `lib/inventory-store.cjs` | SQLite-Schema, Transaktionen, Reservierungen, Versionsprüfung, Objektstatus, Anschlüsse, Verbindungen und Zuordnungen |
 | `lib/inventory-api.cjs` | Inventar-Worker, Rolle, Lese- und Schreibzugriff, Sicherung und QR-Erzeugung |
+| `lib/inventory-auth.cjs` | Konten, Sitzungstoken und serverseitige Rollenprüfung |
+| `lib/inventory-planning.cjs`, `public/inventory-planning.mjs`, `public/inventory-planning.css` | Anlagenplan, Stromkreise und Netzwerkeinträge |
+| `lib/inventory-operations.cjs`, `public/inventory-operations.mjs`, `public/inventory-operations.css` | Wartung, Ausleihe, Beschaffung und Budget |
+| `public/icons.mjs` | Gemeinsame Bedienelement-Icons |
 | `public/inventory.mjs`, `public/inventory.css` | Bestandsübersicht, Eingabe, Verkabelung, Historie, Codes und Druck |
 | `public/app.js`, `public/index.html`, `server.cjs`, `desktop.cjs` | Inventar-Navigation und lokale Integration |
 | `test/inventory.test.cjs` | Dauerhafte IDs, Reservierungen, Konflikte, Tausch, Plantrennung, konkurrierende Datenbankzugriffe, Zugriff und Wiederherstellung |
+| `test/inventory-auth.test.cjs`, `test/inventory-operations.test.cjs`, `test/inventory-planning.test.mjs` | Rollen und Sitzungsentzug, Workflow-Übergänge sowie AC-Last- und Netzwerkplanung |
 | `package.json` | `qrcode` 1.5.4 für die Erzeugung der Etiketten |
 
 Für das Inventar wird die eingebaute SQLite-Schnittstelle einer aktuellen Node-22-LTS-Version oder neuer verwendet.
 
 ## Umfang und ausstehende Arbeiten
 
-Der Stand deckt das Datenfundament und einen ersten bedienbaren Inventar- und Verkabelungsablauf in einer lokalen Installation ab. Die bisherigen logischen Patch-IDs werden erhalten und getrennt referenziert. Ausstehend sind ein organisationsweiter projektübergreifender Patch-Kennungsraum, Benutzerkonten mit persönlichen Rollen und Rechten, grafische Anlagen- und Signalwege, Stromlast- und Netzwerkplanung, mobile Kamera-Inventur, Variantenübernahme, Dokumentenverwaltung, Wartungs- und Prüfnachweise, Technikchecks, Ausleihe und Beschaffung. Praxistests mit einem angeschlossenen EUROLITE MK2, RDM-fähiger Hardware und einem Etikettendrucker sowie eine KI-Analyse mit echtem Anbieterzugang stehen ebenfalls aus.
+Ausstehend sind unter anderem ein organisationsweiter Patch-Kennungsraum, mobile Kamera-Inventur, Variantenübernahme, eine Dokumentenbibliothek und der Abgleich von Ausleihen mit einem Veranstaltungskalender. Praxistests mit einem angeschlossenen EUROLITE MK2, RDM-fähiger Hardware und einem Etikettendrucker sowie eine KI-Analyse mit echtem Anbieterzugang stehen aus.

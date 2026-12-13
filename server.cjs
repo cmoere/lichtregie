@@ -6,29 +6,40 @@ const {SerialPort} = require("serialport");
 const {readFileSync} = require("node:fs");
 const {join} = require("node:path");
 const {homedir} = require("node:os");
-const {widgetHandshake, blackPacket, frameFromLevels} = require("./lib/dmx.cjs");
+const {widgetHandshake} = require("./lib/dmx.cjs");
 const {isSerialPort, isEuroliteMk2Port, serialSettings} = require("./lib/serial-ports.cjs");
-const {createOutputManager} = require("./lib/multi-output.cjs");
+const {createOutputManager,assertProtectedOutputs} = require("./lib/multi-output.cjs");
 const {createProfileAi} = require("./lib/profile-ai.cjs");
+const {createLocalAssistant} = require("./lib/local-assistant.cjs");
+const {getLocalKnowledge} = require("./lib/local-knowledge.cjs");
 const {createInventoryApi} = require("./lib/inventory-api.cjs");
+const {createFirebaseWorkspace} = require("./lib/firebase-workspace.cjs");
+const {createIncidentControl} = require("./lib/incident-control.cjs");
 
 const host = "127.0.0.1";
 const portNumber = 4397;
 const secret = crypto.randomBytes(24).toString("hex");
-const keepaliveMs = 2500;
-
-let output = null;
-let changing = false;
+const printStyleNonce = crypto.randomBytes(24).toString("base64");
+let probing = false;
 let shuttingDown = false;
 let openingOutputs = false;
-const outputs = createOutputManager();
-const profileAi = createProfileAi();
+const outputs = createOutputManager({assertOutputAllowed:(definitions,context,platform)=>
+  assertProtectedOutputs(definitions,context?.restrictions,context,platform)});
+let profileAi;
+let localAssistant;
 let inventory;
+let incidentControl;
+let activeOutput;
+const firebaseWorkspace = createFirebaseWorkspace({emulator:process.env.PGB_FIREBASE_EMULATOR==="1"});
 const scripts = ["show-model", "patch-model", "universe-output", "profile-model", "fixture-library", "fixture-catalogue",
-  "gdtf-import", "profile-ai", "patch-grid", "profile-controls", "inventory"];
-const styles = ["fixture-library", "profile-ai", "patch-grid", "profile-controls", "inventory"];
+  "gdtf-import", "profile-ai", "patch-grid", "profile-controls", "inventory", "icons", "inventory-planning", "inventory-operations",
+  "technical-table", "workspace", "workspace-data", "live-groups", "stage-tools", "event-log", "brand-assets", "local-assistant",
+  "print-document", "print-center", "print-sources", "label-editor", "label-model", "monitor-window","firebase-workspace"];
+const styles = ["fixture-library", "profile-ai", "patch-grid", "profile-controls", "inventory", "inventory-planning", "inventory-operations",
+  "technical-table", "workspace", "local-assistant", "print-center", "label-editor", "monitor-window"];
 const publicFiles = new Map([
   ["/", ["index.html", "text/html; charset=utf-8"]],
+  ["/monitor", ["monitor-window.html", "text/html; charset=utf-8"]],
   ["/styles.css", ["styles.css", "text/css; charset=utf-8"]],
   ["/app.js", ["app.js", "text/javascript; charset=utf-8"]],
   ...scripts.map(name => [`/${name}.mjs`, [`${name}.mjs`, "text/javascript; charset=utf-8"]]),
@@ -36,7 +47,7 @@ const publicFiles = new Map([
   ["/gemeinde.png", ["gemeinde.png", "image/png"]]
 ].map(([route, [file, type]]) => [
   route, {type, body: type.startsWith("text/")
-    ? readFileSync(join(__dirname, "public", file), "utf8").replace("__LOCAL_API_KEY__", secret)
+    ? readFileSync(join(__dirname, "public", file), "utf8").replace("__LOCAL_API_KEY__", secret).replace("__PRINT_STYLE_NONCE__",printStyleNonce)
     : readFileSync(join(__dirname, "public", file))}
 ]));
 
@@ -46,98 +57,26 @@ function portCall(port, method, ...args) {
   });
 }
 
-async function writeFrame(port, frame) {
-  if (!port.isOpen) throw Error("Die DMX-Verbindung ist unterbrochen.");
-  await portCall(port, "write", frame);
-  if (!port.isOpen) throw Error("Die DMX-Verbindung ist unterbrochen.");
-  await portCall(port, "drain");
-}
-
-async function clearPort(port) {
-  if (!port.isOpen) return;
-  for (let count = 0; count < 3; count += 1) {
-    await writeFrame(port, blackPacket);
-    if (count < 2) await new Promise(resolve => setTimeout(resolve, 45));
-  }
-}
-
-async function endOutput() {
-  const previous = output;
-  if (!previous || changing) return;
-  changing = true;
-  output = null;
-  try {
-    try {
-      await previous.pending?.catch(() => {});
-      await clearPort(previous.port);
-    }
-    finally {
-      if (previous.port.isOpen) await portCall(previous.port, "close");
-    }
-  } finally {
-    changing = false;
-  }
-}
-
-async function connectInterface(path, profile, firstFrame) {
+async function probeInterface(path, profile) {
   if (shuttingDown) throw Error("Das Lichtpult wird beendet.");
-  if (output || changing || outputs.busy || openingOutputs) throw Error("Es läuft bereits eine DMX-Verbindung.");
+  if (probing || outputs.busy || openingOutputs) throw Error("Es läuft bereits eine DMX-Verbindung.");
   if (!isSerialPort(path)) throw Error("Wähle den USB-Seriell-Port deines Interfaces.");
-  changing = true;
+  probing = true;
   let port;
+  let portError;
   try {
     const devices = await SerialPort.list();
     const device = devices.find(entry => entry.path === path);
     if (!device) throw Error("Der gewählte Port wurde nicht gefunden.");
-    port = new SerialPort({path, ...serialSettings(device, profile), autoOpen: false, lock: true});
-    const disconnected = error => {
-      if (output?.port !== port) return;
-      if (error) console.error(error.message);
-      endOutput().catch(problem => console.error(problem.message));
-    };
-    port.on("error", disconnected);
-    port.on("close", disconnected);
-    await portCall(port, "open");
-    if (profile === "usb-dmx-pro") await widgetHandshake(port);
+    port = new SerialPort({path, ...serialSettings(device, profile), autoOpen:false, lock:true});
+    port.on("error",error=>{portError=error;});
+    await portCall(port,"open");
+    if (profile==="usb-dmx-pro") await widgetHandshake(port);
+    if (portError) throw portError;
     if (shuttingDown) throw Error("Das Lichtpult wird beendet.");
-    if (!firstFrame) {
-      await portCall(port, "close");
-      return null;
-    }
-    await writeFrame(port, firstFrame);
-    if (!port.isOpen) throw Error("Die DMX-Verbindung wurde beim Start unterbrochen.");
-    if (shuttingDown) throw Error("Das Lichtpult wird beendet.");
-    output = {
-      port,
-      id: crypto.randomBytes(16).toString("hex"),
-      lastFrame: Date.now(),
-      pending: null
-    };
-    return output.id;
-  } catch (error) {
-    if (port?.isOpen) await portCall(port, "close").catch(() => {});
-    throw error;
   } finally {
-    changing = false;
-  }
-}
-
-function checkOutputTimeout() {
-  const current = output;
-  if (!current) return;
-  if (Date.now() - current.lastFrame > keepaliveMs || !current.port.isOpen) {
-    endOutput().catch(error => console.error(error.message));
-  }
-}
-
-async function sendOutputFrame(current, frame) {
-  current.pending = writeFrame(current.port, frame);
-  try {
-    await current.pending;
-    if (output !== current || !current.port.isOpen) throw Error("Die DMX-Verbindung ist unterbrochen.");
-    current.lastFrame = Date.now();
-  } finally {
-    current.pending = null;
+    try { if (port?.isOpen) await portCall(port,"close"); }
+    finally { probing = false; }
   }
 }
 
@@ -157,7 +96,7 @@ function response(res, status, data, mime = "application/json; charset=utf-8") {
     "Content-Type": mime,
     "Cache-Control": "no-store",
     "X-Content-Type-Options": "nosniff",
-    "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https: data:; connect-src 'self'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'"
+    "Content-Security-Policy": `default-src 'none'; script-src 'self'; style-src 'self' 'nonce-${printStyleNonce}'; img-src 'self' https: data: blob:; connect-src 'self'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'`
   });
   res.end(Buffer.isBuffer(data) || mime.startsWith("text/") ? data : JSON.stringify(data));
 }
@@ -177,24 +116,55 @@ async function route(req, res) {
     return;
   }
   try {
+    if (req.method==="POST" && req.url==="/firebase/workspace") {
+      try {
+        const {action,body}=await requestJson(req,2*1024*1024);
+        return response(res,200,await firebaseWorkspace.run(action,body));
+      } catch(error) {
+        return response(res,error.status || 400,{error:error.message});
+      }
+    }
     if (req.method === "POST" && req.url === "/inventory") {
       try {
-        const {action, body, token} = await requestJson(req, 64 * 1024);
-        const result = await inventory.run(action, body, token, Boolean(output || changing || openingOutputs || outputs.busy));
+        const {action, body, token} = await requestJson(req, 2 * 1024 * 1024);
+        const result = await inventory.run(action, body, token, Boolean(openingOutputs || outputs.busy));
         return response(res, 200, result);
       } catch (error) {
         return response(res, error.status || 400, {error: error.message});
       }
     }
     if (profileAi.matches(req)) return await profileAi.handle(req, res, {response});
+    if (localAssistant.matches(req)) {
+      if (req.method==="POST" && ["/local-assistant/chat","/local-assistant/document"].includes(req.url) &&
+           (openingOutputs || outputs.busy)) {
+        return response(res,409,{error:"Lokale Analyse pausiert während der DMX-Ausgabe."});
+      }
+      return await localAssistant.handle(req,res,{response,requestJson});
+    }
+    if (req.method==="POST" && req.url==="/outputs/incident") {
+      const {action,id,token}=await requestJson(req);
+      if (action==="status") return response(res,200,await incidentControl.status());
+      if (!["activate","release","resume"].includes(action)) throw Error("Unbekannter Vorgang für den zusätzlichen Notfallmodus.");
+      return response(res,200,await incidentControl.run(action,id,activeOutput,token));
+    }
     if (req.method === "POST" && ["/outputs/start", "/outputs/frame", "/outputs/stop"].includes(req.url)) {
       if (shuttingDown) throw Error("Das Lichtpult wird beendet.");
       const body = await requestJson(req, 512 * 1024);
       if (req.url === "/outputs/start") {
-        if (output || changing || openingOutputs || outputs.busy) throw Error("Es läuft bereits eine DMX-Verbindung.");
+        if (probing || openingOutputs || outputs.busy) throw Error("Es läuft bereits eine DMX-Verbindung.");
         openingOutputs = true;
         try {
-          return response(res, 200, await outputs.start(body.outputs, body.frames, {safeFrames: body.safeFrames}));
+          const restrictions=await inventory.outputRestrictions();
+          const fixturePatch=Array.isArray(body.fixturePatch) ? body.fixturePatch.slice(0,256) : [];
+          const fixtureIds=fixturePatch.flatMap(item=>typeof item?.id==="string" && item.id.length<=48 ? [item.id] : []);
+          const context={outputs:body.outputs,fixturePatch,fixtureIds,restrictions};
+          const recovery=await incidentControl.restore(context);
+          const started=await outputs.start(body.outputs,body.frames,{safeFrames:body.safeFrames,context,...recovery});
+          activeOutput={...context,id:started.id};
+          const plan=recovery.incidentPlan;
+          const mode=recovery.incidentMode;
+          return response(res,200,{...started,...(mode?{mode,version:plan.version,
+            frames:mode==="incident"?plan.incidentFrames:plan.neutralFrames}:{})});
         } finally {
           openingOutputs = false;
         }
@@ -202,6 +172,7 @@ async function route(req, res) {
       if (typeof body.id !== "string" || !body.id) throw Error("Die DMX-Verbindung ist unterbrochen.");
       if (req.url === "/outputs/stop") {
         await outputs.stop(body.id, body.safeFrames);
+        activeOutput=null;
         return response(res, 200, {});
       }
       return response(res, 200, await outputs.frame(body.id, body.frames) ?? {});
@@ -213,38 +184,16 @@ async function route(req, res) {
         mk2Candidate: isEuroliteMk2Port(device)
       })));
     }
-    if (req.method !== "POST" || !["/probe", "/start", "/frame", "/stop"].includes(req.url)) {
-      return response(res, 404, {error: "Unbekannte Aktion."});
+    if (req.method === "POST" && req.url === "/probe") {
+      const body = await requestJson(req);
+      if (!isSerialPort(body?.path)) throw Error("Wähle den USB-Seriell-Port deines Interfaces.");
+      assertProtectedOutputs([{kind:"usb",path:body.path}],await inventory.outputRestrictions());
+      await probeInterface(body?.path,body?.profile);
+      return response(res,200,{});
     }
-    const body = await requestJson(req);
-    if (!body || typeof body !== "object") throw Error("Ungültige Anfrage.");
-    if (req.url === "/probe") {
-      await connectInterface(body.path, body.profile);
-      return response(res, 200, {});
-    }
-    if (req.url === "/start") {
-      const firstFrame = frameFromLevels(body.levels);
-      return response(res, 200, {id: await connectInterface(body.path, body.profile, firstFrame)});
-    }
-    const current = output;
-    if (!current || body.id !== current.id) {
-      return response(res, 409, {error: "Die DMX-Verbindung ist unterbrochen."});
-    }
-    if (req.url === "/stop") {
-      await endOutput();
-      return response(res, 200, {});
-    }
-    if (current.pending) return response(res, 409, {error: "Ein DMX-Frame wird bereits übertragen."});
-    const frame = frameFromLevels(body.levels);
-    try {
-      await sendOutputFrame(current, frame);
-    } catch (error) {
-      if (output === current) endOutput().catch(problem => console.error(problem.message));
-      throw error;
-    }
-    return response(res, 200, {});
+    return response(res,404,{error:"Unbekannte Aktion."});
   } catch (error) {
-    response(res, 400, {error: error.message});
+    response(res, error.status || 400, {error: error.message});
   }
 }
 
@@ -254,11 +203,33 @@ const server = http.createServer((req, res) => {
     else res.end();
   });
 });
-let clock;
 
 async function startServer({inventoryPath = process.env.LICHTREGIE_INVENTORY_DB || join(homedir(), ".lichtregie", "inventory.sqlite"),
     inventoryEnvironment = process.env} = {}) {
   inventory = createInventoryApi(inventoryPath, inventoryEnvironment);
+  const knowledge=getLocalKnowledge(process.env.LICHTREGIE_KNOWLEDGE_FILE || inventoryPath+".knowledge.json");
+  profileAi=createProfileAi({isLive:()=>Boolean(openingOutputs || outputs.busy),retrieveKnowledge:scope=>knowledge.retrieve(scope)});
+  localAssistant=createLocalAssistant({knowledge,async authorizeProfile(token){
+    const access=await inventory.run("auth-status",null,token);
+    if (!access.account || !["admin","editor"].includes(access.role)) {
+      throw Object.assign(Error("Für bestätigtes Profilwissen ist ein berechtigtes persönliches Inventarkonto erforderlich."),{status:403});
+    }
+    return access.account.username;
+  }});
+  incidentControl=createIncidentControl({
+    planPath:process.env.PGB_INCIDENT_PLAN || inventoryPath+".incident-plan.json",
+    intentPath:inventoryPath+".incident-state.json",
+    logPath:inventoryPath+".incident-events.jsonl",
+    output:outputs,
+    restrictions:()=>inventory.outputRestrictions(),
+    async authorize(token,action) {
+      const access=await inventory.run("auth-status",null,token);
+      if (!access.account || (action==="release" ? access.role!=="admin" : !["admin","editor"].includes(access.role))) {
+        throw Object.assign(Error("Für diesen Vorgang ist ein persönliches, berechtigtes Inventarkonto erforderlich."),{status:403});
+      }
+      return access.account;
+    }
+  });
   await new Promise((resolve, reject) => {
     server.once("error", reject);
     server.listen(portNumber, host, () => {
@@ -266,25 +237,16 @@ async function startServer({inventoryPath = process.env.LICHTREGIE_INVENTORY_DB 
       resolve();
     });
   });
-  clock = setInterval(checkOutputTimeout, 100);
   return `http://${host}:${portNumber}`;
 }
 
 async function stopServer() {
   shuttingDown = true;
-  clearInterval(clock);
   const closed = new Promise((resolve, reject) => {
     server.close(error => error ? reject(error) : resolve());
     server.closeAllConnections();
   });
-  const outputStopped = (async () => {
-    const deadline = Date.now() + 1800;
-    while (changing && Date.now() < deadline) {
-      await new Promise(resolve => setTimeout(resolve, 25));
-    }
-    await endOutput();
-  })();
-  await Promise.all([closed, outputStopped, outputs.shutdown(), inventory?.close()]);
+  await Promise.all([closed, outputs.shutdown(), inventory?.close(),firebaseWorkspace.close()]);
 }
 
 function startupError(error) {

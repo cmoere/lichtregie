@@ -1,0 +1,65 @@
+.tt-root { min-width: 0; color: var(--ink); }
+.tt-filters { padding: 7px 10px; background: var(--panel); }
+#lps .tt-filters > summary { width: fit-content; margin: 0; padding: 2px 0; color: var(--muted); font-size: 13px; cursor: pointer; }
+.tt-filter-fields { display: flex; flex-wrap: wrap; gap: 8px; padding-block: 8px; }
+.tt-filter-fields label { display: grid; gap: 4px; min-width: 0; color: var(--muted); font-size: 12px; }
+.tt-filter-fields input[type=search] { width: min(132px, 42vw); min-width: 0; }
+.tt-scroll { max-height: min(52vh, 500px); overflow: auto; overscroll-behavior: contain; border-top: 1px solid var(--line); }
+.tt-table { border-spacing: 0; table-layout: fixed; font-size: 13px; }
+.tt-table th, .tt-table td {
+  border-bottom: 1px solid var(--line);
+  border-right: 1px solid var(--line);
+  padding: 7px 8px;
+  text-align: left;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+.tt-table thead th {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  padding: 0;
+  background: var(--panel);
+  color: var(--muted);
+}
+.tt-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 7%, var(--panel)); }
+.tt-table tbody .tt-group { background: var(--bg); color: var(--muted); }
+.tt-table tbody .tt-group th { padding-block: 9px; font-size: 12px; font-weight: 650; }
+#lps button.tt-sort {
+  display: flex;
+  justify-content: flex-start;
+  gap: 4px;
+  width: 100%;
+  min-height: 34px;
+  border: 0;
+  border-radius: 0;
+  padding: 5px 12px 5px 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 650;
+  text-align: left;
+}
+#lps button.tt-sort:hover { color: var(--accent); }
+.tt-sort-mark { margin-left: auto; color: var(--accent); }
+.tt-resize {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 9px;
+  cursor: col-resize;
+  touch-action: none;
+}
+.tt-resize::after { position: absolute; inset: 20% 2px 20% auto; width: 1px; background: var(--line); content: ""; }
+.tt-resize:is(:hover, :focus-visible)::after { width: 2px; background: var(--accent); }
+.tt-print-sheet { display: none; }
+@media print {
+  body.tt-printing { margin: 0; padding: 0; color-scheme: light; background: white; color: black; }
+  body.tt-printing > :not(.tt-print-sheet) { display: none !important; }
+  .tt-print-sheet { display: block; font: 10pt/1.35 system-ui, sans-serif; }
+  .tt-print-sheet h1 { margin: 0 0 10pt; font-size: 18pt; }
+  .tt-print-sheet table { width: 100%; margin-top: 5pt; border-collapse: collapse; }
+  .tt-print-sheet th, .tt-print-sheet td { padding: 4pt; border: 1px solid #999; text-align: left; vertical-align: top; }
+  .tt-print-sheet tr { break-inside: avoid; }
+}

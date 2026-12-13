@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ausgabemonitor · PGB Light</title>
+  <link rel="icon" href="/gemeinde.png">
+  <link rel="stylesheet" href="/workspace.css">
+  <link rel="stylesheet" href="/monitor-window.css">
+  <script type="module" src="/monitor-window.mjs"></script>
+</head>
+<body>
+  <header><img src="/gemeinde.png" width="31" height="31" alt=""><div><h1>Ausgabemonitor</h1><p data-project></p></div></header>
+  <main>
+    <p data-connection role="status">Warte auf die Hauptarbeitsfläche …</p>
+    <p data-mode></p>
+    <section aria-label="DMX-Universen"><div class="monitor-toolbar"><h2>Universen</h2><label>Universum <select data-universe></select></label></div>
+      <p data-port></p><div data-frame aria-label="Vom lokalen DMX-Dienst bestätigte Werte"></div>
+    </section>
+    <section aria-label="Szenenliste"><h2>Szenen</h2><ol data-cues></ol></section>
+  </main>
+</body>
+</html>

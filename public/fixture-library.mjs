@@ -1,9 +1,12 @@
 import {
   fixtureTypes, functionNames, genericProfiles, importProfiles, importQlc, normalizeProfile, validateProfile
 } from "./profile-model.mjs";
-import {mountProfileAI} from "./profile-ai.mjs";
+import {mountProfileAI,validateAiEvidenceCoverage} from "./profile-ai.mjs";
 import {catalogueProfiles} from "./fixture-catalogue.mjs";
 import {importGdtf} from "./gdtf-import.mjs";
+import {attachActionIcon} from "./icons.mjs";
+import {mountTechnicalTable, printTechnicalSheet} from "./technical-table.mjs";
+import {brandLogo,editBrandAssets} from "./brand-assets.mjs";
 
 const storageKey = "lichtregie-fixture-library-v1";
 const automaticBackupKey = "lichtregie-fixture-library-auto-v1";
@@ -38,13 +41,47 @@ function action(label, run, className = "") {
   const control = el("button", className, label);
   control.type = "button";
   control.addEventListener("click", run);
-  return control;
+  return attachActionIcon(control, label);
 }
 
 function group(className, ...children) {
   const node = el("div", className);
   node.append(...children);
   return node;
+}
+
+function profileEvidence(profile, kind) {
+  const priority = ["conflicting", "ambiguous", "uncertain", "verified", "confirmed", "manufacturer", "extracted", "detected", "imported", "undocumented"];
+  const status = priority.find(value => profile.sources.some(source => source.status === value));
+  if (status) return sourceStatusNames[status];
+  if (profile.manualUrl) return "Handbuch verlinkt";
+  if (profile.websiteUrl) return "Produktseite verlinkt";
+  return kind === "generic" ? sourceNames.generic : "Ohne Beleg";
+}
+
+function profileVisual(profile) {
+  const brand = profile.manufacturer || profile.model;
+  const initials = brand.trim().match(/\p{L}[\p{L}\p{N}]*/gu) || [];
+  const letters = initials.length > 1 ? initials[0][0] + initials[1][0] : initials[0]?.slice(0, 2) || "?";
+  const frame = el("span", "fl-visual");
+  frame.append(el("span", "", letters.toLocaleUpperCase("de")));
+  frame.setAttribute("aria-hidden", "true");
+  const registered = brandLogo(profile.manufacturer);
+  if (!profile.imageUrl && !registered) return frame;
+  try {
+    const url = new URL(registered?.url || profile.imageUrl, document.baseURI);
+    if ((!registered && url.protocol !== "https:" && url.origin !== window.location.origin) || url.username || url.password) return frame;
+    const picture = el("img");
+    picture.alt = "";
+    picture.loading = "lazy";
+    picture.decoding = "async";
+    picture.referrerPolicy = "no-referrer";
+    picture.addEventListener("load", () => { frame.classList.add("fl-has-image"); }, {once: true});
+    picture.addEventListener("error", () => picture.remove(), {once: true});
+    picture.src = url.href;
+    frame.append(picture);
+  } catch { /* An unusable picture leaves the monogram in place. */ }
+  return frame;
 }
 
 function options(control, choices, value) {
@@ -190,7 +227,8 @@ function patchDefaults(profile, universes) {
 }
 
 export function mountFixtureLibrary(container, {
-  onPatch, request, onChange, openExternal, getUniverses = () => [{id: 1, name: "Universum 1"}]
+  onPatch, request, onChange, openExternal, onPrint, openPrint, getKnowledgeReviewer,
+  getUniverses = () => [{id: 1, name: "Universum 1"}]
 } = {}) {
   const dialog = el("dialog", "fl-dialog");
   dialog.setAttribute("aria-label", "Geräteprofile und Patch");
@@ -210,6 +248,10 @@ export function mountFixtureLibrary(container, {
     ...catalogueProfiles.map(profile => ({profile, kind: "reference"}))];
   const library = loadLibrary();
   const filters = {search: "", type: "", manufacturer: "", list: "all"};
+  const tableSettings = {};
+  let libraryView = "list";
+  let libraryGroup = "";
+  let visibleEntries;
   let current;
   let screen = "library";
   let draft;
@@ -221,6 +263,7 @@ export function mountFixtureLibrary(container, {
   let cleanupAI;
   let importing = false;
   let patching = false;
+  let printing = false;
   let lastBackup = 0;
   let persistenceNotice = "";
 
@@ -232,6 +275,14 @@ export function mountFixtureLibrary(container, {
   function entryFor(id, revision) {
     const entries = versions(id);
     return revision == null ? entries[0] : entries.find(entry => entry.profile.revision === Number(revision));
+  }
+
+  function latestEntries() {
+    const latest = new Map();
+    for (const {profile, kind} of [...builtin, ...library.entries]) {
+      if (!latest.has(profile.id) || latest.get(profile.id).profile.revision < profile.revision) latest.set(profile.id, {profile, kind});
+    }
+    return [...latest.values()];
   }
 
   function select(profile) {
@@ -319,7 +370,8 @@ export function mountFixtureLibrary(container, {
       redraw();
     }, {choices: [["", "Alle Hersteller"], ...manufacturers.map(name => [name, name])]});
     const categories = group("fl-tabs");
-    categories.setAttribute("aria-label", "Profilansicht");
+    categories.setAttribute("role", "group");
+    categories.setAttribute("aria-label", "Profilauswahl");
     const categoryButtons = [
       ["all", "Alle Profile"], ["favorites", "Favoriten"], ["recent", "Zuletzt verwendet"]
     ].map(([key, name]) => {
@@ -327,83 +379,213 @@ export function mountFixtureLibrary(container, {
       categories.append(button);
       return [key, button];
     });
-    const list = el("ul", "fl-profile-list");
+    const views = group("fl-tabs fl-view-switch");
+    views.setAttribute("role", "group");
+    views.setAttribute("aria-label", "Bibliotheksansicht");
+    const viewButtons = [["list", "Liste"], ["table", "Tabelle"], ["grid", "Raster"]].map(([key, name]) => {
+      const button = action(name, () => { libraryView = key; redraw(); });
+      views.append(button);
+      return [key, button];
+    });
+    const grouping = input("Gruppieren nach", libraryGroup, value => {
+      libraryGroup = value;
+      redraw();
+    }, {choices: [["", "Keine Gruppierung"], ["manufacturer", "Hersteller"], ["type", "Gerätetyp"]]});
+    const list = group("fl-profile-list");
     list.setAttribute("aria-label", "Geräteprofile");
+    const tableHost = group("fl-profile-table");
+    const empty = el("p", "fl-empty", "Keine passenden Profile.");
+    empty.hidden = true;
     const detail = el("div", "fl-profile-detail");
-    const left = group("fl-list-panel", list);
+    const left = group("fl-list-panel", list, tableHost, empty);
+    const split = group("fl-split", left, detail);
+    let eligibleRows = [];
+    const groupName = ({profile}) => {
+      if (libraryGroup === "manufacturer") return profile.manufacturer || "Ohne Hersteller";
+      if (libraryGroup === "type") return typeName(profile.type);
+      return "";
+    };
+    const table = mountTechnicalTable(tableHost, {
+      settings: tableSettings,
+      label: "Geräteprofile",
+      getGroup: groupName,
+      onRowsChange(rows) {
+        empty.hidden = rows.length > 0;
+        if (libraryView === "table") showCurrent(rows);
+      },
+      columns: [
+        {id: "model", label: "Profil", width: 213, value: ({profile}) => title(profile),
+          render: ({profile}) => profileButton(profile)},
+        {id: "manufacturer", label: "Hersteller", width: 126, value: ({profile}) => profile.manufacturer},
+        {id: "type", label: "Gerätetyp", width: 132, value: ({profile}) => typeName(profile.type)},
+        {id: "modes", label: "DMX-Modi", width: 90, value: ({profile}) => profile.modes.length},
+        {id: "source", label: "Herkunft", width: 130, value: ({kind}) => sourceNames[kind]},
+        {id: "evidence", label: "Quellenstatus", width: 134, value: ({profile, kind}) => profileEvidence(profile, kind)},
+        {id: "favorite", label: "Favorit", width: 78, filter: false, value: ({profile}) => Number(library.favorites.includes(profile.id)),
+          render: ({profile}) => favoriteButton(profile)}
+      ]
+    });
+    const printMenu = el("details", "fl-print-menu");
+    const printVisible = action("Sichtbare Profile drucken", () => {
+      printMenu.open = false;
+      printProfiles(libraryView === "table" ? table.getRows() : eligibleRows);
+    });
+    const printSelected = action("Ausgewähltes Profil drucken", () => {
+      printMenu.open = false;
+      const selected = current && entryFor(current.id, current.revision);
+      if (selected) printProfiles([selected]);
+    });
+    printMenu.append(el("summary", "", "Drucken / PDF"), group("fl-print-options", printVisible, printSelected));
     const commands = forPatch ? [action("Andere Quelle wählen", showAdd)] : [
       action("Gerät hinzufügen", showAdd, "fl-primary"),
       action("Neues Profil", () => openEditor(newProfile(), "own", "library")),
       action("Mit KI erstellen", () => showAI("library")),
       action("Importieren", () => showImport("library")),
+      ...(manufacturers.length ? [action("Herstellerlogos verwalten",()=>editBrandAssets(container,manufacturers,redraw))] : []),
       action("Bibliothek sichern", saveBackup),
-      action("Automatische Sicherung einlesen", restoreAutomatic)
+      action("Automatische Sicherung einlesen", restoreAutomatic), printMenu
     ];
-    content.append(group("fl-actions", ...commands), group("fl-filters", search, typeFilter, manufacturerFilter), categories,
-      group("fl-split", left, detail));
+    content.append(group("fl-actions", ...commands), group("fl-filters", search, typeFilter, manufacturerFilter, grouping),
+      group("fl-library-toolbar", categories, views), split);
     redraw();
     search.querySelector("input").focus();
 
     function redraw() {
       const searchTerms = searchable(filters.search).trim().split(/\s+/).filter(Boolean);
-      const latest = new Map();
-      for (const {profile, kind} of [...builtin, ...library.entries]) {
-        if (!latest.has(profile.id) || latest.get(profile.id).profile.revision < profile.revision) latest.set(profile.id, {profile, kind});
-      }
-      const eligible = [...latest.values()].filter(({profile, kind}) => {
+      const eligible = latestEntries().filter(({profile, kind}) => {
         const text = searchable([title(profile), typeName(profile.type), profile.description, sourceNames[kind]].join(" "));
         return (!filters.type || profile.type === filters.type)
           && (!filters.manufacturer || profile.manufacturer === filters.manufacturer)
           && (filters.list !== "favorites" || library.favorites.includes(profile.id))
           && (filters.list !== "recent" || library.recent.includes(profile.id))
           && searchTerms.every(term => text.includes(term));
-      }).sort((a, b) => filters.list === "recent"
+      }).sort((a, b) => collator.compare(groupName(a), groupName(b)) || (filters.list === "recent"
         ? library.recent.indexOf(a.profile.id) - library.recent.indexOf(b.profile.id)
-        : collator.compare(title(a.profile), title(b.profile)));
+        : collator.compare(title(a.profile), title(b.profile))));
+      eligibleRows = eligible;
       for (const [key, button] of categoryButtons) button.setAttribute("aria-pressed", String(filters.list === key));
-      if (!eligible.some(({profile}) => profile.id === current?.id)) current = eligible[0] ? {
-        id: eligible[0].profile.id, revision: eligible[0].profile.revision
-      } : undefined;
-      list.replaceChildren();
-      for (const {profile, kind} of eligible) {
-        const name = action(title(profile), () => {
-          select(profile);
-          redraw();
-          list.querySelector('[aria-current="true"]')?.focus();
-        }, "fl-profile-name");
-        name.append(el("small", "", `${typeName(profile.type)} · ${sourceNames[kind]}`));
-        if (profile.id === current?.id) name.setAttribute("aria-current", "true");
-        const starred = library.favorites.includes(profile.id);
-        const favorite = action(starred ? "★" : "☆", () => {
-          toggleFavorite(profile);
-          redraw();
-          [...list.querySelectorAll(".fl-star")].find(button => button.dataset.profileId === profile.id)?.focus();
-          announce(starred ? "Aus den Favoriten entfernt." : "Zu den Favoriten hinzugefügt.");
-        }, "fl-star");
-        favorite.dataset.profileId = profile.id;
-        favorite.setAttribute("aria-label", `${title(profile)} als Favorit`);
-        favorite.setAttribute("aria-pressed", String(starred));
-        const row = el("li");
-        row.append(name, favorite);
-        list.append(row);
+      for (const [key, button] of viewButtons) button.setAttribute("aria-pressed", String(libraryView === key));
+      split.dataset.view = libraryView;
+      list.hidden = libraryView === "table";
+      tableHost.hidden = libraryView !== "table";
+      if (libraryView === "table") {
+        list.replaceChildren();
+        table.setRows(eligible);
+        return;
       }
-      if (!eligible.length) list.append(el("li", "fl-empty", "Keine passenden Profile."));
+      table.setRows([]);
+      empty.hidden = eligible.length > 0;
+      const sections = [];
+      let label;
+      let rows;
+      for (const entry of eligible) {
+        const {profile, kind} = entry;
+        const nextLabel = groupName(entry);
+        if (nextLabel !== label) {
+          rows = el("ul", "fl-profile-rows");
+          const section = group("fl-profile-group");
+          if (nextLabel) section.append(el("h3", "fl-group-heading", nextLabel));
+          section.append(rows);
+          sections.push(section);
+          label = nextLabel;
+        }
+        const row = el("li", "fl-profile-row");
+        row.append(profileButton(profile, kind), favoriteButton(profile));
+        rows.append(row);
+      }
+      list.replaceChildren(...sections);
+      showCurrent(eligible);
+    }
+
+    function showCurrent(rows) {
+      visibleEntries = rows;
+      if (!rows.some(({profile}) => profile.id === current?.id)) current = undefined;
+      if (!current && rows[0]) select(rows[0].profile);
+      printVisible.disabled = !rows.length;
+      printSelected.disabled = !current;
+      for (const button of left.querySelectorAll(".fl-profile-name")) {
+        button.removeAttribute("aria-current");
+        if (button.dataset.profileId === current?.id) button.setAttribute("aria-current", "true");
+      }
       detail.replaceChildren();
       const selected = current && entryFor(current.id, current.revision);
       if (selected) renderDetail(detail, selected, forPatch, redraw);
     }
+
+    function profileButton(profile, kind) {
+      const name = action("", () => {
+        select(profile);
+        showCurrent(libraryView === "table" ? table.getRows() : eligibleRows);
+      }, "fl-profile-name");
+      name.dataset.profileId = profile.id;
+      const copy = el("span", "fl-profile-copy");
+      copy.append(el("strong", "", title(profile)));
+      if (kind) copy.append(el("small", "", `${typeName(profile.type)} · ${sourceNames[kind]}`));
+      name.append(profileVisual(profile), copy);
+      return name;
+    }
+
+    function favoriteButton(profile) {
+      const starred = library.favorites.includes(profile.id);
+      const favorite = action(starred ? "★" : "☆", () => {
+        toggleFavorite(profile);
+        redraw();
+        [...left.querySelectorAll(".fl-star")].find(button => button.dataset.profileId === profile.id)?.focus();
+        announce(starred ? "Aus den Favoriten entfernt." : "Zu den Favoriten hinzugefügt.");
+      }, "fl-star");
+      favorite.dataset.profileId = profile.id;
+      favorite.setAttribute("aria-label", `${title(profile)} als Favorit`);
+      favorite.setAttribute("aria-pressed", String(starred));
+      return favorite;
+    }
+  }
+
+  async function printProfiles(entries) {
+    if (printing || !entries.length) return;
+    if (openPrint) {
+      const profile = entries.length === 1 ? entries[0].profile : null;
+      try {
+        await openPrint(profile ? {report:"profile-detail",profileId:profile.id+":"+profile.revision,profile}
+          : {report:"profiles",selection:entries.map(({profile})=>profile.id)});
+      }
+      catch (error) { showErrors(error); }
+      return;
+    }
+    printing = true;
+    const sheet = el("main", "tt-print-sheet");
+    sheet.append(el("h1", "", "Gerätebibliothek"));
+    const table = el("table");
+    const header = table.createTHead().insertRow();
+    for (const label of ["Hersteller / Modell", "Gerätetyp", "Revision", "DMX-Modi", "Quellenstatus"]) {
+      const cell = el("th", "", label);
+      cell.scope = "col";
+      header.append(cell);
+    }
+    const body = table.createTBody();
+    for (const {profile, kind} of entries) {
+      const row = body.insertRow();
+      const modes = profile.modes.map(mode => `${mode.name} · ${labelChannels(mode.footprint)}`).join("\n");
+      for (const value of [title(profile), typeName(profile.type), profile.revision, modes, profileEvidence(profile, kind)]) {
+        row.insertCell().textContent = value;
+      }
+    }
+    sheet.append(table);
+    try { await printTechnicalSheet(sheet, onPrint || window.lichtregie?.printPatch); }
+    catch (error) { showErrors(error); }
+    finally { printing = false; }
   }
 
   function renderDetail(target, {profile, kind}, forPatch, refresh) {
     const titleBlock = group("fl-detail-title", el("h3", "", title(profile)),
-      el("p", "fl-muted", `${typeName(profile.type)} · ${sourceNames[kind]}`));
+      el("p", "fl-muted", `${typeName(profile.type)} · ${sourceNames[kind]}`),
+      el("p", "fl-evidence", profileEvidence(profile, kind)));
     const versionList = versions(profile.id);
     const versionPicker = input("Profilrevision", profile.revision, value => {
       current.revision = Number(value);
       refresh();
       target.querySelector("select")?.focus();
     }, {choices: versionList.map(entry => [entry.profile.revision, `${entry.profile.revision}${entry === versionList[0] ? " · aktuell" : ""}`])});
-    target.append(group("fl-detail-heading", titleBlock, versionPicker));
+    target.append(group("fl-detail-heading", group("fl-detail-identity", profileVisual(profile), titleBlock), versionPicker));
     const add = action("Für Patch verwenden", () => showPatch(profile, forPatch ? "pick" : "library"), "fl-primary");
     const commands = [add];
     if (!forPatch) {
@@ -416,13 +598,18 @@ export function mountFixtureLibrary(container, {
         openEditor(copy, "own", "library");
       }));
       commands.push(action("Profil exportieren", () => download(`${profile.id}-v${profile.revision}.json`, profile)));
+      if (profile.manufacturer && profile.sources.length && kind!=="generic") {
+        commands.push(action("Geprüftes Profilwissen speichern",()=>showKnowledgeContribution(profile)));
+      }
     }
     target.append(group("fl-actions fl-detail-actions", ...commands));
     if (profile.description) target.append(el("p", "fl-preserve", profile.description));
+    const brand = brandLogo(profile.manufacturer);
     const info = definition([
       ["Geräteversion", profile.deviceVersion], ["Firmware", profile.firmware],
       ["Handbuch", sourceLink(profile.manualUrl)], ["Website", sourceLink(profile.websiteUrl)],
-      ["Gerätebild", sourceLink(profile.imageUrl)]
+      ["Gerätebild", sourceLink(profile.imageUrl)],
+      ["Logoquelle", sourceLink(brand?.source)],["Nutzungsfreigabe",brand?.license],["Logo zuletzt geändert",brand?.updatedAt ? formatDate(brand.updatedAt) : ""]
     ]);
     if (info.children.length) target.append(info);
     if (profile.imageUrl.startsWith("https://")) target.append(profileImage(profile));
@@ -527,9 +714,64 @@ export function mountFixtureLibrary(container, {
     content.append(group("fl-actions", action("Zurück", back)), workspace);
     cleanupAI = mountProfileAI(workspace, {
       request,
+      findProfiles:({manufacturer,model,firmware})=>{
+        const matching=[...builtin,...library.entries].filter(({profile})=>searchable(profile.manufacturer)===searchable(manufacturer)
+          && searchable(profile.model)===searchable(model) &&
+          (!firmware || searchable(profile.firmware)===searchable(firmware)));
+        return matching.sort((a,b)=>b.profile.revision-a.profile.revision).slice(0,8).map(({profile})=>({
+          label:`${title(profile)} · Revision ${profile.revision}${profile.firmware ? " · FW "+profile.firmware : ""}`,
+          open:()=>open({page:origin==="add"?"patch":"library",profileId:profile.id,revision:profile.revision})
+        }));
+      },
       onDraft: profile => openEditor(profile, "ai", origin, "Prüfe die extrahierten Modi, Kanäle und Quellen vor dem Speichern."),
       onClose: back
     });
+  }
+
+  function showKnowledgeContribution(profile) {
+    begin("knowledge","Geprüftes Profilwissen speichern");
+    const form=el("form","fl-form");
+    const mode=el("select");
+    const evidence=el("select");
+    const firmware=el("input");
+    firmware.value=profile.firmware || "";
+    firmware.required=true;
+    firmware.maxLength=80;
+    firmware.placeholder="Genaue dokumentierte Firmware";
+    const reason=el("textarea");
+    reason.required=true;
+    reason.maxLength=1000;
+    const verify=el("input");
+    verify.type="checkbox";
+    verify.required=true;
+    options(mode,profile.modes.map(row=>[row.id,row.name]),profile.modes[0].id);
+    options(evidence,profile.sources.map(row=>[row.id,row.title || row.id]),profile.sources[0].id);
+    const submit=el("button","fl-primary","Als bestätigtes Wissen speichern");
+    const back=action("Zurück",()=>open({profileId:profile.id,revision:profile.revision}));
+    form.append(el("p","fl-muted",title(profile)+" · Revision "+profile.revision),
+      labelled("DMX-Modus",mode),labelled("Firmware-Version",firmware),labelled("Geprüfte Originalquelle",evidence),
+      labelled("Begründung",reason),labelled("Ich habe diesen Modus und die Firmware anhand der gewählten Originalquelle überprüft.",verify),
+      group("fl-actions",submit,back));
+    form.addEventListener("submit",async event=>{
+      event.preventDefault();
+      submit.disabled=true;
+      try {
+        const reviewer=await getKnowledgeReviewer?.();
+        if (!reviewer) throw Error("Melde dich zuerst mit einem persönlichen, berechtigten Inventarkonto an.");
+        const currentMode=profile.modes.find(row=>row.id===mode.value);
+        const source=profile.sources.find(row=>row.id===evidence.value);
+        const text=JSON.stringify({name:currentMode.name,footprint:currentMode.footprint,channels:currentMode.channels});
+        if (text.length>16000) throw Error("Dieser Modus ist zu umfangreich für einen Wissenseintrag.");
+        await request("/local-assistant/knowledge/save",{kind:"profile",name:title(profile)+" · "+currentMode.name,text,
+          scope:{manufacturer:profile.manufacturer,model:profile.model,firmware:firmware.value.trim(),mode:currentMode.name},
+          source:{name:source.title || source.id,id:source.url || source.id,page:source.page==null?"":String(source.page)},
+          author:reviewer.username,reason:reason.value,profileRefs:[{id:profile.id,version:profile.revision}],token:reviewer.token,confirmed:true});
+        select(profile);
+        showLibrary("Geprüfter DMX-Modus in der lokalen Wissensdatenbank gespeichert.");
+      } catch(error) { showErrors(error); }
+      finally { submit.disabled=false; }
+    });
+    content.append(form);
   }
 
   function saveBackup() {
@@ -696,7 +938,7 @@ export function mountFixtureLibrary(container, {
       event.preventDefault();
       const latest = entryFor(draft.id);
       const proposed = {...draft, revision: latest ? latest.profile.revision + 1 : 1};
-      const issues = validateProfile(proposed);
+      const issues = [...validateProfile(proposed),...(draftKind==="ai" ? validateAiEvidenceCoverage(proposed) : [])];
       if (issues.length) {
         showErrors(issues);
         return;
@@ -1079,14 +1321,24 @@ export function mountFixtureLibrary(container, {
       select(entry.profile);
       Object.assign(filters, {search: "", type: "", manufacturer: "", list: "all"});
     }
+    if (page === "manufacturers") {
+      libraryGroup = "manufacturer";
+      Object.assign(filters, {search: "", type: "", manufacturer: "", list: "all"});
+    }
     if (!dialog.open) dialog.showModal();
     if (page === "add") showAdd();
     else if (page === "patch" && entry) showPatch(entry.profile, "library");
     else showLibrary();
   }
 
-  return {open, getProfile: (id, revision) => {
-    const entry = entryFor(id, revision);
-    return entry && structuredClone(entry.profile);
-  }};
+  return {
+    open,
+    getProfile(id, revision) {
+      const entry = entryFor(id, revision);
+      return entry && structuredClone(entry.profile);
+    },
+    getProfiles({visible = false} = {}) {
+      return (visible && visibleEntries ? visibleEntries : latestEntries()).map(({profile}) => structuredClone(profile));
+    }
+  };
 }

@@ -4,7 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="lichtregie-session" content="__LOCAL_API_KEY__">
-  <title>Lichtregie</title>
+  <meta name="print-style-nonce" content="__PRINT_STYLE_NONCE__">
+  <title>PGB Light</title>
   <link rel="icon" href="/gemeinde.png" type="image/png">
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/fixture-library.css">
@@ -12,41 +13,68 @@
   <link rel="stylesheet" href="/patch-grid.css">
   <link rel="stylesheet" href="/profile-controls.css">
   <link rel="stylesheet" href="/inventory.css">
+  <link rel="stylesheet" href="/inventory-planning.css">
+  <link rel="stylesheet" href="/inventory-operations.css">
+  <link rel="stylesheet" href="/technical-table.css">
+  <link rel="stylesheet" href="/print-center.css">
+  <link rel="stylesheet" href="/label-editor.css">
+  <link rel="stylesheet" href="/local-assistant.css">
+  <link rel="stylesheet" href="/workspace.css">
   <script src="/app.js" type="module"></script>
 </head>
 <body>
 <div id="lps">
-  <header class="lp-header">
+  <header class="pgb-titlebar">
     <div class="lp-brand">
-      <img src="/gemeinde.png" width="42" height="42" alt="">
-      <div><h1>Lichtregie</h1><span class="lp-mode" data-dmx-mode>DMX aus</span></div>
+      <img src="/gemeinde.png" width="29" height="29" alt="">
+      <h1>PGB Light</h1>
     </div>
-    <nav class="lp-view-switch" aria-label="Ansicht">
-      <button type="button" data-live-tab aria-pressed="true" aria-controls="lp-live">Live</button>
-      <button type="button" data-setup-tab aria-pressed="false" aria-controls="lp-setup">Programmer</button>
-      <button type="button" data-patch-tab aria-pressed="false" aria-controls="lp-patch">Patch</button>
-      <button type="button" data-library-open>Gerätebibliothek</button>
-      <button type="button" data-inventory-open>Inventar</button>
-      <button type="button" data-settings-tab aria-pressed="false" aria-controls="lp-settings">Einstellungen</button>
-    </nav>
+    <button class="pgb-project" type="button" data-project-identity title="Projektname bearbeiten"><span data-project-title>Unbenanntes Projekt</span></button>
+    <div class="pgb-title-status"><span data-installation-title>Aktive Installation</span><span data-project-save-state></span></div>
+  </header>
+  <div class="pgb-toolbar" role="toolbar" aria-label="Globale Symbolleiste">
+    <button class="pgb-icon-button" type="button" data-sidebar-toggle aria-label="Seitenleiste ein- oder ausblenden" title="Seitenleiste ein- oder ausblenden"></button>
+    <div class="pgb-toolset">
+      <button type="button" data-workspace-add title="Gerät hinzufügen">Hinzufügen</button>
+      <button class="pgb-icon-button" type="button" data-workspace-undo aria-label="Patch rückgängig" title="Patch rückgängig"></button>
+      <button class="pgb-icon-button" type="button" data-workspace-redo aria-label="Patch wiederherstellen" title="Patch wiederherstellen"></button>
+      <button class="pgb-icon-button" type="button" data-workspace-print aria-label="Druckvorschau öffnen" title="Druckvorschau öffnen"></button>
+    </div>
+    <button class="pgb-search-button" type="button" data-workspace-search title="Suchen (⌘/Strg+F)">Suchen <kbd>⌘/Ctrl F</kbd></button>
     <div class="lp-transport">
-      <label class="lp-master">Helligkeit
-        <input data-master type="range" min="0" max="100" value="100">
-        <output data-master-label>100 %</output>
-      </label>
+      <div class="lp-master">
+        <label for="pgb-master">Grand Master</label>
+        <input id="pgb-master" data-master type="range" min="0" max="100" value="100">
+        <input class="pgb-master-value" data-master-number type="number" min="0" max="100" step="1" value="100" aria-label="Grand Master Prozent">
+        <output data-master-label hidden>100 %</output><span aria-hidden="true">%</span>
+      </div>
       <button class="lp-black" type="button" data-black disabled>Licht aus</button>
     </div>
-  </header>
-  <main>
+    <button class="pgb-icon-button" type="button" data-inspector-toggle aria-label="Eigenschaften ein- oder ausblenden" title="Eigenschaften ein- oder ausblenden"></button>
+    <button class="pgb-icon-button" type="button" data-fullscreen aria-label="Vollbild" title="Vollbild"></button>
+  </div>
+  <div class="pgb-workspace">
+    <aside class="pgb-sidebar" aria-label="Navigation">
+      <nav data-workspace-nav></nav>
+    </aside>
+    <div class="pgb-divider" data-sidebar-divider role="separator" aria-label="Breite der Seitenleiste" aria-orientation="vertical" tabindex="0"></div>
+    <main id="pgb-main" tabindex="-1">
+  <section class="pgb-page" data-overview hidden aria-labelledby="pgb-overview-title">
+    <h2 id="pgb-overview-title">Lichttechnikübersicht</h2>
+    <div data-overview-data></div>
+  </section>
   <section class="lp-live" id="lp-live" data-live aria-labelledby="lp-scenes-heading">
     <div class="lp-live-scenes">
         <div class="lp-live-heading">
           <h2 id="lp-scenes-heading">Szenen</h2>
           <div class="lp-play">
             <button type="button" data-back disabled>Zurück</button>
+            <button type="button" data-pause disabled>Pause</button>
+            <button type="button" data-stop-fade disabled>Stop</button>
             <button class="lp-go" type="button" data-go disabled>GO</button>
           </div>
         </div>
+        <div class="pgb-live-tools"><button type="button" data-layout-cues aria-pressed="false">Szenentasten anordnen</button></div>
         <div class="lp-scene-grid" data-scene-grid></div>
         <div class="lp-empty" data-empty hidden>
           <p>Noch sind keine Szenen gespeichert.</p>
@@ -60,6 +88,10 @@
         </div>
         <progress class="lp-progress lp-live-progress" max="1" value="0" hidden data-live-progress aria-label="Überblendung"></progress>
     </section>
+    <section class="pgb-group-mix" data-group-mix hidden aria-labelledby="pgb-group-heading">
+      <h3 id="pgb-group-heading">Gruppenmaster</h3>
+      <div data-group-faders></div>
+    </section>
   </section>
   <div class="lp-body" id="lp-setup" data-setup hidden>
     <section class="lp-panel" aria-label="Geräteplan">
@@ -67,8 +99,16 @@
         <h2>Geräteplan</h2><span class="lp-caption lp-state" data-state role="status"></span>
         <button type="button" data-stage-layout aria-pressed="false">Bühne anordnen</button>
         <button type="button" data-stage-edit>Bühnenobjekte</button>
+        <label class="pgb-stage-zoom">Zoom <select data-stage-zoom aria-label="Bühnenzoom"><option value="1">100 %</option><option value="1.25">125 %</option><option value="1.5">150 %</option><option value="2">200 %</option></select></label>
       </div>
-      <div class="lp-stage lp-stage-hits" data-stage-hits aria-label="Bühnenpositionen der Geräte"></div>
+      <div class="pgb-stage-scroll"><div class="lp-stage lp-stage-hits" data-stage-hits aria-label="Bühnenpositionen der Geräte aus berechneten Ausgabewerten"></div></div>
+      <div class="pgb-stage-tools" data-stage-tools hidden aria-label="Bühnenpositionen bearbeiten">
+        <label><input type="checkbox" data-stage-snap> Am Raster fangen</label>
+        <button type="button" data-stage-align-x>Vertikal ausrichten</button>
+        <button type="button" data-stage-align-y>Horizontal ausrichten</button>
+        <button type="button" data-stage-spread>Horizontal verteilen</button>
+        <button type="button" data-stage-rotate>15° drehen</button>
+      </div>
       <div class="lp-rig-empty" data-rig-empty>
         <p>Füge die Geräte deiner Anlage im Patch hinzu.</p>
         <button type="button" data-empty-patch>Patch öffnen</button>
@@ -176,6 +216,34 @@
   <p class="lp-caption lp-monitor-note" data-monitor-offline>DMX-Ausgabe aus. Die Werte erscheinen nach dem Verbindungsaufbau.</p>
   <div class="lp-dmx-monitor" data-monitor hidden></div>
 </section>
+  <section class="pgb-page" data-assistant hidden aria-labelledby="pgb-assistant-title">
+    <h2 id="pgb-assistant-title">KI-Lichttechnikassistent</h2>
+    <div data-assistant-content></div>
+  </section>
+  <section class="pgb-page" data-notices hidden aria-labelledby="pgb-notices-title">
+    <h2 id="pgb-notices-title">Meldungen und Diagnose</h2>
+    <div data-notices-list></div>
+  </section>
+  <section class="pgb-page" data-events hidden aria-labelledby="pgb-events-title">
+    <h2 id="pgb-events-title">Veranstaltungen und Betrieb</h2>
+    <div data-events-content></div>
+  </section>
+  <section class="pgb-page" data-cloud hidden aria-labelledby="pgb-cloud-title">
+    <h2 id="pgb-cloud-title">Firebase-Projektentwürfe</h2>
+    <div data-cloud-content></div>
+  </section>
+  <section class="pgb-page" data-incident hidden aria-labelledby="pgb-incident-title">
+    <h2 id="pgb-incident-title">Zusätzlicher Notfallmodus</h2>
+    <div class="pgb-incident">
+      <p>Der geprüfte Notfallplan gilt nur für freigegebene Veranstaltungsleuchten. Die vorgeschriebene Sicherheitsbeleuchtung ist eine eigenständige Anlage.</p>
+      <p data-incident-config role="status"></p>
+      <button type="button" data-additional-incident disabled>Zusätzlichen Notfallmodus aktivieren</button>
+      <button type="button" data-resume-show hidden>Showbedienung freigeben</button>
+      <h3>DMX-Signal manuell halten</h3>
+      <button type="button" data-incident-toggle>DMX-Signal halten</button>
+      <p data-incident-state role="status"></p>
+    </div>
+  </section>
   <section class="lp-settings" id="lp-settings" data-settings hidden aria-labelledby="lp-settings-heading">
     <h2 id="lp-settings-heading">Einstellungen</h2>
     <div class="lp-setting">
@@ -184,6 +252,13 @@
         <option value="system">Systemeinstellung</option>
         <option value="light">Hell</option>
         <option value="dark">Dunkel</option>
+        <option value="contrast">Hoher Kontrast</option>
+        <option value="night">Nacht</option>
+      </select>
+      <label for="pgb-accent">Akzentfarbe</label>
+      <select id="pgb-accent" data-accent>
+        <option value="blue">Blau</option><option value="green">Grün</option><option value="purple">Violett</option>
+        <option value="orange">Orange</option><option value="cyan">Cyan</option>
       </select>
     </div>
     <div class="lp-setting" data-update-setting hidden>
@@ -200,6 +275,17 @@
     </div>
     <div class="lp-setting lp-online">
       <div>
+        <h3>Hardware prüfen</h3>
+        <p>Die MK2-Prüfung kontrolliert den USB-Port. Die Reaktion eines Scheinwerfers prüfst du mit dem Gerätetest am angeschlossenen DMX-Ausgang.</p>
+        <p>Das Kalibrieretikett prüft Druckformat und Skalierung. Miss die Referenzlinie auf dem Ausdruck.</p>
+      </div>
+      <div class="lp-online-actions">
+        <button type="button" data-hardware-usb>USB-Prüfung öffnen</button>
+        <button type="button" data-hardware-print>Kalibrieretikett drucken</button>
+      </div>
+    </div>
+    <div class="lp-setting lp-online">
+      <div>
         <h3>Gemeinsamer Szenenplan</h3>
         <p>Öffne den Online-Plan, um dich anzumelden oder die Szenen zu bearbeiten.</p>
       </div>
@@ -212,12 +298,21 @@
       <p data-online-status role="status"></p>
     </div>
   </section>
-  </main>
+    </main>
+    <div class="pgb-divider" data-inspector-divider role="separator" aria-label="Breite der Eigenschaften" aria-orientation="vertical" tabindex="0"></div>
+    <aside class="pgb-inspector" data-workspace-inspector aria-label="Eigenschaften">
+      <div class="pgb-inspector-title"><h2>Eigenschaften</h2><button class="pgb-icon-button" type="button" data-inspector-close aria-label="Eigenschaften schließen" title="Eigenschaften schließen"></button></div>
+      <div data-inspector-content></div>
+    </aside>
+  </div>
   <div data-fixture-library></div>
   <div data-inventory></div>
+  <div data-print-center></div>
   <dialog class="lp-local-dialog" data-local-dialog></dialog>
+  <div data-search-host></div>
   <footer class="lp-output">
-    <span role="status" data-dmx-status>DMX-Ausgabe aus</span>
+    <div class="pgb-status-leading"><span class="lp-mode" data-dmx-mode>DMX aus</span><span role="status" data-dmx-status>DMX-Ausgabe aus</span><span data-status-config></span></div>
+    <div class="pgb-status-extra"><span data-status-operations></span></div>
     <button type="button" data-dmx-toggle>DMX starten</button>
   </footer>
 </div>

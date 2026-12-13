@@ -15,7 +15,15 @@ const device = {kind:"device", code:"M", name:"Gerät für den Test", profile:"f
 function memory(t, options) {
   const db = openInventory(":memory:",options);
   t.after(db.close);
-  return (action, data={})=>db.apply(action, body(data), "Testkonto");
+  let admin;
+  return (action, data={})=>{
+    if (action === "safety-classify") {
+      admin ??= db.applyAccount("auth-bootstrap", {username:"testkonto",password:"Inventar-Pruefzugang"}, {username:"Testkonto"});
+      return db.apply(action, body({...data,version:0,classification:"show",approval:"approved",
+        source:"Testfreigabe",responsible:"Testverantwortung",powerSupply:"Dokumentierter Showstromkreis"}), admin);
+    }
+    return db.apply(action, body(data), "Testkonto");
+  };
 }
 
 test("inventarisiert einzeln, reserviert normalisierte Kennungen und erhält ID und Inventarnummer bei Archivierung", t => {
@@ -52,6 +60,8 @@ test("Gerätetausch hält logische Identität und protokolliert den Grund", t =>
   const apply = memory(t);
   const [a,b] = apply("create",{...device,count:2});
   const fixture = {logical:"legacy-1",profile:"fixture:1",mode:"standard"};
+  apply("safety-classify",{kind:"logical",target:fixture.logical});
+  for (const item of [a,b]) apply("safety-classify",{kind:"asset",target:item.id});
   assert.equal(apply("assign",{...fixture,asset:a.id}).asset,a.id);
   assert.throws(()=>apply("assign",{...fixture,logical:"legacy-2",asset:a.id}),/bereits/);
   assert.throws(()=>apply("assign",{...fixture,asset:b.id,profile:"andere:2",reason:"Tausch"}),/passen/);

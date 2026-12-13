@@ -1,0 +1,9 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    // No Storage data path is active in this version. The local app keeps files offline.
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

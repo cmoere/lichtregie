@@ -1,0 +1,366 @@
+import {attachIcon, attachFixtureIcon} from "./icons.mjs";
+
+const storagePrefix = "pgb-light-workspace-v1:";
+const normalize = value => String(value ?? "").toLocaleLowerCase("de").normalize("NFD").replace(/\p{Diacritic}/gu,"").trim();
+const clamp = (value,min,max) => Math.min(max,Math.max(min,value));
+const shortTime = new Intl.DateTimeFormat("de-DE",{timeStyle:"short"});
+
+function element(tag,text = "",className = "") {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+
+function control(text, callback, icon) {
+  const node = element("button",text);
+  node.type = "button";
+  node.addEventListener("click",callback);
+  return attachIcon(node,icon);
+}
+
+function sectionRows(host, title, rows, expanded) {
+  if (!rows.length) return;
+  const section = element("details");
+  section.open = expanded;
+  const list = element("dl");
+  for (const [label,value,technical] of rows) {
+    const row = element("div");
+    const detail = element("dd",value instanceof Node ? "" : value || "Offen",technical?"pgb-mono":"");
+    if (value instanceof Node) detail.append(value);
+    row.append(element("dt",label),detail);
+    list.append(row);
+  }
+  section.append(element("summary",title),list);
+  host.append(section);
+}
+
+export function mountWorkspace(root, {navigation, actions, find, inspect, overview}) {
+  const field = name => root.querySelector("[data-" + name + "]");
+  const workspace = root.querySelector(".pgb-workspace");
+  const nav = field("workspace-nav");
+  const inspector = field("inspector-content");
+  const navItems = new Map(navigation.flatMap(([,items])=>items).map(item=>[item.id,item]));
+  const dialogs = [];
+  let active = "live";
+  let account = "lokal";
+  let settings = readSettings(account);
+  let searchGeneration = 0;
+  let compact = matchMedia("(max-width:760px)");
+
+  function readSettings(id) {
+    try {
+      const stored = JSON.parse(localStorage.getItem(storagePrefix + id)) || {};
+      return {left:Number.isFinite(stored.left) ? clamp(stored.left,145,320) : null,
+        right:Number.isFinite(stored.right) ? clamp(stored.right,185,420) : null,
+        sidebar:typeof stored.sidebar === "boolean" ? stored.sidebar : null,
+        inspector:typeof stored.inspector === "boolean" ? stored.inspector : null,
+        closed:Array.isArray(stored.closed)?stored.closed:[], favorites:Array.isArray(stored.favorites)?stored.favorites:[],
+        recent:Array.isArray(stored.recent)?stored.recent:[]};
+    } catch { return {left:null, right:null, sidebar:null, inspector:null,closed:[], favorites:[], recent:[]}; }
+  }
+  function save() {
+    try { localStorage.setItem(storagePrefix + account,JSON.stringify(settings)); }
+    catch { /* The active workspace remains available. */ }
+  }
+  function applyPanes() {
+    const sidebarClosed = settings.sidebar ?? compact.matches;
+    const inspectorClosed = settings.inspector ?? compact.matches;
+    workspace.dataset.sidebarClosed = String(sidebarClosed);
+    workspace.dataset.inspectorClosed = String(inspectorClosed);
+    field("sidebar-toggle").setAttribute("aria-expanded",String(!sidebarClosed));
+    field("inspector-toggle").setAttribute("aria-expanded",String(!inspectorClosed));
+    for (const [key,property,limit] of [["left","--left-pane",.5],["right","--right-pane",.53]]) {
+      const value = settings[key];
+      if (value === null) workspace.style.removeProperty(property);
+      else workspace.style.setProperty(property,`min(${value}px, ${limit * 100}vw)`);
+    }
+  }
+  function setPane(key, hide) {
+    settings[key] = hide;
+    if (compact.matches && !hide) settings[key === "sidebar"?"inspector":"sidebar"] = true;
+    applyPanes();
+    save();
+  }
+  function setupDivider(node, key, min, max, sign) {
+    node.setAttribute("aria-valuemin",String(min));
+    node.setAttribute("aria-valuemax",String(max));
+    function startWidth() {
+      const pane = key === "left" ? node.previousElementSibling : node.nextElementSibling;
+      return pane.clientWidth;
+    }
+    function update(value) {
+      settings[key] = clamp(value,min,max);
+      node.setAttribute("aria-valuenow",String(settings[key]));
+      applyPanes();
+    }
+    let drag;
+    node.addEventListener("pointerdown",event=>{
+      if (event.button !== 0) return;
+      drag={x:event.clientX,width:startWidth(),id:event.pointerId};
+      node.setPointerCapture(event.pointerId);
+    });
+    node.addEventListener("pointermove",event=>{if (drag?.id === event.pointerId) update(drag.width+(event.clientX-drag.x)*sign);});
+    node.addEventListener("lostpointercapture",()=>{drag=undefined; save();});
+    node.addEventListener("focus",()=>node.setAttribute("aria-valuenow",String(settings[key] ?? startWidth())));
+    node.addEventListener("keydown",event=>{
+      if (!["ArrowLeft","ArrowRight","Home","End"].includes(event.key)) return;
+      event.preventDefault();
+      const direction = event.key === "ArrowLeft" ? -1 : 1;
+      update(event.key === "Home" ? min : event.key === "End" ? max : startWidth() + direction * sign * 12);
+      save();
+    });
+  }
+
+  function navigate(id) {
+    const item = navItems.get(id);
+    if (!item) return;
+    if (settings.recent[0] !== id) {
+      settings.recent = [id,...settings.recent.filter(entry=>entry !== id)].slice(0,6);
+      save();
+    }
+    if (compact.matches) setPane("sidebar",true);
+    if (item.modal) {
+      dialogs.splice(0,dialogs.length,id);
+    } else {
+      active = id;
+      dialogs.length = 0;
+    }
+    item.open();
+    renderNav();
+  }
+  function row(item, secondary = false) {
+    const node = element("div","","pgb-nav-row");
+    const button = control("",()=>navigate(item.id),item.icon);
+    button.append(element("span",item.label));
+    button.dataset.route = item.id;
+    if (secondary) button.setAttribute("aria-label",item.label+" · "+secondary);
+    if (!secondary && item.field) button.setAttribute("data-"+item.field,"");
+    if (!secondary && item.control) {
+      button.setAttribute("aria-controls",item.control);
+      button.setAttribute("aria-pressed",String((item.view || item.id) === (navItems.get(active)?.view || active)));
+    }
+    if ((dialogs.at(-1) || active) === item.id) button.setAttribute("aria-current","page");
+    node.append(button);
+    if (secondary) return node;
+    const favorite = settings.favorites.includes(item.id);
+    const star = control("",()=>{
+      settings.favorites = favorite ? settings.favorites.filter(id=>id!==item.id) : [...settings.favorites,item.id];
+      save();
+      renderNav();
+      (nav.querySelector(`[data-favorite="${item.id}"]`) || nav.querySelector(`[data-route="${item.id}"]`))?.focus();
+    },"star");
+    star.classList.add("pgb-icon-button","pgb-favorite");
+    star.dataset.favorite = item.id;
+    star.setAttribute("aria-pressed",String(favorite));
+    star.title = (favorite?"Aus Favoriten entfernen: ":"Zu Favoriten hinzufügen: ")+item.label;
+    star.setAttribute("aria-label",star.title);
+    node.append(star);
+    return node;
+  }
+  function renderNav() {
+    const focusRoute = nav.contains(document.activeElement) ? document.activeElement?.dataset.route : null;
+    const groups = [
+      ["Favoriten",settings.favorites.map(id=>navItems.get(id)).filter(Boolean),true],
+      ["Zuletzt verwendet",settings.recent.map(id=>navItems.get(id)).filter(Boolean),true],...navigation
+    ];
+    nav.replaceChildren(...groups.filter(([,items])=>items.length).map(([title,items,secondary])=>{
+      const group = element("details");
+      group.open = !settings.closed.includes(title);
+      group.append(element("summary",title),...items.map(item=>row(item,secondary?title:false)));
+      group.addEventListener("toggle",()=>{
+        const closed = settings.closed.includes(title);
+        if (group.open === !closed || !group.isConnected) return;
+        settings.closed = group.open ? settings.closed.filter(value=>value!==title) : [...settings.closed,title];
+        save();
+      });
+      return group;
+    }));
+    if (focusRoute) nav.querySelector(`[data-route="${focusRoute}"]`)?.focus({preventScroll:true});
+  }
+
+  function updateInspector() {
+    const data = inspect();
+    const previous = Object.fromEntries([...inspector.querySelectorAll("details")].map(node=>[node.firstElementChild.textContent,node.open]));
+    inspector.replaceChildren();
+    if (!data) {
+      inspector.append(element("p","Wähle ein Gerät im Programmer aus.","lp-caption"));
+      const button = control("Programmer öffnen",()=>navigate("setup"),"faders");
+      button.classList.add("pgb-inspect-open");
+      inspector.append(button);
+      return;
+    }
+    const heading = element("div","","pgb-inspect-head");
+    const symbol = element("span","","pgb-device-icon");
+    if (data.image) {
+      const image = element("img");
+      image.src = data.image;
+      image.alt = "";
+      image.addEventListener("error",()=>{symbol.replaceChildren();attachFixtureIcon(symbol,data.type);},{once:true});
+      symbol.append(image);
+    } else attachFixtureIcon(symbol,data.type);
+    heading.append(symbol,element("h3",data.title));
+    inspector.append(heading);
+    for (const [title,rows,open] of data.sections) sectionRows(inspector,title,rows,previous[title] ?? open);
+    if (data.edit) inspector.append(control("Eigenschaften bearbeiten",data.edit,"edit"));
+  }
+
+  function updateOverview() {
+    const host = field("overview-data");
+    const data = overview();
+    const counters = element("dl","","pgb-metrics");
+    for (const [label,value] of data.metrics) {
+      const card = element("div");
+      const count = element("dd");
+      count.append(element("strong",String(value)));
+      card.append(element("dt",label),count);
+      counters.append(card);
+    }
+    const quick = element("div","","pgb-overview-actions");
+    for (const key of ["live","patch","add-fixture","print","diagnostics"]) {
+      const item = navItems.get(key);
+      quick.append(control(item.label,()=>navigate(key),item.icon));
+    }
+    host.replaceChildren(counters,quick);
+    for (const [title,entries] of data.lists) {
+      if (!entries.length) continue;
+      const list = element("ul","","pgb-overview-list");
+      for (const entry of entries) {
+        const row = element("li");
+        if (entry.open) row.append(control(entry.label,entry.open,entry.icon));
+        else row.textContent = entry.label;
+        list.append(row);
+      }
+      host.append(element("h3",title),list);
+    }
+  }
+
+  const search = element("dialog","","pgb-search");
+  search.setAttribute("aria-label","PGB Light durchsuchen");
+  const searchInput = element("input");
+  searchInput.type = "search";
+  searchInput.placeholder = "Geräte, DMX-Adressen, Szenen und mehr";
+  searchInput.setAttribute("aria-label","Suchbegriff");
+  const results = element("ul");
+  const searchHeader = element("header");
+  const searchState = element("p","","lp-caption");
+  searchState.setAttribute("role","status");
+  searchHeader.append(searchInput,control("Schließen",()=>search.close(),"close"));
+  search.append(searchHeader,searchState,results);
+  field("search-host").append(search);
+  let resultButtons = [];
+  let cursor = 0;
+  let searchTimer;
+
+  function choose(index) {
+    cursor = resultButtons.length ? (index+resultButtons.length)%resultButtons.length : 0;
+    resultButtons.forEach((result,slot)=>{result.dataset.selected=String(slot===cursor);});
+    resultButtons[cursor]?.scrollIntoView({block:"nearest"});
+  }
+  async function searchItems() {
+    const generation = ++searchGeneration;
+    const query = normalize(searchInput.value);
+    const terms = query.split(/\s+/).filter(Boolean);
+    const match = item=>terms.every(term=>normalize([item.label,item.detail,item.search].join(" ")).includes(term));
+    const sections = [["Bereiche",[...navItems.values()].map(item=>({...item,open:()=>navigate(item.id)})).filter(match)]];
+    let other = [];
+    if (query) {
+      try { other = await find(query); }
+      catch { /* Project navigation remains searchable while a data source is unavailable. */ }
+    }
+    if (!search.open || generation !== searchGeneration) return;
+    results.replaceChildren();
+    resultButtons = [];
+    for (const [category,items] of [...sections,...other]) {
+      const matches = items.filter(match).slice(0,12);
+      if (!matches.length) continue;
+      const heading = element("li");
+      heading.append(element("h3",category));
+      results.append(heading);
+      for (const item of matches) {
+        const row = element("li");
+        const button = control(item.label,()=>{ search.close(); item.open(); },item.icon);
+        if (item.detail) button.append(element("small",item.detail));
+        row.append(button);
+        results.append(row);
+        resultButtons.push(button);
+      }
+    }
+    searchState.textContent = resultButtons.length ? `${resultButtons.length} Ergebnisse` : "Keine Treffer.";
+    choose(0);
+  }
+  function openSearch() {
+    if (!search.open) search.showModal();
+    searchInput.focus();
+    searchInput.select();
+    searchItems();
+  }
+  searchInput.addEventListener("input",()=>{
+    searchGeneration += 1;
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(searchItems,140);
+  });
+  search.addEventListener("close",()=>{searchGeneration += 1; clearTimeout(searchTimer);});
+  searchInput.addEventListener("keydown",event=>{
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      choose(cursor+(event.key==="ArrowDown"?1:-1));
+    } else if (event.key === "Enter") {
+      event.preventDefault();
+      resultButtons[cursor]?.click();
+    }
+  });
+
+  for (const [name,icon,callback] of [
+    ["sidebar-toggle","sidebar",()=>setPane("sidebar",workspace.dataset.sidebarClosed!=="true")],
+    ["inspector-toggle","inspector",()=>setPane("inspector",workspace.dataset.inspectorClosed!=="true")],
+    ["inspector-close","close",()=>{setPane("inspector",true);field("inspector-toggle").focus();}],
+    ["workspace-search","find",openSearch],["workspace-add","plus",()=>navigate("add-fixture")],
+    ["workspace-undo","undo",actions.undo],["workspace-redo","redo",actions.redo],
+    ["workspace-print","print",actions.print],["fullscreen","expand",actions.fullscreen],
+    ["project-identity","edit",actions.rename]
+  ]) {
+    const node = attachIcon(field(name),icon);
+    node.addEventListener("click",callback);
+  }
+  setupDivider(field("sidebar-divider"),"left",145,320,1);
+  setupDivider(field("inspector-divider"),"right",185,420,-1);
+  compact.addEventListener("change",applyPanes);
+  root.addEventListener("close",event=>{
+    if (event.target === search || !dialogs.length) return;
+    dialogs.length = 0;
+    renderNav();
+  },true);
+  document.addEventListener("keydown",event=>{
+    if ((!event.metaKey && !event.ctrlKey) || event.altKey || event.isComposing || event.defaultPrevented) return;
+    const key = event.key.toLowerCase();
+    const editing = event.target.closest?.("input,textarea,select,[contenteditable=true]");
+    if (root.querySelector("dialog[open]") || editing && !["f","p"].includes(key)) return;
+    const command = {f:openSearch,p:actions.print,s:actions.save,z:event.shiftKey?actions.redo:actions.undo,n:()=>navigate("add-fixture"),
+      d:actions.duplicate,a:actions.selectAll}[key];
+    if (!command) return;
+    event.preventDefault();
+    command();
+  });
+  renderNav();
+  applyPanes();
+  return {navigate, updateInspector, updateOverview,
+    selectPage(id) {
+      if (navItems.get(active)?.view === id || active === id) return;
+      active = id;
+      renderNav();
+    },
+    setAccount(id) {
+      const next = id || "lokal";
+      if (account === next) return;
+      account = next;
+      settings = readSettings(account);
+      applyPanes();
+      renderNav();
+    },
+    patchButtons(undo,redo) {
+      field("workspace-undo").disabled = !undo;
+      field("workspace-redo").disabled = !redo;
+    }
+  };
+}

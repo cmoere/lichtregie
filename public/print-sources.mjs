@@ -1,0 +1,464 @@
+import {profileKey} from "./patch-model.mjs";
+import {fixtureTypes, functionNames} from "./profile-model.mjs";
+import {channelNames, deviceProfiles} from "./show-model.mjs";
+import {getPlanGraph} from "./inventory-planning.mjs";
+import {eventOutcomeName,eventTypeName,formatEventTime} from "./event-log.mjs";
+
+const collator = new Intl.Collator("de", {numeric: true});
+const numberFormat = new Intl.NumberFormat("de", {maximumFractionDigits: 2});
+const namesByType = Object.fromEntries(fixtureTypes.map(type => [type.id, type.name]));
+const assetKinds = {device:"Gerät", cable:"Kabel", location:"Standort", case:"Behälter", consumable:"Verbrauchsmaterial"};
+const assetStatuses = {active:"Aktiv", storage:"Eingelagert", reserve:"Reserve", maintenance:"Wartung", repair:"In Reparatur",
+  defective:"Defekt", loan:"Ausgeliehen", blocked:"Gesperrt", archived:"Archiviert"};
+const serviceKinds = {visual:"Sichtprüfung", functional:"Funktionsprüfung", electrical:"Elektrische Prüfung", cable:"Kabelprüfung",
+  dmx:"DMX-Signalprüfung", battery:"Akkuprüfung", cleaning:"Reinigung", maintenance:"Wartung", repair:"Reparatur",
+  replacement:"Austausch", retirement:"Ausmusterung", release:"Freigabe", return:"Wartungsbedarf bei Rückgabe"};
+const serviceResults = {pass:"Bestanden", fail:"Nicht bestanden / Mangel", open:"Offen", done:"Durchgeführt", released:"Freigegeben"};
+const loanStatuses = {planned:"Vorgemerkt", out:"Ausgeliehen", returned:"Zurückgegeben", cancelled:"Storniert"};
+const purchaseStatuses = {proposed:"Vorgeschlagen", review:"In Prüfung", approval:"Genehmigung erforderlich", approved:"Genehmigt",
+  rejected:"Abgelehnt", ordered:"Bestellt", delivered:"Geliefert", inventoried:"Inventarisiert", installed:"Installiert"};
+const outputKinds = {usb:"USB-DMX", artnet:"Art-Net", sacn:"sACN", virtual:"Virtuell"};
+const overlayNames = {truss:"Traverse", wall:"Wand", stage:"Bühne"};
+const svgNS = "http://www.w3.org/2000/svg";
+
+const rows = value => Array.isArray(value) ? value : [];
+const keyed = list => new Map(rows(list).map(item => [item.id, item]));
+const sortName = (a, b) => collator.compare(a, b);
+const join = (list, separator = " · ") => list.filter(item => item !== undefined && item !== null && item !== "").join(separator);
+const number = (value, unit = "") => Number.isFinite(value) ? numberFormat.format(value) + (unit ? " " + unit : "") : "";
+const currency = (cents, code = "EUR") => Number.isFinite(cents) ? number(cents / 100, code) : "";
+const date = value => /^\d{4}-\d{2}-\d{2}/.test(value ?? "") ? value.slice(0, 10).split("-").reverse().join(".") : "";
+const dmxChannel = value => String(value).padStart(3, "0");
+const column = (key, label, options) => ({key, label, ...options});
+const record = (key, values, sources = [key]) => ({key, values, sources});
+const section = (id, title, columns, entries, extra) => ({id, title, columns, entries, ...extra});
+const report = (title, icon, sections, extra) => ({title, icon, sections, ...extra});
+
+function collectProfiles(state, supplied, fixtures) {
+  const profiles = new Map();
+  for (const profile of [...Object.values(supplied ?? {}), ...Object.values(state.catalogue ?? {}), ...fixtures.map(fixture => fixture.definition)]) {
+    if (profile?.id && Array.isArray(profile.modes)) profiles.set(profileKey(profile.id, profile.revision), profile);
+  }
+  return profiles;
+}
+
+function assignedAddresses(fixture, mode) {
+  if (mode && Number.isInteger(fixture.start)) return Array.from({length: mode.footprint}, (_, index) => fixture.start + index);
+  return rows(fixture.channels).filter(Number.isInteger).sort((a, b) => a - b);
+}
+
+function addressRanges(addresses) {
+  const ranges = [];
+  for (const address of addresses) {
+    const previous = ranges.at(-1);
+    if (previous?.[1] === address - 1) previous[1] = address;
+    else ranges.push([address, address]);
+  }
+  return ranges.map(([start, end]) => start === end ? dmxChannel(start) : `${dmxChannel(start)}–${dmxChannel(end)}`).join(", ");
+}
+
+function rigReports(state, supplied, inventory, installation, profileId) {
+  const fixtures = rows(state.fixtures);
+  const universes = new Map(rows(state.universes).map(item => [item.id, item]));
+  const profiles = collectProfiles(state, supplied, fixtures);
+  const assets = keyed(inventory?.assets);
+  const links = new Map(rows(inventory?.links).filter(link => link.installation === installation).map(link => [link.logical, link.asset]));
+  const devices = fixtures.map(fixture => {
+    const ref = fixture.profileRef;
+    const profile = ref && profiles.get(profileKey(ref.id, ref.revision));
+    const mode = profile?.modes.find(item => item.id === ref.modeId);
+    const addresses = assignedAddresses(fixture, mode);
+    return {fixture, profile, mode, addresses, universe: universes.get(fixture.universe), asset: assets.get(links.get(fixture.id))};
+  }).sort((a, b) => (a.fixture.universe - b.fixture.universe) || ((a.addresses[0] ?? Infinity) - (b.addresses[0] ?? Infinity)) ||
+    sortName(a.fixture.name, b.fixture.name));
+  const usedByProfile = new Map();
+  const usedByUniverse = new Map();
+  const patchEntries = [];
+  const channelEntries = [];
+  for (const {fixture, profile, mode, addresses, universe, asset} of devices) {
+    const id = profile && profileKey(profile.id, profile.revision);
+    if (id) {
+      if (!usedByProfile.has(id)) usedByProfile.set(id, []);
+      usedByProfile.get(id).push(fixture.id);
+    }
+    if (!usedByUniverse.has(fixture.universe)) usedByUniverse.set(fixture.universe, {fixtures: [], addresses: new Set()});
+    const used = usedByUniverse.get(fixture.universe);
+    used.fixtures.push(fixture.id);
+    for (const address of addresses) used.addresses.add(address);
+    patchEntries.push(record(fixture.id, {
+      number: fixture.number, name: fixture.name, shortName: fixture.shortName, universe: fixture.universe, universeName: universe?.name,
+      address: addressRanges(addresses) || "Ungepatcht", footprint: addresses.length,
+      model: profile?.model ?? deviceProfiles[fixture.profile]?.name, manufacturer: profile?.manufacturer,
+      profile: id, mode: mode?.name ?? fixture.profileRef?.modeId, inventory: asset?.inventory ?? asset?.label,
+      groups: join(rows(fixture.groups), ", "), location: fixture.location, shared: fixture.shared ? "Ja" : "",
+      position: `${number(fixture.x, "%")} / ${number(fixture.y, "%")}`, rotation: number(fixture.rotation, "°"), notes: fixture.notes
+    }));
+    if (mode && Number.isInteger(fixture.start)) {
+      for (const channel of mode.channels) {
+        const address = fixture.start + channel.number - 1;
+        channelEntries.push(record(`${fixture.id}:${channel.number}`, {name: fixture.name, number: fixture.number,
+          universe: fixture.universe, address: dmxChannel(address), offset: channel.number, channel: channel.name,
+          function: functionNames[channel.function] ?? channel.function,
+          fine: channel.fine == null ? "" : dmxChannel(fixture.start + channel.fine - 1),
+          ranges: channel.ranges.map(range => `${range.min}–${range.max} ${range.name}`).join("\n"),
+          limits: `${channel.min}–${channel.max}`, mode: mode.name}, [fixture.id]));
+      }
+    } else {
+      for (const [index, address] of rows(fixture.channels).entries()) {
+        if (!Number.isInteger(address)) continue;
+        channelEntries.push(record(`${fixture.id}:${index}`, {name: fixture.name, number: fixture.number,
+          universe: fixture.universe, address: dmxChannel(address), channel: channelNames[index], limits: "0–255"}, [fixture.id]));
+      }
+    }
+  }
+  channelEntries.sort((a, b) => a.values.universe - b.values.universe || sortName(a.values.address, b.values.address) || sortName(a.values.name, b.values.name));
+  const profileEntries = [...profiles.entries()].sort(([, a], [, b]) => sortName(join([a.manufacturer, a.model]), join([b.manufacturer, b.model])))
+    .flatMap(([id, profile]) => profile.modes.map(mode => record(`${id}:${mode.id}`, {manufacturer: profile.manufacturer, model: profile.model,
+      revision: profile.revision, type: namesByType[profile.type] ?? profile.type, mode: mode.name, footprint: mode.footprint,
+      description: profile.description, profile: id, sources: join(rows(profile.sources).map(source => source.title), ", ")},
+      [id, profile.id, mode.id, ...(usedByProfile.get(id) ?? [])])));
+  const manufacturers = new Map();
+  for (const [id, profile] of profiles) {
+    if (!profile.manufacturer) continue;
+    const key = profile.manufacturer.normalize("NFC").toLocaleLowerCase("de");
+    if (!manufacturers.has(key)) manufacturers.set(key, {name: profile.manufacturer, models: new Set(), profiles: 0, modes: 0, fixtures: [], websites: new Set()});
+    const manufacturer = manufacturers.get(key);
+    manufacturer.models.add(profile.model);
+    manufacturer.profiles += 1;
+    manufacturer.modes += profile.modes.length;
+    manufacturer.fixtures.push(...(usedByProfile.get(id) ?? []));
+    if (profile.websiteUrl) manufacturer.websites.add(profile.websiteUrl);
+  }
+  const makerEntries = [...manufacturers.values()].sort((a, b) => sortName(a.name, b.name)).map(maker => record(maker.name,
+    {manufacturer: maker.name, modelCount: maker.models.size, modelNames: [...maker.models].sort(sortName).join(", "),
+      profiles: maker.profiles, modes: maker.modes, fixtures: maker.fixtures.length, websites: [...maker.websites].join("\n")}, maker.fixtures));
+  const universeEntries = [...universes.values()].sort((a, b) => a.id - b.id).map(universe => {
+    const used = usedByUniverse.get(universe.id);
+    return record(String(universe.id), {universe: universe.id, name: universe.name, type: outputKinds[universe.kind] ?? universe.kind,
+      target: universe.host ?? universe.path, outputAddress: universe.address, profile: universe.profile,
+      devices: used?.fixtures.length ?? 0, channels: used?.addresses.size ?? 0}, used?.fixtures ?? []);
+  });
+  const positionColumns = [column("number", "Nr."), column("name", "Gerät"), column("position", "Position X / Y"),
+    column("rotation", "Drehung"), column("location", "Standort"), column("universe", "Univ."), column("address", "Adresse"),
+    column("groups", "Gruppen", {optional:true})];
+  const reports = new Map([
+    ["patch", report("DMX-Patch", "patch", [section("patch", "", [column("number", "Nr."), column("name", "Gerät"),
+      column("universe", "Univ."), column("address", "Adresse"), column("footprint", "Kanäle"), column("model", "Modell"),
+      column("mode", "Modus"), column("location", "Standort", {optional:true}), column("inventory", "Inventar", {optional:true}),
+      column("universeName", "Universumsname", {optional:true}), column("shortName", "Kurzname", {optional:true}),
+      column("manufacturer", "Hersteller", {optional:true}), column("profile", "Profilkennung", {optional:true}),
+      column("groups", "Gruppen", {optional:true}), column("shared", "Geteilte Adresse", {optional:true}),
+      column("notes", "Notizen", {optional:true})], patchEntries)])],
+    ["channels", report("DMX-Kanalliste", "faders", [section("channels", "", [column("universe", "Univ."), column("address", "Adresse"),
+      column("name", "Gerät"), column("channel", "Kanal"), column("function", "Funktion"), column("fine", "Feinkanal", {optional:true}),
+      column("number", "Gerätenr.", {optional:true}), column("offset", "Position im Modus", {optional:true}), column("mode", "Modus", {optional:true}),
+      column("limits", "Wertebereich", {optional:true}), column("ranges", "Kanalbereiche", {optional:true})], channelEntries)])],
+    ["fixtures", report("Geräteliste", "lamp", [section("fixtures", "", [column("number", "Nr."), column("name", "Gerät"),
+      column("manufacturer", "Hersteller"), column("model", "Modell"), column("mode", "Modus"), column("groups", "Gruppen"),
+      column("location", "Standort"), column("universe", "Univ.", {optional:true}), column("address", "Adresse", {optional:true}),
+      column("inventory", "Inventar", {optional:true}), column("notes", "Notizen", {optional:true})], patchEntries)])],
+    ["profiles", report("Geräteprofile", "library", [section("profiles", "", [column("manufacturer", "Hersteller"), column("model", "Modell"),
+      column("revision", "Rev."), column("type", "Geräteart"), column("mode", "DMX-Modus"), column("footprint", "Kanäle"),
+      column("profile", "Profilkennung", {optional:true}), column("description", "Beschreibung", {optional:true}),
+      column("sources", "Quellen", {optional:true})], profileEntries)])],
+    ["manufacturers", report("Herstellerliste", "library", [section("manufacturers", "", [column("manufacturer", "Hersteller"),
+      column("modelCount", "Modelle"), column("profiles", "Profilrevisionen"), column("modes", "DMX-Modi"), column("fixtures", "Im Projekt"),
+      column("modelNames", "Modellnamen", {optional:true}), column("websites", "Webseiten", {optional:true})], makerEntries)])],
+    ["universes", report("DMX-Universen", "patch", [section("universes", "", [column("universe", "Univ."), column("name", "Name"),
+      column("type", "Ausgabe"), column("target", "Schnittstelle / Ziel-IP"), column("outputAddress", "Zieluniversum"),
+      column("devices", "Geräte"), column("channels", "Belegte Kanäle"), column("profile", "USB-Profil", {optional:true})], universeEntries)])],
+    ["stage", report("Bühnenplan", "map", [section("stage-map", "", [], [], {graphic: (document, visible) => stageGraphic(document,
+      devices.filter(({fixture}) => visible.has(fixture.id)).map(({fixture}) => fixture), rows(state.overlays))}),
+      section("stage-list", "Gerätepositionen", positionColumns, patchEntries)], {landscape:true})]
+  ]);
+  if (profileId) {
+    const profile = profiles.get(profileId) ?? [...profiles.values()].find(profile => profile.id === profileId);
+    if (profile) reports.set("profile-detail", profileReport(profile));
+  }
+  return reports;
+}
+
+function svgNodes(document) {
+  return (tag, attributes, value) => {
+    const element = document.createElementNS(svgNS, tag);
+    for (const [key, attribute] of Object.entries(attributes)) element.setAttribute(key, attribute);
+    if (value) element.textContent = value;
+    return element;
+  };
+}
+
+function stageGraphic(document, fixtures, overlays) {
+  if (!fixtures.length && !overlays.length) return null;
+  const node = svgNodes(document);
+  const graphic = node("svg", {xmlns:svgNS, viewBox:"0 0 1040 580", width:"1040", height:"580", role:"img", "aria-label":"Bühne mit Gerätepositionen"});
+  graphic.append(node("rect", {x:20, y:20, width:1000, height:540, rx:8, fill:"#fafbf9", stroke:"#a1a89e"}));
+  for (let i = 1; i < 10; i += 1) {
+    graphic.append(node("path", {d:`M${20 + i * 100} 20V560 M20 ${20 + i * 54}H1020`, stroke:"#e0e5df"}));
+  }
+  for (const overlay of overlays) {
+    const x = 20 + overlay.x * 10;
+    const y = 20 + overlay.y * 5.4;
+    const width = Math.min(overlay.width * 10, 1020 - x);
+    const height = Math.min(overlay.height * 5.4, 560 - y);
+    graphic.append(node("rect", {x, y, width, height, rx:3, fill:"#dce4da", "fill-opacity":".55", stroke:"#879788"}));
+    if (width > 30 && height > 20) graphic.append(node("text", {x:x + 4, y:y + 15, fill:"#3d5140", "font-family":"sans-serif", "font-size":14},
+      (overlay.name || overlayNames[overlay.kind] || "").slice(0, Math.floor(width / 8))));
+  }
+  const markers = new Set();
+  for (const fixture of fixtures) {
+    const x = 20 + fixture.x * 10;
+    const y = 20 + fixture.y * 5.4;
+    let short = String(fixture.number ?? fixture.shortName).trim();
+    if (!short || markers.has(short)) short = fixture.name;
+    markers.add(short);
+    graphic.append(node("circle", {cx:x, cy:y, r:5, fill:"#3f6b41", stroke:"#fff", "stroke-width":1.5}));
+    const left = x > 900;
+    graphic.append(node("text", {x:x + (left ? -9 : 9), y:y + 5, "text-anchor":left ? "end" : "start", fill:"#172b19", stroke:"#fafbf9",
+      "stroke-width":3, "paint-order":"stroke", "font-family":"sans-serif", "font-size":14, "font-weight":600}, short));
+  }
+  return graphic;
+}
+
+function profileReport(profile) {
+  const metadata = [
+    ["Hersteller", profile.manufacturer], ["Modell", profile.model], ["Geräteart", namesByType[profile.type] ?? profile.type],
+    ["Profilkennung", profile.id], ["Profilrevision", profile.revision], ["Geräteversion", profile.deviceVersion], ["Firmware", profile.firmware],
+    ["Beschreibung", profile.description], ["Handbuch", profile.manualUrl], ["Herstellerseite", profile.websiteUrl],
+    ...rows(profile.physical).map(item => [item.label, item.value])
+  ];
+  const details = section("profile-info", "Gerätedaten", [column("label", "Angabe"), column("text", "Wert")], metadata
+    .filter(([, value]) => value != null && value !== "").map(([label, text], index) => record(String(index), {label, text})));
+  const sources = section("profile-sources", "Dokumentation und Quellen", [column("name", "Quelle"), column("page", "Seite"),
+    column("url", "Adresse"), column("status", "Status"), column("text", "Auszug", {optional:true})], rows(profile.sources).map(source =>
+    record(source.id, {name:source.title, page:source.page, url:source.url, status:source.status, text:source.excerpt})));
+  const modes = profile.modes.map((mode, index) => section(`profile-mode-${index + 1}`, `${mode.name} · ${mode.footprint} DMX-Kanäle`, [
+    column("offset", "Position"), column("name", "Kanal"), column("function", "Funktion"), column("fine", "Feinkanal"),
+    column("limits", "Wertebereich"), column("ranges", "Kanalbereiche"), column("default", "Standardwert", {optional:true}),
+    column("home", "Grundstellung", {optional:true}), column("blackout", "Blackout-Wert", {optional:true})],
+    rows(mode.channels).map(channel => record(channel.id, {offset:channel.number, name:channel.name,
+      function:functionNames[channel.function] ?? channel.function, fine:channel.fine, limits:`${channel.min}–${channel.max}`,
+      ranges:rows(channel.ranges).map(range => `${range.min}–${range.max} ${range.name}`).join("\n"),
+      default:channel.default, home:channel.home, blackout:channel.blackout}))));
+  return report(join([profile.manufacturer, profile.model], " "), "library", [details, sources, ...modes], {landscape:true});
+}
+
+const independent = item => item?.safety?.classification === "independent";
+const noShowControl = "Durch Showsteuerung nicht steuerbar";
+
+function planGraphic(document, graph, visible) {
+  const devices = graph.nodes.filter(({asset}) => visible.has(asset.id));
+  if (!devices.length) return null;
+  const node = svgNodes(document);
+  const size = devices.reduce((bounds, {x, y}) => ({width:Math.max(bounds.width, x + 170), height:Math.max(bounds.height, y + 84)}),
+    {width:180, height:98});
+  const index = new Map(devices.map(item => [item.asset.id, item]));
+  const graphic = node("svg", {xmlns:svgNS, width:size.width, height:size.height, viewBox:`0 0 ${size.width} ${size.height}`,
+    role:"img", "aria-label":"Geräte und Verbindungen im Anlagenplan"});
+  const signals = {DMX:"#75559a", Strom:"#9c491e", Netzwerk:"#287071", Audio:"#416688", Video:"#476a98", USB:"#a34e77"};
+  graphic.append(node("rect", {x:1, y:1, width:size.width - 2, height:size.height - 2, rx:6, fill:"#fafbf9", stroke:"#a1a89e"}));
+  for (const edge of graph.edges) {
+    const start = index.get(edge.a.asset);
+    const end = index.get(edge.b.asset);
+    if (!start || !end) continue;
+    const startX = start.x + 82;
+    const endX = end.x + 82;
+    const startY = start.y + 38;
+    const endY = end.y + 38;
+    const centerX = (startX + endX) / 2;
+    const centerY = (startY + endY) / 2;
+    const color = signals[edge.signal] ?? "#687168";
+    graphic.append(node("path", {d:`M${startX} ${startY} C${centerX} ${startY} ${centerX} ${endY} ${endX} ${endY}`,
+      fill:"none", stroke:color, "stroke-width":2, "stroke-dasharray":edge.connection.status === "planned" ? "5 4" : "none"}),
+    node("text", {x:centerX, y:centerY - 5, "text-anchor":"middle", stroke:"#fafbf9", "stroke-width":4, "paint-order":"stroke",
+      fill:color, "font-family":"sans-serif", "font-size":13}, edge.cable.label + (edge.connection.safetyIndependent ? " · Gesperrt" : "")));
+  }
+  for (const {asset, x, y, saved} of devices) {
+    graphic.append(node("rect", {x:x + 10, y:y + 9, width:144, height:58, rx:6, fill:"#edf1ee", stroke:"#526f5a",
+      "stroke-dasharray":saved ? "none" : "4 4"}),
+    node("text", {x:x + 18, y:y + 32, fill:"#263b30", "font-family":"sans-serif", "font-size":15, "font-weight":700}, asset.label),
+    node("text", {x:x + 18, y:y + 51, fill:"#46594c", "font-family":"sans-serif", "font-size":12},
+      independent(asset) ? "Show gesperrt" : (asset.data?.name || asset.data?.model || assetKinds[asset.kind] || "").slice(0, 20)));
+  }
+  return graphic;
+}
+
+function inventoryReports(snapshot, installation) {
+  const reports = new Map();
+  if (!Array.isArray(snapshot?.assets)) return reports;
+  const assets = keyed(snapshot.assets);
+  const ports = keyed(snapshot.ports);
+  const assetName = id => {
+    const asset = assets.get(id);
+    return asset ? join([asset.label, asset.data?.name]) : id;
+  };
+  const portName = id => {
+    const port = ports.get(id);
+    return port ? join([assets.get(port.asset)?.label || port.asset, port.name], " / ") : id;
+  };
+  const installed = list => rows(list).filter(item => item.installation === installation);
+  const sortedAssets = [...assets.values()].sort((a, b) => sortName(a.label, b.label));
+  reports.set("inventory", report("Inventarliste", "box", [section("assets", "", [column("number", "Kennung"), column("inventory", "Inventarnr."),
+    column("name", "Bezeichnung"), column("type", "Typ"), column("status", "Status"), column("place", "Standort / Behälter"),
+    column("maker", "Hersteller", {optional:true}), column("model", "Modell", {optional:true}), column("serial", "Seriennummer", {optional:true}),
+    column("quantity", "Bestand", {optional:true}), column("notes", "Notizen", {optional:true}), column("id", "Objekt-ID", {optional:true})],
+    sortedAssets.map(asset => {
+      const data = asset.data ?? {};
+      return record(asset.id, {id:asset.id, number:asset.label, inventory:asset.inventory, name:data.name, type:assetKinds[asset.kind],
+        status:assetStatuses[asset.status], place:assetName(asset.place), maker:data.maker, model:data.model, serial:data.serial,
+        quantity:number(data.quantity, data.unit), notes:data.notes});
+    }))]));
+  if (Array.isArray(snapshot.connections)) {
+    const connections = new Map(installed(snapshot.connections).map(connection => [connection.cable, connection]));
+    const cableEntries = sortedAssets.filter(asset => asset.kind === "cable").map(asset => {
+      const connection = connections.get(asset.id);
+      return record(asset.id, {name:assetName(asset.id), inventory:asset.inventory, signal:asset.data?.signal || ports.get(connection?.end_a)?.signal,
+        length:number(asset.data?.meters, "m"), a:join([portName(connection?.cable_a), portName(connection?.end_a)], " → "),
+        b:join([portName(connection?.cable_b), portName(connection?.end_b)], " → "),
+        documentation:connection?.safetyIndependent || independent(asset) ? noShowControl : connection ?
+          (connection.status === "planned" ? "Geplant" : "Dokumentiert") : "Ohne Verbindung", status:assetStatuses[asset.status],
+        place:assetName(asset.place), notes:asset.data?.notes});
+    });
+    reports.set("cables", report("Kabel und Verbindungen", "cable", [section("cables", "", [column("name", "Kabel"), column("length", "Länge"),
+      column("signal", "Signal"), column("a", "Ende A → Anschluss"), column("b", "Ende B → Anschluss"), column("documentation", "Verbindung"),
+      column("inventory", "Inventarnr.", {optional:true}), column("status", "Status", {optional:true}), column("place", "Standort", {optional:true}),
+      column("notes", "Notizen", {optional:true})], cableEntries)], {installation:true, landscape:true}));
+  }
+  const planning = snapshot.planning ?? {};
+  if (Array.isArray(planning.positions) && Array.isArray(snapshot.connections) && Array.isArray(snapshot.ports) && Array.isArray(snapshot.links)) {
+    const graph = getPlanGraph(snapshot, installation);
+    const graphEntries = graph.nodes.map(({asset, saved}) => record(asset.id, {number:asset.label, name:asset.data?.name,
+      type:assetKinds[asset.kind], status:independent(asset) ? noShowControl : assetStatuses[asset.status],
+      place:assetName(asset.place), position:saved ? "Gespeichert" : "Automatisch"}));
+    const edgeEntries = graph.edges.map(edge => record(edge.connection.cable, {name:assetName(edge.cable.id), signal:edge.signal,
+      a:portName(edge.a.id), b:portName(edge.b.id), status:edge.connection.safetyIndependent ? noShowControl :
+        edge.connection.status === "planned" ? "Geplant" : "Dokumentiert"}, [edge.a.asset, edge.b.asset]));
+    reports.set("plan", report("Anlagenplan", "map", [section("plan-graphic", "", [], [], {graphic:(document, visible) => planGraphic(document, graph, visible)}),
+      section("plan-items", "Objekte im Plan", [column("number", "Kennung"), column("name", "Bezeichnung"), column("type", "Typ"),
+        column("status", "Status"), column("place", "Standort"), column("position", "Position", {optional:true})], graphEntries),
+      section("plan-connections", "Verbindungen", [column("name", "Kabel"), column("signal", "Signal"), column("a", "Anschluss A"),
+        column("b", "Anschluss B"), column("status", "Verbindung")], edgeEntries)], {installation:true, landscape:true}));
+  }
+  if (Array.isArray(planning.circuits)) {
+    const circuits = keyed(installed(planning.circuits));
+    reports.set("power", report("Stromkreise und Verbraucher", "plug", [section("circuits", "Stromkreise", [column("name", "Stromkreis"),
+      column("phase", "Phasen"), column("voltage", "Spannung"), column("amps", "Nennstrom"), column("load", "Erfasste Last"),
+      column("reserve", "Geschätzte Reserve"), column("unknown", "Offene Leistungen"), column("notes", "Notizen", {optional:true})],
+      [...circuits.values()].map(item => record(item.id, {name:item.name, phase:{single:"Einphasig", three:"Dreiphasig"}[item.phase],
+        voltage:number(item.voltage, "V"), amps:number(item.amps, "A"), load:number(item.documentedWatts, "W"),
+        reserve:number(item.estimatedReserveVA, "VA"), unknown:item.unknownLoads, notes:item.notes}))),
+    section("loads", "Verbraucher", [column("circuit", "Stromkreis"), column("asset", "Gerät"), column("watts", "Leistung"), column("notes", "Notizen")],
+      installed(planning.loads).map(item => record(`${item.circuit}:${item.asset}`, {circuit:circuits.get(item.circuit)?.name, asset:assetName(item.asset),
+        watts:number(item.watts, "W"), notes:item.notes}, [item.asset, item.circuit])))], {installation:true}));
+  }
+  if (Array.isArray(planning.network)) {
+    reports.set("network", report("Netzwerkplan", "cable", [section("network", "", [column("asset", "Gerät"), column("port", "Anschluss"),
+      column("address", "IPv4 / CIDR"), column("vlan", "VLAN"), column("host", "Hostname"), column("notes", "Notizen")],
+      installed(planning.network).map(item => record(item.id, {asset:assetName(item.asset), port:portName(item.port),
+        address:item.address ? join([item.address, item.prefix], "/") : "", vlan:item.vlan, host:item.hostname, notes:item.notes}, [item.asset])))],
+      {installation:true}));
+  }
+  const operations = snapshot.operations ?? {};
+  if (Array.isArray(operations.loans)) {
+    reports.set("loans", report("Ausleihen und Übergaben", "loan", [section("loans", "", [column("borrower", "Verantwortlich"), column("purpose", "Verwendungszweck"),
+      column("status", "Status"), column("planned", "Vorgemerkt"), column("objects", "Objekte"), column("actual", "Ausgabe / Rückgabe", {optional:true}),
+      column("evidence", "Protokolle", {optional:true})], operations.loans.map(item => record(item.id, {borrower:item.borrower, purpose:item.purpose,
+        status:loanStatuses[item.status], planned:join([date(item.planned_start), date(item.planned_end)], " – "),
+        objects:rows(item.items).map(row => assetName(row.asset)).join("\n"), actual:join([date(item.checked_out), date(item.checked_in)], " / "),
+        evidence:join([item.handover_evidence, item.return_evidence], "\n")}, rows(item.items).map(row => row.asset))))]));
+  }
+  if (Array.isArray(operations.maintenance)) {
+    reports.set("service", report("Wartung und Prüfungen", "wrench", [section("due", "Prüftermine", [column("asset", "Objekt"), column("kind", "Vorgang"),
+      column("next", "Prüftermin"), column("responsible", "Verantwortlich")], rows(operations.due).map(item => record(item.id,
+      {asset:assetName(item.asset), kind:serviceKinds[item.kind], next:date(item.next_due), responsible:item.responsible}, [item.asset]))),
+    section("service", "Wartungsprotokolle", [column("date", "Datum"), column("asset", "Objekt"), column("kind", "Vorgang"), column("result", "Ergebnis"),
+      column("person", "Ausgeführt durch"), column("notes", "Dokumentation"), column("defects", "Mängel", {optional:true}),
+      column("measurements", "Messwerte", {optional:true}), column("actions", "Maßnahmen", {optional:true}), column("evidence", "Nachweis", {optional:true})],
+      operations.maintenance.map(item => record(item.id, {date:date(item.performed), asset:assetName(item.asset), kind:serviceKinds[item.kind],
+        result:serviceResults[item.result], person:item.person, notes:item.notes, defects:item.defects, measurements:item.measurements,
+        actions:item.action_taken, evidence:item.evidence}, [item.asset])))], {landscape:true}));
+  }
+  if (Array.isArray(operations.procurement)) {
+    reports.set("procurement", report("Beschaffung und Budget", "purchase", [section("purchases", "Beschaffungen", [column("name", "Bezeichnung"),
+      column("quantity", "Stück"), column("status", "Status"), column("year", "Budgetjahr"), column("estimate", "Schätzung"),
+      column("supplier", "Lieferant"), column("order", "Bestellnummer", {optional:true}), column("actual", "Tatsächliche Summe", {optional:true}),
+      column("objects", "Inventar", {optional:true}), column("notes", "Begründung", {optional:true})], operations.procurement.map(item => {
+      const details = item.details ?? {};
+      return record(item.id, {name:item.title, quantity:item.quantity, status:purchaseStatuses[item.status], year:item.budget_year,
+        estimate:currency(item.estimate_cents, item.currency), supplier:details.supplier, order:details.orderNumber,
+        actual:currency(details.actualAmountCents, item.currency), objects:rows(item.assets).map(assetName).join("\n"), notes:details.reason}, rows(item.assets));
+    })), section("budgets", "Budgets", [column("year", "Budgetjahr"), column("budget", "Budget"), column("planned", "Geschätzt"),
+      column("committed", "Bestellt"), column("actual", "Tatsächlich"), column("unknown", "Ohne Preis")], rows(operations.budgets).map(item =>
+      record(`${item.year}:${item.currency}`, {year:item.year, budget:currency(item.cents, item.currency), planned:currency(item.plannedCents, item.currency),
+        committed:currency(item.committedCents, item.currency), actual:currency(item.actualCents, item.currency), unknown:item.unknown})))], {landscape:true}));
+  }
+  return reports;
+}
+
+export function createPrintSources(data, inventory, installation = "active", profileId) {
+  const state = data?.state ?? data ?? {};
+  const projectReports = rigReports(state,data?.profiles,inventory,installation,profileId);
+  const log = state.eventLog;
+  const events = keyed(log?.events);
+  const records = rows(log?.records).map(row=>record(row.id,{
+    event:events.get(row.event)?.title,date:formatEventTime(row.at),type:eventTypeName(row.type),outcome:eventOutcomeName(row.outcome),
+    person:row.person,notes:row.description
+  },[row.event,row.id]));
+  const eventColumns = [column("event","Veranstaltung"),column("date","Zeitpunkt"),column("type","Vorgang"),column("outcome","Ergebnis"),
+    column("person","Person"),column("notes","Dokumentation")];
+  if (events.size) {
+    projectReports.set("events",report("Veranstaltungsprotokolle","history",[
+      section("events","Veranstaltungen",[column("title","Veranstaltung"),column("date","Datum"),column("place","Ort"),column("responsible","Verantwortlich")],
+        [...events.values()].map(event=>record(event.id,{title:event.title,date:date(event.day),place:event.place,responsible:event.responsible}))),
+      section("protocols","Vorgänge",eventColumns,records)
+    ]));
+    for (const [id,label,icon,type] of [["checklist","Lichttechnik-Check","check","check"],["incidents","Störungsberichte","alert","fault"]]) {
+      const selected = new Set(rows(log.records).filter(row=>row.type===type).map(row=>row.id));
+      projectReports.set(id,report(label,icon,[section(id,"",eventColumns,records.filter(row=>selected.has(row.key)))]));
+    }
+  }
+  return new Map([...projectReports,...inventoryReports(inventory,installation)]);
+}
+
+export function sourceSelection(data, selection) {
+  const fixtures = rows((data?.state ?? data)?.fixtures);
+  return new Set(Array.from(selection ?? data?.selection ?? [], item => typeof item === "number" ? fixtures[item]?.id : item?.id ?? item).filter(Boolean));
+}
+
+export function matchPrintRow(row, query) {
+  return Object.values(row.values).some(value => String(value ?? "").toLocaleLowerCase("de").includes(query));
+}
+
+export function selectPrintRows(source, {mode = "all", query = "", selected = new Set(), context = new Set()} = {}) {
+  const needle = query.trim().toLocaleLowerCase("de");
+  return source.sections.map(part => ({...part, entries: part.entries.filter(row => {
+    if (mode === "filtered") return matchPrintRow(row, needle);
+    if (mode === "selected") return selected.has(`${part.id}/${row.key}`);
+    if (mode === "context") return row.sources.some(id => context.has(id));
+    return true;
+  })}));
+}
+
+export function composePrintReport(document, source, parts, enabledColumns) {
+  const visible = new Set(parts.flatMap(part => part.entries.map(row => row.key)));
+  const sections = parts.flatMap(part => {
+    const graphic = part.graphic?.(document, visible);
+    if (graphic) return [{title:part.title, graphic}];
+    if (!part.entries.length) return [];
+    const columns = part.columns.filter(col => enabledColumns.get(part.id)?.has(col.key));
+    if (!columns.length) return [];
+    return [{title:part.title, columns:fitColumns(columns), rows:part.entries.map(row => columns.map(col => row.values[col.key] ?? ""))}];
+  });
+  if (!sections.length) sections.push({text:"Für diese Auswahl sind keine Daten vorhanden."});
+  return {title:source.title, sections};
+}
+
+const shortColumns = new Set(["number", "universe", "address", "footprint", "revision", "quantity", "vlan", "fine", "offset", "year", "unknown"]);
+const longColumns = new Set(["name", "description", "notes", "text", "ranges", "objects", "modelNames", "websites", "sources", "target", "a", "b"]);
+const centeredColumns = new Set(["universe", "footprint", "revision", "quantity", "vlan", "fine", "offset", "unknown"]);
+
+function fitColumns(columns) {
+  const weights = columns.map(col => shortColumns.has(col.key) ? .65 : longColumns.has(col.key) ? 1.65 : 1);
+  const total = weights.reduce((sum, weight) => sum + weight, 0);
+  return columns.map((col, index) => ({...col, width:weights[index] * 100 / total,
+    align:centeredColumns.has(col.key) ? "center" : "left"}));
+}

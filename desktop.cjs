@@ -2,15 +2,17 @@
 
 const {join} = require("node:path");
 const {tmpdir} = require("node:os");
-const {mkdtemp, rm, writeFile} = require("node:fs/promises");
-const {app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, session, shell} = require("electron");
+const {mkdtemp,readFile,rm,writeFile} = require("node:fs/promises");
+const {app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, screen, session, shell} = require("electron");
 const {startServer, stopServer, startupError} = require("./server.cjs");
 const {findUpdate, downloadUpdate} = require("./lib/updates.cjs");
+const {documentOutput} = require("./lib/document-output.cjs");
 
 const smokeTest = process.argv.includes("--smoke-test");
 const onlineOrigin = "https://lichtregie-szenenplan.corbinmoerchen.chatgpt.site";
 let window;
 let onlineWindow;
+let monitorWindow;
 let starting;
 let closed = false;
 let quitting = false;
@@ -96,11 +98,12 @@ async function requestOnlinePlan(options) {
 
 function setMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate([
-    {label: process.platform === "darwin" ? "Lichtregie" : "Datei", submenu: [
+    {label: process.platform === "darwin" ? "PGB Light" : "Datei", submenu: [
       {label: "Einstellungen …", click: () => window?.webContents.send("lichtregie:open-settings")},
+      {label: "Druckvorschau …", accelerator:"CmdOrCtrl+P", click:()=>window?.webContents.send("pgb-light:open-print-preview")},
       {label: "Nach Updates suchen …", click: checkUpdates},
       {type: "separator"},
-      {label: "Lichtregie beenden", role: "quit"}
+      {label: "PGB Light beenden", role: "quit"}
     ]},
     {label: "Bearbeiten", submenu: [
       {label: "Rückgängig", role: "undo"}, {label: "Wiederholen", role: "redo"},
@@ -119,6 +122,29 @@ function setMenu() {
     ]}
   ]));
 }
+async function openMonitorWindow(url) {
+  if (monitorWindow && !monitorWindow.isDestroyed()) { monitorWindow.focus(); return; }
+  const file = join(smokeInventory || app.getPath("userData"),"pgb-light-monitor.json");
+  let bounds = {width:760,height:590};
+  try {
+    const saved = JSON.parse(await readFile(file,"utf8"));
+    if ([saved.x,saved.y,saved.width,saved.height].every(Number.isInteger) && screen.getAllDisplays().some(({workArea})=>
+      saved.x+80>=workArea.x && saved.x+80<workArea.x+workArea.width &&
+      saved.y+40>=workArea.y && saved.y+40<workArea.y+workArea.height)) {
+      bounds = {x:saved.x,y:saved.y,width:Math.max(390,saved.width),height:Math.max(350,saved.height)};
+    }
+  } catch { /* Start with the default window bounds. */ }
+  if (monitorWindow && !monitorWindow.isDestroyed()) { monitorWindow.focus(); return; }
+  const view = new BrowserWindow({...bounds,minWidth:390,minHeight:350,title:"Ausgabemonitor · PGB Light",show:!smokeTest,
+    webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false,backgroundThrottling:false,
+      ...(smokeTest?{partition:"lichtregie-smoke"}:{})}});
+  monitorWindow = view;
+  view.webContents.setWindowOpenHandler(()=>({action:"deny"}));
+  view.webContents.on("will-navigate",event=>event.preventDefault());
+  view.on("close",()=>{const current=view.getNormalBounds(); writeFile(file,JSON.stringify(current)).catch(()=>{});});
+  view.on("closed",()=>{if (monitorWindow===view) monitorWindow=null;});
+  await view.loadURL(url+"/monitor");
+}
 
 async function openWindow() {
   if (smokeTest) smokeInventory = await mkdtemp(join(tmpdir(), "lichtregie-smoke-inventory-"));
@@ -134,7 +160,7 @@ async function openWindow() {
     minWidth: 430,
     minHeight: 470,
     show: !smokeTest,
-    title: "Lichtregie",
+    title: "PGB Light",
     webPreferences: {
       preload: join(__dirname, "preload.cjs"),
       sandbox: true,
@@ -145,6 +171,7 @@ async function openWindow() {
     }
   });
   window.webContents.setWindowOpenHandler(() => ({action: "deny"}));
+  window.on("closed",()=>{if (monitorWindow && !monitorWindow.isDestroyed()) monitorWindow.close();});
   window.webContents.on("will-navigate", (event, target) => {
     if (target !== `${url}/`) event.preventDefault();
   });
@@ -158,6 +185,9 @@ async function openWindow() {
     if (!["http:", "https:"].includes(target.protocol) || target.username || target.password) return;
     return shell.openExternal(target.href);
   });
+  ipcMain.handle("pgb-light:open-monitor",event=>isLocal(event)?openMonitorWindow(url):undefined);
+  ipcMain.handle("pgb-light:print-document",(event,payload)=>isLocal(event)?documentOutput(window,url,payload,"print"):undefined);
+  ipcMain.handle("pgb-light:save-document-pdf",(event,payload)=>isLocal(event)?documentOutput(window,url,payload,"pdf"):undefined);
   ipcMain.handle("lichtregie:print-patch", async event => {
     if (!isLocal(event)) return;
     const choice = await dialog.showMessageBox(window, {
@@ -298,6 +328,43 @@ async function openWindow() {
         throw Error('Szenenliste oder DMX-Patch aus dem bisherigen Projekt fehlt');
       }
     })()`);
+    const pdfPath = join(smokeInventory,"kalibrierung.pdf");
+    const saveDialog = dialog.showSaveDialog;
+    try {
+      dialog.showSaveDialog = async()=>({canceled:false,filePath:pdfPath});
+      const saved = await window.webContents.executeJavaScript(`(async () => {
+        const button = document.querySelector('[data-hardware-print]');
+        document.querySelector('[data-settings-tab]').click();
+        button.click();
+        await new Promise((resolve,reject) => {
+          let attempts = 0;
+          const poll = setInterval(() => {
+            const ready = document.querySelector('.pc-print-button:not(:disabled)');
+            if (ready) { clearInterval(poll); resolve(); }
+            if (++attempts > 100) { clearInterval(poll); reject(Error('Druckvorschau fehlt')); }
+          },40);
+        });
+        const save = Array.from(document.querySelectorAll('.pc-dialog button')).find(node => node.textContent === 'Als PDF speichern');
+        if (!save) throw Error('Native PDF-Funktion fehlt');
+        save.click();
+        for (let attempt=0;attempt<100;attempt++) {
+          if (document.querySelector('.pc-status').textContent.includes('PDF gespeichert')) return true;
+          await new Promise(resolve=>setTimeout(resolve,40));
+        }
+        return false;
+      })()`);
+      const pdf = await readFile(pdfPath);
+      if (!saved || pdf.subarray(0,5).toString()!=="%PDF-") throw Error("Nativer PDF-Export konnte nicht geprüft werden.");
+    } finally { dialog.showSaveDialog = saveDialog; }
+    await openMonitorWindow(url);
+    const showedCue = await monitorWindow.webContents.executeJavaScript(`(async () => {
+      for (let attempt=0;attempt<50;attempt++) {
+        if (document.querySelector('[data-cues]').textContent.includes('Predigt')) return true;
+        await new Promise(resolve=>setTimeout(resolve,40));
+      }
+      return false;
+    })()`);
+    if (!showedCue) throw Error("Der zweite Ausgabemonitor empfängt keine Projektdaten.");
     app.quit();
   }
 }

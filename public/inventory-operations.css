@@ -1,0 +1,26 @@
+.ivo { display: grid; gap: .75rem; min-width: 0; }
+.ivo-nav { border-block-end: 1px solid var(--line); padding-block-end: .65rem; }
+#lps .ivo-nav [aria-pressed="true"] { background: var(--selection); border-color: var(--accent); }
+.ivo-content { display: grid; gap: .55rem; min-width: 0; }
+.ivo-content h3 { margin: .55rem 0 .1rem; }
+.ivo-content .iv-table { max-width: 100%; }
+.ivo-edit-area:empty, .ivo-message:empty { display: none; }
+.ivo-editor { display: grid; gap: .65rem; padding: .8rem; border: 1px solid var(--line); border-radius: .65rem; }
+.ivo-fields, .ivo-loan-items { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: .55rem .75rem; }
+#lps .ivo label.ivo-field { display: grid; gap: .25rem; align-content: start; min-width: 0; }
+.ivo-field input:not([type="checkbox"]), .ivo-field select, .ivo-field textarea { box-sizing: border-box; width: 100%; min-width: 0; }
+#lps .ivo-field textarea { min-height: 3.8rem; resize: vertical; padding: 7px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--inset); color: var(--ink); font: inherit; }
+#lps .ivo label.ivo-field:has([type="checkbox"]) { display: flex; flex-direction: row-reverse; justify-content: flex-end; align-items: center; gap: .5rem; }
+.ivo-editor fieldset { border: 1px solid var(--line); border-radius: .45rem; min-width: 0; }
+.ivo-picker-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: .3rem; max-height: 11rem; overflow: auto; margin-block-start: .45rem; }
+#lps .ivo label.ivo-choice { display: flex; align-items: center; gap: .45rem; }
+#lps .ivo label.ivo-choice[hidden] { display: none; }
+.ivo-loan-object legend { overflow-wrap: anywhere; }
+.ivo-record summary { cursor: pointer; }
+.ivo-details-list { display: grid; grid-template-columns: minmax(7rem, auto) minmax(8rem, 1fr); gap: .35rem .7rem; margin-block: .5rem; }
+.ivo-details-list dt { font-weight: 600; }
+.ivo-details-list dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ivo-events { padding-inline-start: 1.15rem; margin: 0; }
+.ivo-events li + li { margin-block-start: .35rem; }
+.ivo-muted { opacity: .8; margin: .25rem 0; }
+.ivo-message { color: var(--danger, #ffaeaf); margin: 0; }

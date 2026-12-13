@@ -81,3 +81,19 @@
 #lps .profile-ai table { width: 100%; border-collapse: collapse; }
 #lps .profile-ai th, #lps .profile-ai td { text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); padding: 5px; }
 #lps .profile-ai th { position: sticky; top: 0; background: var(--panel); }
+#lps .profile-ai-runtime, #lps .profile-ai-library {
+  display: flex;
+  width: 100%;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+}
+#lps .profile-ai-runtime .profile-ai-help { width: 100%; }
+#lps .profile-ai-runtime .profile-ai-field { flex: 1 1 180px; }
+#lps .profile-ai-library { align-items: center; }
+#lps .profile-ai-citation {
+  display: block;
+  padding-top: 2px;
+  color: var(--accent);
+  font-size: 12px;
+}

@@ -6,11 +6,20 @@ import {
 import {bindDefinition, cleanText, defaultUniverses, migrateLook, moveFixture, nextAddress, normalizeUniverse,
   occupied, profileKey, profileMode, validateRig} from "./patch-model.mjs";
 import {normalizeProfile} from "./profile-model.mjs";
-import {assertSafeProfiles, outputUniverseLevels} from "./universe-output.mjs";
+import {assertSafeProfiles, incidentFixturePatch,outputUniverseLevels} from "./universe-output.mjs";
 import {mountFixtureLibrary} from "./fixture-library.mjs";
 import {mountInventory} from "./inventory.mjs";
+import {attachActionIcon, attachFixtureIcon, attachIcon} from "./icons.mjs";
 import {mountPatchGrid} from "./patch-grid.mjs";
 import {mountProfileControls, profileChannelHazard} from "./profile-controls.mjs";
+import {mountWorkspace} from "./workspace.mjs";
+import {deviceAddress, inspectedDevices, workspaceCounts, workspaceSearch} from "./workspace-data.mjs";
+import {mountPrintCenter} from "./print-center.mjs";
+import {mountLocalAssistant} from "./local-assistant.mjs";
+import {mountGroupMixer} from "./live-groups.mjs";
+import {mountStageTools} from "./stage-tools.mjs";
+import {mountEvents,normalizeEventLog} from "./event-log.mjs";
+import {mountFirebaseWorkspace} from "./firebase-workspace.mjs";
 
 (() => {
 
@@ -34,17 +43,19 @@ const nameInput = form.elements.cueName;
 const fadeInput = form.elements.fade;
 const progressBars = root.querySelectorAll("progress");
 const storageKey = "lichtregie-project-v2";
+const fixtureReservationsKey = "pgb-light-logical-id-reservations-v1";
 const backupKey = "lichtregie-project-backup-v1";
 const legacyStorageKey = "lichtpult-simulator-v1";
 const legacyPatchKey = "lichtpult-dmx-patch-v1";
 const appearanceKey = "lichtregie-appearance";
-const appearanceModes = new Set(["system", "light", "dark"]);
+const appearanceModes = new Set(["system", "light", "dark", "contrast", "night"]);
 const swatches = [
   ["Warmweiß", "#fff1c8"], ["Amber", "#ff914c"], ["Koralle", "#ff6d74"],
   ["Pink", "#e464b9"], ["Violett", "#704fff"], ["Eisblau", "#59e5ff"]
 ];
 const fadeFormat = new Intl.NumberFormat("de-DE", {maximumFractionDigits: 1});
-let state = readLocal() || defaults();
+const restoredState = readLocal();
+let state = restoredState || defaults();
 let selected = new Set(state.fixtures.length ? [0] : []);
 let fixtureButtons = [];
 let view = "live";
@@ -61,8 +72,28 @@ let transmission = null;
 let busy = false;
 let tester = null;
 let backupAt = 0;
+let workspace;
+let inventorySnapshot;
+let currentInstallation = "active";
+let incidentFrames = null;
+let incidentMode = "show";
+let incidentPlanAvailable = false;
+let arrangingCues = false;
+let fadePlayback = null;
+const notices = [];
+const workspaceMonitor = typeof BroadcastChannel === "function" ? new BroadcastChannel("pgb-light-monitor-v1") : null;
 const undoPatch = [];
 const redoPatch = [];
+const mixer = mountGroupMixer(field("group-mix"),()=>Boolean(session) && !busy && !incidentFrames);
+const stageTools = mountStageTools(root,{
+  isArranging:()=>layoutMode,fixtures:()=>state.fixtures,selection:()=>[...selected],
+  onSelect:next=>{finishTest();selected=next;renderSelection();},
+  onPositions:indices=>{
+    for (const index of indices) placeMarker(fixtureButtons[index].stageButton,state.fixtures[index]);
+    persist();
+    renderPatchRows();
+  }
+});
 
 function readLocal() {
   try {
@@ -80,12 +111,31 @@ function readLocal() {
   }
   catch { return null; }
 }
+function reserveFixtureId(proposed) {
+  const alphabet="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const prior=JSON.parse(localStorage.getItem(fixtureReservationsKey) || "[]");
+  if (!Array.isArray(prior)) throw Error("Die lokalen Geräte-ID-Reservierungen sind nicht lesbar.");
+  const reserved=new Set(prior);
+  const inProject=new Set(proposed.map(fixture=>fixture.id));
+  for (let attempt=0;attempt<128;attempt++) {
+    const bytes=crypto.getRandomValues(new Uint8Array(16));
+    const id=Array.from(bytes,byte=>alphabet[byte&31]).join("");
+    if (!/[A-Z]/.test(id) || !/[2-9]/.test(id) || reserved.has(id) || inProject.has(id)) continue;
+    reserved.add(id);
+    localStorage.setItem(fixtureReservationsKey,JSON.stringify([...reserved]));
+    return id;
+  }
+  throw Error("Eine eindeutige logische Geräte-ID konnte nicht reserviert werden.");
+}
 function persist() {
   const snapshot = {...state, lights: destination || state.lights};
   try {
     const serialized = JSON.stringify(snapshot);
     const previous = window.localStorage.getItem(storageKey);
     window.localStorage.setItem(storageKey, serialized);
+    field("project-save-state").textContent = "Lokal gespeichert";
+    field("project-save-state").dataset.error = "false";
+    updateWorkspaceStatus();
     if (previous && previous !== serialized && Date.now() - backupAt > 300000) {
       try {
         window.localStorage.setItem(backupKey, previous);
@@ -94,6 +144,8 @@ function persist() {
     }
   } catch {
     const message = "Das Projekt konnte nicht auf diesem Rechner gespeichert werden. Sichere es über „Projekt sichern“.";
+    field("project-save-state").textContent = "Speichern fehlgeschlagen";
+    field("project-save-state").dataset.error = "true";
     field("project-status").textContent = message;
     status(message);
   }
@@ -104,19 +156,23 @@ function button(label, action) {
   element.type = "button";
   element.textContent = label;
   element.addEventListener("click", action);
-  return element;
+  return attachActionIcon(element, label);
 }
 function showView(next) {
   if (next !== "setup") finishTest();
   view = next;
   if (next !== "setup") setLayoutMode(false);
-  for (const page of ["live", "setup", "patch", "settings"]) {
+  for (const page of ["live", "setup", "patch", "settings", "overview", "assistant", "notices", "incident", "events","cloud"]) {
     field(page).hidden = page !== next;
-    field(page + "-tab").setAttribute("aria-pressed", String(page === next));
   }
+  workspace?.selectPage(next);
   if (next === "setup" && !editingCue && !draftDirty) draftLights = cloneLook(state.lights);
   render();
   if (next === "patch") renderPatch();
+  if (next === "overview") refreshInventory();
+  if (next === "assistant") assistant.refresh();
+  if (next === "notices") renderNotices();
+  if (next === "incident") refreshIncidentStatus();
 }
 function setAppearance(value) {
   const mode = appearanceModes.has(value) ? value : "system";
@@ -124,7 +180,7 @@ function setAppearance(value) {
   field("appearance").value = mode;
   try { window.localStorage.setItem(appearanceKey, mode); }
   catch { /* The selected mode still applies for this session. */ }
-  window.lichtregie?.setAppearance(mode);
+  window.lichtregie?.setAppearance(mode === "night" ? "dark" : mode === "contrast" ? "system" : mode);
 }
 function savedAppearance() {
   try { return window.localStorage.getItem(appearanceKey); }
@@ -228,6 +284,7 @@ function select(index, event) {
 }
 function fixtureControls(fixture, index) {
   const stageButton = button(fixture.shortName || fixture.name, event => select(index, event));
+  attachFixtureIcon(stageButton,fixture.definition?.type || fixture.profile);
   stageButton.addEventListener("contextmenu", event => {
     if (session || busy) return;
     event.preventDefault();
@@ -235,28 +292,42 @@ function fixtureControls(fixture, index) {
   });
   placeMarker(stageButton, fixture);
   let pointer = null;
+  let dragged = false;
+  stageButton.addEventListener("click",event=>{
+    if (dragged) event.stopImmediatePropagation();
+    dragged = false;
+  },true);
   stageButton.addEventListener("pointerdown", event => {
     if (!layoutMode || event.button !== 0) return;
-    pointer = event.pointerId;
-    stageButton.setPointerCapture(pointer);
+    dragged = false;
+    pointer = {id:event.pointerId,x:event.clientX,y:event.clientY,
+      members:(selected.has(index)?[...selected]:[index]).map(slot=>({slot,x:state.fixtures[slot].x,y:state.fixtures[slot].y}))};
+    stageButton.setPointerCapture(pointer.id);
   });
   stageButton.addEventListener("pointermove", event => {
-    if (pointer !== event.pointerId) return;
+    if (pointer?.id !== event.pointerId || !dragged && Math.hypot(event.clientX-pointer.x,event.clientY-pointer.y)<3) return;
+    dragged = true;
     const area = field("stage-hits").getBoundingClientRect();
-    fixture.x = clamp(8, Math.round((event.clientX - area.left) / area.width * 100), 92);
-    fixture.y = clamp(8, Math.round((event.clientY - area.top) / area.height * 100), 92);
-    placeMarker(stageButton, fixture);
+    const step = field("stage-snap").checked ? 5 : 1;
+    const limit = value=>clamp(8,Math.round(value/step)*step,92);
+    for (const {slot,x,y} of pointer.members) {
+      const current = state.fixtures[slot];
+      current.x = limit(x+100*(event.clientX-pointer.x)/area.width);
+      current.y = limit(y+100*(event.clientY-pointer.y)/area.height);
+      placeMarker(fixtureButtons[slot].stageButton,current);
+    }
   });
   stageButton.addEventListener("lostpointercapture", () => {
     if (pointer === null) return;
     pointer = null;
+    if (!dragged) return;
     persist();
     renderPatchRows();
   });
   stageButton.addEventListener("keydown", event => {
     if (!layoutMode || !["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return;
     event.preventDefault();
-    const step = event.shiftKey ? 5 : 1;
+    const step = event.shiftKey || field("stage-snap").checked ? 5 : 1;
     const x = event.key === "ArrowLeft" ? -step : event.key === "ArrowRight" ? step : 0;
     const y = event.key === "ArrowUp" ? -step : event.key === "ArrowDown" ? step : 0;
     fixture.x = clamp(8, fixture.x + x, 92);
@@ -281,6 +352,7 @@ function setLayoutMode(enabled) {
   layoutMode = enabled;
   field("stage-layout").setAttribute("aria-pressed", String(enabled));
   field("stage-hits").classList.toggle("lp-stage-arranging", enabled);
+  field("stage-tools").hidden = !enabled;
 }
 function renderRig() {
   field("stage-hits").replaceChildren();
@@ -301,6 +373,7 @@ function renderRig() {
   field("stage-hits").hidden = state.fixtures.length === 0 && state.overlays.length === 0;
   field("rig-empty").hidden = state.fixtures.length > 0;
   const groups = [...new Set(state.fixtures.flatMap(fixture => fixture.groups))].sort((a, b) => a.localeCompare(b, "de"));
+  mixer.render(groups);
   field("device-groups").replaceChildren(...groups.map(group => {
     const control = button(group, () => {
       finishTest();
@@ -339,6 +412,8 @@ function renderSelection() {
   renderLevels();
   renderTest();
   renderPresets();
+  stageTools.selection(selected.size);
+  workspace?.updateInspector();
 }
 function groupMembers(group) {
   return state.fixtures.flatMap((fixture, index) => {
@@ -407,18 +482,39 @@ function renderTransport() {
   const active = state.cues[state.active];
   const activeTitle = active ? "Aktiv · " + active.name : "Manuelle Einstellung";
   const label = !session ? "Ausgabe aus" : state.blackout ? "Blackout aktiv" : activeTitle;
-  const ready = Boolean(session) && !busy;
+  const ready = Boolean(session) && !busy && !incidentFrames;
   field("state").textContent = editingCue ? `Entwurf · ${editingCue.name}` : "Neuer Entwurf";
   if (field("live-state").textContent !== label) field("live-state").textContent = label;
   field("master").value = String(state.master);
+  if (document.activeElement!==field("master-number")) field("master-number").value = String(Math.round(state.master));
   field("master-label").textContent = state.master + " %";
   field("black").dataset.active = String(state.blackout);
   field("black").textContent = state.blackout ? "Licht einschalten" : "Licht aus";
+  attachIcon(field("black"), state.blackout ? "lamp" : "lampOff");
   field("black").disabled = !ready;
+  field("black").title = state.blackout ? "Blackout aufheben" : "Blackout für die Showbeleuchtung";
   field("draft-output").disabled = !ready || Boolean(tester);
   field("draft-output").hidden = state.fixtures.length === 0;
   field("go").disabled = !ready || state.active + 1 >= state.cues.length;
   field("back").disabled = !ready || state.active < 1;
+  field("pause").disabled = !ready || !fadePlayback;
+  field("pause").textContent = fadePlayback?.paused ? "Fortsetzen" : "Pause";
+  attachIcon(field("pause"),fadePlayback?.paused ? "play" : "pause");
+  field("stop-fade").disabled = !ready || !fadePlayback;
+  field("master").disabled = Boolean(incidentFrames);
+  field("master-number").disabled = Boolean(incidentFrames);
+  field("incident-toggle").disabled = !session || busy || incidentMode!=="show";
+  field("incident-toggle").textContent = incidentFrames ? "Live-Bedienung freigeben" : "DMX-Signal halten";
+  attachIcon(field("incident-toggle"),"alert");
+  field("additional-incident").disabled = !incidentPlanAvailable || !session || busy || !inventory.getToken();
+  field("additional-incident").textContent = incidentMode==="incident" ? "Geprüfte Übergangsszene anfordern" : "Zusätzlichen Notfallmodus aktivieren";
+  field("resume-show").hidden = incidentMode!=="neutral";
+  field("resume-show").disabled = !session || busy || !inventory.getToken();
+  field("incident-state").textContent = incidentMode==="incident" ? "Zusätzlicher Notfallmodus aktiv." : incidentMode==="neutral" ?
+    "Übergangsszene aktiv. Die Show muss manuell gestartet werden." : incidentFrames ? "DMX-Signal wird gehalten."
+    : session ? "Live-Bedienung ist frei." : "Die DMX-Ausgabe ist aus.";
+  field("layout-cues").disabled = Boolean(incidentFrames) || !state.cues.length;
+  mixer.setEnabled(ready);
   const editingIndex = state.cues.indexOf(editingCue);
   field("add").disabled = editingIndex === -1 && state.cues.length >= cueLimit;
   field("add").textContent = editingIndex === -1 ? "Szene speichern" : "Änderungen speichern";
@@ -428,15 +524,19 @@ function renderTransport() {
   Array.from(field("cues").children).forEach((row, index) => {
     row.firstElementChild.setAttribute("aria-pressed", String(editingIndex === index));
   });
-  Array.from(field("scene-grid").children).forEach((tile, index) => {
-    tile.disabled = !ready;
-    tile.setAttribute("aria-current", String(Boolean(session) && state.active === index));
+  Array.from(field("scene-grid").children).forEach(tile => {
+    tile.disabled = arrangingCues ? Boolean(incidentFrames) : !ready;
+    tile.setAttribute("aria-current", String(Boolean(session) && state.active === Number(tile.dataset.sceneIndex)));
   });
+  workspace?.patchButtons(!session && !busy && (view==="patch" || view==="setup") && undoPatch.length>0,
+    !session && !busy && (view==="patch" || view==="setup") && redoPatch.length>0);
+  updateWorkspaceStatus();
 }
 function render() {
   renderSelection();
   renderTransport();
   if (view === "patch") renderMonitor();
+  if (view === "overview") workspace?.updateOverview();
 }
 function resetProgrammer() {
   draftLights = cloneLook(state.lights);
@@ -460,11 +560,41 @@ function editCue(cue) {
   render();
 }
 function renderCues() {
-  field("scene-grid").replaceChildren(...state.cues.map((cue, index) => {
-    const tile = button(cue.name, () => playCue(index));
+  const positions = state.cues.map((cue,index)=>({cue,index})).sort((a,b)=>(a.cue.tile?.order ?? a.index)-(b.cue.tile?.order ?? b.index));
+  field("scene-grid").replaceChildren(...positions.map(({cue,index}) => {
+    const tile = button(cue.name, () => arrangingCues ? editTile(cue,index) : playCue(index));
     const brightest = cue.lights.reduce((best, light) => light.level > best.level ? light : best, newLight());
     tile.className = "lp-scene";
-    tile.style.setProperty("--scene-color", brightest.color);
+    tile.dataset.sceneIndex = index;
+    tile.style.setProperty("--scene-color", cue.tile?.color || brightest.color);
+    tile.style.setProperty("--tile-span",String(cue.tile?.span || 1));
+    tile.style.setProperty("--tile-height",(cue.tile?.height || 92)+"px");
+    tile.draggable = arrangingCues;
+    tile.dataset.arranging = String(arrangingCues);
+    if (arrangingCues) {
+      tile.title = "Klicken zum Bearbeiten, ziehen zum Anordnen";
+      tile.addEventListener("dragstart",event=>event.dataTransfer.setData("application/x-pgb-scene",String(index)));
+      tile.addEventListener("dragover",event=>{
+        if (!event.dataTransfer.types.includes("application/x-pgb-scene")) return;
+        event.preventDefault();
+        tile.dataset.drop = "true";
+      });
+      tile.addEventListener("dragleave",()=>delete tile.dataset.drop);
+      tile.addEventListener("drop",event=>{
+        event.preventDefault();
+        delete tile.dataset.drop;
+        const from = positions.findIndex(item=>String(item.index)===event.dataTransfer.getData("application/x-pgb-scene"));
+        const to = positions.findIndex(item=>item.index===index);
+        if (from<0 || from===to) return;
+        const [item] = positions.splice(from,1);
+        positions.splice(to,0,item);
+        applyTileOrder(positions.map(entry=>entry.cue));
+      });
+    }
+    if (!arrangingCues && cue.tile?.shortcut) {
+      tile.setAttribute("aria-keyshortcuts","Alt+Shift+"+cue.tile.shortcut);
+      tile.title = "Alt + Umschalt + " + cue.tile.shortcut;
+    }
     return tile;
   }));
   field("empty").hidden = state.cues.length > 0;
@@ -497,21 +627,58 @@ function renderCues() {
     return row;
   }));
 }
+function applyTileOrder(ordered) {
+  ordered.forEach((cue,order)=>{cue.tile={...cue.tile,order};});
+  renderCues();
+  persist();
+}
+function editTile(cue,index) {
+  showForm("Szenentaste gestalten",[
+    ["span","Breite (Spalten)",cue.tile?.span || 1,{type:"number",min:1,max:3,step:1,required:true}],
+    ["height","Höhe (Pixel)",cue.tile?.height || 92,{type:"number",min:64,max:180,step:1,required:true}],
+    ["color","Tastenfarbe",cue.tile?.color || "#88a6cc",{type:"color"}],
+    ["position","Position im Raster",(cue.tile?.order ?? index)+1,{type:"number",min:1,max:state.cues.length,step:1,required:true}],
+    ["shortcut","Tastaturkürzel",cue.tile?.shortcut || "",[["","Ohne Kürzel"],...Array.from({length:9},(_,i)=>[String(i+1),"Alt + Umschalt + "+(i+1)])]]
+  ],values=>{
+    if (values.shortcut && state.cues.some(other=>other!==cue && other.tile?.shortcut===values.shortcut)) {
+      throw Error("Dieses Tastaturkürzel gehört bereits zu einer anderen Szene.");
+    }
+    const ordered = [...state.cues].sort((a,b)=>(a.tile?.order ?? state.cues.indexOf(a))-(b.tile?.order ?? state.cues.indexOf(b)));
+    ordered.splice(ordered.indexOf(cue),1);
+    ordered.splice(Number(values.position)-1,0,cue);
+    cue.tile = {span:Number(values.span),height:Number(values.height),color:values.color,shortcut:values.shortcut};
+    applyTileOrder(ordered);
+  });
+}
 function showFade(ratio, visible) {
   for (const progress of progressBars) {
     progress.value = ratio;
     progress.hidden = !visible;
   }
+  const tile = field("scene-grid").querySelector(`[data-scene-index="${state.active}"]`);
+  if (tile) {
+    let progress = tile.querySelector("progress");
+    if (visible && !progress) {
+      progress = document.createElement("progress");
+      progress.className = "lp-progress pgb-tile-fade";
+      progress.max = 1;
+      progress.setAttribute("aria-label","Überblendung der Szene");
+      tile.append(progress);
+    }
+    if (visible) progress.value = ratio;
+    else progress?.remove();
+  }
 }
 function stopFade() {
   if (animationId) cancelAnimationFrame(animationId);
   animationId = 0;
+  fadePlayback = null;
   destination = null;
   showFade(0, false);
 }
 function playCue(index) {
   const cue = state.cues[index];
-  if (!cue || !session || busy) return;
+  if (!cue || !session || busy || incidentFrames) return;
   finishTest();
   invalidatePatchHistory();
   stopFade();
@@ -525,23 +692,38 @@ function playCue(index) {
   }
   const from = cloneLook(state.lights);
   const to = cloneLook(cue.lights);
-  const started = performance.now();
+  fadePlayback = {from,to,started:performance.now(),duration:cue.fade*1000,elapsed:0,paused:false};
   destination = to;
   showFade(0, true);
   renderTransport();
-  function frame(now) {
-    const ratio = clamp(0, (now - started) / (cue.fade * 1000), 1);
-    state.lights = ratio === 1 ? to : interpolateLights(from, to, ratio, state.fixtures);
-    showFade(ratio, true);
-    if (ratio < 1) {
-      animationId = requestAnimationFrame(frame);
-    } else {
-      stopFade();
-      liveClock = now;
-      persist();
-    }
+  animationId = requestAnimationFrame(fadeFrame);
+}
+function fadeFrame(now) {
+  if (!fadePlayback || fadePlayback.paused) return;
+  const {from,to,started,duration} = fadePlayback;
+  const ratio = clamp(0,(now-started)/duration,1);
+  state.lights = ratio === 1 ? to : interpolateLights(from,to,ratio,state.fixtures);
+  showFade(ratio,true);
+  if (ratio < 1) animationId = requestAnimationFrame(fadeFrame);
+  else {
+    stopFade();
+    liveClock = now;
+    renderTransport();
+    persist();
   }
-  animationId = requestAnimationFrame(frame);
+}
+function pauseFade() {
+  if (!fadePlayback) return;
+  if (fadePlayback.paused) {
+    fadePlayback.paused = false;
+    fadePlayback.started = performance.now() - fadePlayback.elapsed;
+    animationId = requestAnimationFrame(fadeFrame);
+  } else {
+    cancelAnimationFrame(animationId);
+    fadePlayback.elapsed = performance.now() - fadePlayback.started;
+    fadePlayback.paused = true;
+  }
+  renderTransport();
 }
 function editLight(patch) {
   for (const index of selected) {
@@ -581,12 +763,25 @@ field("master").addEventListener("input", event => {
   render();
 });
 field("master").addEventListener("change", persist);
-field("live-tab").addEventListener("click", () => showView("live"));
-field("setup-tab").addEventListener("click", () => showView("setup"));
-field("patch-tab").addEventListener("click", () => showView("patch"));
+field("master-number").addEventListener("change",event=>{
+  if (incidentFrames) return;
+  const value = event.target.valueAsNumber;
+  if (Number.isFinite(value)) state.master = clamp(0,Math.round(value),100);
+  event.target.value = String(Math.round(state.master));
+  render();
+  persist();
+});
 field("stage-layout").addEventListener("click", () => setLayoutMode(!layoutMode));
-field("settings-tab").addEventListener("click", () => showView("settings"));
 field("appearance").addEventListener("change", event => setAppearance(event.target.value));
+field("stage-zoom").addEventListener("change",event=>{
+  field("stage-hits").style.width = Number(event.target.value)*100 + "%";
+});
+field("layout-cues").addEventListener("click",()=>{
+  arrangingCues = !arrangingCues;
+  field("layout-cues").setAttribute("aria-pressed",String(arrangingCues));
+  renderCues();
+  renderTransport();
+});
 if (window.lichtregie) {
   field("update-setting").hidden = false;
   field("online-web").hidden = true;
@@ -615,7 +810,7 @@ for (const control of root.querySelectorAll("[data-fixture-group]")) {
   });
 }
 field("draft-output").addEventListener("click", () => {
-  if (!session || busy || tester) return;
+  if (!session || busy || tester || incidentFrames) return;
   invalidatePatchHistory();
   stopFade();
   state.active = -1;
@@ -640,7 +835,7 @@ for (const [control, offset] of [["cue-up", -1], ["cue-down", 1]]) {
   });
 }
 field("black").addEventListener("click", () => {
-  if (!session || busy) return;
+  if (!session || busy || incidentFrames) return;
   finishTest();
   state.blackout = !state.blackout;
   render();
@@ -648,6 +843,12 @@ field("black").addEventListener("click", () => {
 });
 field("go").addEventListener("click", () => playCue(state.active + 1));
 field("back").addEventListener("click", () => playCue(state.active - 1));
+field("pause").addEventListener("click",pauseFade);
+field("stop-fade").addEventListener("click",()=>{
+  stopFade();
+  renderTransport();
+  persist();
+});
 nameInput.addEventListener("input", () => nameInput.setCustomValidity(""));
 form.addEventListener("input", () => { draftDirty = true; });
 form.addEventListener("submit", event => {
@@ -699,6 +900,7 @@ function renderTest() {
 }
 
 function toggleTest() {
+  if (incidentFrames) return;
   if (tester) {
     finishTest();
     render();
@@ -986,7 +1188,7 @@ function addProfileDevices(options) {
     const suffix = count > 1 ? " " + (index + 1) : "";
     const slot = proposed.length;
     const name = cleanText(override?.name, 40) || base.slice(0, 40 - suffix.length) + suffix;
-    const fixture = normalizeFixture({id: crypto.randomUUID(), name, profile: "custom",
+    const fixture = normalizeFixture({id: reserveFixtureId(proposed), name, profile: "custom",
       profileRef: {id: profile.id, revision: profile.revision, modeId: mode.id}, start, universe, shared: Boolean(options.shared),
       shortName: cleanText(options.shortName, 20 - suffix.length) + (options.shortName ? suffix : ""),
       number: options.number ? Number(options.number) + index : null, groups: groupList, location: options.location, notes: options.notes,
@@ -1034,7 +1236,7 @@ function duplicateDevices(ids) {
     const length = (addresses.at(-1) ?? first) - first + 1;
     const offset = addresses.length ? nextAddress(proposed, fixture.universe, length) - first : 0;
     const copy = moveFixture(fixture, fixture.universe, offset);
-    copy.id = crypto.randomUUID();
+    copy.id = reserveFixtureId(proposed);
     copy.name = fixture.name.slice(0, 34) + " Kopie";
     copy.number = null;
     copy.shared = false;
@@ -1079,6 +1281,8 @@ function showForm(title, fields, submit, extra) {
   const form = document.createElement("form");
   const heading = document.createElement("h2");
   heading.textContent = title;
+  heading.id = "pgb-local-dialog-title";
+  dialog.setAttribute("aria-labelledby",heading.id);
   form.append(heading);
   const inputs = {};
   for (const [name, labelText, value, options] of fields) {
@@ -1091,6 +1295,7 @@ function showForm(title, fields, submit, extra) {
       Object.assign(input, options);
     }
     input.value = value ?? "";
+    input.setAttribute("aria-label",labelText);
     if (input.type === "checkbox") input.checked = value === true;
     label.append(input);
     inputs[name] = input;
@@ -1232,10 +1437,12 @@ function updatePatchGrid() {
     fixtures: state.fixtures.map(fixture => ({...fixture, start: fixture.start ?? occupied(fixture)[0],
       footprint: profileMode(fixture)?.footprint, modeId: fixture.profileRef?.modeId,
       profileName: fixture.definition ? [fixture.definition.manufacturer, fixture.definition.model].filter(Boolean).join(" ") : "",
-      modeName: profileMode(fixture)?.name})),
+      modeName: profileMode(fixture)?.name, profileManufacturer:fixture.definition?.manufacturer,
+      profileType:fixture.definition?.type, modeChannels:profileMode(fixture)?.channels})),
     universes: state.universes, active: view === "patch", locked: busy || Boolean(session),
     canUndo: Boolean(undoPatch.length), canRedo: Boolean(redoPatch.length)
   });
+  workspace?.patchButtons(!session && !busy && undoPatch.length>0,!session && !busy && redoPatch.length>0);
 }
 
 const dmxKey = document.querySelector('meta[name="lichtregie-session"]').content;
@@ -1349,7 +1556,7 @@ function addFixture() {
     const channels = !fixtureStart.disabled && fixtureStart.value !== ""
       ? profileChannels(profile, fixtureStart.valueAsNumber) : emptyChannels();
     const slot = state.fixtures.length;
-    const fixture = normalizeFixture({id: crypto.randomUUID(), name, profile, channels,
+    const fixture = normalizeFixture({id: reserveFixtureId(state.fixtures), name, profile, channels,
       x: 14 + (slot % 4) * 24, y: Math.min(68, 36 + Math.floor(slot / 4) * 7)});
     checkFixturePatch([...state.fixtures, fixture]);
     rememberPatch();
@@ -1457,7 +1664,8 @@ function savedPort() {
 }
 async function request(path, data, {signal} = {}) {
   const headers = {"X-Lichtpult-Key": dmxKey};
-  const timeout = AbortSignal.timeout(path === "/profiles/ai/analyze" ? 180000 : path === "/outputs/start" || path === "/inventory" ? 15000 : 2500);
+  const timeout = AbortSignal.timeout(path === "/profiles/ai/analyze" ? 180000 :
+    path === "/outputs/start" || path === "/inventory" ? 15000 : path === "/firebase/workspace" ? 28000 : 2500);
   const options = {headers, signal: signal ? AbortSignal.any([signal, timeout]) : timeout};
   if (data !== undefined) {
     headers["Content-Type"] = "application/json";
@@ -1466,15 +1674,22 @@ async function request(path, data, {signal} = {}) {
   }
   const response = await fetch(path, options);
   const result = await response.json();
-  if (!response.ok) throw Error(result.error || "Die lokale Verbindung ist fehlgeschlagen.");
+  if (!response.ok) throw Object.assign(Error(result.error || "Die lokale Verbindung ist fehlgeschlagen."),{status:response.status});
   return result;
 }
-function status(label) {
+function status(label, level = "info") {
   field("dmx-status").textContent = label;
+  if (notices[0]?.message !== label) {
+    notices.unshift({message:label,level,time:Date.now()});
+    notices.splice(80);
+  }
+  if (view === "notices") renderNotices();
+  updateWorkspaceStatus();
 }
 function renderDmx() {
-  field("dmx-toggle").disabled = busy;
+  field("dmx-toggle").disabled = busy || Boolean(session && incidentMode==="incident");
   field("dmx-toggle").textContent = session ? "DMX stoppen" : "DMX starten";
+  attachIcon(field("dmx-toggle"), session ? "stop" : "plug");
   field("dmx-config").disabled = !!session || busy;
   const mode = field("dmx-mode");
   mode.textContent = session ? "DMX aktiv" : "DMX aus";
@@ -1496,13 +1711,13 @@ async function refreshPorts() {
       select.add(new Option([port.path, port.name, port.serialNumber].filter(Boolean).join(" · "), port.path));
     }
     if (compatible.some(port => port.path === previous)) select.value = previous;
-    if (!session && !busy) {
+    if (!session && !busy && (field("dmx-config").querySelector("details").open || state.universes.some(universe=>universe.kind==="usb"))) {
       const missing = mk2 ? "Kein FTDI-Port für das MK2 gefunden. Prüfe den USB-Anschluss und den FTDI-Treiber."
         : "Kein serieller Port gefunden. Schließe das USB-DMX-Interface an.";
-      status(compatible.length ? "DMX-Ausgabe aus" : missing);
+      status(compatible.length ? "DMX-Ausgabe aus" : missing,compatible.length ? "info" : "warning");
     }
   } catch (error) {
-    status(error.message);
+    status(error.message,"error");
   }
 }
 async function probeInterface() {
@@ -1530,6 +1745,8 @@ function forgetSession() {
   clearInterval(transmission);
   transmission = null;
   session = null;
+  mixer.reset();
+  clearIncident();
   finishTest();
   renderStageOutput();
   const target = destination;
@@ -1563,14 +1780,20 @@ async function startDmx() {
     rememberPort();
     status("DMX-Ausgänge werden geöffnet …");
     const lastFrames = outputUniverseLevels({...state, blackout: true});
-    const {id} = await request("/outputs/start", {outputs: destinations, frames: lastFrames, safeFrames: lastFrames});
+    const activeFixtures=state.fixtures.filter(fixture=>occupied(fixture).length &&
+      destinations.some(output=>output.universe===fixture.universe));
+    const ready=await request("/outputs/start", {outputs:destinations,frames:lastFrames,safeFrames:lastFrames,fixturePatch:incidentFixturePatch(activeFixtures)});
     state.blackout = true;
-    session = {id, destinations, lastFrames, sending: false};
+    session = {id:ready.id,destinations,lastFrames:ready.frames || lastFrames,sending:false};
+    if (ready.mode) {
+      incidentPlanAvailable=true;
+      applyApprovedOutput(ready);
+    }
     status("DMX-Ausgabe aktiv · " + destinations.length + (destinations.length === 1 ? " Universum" : " Universen"));
     transmission = setInterval(transmit, 40);
   } catch (error) {
     if (!configured) showView("patch");
-    status(error.message);
+    status(error.message,"error");
   } finally {
     busy = false;
     renderDmx();
@@ -1581,9 +1804,20 @@ async function transmit() {
   if (!current || current.sending || busy) return;
   current.sending = true;
   try {
-    const frames = outputUniverseLevels(state, (performance.now() - liveClock) / 1000, tester);
-    await request("/outputs/frame", {id: current.id, frames});
+    const frames = incidentFrames || outputUniverseLevels(state, (performance.now() - liveClock) / 1000, tester,mixer.mix);
+    const sent=await request("/outputs/frame", {id: current.id, frames});
     if (session === current) {
+      if (sent.mode && sent.mode!==incidentMode) {
+        stopFade();
+        finishTest();
+        incidentMode=sent.mode;
+        incidentFrames={};
+        root.dataset.incident="true";
+        status("Der DMX-Dienst hält einen freigegebenen Zustand. Die Ausgabewerte stehen in dieser Ansicht noch nicht fest.","warning");
+        renderDmx();
+        current.lastFrames={};
+        return;
+      }
       current.lastFrames = frames;
       renderMonitor();
       if (view === "setup") renderStageOutput();
@@ -1592,7 +1826,7 @@ async function transmit() {
     if (session === current && !busy) {
       forgetSession();
       renderDmx();
-      status(error.message);
+      status(error.message,"error");
     }
   } finally {
     current.sending = false;
@@ -1600,19 +1834,100 @@ async function transmit() {
 }
 async function stopDmx() {
   if (!session || busy) return;
+  if (incidentMode==="incident") return;
+  if (incidentMode==="show" && incidentFrames && !window.confirm("DMX beenden und das gehaltene Signal durch die Abschaltwerte der Showbeleuchtung ersetzen?")) return;
   busy = true;
   renderDmx();
   try {
     await request("/outputs/stop", {id: session.id, safeFrames: outputUniverseLevels({...state, blackout: true})});
     status("DMX-Ausgabe aus");
   } catch (error) {
-    status(error.message);
+    status(error.message,"error");
   } finally {
     forgetSession();
     busy = false;
     renderDmx();
   }
 }
+function clearIncident() {
+  incidentMode="show";
+  incidentFrames = null;
+  root.dataset.incident = "false";
+}
+async function refreshIncidentStatus() {
+  try {
+    const configuration=await request("/outputs/incident",{action:"status"});
+    incidentPlanAvailable=configuration.available;
+    field("incident-config").textContent=configuration.available
+      ? "Lokale Notfallplandatei vorhanden. Die Freigabe und der aktive Patch werden vor der Ausgabe geprüft."
+      : "Kein freigegebener zusätzlicher Notfallplan hinterlegt.";
+    if (configuration.mode!=="show" && !session) {
+      field("incident-config").textContent+=" Gespeicherter Wiederanlaufzustand: "+configuration.mode+".";
+    }
+  } catch(error) {
+    incidentPlanAvailable=false;
+    field("incident-config").textContent=error.message;
+  }
+  renderTransport();
+}
+function applyApprovedOutput(reply) {
+  stopFade();
+  finishTest();
+  incidentMode=reply.mode;
+  incidentFrames=reply.frames || null;
+  root.dataset.incident=String(incidentMode!=="show");
+  if (incidentFrames && session) session.lastFrames=incidentFrames;
+  if (reply.mode==="show") {
+    state.active=-1;
+    state.lights=state.fixtures.map(()=>newLight());
+    state.blackout=true;
+    persist();
+  }
+}
+async function changeApprovedOutput(action) {
+  if (!session || busy) return;
+  const token=inventory.getToken();
+  if (!token) return;
+  if (action==="release" && !window.confirm("Zusätzlichen Notfallmodus beenden und die geprüfte Übergangsszene ausgeben?")) return;
+  if (action==="resume" && !window.confirm("Übergangsszene beenden und die Showbedienung im Blackout freigeben?")) return;
+  const active=session;
+  busy=true;
+  renderDmx();
+  try {
+    const result=await request("/outputs/incident",{action,id:active.id,token});
+    if (session!==active) return;
+    applyApprovedOutput(result);
+    status(result.warning || (result.mode==="incident" ? "Zusätzlicher Notfallmodus aktiv" :
+      result.mode==="neutral" ? "Geprüfte Übergangsszene aktiv" : "Showbedienung im Blackout freigegeben"),result.warning?"error":"warning");
+  } catch(error) {
+    status(error.message,"error");
+  } finally {
+    busy=false;
+    renderDmx();
+  }
+}
+field("additional-incident").addEventListener("click",()=>changeApprovedOutput(incidentMode==="incident"?"release":"activate"));
+field("resume-show").addEventListener("click",()=>changeApprovedOutput("resume"));
+field("incident-toggle").addEventListener("click",()=>{
+  if (!session || busy) return;
+  if (incidentFrames) {
+    if (!window.confirm("Notfallmodus beenden und die Bedienung der Showbeleuchtung wieder freigeben?")) return;
+    clearIncident();
+    status("Live-Bedienung wieder freigegeben");
+  } else {
+    if (tester) {
+      status("Beende zuerst den Gerätetest und prüfe die laufende Showausgabe.","warning");
+      field("incident-state").textContent = "Beende zuerst den Gerätetest.";
+      return;
+    }
+    if (!window.confirm("Das zuletzt bestätigte DMX-Signal halten und Live-Befehle sperren?")) return;
+    stopFade();
+    incidentFrames = structuredClone(session.lastFrames);
+    root.dataset.incident = "true";
+    status("DMX-Signal manuell gehalten","warning");
+  }
+  render();
+});
 field("dmx-addresses").addEventListener("change", event => {
   if (!Object.hasOwn(event.target.dataset, "dmxChannel")) return;
   const index = Number(event.target.dataset.dmxChannel);
@@ -1652,11 +1967,19 @@ field("dmx-toggle").addEventListener("click", () => session ? stopDmx() : startD
 let preferredUniverse = 1;
 const library = mountFixtureLibrary(field("fixture-library"), {
   onPatch: addProfileDevices, request,
+  async getKnowledgeReviewer() {
+    const token=inventory.getToken();
+    if (!token) return null;
+    const access=await request("/inventory",{action:"auth-status",token});
+    return access.account && ["admin","editor"].includes(access.role) ? {...access.account,token} : null;
+  },
+  openPrint: options => printCenter.open(options),
   getUniverses: () => [...state.universes].sort((a, b) => Number(b.id === preferredUniverse) - Number(a.id === preferredUniverse)),
   openExternal: window.lichtregie?.openSource
 });
 const patchGrid = mountPatchGrid(field("patch-grid"), {
   onMove: moveDevices, onEdit: editDevices, onDuplicate: duplicateDevices, onDelete: deleteDevices,
+  openPrint: options => printCenter.open(options),
   onAdd: universe => { preferredUniverse = universe; library.open({page: "add"}); },
   onUniverse: configureUniverse,
   onUndo: () => stepPatch(undoPatch, redoPatch), onRedo: () => stepPatch(redoPatch, undoPatch)
@@ -1668,9 +1991,14 @@ const profileControls = mountProfileControls(field("profile-controls"), {
     return false;
   }
 });
-field("library-open").addEventListener("click", () => library.open());
 const inventory = mountInventory(field("inventory"), {
   request,
+  onContext: context=>{
+    setInventoryContext(context.snapshot,context.installation);
+    workspace?.setAccount(context.access?.account?.id);
+  },
+  onPrint: options=>printCenter.open(options),
+  openLabelEditor: assetId=>printCenter.open({report:"labels",assetId}),
   getFixtures: () => state.fixtures.map(fixture => {
     const ref = fixture.profileRef;
     const address = occupied(fixture)[0];
@@ -1678,7 +2006,237 @@ const inventory = mountInventory(field("inventory"), {
       mode: ref?.modeId || "", address: address ? "U" + String(fixture.universe).padStart(2, "0") + ":" + String(address).padStart(3, "0") : "Ungepatcht"};
   })
 });
-field("inventory-open").addEventListener("click", () => inventory.open());
+const assistant = mountLocalAssistant(field("assistant-content"),{apiKey:dmxKey});
+const printCenter = mountPrintCenter(field("print-center"), {
+  getData: ()=>({state,selection:[...selected].map(index=>state.fixtures[index]?.id).filter(Boolean),
+    project:projectTitle(),profiles:library.getProfiles(),installation:currentInstallation,installationTitle:installationTitle()}),
+  getInventory: ()=>inventory.getSnapshot().catch(error=>{
+    if (error.message.includes("Inventarzugriff")) return null;
+    throw error;
+  }),
+  loadQr: id=>inventory.getLabel(id),
+  getLogo: ()=>"/gemeinde.png",
+  print: window.lichtregie?.printDocument,
+  savePdf: window.lichtregie?.saveDocumentPdf
+});
+const eventWorkspace = mountEvents(field("events-content"),{
+  data:()=>state.eventLog,change:log=>{state.eventLog=normalizeEventLog(log);persist();},
+  form:showForm,openPrint:options=>printCenter.open(options)
+});
+mountFirebaseWorkspace(field("cloud-content"),{
+  request,
+  getProject:()=>({
+    version:2,projectName:state.projectName, fixtures:state.fixtures,cues:state.cues,presets:state.presets,
+    overlays:state.overlays,catalogue:state.catalogue,master:100,blackout:true,active:-1,lights:state.fixtures.map(()=>newLight()),
+    universes:state.universes.map(({id,name})=>({id,name,kind:"virtual"}))
+  }),
+  acceptProject:project=>{
+    editingPatch();
+    const restored=restoreProject(project);
+    if (!restored) throw Error("Der Cloud-Entwurf enthält kein gültiges Lichtprojekt.");
+    const localRoutes=new Map(state.universes.map(item=>[item.id,item]));
+    const fingerprint=(fixtures,universe)=>JSON.stringify(fixtures.filter(device=>device.universe===universe).map(device=>
+      [device.id,device.profile,device.profileRef,device.definition,device.channels,device.start,device.shared]).sort((a,b)=>a[0].localeCompare(b[0])));
+    restored.universes=restored.universes.map(({id,name})=>{
+      const local=localRoutes.get(id);
+      if (local && fingerprint(restored.fixtures,id)===fingerprint(state.fixtures,id)) return {...local,name};
+      return {id,name,kind:"virtual"};
+    });
+    restored.active=-1;
+    restored.blackout=true;
+    restored.master=100;
+    restored.lights=restored.fixtures.map(()=>newLight());
+    restored.eventLog=state.eventLog;
+    validateRig(restored.fixtures,restored.universes);
+    if (!window.confirm("Diese validierte Cloud-Fassung lokal übernehmen? Aktuelle Daten werden als Projektsicherung abgelegt.")) return false;
+    localStorage.setItem(backupKey,JSON.stringify(state));
+    backupAt=Date.now();
+    invalidatePatchHistory();
+    reloadProject(restored);
+    return true;
+  }
+});
+
+function projectTitle() { return state.projectName || "Unbenanntes Projekt"; }
+function installationTitle() {
+  return inventorySnapshot?.installations?.find(item=>item.key===currentInstallation)?.title || "Aktive Installation";
+}
+function setInventoryContext(snapshot,installation = currentInstallation) {
+  inventorySnapshot = snapshot;
+  currentInstallation = installation;
+  workspace?.updateInspector();
+  if (view === "overview") workspace?.updateOverview();
+  updateWorkspaceStatus();
+}
+async function refreshInventory() {
+  const snapshot = await inventory.getSnapshot().catch(()=>undefined);
+  setInventoryContext(snapshot);
+  return snapshot;
+}
+function updateWorkspaceStatus() {
+  field("project-title").textContent = projectTitle();
+  field("installation-title").textContent = installationTitle();
+  field("status-config").textContent = `${state.universes.length} konfiguriert · ${session?.destinations.length || 0} aktiv`;
+  field("status-operations").textContent = incidentMode==="incident" ? "Zusätzlicher Notfallmodus aktiv" : incidentMode==="neutral" ?
+    "Übergangsszene aktiv" : incidentFrames ? "DMX-Signal manuell gehalten" :
+    state.blackout && session ? "Blackout" : draftDirty ? "Entwurf in Bearbeitung" : view === "live" ? "Live-Steuerung" : "Bearbeitung";
+  const title = projectTitle() + " · PGB Light";
+  if (document.title !== title) document.title = title;
+  workspaceMonitor?.postMessage({kind:"snapshot",project:projectTitle(),installation:installationTitle(),
+    status:field("dmx-status").textContent,mode:field("status-operations").textContent,active:Boolean(session),
+    universes:state.universes.map(item=>({name:item.name,id:item.id,kind:item.kind,active:session?.destinations.some(output=>output.universe===item.id) || false})),
+    cues:state.cues.map((cue,index)=>({name:cue.name,active:Boolean(session) && state.active===index})),
+    frames:session?.lastFrames ?? {}});
+}
+workspaceMonitor?.addEventListener("message",event=>{if (event.data?.kind === "request") updateWorkspaceStatus();});
+function renderNotices() {
+  const host = field("notices-list");
+  host.replaceChildren(button("USB-Prüfung öffnen",()=>field("hardware-usb").click()),
+    ...(window.lichtregie?.openMonitor?[button("Ausgabemonitor öffnen",()=>window.lichtregie.openMonitor())]:[]));
+  if (!notices.length) {
+    const message = document.createElement("p");
+    message.textContent = "Seit dem Start sind keine Meldungen eingegangen.";
+    host.append(message);
+  }
+  for (const item of notices) {
+    const row = document.createElement("p");
+    row.className = "pgb-notice";
+    row.dataset.level = item.level;
+    const time = document.createElement("time");
+    time.dateTime = new Date(item.time).toISOString();
+    time.textContent = new Intl.DateTimeFormat("de-DE",{timeStyle:"medium"}).format(item.time);
+    row.append(time,`${{info:"Information",warning:"Warnung",error:"Fehler"}[item.level]} · ${item.message}`);
+    host.append(row);
+  }
+}
+function openWorkspacePrint() {
+  if (view === "patch") return printCenter.open({report:"patch"});
+  if (view === "setup") return printCenter.open({report:"stage"});
+  return printCenter.open();
+}
+function jump(next,target,openDetails = false) {
+  showView(next);
+  const node = field(target);
+  if (openDetails) node.querySelector("details").open = true;
+  node.scrollIntoView({block:"start"});
+  (node.matches("button,select,input") ? node : node.querySelector("button,select,input"))?.focus({preventScroll:true});
+}
+const goToInv = (page,view)=>()=>inventory.open({page,view});
+const item = (id,label,icon,open,options = {})=>({id,label,icon,open,...options});
+const mainItem = (id,label,icon,tab=id)=>item(id,label,icon,()=>showView(id),{view:id,field:tab+"-tab",control:"lp-"+id});
+const subItem = (id,label,icon,page,target,details)=>item(id,label,icon,()=>jump(page,target,details),{view:page});
+const modal = (id,label,icon,open,field)=>item(id,label,icon,open,{modal:true,field});
+const nav = [
+  ["Lichtsteuerung",[
+    item("overview","Übersicht","patch",()=>showView("overview")),
+    mainItem("live","Live","play"),
+    subItem("stage","Bühnenansicht","map","setup","stage-hits"),
+    mainItem("setup","Programmer","faders"),
+    subItem("cues","Szenen und Cue-Liste","play","setup","cues"),
+    subItem("presets","Presets","faders","setup","preset-add"),
+    subItem("effects","Effekte","effect","setup","effects")
+  ]],
+  ["Geräte und DMX",[
+    mainItem("patch","Patch","patch"),
+    modal("library","Gerätebibliothek","library",()=>library.open(),"library-open"),
+    modal("add-fixture","Gerät hinzufügen","plus",()=>library.open({page:"add"})),
+    modal("manufacturers","Hersteller","library",()=>library.open({page:"manufacturers"})),
+    subItem("interfaces","DMX-Interfaces","plug","patch","dmx-config",true),
+    subItem("dmx-monitor","DMX-Monitor","monitor","patch","monitor-universe")
+  ]],
+  ["Infrastruktur",[
+    modal("cables","Verkabelung","cable",goToInv("cables")),
+    modal("planning","Anlagenplan","map",goToInv("planning","map")),
+    modal("power","Stromversorgung","power",goToInv("planning","power")),
+    modal("network","Lichttechnik-Netzwerk","node",goToInv("planning","network"))
+  ]],
+  ["Inventar und Betrieb",[
+    modal("inventory","Inventar","box",goToInv("assets"),"inventory-open"),
+    modal("maintenance","Wartung und Prüfungen","wrench",goToInv("operations","maintenance")),
+    modal("loan","Ausleihe","loan",goToInv("operations","loan")),
+    modal("purchases","Beschaffung","purchase",goToInv("operations","procurement")),
+    item("events","Veranstaltungen","history",()=>{showView("events");eventWorkspace.render("");},{view:"events"}),
+    item("checks","Lichttechnik-Check","check",()=>{showView("events");eventWorkspace.render("check");},{view:"events"}),
+    item("handover","Dienstübergabe","loan",()=>{showView("events");eventWorkspace.render("handover");},{view:"events"}),
+    item("fault","Störungen","alert",()=>{showView("events");eventWorkspace.render("fault");},{view:"events"}),
+    item("diagnostics","Meldungen und Diagnose","bug",()=>showView("notices"))
+  ]],
+  ["Sicherheit",[
+    item("incident","Notfallmodus","alert",()=>showView("incident")),
+    modal("safety","Sicherheitsbeleuchtung","emergencyLamp",goToInv("safety"))
+  ]],
+  ["Werkzeuge",[
+    item("assistant","KI-Assistent","spark",()=>showView("assistant")),
+    modal("labels","Etiketteneditor","qr",()=>printCenter.open({report:"labels"})),
+    modal("print","Druckzentrum","print",()=>printCenter.open()),
+    ...(window.lichtregie?.openMonitor?[item("secondary","Ausgabemonitor öffnen","monitor",()=>window.lichtregie.openMonitor())]:[])
+  ]],
+  ["Verwaltung",[
+    item("cloud","Firebase-Projektentwürfe","node",()=>showView("cloud")),
+    modal("accounts","Benutzer und Rechte","team",goToInv("accounts")),
+    modal("history","Änderungshistorie","history",goToInv("audit")),
+    mainItem("settings","Einstellungen","settings")
+  ]]
+];
+workspace = mountWorkspace(root,{navigation:nav,
+  actions:{
+    undo:()=>{if (!session && !busy && (view==="patch" || view==="setup")) stepPatch(undoPatch,redoPatch);},
+    redo:()=>{if (!session && !busy && (view==="patch" || view==="setup")) stepPatch(redoPatch,undoPatch);},
+    duplicate:()=>{if (view==="setup" && selected.size && !session && !busy) duplicateDevices([...selected].map(index=>state.fixtures[index].id));},
+    selectAll:()=>{if (view==="setup") { finishTest(); selected=new Set(state.fixtures.map((_,index)=>index)); renderSelection(); }},
+    print:openWorkspacePrint,save:persist,
+    fullscreen:()=>{if (document.fullscreenElement) document.exitFullscreen().catch(()=>{}); else root.requestFullscreen().catch(()=>{});},
+    rename:()=>showForm("Projekt benennen",[["name","Projektname",state.projectName || "",{maxLength:80}]],({name})=>{
+      state.projectName = cleanText(name,80);
+      persist();
+    })
+  },
+  inspect:()=>inspectedDevices([...selected].map(index=>state.fixtures[index]).filter(Boolean),inventorySnapshot,currentInstallation,
+    selected.size && !session && !busy ? ()=>editDevices([...selected].map(index=>state.fixtures[index].id)) : null),
+  overview:()=>({
+    metrics:workspaceCounts(state,inventorySnapshot,library.getProfiles(),session?.destinations || [],notices),
+    lists:[
+      ["Aktiver Zustand",[{label:field("dmx-status").textContent},
+        ...(state.eventLog?.active?[{label:"Veranstaltung · "+state.eventLog.events.find(item=>item.id===state.eventLog.active)?.title}]:[]),
+        ...(state.cues[state.active] && session?[{label:"Aktive Szene · "+state.cues[state.active].name}]:[])]],
+      ["Letzte Meldungen",notices.slice(0,5).map(entry=>({label:entry.message}))]
+    ]
+  }),
+  find:async ()=>workspaceSearch(state,await inventory.getSnapshot().catch(()=>null),library.getProfiles(),{
+    fixture:index=>{showView("setup"); select(index,{}); field("stage-hits").scrollIntoView();},
+    cue:index=>{showView("setup"); editCue(state.cues[index]);},
+    preset:()=>jump("setup","preset-add"),
+    universe:id=>{showView("patch"); patchGrid.selectUniverse?.(id); field("monitor-universe").value = id; renderMonitor();},
+    profile: profile=>library.open({profileId:profile.id,revision:profile.revision}),
+    asset: assetId=>inventory.open({page:"assets",assetId}),
+    maintenance: goToInv("operations","maintenance")
+  })
+});
+const accent = field("accent");
+window.lichtregie?.onPrintPreview?.(openWorkspacePrint);
+try {
+  const stored = localStorage.getItem("pgb-light-accent");
+  if ([...accent.options].some(option=>option.value===stored)) accent.value = stored;
+} catch { /* Default accent remains available. */ }
+document.documentElement.dataset.accent = accent.value;
+accent.addEventListener("change",()=>{
+  document.documentElement.dataset.accent = accent.value;
+  try { localStorage.setItem("pgb-light-accent",accent.value); } catch { /* Keep current accent. */ }
+});
+field("project-save-state").textContent = restoredState ? "Lokal gespeichert" : "Neues Projekt";
+for (const [control, icon] of Object.entries({
+  "live-tab":"play", "setup-tab":"faders", "patch-tab":"patch", "library-open":"library",
+  "inventory-open":"box", "settings-tab":"settings", go:"play", back:"arrowLeft", "new-cue":"plus",
+  "stage-layout":"map", "dmx-refresh":"refresh", "dmx-probe":"check", update:"refresh",
+  "project-export":"download", "project-import":"upload", "project-restore":"history",
+  "hardware-usb":"plug", "hardware-print":"print", "stop-fade":"stop"
+})) attachIcon(field(control), icon);
+field("hardware-usb").addEventListener("click", () => {
+  showView("patch");
+  field("dmx-config").querySelector("details").open = true;
+  field("dmx-port").focus();
+});
+field("hardware-print").addEventListener("click", () => printCenter.open({report:"calibration"}));
 field("stage-edit").addEventListener("click", editStageObjects);
 field("test-device").addEventListener("click", toggleTest);
 field("test-apply").addEventListener("click", setRawTestValue);
@@ -1725,11 +2283,20 @@ document.addEventListener("keydown", event => {
     finishTest();
     render();
   }
+  if (view!=="live" || arrangingCues || !session || busy || incidentFrames || event.repeat || !event.altKey || !event.shiftKey ||
+      event.metaKey || event.ctrlKey || !/^Digit[1-9]$/.test(event.code) || event.target.closest?.("input,textarea,select,[contenteditable=true]") ||
+      root.querySelector("dialog[open]")) return;
+  const index = state.cues.findIndex(cue=>cue.tile?.shortcut===event.code.at(-1));
+  if (index!==-1) {
+    event.preventDefault();
+    playCue(index);
+  }
 });
 renderRig();
 renderAddAddress();
 renderCues();
 renderDmx();
 refreshPorts();
+refreshInventory();
 
 })();

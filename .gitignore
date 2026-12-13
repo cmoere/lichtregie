@@ -2,3 +2,6 @@ node_modules/
 dist/
 .DS_Store
 *.zip
+firebase-debug.log
+database-debug.log
+ui-debug.log

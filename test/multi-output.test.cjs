@@ -4,7 +4,7 @@ const assert = require("node:assert/strict");
 const {EventEmitter, once} = require("node:events");
 const {test} = require("node:test");
 const {setImmediate: nextTurn} = require("node:timers/promises");
-const {artDmxPacket, sacnDataPacket, createOutputManager} = require("../lib/multi-output.cjs");
+const {artDmxPacket, sacnDataPacket, createOutputManager, assertProtectedOutputs} = require("../lib/multi-output.cjs");
 
 const cid = Buffer.from("caa95141b72d4b36bcf9b42594119926", "hex");
 const levels = (first, last = first) => {
@@ -217,4 +217,81 @@ test("ein ungültiger Stop-Frame beendet die Ausgabe mit dem gespeicherten siche
   await assert.rejects(manager.stop(id, {1: [1, 2, 3]}), /512 Werte/);
   assert.equal(manager.busy, false);
   assert.deepEqual(sent.map(({packet}) => packet[18]), [34, 9, 9, 9]);
+});
+
+test("geschützte physische Ziele können auch mit Nullwerten und anderem Universum nicht geöffnet werden", async () => {
+  const {createSocket, sockets} = udpFixture();
+  const {SerialPort, ports} = usbFixture();
+  const restrictions = {blockedDestinations: [art, {kind: "usb", path: "COM7"}]};
+  const manager = createOutputManager({createSocket, SerialPort, platform: "win32",
+    assertOutputAllowed: (outputs, context, platform) => assertProtectedOutputs(outputs, restrictions, context, platform)});
+  await assert.rejects(manager.start([{...art, universe: 23}], {23: levels(0)}), /Schutzsperre/);
+  const usb = {kind: "usb", path: "com7", profile: "eurolite-mk2", universe: 1};
+  await assert.rejects(manager.start([usb], {1: levels(0)}), /Schutzsperre/);
+  assert.equal(ports.length, 0);
+  assert.equal(sockets.length, 0);
+  assert.throws(() => assertProtectedOutputs([art], {unresolvedPaths: ["unbekannter Anschluss"]}), /ungeklärt/);
+  assert.throws(() => assertProtectedOutputs([{...art, universe: 23}], {blockedUniverses: [1]}), /Ausgabebindung/);
+  assert.doesNotThrow(() => assertProtectedOutputs([art], {blockedLogicals: ["dokumentation"]}));
+  assert.throws(() => assertProtectedOutputs([art], {blockedLogicals: ["dokumentation"]}, {fixtureIds: ["dokumentation"]}),
+    /Schutzsperre/);
+});
+
+test("Schutzsperren gelten auch für laufende Frames und Abschlussframes einschließlich sACN Release", async () => {
+  const {createSocket, sent, sockets} = udpFixture();
+  const restrictions = {blockedDestinations: []};
+  const manager = createOutputManager({createSocket, repeatDelayMs: 1, reportError() {},
+    assertOutputAllowed: (outputs, context) => assertProtectedOutputs(outputs, restrictions, context)});
+  const first = await manager.start([sacn], {2: levels(18)}, {safeFrames: {2: levels(22)}});
+  restrictions.blockedDestinations.push(sacn);
+  await assert.rejects(manager.frame(first.id, {2: levels(0)}), /Schutzsperre/);
+  await assert.rejects(manager.stop(first.id, {2: levels(255)}), /Schutzsperre/);
+  assert.equal(sockets[0].closed, true);
+  assert.deepEqual(sent.map(({packet}) => packet[126]), [18]);
+});
+
+function incidentPlan() {
+  return {version: 19, approvedBy: "Betriebsleitung", approvedAt: "2026-03-05T13:08:00.000Z",
+    incidentFrames: {1: levels(91)}, neutralFrames: {1: levels(19)}};
+}
+
+test("Notfallwerte haben Vorrang vor Rohdaten und bleiben bis zur gesonderten Freigabe wirksam", async () => {
+  const {createSocket, sent} = udpFixture();
+  const manager = createOutputManager({createSocket, repeatDelayMs: 1});
+  const {id} = await manager.start([art], {1: levels(34)});
+  const plan = incidentPlan();
+  const activated = await manager.activateIncident(id, plan);
+  assert.equal(activated.mode, "incident");
+  assert.equal(activated.version, 19);
+  assert.equal(activated.frames[1][0], 91);
+  plan.incidentFrames[1][0] = 9;
+  activated.frames[1][0] = 7;
+  assert.deepEqual(await manager.frame(id, {1: levels(255)}), {mode: "incident", version: 19});
+  await assert.rejects(manager.stop(id, {1: levels(0)}), /Beende zuerst/);
+  assert.equal((await manager.releaseIncident(id)).frames[1][0], 19);
+  assert.deepEqual(await manager.frame(id, {}), {mode: "neutral", version: 19});
+  assert.deepEqual(await manager.resumeShow(id), {mode: "show"});
+  await manager.frame(id, {1: levels(44)});
+  await manager.stop(id);
+  assert.deepEqual(sent.map(({packet}) => packet[18]), [34, 91, 91, 19, 19, 44, 19, 19, 19]);
+});
+
+test("Wiederanlauf und Watchdog verwenden die hinterlegte zusätzliche Notfallausgabe", async () => {
+  const {createSocket, sockets, sent} = udpFixture();
+  const manager = createOutputManager({createSocket, keepaliveMs: 30, repeatDelayMs: 1});
+  await manager.start([art], {1: levels(34)}, {safeFrames: {1: levels(8)}, incidentPlan: incidentPlan()});
+  await once(sockets[0], "transport-closed", {signal: AbortSignal.timeout(1500)});
+  assert.deepEqual(sent.map(({packet}) => packet[18]), [91, 91, 91, 91]);
+});
+
+test("eine Notfallaktivierung verdrängt einen noch wartenden gewöhnlichen Frame", async () => {
+  const {createSocket, sent} = udpFixture();
+  const manager = createOutputManager({createSocket, repeatDelayMs: 1});
+  const {id} = await manager.start([art], {1: levels(34)});
+  const pending = manager.frame(id, {1: levels(255)});
+  const activation = manager.activateIncident(id, incidentPlan());
+  assert.deepEqual(await pending, {mode: "incident", version: 19});
+  assert.equal((await activation).frames[1][0], 91);
+  await manager.shutdown();
+  assert.deepEqual(sent.map(({packet}) => packet[18]), [34, 91, 91, 91, 91, 91]);
 });

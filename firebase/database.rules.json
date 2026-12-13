@@ -1,0 +1,37 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "pgbLightV5": {
+      "$organization": {
+        "members": {
+          "$uid": {
+            ".read": "auth != null && auth.uid === $uid"
+          }
+        },
+        "projects": {
+          "$project": {
+            "members": {
+              "$uid": {
+                ".read": "auth != null && auth.uid === $uid && root.child('pgbLightV5').child($organization).child('members').child(auth.uid).exists()"
+              }
+            },
+            "draft": {
+              ".read": "auth != null && (root.child('pgbLightV5').child($organization).child('members').child(auth.uid).val() === 'admin' || root.child('pgbLightV5').child($organization).child('members').child(auth.uid).val() === 'editor' || root.child('pgbLightV5').child($organization).child('members').child(auth.uid).val() === 'viewer') && (root.child('pgbLightV5').child($organization).child('projects').child($project).child('members').child(auth.uid).val() === 'editor' || root.child('pgbLightV5').child($organization).child('projects').child($project).child('members').child(auth.uid).val() === 'viewer')",
+              ".write": "auth != null && newData.exists() && (root.child('pgbLightV5').child($organization).child('members').child(auth.uid).val() === 'admin' || root.child('pgbLightV5').child($organization).child('members').child(auth.uid).val() === 'editor') && root.child('pgbLightV5').child($organization).child('projects').child($project).child('members').child(auth.uid).val() === 'editor' && ((!data.exists() && newData.child('revision').val() === 1) || (data.exists() && newData.child('revision').val() === data.child('revision').val() + 1 && newData.child('operation').val() !== data.child('operation').val()))",
+              ".validate": "newData.hasChildren(['schema','revision','payload','name','author','editedAt','operation'])",
+              "schema": {".validate":"newData.val() === 1"},
+              "revision": {".validate":"newData.isNumber() && newData.val() >= 1 && newData.val() <= 1000000000"},
+              "payload": {".validate":"newData.isString() && newData.val().length > 1 && newData.val().length <= 1048576"},
+              "name": {".validate":"newData.isString() && newData.val().length > 0 && newData.val().length <= 80"},
+              "author": {".validate":"newData.val() === auth.uid"},
+              "editedAt": {".validate":"newData.isNumber() && newData.val() === now"},
+              "operation": {".validate":"newData.isString() && newData.val().matches(/^[A-Za-z0-9_-]{1,80}$/)"},
+              "$other": {".validate":false}
+            }
+          }
+        }
+      }
+    }
+  }
+}

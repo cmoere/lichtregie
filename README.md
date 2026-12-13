@@ -1,6 +1,6 @@
-# Lichtregie
+# PGB Light
 
-Lichtregie ist ein Desktop-Lichtpult für macOS und Windows. Die deutschsprachige Oberfläche verbindet Gerätebibliothek, DMX-Patch, Geräteplan, Programmer und Szenentasten. Sie unterstützt helle und dunkle Darstellung.
+PGB Light ist ein Desktop-Lichtpult für macOS und Windows. Die deutschsprachige Oberfläche verbindet Gerätebibliothek, DMX-Patch, Geräteplan, Programmer, Szenentasten, Inventar und Druckzentrum. Bedienung und technische Grenzen beschreibt die [Dokumentation zur Arbeitsfläche und zum Drucksystem](docs/pgb-light.md).
 
 Die Installer für Windows und macOS stehen unter [GitHub Releases](https://github.com/cmoere/lichtregie/releases/latest).
 
@@ -58,24 +58,21 @@ Starte die Ausgabe mit **DMX starten**. Die App beginnt im Blackout und schaltet
 - **Gerät testen** ist für ein ausgewähltes Profilgerät mit laufender physischer Ausgabe verfügbar. Achte bei Moving Heads auf einen freien Bewegungsbereich. Der Test kann einen dokumentierten Rohwert, Feinkanal oder Standardwert senden. Geschützte Befehle brauchen eine Bestätigung und werden kurzzeitig ausgegeben. Durch **Test beenden**, Escape, Wechsel der Auswahl oder Blackout kehrt die App zur normalen Ausgabe zurück.
 - **Grand Master** und **Blackout** wirken abhängig von der Kanalrolle und den dokumentierten Werten. Positions-, Relais- und Gerätebefehle werden dabei getrennt behandelt. Halte Not- und Rettungswegbeleuchtung in ihrer eigenen Sicherheitsanlage.
 
-## KI-Assistent
+## Lokale KI und Profilanalyse
 
-Der KI-Assistent ist optional. Der lokale Backend-Prozess verwendet den Schlüssel des ausgewählten Anbieters aus seiner Umgebung. Übergib Zugangsdaten über die Umgebungs- oder Geheimnisverwaltung des Betriebssystems. Soll die Desktop-App die Variablen übernehmen, starte sie aus derselben Umgebung.
+**KI-Assistent** und **Gerätebibliothek → Mit KI erstellen** verwenden lokal installierte Ollama-Modelle. Die App verbindet sich über Loopback mit dem Dienst. Text- und Bildfunktionen richten sich nach den tatsächlich installierten Modellen. PDF-Textimport verwendet optional `pdftotext`. Für geeignete gescannte Dokumente und Tabellen bietet die Profilanalyse bei verfügbaren Werkzeugen lokales OCR mit `pdftoppm` und Tesseract.
 
-| Anbieter | API-Schlüssel | Optionale Modellvariablen |
-| --- | --- | --- |
-| OpenAI | `OPENAI_API_KEY` | `LICHTREGIE_OPENAI_MODEL`, `LICHTREGIE_OPENAI_SEARCH_MODEL` |
-| Google Gemini | `GEMINI_API_KEY` | `LICHTREGIE_GEMINI_MODEL`, `LICHTREGIE_GEMINI_SEARCH_MODEL` |
+Die Profilanalyse erstellt einen Entwurf mit Quellenbezug. Unsichere Fundstellen und unvollständige Kanalbereiche müssen vor der Profilfreigabe geprüft und korrigiert werden. **KI-Wissen & Lernhistorie** führt bestätigte Fassungen, widersprüchliche Einträge und zurückgezogene Freigaben. Der Lichtbetrieb hat Vorrang vor rechenintensiven Analysen. [Offizielle Ollama-Dokumentation](https://docs.ollama.com/)
 
-Der Assistent akzeptiert Hersteller und Modell, Firmware-Hinweise, Hersteller- und Handbuchlinks, DMX-Tabellen als Text sowie bis zu vier PDF-, Bild- oder Textdateien mit insgesamt 8 MB. Er verwendet die Websuche des gewählten Anbieters und dessen PDF-/Bildverarbeitung für Text, gescannte Dokumente und Tabellen. Die Anbietermodelle extrahieren strukturierte Daten anhand des Profilschemas. Die Spalten- und Seitenerkennung hängt von der Qualität der Quelle und vom Modell ab.
+## Firebase und Ausgabeschutz
 
-Die ausgewählten Unterlagen werden zur Analyse an den gewählten Anbieter übertragen. Lichtregie zeigt reale Arbeitsphasen, Quellenangaben, Widersprüche, offene Werte und vom Anbieter gemeldeten Tokenverbrauch. Eine Auswertung lässt sich abbrechen oder wiederholen. Erfolgreiche Entwürfe werden für 20 Minuten im Arbeitsspeicher wiederverwendet. Korrigiere im Editor die offenen Angaben und bestätige anschließend Modellversion, DMX-Modi und Quellen. Die KI-Endpunkte sind vom physischen Ausgabepfad getrennt.
+**Verwaltung → Firebase-Projektentwürfe** verbindet berechtigte Firebase-Konten mit einem gemeinsamen Lichtprojektentwurf. Die Übernahme in die lokale Show ist ein eigener Prüfschritt. Die Installations- und Regelkonfiguration für den Emulator sowie der Stand der Produktionsfreigabe sind dokumentiert. [Inbetriebnahme des v5-Stands](docs/v5-inbetriebnahme.md)
 
-Die Anbieter-Integration kann um weitere Adapter ergänzt werden. Anthropic und lokale Modelle sind in diesem Stand noch nicht angebunden. Ein vollständiger Abruf aktueller Anbieterantworten benötigt einen API-Schlüssel mit Modellzugriff.
+**Sicherheit → Sicherheitsbeleuchtung** führt die unabhängige Anlage in einer eigenen Dokumentationsansicht. Die lokale Ausgabesperre berücksichtigt dokumentierte physische Pfade. Das Verfahren für einen zusätzlichen Notfallplan für freigegebene Veranstaltungsleuchten ist separat beschrieben. [Sicherheitsbeleuchtung](docs/sicherheitsbeleuchtung.md) · [Ausgabeschutz und Notfallplan](docs/ausgabeschutz.md)
 
 ## Inventar und Kabel
 
-Unter **Inventar** verwaltest du Geräte, Kabel, Standorte und Behälter. Gerätezuordnung, Planungsverbindungen, QR-Etiketten, Speicherort und Wiederherstellung sind in der [Inventar-Dokumentation](docs/inventar.md) beschrieben.
+Unter **Inventar** verwaltest du Geräte, Kabel, Standorte und Behälter. Dort findest du Anlagenpläne mit Strom- und Netzwerkplanung, Wartung, Ausleihe, Beschaffung und persönliche Inventarrollen. Die Bedienung, Sicherung und Hardware-Prüfung beschreibt die [Inventar-Dokumentation](docs/inventar.md).
 
 ## Speichern und Kompatibilität
 
@@ -96,14 +93,14 @@ RDM erfordert einen bidirektionalen Treiber und ein kompatibles Interface. Für 
 | `public/patch-model.mjs`, `public/patch-grid.mjs`, `public/patch-grid.css` | Mehrere Universen, Patch-Operationen, Raster, Adresskonflikte und Export |
 | `public/universe-output.mjs`, `lib/multi-output.cjs` | Berechnete Gerätewerte, physische Ausgänge und Zeitüberwachung |
 | `public/profile-controls.mjs`, `public/profile-controls.css` | Automatische Bedienelemente, gemeinsame Kanäle und Pixel |
-| `lib/profile-ai.cjs`, `public/profile-ai.mjs`, `public/profile-ai.css` | KI-Anbieter und Analyseoberfläche |
+| `lib/profile-ai.cjs`, `public/profile-ai.mjs`, `public/profile-ai.css` | Lokale Ollama-Profilanalyse und Freigabeoberfläche |
 | `public/app.js`, `public/show-model.mjs`, `public/index.html`, `public/styles.css` | Integration in Projekt, Programmer, Bühne, Szenen und Speicherung |
 | `server.cjs`, `desktop.cjs`, `preload.cjs` | Lokale Routen, Desktopstart, Quellenlinks sowie PDF und Druck |
-| `test/fixture-modes.test.mjs`, `test/multi-output.test.cjs`, `test/profile-ai.test.cjs` | Regressionstests für Profile, Patch, Ausgabe und Anbieteranbindung |
+| `test/fixture-modes.test.mjs`, `test/multi-output.test.cjs`, `test/profile-ai.test.cjs` | Regressionstests für Profile, Patch, DMX-Ausgabe und lokale Profilanalyse |
 
 ### Referenzen
 
 - Bedienung und Geräteorganisation. [Lightkey Gerätebibliothek](https://lightkeyapp.com/de/fixtures) · [Lightkey Hilfe](https://lightkeyapp.com/de/help) · [Technische Daten](https://lightkeyapp.com/de/specs)
 - Geräteformate und Herstellerdefinitionen. [Open Fixture Library](https://open-fixture-library.org/) · [OFL Quellcode](https://github.com/OpenLightingProject/open-fixture-library) · [GDTF-Spezifikation](https://gdtf.eu/gdtf/file-spec/) · [QLC+](https://www.qlcplus.org/)
 - Physische Protokolle. [Art-Net 4](https://art-net.org.uk/downloads/art-net.pdf) · [ETC sACN](https://github.com/ETCLabs/sACN) · [OLA EUROLITE-Treiber](https://github.com/OpenLightingProject/ola/blob/master/plugins/usbdmx/EurolitePro.cpp)
-- Dokumentenverarbeitung und Recherche. [OpenAI Responses API](https://platform.openai.com/docs/api-reference/responses) · [Gemini API](https://ai.google.dev/api/generate-content)
+- Lokale Analyse und Cloud-Verwaltung. [Ollama](https://docs.ollama.com/) · [Firebase Realtime Database](https://firebase.google.com/docs/database) · [Firebase Local Emulator Suite](https://firebase.google.com/docs/emulator-suite)
