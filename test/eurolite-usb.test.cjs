@@ -5,9 +5,9 @@ const {test} = require("node:test");
 const {createEuroliteUsb} = require("../lib/eurolite-usb.cjs");
 const {createOutputManager, assertProtectedOutputs} = require("../lib/multi-output.cjs");
 
-function fixture(serial = "EU42", claimError) {
+function fixture(serial = "EU42", claimError, shortTransfer = false) {
   const operations = [];
-  const endpoint = {address:2, transferType:2, transfer(data, callback) { operations.push(data); callback(); }};
+  const endpoint = {address:2, transferType:2, transfer(data, callback) { operations.push(data); callback(null, data.length - Number(shortTransfer)); }};
   const device = {
     busNumber:1, deviceAddress:4, deviceDescriptor:{idVendor:0x0403,idProduct:0x6001,iSerialNumber:3},
     open(config = true) { operations.push(config ? "open" : "descriptor"); },
@@ -67,4 +67,13 @@ test("uneindeutige oder belegte USB-Geräte bleiben ohne Ausgabe und USB-Schutzs
   assert.equal(busy.operations.at(-1),"close");
   assert.ok(!busy.operations.some(Buffer.isBuffer));
   assert.throws(() => assertProtectedOutputs([route],{blockedDestinations:[{kind:"usb",path:"/dev/cu.usbserial-EU42"}]}, {}, "darwin"), /Schutzsperre/);
+});
+
+test("eine gekürzte USB-Übertragung wird nicht als gesendet bestätigt", async () => {
+  const {device} = fixture("EU42", undefined, true);
+  const usb = createEuroliteUsb({platform:"darwin",getDevices:()=>[device]});
+  const transport = usb.transport(route.path);
+  await transport.open();
+  try { await assert.rejects(transport.write(frames[1]), /Unvollständiger DMX-Frame \(517 von 518 Byte\)/); }
+  finally { await transport.close(); }
 });
