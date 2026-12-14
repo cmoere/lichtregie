@@ -1,3 +1,5 @@
+import {lucideIcons} from "./lucide-icons.mjs";
+
 const svg = "http://www.w3.org/2000/svg";
 const paths = {
   play: "M8 5l12 7-12 7z",
@@ -91,13 +93,17 @@ export function attachIcon(node, name) {
   }
   const glyph = node.ownerDocument.createElementNS(svg, "svg");
   glyph.classList.add("lp-icon");
+  // Same drawing as GottesdienstRegie: Lucide shapes, 1.8 stroke, round caps.
   for (const [attribute, value] of Object.entries({viewBox: "0 0 24 24", fill: "none", stroke: "currentColor",
-    "stroke-width": "1.7", "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true", focusable: "false"})) {
+    "stroke-width": "1.8", "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true", focusable: "false"})) {
     glyph.setAttribute(attribute, value);
   }
-  const shape = node.ownerDocument.createElementNS(svg, "path");
-  shape.setAttribute("d", paths[name]);
-  glyph.append(shape);
+  const shapes = Object.hasOwn(lucideIcons, name) ? lucideIcons[name] : [["path", {d: paths[name]}]];
+  for (const [tag, attributes] of shapes) {
+    const shape = node.ownerDocument.createElementNS(svg, tag);
+    for (const [attribute, value] of Object.entries(attributes)) shape.setAttribute(attribute, value);
+    glyph.append(shape);
+  }
   node.classList.add("lp-has-icon");
   node.dataset.icon = name;
   node.prepend(glyph);

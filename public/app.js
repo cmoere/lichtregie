@@ -668,7 +668,7 @@ function renderCues() {
       span.textContent = value;
       edit.append(span);
     }
-    const remove = button("×", () => {
+    const remove = attachIcon(button("", () => {
       if (!window.confirm(`Szene „${cue.name}“ löschen?`)) return;
       if (cue === editingCue) resetProgrammer();
       if (index === state.active) stopFade();
@@ -680,7 +680,7 @@ function renderCues() {
       const neighbor = field("cues").children[Math.min(index, state.cues.length - 1)];
       if (neighbor) neighbor.firstElementChild.focus();
       else nameInput.focus();
-    });
+    }), "close");
     remove.setAttribute("aria-label", "Szene „" + cue.name + "“ löschen");
     row.append(edit, remove);
     return row;
@@ -1194,13 +1194,13 @@ function renderPresets() {
   field("presets").replaceChildren(...state.presets.map((preset, index) => {
     const row = document.createElement("li");
     const apply = button(preset.name, () => applyPreset(preset));
-    const remove = button("×", () => {
+    const remove = attachIcon(button("", () => {
       if (!window.confirm("Preset „" + preset.name + "“ löschen?")) return;
       invalidatePatchHistory();
       state.presets.splice(index, 1);
       persist();
       renderPresets();
-    });
+    }), "close");
     remove.setAttribute("aria-label", "Preset " + preset.name + " löschen");
     row.append(apply, remove);
     return row;

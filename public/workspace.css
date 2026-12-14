@@ -22,7 +22,7 @@
   --danger: light-dark(#973b3d,#e5797b);
   --danger-surface: light-dark(#fbeeee,#45292b);
   --focus: #608f9a;
-  --font-ui: -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+  --font-ui: system-ui,-apple-system,"Segoe UI",sans-serif;
   --font-tech: ui-monospace,"SFMono-Regular",Consolas,monospace;
   --font-label: .86rem;
   --font-body: 1rem;

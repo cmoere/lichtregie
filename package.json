@@ -9,7 +9,8 @@
     "start": "node server.cjs",
     "desktop": "electron .",
     "dist": "electron-builder",
-    "test": "node --check desktop.cjs && node --check preload.cjs && node --check server.cjs && node --check public/app.js && node --check lib/inventory-store.cjs && node --check lib/inventory-api.cjs && node --test"
+    "test": "node --check desktop.cjs && node --check preload.cjs && node --check server.cjs && node --check public/app.js && node --check lib/inventory-store.cjs && node --check lib/inventory-api.cjs && node --test",
+    "icons": "node scripts/build-icons.cjs"
   },
   "engines": {
     "node": ">=22.16.0"
@@ -23,7 +24,8 @@
   },
   "devDependencies": {
     "electron": "^45.0.0",
-    "electron-builder": "^26.0.12"
+    "electron-builder": "^26.0.12",
+    "lucide": "1.78.0"
   },
   "build": {
     "appId": "io.github.cmoere.lichtregie",

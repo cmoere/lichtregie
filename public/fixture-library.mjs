@@ -5,7 +5,7 @@ import {
 import {mountProfileAI,validateAiEvidenceCoverage} from "./profile-ai.mjs";
 import {catalogueProfiles} from "./fixture-catalogue.mjs";
 import {importGdtf} from "./gdtf-import.mjs";
-import {attachActionIcon} from "./icons.mjs";
+import {attachActionIcon, attachIcon} from "./icons.mjs";
 import {mountTechnicalTable, printTechnicalSheet} from "./technical-table.mjs";
 import {brandLogo,editBrandAssets} from "./brand-assets.mjs";
 
@@ -528,12 +528,12 @@ export function mountFixtureLibrary(container, {
 
     function favoriteButton(profile) {
       const starred = library.favorites.includes(profile.id);
-      const favorite = action(starred ? "★" : "☆", () => {
+      const favorite = attachIcon(action("", () => {
         toggleFavorite(profile);
         redraw();
         [...left.querySelectorAll(".fl-star")].find(button => button.dataset.profileId === profile.id)?.focus();
         announce(starred ? "Aus den Favoriten entfernt." : "Zu den Favoriten hinzugefügt.");
-      }, "fl-star");
+      }, "fl-star"), "star");
       favorite.dataset.profileId = profile.id;
       favorite.setAttribute("aria-label", `${title(profile)} als Favorit`);
       favorite.setAttribute("aria-pressed", String(starred));
