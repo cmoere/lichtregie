@@ -1,0 +1,38 @@
+name: Apple silicon release fallback
+
+on:
+  push:
+    branches: [release-0.12.0-arm64-fallback]
+    paths: [.github/workflows/arm64-release-fallback.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  arm64-installer:
+    runs-on: xcode-27
+    timeout-minutes: 25
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: test "$(uname -m)" = arm64
+      - run: npm ci
+      - run: npm test
+      - run: npm run dist -- --mac dmg --arm64 --publish never
+      - name: Check packaged macOS app and disk image
+        shell: bash
+        run: |
+          set -euo pipefail
+          apps=(dist/mac*/Lichtregie.app)
+          codesign --verify --deep "${apps[0]}"
+          "${apps[0]}/Contents/MacOS/Lichtregie" --smoke-test
+          hdiutil verify dist/*.dmg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-mac-arm64
+          path: dist/*-mac-arm64.dmg
+          if-no-files-found: error
