@@ -51,3 +51,20 @@ Jedes Protokoll enthält ein Datum, die Zuständigkeit, eine bearbeitbare Prüfl
 **Druckvorschau / PDF** öffnet das gespeicherte Einzelprotokoll mit Unterschriftsbereich im Druckzentrum. Von dort aus lässt sich das Dokument drucken oder mit **PDF speichern** als Datei ablegen. Die Listenfunktion druckt die aktuell angezeigte Seite der gefilterten Protokollübersicht.
 
 Die Protokolle liegen in der lokalen SQLite-Inventardatenbank und sind in deren Sicherungen enthalten. Bestehende Geräte- und Betriebsfunktionen teilen sich den Inventarzugang. Konten mit Lesezugriff können Protokolle öffnen und drucken. Administration, Inventarbearbeitung und Wartung können Protokolle speichern. Gleichzeitige Bearbeitungen werden vor dem Speichern anhand der Revision erkannt. Bei Konflikten kann die eigene Fassung als separates Protokoll gespeichert werden.
+
+### Prüfungen am Handy erfassen
+
+1. Öffne in der App **Betrieb → Protokolle**. Wähle das Gerät, das Inventarobjekt oder **Allgemeine Protokolle**. Bei einem physischen Inventarobjekt kannst du auch sein Etikett über **QR-Code scannen** einlesen. Die Desktop-App unterstützt Kamera, Bild und Code-Eingabe.
+2. Öffne **Prüf-Link und QR-Code**, starte das Prüfportal und wähle Protokollart und Webadresse. Am Handy kannst du den erzeugten QR-Code mit der Kamera öffnen oder den kopierten Link im Browser aufrufen.
+3. Erfasse Befunde und Folgemaßnahmen. Füge bei Bedarf bis zu drei Fotos mit Beschriftung hinzu. Der Browser verkleinert die Bilder und erzeugt neue JPEG-Dateien. Die Fotos werden mit dem Protokoll in der lokalen SQLite-Inventardatenbank samt Sicherungen gespeichert.
+4. Übermittle das Protokoll. Die Seite zeigt die Protokoll-ID und eine Druckansicht mit Fotos. In der App öffnest du den Eintrag in der Geräteakte oder unter **Betrieb → Protokolle**. Mit **Neu laden** holst du gerade eingegangene Einträge ab. Der Desktop-PDF-Export enthält die Fotos und ihre Beschriftungen.
+
+Der App-Rechner muss laufen. Standardmäßig ist das Prüfportal nach dem Einschalten über Port **4398** im selben vertrauenswürdigen WLAN erreichbar. Wähle die IP-Adresse, die zum WLAN des Handys gehört. Ein Prüf-Link gilt zwei Stunden, ist widerrufbar und erlaubt genau eine Einreichung. Die Person am Handy benötigt dafür kein Inventarkonto. Kamera- und Dateizugriff werden auf dem jeweils verwendeten Gerät freigegeben.
+
+Für einen Zugang außerhalb des lokalen Netzes lässt sich ein eigener HTTPS-Reverse-Proxy verwenden. Setze vor dem App-Start `PGB_INSPECTION_PUBLIC_URL` auf dessen HTTPS-Ursprung, etwa `https://pruefung.example.org`. Das Prüfportal bindet dann an `127.0.0.1:4398`. Der Proxy leitet ausschließlich diesen Port weiter und erhält den ursprünglichen Host-Header. Der Lichtpult-Dienst auf Port 4397 bleibt lokal.
+
+## Desktop-Betrieb
+
+Unter **Einstellungen → Desktop-Betrieb** lässt sich **Bildschirm wach halten** aktivieren. PGB Light hält den Bildschirm auch bei minimiertem Fenster über die Energiesparfunktion des Betriebssystems wach. Beim Beenden gibt die App den Bildschirm frei. Die Auswahl wird für den nächsten Start gespeichert. Manuelle Sperren und erzwungene Systemrichtlinien gelten weiterhin. Ob ein separat eingerichteter Bildschirmschoner oder eine automatische Sperre greift, hängt von den Systemeinstellungen ab.
+
+**PGB Light bei Anmeldung starten** verwaltet den Autostart für das eigene Benutzerkonto auf macOS und Windows. Auf macOS erscheint bei Bedarf ein Hinweis zur Freigabe in den Systemeinstellungen. Unter Windows lässt sich der Eintrag auch unter **Einstellungen → Apps → Autostart** verwalten. Die App startet bei Anmeldung. Die DMX-Ausgabe startet erst nach einer bewussten Aktion in PGB Light.

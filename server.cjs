@@ -20,6 +20,7 @@ const {createFirebaseWorkspace} = require("./lib/firebase-workspace.cjs");
 const {createIncidentControl} = require("./lib/incident-control.cjs");
 const {createShowWorkspace} = require("./lib/show-workspace.cjs");
 const {createMusicOsc} = require("./lib/music-osc.cjs");
+const {createInspectionPortal} = require("./lib/inspection-portal.cjs");
 
 const host = "127.0.0.1";
 const portNumber = 4397;
@@ -41,6 +42,7 @@ let localAssistant;
 let inventory;
 let incidentControl;
 let activeOutput;
+let inspectionPortal;
 const firebaseEmulator = process.env.PGB_FIREBASE_EMULATOR==="1";
 const firebaseWorkspace = createFirebaseWorkspace({emulator:firebaseEmulator,
   workstationId:()=>showWorkspace.status().workstation,
@@ -53,12 +55,13 @@ const scripts = ["show-model", "patch-model", "universe-output", "profile-model"
   "print-document", "print-center", "print-sources", "label-editor", "label-model", "monitor-window","firebase-workspace",
   "commands", "keyboard-settings", "programmer-command", "show-project", "remote-workspace", "show-merge",
   "music-model", "music-audio", "music-engine", "music-workspace", "timecode", "ltc-worklet", "i18n", "safety-guide", "safety-procedures",
-  "protocol-model", "protocol-workspace"];
+  "protocol-model", "protocol-workspace", "inspection-page", "inspection-controls", "protocol-photos", "scan-qr"];
 const styles = ["fixture-library", "profile-ai", "patch-grid", "profile-controls", "inventory", "inventory-planning", "inventory-operations",
-  "technical-table", "workspace", "local-assistant", "print-center", "label-editor", "monitor-window", "music-workspace"];
+  "technical-table", "workspace", "local-assistant", "print-center", "label-editor", "monitor-window", "music-workspace","inspection"];
 const publicFiles = new Map([
   ["/", ["index.html", "text/html; charset=utf-8"]],
   ["/monitor", ["monitor-window.html", "text/html; charset=utf-8"]],
+  ["/pruefung", ["inspection.html", "text/html; charset=utf-8"]],
   ["/styles.css", ["styles.css", "text/css; charset=utf-8"]],
   ["/app.js", ["app.js", "text/javascript; charset=utf-8"]],
   ["/locale-en.json", ["locale-en.json", "application/json; charset=utf-8"]],
@@ -70,6 +73,7 @@ const publicFiles = new Map([
     ? readFileSync(join(__dirname, "public", file), "utf8").replace("__LOCAL_API_KEY__", secret).replace("__PRINT_STYLE_NONCE__",printStyleNonce)
     : readFileSync(join(__dirname, "public", file))}
 ]));
+publicFiles.set("/qr-decoder.js",{type:"text/javascript; charset=utf-8",body:readFileSync(require.resolve("jsqr"),"utf8")});
 
 function portCall(port, method, ...args) {
   return new Promise((resolve, reject) => {
@@ -133,7 +137,7 @@ async function route(req, res) {
     response(res, 403, {error: "Diese App ist nur lokal aufrufbar."});
     return;
   }
-  if (req.method === "GET" && publicFiles.has(req.url)) {
+  if (req.method === "GET" && req.url !== "/pruefung" && publicFiles.has(req.url)) {
     const {type, body} = publicFiles.get(req.url);
     return response(res, 200, body, type);
   }
@@ -172,6 +176,25 @@ async function route(req, res) {
         return response(res, 200, result);
       } catch (error) {
         return response(res, error.status || 400, {error: error.message});
+      }
+    }
+    if (req.method === "POST" && req.url === "/inspection-portal") {
+      const {action,token,body} = await requestJson(req);
+      const {capabilities} = await inventory.run("auth-status",null,token);
+      if (!capabilities.includes("inspection-issue")) return response(res,403,{error:"Für Prüf-Links fehlt die Inventarberechtigung."});
+      if (action === "start") return response(res,200,await inspectionPortal.start());
+      if (action === "stop") return response(res,200,await inspectionPortal.stop());
+      if (action === "status") return response(res,200,inspectionPortal.status());
+      if (action === "qr") {
+        const urls = inspectionPortal.status().urls;
+        const link = new URL(body?.url);
+        const base = link.origin+link.pathname;
+        if (!urls.includes(base) || !/^#[A-Za-z0-9_-]{43}$/.test(link.hash) || body.url.length > 390) {
+          return response(res,400,{error:"Ungültige Adresse des Prüfportals."});
+        }
+        await inventory.inspectionLink({token:link.hash.slice(1)});
+        const image = await require("qrcode").toDataURL(link.href,{width:320,margin:4,errorCorrectionLevel:"M"});
+        return response(res,200,{image});
       }
     }
     if (profileAi.matches(req)) return await profileAi.handle(req, res, {response});
@@ -264,6 +287,8 @@ async function startServer({inventoryPath = process.env.LICHTREGIE_INVENTORY_DB 
   showWorkspace=createShowWorkspace(showsPath,{offlineShow,remoteOnly:remoteOnly || firebaseEmulator,
     isBusy:()=>probing || openingOutputs || outputs.busy});
   inventory = createInventoryApi(inventoryPath, inventoryEnvironment);
+  inspectionPortal = createInspectionPortal({inventory,files:publicFiles,readJson:requestJson,respond:response,
+    publicUrl:process.env.PGB_INSPECTION_PUBLIC_URL});
   const knowledge=getLocalKnowledge(process.env.LICHTREGIE_KNOWLEDGE_FILE || inventoryPath+".knowledge.json");
   profileAi=createProfileAi({isLive:()=>Boolean(openingOutputs || outputs.busy),retrieveKnowledge:scope=>knowledge.retrieve(scope)});
   localAssistant=createLocalAssistant({knowledge,async authorizeProfile(token){
@@ -303,7 +328,7 @@ async function stopServer() {
     server.close(error => error ? reject(error) : resolve());
     server.closeAllConnections();
   });
-  await Promise.all([closed, outputs.shutdown(), inventory?.close(),firebaseWorkspace.close(),musicOsc.stop()]);
+  await Promise.all([closed, outputs.shutdown(), inspectionPortal?.stop(), inventory?.close(),firebaseWorkspace.close(),musicOsc.stop()]);
   showWorkspace?.close();
 }
 

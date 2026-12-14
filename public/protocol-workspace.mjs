@@ -1,6 +1,8 @@
 import {attachIcon} from "./icons.mjs";
 import {localize} from "./i18n.mjs";
 import {protocolTypes,protocolStates,protocolOutcomes,protocolChecks,protocolDay,displayProtocolDay,protocolTargetName} from "./protocol-model.mjs";
+import {mountInspectionControls} from "./inspection-controls.mjs";
+import {mountProtocolPhotos} from "./protocol-photos.mjs";
 
 const el = (tag, text, className) => {
   const node = document.createElement(tag);
@@ -52,7 +54,7 @@ const choices = Object.entries(protocolTypes).map(([id,{title}])=>[id,title]);
 const scopeKey = target => target ? target.kind + ":" + target.id : "";
 const generalOptions = [["","Alle Protokolle"],["general","Allgemeine Protokolle"]];
 
-export function mountProtocols(host,{inventory, getContext, openPrint, signIn}) {
+export function mountProtocols(host,{inventory, getContext, openPrint, signIn, portal, openExternal}) {
   const request = (action,body) => inventory("protocol-" + action,body);
   const scope = selectFrom(generalOptions,"");
   const kind = selectFrom([["","Alle Protokollarten"],...choices],"");
@@ -69,12 +71,17 @@ export function mountProtocols(host,{inventory, getContext, openPrint, signIn}) 
   const pageInfo = el("span");
   const paging = group("div","pgb-protocol-actions",previous,pageInfo,next);
   const reload = button("Neu laden",()=>open(),"history");
+  const inspection = mountInspectionControls({inventory,portal,openExternal,selectAsset:open});
+  const share = button("Prüf-Link und QR-Code",()=>inspection.share({
+    target:targets.get(scope.value),project:context.project,type:kind.value,event:context.event
+  }),"qr");
+  const scan = button("QR-Code scannen",()=>inspection.scan(targets),"find");
   const dialog = el("dialog",null,"pgb-protocol-editor");
   dialog.setAttribute("aria-labelledby","pgb-protocol-editor-title");
   host.replaceChildren(
-    group("div","pgb-protocol-actions",add,printList,reload,login),
+    group("div","pgb-protocol-actions",add,share,scan,printList,reload,login),
     group("div","pgb-protocol-fields",label("Protokollbezug",scope),label("Protokollart",kind),label("Protokolle suchen",query)),
-    announcement,listing,paging,dialog
+    announcement,listing,paging,dialog,inspection.dialog
   );
   let targets = new Map();
   let context;
@@ -94,6 +101,8 @@ export function mountProtocols(host,{inventory, getContext, openPrint, signIn}) 
   }
   function controls() {
     add.disabled = !access?.capabilities.includes("protocol-save");
+    share.disabled = !access?.capabilities.includes("inspection-issue");
+    scan.disabled = !access?.role;
     printList.disabled = !resultsReady || !current.length;
     login.hidden = Boolean(access?.role);
   }
@@ -238,6 +247,7 @@ export function mountProtocols(host,{inventory, getContext, openPrint, signIn}) 
     let activeType;
     let previousTemplate = [];
     let pending = false;
+    let preparingPhotos = false;
     let dirty = false;
     let cachedRequest;
     const writable = group("fieldset","pgb-protocol-form-fields");
@@ -257,6 +267,8 @@ export function mountProtocols(host,{inventory, getContext, openPrint, signIn}) 
     save.type = "submit";
     save.hidden = !editable;
     const addCheck = button("Prüfpunkt hinzufügen",()=>{appendCheck();change();},"plus");
+    const photos = mountProtocolPhotos({initial:saved?.photos,editable,onChange:change,
+      onBusy:busy=>{preparingPhotos=busy;updateActions();}});
     function onlyValidTypes(wanted) {
       const hasTarget = saved ? Boolean(saved.target) : Boolean(target.value);
       const available = hasTarget ? choices : choices.filter(([id])=>!["inspection","maintenance"].includes(id));
@@ -307,10 +319,10 @@ export function mountProtocols(host,{inventory, getContext, openPrint, signIn}) 
     }
 
     function updateActions() {
-      printOne.disabled = pending || dirty || !saved;
-      save.disabled = pending || !dirty;
-      copy.disabled = pending;
-      close.disabled = pending;
+      printOne.disabled = pending || preparingPhotos || dirty || !saved;
+      save.disabled = pending || preparingPhotos || !dirty;
+      copy.disabled = pending || preparingPhotos;
+      close.disabled = pending || preparingPhotos;
       author.required = status.value === "recorded";
     }
     function change() {
@@ -319,7 +331,7 @@ export function mountProtocols(host,{inventory, getContext, openPrint, signIn}) 
       updateActions();
     }
     function leave() {
-      if (pending) return;
+      if (pending || preparingPhotos) return;
       if (!dirty || window.confirm(localize("Ungespeicherte Änderungen am Protokoll verwerfen?"))) dialog.close();
     }
 
@@ -349,7 +361,8 @@ export function mountProtocols(host,{inventory, getContext, openPrint, signIn}) 
       ...(saved ? [] : [label("Protokollbezug",target)]),label("Protokollart",type),label("Status",status),
       label("Dokumenttitel",title),label("Protokolldatum",date),label("Erfasst von",author),label("Ort",place),label("Veranstaltung",event)),
       el("h4","Prüfpunkte und Befunde"),checks,...(editable ? [addCheck] : []),
-      label("Zusammenfassung",notes),label("Folgemaßnahmen und Fristen",followUp),label("Zuständig für Folgemaßnahmen",owner));
+      label("Zusammenfassung",notes),label("Folgemaßnahmen und Fristen",followUp),label("Zuständig für Folgemaßnahmen",owner),
+      photos.element);
     form.append(heading,identity,reference,writable,notice,group("div","pgb-protocol-actions",save,copy,printOne,close));
     dialog.replaceChildren(form);
     editor = {print(){
@@ -358,12 +371,12 @@ export function mountProtocols(host,{inventory, getContext, openPrint, signIn}) 
     }};
     form.addEventListener("submit",async e=>{
       e.preventDefault();
-      if (pending || !editable) return;
+      if (pending || preparingPhotos || !editable) return;
       const duplicate = e.submitter === copy;
       const body = {...(saved && (duplicate ? {copyOf:saved.id} : {id:saved.id,revision:saved.revision})),
         project:context.project,target:targets.get(target.value),type:type.value,status:status.value,title:title.value,day:date.value,author:author.value,
         event:event.value,place:place.value,notes:notes.value,followUp:followUp.value,followUpOwner:owner.value,
-        checks:[...checks.children].map(row=>row.values())};
+        checks:[...checks.children].map(row=>row.values()),photos:photos.values()};
       const key = JSON.stringify(body);
       if (cachedRequest?.key !== key) cachedRequest = {key,id:crypto.randomUUID()};
       pending = true;
@@ -408,6 +421,9 @@ export function mountProtocols(host,{inventory, getContext, openPrint, signIn}) 
     timer = setTimeout(()=>load(),200);
   });
   for (const filter of [scope,kind]) filter.addEventListener("change",()=>{clearTimeout(timer);void load();});
+  window.addEventListener("focus",()=>{
+    if (access?.role && !host.closest("[hidden]") && !dialog.open && !inspection.dialog.open) void load(page);
+  });
   controls();
   paging.hidden = true;
   return {open,print};

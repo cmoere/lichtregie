@@ -69,6 +69,7 @@ const layoutStyles = `
 .pb-print-visual { display:grid; justify-items:start; gap:1mm; }
 .pb-print-visual > img, .pb-print-visual > svg { display:block; width:auto; height:auto; max-width:100%; object-fit:contain; object-position:left top; }
 .pb-print-visual > svg:only-child { max-width:100%; }
+.pb-print-photo > img { max-height:105mm; }
 .pb-print-visual figcaption { color:var(--pb-muted); font-size:8pt; }
 .pb-print-labels { display:flex; flex-wrap:wrap; align-items:flex-start; gap:1mm; }
 .pb-print-label { display:flex; flex:none; flex-direction:column; justify-content:center; width:var(--pb-label-width); height:var(--pb-label-height); border:.2mm solid var(--pb-line); padding:1mm; }
@@ -573,9 +574,16 @@ export async function renderPrintDocument(document, report = {}, input = {}) {
     }
   }
   function placeVisual(section, visual) {
-    const figure = node(document, "figure", "pb-print-visual");
+    const figure = node(document, "figure", section.photo ? "pb-print-visual pb-print-photo" : "pb-print-visual");
     figure.append(visual);
-    if (section.caption) figure.append(node(document, "figcaption", "", section.caption));
+    if (section.caption) {
+      const caption = node(document, "figcaption", "", section.photo ? null : section.caption);
+      if (section.photo) {
+        caption.dataset.localized = "";
+        caption.textContent = section.caption;
+      }
+      figure.append(caption);
+    }
     openSection(section).append(figure);
     if (!fits(figure) && page.used) {
       figure.remove();

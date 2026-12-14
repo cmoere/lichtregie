@@ -5,6 +5,7 @@ const {contextBridge, ipcRenderer} = require("electron");
 contextBridge.exposeInMainWorld("lichtregie", {
   platform: process.platform,
   systemAudioCapture: () => ipcRenderer.invoke("pgb-light:system-audio"),
+  desktopSettings: change => ipcRenderer.invoke("pgb-light:desktop-settings",change),
   authorizeLocalWorkspace: () => ipcRenderer.invoke("pgb-light:local-workspace"),
   update: () => ipcRenderer.invoke("lichtregie:update"),
   signIn: () => ipcRenderer.invoke("lichtregie:online-sign-in"),

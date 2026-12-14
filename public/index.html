@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="lichtregie-session" content="__LOCAL_API_KEY__">
+  <script defer src="/qr-decoder.js"></script>
   <meta name="print-style-nonce" content="__PRINT_STYLE_NONCE__">
   <title>PGB Light</title>
   <link rel="icon" href="/gemeinde.png" type="image/png">
@@ -340,6 +341,30 @@
       <span>Softwareupdate</span>
       <button type="button" data-update>Nach Updates suchen</button>
     </div>
+    <section class="pgb-desktop-settings" data-desktop-settings hidden aria-labelledby="pgb-desktop-settings-title">
+      <h3 id="pgb-desktop-settings-title">Desktop-Betrieb</h3>
+      <div class="lp-setting pgb-desktop-option">
+        <div>
+          <label for="pgb-keep-awake">Bildschirm wach halten</label>
+          <p>Verhindert den automatischen Bildschirm-Ruhezustand, solange PGB Light geöffnet ist. Manuelle Sperren und erzwungene Systemrichtlinien gelten weiterhin.</p>
+        </div>
+        <div class="pgb-desktop-switch">
+          <input type="checkbox" role="switch" id="pgb-keep-awake" data-keep-awake disabled>
+          <span data-keep-awake-status role="status"></span>
+        </div>
+      </div>
+      <div class="lp-setting pgb-desktop-option">
+        <div>
+          <label for="pgb-start-at-login">PGB Light bei Anmeldung starten</label>
+          <p>Öffnet die App automatisch, wenn du dich am Mac oder an Windows anmeldest. Die Lichtausgabe startest du weiterhin bewusst.</p>
+        </div>
+        <div class="pgb-desktop-switch">
+          <input type="checkbox" role="switch" id="pgb-start-at-login" data-start-at-login disabled>
+          <span data-start-at-login-status role="status"></span>
+        </div>
+      </div>
+      <p class="pgb-desktop-settings-error" data-desktop-settings-error role="status"></p>
+    </section>
     <section class="pgb-keyboard-settings" data-keyboard-settings aria-label="Tastaturprofile"></section>
     <div class="lp-setting">
       <span>Geräte, Patch und Szenen</span>

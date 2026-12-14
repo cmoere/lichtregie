@@ -213,6 +213,7 @@ function showView(next) {
   if (next === "assistant") assistant.refresh();
   if (next === "notices") renderNotices();
   if (next === "incident") refreshIncidentStatus();
+  if (next === "settings") void refreshDesktopSettings();
 }
 function openSafety(topics=[]) {
   showView("safety-guide");
@@ -842,6 +843,30 @@ field("master-number").addEventListener("change",event=>{
 });
 field("stage-layout").addEventListener("click", () => setLayoutMode(!layoutMode));
 field("appearance").addEventListener("change", event => setAppearance(event.target.value));
+let desktopSettingsPending = false;
+async function refreshDesktopSettings(change) {
+  if (!window.lichtregie?.desktopSettings || desktopSettingsPending) return;
+  desktopSettingsPending = true;
+  const wake = field("keep-awake");
+  const login = field("start-at-login");
+  const notice = field("desktop-settings-error");
+  wake.disabled = login.disabled = true;
+  try {
+    const state = await window.lichtregie.desktopSettings(change);
+    if (!state) return;
+    wake.checked = state.wakeRequested;
+    login.checked = ["on","approval"].includes(state.login);
+    field("keep-awake-status").textContent = state.wakeActive ? "Aktiv" : "Aus";
+    field("start-at-login-status").textContent = {
+      on:"Aktiv",off:"Aus",approval:"In den Systemeinstellungen freigeben",unavailable:"Für diese Installation nicht verfügbar"
+    }[state.login];
+    notice.textContent = state.error || state.wakeProblem || "";
+    wake.disabled = false;
+    login.disabled = state.login === "unavailable";
+  } catch {
+    notice.textContent = "Die Desktop-Einstellungen konnten nicht gelesen werden.";
+  } finally { desktopSettingsPending = false; }
+}
 field("stage-zoom").addEventListener("change",event=>{
   field("stage-hits").style.width = Number(event.target.value)*100 + "%";
 });
@@ -863,6 +888,12 @@ if (window.lichtregie) {
   field("online-save").addEventListener("click", publishLocalScenes);
   window.lichtregie.onAppearance(setAppearance);
   window.lichtregie.onSettings(() => showView("settings"));
+  if (window.lichtregie.desktopSettings) {
+    field("desktop-settings").hidden = false;
+    field("keep-awake").addEventListener("change",event=>refreshDesktopSettings({setting:"keepAwake",enabled:event.target.checked}));
+    field("start-at-login").addEventListener("change",event=>refreshDesktopSettings({setting:"login",enabled:event.target.checked}));
+    window.addEventListener("focus",()=>{if (view === "settings") void refreshDesktopSettings();});
+  }
 }
 setAppearance(savedAppearance());
 field("empty-setup").addEventListener("click", () => {
@@ -1931,7 +1962,7 @@ function renderOutputSettings() {
 async function request(path, data, {signal} = {}) {
   const headers = {"X-Lichtpult-Key": dmxKey};
   const timeout = AbortSignal.timeout(["/profiles/ai/analyze","/local-assistant/chat"].includes(path) ? 180000 :
-    ["/outputs/start","/inventory","/show-workspace"].includes(path) ? 15000 : path === "/firebase/workspace" ? 28000 :
+    ["/outputs/start","/inventory","/show-workspace","/inspection-portal"].includes(path) ? 15000 : path === "/firebase/workspace" ? 28000 :
     ["/usb-devices", "/eurolite-usb", "/probe"].includes(path) ? 13500 : path === "/ports" ? 5000 : 2500);
   const options = {headers, signal: signal ? AbortSignal.any([signal, timeout]) : timeout};
   if (data !== undefined) {
@@ -2319,6 +2350,8 @@ const eventWorkspace = mountEvents(field("events-content"),{
 });
 const protocolWorkspace = mountProtocols(field("protocols-content"),{
   inventory:inventory.protocolRequest,
+  portal:inventory.inspectionPortalRequest,
+  openExternal:window.lichtregie?.openSource,
   openPrint:options=>printCenter.open(options),
   signIn:()=>inventory.open({page:"accounts"}),
   getContext(snapshot) {

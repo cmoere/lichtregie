@@ -10,7 +10,10 @@ const memo=new Map();
 const literalKey=Object.hasOwn;
 
 function storedLanguage() {
-  try {return globalThis.localStorage?.getItem(preference)==="en"?"en":"de";}
+  try {
+    if (globalThis.location?.pathname === "/pruefung") return new URLSearchParams(location.search).get("lang") === "en" ? "en" : "de";
+    return globalThis.localStorage?.getItem(preference)==="en"?"en":"de";
+  }
   catch {return "de";}
 }
 export const uiLanguage=storedLanguage();

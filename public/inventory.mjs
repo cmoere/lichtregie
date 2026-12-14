@@ -7,6 +7,7 @@ const kindNames = {device:"Gerät", cable:"Kabel", location:"Standort", case:"Be
 const stateNames = {active:"Aktiv",storage:"Eingelagert",reserve:"Reserve",maintenance:"Wartung",repair:"In Reparatur",defective:"Defekt",loan:"Ausgeliehen",blocked:"Gesperrt",archived:"Archiviert"};
 const auditNames = {create:"Angelegt",edit:"Bearbeitet",port:"Anschluss angelegt",connect:"Verbunden",disconnect:"Getrennt",assign:"Gerätezuordnung",category:"Kürzel registriert",plan:"Plan angelegt",
   "protocol-save":"Protokoll gespeichert",
+  "inspection-submit":"Prüfprotokoll über Website gespeichert",
   "auth-bootstrap":"Administration eingerichtet","auth-create":"Konto angelegt","auth-update":"Konto bearbeitet","auth-password":"Passwort geändert",
   "plan-set-position":"Grundrissposition gespeichert","plan-remove-position":"Grundrissposition entfernt","plan-save-circuit":"Stromkreis gespeichert","plan-remove-circuit":"Stromkreis entfernt",
   "plan-set-load":"Verbraucher eingetragen","plan-remove-load":"Verbraucher entfernt","plan-save-network":"Netzwerkkonfiguration gespeichert","plan-remove-network":"Netzwerkkonfiguration entfernt",
@@ -831,6 +832,7 @@ export function mountInventory(container, {request, getFixtures, onContext, onPr
     },
     getToken: () => access?.account ? token : "",
     protocolRequest: (action,body) => send(action,body),
+    inspectionPortalRequest: (action,body) => request("/inspection-portal",{action,body,token}),
     getSnapshot: () => send("snapshot"),
     getLabel: id => send("label",{id})
   };

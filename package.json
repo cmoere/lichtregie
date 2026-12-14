@@ -1,6 +1,6 @@
 {
   "name": "lichtregie",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "private": true,
   "productName": "Lichtregie",
   "main": "desktop.cjs",
@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "firebase": "13.5.0",
+    "jsqr": "1.4.0",
     "qrcode": "1.5.4",
     "serialport": "13.0.0",
     "usb": "2.19.2"
@@ -44,6 +45,7 @@
       "category": "public.app-category.utilities",
       "extendInfo": {
         "NSMicrophoneUsageDescription": "PGB Light analysiert den ausgewählten Audioeingang lokal für die Musik-Lichtshow.",
+        "NSCameraUsageDescription": "PGB Light verwendet die Kamera auf Anforderung zum Scannen von Inventar- und Prüf-QR-Codes.",
         "NSAudioCaptureUsageDescription": "PGB Light analysiert den freigegebenen Systemton lokal für die Musik-Lichtshow."
       },
       "identity": "-",

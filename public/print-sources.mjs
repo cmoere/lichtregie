@@ -402,7 +402,7 @@ const literalProtocolText = text => ({text,literal:true});
 function addProtocolReports(reports,{document,register} = {}) {
   if (document) {
     const {id, day, title, type, status, target, project, revision, author, place, event, updated, updatedBy,
-      notes, followUp, followUpOwner, checks} = document;
+      notes, followUp, followUpOwner, checks, photos = [], web} = document;
     const raw = literalProtocolText;
     const fields = (key, heading, entries)=>section(key,heading,[column("field","Feld"),column("text","Angabe")],
       entries.filter(([,value])=>value != null && value !== "" && (typeof value !== "object" || value.text))
@@ -411,7 +411,7 @@ function addProtocolReports(reports,{document,register} = {}) {
       ["Dokumenttitel",raw(title)],["Protokollart",protocolTypes[type].title],["Status",protocolStates[status]],
       ["Protokoll-ID",raw(id)],["Revision",revision],["Protokolldatum",displayProtocolDay(day)],["Erfasst von",raw(author)],
       ["Projekt",raw(project.name)],["Ort",raw(place)],["Veranstaltung",raw(event)],["Letzte Bearbeitung",formatEventTime(updated)],
-      ["Zuletzt bearbeitet von",raw(updatedBy)]
+      ["Zuletzt bearbeitet von",raw(updatedBy)],...(web ? [["Erfassungsweg","Prüfportal"]] : [])
     ]);
     const equipment = fields("protocol-target","Gerät / Inventarobjekt",target ? [
       ["Bezeichnung",raw(target.name)],["Gerätekennung",raw(target.label)],["Interne ID",raw(target.id)],
@@ -424,7 +424,9 @@ function addProtocolReports(reports,{document,register} = {}) {
     const followup = fields("protocol-summary","Zusammenfassung und Folgemaßnahmen",[
       ["Zusammenfassung",raw(notes)],["Folgemaßnahmen und Fristen",raw(followUp)],["Zuständig für Folgemaßnahmen",raw(followUpOwner)]
     ]);
-    reports.set("protocol",report("Protokoll","history",[metadata,equipment,findings,followup],
+    const pictures = section("protocol-photos","Fotos",[column("photo","Fotos mit Bildbeschreibung")],
+      photos.map((photo,index)=>record(String(index),{photo:raw(photo.caption || localize("Foto")+" "+(index+1))})),{photos});
+    reports.set("protocol",report("Protokoll","history",[metadata,equipment,findings,followup,pictures],
       {fileName:[localize(protocolTypes[type].title),target?.inventory || target?.label,id].filter(Boolean).join("_"),
         printDefaults:{project:project.name,signature:"Datum, Unterschrift"}}));
   }
@@ -496,6 +498,9 @@ export function selectPrintRows(source, {mode = "all", query = "", selected = ne
 export function composePrintReport(document, source, parts, enabledColumns) {
   const visible = new Set(parts.flatMap(part => part.entries.map(row => row.key)));
   const sections = parts.flatMap(part => {
+    if (part.photos) return enabledColumns.get(part.id)?.has("photo") ?
+      part.entries.map((row,index)=>({title:index ? "" : part.title,
+        image:{src:part.photos[Number(row.key)].src,alt:row.values.photo.text},caption:row.values.photo.text,photo:true})) : [];
     const graphic = part.graphic?.(document, visible);
     if (graphic) return [{title:part.title, graphic}];
     if (!part.entries.length) return [];

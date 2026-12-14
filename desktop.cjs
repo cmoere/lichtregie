@@ -3,11 +3,12 @@
 const {join} = require("node:path");
 const {tmpdir} = require("node:os");
 const {mkdtemp,readFile,rm,writeFile} = require("node:fs/promises");
-const {app, BrowserWindow, desktopCapturer, dialog, ipcMain, Menu, nativeTheme, screen, session, shell} = require("electron");
+const {app, BrowserWindow, desktopCapturer, dialog, ipcMain, Menu, nativeTheme, powerSaveBlocker, screen, session, shell} = require("electron");
 const {startServer, stopServer, startupError,authorizeLocalWorkspace} = require("./server.cjs");
 const {findUpdate, downloadUpdate} = require("./lib/updates.cjs");
 const {documentOutput} = require("./lib/document-output.cjs");
 const {systemAudioMode} = require("./lib/system-audio.cjs");
+const {createDesktopSettings} = require("./lib/desktop-settings.cjs");
 
 const englishMenu=require("./public/locale-en.json");
 let nativeLanguage="de";
@@ -36,6 +37,7 @@ let closed = false;
 let quitting = false;
 let checkingUpdate = false;
 let smokeInventory;
+let desktopSettings;
 
 const appearanceChoices = new Map([["system", "Systemeinstellung"], ["light", "Hell"], ["dark", "Dunkel"]]);
 
@@ -178,6 +180,9 @@ async function openWindow() {
     remoteOnly:process.argv.includes("--remote") || process.env.PGB_LIGHT_REMOTE_ONLY==="1"});
   const url = await starting;
   if (quitting) return;
+  desktopSettings = createDesktopSettings({app,powerSaveBlocker,directory:smokeInventory || app.getPath("userData"),
+    platform:process.platform,executable:process.execPath,allowLogin:!smokeTest});
+  desktopSettings.start();
 
   window = new BrowserWindow({
     width: 1250,
@@ -223,8 +228,9 @@ async function openWindow() {
   window.webContents.session.setPermissionRequestHandler((contents,permission,callback,details)=>{
     const main=contents===window?.webContents && details.isMainFrame && details.requestingUrl===`${url}/`;
     const audioOnly=permission==="media" && details.mediaTypes?.length===1 && details.mediaTypes[0]==="audio";
+    const cameraOnly=permission==="media" && details.mediaTypes?.length===1 && details.mediaTypes[0]==="video";
     const display=Boolean(systemAudio) && permission==="display-capture";
-    callback(Boolean(main && (audioOnly || display || ["midi","fullscreen","clipboard-sanitized-write"].includes(permission))));
+    callback(Boolean(main && (audioOnly || cameraOnly || display || ["midi","fullscreen","clipboard-sanitized-write"].includes(permission))));
   });
   if (systemAudio) window.webContents.session.setDisplayMediaRequestHandler(async(request,grant)=>{
     if (request.frame!==window?.webContents.mainFrame || request.frame?.url!==`${url}/` || !request.userGesture || !request.audioRequested) {
@@ -241,6 +247,12 @@ async function openWindow() {
     } catch {grant(null);}
   });
   ipcMain.handle("pgb-light:system-audio",event=>isLocal(event)?systemAudio:null);
+  ipcMain.handle("pgb-light:desktop-settings",(event,change)=>{
+    if (!isLocal(event) || quitting) return undefined;
+    if (change == null) return desktopSettings.status();
+    try {return desktopSettings.update(change.setting,change.enabled);}
+    catch (error) {return {...desktopSettings.status(),error:error.message};}
+  });
   ipcMain.on("pgb-light:language",(event,value)=>{
     if (!isLocal(event) || !["de","en"].includes(value) || value===nativeLanguage) return;
     nativeLanguage=value;
@@ -428,6 +440,22 @@ async function openWindow() {
       expect(field('pan').closest('label').hidden, 'Entfernte Geräte erscheinen weiter im Programmer');
       field('settings-tab').click();
       expect(!field('settings').hidden && !field('update-setting').hidden, 'Einstellungen fehlen');
+      const wake = field('keep-awake');
+      const waitForWake = async expected=>{
+        for (let attempt=0;attempt<80;attempt++) {
+          if (!wake.disabled && wake.checked===expected) {
+            const state=await window.lichtregie.desktopSettings();
+            if (state?.wakeActive===expected) return;
+          }
+          await new Promise(resolve=>setTimeout(resolve,30));
+        }
+        throw Error('Der Wachhaltemodus entspricht nicht der Einstellung.');
+      };
+      await waitForWake(false);
+      wake.click();
+      await waitForWake(true);
+      wake.click();
+      await waitForWake(false);
       const appearance = field('appearance');
       appearance.value = 'dark';
       appearance.dispatchEvent(new Event('change', {bubbles: true}));
@@ -675,6 +703,7 @@ if (!app.requestSingleInstanceLock()) {
     event.preventDefault();
     if (quitting) return;
     quitting = true;
+    desktopSettings?.stop();
     const deadline = setTimeout(() => app.exit(1), 2500);
     const save=window && !window.isDestroyed()
       ? window.webContents.executeJavaScript("window.pgbFlushShow?.()").catch(error=>console.error(error.message))
