@@ -338,10 +338,44 @@
         <option value="orange">Orange</option><option value="cyan">Cyan</option>
       </select>
     </div>
-    <div class="lp-setting" data-update-setting hidden>
-      <span>Softwareupdate</span>
-      <button type="button" data-update>Nach Updates suchen</button>
-    </div>
+    <section class="pgb-update-settings" data-update-setting hidden aria-labelledby="pgb-update-title">
+      <h3 id="pgb-update-title">Updates und Version</h3>
+      <p>Installierte Version: <b data-update-version>–</b></p>
+      <div class="pgb-version-details" data-update-details hidden>
+        <h4>Versionsdetails</h4>
+        <dl>
+          <dt>Installiert am</dt><dd data-update-installed></dd>
+          <dt>Geändert am</dt><dd data-update-modified></dd>
+          <dt>Dateigröße</dt><dd data-update-size></dd>
+          <dt>Programmdatei</dt><dd data-update-executable></dd>
+        </dl>
+      </div>
+      <div class="pgb-update-state" data-update-state role="status" hidden>
+        <i></i><span></span><small hidden></small>
+        <button type="button" class="pgb-update-cancel" data-update-cancel title="Download abbrechen" aria-label="Update-Download abbrechen" hidden></button>
+      </div>
+      <div class="pgb-update-actions">
+        <button type="button" class="pgb-update-primary" data-update>Nach Updates suchen</button>
+        <button type="button" class="pgb-update-primary" data-update-download hidden>Update herunterladen</button>
+        <button type="button" class="pgb-update-primary" data-update-install hidden>Installieren und neu starten</button>
+      </div>
+      <div class="pgb-update-options">
+        <label class="pgb-setting-check"><input type="checkbox" data-update-automatic disabled><span><b>Automatisch nach Updates suchen</b></span></label>
+        <label class="pgb-setting-check"><input type="checkbox" data-update-auto-download disabled><span><b>Updates automatisch herunterladen</b></span></label>
+        <label class="pgb-setting-check"><input type="checkbox" data-update-on-quit disabled><span><b>Heruntergeladene Updates beim Beenden installieren</b><small>Die Anwendung installiert das fertige Update automatisch, sobald PGB Light beendet wird.</small></span></label>
+      </div>
+      <div class="pgb-update-options">
+        <h4>Update-Kanal</h4>
+        <p class="pgb-update-channel"><b>Stabile Updates</b><small>Standardmäßig aktiviert</small></p>
+        <label class="pgb-setting-check"><input type="checkbox" data-update-beta disabled><span><b>Beta-Updates erhalten</b><small>Erhalte Vorabversionen mit neuen Funktionen und Verbesserungen, bevor sie regulär veröffentlicht werden. Beta-Versionen können noch Fehler enthalten.</small></span></label>
+        <dl><dt>Aktueller Kanal</dt><dd data-update-channel>Stabil</dd></dl>
+      </div>
+      <p class="pgb-desktop-settings-error" data-update-preferences-error role="status"></p>
+      <div class="pgb-update-notes" data-update-notes hidden>
+        <h4>Online-Versionshinweise</h4>
+        <p></p>
+      </div>
+    </section>
     <section class="pgb-desktop-settings" data-desktop-settings hidden aria-labelledby="pgb-desktop-settings-title">
       <h3 id="pgb-desktop-settings-title">Desktop-Betrieb</h3>
       <div class="lp-setting pgb-desktop-option">

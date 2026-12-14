@@ -10,6 +10,7 @@ import {assertSafeProfiles, incidentFixturePatch,outputUniverseLevels,previewUni
 import {mountFixtureLibrary} from "./fixture-library.mjs";
 import {mountInventory} from "./inventory.mjs";
 import {attachActionIcon, attachFixtureIcon, attachIcon} from "./icons.mjs";
+import {mountUpdateSettings} from "./update-settings.mjs";
 import {mountPatchGrid} from "./patch-grid.mjs";
 import {mountProfileControls, profileChannelHazard} from "./profile-controls.mjs";
 import {mountWorkspace} from "./workspace.mjs";
@@ -29,6 +30,8 @@ import {mountMusicWorkspace} from "./music-workspace.mjs";
 import {localize,saveLanguage,startLocalization,uiLanguage,uiLocale} from "./i18n.mjs";
 import {deviceSafetyTopicIds,mountSafetyGuide} from "./safety-guide.mjs";
 import {mountProtocols} from "./protocol-workspace.mjs";
+
+let updateSettings;
 
 (() => {
 
@@ -213,7 +216,7 @@ function showView(next) {
   if (next === "assistant") assistant.refresh();
   if (next === "notices") renderNotices();
   if (next === "incident") refreshIncidentStatus();
-  if (next === "settings") void refreshDesktopSettings();
+  if (next === "settings") { void refreshDesktopSettings(); void updateSettings?.refresh(); }
 }
 function openSafety(topics=[]) {
   showView("safety-guide");
@@ -882,12 +885,15 @@ if (window.lichtregie) {
   field("online-signin").hidden = false;
   field("online-import").hidden = false;
   field("online-save").hidden = false;
-  field("update").addEventListener("click", () => window.lichtregie.update());
+  if (window.lichtregie.updates) updateSettings = mountUpdateSettings(field("update-setting"), window.lichtregie.updates);
   field("online-signin").addEventListener("click", openOnline);
   field("online-import").addEventListener("click", importOnline);
   field("online-save").addEventListener("click", publishLocalScenes);
   window.lichtregie.onAppearance(setAppearance);
-  window.lichtregie.onSettings(() => showView("settings"));
+  window.lichtregie.onSettings(section => {
+    showView("settings");
+    if (section === "updates") { void updateSettings?.refresh(); updateSettings?.focus(); }
+  });
   if (window.lichtregie.desktopSettings) {
     field("desktop-settings").hidden = false;
     field("keep-awake").addEventListener("change",event=>refreshDesktopSettings({setting:"keepAwake",enabled:event.target.checked}));
@@ -1989,6 +1995,7 @@ function renderDmx() {
     (!session && (workstation?.mode!=="local" || !workstation.authorized));
   field("dmx-toggle").textContent = session ? "DMX stoppen" : "DMX starten";
   field("dmx-toggle").dataset.live = session ? "true" : "false";
+  window.lichtregie?.reportOutput?.(Boolean(session));
   field("dmx-toggle").title = workstation?.mode==="remote" ? "Im Remote-Modus gesperrt" :
     workstation?.authorized ? "" : "Veranstaltungsarbeitsplatz unter Projekte registrieren";
   attachIcon(field("dmx-toggle"), session ? "stop" : "plug");

@@ -110,3 +110,41 @@ img, svg, a { -webkit-user-drag:none; }
 }
 #lps details[open] > summary::before { transform:rotate(90deg); }
 @media (prefers-reduced-motion:reduce) { #lps details > summary::before { transition:none; } }
+
+/* Updates und Version: identical status bar, actions and options as in GottesdienstRegie. */
+#lps .pgb-update-settings { display:grid; gap:var(--space-2); margin-block:var(--space-3); padding:var(--space-4); border:1px solid var(--line); border-radius:var(--radius-panel); background:var(--paper); }
+#lps .pgb-update-settings[hidden] { display:none; }
+#lps .pgb-update-settings h3 { margin:0; font-size:15px; }
+#lps .pgb-update-settings h4 { margin:0 0 6px; font-size:13px; font-weight:600; }
+#lps .pgb-update-settings p { margin:0; }
+#lps .pgb-version-details, #lps .pgb-update-options { border:1px solid var(--line); border-radius:var(--radius-control); padding:12px; background:color-mix(in srgb,var(--sidebar) 55%,transparent); }
+#lps .pgb-version-details[hidden] { display:none; }
+#lps :is(.pgb-version-details,.pgb-update-options) dl { display:grid; grid-template-columns:145px 1fr; gap:5px 10px; margin:0; font-size:12px; }
+#lps :is(.pgb-version-details,.pgb-update-options) dt { color:var(--secondary); }
+#lps :is(.pgb-version-details,.pgb-update-options) dd { margin:0; overflow-wrap:anywhere; }
+#lps .pgb-update-state { position:relative; overflow:hidden; isolation:isolate; min-height:38px; display:flex; flex-direction:column; justify-content:center; gap:4px;
+  padding:9px 44px 9px 9px; border:1px solid var(--line); border-radius:var(--radius-control); font-size:12px; }
+#lps .pgb-update-state[hidden] { display:none; }
+#lps .pgb-update-state > i { position:absolute; z-index:-1; inset:0 auto 0 0; width:0; background:#67aa39; opacity:.72; transition:width .15s linear; }
+#lps .pgb-update-state > span { font-weight:600; }
+#lps .pgb-update-state > small { color:var(--secondary); font-size:11px; line-height:1.5; }
+#lps .pgb-update-state > small[hidden] { display:none; }
+#lps .pgb-update-state:is(.available,.downloaded) { border-color:var(--success); }
+#lps .pgb-update-state.error { border-color:var(--danger); color:var(--danger); }
+#lps button.pgb-update-cancel { position:absolute; z-index:2; right:5px; top:50%; transform:translateY(-50%); display:grid; place-items:center;
+  width:28px; min-height:28px; padding:0; background:color-mix(in srgb,var(--paper) 78%,transparent); }
+#lps button.pgb-update-cancel[hidden] { display:none; }
+#lps button.pgb-update-cancel:hover { background:var(--danger); border-color:var(--danger); color:#fff; }
+#lps .pgb-update-actions { display:flex; flex-wrap:wrap; gap:8px; margin:4px 0 8px; }
+#lps button.pgb-update-primary { min-width:190px; min-height:34px; background:var(--accent-fill); border-color:var(--accent-fill); color:var(--accent-text); font-weight:600; }
+#lps button.pgb-update-primary:not(:disabled):hover { background:color-mix(in srgb,var(--accent-fill) 86%,var(--text)); border-color:var(--accent-fill); }
+#lps button.pgb-update-primary[hidden] { display:none; }
+#lps button.pgb-update-primary:disabled { background:var(--control); border-color:var(--line); color:var(--disabled); }
+#lps .pgb-update-options { display:grid; gap:10px; }
+#lps .pgb-setting-check { display:grid; grid-template-columns:auto 1fr; gap:10px; align-items:start; }
+#lps .pgb-setting-check input { margin:2px 0 0; }
+#lps .pgb-setting-check span, #lps .pgb-update-channel { display:grid; gap:2px; }
+#lps .pgb-setting-check b, #lps .pgb-update-channel b { font-weight:500; }
+#lps .pgb-setting-check small, #lps .pgb-update-channel small { color:var(--secondary); font-size:11px; line-height:1.4; }
+#lps .pgb-update-notes[hidden] { display:none; }
+#lps .pgb-update-notes p { white-space:pre-wrap; color:var(--secondary); font-size:12px; line-height:1.5; max-height:280px; overflow:auto; }

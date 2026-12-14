@@ -1,11 +1,13 @@
 "use strict";
 
-const {join} = require("node:path");
+const {basename,join} = require("node:path");
 const {tmpdir} = require("node:os");
-const {mkdtemp,readFile,rm,writeFile} = require("node:fs/promises");
+const {mkdtemp,readFile,rm,stat,writeFile} = require("node:fs/promises");
 const {app, BrowserWindow, desktopCapturer, dialog, ipcMain, Menu, nativeTheme, powerSaveBlocker, screen, session, shell} = require("electron");
 const {startServer, stopServer, startupError,authorizeLocalWorkspace} = require("./server.cjs");
 const {findUpdate, downloadUpdate} = require("./lib/updates.cjs");
+const {createUpdateManager, createUpdatePreferences} = require("./lib/update-manager.cjs");
+const {launchInstaller} = require("./lib/update-install.cjs");
 const {documentOutput} = require("./lib/document-output.cjs");
 const {systemAudioMode} = require("./lib/system-audio.cjs");
 const {createDesktopSettings} = require("./lib/desktop-settings.cjs");
@@ -35,47 +37,73 @@ let monitorWindow;
 let starting;
 let closed = false;
 let quitting = false;
-let checkingUpdate = false;
+let updates;
+let updatePreferences;
+let outputActive = false;
 let smokeInventory;
 let desktopSettings;
 
 const appearanceChoices = new Map([["system", "Systemeinstellung"], ["light", "Hell"], ["dark", "Dunkel"]]);
 
-async function checkUpdates() {
-  if (!window || window.isDestroyed() || checkingUpdate || quitting) return;
-  checkingUpdate = true;
-  try {
-    const installed = app.getVersion();
-    const update = await findUpdate(installed);
-    if (!update) {
-      await messageBox(window, {
-        type: "info", title: "Softwareupdate", message: `Lichtregie ${installed} ist aktuell.`, buttons: ["OK"]
-      });
-      return;
-    }
-    const answer = await messageBox(window, {
-      type: "info", title: "Softwareupdate", message: `Lichtregie ${update.version} ist verfügbar.`,
-      detail: `Installiert ist ${installed}. Zum Öffnen des Installers wird Lichtregie geschlossen und die DMX-Ausgabe beendet.`,
-      buttons: ["Herunterladen und öffnen", "Später"], defaultId: 0, cancelId: 1
-    });
-    if (answer.response !== 0 || quitting) return;
-    window.setProgressBar(0);
-    const installer = await downloadUpdate(update, value => {
-      if (!window.isDestroyed()) window.setProgressBar(value);
-    });
-    if (quitting) return;
-    const error = await shell.openPath(installer);
-    if (error) throw Error(error);
-    app.quit();
-  } catch (error) {
-    if (!quitting) await messageBox(window, {
-      type: "error", title: "Softwareupdate", message: "Das Update konnte nicht geöffnet werden.",
-      detail: error.message, buttons: ["OK"]
-    });
-  } finally {
-    checkingUpdate = false;
-    if (!window.isDestroyed()) window.setProgressBar(-1);
+function sendUpdateStatus(status) {
+  if (window && !window.isDestroyed()) {
+    window.webContents.send("pgb-light:update-status", status);
+    window.setProgressBar(status.state === "downloading" ? Math.max(0, Math.min(1, (status.percent ?? 0) / 100)) : -1);
   }
+}
+
+function openUpdateSettings() {
+  if (!window || window.isDestroyed()) return;
+  if (window.isMinimized()) window.restore();
+  window.focus();
+  window.webContents.send("lichtregie:open-settings", "updates");
+}
+
+/* Same choices and order as GottesdienstRegie. */
+async function promptForUpdate(update) {
+  if (!window || window.isDestroyed() || quitting) return 4;
+  const answer = await messageBox(window, {
+    type: "info", title: "Neue Version verfügbar",
+    message: nativeText("PGB Light [#1#] ist verfügbar.").replace("[#1#]", update.version),
+    detail: `${nativeText("Möchtest du die neue Version installieren?")}\n\n${nativeText("Beim Installieren startet PGB Light neu. Eine laufende DMX-Ausgabe wird dabei beendet.")}`,
+    buttons: ["Jetzt installieren", "Später", "Beim Beenden installieren", "In Einstellungen anzeigen", "Abbrechen"],
+    defaultId: 0, cancelId: 4, noLink: true
+  });
+  return answer.response;
+}
+
+async function confirmUpdateInstall() {
+  if (!outputActive || !window || window.isDestroyed()) return true;
+  const answer = await messageBox(window, {
+    type: "warning", title: "Update installieren",
+    message: "Die DMX-Ausgabe läuft gerade.",
+    detail: "Zum Installieren wird PGB Light beendet und die Lichtausgabe gestoppt. Installiere das Update besser nach der Veranstaltung.",
+    buttons: ["Abbrechen", "Ausgabe beenden und installieren"], defaultId: 0, cancelId: 0
+  });
+  return answer.response === 1;
+}
+
+function setupUpdates(directory) {
+  updatePreferences = createUpdatePreferences(directory);
+  updates = createUpdateManager({
+    currentVersion: app.getVersion(), isPackaged: app.isPackaged && !smokeTest, preferences: updatePreferences,
+    find: findUpdate, download: downloadUpdate,
+    install: (installer, options) => launchInstaller(installer, {...options, open: path => shell.openPath(path)}),
+    publish: sendUpdateStatus, prompt: promptForUpdate, openSettings: openUpdateSettings,
+    confirmInstall: confirmUpdateInstall, quit: () => app.quit()
+  });
+}
+
+async function updateMetadata() {
+  const file = await stat(process.execPath);
+  return {version: app.getVersion(), installedAt: file.birthtime.toISOString(), modifiedAt: file.mtime.toISOString(),
+    fileSize: file.size, executable: basename(process.execPath), platform: process.platform, arch: process.arch,
+    packaged: app.isPackaged};
+}
+
+function checkUpdates() {
+  openUpdateSettings();
+  return updates?.check();
 }
 
 function onlineSession() {
@@ -183,6 +211,7 @@ async function openWindow() {
   desktopSettings = createDesktopSettings({app,powerSaveBlocker,directory:smokeInventory || app.getPath("userData"),
     platform:process.platform,executable:process.execPath,allowLogin:!smokeTest});
   desktopSettings.start();
+  setupUpdates(smokeInventory || app.getPath("userData"));
 
   window = new BrowserWindow({
     width: 1250,
@@ -202,7 +231,7 @@ async function openWindow() {
       backgroundThrottling: false
     }
   });
-  if (!smokeTest) window.once("ready-to-show", () => window?.show());
+  if (!smokeTest) window.once("ready-to-show", () => { window?.show(); updates?.workspaceReady(); });
   window.webContents.setWindowOpenHandler(() => ({action: "deny"}));
   let canClose=false;
   let closingWindow=false;
@@ -260,6 +289,21 @@ async function openWindow() {
     if (monitorWindow && !monitorWindow.isDestroyed()) monitorWindow.webContents.reload();
   });
   ipcMain.handle("lichtregie:update", event => isLocal(event) ? checkUpdates() : undefined);
+  ipcMain.on("pgb-light:output-state", (event, active) => { if (isLocal(event)) outputActive = active === true; });
+  ipcMain.handle("pgb-light:updates", async (event, action, value) => {
+    if (!isLocal(event) || quitting || !updates) return undefined;
+    switch (action) {
+      case "status": return updates.status();
+      case "check": return updates.check();
+      case "download": return updates.download();
+      case "cancel": return updates.cancelDownload();
+      case "install": return updates.install();
+      case "preferences": return updatePreferences.get();
+      case "set-preferences": return updatePreferences.update(value);
+      case "metadata": return updateMetadata();
+      default: return undefined;
+    }
+  });
   ipcMain.handle("pgb-light:local-workspace", async event=>{
     if (!isLocal(event)) return;
     const choice=await messageBox(window,{type:"question",title:"Veranstaltungsarbeitsplatz registrieren",
@@ -708,7 +752,7 @@ if (!app.requestSingleInstanceLock()) {
     const save=window && !window.isDestroyed()
       ? window.webContents.executeJavaScript("window.pgbFlushShow?.()").catch(error=>console.error(error.message))
       : Promise.resolve();
-    starting.then(()=>save).then(stopServer, () => {}).then(() => smokeInventory && rm(smokeInventory, {recursive: true, force: true})).catch(error => {
+    starting.then(()=>save).then(()=>updates?.installOnQuit().catch(error=>console.error(error.message))).then(stopServer, () => {}).then(() => smokeInventory && rm(smokeInventory, {recursive: true, force: true})).catch(error => {
       console.error(error.message);
     }).finally(() => {
       closed = true;
