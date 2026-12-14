@@ -1988,6 +1988,7 @@ function renderDmx() {
   field("dmx-toggle").disabled = busy || Boolean(session && incidentMode==="incident") ||
     (!session && (workstation?.mode!=="local" || !workstation.authorized));
   field("dmx-toggle").textContent = session ? "DMX stoppen" : "DMX starten";
+  field("dmx-toggle").dataset.live = session ? "true" : "false";
   field("dmx-toggle").title = workstation?.mode==="remote" ? "Im Remote-Modus gesperrt" :
     workstation?.authorized ? "" : "Veranstaltungsarbeitsplatz unter Projekte registrieren";
   attachIcon(field("dmx-toggle"), session ? "stop" : "plug");

@@ -1,51 +1,53 @@
 :root {
+  /* Shared PGB operator palette (GottesdienstRegie): graphite surfaces, petrol accent. */
   color-scheme: light dark;
-  --canvas: light-dark(#e9edf3,#11151d);
-  --window: light-dark(#f7f9fc,#161b24);
-  --paper: light-dark(#fff,#202631);
-  --sidebar: light-dark(#edf1f6,#1c222c);
-  --control: light-dark(#fff,#2b3441);
-  --entry: light-dark(#f1f4f8,#151b24);
-  --hairline: light-dark(#cdd6e2,#3a4556);
-  --text: light-dark(#192331,#edf2f8);
-  --secondary: light-dark(#515f70,#a9b5c5);
-  --disabled: light-dark(#657385,#929faf);
-  --brand-accent: light-dark(#005ebd,#64b5ff);
-  --accent-fill: light-dark(#0063c7,#0a84ff);
-  --accent-text: light-dark(#fff,#0c1020);
-  --selection: color-mix(in srgb,var(--brand-accent) 15%,var(--paper));
-  --hover: color-mix(in srgb,var(--text) 6%,var(--paper));
-  --success: light-dark(#176640,#52df8a);
+  --canvas: light-dark(#e3e8eb,#1f2327);
+  --window: light-dark(#fafbfc,#292d32);
+  --paper: light-dark(#fff,#2e3338);
+  --sidebar: light-dark(#edf0f2,#24282d);
+  --control: light-dark(#fff,#343a40);
+  --entry: light-dark(#fff,#343a40);
+  --hairline: light-dark(#c8d0d5,#485058);
+  --text: light-dark(#20292f,#f4f5f6);
+  --secondary: light-dark(#52616c,#bdc5cb);
+  --disabled: light-dark(#76838c,#8d979e);
+  --brand-accent: light-dark(#3c6f7b,#8dbcc6);
+  --accent-fill: #608f9a;
+  --accent-text: #10262b;
+  --selection: light-dark(#dce8eb,#3a535b);
+  --hover: color-mix(in srgb,var(--text) 8%,transparent);
+  --success: light-dark(#4b7d27,#8fc46a);
   --success-surface: color-mix(in srgb,var(--success) 12%,var(--sidebar));
-  --warning: light-dark(#87520b,#ffbf55);
-  --danger: light-dark(#a91614,#ff8178);
-  --danger-surface: light-dark(#fff0ee,#422626);
-  --focus: var(--brand-accent);
-  --font-ui: -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,system-ui,sans-serif;
+  --warning: light-dark(#87520b,#e8b45a);
+  --danger: light-dark(#973b3d,#e5797b);
+  --danger-surface: light-dark(#fbeeee,#45292b);
+  --focus: #608f9a;
+  --font-ui: -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
   --font-tech: ui-monospace,"SFMono-Regular",Consolas,monospace;
   --font-label: .86rem;
   --font-body: 1rem;
   --font-panel: 1.15rem;
   --font-page: 1.72rem;
-  --weight-medium: 550;
-  --weight-heavy: 680;
+  --weight-medium: 500;
+  --weight-heavy: 600;
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
   --space-4: 16px;
   --space-5: 24px;
-  --radius-control: 6px;
-  --radius-panel: 9px;
+  --radius-control: 7px;
+  --radius-panel: 12px;
   --control-divider: color-mix(in srgb,var(--line) 75%,transparent);
   --desk-grid: color-mix(in srgb,var(--line) 42%,transparent);
-  --shadow-dialog: 0 16px 46px #0004;
+  --shadow-dialog: 0 18px 56px light-dark(#18252b24,#0005);
   --duration-ui: 120ms;
   font-size: 13px;
 }
-:root[data-accent=green] { --brand-accent: light-dark(#166e44,#76e8a4); --accent-fill: light-dark(#177045,#30d158); }
-:root[data-accent=purple] { --brand-accent: light-dark(#653bad,#dbadff); --accent-fill: light-dark(#7244b5,#bf5af2); }
-:root[data-accent=orange] { --brand-accent: light-dark(#8a4700,#ffb348); --accent-fill: light-dark(#995204,#ff9f0a); }
-:root[data-accent=cyan] { --brand-accent: light-dark(#005f77,#85defc); --accent-fill: light-dark(#00677d,#64d2ff); }
+:root[data-accent=blue] { --brand-accent: light-dark(#005ebd,#64b5ff); --accent-fill: light-dark(#0063c7,#0a84ff); --accent-text: light-dark(#fff,#0c1020); --focus: var(--brand-accent); --selection: color-mix(in srgb,var(--brand-accent) 15%,var(--paper)); }
+:root[data-accent=green] { --accent-text: light-dark(#fff,#0c1020); --focus: var(--brand-accent); --selection: color-mix(in srgb,var(--brand-accent) 15%,var(--paper)); --brand-accent: light-dark(#166e44,#76e8a4); --accent-fill: light-dark(#177045,#30d158); }
+:root[data-accent=purple] { --accent-text: light-dark(#fff,#0c1020); --focus: var(--brand-accent); --selection: color-mix(in srgb,var(--brand-accent) 15%,var(--paper)); --brand-accent: light-dark(#653bad,#dbadff); --accent-fill: light-dark(#7244b5,#bf5af2); }
+:root[data-accent=orange] { --accent-text: light-dark(#fff,#0c1020); --focus: var(--brand-accent); --selection: color-mix(in srgb,var(--brand-accent) 15%,var(--paper)); --brand-accent: light-dark(#8a4700,#ffb348); --accent-fill: light-dark(#995204,#ff9f0a); }
+:root[data-accent=cyan] { --accent-text: light-dark(#fff,#0c1020); --focus: var(--brand-accent); --selection: color-mix(in srgb,var(--brand-accent) 15%,var(--paper)); --brand-accent: light-dark(#005f77,#85defc); --accent-fill: light-dark(#00677d,#64d2ff); }
 :root[data-appearance=contrast] {
   --hairline: light-dark(#707077,#a1a1aa);
   --secondary: light-dark(#29292e,#dedee4);
