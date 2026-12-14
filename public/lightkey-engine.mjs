@@ -1,0 +1,522 @@
+/* Lightkey-style playback for imported (or newly built) Lightkey programming.
+   Precedence like Lightkey: Design overrides > active presets > cues. Among cues the Live page
+   priority, then the cue or frame priority, then the latest activation wins (LTP). Fades blend
+   from what is on stage. Output: per-fixture DMX values for Lichtregie's safe output pipeline. */
+
+const TAU = Math.PI * 2;
+const clamp = (value, min = 0, max = 1) => Math.min(max, Math.max(min, value));
+const lerp = (a, b, t) => a + (b - a) * t;
+const discreteFeatures = new Set(["Shutter"]);
+const DEFAULT_TILT_ZERO = Math.PI / 2;
+
+export const featureKeys = {Intensity: ["intensity"], Color: ["color", "white"], PanTilt: ["pan", "tilt"], Shutter: ["shutter", "strobe"], Zoom: ["zoom"]};
+
+function rectsAttached(a, b) {
+  const touchX = Math.abs(a.x + a.width - b.x) <= 1.5 || Math.abs(b.x + b.width - a.x) <= 1.5;
+  const touchY = Math.abs(a.y + a.height - b.y) <= 1.5 || Math.abs(b.y + b.height - a.y) <= 1.5;
+  const overlapY = a.y < b.y + b.height && b.y < a.y + a.height;
+  const overlapX = a.x < b.x + b.width && b.x < a.x + a.width;
+  return (touchX && overlapY) || (touchY && overlapX);
+}
+
+/** Groups of attached buttons per page: only one cue of a group is active at a time. */
+export function attachedGroups(page) {
+  const buttons = page.items.filter(item => item.kind === "button");
+  const group = new Map(buttons.map(button => [button.id, button.id]));
+  const find = key => group.get(key) === key ? key : find(group.get(key));
+  for (let a = 0; a < buttons.length; a++) for (let b = a + 1; b < buttons.length; b++) {
+    if (rectsAttached(buttons[a].rect, buttons[b].rect)) group.set(find(buttons[a].id), find(buttons[b].id));
+  }
+  const result = new Map();
+  for (const button of buttons) {
+    const root = find(button.id);
+    if (!result.has(root)) result.set(root, []);
+    result.get(root).push(button.id);
+  }
+  return [...result.values()].filter(ids => ids.length > 1);
+}
+
+function mixValue(feature, key, from, to, weight) {
+  if (to === undefined) return from;
+  if (from === undefined || weight >= 1) return to;
+  if (weight <= 0) return from;
+  if (discreteFeatures.has(feature) || key.startsWith("custom--")) return weight >= .5 ? to : from;
+  if (Array.isArray(to)) return to.map((value, index) => lerp(Array.isArray(from) ? from[index] ?? value : value, value, weight));
+  return typeof to === "number" && typeof from === "number" ? lerp(from, to, weight) : (weight >= .5 ? to : from);
+}
+
+function hsvColor(hue) {
+  const h = ((hue % 1) + 1) % 1 * 6;
+  const x = 1 - Math.abs(h % 2 - 1);
+  return [[1, x, 0], [x, 1, 0], [0, 1, x], [0, x, 1], [x, 0, 1], [1, 0, x]][Math.floor(h)];
+}
+
+/** Approximation of a native Lightkey effect whose parameters are not documented. */
+function applyEffect(effect, values, time, index, count, rate) {
+  const phase = count > 1 ? index / count : 0;
+  const cycle = time * rate / 2 - phase;
+  if (effect.feature === "Intensity" && values.intensity !== undefined) {
+    const wave = effect.effectClass === 3000 ? (1 + Math.sin(cycle * TAU)) / 2 : Math.max(0, Math.sin(cycle * TAU));
+    values.intensity *= .15 + .85 * wave;
+  } else if (effect.feature === "Color") {
+    values.color = hsvColor(cycle / (effect.effectClass === 6000 ? 4 : 2));
+  } else if (effect.feature === "PanTilt") {
+    values.pan = (values.pan ?? 0) + Math.cos(cycle * TAU) * .35;
+    values.tilt = (values.tilt ?? DEFAULT_TILT_ZERO) + Math.sin(cycle * TAU) * .2;
+  }
+}
+
+export function createLightkeyEngine(program, {now = () => performance.now() / 1000} = {}) {
+  let lightkey = program;
+  let master = 1;
+  let frozen = null;
+  let blind = null;
+  let bpm = program.settings?.bpm ?? 120;
+  let beatOrigin = 0;
+  let taps = [];
+  let order = 0;
+  const cues = new Map();          // cueId → activation
+  const presets = new Map();       // presetId → activation (Preset Palette)
+  const sequences = new Map();     // sequenceId → activation (Preset Palette)
+  const overrides = new Map();     // fixtureUuid → {feature → values}
+  const faders = new Map();        // buttonId → 0..1
+  const frameModifiers = new Map();// frameId → {speed, fadeTime, intensity}
+  const cuelists = new Map();      // cuelistId → {index, running, paused, changedAt}
+  const listeners = new Set();
+
+  const pageOf = new Map();
+  const buttonOf = new Map();
+  const frameOfButton = new Map();
+  let groups = [];
+  function index() {
+    pageOf.clear(); buttonOf.clear(); frameOfButton.clear();
+    groups = [];
+    for (const page of lightkey.pages ?? []) {
+      for (const item of page.items) {
+        if (item.kind === "button" || item.kind === "fader") { pageOf.set(item.id, page); buttonOf.set(item.id, item); }
+        if (item.kind === "frame") for (const member of item.members) frameOfButton.set(member, item);
+      }
+      groups.push(...attachedGroups(page));
+    }
+  }
+  index();
+
+  const changed = () => { for (const listener of listeners) listener(); };
+  const time = () => frozen ? frozen.time : now();
+
+  function frameModifier(frame) {
+    return {speed: 1, fadeTime: 1, intensity: 1, ...frame?.modifiers, ...frameModifiers.get(frame?.id)};
+  }
+
+  function cueFade(cueId, direction, source) {
+    const cue = lightkey.cues[cueId];
+    const frame = source ? frameOfButton.get(source) : null;
+    const page = source ? pageOf.get(source) : null;
+    const scale = frameModifier(frame).fadeTime;
+    const base = direction === "in" ? cue?.fadeIn : cue?.fadeOut;
+    return Math.max(0, (base ?? page?.fade ?? .3) * scale);
+  }
+
+  function level(activation, at) {
+    if (!activation) return 0;
+    const progress = activation.duration > 0 ? clamp((at - activation.changed) / activation.duration) : 1;
+    return lerp(activation.from, activation.target, progress);
+  }
+
+  function setCue(cueId, on, {source = null, fade} = {}) {
+    if (!lightkey.cues[cueId]) return false;
+    const at = time();
+    const current = cues.get(cueId);
+    const from = level(current, at);
+    if (on) {
+      for (const group of groups) {
+        if (!source || !group.includes(source)) continue;
+        for (const other of group) {
+          const button = buttonOf.get(other);
+          if (other !== source && button?.cue && cues.get(button.cue)?.target > 0) setCue(button.cue, false, {source: other});
+        }
+      }
+      cues.set(cueId, {from, target: 1, changed: at, duration: fade ?? cueFade(cueId, "in", source), order: ++order, source: source ?? current?.source ?? null,
+        started: current?.target > 0 ? current.started : at});
+    } else if (current) {
+      cues.set(cueId, {...current, from, target: 0, changed: at, duration: fade ?? cueFade(cueId, "out", current.source)});
+    }
+    changed();
+    return true;
+  }
+
+  function cueActive(cueId) { return (cues.get(cueId)?.target ?? 0) > 0; }
+
+  function paletteParent(id, nodes = lightkey.palette ?? [], parent = null) {
+    for (const node of nodes) {
+      if (node.id === id) return parent;
+      if (node.kind === "group") {
+        const found = paletteParent(id, node.children, node);
+        if (found !== undefined) return found;
+      }
+    }
+    return undefined;
+  }
+
+  function setPreset(presetId, on) {
+    if (!lightkey.presets[presetId]) return false;
+    if (on) {
+      const parent = paletteParent(presetId);
+      if (parent?.exclusive) for (const sibling of parent.children) if (sibling.id !== presetId) { presets.delete(sibling.id); sequences.delete(sibling.id); }
+      presets.set(presetId, {order: ++order, started: time()});
+    } else presets.delete(presetId);
+    changed();
+    return true;
+  }
+
+  function setSequence(sequenceId, on) {
+    if (!lightkey.sequences[sequenceId]) return false;
+    if (on) {
+      const parent = paletteParent(sequenceId);
+      if (parent?.exclusive) for (const sibling of parent.children) if (sibling.id !== sequenceId) { presets.delete(sibling.id); sequences.delete(sibling.id); }
+      sequences.set(sequenceId, {order: ++order, started: time()});
+    } else sequences.delete(sequenceId);
+    changed();
+    return true;
+  }
+
+  function beatSeconds() { return 60 / clamp(bpm, 20, 300); }
+
+  /** Current step of a sequence: {from, to, weight, finished}. */
+  function sequenceState(sequence, started, at, speed) {
+    const steps = sequence.steps;
+    if (!steps.length) return null;
+    const rate = Math.max(0, (sequence.speed || 1) * speed);
+    const stepTime = step => sequence.beatControlled
+      ? Math.max(.02, (sequence.beatMultiplier || 24) / 24 * beatSeconds())
+      : Math.max(.02, (step.duration > 0 ? step.duration : sequence.hold) + sequence.crossfade);
+    const path = steps.map((_, i) => i);
+    if (sequence.reversed) path.reverse();
+    if (sequence.autoreverse && steps.length > 2) path.push(...path.slice(1, -1).reverse());
+    const cycle = path.reduce((sum, i) => sum + stepTime(steps[i]), 0);
+    let elapsed = Math.max(0, at - started) * rate;
+    const pass = Math.floor(elapsed / cycle);
+    if (sequence.repeat > 0 && pass >= sequence.repeat) {
+      return sequence.freeze ? {from: path.at(-1), to: path.at(-1), weight: 1, finished: true} : {finished: true, ended: true};
+    }
+    elapsed -= pass * cycle;
+    let position = 0;
+    while (position < path.length - 1 && elapsed >= stepTime(steps[path[position]])) elapsed -= stepTime(steps[path[position++]]);
+    const pick = offset => {
+      if (!sequence.random) return path[(position + offset) % path.length];
+      const seed = Math.sin((pass * 97 + position + offset) * 12.9898) * 43758.5453;
+      return Math.floor((seed - Math.floor(seed)) * steps.length);
+    };
+    const step = steps[path[position]];
+    const fade = sequence.beatControlled ? Math.min(sequence.crossfade, stepTime(step)) : sequence.crossfade;
+    const hold = stepTime(step) - fade;
+    const weight = fade > 0 && elapsed > hold ? clamp((elapsed - hold) / fade) : 0;
+    return {from: pick(0), to: pick(1), weight, finished: false};
+  }
+
+  function presetValues(presetId) {
+    return lightkey.presets[presetId]?.fixtures ?? {};
+  }
+
+  /** Contributions of one palette node (preset or sequence) at time `at`. */
+  function nodeContributions(node, started, at, speed, push) {
+    if (node.kind === "preset") {
+      const preset = lightkey.presets[node.id];
+      if (preset) push(preset.fixtures, preset.effects, 1);
+      return;
+    }
+    const sequence = lightkey.sequences[node.id];
+    const state = sequence && sequenceState(sequence, started, at, speed);
+    if (!state || state.ended) return;
+    const from = lightkey.presets[sequence.steps[state.from]?.preset];
+    const to = lightkey.presets[sequence.steps[state.to]?.preset];
+    if (from) push(from.fixtures, from.effects, 1);
+    if (to && state.weight > 0) push(to.fixtures, to.effects, state.weight);
+  }
+
+  function evaluate(at = time()) {
+    if (frozen) return frozen.result;
+    const layers = [];
+    const push = (precedence, weight, intensity, speed) => (fixtures, effects, stepWeight) => {
+      layers.push({precedence, weight: weight * stepWeight, intensity, fixtures, effects, speed});
+    };
+    for (const [cueId, activation] of cues) {
+      const value = level(activation, at);
+      if (value <= 0 && activation.target === 0) {
+        if (at - activation.changed >= activation.duration) cues.delete(cueId);
+        continue;
+      }
+      const cue = lightkey.cues[cueId];
+      if (!cue) continue;
+      const button = activation.source ? buttonOf.get(activation.source) : null;
+      const frame = activation.source ? frameOfButton.get(activation.source) : null;
+      const page = activation.source ? pageOf.get(activation.source) : null;
+      const modifier = frameModifier(frame);
+      const fader = activation.source && faders.has(activation.source) ? faders.get(activation.source) : 1;
+      const priority = frame?.priority || button?.priority || cue.priority || 0;
+      const speed = modifier.speed * (cue.modifiers?.speed ?? 1);
+      if (cue.hold > 0 && activation.target > 0 && at - activation.started >= cueFade(cueId, "in", activation.source) + cue.hold) {
+        setCue(cueId, false);
+      }
+      let ended = cue.items.length > 0;
+      for (const item of cue.items) {
+        nodeContributions(item, activation.started, at, speed, push([1, page?.priority ?? 0, priority, activation.order], value, cue.intensity * modifier.intensity * fader * (cue.modifiers?.intensity ?? 1), speed));
+        if (item.kind !== "sequence" || !sequenceState(lightkey.sequences[item.id], activation.started, at, speed)?.ended) ended = false;
+      }
+      if (ended && activation.target > 0) setCue(cueId, false);
+    }
+    for (const [presetId, activation] of presets) nodeContributions({kind: "preset", id: presetId}, activation.started, at, 1, push([2, 0, 0, activation.order], 1, 1, 1));
+    for (const [sequenceId, activation] of sequences) nodeContributions({kind: "sequence", id: sequenceId}, activation.started, at, 1, push([2, 0, 0, activation.order], 1, 1, 1));
+    for (const [fixture, features] of overrides) layers.push({precedence: [3, 0, 0, features.order ?? 0], weight: 1, intensity: 1, speed: 1, fixtures: {[fixture]: features.data}, effects: []});
+    layers.sort((a, b) => a.precedence[0] - b.precedence[0] || a.precedence[1] - b.precedence[1] || a.precedence[2] - b.precedence[2] || a.precedence[3] - b.precedence[3]);
+
+    const fixtureIds = Object.keys(lightkey.fixtures ?? {});
+    const values = Object.fromEntries(fixtureIds.map(id => [id, {}]));
+    for (const layer of layers) {
+      for (const [fixtureId, entry] of Object.entries(layer.fixtures)) {
+        const target = values[fixtureId];
+        if (!target) continue;
+        const segment = {...entry.segments?.[0]};
+        if (segment.intensity !== undefined) segment.intensity *= layer.intensity;
+        for (const effect of layer.effects ?? []) {
+          if (!effect.fixtures.length || effect.fixtures.includes(fixtureId)) {
+            applyEffect(effect, segment, at, Math.max(0, effect.fixtures.indexOf(fixtureId)), effect.fixtures.length, layer.speed * bpm / 60);
+          }
+        }
+        for (const feature of entry.features ?? []) {
+          if (feature.startsWith("custom--")) {
+            target.custom = {...target.custom, [feature]: mixValue(feature, feature, target.custom?.[feature], entry.custom?.[feature], layer.weight)};
+            continue;
+          }
+          for (const key of featureKeys[feature] ?? []) {
+            if (segment[key] === undefined) continue;
+            target[key] = mixValue(feature, key, target[key] ?? defaults(key), segment[key], layer.weight);
+          }
+        }
+      }
+    }
+    const result = {values, at};
+    return result;
+  }
+
+  function defaults(key) {
+    return {intensity: 0, color: [1, 1, 1], white: 0, pan: 0, tilt: DEFAULT_TILT_ZERO, shutter: 1, strobe: 0, zoom: 0}[key];
+  }
+
+  /** Converts feature values into raw DMX values for each Lichtregie fixture (profile channels). */
+  function lights(result, fixtureList, profileMode) {
+    const out = [];
+    for (const fixture of fixtureList) {
+      const entry = Object.entries(lightkey.fixtures ?? {}).find(([, item]) => item.fixture === fixture.id);
+      if (!entry) { out.push(null); continue; }
+      const [uuid, info] = entry;
+      const mode = profileMode(fixture);
+      const map = info.map ?? {};
+      const state = result.values[uuid] ?? {};
+      const channelById = new Map((mode?.channels ?? []).map(channel => [channel.id, channel]));
+      const raw = {};
+      const put = (channelId, fraction) => {
+        const channel = channelById.get(channelId);
+        if (!channel) return;
+        const full = channel.fine ? 65535 : 255;
+        raw[channelId] = Math.round(clamp(fraction) * full);
+      };
+      const intensity = clamp((state.intensity ?? 0) * (info.ignoresMaster ? 1 : master));
+      if (map.intensity) put(map.intensity, intensity);
+      const gain = map.intensity ? 1 : intensity;
+      const color = state.color ?? [1, 1, 1];
+      if (map.color.red) put(map.color.red, color[0] * gain);
+      if (map.color.green) put(map.color.green, color[1] * gain);
+      if (map.color.blue) put(map.color.blue, color[2] * gain);
+      if (map.color.white) put(map.color.white, (state.white ?? 0) * gain);
+      for (const name of ["amber", "uv", "lime", "cyan", "warm-white", "cold-white", "indigo"]) if (map.color[name]) put(map.color[name], 0);
+      const tiltZero = info.tiltZero ?? DEFAULT_TILT_ZERO;
+      if (map.pan) put(map.pan.channel, .5 + (state.pan ?? 0) * 180 / Math.PI / (map.pan.range || 540) * (info.invertPan ? -1 : 1));
+      if (map.tilt) put(map.tilt.channel, .5 + ((state.tilt ?? tiltZero) - tiltZero) * 180 / Math.PI / (map.tilt.range || 270) * (info.invertTilt ? -1 : 1));
+      if (map.zoom && state.zoom !== undefined) put(map.zoom, state.zoom);
+      if (map.shutter) {
+        const range = map.shutter.modes[String(state.shutter ?? 1)] ?? map.shutter.modes["1"];
+        if (range) {
+          const channel = channelById.get(map.shutter.channel);
+          const fraction = state.shutter === 2 ? clamp((state.strobe ?? 8) / 20) : 0;
+          const byte = Math.round(range[0] + (range[1] - range[0]) * fraction);
+          if (channel) raw[map.shutter.channel] = channel.fine ? byte * 256 : byte;
+        }
+      }
+      for (const [key, value] of Object.entries(state.custom ?? {})) {
+        const target = map.custom?.[key];
+        const range = target?.settings[value?.[0] ?? 0] ?? target?.settings[0];
+        const channel = target && channelById.get(target.channel);
+        if (!range || !channel) continue;
+        const byte = Math.round(range[0] + (range[1] - range[0]) * clamp(value?.[1] ?? 0));
+        raw[target.channel] = channel.fine ? byte * 256 : byte;
+      }
+      out.push({values: raw, intensity, color, pan: state.pan, tilt: state.tilt, shutter: state.shutter ?? 1});
+    }
+    return out;
+  }
+
+  // Cuelists: GO, back, stop, crossfade like Lightkey.
+  function cuelist(listId) {
+    for (const page of lightkey.pages ?? []) {
+      const item = page.items.find(entry => entry.kind === "cuelist" && entry.id === listId);
+      if (item) return item;
+    }
+    return null;
+  }
+  function cuelistGo(listId, direction = 1) {
+    const list = cuelist(listId);
+    if (!list?.cues.length) return false;
+    const state = cuelists.get(listId) ?? {index: -1, running: false};
+    let next = state.index + direction;
+    if (next >= list.cues.length) next = list.loops ? 0 : -1;
+    if (next < 0) next = direction < 0 && state.index > 0 ? 0 : -1;
+    if (state.index >= 0 && list.cues[state.index] && state.index !== next) setCue(list.cues[state.index], false);
+    if (next >= 0) setCue(list.cues[next], true);
+    cuelists.set(listId, {index: next, running: next >= 0, changed: time()});
+    changed();
+    return true;
+  }
+  function cuelistStop(listId) {
+    const list = cuelist(listId);
+    const state = cuelists.get(listId);
+    if (list && state?.index >= 0) setCue(list.cues[state.index], false);
+    cuelists.set(listId, {index: -1, running: false});
+    changed();
+  }
+  function cuelistAutoFollow() {
+    const at = time();
+    for (const [listId, state] of cuelists) {
+      const list = cuelist(listId);
+      const cueId = list?.cues[state.index];
+      const cue = cueId && lightkey.cues[cueId];
+      if (state.running && cue?.hold > 0 && at - state.changed >= cue.fadeIn + cue.hold) cuelistGo(listId, 1);
+    }
+  }
+
+  function frameStep(frameId, direction) {
+    const page = (lightkey.pages ?? []).find(item => item.items.some(entry => entry.id === frameId));
+    const frame = page?.items.find(entry => entry.id === frameId);
+    if (!frame) return false;
+    const members = frame.members.map(id => buttonOf.get(id)).filter(Boolean)
+      .sort((a, b) => a.rect.y - b.rect.y || a.rect.x - b.rect.x);
+    if (!members.length) return false;
+    const current = members.findIndex(button => cueActive(button.cue));
+    const next = members[(current + direction + members.length) % members.length];
+    for (const button of members) if (button !== next && cueActive(button.cue)) setCue(button.cue, false, {source: button.id});
+    setCue(next.cue, true, {source: next.id});
+    return true;
+  }
+
+  function startup() {
+    for (const [cueId, cue] of Object.entries(lightkey.cues ?? {})) {
+      if (!cue.startup) continue;
+      const source = [...buttonOf.values()].find(button => button.cue === cueId)?.id ?? null;
+      setCue(cueId, true, {source, fade: 0});
+    }
+  }
+
+  function tap() {
+    const at = now();
+    taps = [...taps.filter(value => at - value < 2.5), at].slice(-4);
+    if (taps.length >= 2) {
+      const intervals = taps.slice(1).map((value, i) => value - taps[i]);
+      bpm = Math.round(60 / (intervals.reduce((a, b) => a + b) / intervals.length) * 10) / 10;
+      beatOrigin = at;
+      changed();
+    }
+    return bpm;
+  }
+
+  function snapshot() {
+    return {cues: new Map(cues), presets: new Map(presets), sequences: new Map(sequences), overrides: new Map([...overrides].map(([k, v]) => [k, structuredClone(v)])),
+      faders: new Map(faders), frameModifiers: new Map([...frameModifiers].map(([k, v]) => [k, {...v}])), master};
+  }
+  function restore(state) {
+    for (const [target, source] of [[cues, state.cues], [presets, state.presets], [sequences, state.sequences], [overrides, state.overrides], [faders, state.faders], [frameModifiers, state.frameModifiers]]) {
+      target.clear();
+      for (const [key, value] of source) target.set(key, value);
+    }
+    master = state.master;
+  }
+
+  return {
+    get program() { return lightkey; },
+    setProgram(next) { lightkey = next; index(); for (const id of [...cues.keys()]) if (!lightkey.cues[id]) cues.delete(id); changed(); },
+    toggleCue: (cueId, options) => setCue(cueId, !cueActive(cueId), options),
+    setCue, cueActive,
+    cueLevel: cueId => level(cues.get(cueId), time()),
+    togglePreset: presetId => setPreset(presetId, !presets.has(presetId)),
+    setPreset, presetActive: presetId => presets.has(presetId),
+    toggleSequence: sequenceId => setSequence(sequenceId, !sequences.has(sequenceId)),
+    setSequence, sequenceActive: sequenceId => sequences.has(sequenceId),
+    setFader(buttonId, value) {
+      const button = buttonOf.get(buttonId);
+      if (!button) return;
+      faders.set(buttonId, clamp(value));
+      if (value > 0 && !cueActive(button.cue)) setCue(button.cue, true, {source: buttonId, fade: 0});
+      if (value <= 0 && cueActive(button.cue)) setCue(button.cue, false, {source: buttonId, fade: 0});
+      changed();
+    },
+    fader: buttonId => faders.get(buttonId) ?? 0,
+    frameStep,
+    setFrameModifier(frameId, key, value) { frameModifiers.set(frameId, {...frameModifiers.get(frameId), [key]: value}); changed(); },
+    frameModifierValues: frameId => {
+      const frame = (lightkey.pages ?? []).flatMap(page => page.items).find(item => item.id === frameId);
+      return frameModifier(frame);
+    },
+    resetFrameModifier(frameId) { frameModifiers.delete(frameId); changed(); },
+    deactivateFrame(frameId) {
+      const frame = (lightkey.pages ?? []).flatMap(page => page.items).find(item => item.id === frameId);
+      for (const member of frame?.members ?? []) { const button = buttonOf.get(member); if (button && cueActive(button.cue)) setCue(button.cue, false, {source: member}); }
+    },
+    deactivateAll() { for (const id of [...cues.keys()]) if (cueActive(id)) setCue(id, false); presets.clear(); sequences.clear(); changed(); },
+    cuelistGo, cuelistBack: listId => cuelistGo(listId, -1), cuelistStop,
+    cuelistState: listId => cuelists.get(listId) ?? {index: -1, running: false},
+    override(fixtureUuid, feature, data) {
+      const current = overrides.get(fixtureUuid) ?? {data: {features: [], segments: [{}], custom: {}}, order: 0};
+      const next = structuredClone(current);
+      if (!next.data.features.includes(feature)) next.data.features.push(feature);
+      if (feature.startsWith("custom--")) next.data.custom[feature] = data.value;
+      else Object.assign(next.data.segments[0], data);
+      next.order = ++order;
+      overrides.set(fixtureUuid, next);
+      changed();
+    },
+    overrides: () => new Map(overrides),
+    clearOverrides(fixtureUuid) { if (fixtureUuid) overrides.delete(fixtureUuid); else overrides.clear(); changed(); },
+    setMaster(value) { master = clamp(value); changed(); },
+    get master() { return master; },
+    get bpm() { return bpm; },
+    setBpm(value) { bpm = clamp(Number(value) || 120, 20, 300); changed(); },
+    halveBeat() { bpm = clamp(bpm / 2, 20, 300); changed(); },
+    doubleBeat() { bpm = clamp(bpm * 2, 20, 300); changed(); },
+    syncBeat() { beatOrigin = now(); },
+    beatPhase: () => ((now() - beatOrigin) / beatSeconds()) % 1,
+    tap,
+    setFreeze(on) { frozen = on ? {time: now(), result: evaluate(now())} : null; changed(); },
+    get frozen() { return Boolean(frozen); },
+    setBlind(mode) {
+      if (mode === "enter" && !blind) blind = {saved: snapshot()};
+      else if (mode === "cancel" && blind) { restore(blind.saved); blind = null; }
+      else if (mode === "exit") blind = null;
+      changed();
+    },
+    get blind() { return Boolean(blind); },
+    /** Output for DMX: in blind mode the stage keeps the state from before blind mode. */
+    output(at = time()) {
+      cuelistAutoFollow();
+      if (!blind) return evaluate(at);
+      const editing = snapshot();
+      restore(blind.saved);
+      const live = evaluate(at);
+      blind.saved = snapshot();
+      restore(editing);
+      return live;
+    },
+    preview: at => evaluate(at ?? time()),
+    lights,
+    startup,
+    subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); }
+  };
+}

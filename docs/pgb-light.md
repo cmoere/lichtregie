@@ -76,3 +76,45 @@ Updates funktionieren wie in GottesdienstRegie. Zwei Sekunden nach dem Start suc
 Unter **Einstellungen → Updates und Version** stehen die installierte Version, Versionsdetails, der Fortschritt mit Restzeit und die Online-Versionshinweise. Ein laufender Download lässt sich abbrechen und neu starten. Jeder Installer wird vor der Installation mit der SHA-256-Prüfsumme von GitHub verglichen. **Installieren und neu starten** beendet PGB Light, installiert das Update und öffnet die App wieder. Läuft gerade die DMX-Ausgabe, fragt die App vorher nach. Mit **Heruntergeladene Updates beim Beenden installieren** wird ein fertig geladenes Update beim nächsten Beenden installiert.
 
 Unter Windows läuft der Installer still in den vorhandenen Installationsordner. Unter macOS ersetzt PGB Light das Programm im bisherigen Ordner, zum Beispiel unter `Programme`. Fehlen dafür die Schreibrechte, öffnet sich stattdessen das Disk-Image. **Beta-Updates erhalten** bezieht zusätzlich Vorabversionen, die auf GitHub als Pre-release markiert sind.
+
+## Lightkey
+
+Der Bereich **Lightkey** arbeitet wie Lightkey auf dem Mac. **Lightkey-Projekt importieren** liest eine `.lightkeyproj`-Datei. PGB Light übernimmt daraus:
+
+- **Geräteprofile:** Jede Lightkey-Persönlichkeit wird ein DMX-Modus.
+- **Geräte:** mit Universum, Adresse und Bühnenposition.
+- **Programmierung:** Presets, Preset-Gruppen (auch „nur eines aktiv“), Sequenzen, Cues mit Ein- und Ausblendzeit, Haltezeit, Priorität und Intensität.
+- **Live-Seiten:** Cue-Tasten, Fader, Frames mit Modifiern und Pfeilen, Textfelder und Cuelisten.
+- **Zuordnungen:** MIDI- und Tastaturzuordnungen.
+
+Überschneiden sich die Lightkey-Adressen mit vorhandenen Geräten, legt PGB Light die neuen Geräte auf Wunsch in freie virtuelle Universen. Was PGB Light nicht vollständig nachbildet, steht im **Importbericht**.
+
+Die Wiedergabe folgt der Lightkey-Logik:
+
+- **Vorrang:** Einstellungen der Design-Ansicht haben Vorrang vor aktiven Presets, aktive Presets vor Cues.
+- **Mehrere Cues:** Unter Cues entscheidet die Priorität von Live-Seite und Cue bzw. Frame. Bei gleicher Priorität gewinnt die zuletzt aktivierte Eigenschaft.
+- **Tasten:** Aneinanderliegende Tasten schließen sich gegenseitig aus. Frames schalten mit den Pfeilen durch ihre Tasten.
+- **Modifier:** Die Frame-Modifier Tempo, Fade und Dimmer wirken wie ein Submaster.
+
+Weitere Funktionen:
+
+- **Preset-Palette:** Presets und Sequenzen schalten.
+- **Design-Ansicht:** zeigt die Vorschau mit Lichtfarben. Dort lassen sich Dimmer, Farbe, Pan/Tilt und Gerätefunktionen einstellen und als Preset speichern.
+- **Beat:** Tap, BPM, ÷2 und ×2.
+- **Blind und Freeze:** **Blind** zeigt Änderungen nur in der Vorschau. **Freeze** hält die Ausgabe an.
+- **Master:** regelt die Gesamthelligkeit der Lightkey-Ausgabe.
+
+**Externe Steuerung:**
+
+- **MIDI und Tasten:** führt importierte MIDI- und Tastaturzuordnungen aus. Neue Zuordnungen lernt PGB Light per Tastendruck oder MIDI-Taste.
+- **OSC:** Der Empfang nutzt Lightkeys Adressschema, zum Beispiel `/live/Seite/cue/Name/toggle`, `/live/nextCue`, `/palette/Gruppe/Preset/activate`, `/output/master 0.5` und `/beat/tap`. Er hört standardmäßig nur auf diesem Rechner und nimmt Nachrichten aus dem Netzwerk nur nach Freigabe an.
+
+Die Lightkey-Cues gehen erst mit **Auf DMX ausgeben** an die Anlage. Sie laufen durch dieselbe abgesicherte Ausgabe wie alle Szenen. Stroboskop-, Makro- und Gerätebefehlskanäle bleiben gesperrt, und gesperrte Geräte aus Inventar und Prüfungen erhalten keine Werte.
+
+Grenzen:
+
+- **Native Effekte:** Lightkey speichert die Parameter seiner nativen Effekte in einem nicht dokumentierten Binärformat. PGB Light spielt sie als passende Grundform ab (Puls, Farbwechsel, Bewegung) und bewahrt die Originaldaten.
+- **Pan und Tilt:** PGB Light rechnet die Werte aus den Lightkey-Winkeln um. Die Ausrichtung prüfst du einmal an der Anlage und stellst sie in der Design-Ansicht unter **Montage** ein.
+- **Cuelisten:** Ihr Dateiformat ist nicht dokumentiert. Prüfe Reihenfolge und Zeiten nach dem Import.
+
+Grundlage des Imports ist die inoffizielle Formatbeschreibung [Lightkey-Skill](https://github.com/jimhoggey/Lightkey-Skill) (MIT-Lizenz).

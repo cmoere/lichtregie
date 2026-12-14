@@ -27,6 +27,7 @@ import {parseProgrammerCommand,programmerExamples,resolveProgrammerSelection} fr
 import {applyShowProgramming,compareInstallation,ensureShowIds,offlineShow} from "./show-project.mjs";
 import {mountRemoteWorkspace} from "./remote-workspace.mjs";
 import {mountMusicWorkspace} from "./music-workspace.mjs";
+import {mountLightkeyWorkspace} from "./lightkey-workspace.mjs";
 import {localize,saveLanguage,startLocalization,uiLanguage,uiLocale} from "./i18n.mjs";
 import {deviceSafetyTopicIds,mountSafetyGuide} from "./safety-guide.mjs";
 import {mountProtocols} from "./protocol-workspace.mjs";
@@ -93,6 +94,7 @@ let backupAt = 0;
 let workspace;
 let remoteWorkspace;
 let musicWorkspace;
+let lightkeyWorkspace;
 let safetyWorkspace;
 let workstation;
 let previewTimer;
@@ -196,7 +198,7 @@ function showView(next) {
   if (view !== next) root.querySelector("main").scrollTop = 0;
   view = next;
   if (next !== "setup") setLayoutMode(false);
-  for (const page of ["live", "setup", "patch", "outputs", "settings", "overview", "assistant", "notices", "incident", "events","cloud","projects","music","safety-guide","protocols"]) {
+  for (const page of ["live", "setup", "patch", "outputs", "settings", "overview", "assistant", "notices", "incident", "events","cloud","projects","music","safety-guide","protocols","lightkey"]) {
     field(page).hidden = page !== next;
   }
   workspace?.selectPage(next);
@@ -212,6 +214,7 @@ function showView(next) {
   }
   if (next === "projects") void remoteWorkspace?.refresh();
   if (next === "music") {musicWorkspace?.refresh();void refreshInventory();}
+  if (next === "lightkey") {lightkeyWorkspace?.refresh();void refreshInventory();}
   if (next === "overview") refreshInventory();
   if (next === "assistant") assistant.refresh();
   if (next === "notices") renderNotices();
@@ -749,7 +752,7 @@ function stopFade() {
 function playCue(index) {
   const cue = state.cues[index];
   if (!cue || !session || busy || incidentFrames) return;
-  musicWorkspace?.stop();
+  musicWorkspace?.stop();lightkeyWorkspace?.stop();
   finishTest();
   invalidatePatchHistory();
   stopFade();
@@ -921,7 +924,7 @@ for (const control of root.querySelectorAll("[data-fixture-group]")) {
 }
 field("draft-output").addEventListener("click", () => {
   if (!session || busy || tester || incidentFrames) return;
-  musicWorkspace?.stop();
+  musicWorkspace?.stop();lightkeyWorkspace?.stop();
   invalidatePatchHistory();
   stopFade();
   state.active = -1;
@@ -947,7 +950,7 @@ for (const [control, offset] of [["cue-up", -1], ["cue-down", 1]]) {
 }
 field("black").addEventListener("click", () => {
   if (!session || busy || incidentFrames) return;
-  musicWorkspace?.stop();
+  musicWorkspace?.stop();lightkeyWorkspace?.stop();
   finishTest();
   state.blackout = !state.blackout;
   render();
@@ -1026,7 +1029,7 @@ function toggleTest() {
     return;
   }
   if (!window.confirm("Testausgabe auf „" + fixture.name + "“ starten? Stelle bei beweglichen Geräten sicher, dass der Bewegungsbereich frei ist.")) return;
-  musicWorkspace?.stop();
+  musicWorkspace?.stop();lightkeyWorkspace?.stop();
   tester = {id: fixture.id, light: cloneLight(state.lights[index]), raw: {}, allowed: new Set(), commandTimer: null};
   tester.light.pixelEffect = null;
   render();
@@ -2062,7 +2065,7 @@ function forgetSession() {
   clearInterval(transmission);
   transmission = null;
   session = null;
-  musicWorkspace?.stop();
+  musicWorkspace?.stop();lightkeyWorkspace?.stop();
   mixer.reset();
   clearIncident();
   finishTest();
@@ -2121,13 +2124,16 @@ async function transmit() {
   try {
     const now=performance.now();
     const musicLights=!incidentFrames && !state.blackout ? musicWorkspace?.liveLights(now/1000) : null;
-    const frames = incidentFrames || outputUniverseLevels(musicLights?{...state,lights:musicLights}:state,(now-liveClock)/1000,tester,mixer.mix);
+    const lightkeyLights=!incidentFrames && !state.blackout && !musicLights ? lightkeyWorkspace?.liveLights(state.fixtures) : null;
+    const lights=musicLights || (lightkeyLights ? state.lights.map((light,index)=>lightkeyLights[index] && musicOutputApproved(state.fixtures[index])
+      ? {...light,effect:null,pixelEffect:undefined,values:lightkeyLights[index].values} : light) : null);
+    const frames = incidentFrames || outputUniverseLevels(lights?{...state,lights}:state,(now-liveClock)/1000,tester,mixer.mix);
     const sent=await request("/outputs/frame", {id: current.id, frames});
     if (session === current) {
       current.lastSentAt = Date.now();
       renderOutputStatus();
       if (sent.mode && sent.mode!==incidentMode) {
-        musicWorkspace?.stop();
+        musicWorkspace?.stop();lightkeyWorkspace?.stop();
         stopFade();
         finishTest();
         incidentMode=sent.mode;
@@ -2194,7 +2200,7 @@ async function refreshIncidentStatus() {
   renderTransport();
 }
 function applyApprovedOutput(reply) {
-  musicWorkspace?.stop();
+  musicWorkspace?.stop();lightkeyWorkspace?.stop();
   stopFade();
   finishTest();
   incidentMode=reply.mode;
@@ -2245,7 +2251,7 @@ field("incident-toggle").addEventListener("click",()=>{
       return;
     }
     if (!window.confirm("Das zuletzt bestätigte DMX-Signal halten und Live-Befehle sperren?")) return;
-    musicWorkspace?.stop();
+    musicWorkspace?.stop();lightkeyWorkspace?.stop();
     stopFade();
     incidentFrames = structuredClone(session.lastFrames);
     root.dataset.incident = "true";
@@ -2766,6 +2772,7 @@ const nav = [
     item("overview","Übersicht","patch",()=>showView("overview")),
     mainItem("live","Live","play"),
     item("music","Musikshow","effect",()=>showView("music")),
+    item("lightkey","Lightkey","spark",()=>showView("lightkey")),
     subItem("stage","Bühnenansicht","map","setup","stage-hits"),
     mainItem("setup","Programmer","faders"),
     subItem("cues","Szenen und Cue-Liste","play","setup","cues"),
@@ -2835,6 +2842,7 @@ const commands = createCommands({
     "workspace.live":()=>showView("live"),"workspace.setup":()=>showView("setup"),"workspace.patch":()=>showView("patch"),
     "workspace.outputs":()=>showView("outputs"),"workspace.keyboard":()=>jump("settings","keyboard-settings"),
     "workspace.music":()=>showView("music"),
+    "workspace.lightkey":()=>showView("lightkey"),
     "programmer.prompt":focusProgrammerCommand,
     "live.go":()=>state.cues[state.active+1] ? playCue(state.active+1) : false,
     "live.back":()=>state.active>0 ? playCue(state.active-1) : false,
@@ -2911,6 +2919,61 @@ musicWorkspace=mountMusicWorkspace(field("music-desk"),{
   calcPreview:(lights,live)=>live?{frames:session?.lastFrames}:previewUniverseLevels({...state,lights,master:100,blackout:false})
 });
 musicWorkspace.reload(state.musicShow);
+function applyLightkeyImport(result) {
+  if (session || busy) throw Error("Beende zuerst die DMX-Ausgabe.");
+  const profiles = result.profiles.map(normalizeProfile);
+  const known = new Set(state.fixtures.map(fixture => fixture.id));
+  const incoming = result.fixtures.filter(fixture => !known.has(fixture.id));
+  if (state.fixtures.length + incoming.length > fixtureLimit) throw Error(`PGB Light verwaltet höchstens ${fixtureLimit} Geräte.`);
+  const catalogue = Object.fromEntries(profiles.map(profile => [profileKey(profile.id, profile.revision), profile]));
+  const universes = [...state.universes];
+  for (const universe of result.universes) if (!universes.some(item => item.id === universe.id)) universes.push(normalizeUniverse(universe));
+  let added = incoming.map(fixture => bindDefinition(normalizeFixture(fixture), catalogue[profileKey(fixture.profileRef.id, 1)]));
+  try {
+    checkFixturePatch([...state.fixtures, ...added]);
+  } catch (error) {
+    if (!window.confirm(localize("Die Lightkey-Adressen überschneiden sich mit vorhandenen Geräten:") + "\n" + error.message + "\n\n" +
+        localize("Die Lightkey-Geräte stattdessen in freie virtuelle Universen legen? Du kannst sie danach im Patch zuordnen."))) throw Error("Import abgebrochen.");
+    const used = new Set(universes.map(item => item.id));
+    const remap = new Map();
+    for (const fixture of added) {
+      if (!remap.has(fixture.universe)) {
+        let next = 1;
+        while (used.has(next)) next += 1;
+        if (next > 64) throw Error("Es sind keine freien Universen mehr vorhanden.");
+        used.add(next);
+        remap.set(fixture.universe, next);
+        universes.push({id: next, name: `Lightkey ${fixture.universe}`, kind: "virtual"});
+      }
+      fixture.universe = remap.get(fixture.universe);
+    }
+    checkFixturePatch([...state.fixtures, ...added]);
+  }
+  invalidatePatchHistory();
+  stopFade();
+  Object.assign(state.catalogue, catalogue);
+  state.universes = universes;
+  state.fixtures.push(...added);
+  for (const _ of added) {
+    state.lights.push(newLight());
+    draftLights.push(newLight());
+    for (const cue of allCues(state)) cue.lights.push(newLight());
+  }
+  patchedDevicesChanged();
+  return new Set([...known, ...added.map(fixture => fixture.id)].filter(fixtureId => result.fixtures.some(fixture => fixture.id === fixtureId)));
+}
+lightkeyWorkspace=mountLightkeyWorkspace(field("lightkey-desk"),{
+  getState:()=>state,
+  save:lightkey=>{state.lightkey=lightkey;persist();},
+  applyImport:applyLightkeyImport,
+  profileMode,
+  visible:()=>view==="lightkey",
+  dialog:showForm,
+  status,
+  request,
+  liveAllowed:()=>Boolean(session && !busy && !tester && !incidentFrames && incidentMode==="show" &&
+    workstation?.authorized && workstation.mode==="local" && inventorySnapshot)
+});
 safetyWorkspace=mountSafetyGuide(field("safety-guide-content"),{language:uiLanguage,openLink:window.lichtregie?.openSource});
 field("language").value=uiLanguage;
 field("language").addEventListener("change",async event=>{

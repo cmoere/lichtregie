@@ -1,0 +1,527 @@
+import {bytesToBase64, parseBinaryPlist, parseGeometry, readLightkeyArchive, unpackLightkeyColor} from "./lightkey-archive.mjs";
+
+/* Converts a Lightkey project into Lichtregie data:
+   – Lightkey fixture profiles become Lichtregie profiles (one DMX mode per personality),
+   – Lightkey fixtures become patched Lichtregie fixtures (same universe and address),
+   – presets, groups, sequences, cues, Live pages, frames, bindings and effects become the
+     `lightkey` part of the project, which the Lightkey engine plays back.
+   Parts this importer does not understand are kept as JSON in `lightkey.raw` and listed in the report. */
+
+export const lightkeyFormat = 1;
+const knownTop = new Set(["universes", "fixtureProfiles", "rootPresetGroup", "stages", "livePanels", "selectedLivePanel",
+  "DMXBindingsCategory", "MIDIBindingsCategory", "keyBindingsCategory", "movementPaths", "fadeCurves", "adHocPreset",
+  "defaultsPreset", "colorFavorites", "appVersion", "requiredAppVersion", "stageSnapshotData", "effectTemplates",
+  "featureIdentifiersDisplayOrder", "hiddenFeatureIdentifiers", "panAnglesIncludeInversion", "expandedNodeUUIDs"]);
+const buttonColors = {Red: "#d9534f", Orange: "#f0883e", Yellow: "#e3c341", Green: "#4fa86b", Blue: "#4a86d9", Purple: "#9b6bd6",
+  Gray: "#8a949b", Grey: "#8a949b", Brown: "#9a6b4b", Cyan: "#3bb7c7", Magenta: "#c94fae", Pink: "#e07aa6"};
+
+const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value) && !(value instanceof Uint8Array);
+const list = value => Array.isArray(value) ? value : [];
+const text = (value, fallback = "") => typeof value === "string" ? value.trim() : fallback;
+const number = (value, fallback = 0) => typeof value === "number" && Number.isFinite(value) ? value : fallback;
+const id = value => typeof value === "string" && /^[0-9A-F-]{36}$/i.test(value) ? value.toUpperCase() : null;
+const slug = value => String(value || "").normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase()
+  .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "geraet";
+
+/** JSON-safe copy of decoded Lightkey data, with byte arrays as base64 and cycles cut. */
+export function toJson(value, depth = 8, seen = new WeakSet()) {
+  if (value === null || value === undefined) return null;
+  if (typeof value === "bigint") return value.toString();
+  if (typeof value === "number") return Number.isFinite(value) ? value : null;
+  if (typeof value === "string" || typeof value === "boolean") return value;
+  if (value instanceof Date) return value.toISOString();
+  if (value instanceof Uint8Array) return {$bytes: bytesToBase64(value)};
+  if (typeof value !== "object") return null;
+  if (seen.has(value)) return {$ref: value.UUID ?? value.name ?? value.$class ?? "zyklisch"};
+  if (depth <= 0) return {$truncated: value.$class ?? "Objekt"};
+  seen.add(value);
+  const result = Array.isArray(value) ? value.map(item => toJson(item, depth - 1, seen))
+    : Object.fromEntries(Object.entries(value).map(([key, item]) => [key, toJson(item, depth - 1, seen)]));
+  seen.delete(value);
+  return result;
+}
+
+function settingRange(setting) {
+  const range = setting?.$0;
+  const start = number(range?.$0 ?? setting?.start, 0) & 0xff;
+  const rawEnd = number(range?.$1 ?? setting?.end, -1);
+  const end = rawEnd === -1 ? 255 : rawEnd & 0xff;
+  const params = isObject(setting?.params) ? setting.params : {};
+  return {min: Math.min(start, end), max: Math.max(start, end), params};
+}
+
+const capabilityRoles = [
+  [/IntensityFine/, "dimmer", true], [/Intensity|Dimmer/, "dimmer"], [/PanFine/, "pan", true], [/TiltFine/, "tilt", true],
+  [/PanTiltSpeed/, "pan-tilt-speed"], [/Pan(?!Tilt)/, "pan"], [/Tilt/, "tilt"], [/ShutterStrobe|Shutter|Strobe/, "shutter"],
+  [/ColorComponent/, "color"], [/ColorWheel/, "color-wheel"], [/ColorTemperature|CTO|CTC/, "color-temperature"],
+  [/GoboRotation/, "gobo-rotation"], [/Gobo/, "gobo"], [/PrismRotation/, "prism-rotation"], [/Prism/, "prism"],
+  [/Zoom/, "zoom"], [/Focus/, "focus"], [/Iris/, "iris"], [/Frost/, "frost"], [/Command|Lamp|Reset/, "control"],
+  [/Mode/, "mode-switch"], [/Speed/, "speed"], [/Custom/, "custom"]
+];
+const colorOrder = ["red", "green", "blue", "white", "amber", "uv", "lime", "cyan", "warm-white", "cold-white", "indigo"];
+const colorNames = {red: "Rot", green: "Grün", blue: "Blau", white: "Weiß", amber: "Amber", uv: "UV", lime: "Limette", cyan: "Cyan",
+  "warm-white": "Warmweiß", "cold-white": "Kaltweiß", indigo: "Indigo"};
+const roleNames = {dimmer: "Dimmer", pan: "Pan", tilt: "Tilt", "pan-tilt-speed": "Pan/Tilt-Geschwindigkeit", shutter: "Shutter",
+  "color-wheel": "Farbrad", "color-temperature": "Farbtemperatur", gobo: "Gobo", "gobo-rotation": "Goborotation", prism: "Prisma",
+  "prism-rotation": "Prismendrehung", zoom: "Zoom", focus: "Fokus", iris: "Iris", frost: "Frost", control: "Gerätesteuerung",
+  "mode-switch": "Modus", speed: "Geschwindigkeit", custom: "Funktion"};
+
+function customFunction(name) {
+  const label = String(name || "").toLowerCase();
+  if (/haze|dunst/.test(label)) return "haze";
+  if (/fan|lüfter|ventil/.test(label)) return "fan";
+  if (/fog|nebel|smoke/.test(label)) return "fog";
+  if (/speed|geschwind/.test(label)) return "effect-speed";
+  if (/macro|makro|program|function|effect|show/.test(label)) return "effect";
+  return "custom";
+}
+
+function capabilityRole(capability) {
+  const name = String(capability.$class || "");
+  for (const [pattern, role, fine] of capabilityRoles) if (pattern.test(name)) return {role, fine: fine === true};
+  return {role: "custom", fine: false};
+}
+
+/** Builds a Lichtregie DMX mode from a Lightkey personality and the lookup table the engine uses. */
+function personalityMode(personality, index, profileUuid) {
+  const capabilities = list(personality?.capabilities).filter(isObject)
+    .map((capability, position) => ({capability, position, channel: Math.trunc(number(capability.channel, position))}))
+    .sort((a, b) => a.channel - b.channel || a.position - b.position);
+  const footprint = Math.max(1, ...capabilities.map(item => item.channel + 1));
+  const channels = new Map();
+  const map = {intensity: null, color: {}, pan: null, tilt: null, shutter: null, zoom: null, speed: null, custom: {}, other: {}};
+  let colorIndex = 0;
+  const coarseOf = {};
+  capabilities.forEach(({capability, channel}, sortedIndex) => {
+    const number_ = channel + 1;
+    if (channels.has(number_)) return;
+    const {role, fine} = capabilityRole(capability);
+    const settings = list(capability.settings).map(settingRange);
+    const channelId = `channel-${number_}`;
+    let functionId = role;
+    let name = roleNames[role] ?? "Funktion";
+    if (role === "color") {
+      const component = Number.isInteger(capability.component) ? capability.component : colorIndex;
+      functionId = colorOrder[component] ?? "custom";
+      name = colorNames[functionId] ?? `Farbe ${component + 1}`;
+      colorIndex += 1;
+      map.color[functionId] = channelId;
+    }
+    if (role === "custom") {
+      name = text(capability.customName) || text(capability.name) || `Funktion ${number_}`;
+      functionId = customFunction(name);
+      map.custom[`custom--${profileUuid}--${index}--${sortedIndex}`] = {channel: channelId, settings: settings.map(({min, max}) => [min, max])};
+    }
+    if (fine) {
+      name += " fein";
+      functionId = role === "pan" ? "pan-fine" : role === "tilt" ? "tilt-fine" : "fine";
+    }
+    const ranges = [];
+    if (role === "shutter" && settings.length) {
+      for (const setting of settings) {
+        const mode = number(setting.params.mode, 0);
+        ranges.push({min: setting.min, max: setting.max, name: mode === 1 ? "Offen" : mode === 2 ? "Stroboskop" : text(setting.params.name) || `Bereich ${setting.min}–${setting.max}`,
+          function: mode === 1 ? "shutter-open" : mode === 2 ? "strobe" : "shutter"});
+      }
+      map.shutter = {channel: channelId, modes: Object.fromEntries(settings.filter(item => item.params.mode != null)
+        .map(item => [String(item.params.mode), [item.min, item.max]]))};
+    } else if (settings.length > 1 || (settings[0] && settings[0].params.continuous !== true && text(settings[0].params.name))) {
+      for (const setting of settings) {
+        const label = text(setting.params.name) || (setting.params.continuous ? name : `Bereich ${setting.min}–${setting.max}`);
+        ranges.push({min: setting.min, max: setting.max, name: label,
+          function: /^(off|aus|no function|keine funktion)$/i.test(label) ? "no-function" : functionId});
+      }
+    }
+    const cleanRanges = [];
+    let end = -1;
+    for (const range of ranges.sort((a, b) => a.min - b.min)) {
+      if (range.min <= end) continue;
+      cleanRanges.push(range);
+      end = range.max;
+    }
+    const entry = {id: channelId, number: number_, name: name.slice(0, 60), function: functionId, min: 0, max: 255, ranges: cleanRanges};
+    const idle = cleanRanges.find(range => ["no-function", "shutter-open"].includes(range.function));
+    if (idle) entry.default = idle.min;
+    else if (["dimmer", "red", "green", "blue", "white", "amber", "uv", "haze", "fan", "fog", "zoom", "custom", "effect", "effect-speed"].includes(functionId)) entry.default = 0;
+    else if (["pan", "tilt"].includes(functionId)) entry.default = 128;
+    else if (functionId === "pan-tilt-speed") entry.default = 0;
+    if (!fine) {
+      if (role === "dimmer") map.intensity = channelId;
+      if (role === "pan") map.pan = {channel: channelId, fine: null, range: number(capability.range ?? capability.angleRange, 540)};
+      if (role === "tilt") map.tilt = {channel: channelId, fine: null, range: number(capability.range ?? capability.angleRange, 270)};
+      if (role === "zoom") map.zoom = channelId;
+      if (role === "pan-tilt-speed") map.speed = channelId;
+      if (!["dimmer", "pan", "tilt", "zoom", "pan-tilt-speed", "shutter", "color", "custom"].includes(role)) map.other[role] = channelId;
+      coarseOf[role] = number_;
+    }
+    channels.set(number_, {...entry, fineOf: fine ? role : null});
+  });
+  for (let channel = 1; channel <= footprint; channel++) {
+    if (!channels.has(channel)) channels.set(channel, {id: `channel-${channel}`, number: channel, name: "Nicht belegt", function: "no-function", min: 0, max: 255, default: 0, ranges: []});
+  }
+  for (const channel of channels.values()) {
+    if (!channel.fineOf) continue;
+    const coarse = channels.get(coarseOf[channel.fineOf]);
+    if (coarse && coarse.fine == null) {
+      coarse.fine = channel.number;
+      if (channel.fineOf === "pan" && map.pan) map.pan.fine = channel.id;
+      if (channel.fineOf === "tilt" && map.tilt) map.tilt.fine = channel.id;
+    }
+  }
+  const modeChannels = [...channels.values()].sort((a, b) => a.number - b.number).map(({fineOf, ...channel}) => channel);
+  return {mode: {id: `mode-${index + 1}`, name: text(personality?.name) || `Modus ${index + 1}`, footprint, channels: modeChannels}, map};
+}
+
+function fixtureType(map) {
+  if (map.pan && map.tilt) return "moving-head";
+  if (Object.values(map.custom).some(item => item)) return "effect";
+  if (Object.keys(map.color).length >= 3) return Object.keys(map.color).length > 3 ? "rgbw" : "led-par";
+  if (map.intensity) return "dimmer";
+  return "custom";
+}
+
+function convertProfile(profile, used) {
+  const uuid = id(profile.UUID) ?? crypto.randomUUID().toUpperCase();
+  const manufacturer = text(profile.manufacturer);
+  const model = text(profile.name) || text(profile.model) || "Lightkey-Gerät";
+  let base = `lightkey-${slug(`${manufacturer} ${model}`).slice(0, 80)}-${uuid.slice(0, 8).toLowerCase()}`;
+  while (used.has(base)) base += "x";
+  used.add(base);
+  const personalities = list(profile.personalities).filter(isObject);
+  const converted = (personalities.length ? personalities : [{name: "Standard", capabilities: []}])
+    .map((personality, index) => personalityMode(personality, index, uuid));
+  const profileData = {id: base, revision: 1, manufacturer, model, type: fixtureType(converted[0].map),
+    description: "Aus einem Lightkey-Projekt übernommen. Kanalbelegung und Wertebereiche mit dem Gerätehandbuch abgleichen.",
+    modes: converted.map(item => item.mode), sources: [{id: "lightkey", title: "Lightkey-Projekt", status: "imported"}]};
+  return {uuid, profile: profileData, maps: converted.map(item => item.map)};
+}
+
+/** One preset store: Lightkey fpStore (older umbrellaContainers and newer containers schema). */
+export function decodePresetStore(bytes) {
+  if (!(bytes instanceof Uint8Array) || !bytes.length) return {fixtures: {}, effects: []};
+  const store = parseBinaryPlist(bytes);
+  const fixtures = {};
+  const containers = isObject(store.umbrellaContainers) ? store.umbrellaContainers : isObject(store.containers) ? store.containers : {};
+  for (const [fixture, container] of Object.entries(containers)) {
+    const key = id(fixture) ?? fixture.toUpperCase();
+    const segments = list(container.segmentContainers ?? container.subcontainers).map(segment => decodeSegment(segment?.content ?? segment));
+    const fixtureContainer = isObject(container.fixtureContainer) ? container.fixtureContainer : isObject(container.content) ? container.content : {};
+    const custom = {};
+    const extra = {};
+    for (const [name, value] of Object.entries(fixtureContainer)) {
+      if (name.startsWith("custom--") && Array.isArray(value)) custom[name.toUpperCase().replace(/^CUSTOM--/, "custom--")] = [Math.trunc(number(value[0])), number(value[1])];
+      else extra[name] = toJson(value);
+    }
+    let features = list(container.definedFeatures).filter(item => typeof item === "string")
+      .map(item => item.startsWith("custom--") ? item.toUpperCase().replace(/^CUSTOM--/, "custom--") : item);
+    if (!features.length) features = inferFeatures(segments, custom);
+    // Lightkey drops a custom value at its default ([0, 0]) on re-save; the feature still applies.
+    for (const feature of features) if (feature.startsWith("custom--") && !custom[feature]) custom[feature] = [0, 0];
+    fixtures[key] = {features, segments, custom, ...(Object.keys(extra).length ? {container: extra} : {})};
+  }
+  const effects = list(store.effects).filter(isObject).map(effect => ({
+    effectClass: number(effect.effectClass), feature: text(effect.feature),
+    fixtures: Object.keys(isObject(effect.extent) ? effect.extent : {}).map(key => id(key) ?? key.toUpperCase()),
+    order: toJson(effect.pixelOrder), granularity: number(effect.pixelOrderGranularity),
+    parameters: effect.parameters instanceof Uint8Array ? bytesToBase64(effect.parameters) : null,
+    raw: toJson(Object.fromEntries(Object.entries(effect).filter(([key]) => !["extent", "parameters", "pixelOrder"].includes(key))))
+  }));
+  return {fixtures, effects};
+}
+
+function inferFeatures(segments, custom) {
+  const features = new Set(Object.keys(custom));
+  for (const segment of segments) {
+    if (segment.intensity != null) features.add("Intensity");
+    if (segment.color) features.add("Color");
+    if (segment.pan != null || segment.tilt != null) features.add("PanTilt");
+    if (segment.shutter != null) features.add("Shutter");
+  }
+  return [...features];
+}
+
+function decodeSegment(segment) {
+  if (!isObject(segment)) return {};
+  const clean = {};
+  if (segment.intensity != null) clean.intensity = Math.min(1, Math.max(0, number(segment.intensity)));
+  const packed = Array.isArray(segment.color) ? segment.color[0] : segment.color;
+  if (packed != null && (typeof packed === "number" || typeof packed === "bigint")) {
+    const {r, g, b} = unpackLightkeyColor(packed);
+    clean.color = [r, g, b];
+  }
+  if (segment.coolWhite != null) clean.white = Math.min(1, Math.max(0, number(segment.coolWhite)));
+  if (segment.panAngle != null) clean.pan = number(segment.panAngle);
+  if (segment.tiltAngle != null) clean.tilt = number(segment.tiltAngle);
+  if (segment.shutterState != null) clean.shutter = Math.trunc(number(segment.shutterState, 1));
+  if (segment.strobeSpeed != null) clean.strobe = number(segment.strobeSpeed);
+  if (segment.zoom != null) clean.zoom = number(segment.zoom);
+  const known = new Set(["intensity", "color", "xfadeToColor", "coolWhite", "panAngle", "tiltAngle", "shutterState", "strobeSpeed", "zoom"]);
+  const extra = Object.fromEntries(Object.entries(segment).filter(([key]) => !known.has(key)).map(([key, value]) => [key, toJson(value)]));
+  if (Object.keys(extra).length) clean.extra = extra;
+  return clean;
+}
+
+function presetData(preset, report) {
+  try {
+    const store = decodePresetStore(preset.fpStore);
+    return {name: text(preset.name) || "Preset", ...store, ...(typeof preset.duration === "number" ? {duration: preset.duration} : {})};
+  } catch (error) {
+    report.warnings.push(`Preset „${text(preset.name) || "ohne Namen"}“ konnte nicht gelesen werden: ${error.message}`);
+    return {name: text(preset.name) || "Preset", fixtures: {}, effects: [], unreadable: true};
+  }
+}
+
+function sequenceData(sequence, presets, report) {
+  const steps = list(sequence.childNodes).filter(item => isObject(item) && item.$class === "LXPreset").map(step => {
+    const stepId = id(step.UUID) ?? crypto.randomUUID().toUpperCase();
+    if (!presets[stepId]) presets[stepId] = {...presetData(step, report), step: true};
+    return {preset: stepId, duration: number(step.duration, -1)};
+  });
+  return {
+    name: text(sequence.name) || "Sequenz", steps, hold: number(sequence.holdDuration, 1), crossfade: number(sequence.crossfadeDuration, 0),
+    autoreverse: sequence.autoreverses === true, random: sequence.random === true, reversed: sequence.reversed === true,
+    repeat: Math.max(0, Math.trunc(number(sequence.repeatCount, 0))), freeze: sequence.freezesAtEnd === true,
+    beatControlled: sequence.beatControlled === true, beatMultiplier: number(sequence.beatMultiplier, 24),
+    beatQuantum: number(sequence.beatQuantum, 1), beatOffset: number(sequence.beatOffset, 0), speed: number(sequence.speed, 1),
+    smooth: sequence.smoothesFixtureMovements === true, constantPace: sequence.usesConstantFixtureMovementVelocity === true,
+    variableFades: sequence.hasVariableFadeTimes === true
+  };
+}
+
+function modifiers(value) {
+  const result = {};
+  for (const [key, item] of Object.entries(isObject(value) ? value : {})) if (typeof item === "number" && Number.isFinite(item)) result[key] = item;
+  return result;
+}
+
+/** Reads the archive and builds {lightkey, profiles, fixtures, universes, report}. */
+export function importLightkeyProject(bytes, {fileName = "", existingUniverses = []} = {}) {
+  const archive = readLightkeyArchive(bytes);
+  const top = archive.top;
+  const report = {fileName, appVersion: text(top.appVersion), classes: archive.classes, objects: archive.objectCount,
+    counts: {}, warnings: [], approximated: [], kept: []};
+
+  // Profiles
+  const usedIds = new Set();
+  const profiles = new Map();
+  for (const profile of list(top.fixtureProfiles).filter(isObject)) {
+    try {
+      const converted = convertProfile(profile, usedIds);
+      profiles.set(converted.uuid, converted);
+    } catch (error) {
+      report.warnings.push(`Geräteprofil „${text(profile.name)}“: ${error.message}`);
+    }
+  }
+
+  // Universes and fixtures
+  const lightkeyUniverses = list(top.universes).filter(isObject);
+  const universeIds = new Map();
+  const taken = new Set(existingUniverses.map(item => item.id));
+  const universes = [];
+  lightkeyUniverses.forEach((universe, index) => {
+    let number_ = Math.trunc(number(universe.number ?? universe.universeNumber ?? universe.index, index + 1));
+    if (number_ < 1 || number_ > 64) number_ = index + 1;
+    universeIds.set(universe, number_);
+    if (id(universe.UUID)) universeIds.set(id(universe.UUID), number_);
+    if (!taken.has(number_)) {
+      taken.add(number_);
+      universes.push({id: number_, name: (text(universe.name) || `Universum ${number_}`).slice(0, 50), kind: "virtual"});
+    }
+  });
+  const fixtureObjects = [];
+  const seenFixtures = new Set();
+  const collectFixture = fixture => {
+    if (isObject(fixture) && /Fixture$/.test(fixture.$class || "") && id(fixture.UUID) && !seenFixtures.has(fixture.UUID)) {
+      seenFixtures.add(fixture.UUID);
+      fixtureObjects.push(fixture);
+    }
+  };
+  for (const universe of lightkeyUniverses) list(universe.fixtures ?? universe.patchedFixtures).forEach(collectFixture);
+  for (const key of ["fixtures", "patchedFixtures"]) list(top[key]).forEach(collectFixture);
+
+  const stage = {width: 800, height: 600, positions: {}, name: ""};
+  const stageObject = list(top.stages).find(isObject);
+  if (stageObject) {
+    const size = parseGeometry(stageObject.size ?? stageObject.canvasSize);
+    if (size?.x > 0 && size?.y > 0) { stage.width = size.x; stage.height = size.y; }
+    stage.name = text(stageObject.name);
+    const visit = (value, depth = 0, seen = new Set()) => {
+      if (!value || typeof value !== "object" || depth > 5 || seen.has(value)) return;
+      seen.add(value);
+      if (Array.isArray(value)) return value.forEach(item => visit(item, depth + 1, seen));
+      const fixture = isObject(value.fixture) ? value.fixture : null;
+      const point = parseGeometry(value.center) ?? parseGeometry(value.position) ?? parseGeometry(value.rect);
+      if (fixture && point) {
+        collectFixture(fixture);
+        stage.positions[fixture.UUID] = {x: point.width != null ? point.x + point.width / 2 : point.x, y: point.width != null ? point.y + point.height / 2 : point.y};
+      }
+      for (const [key, item] of Object.entries(value)) if (key !== "fixture" && key !== "universe") visit(item, depth + 1, seen);
+    };
+    visit(stageObject);
+  }
+
+  const fixtures = [];
+  const lightkeyFixtures = {};
+  fixtureObjects.forEach((fixture, index) => {
+    const uuid = fixture.UUID;
+    const profile = profiles.get(id(fixture.fixtureProfileUUID)) ?? profiles.get(id(fixture.fixtureProfile?.UUID));
+    if (!profile) {
+      report.warnings.push(`Gerät „${text(fixture.shortName) || uuid}“: Geräteprofil fehlt im Projekt.`);
+      return;
+    }
+    const personality = Math.min(Math.max(0, Math.trunc(number(fixture.personalityIndex))), profile.profile.modes.length - 1);
+    const universe = universeIds.get(fixture.universe) ?? universeIds.get(id(fixture.universeUUID)) ?? 1;
+    const fixtureId = `lk-${uuid.toLowerCase()}`;
+    const position = stage.positions[uuid];
+    const name = (text(fixture.shortName) || `${profile.profile.model} ${index + 1}`).slice(0, 40);
+    const address = Math.trunc(number(fixture.address, 0));
+    fixtures.push({id: fixtureId, name, profile: "custom", shortName: name.slice(0, 20), notes: text(fixture.comments).slice(0, 240),
+      profileRef: {id: profile.profile.id, revision: 1, modeId: profile.profile.modes[personality].id},
+      start: address >= 1 && address <= 512 ? address : null, universe,
+      channels: Array(9).fill(null),
+      x: position ? Math.min(100, Math.max(0, position.x / stage.width * 100)) : 10 + (index % 10) * 9,
+      y: position ? Math.min(100, Math.max(0, position.y / stage.height * 100)) : 30 + Math.floor(index / 10) * 12});
+    lightkeyFixtures[uuid] = {fixture: fixtureId, name, map: profile.maps[personality], profile: profile.uuid, personality,
+      ignoresMaster: fixture.ignoresMasterIntensity === true,
+      limits: Object.fromEntries(["panLowerLimit", "panUpperLimit", "tiltLowerLimit", "tiltUpperLimit"]
+        .filter(key => Number.isFinite(fixture[key])).map(key => [key, fixture[key]]))};
+    if ((fixture.instanceCount ?? 1) > 1) report.approximated.push(`„${name}“ hat ${fixture.instanceCount} Instanzen; übernommen wird eine Adresse.`);
+  });
+
+  // Presets, groups and sequences
+  const presets = {};
+  const sequences = {};
+  const visitNode = (node, report_) => {
+    if (!isObject(node)) return null;
+    const nodeId = id(node.UUID) ?? crypto.randomUUID().toUpperCase();
+    if (node.$class === "LXPreset" || node.$class === "LXDefaultsPreset") {
+      if (!presets[nodeId]) presets[nodeId] = presetData(node, report_);
+      return {kind: "preset", id: nodeId};
+    }
+    if (node.$class === "LXSequence") {
+      if (!sequences[nodeId]) sequences[nodeId] = sequenceData(node, presets, report_);
+      return {kind: "sequence", id: nodeId};
+    }
+    if (/PresetGroup$/.test(node.$class || "")) {
+      return {kind: "group", id: nodeId, name: text(node.name) || "Gruppe", exclusive: node.presetsAreMutuallyExclusive === true,
+        children: list(node.childNodes).map(child => visitNode(child, report_)).filter(Boolean)};
+    }
+    report.kept.push(`Unbekannter Palettenbaustein ${node.$class}`);
+    return null;
+  };
+  const palette = visitNode(top.rootPresetGroup, report)?.children ?? [];
+
+  // Cues are found through Live pages and bindings; every LXCue is decoded once.
+  const cues = {};
+  const cueData = cue => {
+    const cueId = id(cue?.UUID);
+    if (!cueId) return null;
+    if (cues[cueId]) return cueId;
+    cues[cueId] = {name: text(cue.name) || "Cue", items: [], fadeIn: Math.max(0, number(cue.fadeInDuration, number(cue.fadeDuration, 0.5))),
+      fadeOut: Math.max(0, number(cue.fadeOutDuration, number(cue.fadeDuration, 0.5))), hold: number(cue.holdDuration, -1),
+      priority: Math.trunc(number(cue.priority, 0)), intensity: Math.min(1, Math.max(0, number(cue.intensity, 1))),
+      startup: cue.activateAtStartup === true, shutdown: cue.activateAtShutdown === true, requiresUnlock: cue.requiresUnlockedApp === true,
+      modifiers: modifiers(cue.metaModifiers), modifierDefaults: modifiers(cue.metaModifierDefaults)};
+    cues[cueId].items = list(cue.presets).map(item => visitNode(item, report)).filter(Boolean);
+    return cueId;
+  };
+
+  const pages = [];
+  for (const panel of list(top.livePanels).filter(isObject)) {
+    const pageId = id(panel.UUID) ?? crypto.randomUUID().toUpperCase();
+    const buttonIds = new Map();
+    const items = [];
+    for (const item of list(panel.items).filter(isObject)) {
+      const rect = parseGeometry(item.rect);
+      if (/Button$/.test(item.$class || "") && isObject(item.cue)) {
+        const cue = cueData(item.cue);
+        const buttonId = `${pageId}-${items.length}`;
+        buttonIds.set(item, buttonId);
+        items.push({kind: Number(item.type) === 1 ? "fader" : "button", id: buttonId, cue, rect: rect ?? {x: 0, y: 0, width: 100, height: 50},
+          color: buttonColors[text(item.colorName)] ?? null, colorName: text(item.colorName) || null,
+          behavior: Number(item.behavior) === 1 ? "flash" : "toggle", vertical: item.vertical === true,
+          ...(Number.isFinite(item.priority) ? {priority: item.priority} : {})});
+      } else if (/Frame$/.test(item.$class || "")) {
+        items.push({kind: "frame", id: id(item.UUID) ?? `${pageId}-${items.length}`, name: text(item.name), rect: rect ?? {x: 0, y: 0, width: 200, height: 100},
+          members: list(item.members), priority: Math.trunc(number(item.priority, 0)), back: item.showsBackButton === true,
+          forward: item.showsForwardButton === true, modifiers: modifiers(item.metaModifiers),
+          modifierDefaults: modifiers(item.metaModifierDefaults)});
+      } else if (/TextCanvasItem$/.test(item.$class || "")) {
+        const center = parseGeometry(item.center);
+        const size = parseGeometry(item.unrotatedSize);
+        const content = typeof item.contents === "string" ? item.contents : text(item.contents?.NSString);
+        items.push({kind: "text", text: content, rect: center && size ? {x: center.x - size.x / 2, y: center.y - size.y / 2, width: size.x, height: size.y}
+          : rect ?? {x: 0, y: 0, width: 160, height: 30}});
+      } else if (/Cuelist|CueList/.test(item.$class || "")) {
+        const cueList = list(item.cues ?? item.childNodes ?? item.items).filter(isObject);
+        items.push({kind: "cuelist", id: id(item.UUID) ?? `${pageId}-${items.length}`, name: text(item.name) || "Cueliste", rect: rect ?? {x: 0, y: 0, width: 300, height: 300},
+          loops: item.loops === true, priority: Math.trunc(number(item.priority, 0)),
+          cues: cueList.map(entry => cueData(entry.cue ?? entry)).filter(Boolean)});
+        report.approximated.push(`Cueliste „${text(item.name) || "ohne Namen"}“: Format nicht dokumentiert, Reihenfolge und Zeiten bitte prüfen.`);
+      } else {
+        items.push({kind: "unknown", class: item.$class, rect, raw: toJson(item, 4)});
+        report.kept.push(`Live-Element ${item.$class} auf Seite „${text(panel.name)}“`);
+      }
+    }
+    for (const item of items) if (item.kind === "frame") item.members = item.members.map(member => buttonIds.get(member)).filter(Boolean);
+    pages.push({id: pageId, name: text(panel.name) || `Seite ${pages.length + 1}`, fade: Math.max(0, number(panel.fadeDuration, 0.3)),
+      priority: Math.trunc(number(panel.priority, 0)), items, selected: panel === top.selectedLivePanel});
+  }
+
+  // Bindings
+  const bindings = [];
+  for (const [key, source] of [["MIDIBindingsCategory", "midi"], ["keyBindingsCategory", "key"], ["DMXBindingsCategory", "dmx"]]) {
+    const category = top[key];
+    const configurations = list(category?.configurations).filter(isObject);
+    const current = category?.currentConfiguration ?? configurations[0];
+    for (const binding of list(current?.bindings).filter(isObject)) {
+      const trigger = binding.trigger ?? {};
+      const params = isObject(binding.action?.params) ? binding.action.params : {};
+      const action = {type: text(params.type) || "Unbekannt", behavior: ["toggle", "flash", "activate", "deactivate"][Number(params.activationBehavior) || 0] ?? "toggle"};
+      for (const [field, value] of Object.entries(params)) {
+        if (/UUID$/.test(field) && id(value)) action[field.replace(/UUID$/, "")] = id(value);
+        else if (!["type", "activationBehavior"].includes(field)) action[field] = toJson(value);
+      }
+      const entry = {source, action, trigger: source === "midi" ? {
+        port: text(trigger.endpointName) || null, channel: Math.trunc(number(trigger.channel)), note: Math.trunc(number(trigger.note)),
+        command: Math.trunc(number(trigger.commandType)), onOff: trigger.onOff === true, shift: Number(trigger.shift) > 0, kind: Math.trunc(number(trigger.triggerType))
+      } : source === "key" ? {
+        key: text(trigger.shortcut?.charactersIgnoringModifiers) || text(trigger.shortcut?.characters), code: Math.trunc(number(trigger.shortcut?.keyCode, -1)),
+        modifiers: Math.trunc(number(trigger.shortcut?.modifierFlags))
+      } : {raw: toJson(trigger, 4)}};
+      bindings.push(entry);
+    }
+    if (configurations.length > 1) report.approximated.push(`${configurations.length} Konfigurationen für ${source.toUpperCase()}; aktiv übernommen wird „${text(current?.name) || "Standard"}“, die übrigen bleiben gespeichert.`);
+  }
+
+  // Effects and anything else
+  const effectCount = Object.values(presets).reduce((sum, preset) => sum + preset.effects.length, 0);
+  if (effectCount) report.approximated.push(`${effectCount} native Lightkey-Effekte: Die Effektparameter sind ein nicht dokumentiertes Binärformat. Lichtregie spielt sie als passende Grundform (Puls, Farbwechsel, Bewegung) und bewahrt die Originaldaten.`);
+  const raw = {};
+  for (const [key, value] of Object.entries(top)) {
+    if (!knownTop.has(key)) { raw[key] = toJson(value, 6); report.kept.push(`Projektbereich ${key}`); }
+  }
+  for (const key of ["movementPaths", "fadeCurves", "colorFavorites", "effectTemplates", "stageSnapshotData", "defaultsPreset", "adHocPreset"]) {
+    if (top[key] && (!Array.isArray(top[key]) || top[key].length)) raw[key] = toJson(top[key], 6);
+  }
+  const allCues = [];
+  const collectCues = (value, depth = 0, seen = new Set()) => {
+    if (!value || typeof value !== "object" || depth > 7 || seen.has(value)) return;
+    seen.add(value);
+    if (isObject(value) && value.$class === "LXCue") allCues.push(value);
+    for (const item of Array.isArray(value) ? value : Object.values(value)) collectCues(item, depth + 1, seen);
+  };
+  collectCues(top.livePanels);
+  allCues.forEach(cueData);
+  for (const binding of bindings) if (binding.action.cue && !cues[binding.action.cue]) report.warnings.push(`Eine ${binding.source.toUpperCase()}-Zuordnung verweist auf einen Cue, der nicht mehr existiert.`);
+
+  report.counts = {profiles: profiles.size, fixtures: fixtures.length, universes: lightkeyUniverses.length, presets: Object.values(presets).filter(item => !item.step).length,
+    sequences: Object.keys(sequences).length, cues: Object.keys(cues).length, pages: pages.length, bindings: bindings.length, effects: effectCount,
+    stagePositions: Object.keys(stage.positions).length};
+  if (!report.counts.stagePositions && fixtures.length) report.approximated.push("Die Bühnenpositionen wurden nicht gefunden; die Geräte stehen in einem Raster.");
+
+  const lightkey = {format: lightkeyFormat, source: {fileName, appVersion: report.appVersion, importedAt: new Date().toISOString()},
+    fixtures: lightkeyFixtures, presets, sequences, palette, cues, pages, bindings,
+    settings: {panInversion: top.panAnglesIncludeInversion === true, bpm: 120}, stage: {name: stage.name, width: stage.width, height: stage.height}, raw};
+  return {lightkey, profiles: [...profiles.values()].map(item => item.profile), fixtures, universes, report};
+}

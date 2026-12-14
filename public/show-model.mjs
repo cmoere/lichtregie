@@ -196,6 +196,7 @@ export function restoreProject(value, oldPatch) {
     ...(shortcutProfile ? {shortcutProfile} : {}),
     ...(value.musicShow!==undefined ? {musicShow:normalizeMusic(value.musicShow)} : {}),
     ...(projectName ? {projectName} : {}),...(value.eventLog ? {eventLog:normalizeEventLog(value.eventLog)} : {}),
+    ...(value.lightkey?.format===1 && typeof value.lightkey==="object" && !Array.isArray(value.lightkey) ? {lightkey:value.lightkey} : {}),
     universes: [...new Map(universes.map(item => [item.id, item])).values()], catalogue, presets, overlays};
 }
 

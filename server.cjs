@@ -20,6 +20,7 @@ const {createFirebaseWorkspace} = require("./lib/firebase-workspace.cjs");
 const {createIncidentControl} = require("./lib/incident-control.cjs");
 const {createShowWorkspace} = require("./lib/show-workspace.cjs");
 const {createMusicOsc} = require("./lib/music-osc.cjs");
+const {createLightkeyOsc} = require("./lib/lightkey-osc.cjs");
 const {createInspectionPortal} = require("./lib/inspection-portal.cjs");
 
 const host = "127.0.0.1";
@@ -32,6 +33,7 @@ let openingOutputs = false;
 let usbScan;
 const euroliteUsb = createEuroliteUsb();
 const musicOsc = createMusicOsc();
+const lightkeyOsc = createLightkeyOsc();
 let showWorkspace;
 const outputs = createOutputManager({euroliteUsb, assertOutputAllowed:(definitions,context,platform)=>{
   showWorkspace.assertPhysical();
@@ -55,9 +57,9 @@ const scripts = ["show-model", "patch-model", "universe-output", "profile-model"
   "print-document", "print-center", "print-sources", "label-editor", "label-model", "monitor-window","firebase-workspace",
   "commands", "keyboard-settings", "programmer-command", "show-project", "remote-workspace", "show-merge",
   "music-model", "music-audio", "music-engine", "music-workspace", "timecode", "ltc-worklet", "i18n", "safety-guide", "safety-procedures",
-  "protocol-model", "protocol-workspace", "lucide-icons", "update-settings", "inspection-page", "inspection-controls", "protocol-photos", "scan-qr"];
+  "protocol-model", "protocol-workspace", "lucide-icons", "update-settings", "lightkey-archive", "lightkey-import", "lightkey-engine", "lightkey-workspace", "lightkey-control", "inspection-page", "inspection-controls", "protocol-photos", "scan-qr"];
 const styles = ["fixture-library", "profile-ai", "patch-grid", "profile-controls", "inventory", "inventory-planning", "inventory-operations",
-  "technical-table", "workspace", "local-assistant", "print-center", "label-editor", "monitor-window", "music-workspace","inspection","operator-design"];
+  "technical-table", "workspace", "local-assistant", "print-center", "label-editor", "monitor-window", "music-workspace","inspection","operator-design","lightkey"];
 const publicFiles = new Map([
   ["/", ["index.html", "text/html; charset=utf-8"]],
   ["/monitor", ["monitor-window.html", "text/html; charset=utf-8"]],
@@ -153,6 +155,13 @@ async function route(req, res) {
       else if (action==="stop") await musicOsc.stop();
       else return response(res,400,{error:"Unbekannte OSC-Aktion."});
       return response(res,200,musicOsc.status());
+    }
+    if (req.url==="/lightkey/osc" && req.method==="POST") {
+      const {action,port,network}=await requestJson(req);
+      if (action==="start") return response(res,200,await lightkeyOsc.start(port,network===true));
+      if (action==="stop") return response(res,200,await lightkeyOsc.stop());
+      if (action==="poll") return response(res,200,lightkeyOsc.poll());
+      return response(res,400,{error:"Unbekannte OSC-Aktion."});
     }
     if (req.method === "POST" && req.url === "/show-workspace") {
       const {action,body}=await requestJson(req,5*1024*1024);
@@ -328,7 +337,7 @@ async function stopServer() {
     server.close(error => error ? reject(error) : resolve());
     server.closeAllConnections();
   });
-  await Promise.all([closed, outputs.shutdown(), inspectionPortal?.stop(), inventory?.close(),firebaseWorkspace.close(),musicOsc.stop()]);
+  await Promise.all([closed, outputs.shutdown(), inspectionPortal?.stop(), inventory?.close(),firebaseWorkspace.close(),musicOsc.stop(),lightkeyOsc.stop()]);
   showWorkspace?.close();
 }
 

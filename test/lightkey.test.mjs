@@ -1,0 +1,165 @@
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {createRequire} from "node:module";
+import {test} from "node:test";
+import {parseBinaryPlist, readLightkeyArchive, unpackLightkeyColor, parseGeometry} from "../public/lightkey-archive.mjs";
+import {importLightkeyProject} from "../public/lightkey-import.mjs";
+import {attachedGroups, createLightkeyEngine} from "../public/lightkey-engine.mjs";
+import {oscPattern} from "../public/lightkey-control.mjs";
+import {normalizeProfile} from "../public/profile-model.mjs";
+import {bindDefinition, profileMode} from "../public/patch-model.mjs";
+import {assertSafeProfiles, outputUniverseLevels} from "../public/universe-output.mjs";
+import {newLight, restoreProject} from "../public/show-model.mjs";
+
+const require = createRequire(import.meta.url);
+const {parsePacket} = require("../lib/lightkey-osc.cjs");
+const demo = readFileSync(new URL("./fixtures/demo.lightkeyproj", import.meta.url));
+const ids = {red: "90000000-0000-4000-8000-000000000001", blue: "90000000-0000-4000-8000-000000000002",
+  mover: "90000000-0000-4000-8000-000000000003", chase: "90000000-0000-4000-8000-000000000004"};
+const par1 = "A0000000-0000-4000-8000-000000000001";
+
+function load() {
+  const result = importLightkeyProject(demo, {fileName: "demo.lightkeyproj"});
+  const profiles = Object.fromEntries(result.profiles.map(profile => [profile.id, normalizeProfile(profile)]));
+  for (const fixture of result.fixtures) bindDefinition(fixture, profiles[fixture.profileRef.id]);
+  return result;
+}
+
+test("liest binäre Property-Lists und NSKeyedArchiver", () => {
+  const archive = readLightkeyArchive(demo);
+  assert.equal(archive.top.appVersion, "5.9.1");
+  assert.equal(archive.classes.LXCue, 4);
+  const fixture = archive.top.universes[0].fixtures[0];
+  assert.equal(fixture.universe, archive.top.universes[0], "Zyklen bleiben als Verweise erhalten");
+  assert.throws(() => parseBinaryPlist(new TextEncoder().encode("kein plist")), /binäre Property-List/);
+  assert.deepEqual(unpackLightkeyColor(0xffffn << 32n), {r: 1, g: 0, b: 0}, "Rot liegt in Bit 32–47");
+  assert.deepEqual(parseGeometry("{{10, 20}, {100, 36}}"), {x: 10, y: 20, width: 100, height: 36});
+});
+
+test("übernimmt Geräte, Profile und Programmierung vollständig", () => {
+  const result = load();
+  assert.deepEqual(result.report.counts, {profiles: 3, fixtures: 4, universes: 1, presets: 7, sequences: 1, cues: 4, pages: 1,
+    bindings: 2, effects: 1, stagePositions: 4});
+  assert.deepEqual(result.fixtures.map(fixture => [fixture.name, fixture.start, fixture.universe]), [["PAR L", 1, 1], ["PAR R", 6, 1], ["MH 1", 20, 1], ["Hazer", 40, 1]]);
+  assert.doesNotThrow(() => assertSafeProfiles(result.fixtures), "Lichtregie-Sicherheitsprüfung akzeptiert die Profile");
+  const mover = profileMode(result.fixtures[2]);
+  assert.deepEqual(mover.channels.map(channel => channel.function), ["pan", "pan-fine", "tilt", "tilt-fine", "pan-tilt-speed", "dimmer", "shutter", "red", "green", "blue", "zoom"]);
+  assert.equal(mover.channels[0].fine, 2);
+  const hazer = result.lightkey.fixtures["C0000000-0000-4000-8000-000000000001"].map.custom;
+  assert.equal(hazer["custom--33333333-3333-4333-8333-333333333333--0--0"].channel, "channel-1", "Lightkey zählt eigene Kanäle sortiert nach Kanal");
+  const cue = result.lightkey.cues[ids.mover];
+  assert.deepEqual({fadeIn: cue.fadeIn, fadeOut: cue.fadeOut, hold: cue.hold, priority: cue.priority}, {fadeIn: 1, fadeOut: 2, hold: 4, priority: 3});
+  const group = result.lightkey.palette[0];
+  assert.equal(group.exclusive, true);
+  const page = result.lightkey.pages[0];
+  const frame = page.items.find(item => item.kind === "frame");
+  assert.deepEqual(frame.members.length, 2);
+  assert.deepEqual(frame.modifiers, {fadeTime: 1, intensity: 1, speed: 1});
+  assert.equal(page.items.find(item => item.cue === ids.blue).behavior, "flash");
+  assert.equal(result.lightkey.bindings[0].trigger.note, 36);
+  assert.equal(result.lightkey.presets["E0000000-0000-4000-8000-000000000007"].effects[0].parameters, "AQJvcGFxdWU=", "Effektdaten bleiben erhalten");
+});
+
+test("spielt Cues mit Priorität, Überblendung, Haltezeit und LTP", () => {
+  const result = load();
+  let now = 0;
+  const engine = createLightkeyEngine(result.lightkey, {now: () => now});
+  const level = () => engine.lights(engine.output(), result.fixtures, profileMode)[0].values;
+  engine.startup();
+  assert.equal(engine.cueActive(ids.red), true, "Startcue läuft");
+  assert.deepEqual(level(), {"channel-1": 255, "channel-2": 255, "channel-3": 0, "channel-4": 0, "channel-5": 0});
+  const button = result.lightkey.pages[0].items.find(item => item.cue === ids.blue).id;
+  engine.setCue(ids.blue, true, {source: button});
+  assert.equal(level()["channel-1"], 128, "höhere Priorität setzt sich durch");
+  engine.setCue(ids.blue, false, {source: button});
+  assert.equal(level()["channel-1"], 255, "ohne Ausblendzeit sofort zurück");
+  engine.setCue(ids.mover, true);
+  now = .5;
+  const half = engine.lights(engine.output(), result.fixtures, profileMode)[2].values["channel-6"];
+  assert.ok(half > 100 && half < 155, `Einblendung bei halber Zeit: ${half}`);
+  now = 6.1;
+  engine.output();
+  now = 9;
+  engine.output();
+  assert.equal(engine.cueActive(ids.mover), false, "Haltezeit beendet den Cue");
+});
+
+test("Preset-Gruppen schließen sich gegenseitig aus, Sequenzen laufen weiter", () => {
+  const result = load();
+  let now = 0;
+  const engine = createLightkeyEngine(result.lightkey, {now: () => now});
+  engine.setPreset("E0000000-0000-4000-8000-000000000003", true);
+  engine.setPreset("E0000000-0000-4000-8000-000000000001", true);
+  engine.setPreset("E0000000-0000-4000-8000-000000000002", true);
+  assert.equal(engine.presetActive("E0000000-0000-4000-8000-000000000001"), false);
+  assert.deepEqual(engine.output().values[par1].color, [0, 0, 1]);
+  engine.setPreset("E0000000-0000-4000-8000-000000000002", false);
+  engine.setSequence("F0000000-0000-4000-8000-000000000002", true);
+  assert.deepEqual(engine.output().values[par1].color, [1, 0, 0]);
+  now = 1.25;
+  const fading = engine.output().values[par1].color;
+  assert.ok(fading[0] < 1 && fading[2] > 0, "Überblendung zwischen den Schritten");
+  now = 2;
+  assert.deepEqual(engine.output().values[par1].color.map(Math.round), [0, 0, 1]);
+});
+
+test("Frames schalten vor und zurück, Modifier skalieren Dimmer und Fade", () => {
+  const result = load();
+  const engine = createLightkeyEngine(result.lightkey, {now: () => 0});
+  const frame = result.lightkey.pages[0].items.find(item => item.kind === "frame");
+  engine.frameStep(frame.id, 1);
+  assert.equal(engine.cueActive(ids.red), true);
+  engine.frameStep(frame.id, 1);
+  assert.equal(engine.cueActive(ids.red), false);
+  assert.equal(engine.cueActive(ids.blue), true);
+  engine.setFrameModifier(frame.id, "intensity", .5);
+  assert.equal(engine.output().values[par1].intensity, .25);
+  assert.deepEqual(attachedGroups({items: [{kind: "button", id: "a", rect: {x: 0, y: 0, width: 10, height: 10}},
+    {kind: "button", id: "b", rect: {x: 10, y: 0, width: 10, height: 10}}, {kind: "button", id: "c", rect: {x: 40, y: 0, width: 10, height: 10}}]}), [["a", "b"]]);
+});
+
+test("Blind-Modus hält die Bühne, Freeze friert ein", () => {
+  const result = load();
+  let now = 0;
+  const engine = createLightkeyEngine(result.lightkey, {now: () => now});
+  engine.setPreset("E0000000-0000-4000-8000-000000000003", true);
+  engine.setBlind("enter");
+  engine.setPreset("E0000000-0000-4000-8000-000000000004", true);
+  assert.equal(engine.output().values[par1].intensity, 1, "Bühne unverändert");
+  assert.equal(engine.preview().values[par1].intensity, .5, "Vorschau zeigt die Änderung");
+  engine.setBlind("cancel");
+  assert.equal(engine.preview().values[par1].intensity, 1);
+  engine.setFreeze(true);
+  engine.setPreset("E0000000-0000-4000-8000-000000000004", true);
+  assert.equal(engine.output().values[par1].intensity, 1);
+});
+
+test("Ausgabe läuft durch die sichere Lichtregie-DMX-Pipeline", () => {
+  const result = load();
+  const engine = createLightkeyEngine(result.lightkey, {now: () => 0});
+  engine.setCue(ids.red, true, {fade: 0});
+  engine.setPreset("E0000000-0000-4000-8000-000000000006", true);
+  const lights = engine.lights(engine.output(), result.fixtures, profileMode).map(light => ({...newLight(), values: light.values}));
+  const frames = outputUniverseLevels({fixtures: result.fixtures, lights, universes: [{id: 1, name: "U1", kind: "virtual"}], master: 100, blackout: false});
+  assert.deepEqual(frames[1].slice(0, 5), [255, 255, 0, 0, 0]);
+  assert.deepEqual(frames[1].slice(39, 41), [128, 191], "Haze hoch, Lüfter 75 %");
+});
+
+test("Lightkey-Daten bleiben im Projekt gespeichert", () => {
+  const result = load();
+  const project = restoreProject({version: 2, fixtures: [], lights: [], cues: [], active: -1, master: 100, blackout: false, lightkey: result.lightkey});
+  assert.equal(project.lightkey.cues[ids.red].name, "Rot voll");
+});
+
+test("OSC-Adressen wie Lightkey", () => {
+  assert.ok(oscPattern("Rot_*").test("Rot_voll"));
+  assert.ok(oscPattern("{Rot,Blau}_voll").test("Blau_voll"));
+  assert.ok(!oscPattern("[!R]ot").test("Rot"));
+  const encode = (address, tags, ...values) => {
+    const pad = text => { const buffer = Buffer.from(text + "\0"); return Buffer.concat([buffer, Buffer.alloc((4 - buffer.length % 4) % 4)]); };
+    const args = values.map(value => { const buffer = Buffer.alloc(4); buffer.writeFloatBE(value); return buffer; });
+    return Buffer.concat([pad(address), pad(tags), ...args]);
+  };
+  assert.deepEqual(parsePacket(encode("/output/master", ",f", .5)), [{address: "/output/master", args: [.5]}]);
+  assert.deepEqual(parsePacket(encode("/system/shutdown", ",")), [], "nur Lightkey-Adressbereiche");
+});
