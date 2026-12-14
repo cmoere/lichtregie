@@ -1,0 +1,57 @@
+name: Publish verified 0.12.0 installers
+
+on:
+  push:
+    branches: [release-0.12.0-arm64-fallback]
+    paths: [.github/workflows/publish-verified-installers.yml]
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: bc282404800871ced7c22456547a85a6f772f4b0
+      - name: Confirm both source builds
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh run view 49346532926 --json jobs,headSha --jq             '.headSha == "fa770bf1e91bfc223d78f4c522bb53eea7f265ae" and ([.jobs[] | select((.name == "windows x64" or .name == "mac x64") and .conclusion == "success")] | length == 2)'             | grep -Fx true
+          gh run view 49348974172 --json conclusion,headSha --jq             '.conclusion == "success" and .headSha == "4185975c5007d990c66e253b2e3ff06b11bad8a5"' | grep -Fx true
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 49346532926
+          pattern: installer-*
+          merge-multiple: true
+          path: installers
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 49348974172
+          name: installer-mac-arm64
+          path: installers
+      - name: Publish installers on GitHub Releases
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(node -p "require('./package.json').version")
+          tag="v$version"
+          assets=("installers/Lichtregie-$version-mac-arm64.dmg" "installers/Lichtregie-$version-mac-x64.dmg" "installers/Lichtregie-$version-windows-x64.exe")
+          for asset in "${assets[@]}"; do test -s "$asset"; done
+          (cd installers && sha256sum -- *.dmg *.exe > SHA256SUMS.txt)
+          if draft=$(gh release view "$tag" --json isDraft --jq '.isDraft'); then
+            if [[ "$draft" == false ]]; then exit 0; fi
+          else
+            gh release create "$tag" --draft --target "$(git rev-parse HEAD)" --title "PGB Light $version" --notes-file "docs/releases/$version.md"
+          fi
+          gh release upload "$tag" "${assets[@]}" installers/SHA256SUMS.txt --clobber
+          gh release edit "$tag" --draft=false
