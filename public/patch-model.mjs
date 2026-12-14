@@ -24,6 +24,15 @@ export function cleanChannelValues(value) {
   return values;
 }
 
+export function normalizeMovementLimits(value) {
+  const valid = ["pan","tilt"].flatMap(axis => {
+    const bounds=value?.[axis];
+    return Array.isArray(bounds) && bounds.length===2 && bounds.every(Number.isFinite) &&
+      bounds[0]>=0 && bounds[1]<=100 && bounds[0]<=bounds[1] ? [[axis,[...bounds]]] : [];
+  });
+  return valid.length ? Object.fromEntries(valid) : undefined;
+}
+
 export function normalizeFixtureDetails(fixture) {
   const text = (name, length) => cleanText(fixture[name], length);
   const number = Number.isInteger(fixture.number) && fixture.number > 0 && fixture.number <= 99999 ? fixture.number : null;
@@ -34,9 +43,11 @@ export function normalizeFixtureDetails(fixture) {
     ID.test(ref.id) && ID.test(ref.modeId) && Number.isSafeInteger(ref.revision) && ref.revision >= 1
     ? {id: ref.id, revision: ref.revision, modeId: ref.modeId} : null;
   const start = Number.isInteger(fixture.start) && fixture.start >= 1 && fixture.start <= channelLimit ? fixture.start : null;
+  const movementLimits = normalizeMovementLimits(fixture.movementLimits);
+  const installedAsset=typeof fixture.installedAsset==="string" && ID.test(fixture.installedAsset) ? fixture.installedAsset : null;
   return {profileRef, start, universe: universeNumber(fixture.universe) ? fixture.universe : 1,
     shortName: text("shortName", 20), number, groups, location: text("location", 80), notes: text("notes", 240),
-    rotation, shared: fixture.shared === true};
+    rotation, shared: fixture.shared === true,...(installedAsset?{installedAsset}:{}),...(movementLimits?{movementLimits}:{})};
 }
 
 export function defaultUniverses() {

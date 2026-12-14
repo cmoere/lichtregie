@@ -1,6 +1,6 @@
 {
   "name": "lichtregie",
-  "version": "0.10.2",
+  "version": "0.11.0",
   "private": true,
   "productName": "Lichtregie",
   "main": "desktop.cjs",
@@ -34,11 +34,18 @@
       "public/**",
       "package.json"
     ],
+    "extraResources": [
+      {"from": "helpers/pgb-dj-bridge.py", "to": "helpers/pgb-dj-bridge.py"}
+    ],
     "mac": {
       "target": "dmg",
       "icon": "public/gemeinde.png",
       "artifactName": "Lichtregie-${version}-mac-${arch}.${ext}",
       "category": "public.app-category.utilities",
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "PGB Light analysiert den ausgewählten Audioeingang lokal für die Musik-Lichtshow.",
+        "NSAudioCaptureUsageDescription": "PGB Light analysiert den freigegebenen Systemton lokal für die Musik-Lichtshow."
+      },
       "identity": "-",
       "notarize": false
     },

@@ -47,7 +47,8 @@ export function inspectedDevices(fixtures, snapshot, installation, edit) {
   const logoSource = link("Logoquelle öffnen",logo?.source);
   return {
     title:single?.name || `${fixtures.length} Geräte ausgewählt`,
-    type,image:single?.definition?.imageUrl || logo?.url,edit,
+    type,image:single?.definition?.imageUrl || logo?.url,edit,deviceId:single?.id,
+    safetyTopics:[...new Set(fixtures.flatMap(deviceSafetyTopicIds))],
     sections:[
       ["Gerät",[
         ["Hersteller",shared(fixtures,fixture=>fixture.definition?.manufacturer)],
@@ -67,8 +68,9 @@ export function inspectedDevices(fixtures, snapshot, installation, edit) {
       ],true],
       ["Inventar und Wartung",asset ? [
         ["Inventarnummer",asset.inventory || asset.label,true],["Zustand",statusNames[asset.status] || asset.status],
-        ["Verkabelung",cables.join(", ")],["Letzte Prüfung",recent?.performed],["Letzte Änderung",audit?.at && new Date(audit.at).toLocaleString("de-DE")]
+        ["Verkabelung",cables.join(", ")],["Letzte Prüfung",recent?.performed],["Letzte Änderung",audit?.at && new Date(audit.at).toLocaleString(uiLocale)]
       ] : [],true],
+      ["Sicherheit",single ? [["Sicherheitsinformationen zum Gerät",deviceSafetyTopics(single,uiLanguage).join(" · ")]] : [],true],
       ["Quellen",[...(manual?[["Unterlagen",manual]]:[]),...(manufacturer?[["Hersteller",manufacturer]]:[]),
         ...(logoSource ? [["Logo",logoSource]] : [])],true]
     ]
@@ -116,3 +118,5 @@ export function workspaceSearch(state,snapshot,profiles,open) {
     }))]
   ];
 }
+import {uiLanguage,uiLocale} from "./i18n.mjs";
+import {deviceSafetyTopicIds,deviceSafetyTopics} from "./safety-guide.mjs";

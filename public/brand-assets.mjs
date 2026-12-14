@@ -1,3 +1,4 @@
+import {uiLocale} from "./i18n.mjs";
 const key = "pgb-light-brand-assets-v1";
 const variants = [["color","Farbversion"],["monochrome","Monochrom"],["light","Für helle Oberfläche"],["dark","Für dunkle Oberfläche"]];
 const validUrl = value => /^https?:\/\//i.test(value) && !new URL(value).username && !new URL(value).password;
@@ -88,7 +89,7 @@ export function editBrandAssets(container,makers,onChange) {
     license.value = entry?.license || "";
     file.value = "";
     confirmed.checked = false;
-    current.textContent = entry ? "Geändert am "+new Date(entry.updatedAt).toLocaleDateString("de-DE") : "Für diese Variante ist kein Logo hinterlegt.";
+    current.textContent = entry ? "Geändert am "+new Date(entry.updatedAt).toLocaleDateString(uiLocale) : "Für diese Variante ist kein Logo hinterlegt.";
     remove.disabled = !entry;
   }
   maker.addEventListener("change",showState);

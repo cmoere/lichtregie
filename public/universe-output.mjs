@@ -172,6 +172,19 @@ export function outputUniverseLevels(state, elapsed = 0, test = null, mix = null
   return frames;
 }
 
+export function previewUniverseLevels(state,elapsed=0) {
+  const fixtures=[];
+  const lights=[];
+  const skipped=[];
+  for (const [index,fixture] of state.fixtures.entries()) {
+    try {assertSafeProfiles([fixture]);}
+    catch(error) {skipped.push({id:fixture.id,message:error.message});continue;}
+    fixtures.push(fixture);
+    lights.push(state.lights[index]);
+  }
+  return {frames:outputUniverseLevels({...state,fixtures,lights},elapsed),skipped};
+}
+
 const incidentOffFunctions = /^(?:effect|fog|haze|fan|strobe|color-macro|gobo-shake|rotation)(?:$|-)/;
 
 function incidentLevels(fixture, mode, values, field) {

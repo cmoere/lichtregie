@@ -1,3 +1,4 @@
+import {uiLocale} from "./i18n.mjs";
 import {attachActionIcon} from "./icons.mjs";
 
 const svgNS = "http://www.w3.org/2000/svg";
@@ -18,7 +19,7 @@ const icons = {
 };
 const phases = new Map([["", "Offen"], ["single", "Einphasig"], ["three", "Dreiphasig"]]);
 const viewState = new WeakMap();
-const localeNumber = new Intl.NumberFormat("de-DE", {maximumFractionDigits: 2});
+const localeNumber = new Intl.NumberFormat(uiLocale, {maximumFractionDigits: 2});
 
 function node(tag, value = "", className) {
   const element = document.createElement(tag);

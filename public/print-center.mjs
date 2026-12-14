@@ -19,7 +19,7 @@ const defaultLayouts = [
   {id:"large", name:"Plan · A3", settings:{paper:"A3", orientation:"landscape", margin:10, scale:100, color:"color"}}
 ];
 const reportGroups = [["Projekt", ["patch", "channels", "fixtures", "profiles", "profile-detail", "manufacturers", "universes", "stage"]],
-  ["Veranstaltung", ["events","checklist","incidents"]],
+  ["Veranstaltung", ["events","checklist","incidents","protocol","protocol-register"]],
   ["Inventar und Infrastruktur", ["inventory", "cables", "plan", "power", "network", "loans", "service", "procurement"]],
   ["Etiketten", ["labels", "calibration"]]];
 const selectOptions = {
@@ -149,6 +149,7 @@ export function mountPrintCenter(container, {getData, getInventory, loadQr, getL
   catch { preferences = {templates:new Map(), formats:new Map()}; }
   const drafts = new Map();
   let data;
+  let protocolData;
   let inventory;
   let inventoryLoading;
   let reports = new Map();
@@ -357,7 +358,8 @@ export function mountPrintCenter(container, {getData, getInventory, loadQr, getL
     const source = reports.get(id);
     return {
       settings:templateSettings({orientation:source?.landscape ? "landscape" : "portrait",
-        project:data?.project ?? (data?.state ?? data)?.name, installation:source?.installation ? installationName() : ""}),
+        project:data?.project ?? (data?.state ?? data)?.name, installation:source?.installation ? installationName() : "",
+        ...source?.printDefaults}),
       query:"", mode:"all", selection:new Set(), columns:new Map(), templateId:"", formatId:"", labelPaper:"exact"
     };
   }
@@ -462,7 +464,8 @@ export function mountPrintCenter(container, {getData, getInventory, loadQr, getL
       for (const [part, row] of matches.slice(0, 160)) {
         const key = `${part.id}/${row.key}`;
         const control = input("checkbox", {checked:draft.selection.has(key)});
-        const values = part.columns.filter(col => !col.optional).map(col => row.values[col.key]).filter(value => value != null && value !== "");
+        const values = part.columns.filter(col => !col.optional).map(col=>row.values[col.key])
+          .map(value=>value?.literal ? value.text : value).filter(value=>value != null && value !== "");
         control.addEventListener("change", () => {
           if (control.checked) draft.selection.add(key);
           else draft.selection.delete(key);
@@ -911,7 +914,9 @@ export function mountPrintCenter(container, {getData, getInventory, loadQr, getL
     if (!result || isPrinting) return;
     const selected = selectionForOutput();
     const {options} = result;
-    const displayTitle = options.title || reports.get(sourceId)?.title || (sourceId === "labels" ? labelTitle : calibrationTitle);
+    const source = reports.get(sourceId);
+    const displayTitle = draft.settings.title || source?.fileName || options.title || source?.title ||
+      (sourceId === "labels" ? labelTitle : calibrationTitle);
     isPrinting = true;
     validateRange();
     try {
@@ -948,6 +953,11 @@ export function mountPrintCenter(container, {getData, getInventory, loadQr, getL
     const explicit = typeof options.report === "string";
     const id = explicit ? options.report : sourceId;
     data = getData?.() ?? {};
+    if (options.protocolData) {
+      protocolData = options.protocolData;
+      drafts.delete(id);
+    }
+    if (protocolData) data = {...data,protocolData};
     if (options.profile) {
       data = {...data,profiles:[...Object.values(data.profiles ?? {}),options.profile]};
     }
@@ -997,6 +1007,8 @@ export function mountPrintCenter(container, {getData, getInventory, loadQr, getL
       if (!dialog.open) {
         inventory = null;
         labelItems = [];
+        protocolData = null;
+        if (sourceId === "protocol" || sourceId === "protocol-register") sourceId = "patch";
         dialog.showModal();
       }
       return refresh(options);

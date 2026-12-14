@@ -4,7 +4,8 @@ const http = require("node:http");
 const crypto = require("node:crypto");
 const {SerialPort} = require("serialport");
 const {readFileSync} = require("node:fs");
-const {join} = require("node:path");
+const {join,dirname} = require("node:path");
+const {mkdir} = require("node:fs/promises");
 const {homedir} = require("node:os");
 const {widgetHandshake} = require("./lib/dmx.cjs");
 const {isSerialPort, availableSerialPorts, findSerialDevice, serialSettings, serialOpenError} = require("./lib/serial-ports.cjs");
@@ -17,6 +18,8 @@ const {getLocalKnowledge} = require("./lib/local-knowledge.cjs");
 const {createInventoryApi} = require("./lib/inventory-api.cjs");
 const {createFirebaseWorkspace} = require("./lib/firebase-workspace.cjs");
 const {createIncidentControl} = require("./lib/incident-control.cjs");
+const {createShowWorkspace} = require("./lib/show-workspace.cjs");
+const {createMusicOsc} = require("./lib/music-osc.cjs");
 
 const host = "127.0.0.1";
 const portNumber = 4397;
@@ -27,25 +30,38 @@ let shuttingDown = false;
 let openingOutputs = false;
 let usbScan;
 const euroliteUsb = createEuroliteUsb();
-const outputs = createOutputManager({euroliteUsb, assertOutputAllowed:(definitions,context,platform)=>
-  assertProtectedOutputs(definitions,context?.restrictions,context,platform)});
+const musicOsc = createMusicOsc();
+let showWorkspace;
+const outputs = createOutputManager({euroliteUsb, assertOutputAllowed:(definitions,context,platform)=>{
+  showWorkspace.assertPhysical();
+  assertProtectedOutputs(definitions,context?.restrictions,context,platform);
+}});
 let profileAi;
 let localAssistant;
 let inventory;
 let incidentControl;
 let activeOutput;
-const firebaseWorkspace = createFirebaseWorkspace({emulator:process.env.PGB_FIREBASE_EMULATOR==="1"});
+const firebaseEmulator = process.env.PGB_FIREBASE_EMULATOR==="1";
+const firebaseWorkspace = createFirebaseWorkspace({emulator:firebaseEmulator,
+  workstationId:()=>showWorkspace.status().workstation,
+  releaseCursor:scope=>showWorkspace.releaseCursor(scope),
+  saveReleaseCursor:(scope,revision)=>showWorkspace.saveReleaseCursor(scope,revision),
+  cacheRelease:(scope,entry)=>showWorkspace.cacheRelease(scope,entry)});
 const scripts = ["show-model", "patch-model", "universe-output", "profile-model", "fixture-library", "fixture-catalogue",
   "gdtf-import", "profile-ai", "patch-grid", "profile-controls", "inventory", "icons", "inventory-planning", "inventory-operations",
   "technical-table", "workspace", "workspace-data", "live-groups", "stage-tools", "event-log", "brand-assets", "local-assistant",
-  "print-document", "print-center", "print-sources", "label-editor", "label-model", "monitor-window","firebase-workspace"];
+  "print-document", "print-center", "print-sources", "label-editor", "label-model", "monitor-window","firebase-workspace",
+  "commands", "keyboard-settings", "programmer-command", "show-project", "remote-workspace", "show-merge",
+  "music-model", "music-audio", "music-engine", "music-workspace", "timecode", "ltc-worklet", "i18n", "safety-guide", "safety-procedures",
+  "protocol-model", "protocol-workspace"];
 const styles = ["fixture-library", "profile-ai", "patch-grid", "profile-controls", "inventory", "inventory-planning", "inventory-operations",
-  "technical-table", "workspace", "local-assistant", "print-center", "label-editor", "monitor-window"];
+  "technical-table", "workspace", "local-assistant", "print-center", "label-editor", "monitor-window", "music-workspace"];
 const publicFiles = new Map([
   ["/", ["index.html", "text/html; charset=utf-8"]],
   ["/monitor", ["monitor-window.html", "text/html; charset=utf-8"]],
   ["/styles.css", ["styles.css", "text/css; charset=utf-8"]],
   ["/app.js", ["app.js", "text/javascript; charset=utf-8"]],
+  ["/locale-en.json", ["locale-en.json", "application/json; charset=utf-8"]],
   ...scripts.map(name => [`/${name}.mjs`, [`${name}.mjs`, "text/javascript; charset=utf-8"]]),
   ...styles.map(name => [`/${name}.css`, [`${name}.css`, "text/css; charset=utf-8"]]),
   ["/gemeinde.png", ["gemeinde.png", "image/png"]]
@@ -62,6 +78,7 @@ function portCall(port, method, ...args) {
 }
 
 async function probeInterface({path, profile, identity}) {
+  showWorkspace.assertPhysical();
   if (shuttingDown) throw Error("Das Lichtpult wird beendet.");
   if (probing || outputs.busy || openingOutputs) throw Error("Es läuft bereits eine DMX-Verbindung.");
   if (profile !== directProfile && !isSerialPort(path)) throw Error("Wähle den USB-Seriell-Port deines Interfaces.");
@@ -105,7 +122,7 @@ function response(res, status, data, mime = "application/json; charset=utf-8") {
     "Content-Type": mime,
     "Cache-Control": "no-store",
     "X-Content-Type-Options": "nosniff",
-    "Content-Security-Policy": `default-src 'none'; script-src 'self'; style-src 'self' 'nonce-${printStyleNonce}'; img-src 'self' https: data: blob:; connect-src 'self'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'`
+    "Content-Security-Policy": `default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self' 'nonce-${printStyleNonce}'; img-src 'self' https: data: blob:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'`
   });
   res.end(Buffer.isBuffer(data) || mime.startsWith("text/") ? data : JSON.stringify(data));
 }
@@ -125,9 +142,24 @@ async function route(req, res) {
     return;
   }
   try {
+    if (req.url==="/music/osc" && req.method==="GET") return response(res,200,musicOsc.status());
+    if (req.url==="/music/osc" && req.method==="POST") {
+      const {action,port}=await requestJson(req);
+      if (action==="start") await musicOsc.start(port);
+      else if (action==="stop") await musicOsc.stop();
+      else return response(res,400,{error:"Unbekannte OSC-Aktion."});
+      return response(res,200,musicOsc.status());
+    }
+    if (req.method === "POST" && req.url === "/show-workspace") {
+      const {action,body}=await requestJson(req,5*1024*1024);
+      return response(res,200,showWorkspace.run(action,body));
+    }
     if (req.method==="POST" && req.url==="/firebase/workspace") {
       try {
         const {action,body}=await requestJson(req,2*1024*1024);
+        if (["publish","approve","releases"].includes(action) && (openingOutputs || outputs.busy || probing)) {
+          return response(res,409,{error:"Während der lokalen Ausgabe oder Anschlussprüfung ist die Cloud-Übertragung pausiert.",paused:true});
+        }
         return response(res,200,await firebaseWorkspace.run(action,body));
       } catch(error) {
         return response(res,error.status || 400,{error:error.message});
@@ -153,12 +185,14 @@ async function route(req, res) {
     if (req.method==="POST" && req.url==="/outputs/incident") {
       const {action,id,token}=await requestJson(req);
       if (action==="status") return response(res,200,await incidentControl.status());
+      showWorkspace.assertPhysical();
       if (!["activate","release","resume"].includes(action)) throw Error("Unbekannter Vorgang für den zusätzlichen Notfallmodus.");
       return response(res,200,await incidentControl.run(action,id,activeOutput,token));
     }
     if (req.method === "POST" && ["/outputs/start", "/outputs/frame", "/outputs/stop"].includes(req.url)) {
       if (shuttingDown) throw Error("Das Lichtpult wird beendet.");
       const body = await requestJson(req, 512 * 1024);
+      if (req.url!=="/outputs/stop") showWorkspace.assertPhysical();
       if (req.url === "/outputs/start") {
         if (probing || openingOutputs || outputs.busy) throw Error("Es läuft bereits eine DMX-Verbindung.");
         openingOutputs = true;
@@ -200,6 +234,7 @@ async function route(req, res) {
       return response(res, 200, {supported:euroliteUsb.supported, devices:await euroliteUsb.list()});
     }
     if (req.method === "POST" && req.url === "/probe") {
+      showWorkspace.assertPhysical();
       const body = await requestJson(req);
       if (!(body?.profile === directProfile ? isEuroliteUsbPath(body.path) && euroliteUsb.supported : isSerialPort(body?.path))) {
         throw Error("Wähle einen erkannten USB-Anschluss deines Interfaces.");
@@ -222,7 +257,12 @@ const server = http.createServer((req, res) => {
 });
 
 async function startServer({inventoryPath = process.env.LICHTREGIE_INVENTORY_DB || join(homedir(), ".lichtregie", "inventory.sqlite"),
-    inventoryEnvironment = process.env} = {}) {
+    inventoryEnvironment = process.env, remoteOnly = process.env.PGB_LIGHT_REMOTE_ONLY === "1"} = {}) {
+  await mkdir(dirname(inventoryPath),{recursive:true});
+  const {offlineShow}=await import("./public/show-project.mjs");
+  const showsPath=inventoryPath+(firebaseEmulator?".shows-emulator.sqlite":".shows.sqlite");
+  showWorkspace=createShowWorkspace(showsPath,{offlineShow,remoteOnly:remoteOnly || firebaseEmulator,
+    isBusy:()=>probing || openingOutputs || outputs.busy});
   inventory = createInventoryApi(inventoryPath, inventoryEnvironment);
   const knowledge=getLocalKnowledge(process.env.LICHTREGIE_KNOWLEDGE_FILE || inventoryPath+".knowledge.json");
   profileAi=createProfileAi({isLive:()=>Boolean(openingOutputs || outputs.busy),retrieveKnowledge:scope=>knowledge.retrieve(scope)});
@@ -263,7 +303,8 @@ async function stopServer() {
     server.close(error => error ? reject(error) : resolve());
     server.closeAllConnections();
   });
-  await Promise.all([closed, outputs.shutdown(), inventory?.close(),firebaseWorkspace.close()]);
+  await Promise.all([closed, outputs.shutdown(), inventory?.close(),firebaseWorkspace.close(),musicOsc.stop()]);
+  showWorkspace?.close();
 }
 
 function startupError(error) {
@@ -272,7 +313,7 @@ function startupError(error) {
     : error.message;
 }
 
-module.exports = {startServer, stopServer, startupError};
+module.exports = {startServer, stopServer, startupError, authorizeLocalWorkspace:()=>showWorkspace.local()};
 
 if (require.main === module) {
   startServer().then(url => console.log("Lichtpult öffnen: " + url), error => {

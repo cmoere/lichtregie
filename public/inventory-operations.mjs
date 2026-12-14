@@ -1,3 +1,4 @@
+import {uiLocale} from "./i18n.mjs";
 import {attachActionIcon, attachIcon} from "./icons.mjs";
 
 const kinds = {visual:"Sichtprüfung", functional:"Funktionsprüfung", electrical:"Elektrische Prüfung", cable:"Kabelprüfung",
@@ -23,8 +24,8 @@ const today = () => {
   return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
 };
 const formatDate = value => value ? value.slice(0, 10).split("-").reverse().join(".") : "—";
-const formatTime = new Intl.DateTimeFormat("de-DE", {dateStyle:"short", timeStyle:"short"});
-const money = (cents, currency) => cents == null ? "—" : new Intl.NumberFormat("de-DE", {style:"currency", currency}).format(cents / 100);
+const formatTime = new Intl.DateTimeFormat(uiLocale, {dateStyle:"short", timeStyle:"short"});
+const money = (cents, currency) => cents == null ? "—" : new Intl.NumberFormat(uiLocale, {style:"currency", currency}).format(cents / 100);
 const assetName = asset => asset ? `${asset.label} · ${asset.data.name ?? asset.data.model ?? asset.id}` : "Objekt fehlt";
 
 function el(tag, text = "", className = "") {

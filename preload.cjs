@@ -3,6 +3,9 @@
 const {contextBridge, ipcRenderer} = require("electron");
 
 contextBridge.exposeInMainWorld("lichtregie", {
+  platform: process.platform,
+  systemAudioCapture: () => ipcRenderer.invoke("pgb-light:system-audio"),
+  authorizeLocalWorkspace: () => ipcRenderer.invoke("pgb-light:local-workspace"),
   update: () => ipcRenderer.invoke("lichtregie:update"),
   signIn: () => ipcRenderer.invoke("lichtregie:online-sign-in"),
   readOnlinePlan: () => ipcRenderer.invoke("lichtregie:online-plan"),
@@ -13,7 +16,8 @@ contextBridge.exposeInMainWorld("lichtregie", {
   saveDocumentPdf: payload => ipcRenderer.invoke("pgb-light:save-document-pdf",payload),
   openMonitor: () => ipcRenderer.invoke("pgb-light:open-monitor"),
   setAppearance: value => ipcRenderer.send("lichtregie:appearance", value),
+  setLanguage: value => ipcRenderer.send("pgb-light:language", value),
+  onCommand: callback => { ipcRenderer.on("pgb-light:command", (_event, id) => callback(id)); },
   onAppearance: callback => { ipcRenderer.on("lichtregie:select-appearance", (_event, value) => callback(value)); },
-  onSettings: callback => { ipcRenderer.on("lichtregie:open-settings", () => callback()); },
-  onPrintPreview: callback => { ipcRenderer.on("pgb-light:open-print-preview",()=>callback()); }
+  onSettings: callback => { ipcRenderer.on("lichtregie:open-settings", () => callback()); }
 });

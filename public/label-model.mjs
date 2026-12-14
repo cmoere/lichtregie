@@ -1,3 +1,4 @@
+import {uiLocale} from "./i18n.mjs";
 export const labelSizes = [[25,15], [30,20], [40,25], [50,30], [62,29]];
 export const labelTypes = {
   text: "Text", field: "Datenfeld", logo: "Organisationslogo", qr: "QR-Code", barcode: "Code 128", line: "Linie", frame: "Rahmen"
@@ -110,7 +111,7 @@ export function createLabelLayout(template = "inventory", width = 50, height = 3
   return resizeLayout(normalizeLayout({width: 50, height: 30, objects: items}), width, height);
 }
 
-const formatDecimal = new Intl.NumberFormat("de-DE", {maximumFractionDigits: 3});
+const formatDecimal = new Intl.NumberFormat(uiLocale, {maximumFractionDigits: 3});
 const deDate = value => /^\d{4}-\d{2}-\d{2}$/.test(value ?? "") ? value.split("-").reverse().join(".") : "";
 const labelLookup = rows => new Map(rows?.map(row => [row.id, row]));
 export function inventoryLabelRows(input, fixtures = []) {

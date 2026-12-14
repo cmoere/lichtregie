@@ -12,7 +12,7 @@ PGB Light verwendet den vorhandenen Electron-Desktop, den lokalen DMX-Dienst und
 
 ## Live und Betrieb
 
-Unter **Szenentasten anordnen** lassen sich Breite, Höhe, Farbe und Reihenfolge der Tasten unabhängig von der Cue-Reihenfolge ändern. Optionale Szenenkürzel verwenden Alt + Umschalt + eine Ziffer und gelten in der Live-Ansicht. Bei laufender Ausgabe kann eine Überblendung pausiert, fortgesetzt und auf dem aktuellen Stand beendet werden. Fader für benannte Gerätegruppen multiplizieren die Intensität mit dem Grand Master. Flash setzt den Gruppenmaster während des Haltens auf 100 Prozent. Solo senkt die Helligkeit außerhalb der gewählten Gruppen. Gemeinsam adressierte Geräte verwenden den niedrigsten beteiligten Master-Wert.
+Unter **Anordnen** lassen sich Breite, Höhe, Farbe und Reihenfolge der Szenentasten unabhängig von der Cue-Reihenfolge ändern. Die Zuweisung einer Szene verweist auf eine der neun Szenentasten im aktiven Tastaturprofil. Freigegeben werden sie in der lokalen Live-Sitzung über **Live-Tasten freigeben**. Bei laufender Ausgabe kann eine Überblendung pausiert, fortgesetzt und auf dem aktuellen Stand beendet werden. Fader für benannte Gerätegruppen multiplizieren die Intensität mit dem Grand Master. Flash setzt den Gruppenmaster während des Haltens auf 100 Prozent. Solo senkt die Helligkeit außerhalb der gewählten Gruppen. Gemeinsam adressierte Geräte verwenden den niedrigsten beteiligten Master-Wert. [Tastaturprofile und Befehlszeile](v6-tastatur.md)
 
 Der zusätzliche Notfallmodus kann einen lokal freigegebenen Plan für Veranstaltungsleuchten ausgeben. Die neutrale Übergangsszene und der Wiederanlauf verwenden die geprüfte Fassung. Daneben bleibt das manuelle Halten des zuletzt bestätigten Show-Signals verfügbar. Gekennzeichnete Sicherheitsbeleuchtungsprofile sind von der Showausgabe ausgeschlossen. [Ausgabeschutz und Notfallplan](ausgabeschutz.md)
 
@@ -37,3 +37,17 @@ Die Arbeitsfläche, Druckvorschau und Etikettenfunktionen sind im vorhandenen Qu
 Für die Abnahme wurden automatisierte Modell- und Protokolltests, Chromium-Interaktionen, lokale sACN-Frames, der native Electron-PDF-Pfad und ein zweites Monitorfenster geprüft. QR und Code 128 wurden digital aus exportierten Etiketten gelesen. Physische Drucker, das EUROLITE MK2 und Installationen auf macOS und Windows benötigen weiterhin Vor-Ort-Tests. Der lokale KI-Ablauf wurde über die Ollama-Schnittstelle mit einem Test-Ersatz verifiziert.
 
 Offen bleiben unter anderem Firebase-Inventarsynchronisation, mobile Fernsteuerung, MIDI, Timecode, weitere Bühnenansichten und automatische Herstellerrecherche. Der v5-Stand ergänzt eine getrennte Sicherheitsdokumentation und Firebase-Projektentwürfe. [Inbetriebnahme und Grenzen](v5-inbetriebnahme.md) Druckvorschau und PDF enthalten derzeit keine vollständigen Bildkataloge mit Herstellerlogos. Der zusätzliche Monitor ist ein lesender Arbeitsbereich.
+
+## Remote-Programmierung
+
+Offline-Projekte, 2D-Vorschau, Freigaben und `.pgblight`-Projektpakete sind im V7-Handbuch beschrieben. [V7 · Remote-Programmierung](v7-remote.md)
+
+## Geräte- und Betriebsprotokolle
+
+Unter **Betrieb → Protokolle** lassen sich Geräteprüfungen, Wartungen, Veranstaltungen, Übergaben, Störungen und allgemeine Vorgänge erfassen. **Protokolle zum Gerät** im Inspector und **Protokolle zum Objekt** im Inventar öffnen die passende Historie. Ist ein gepatchtes Gerät mit einem Inventarobjekt verknüpft, wird dessen Geräteakte geöffnet. Für ein nicht verknüpftes Gerät wird der Protokollbezug über die Projekt-ID und die interne Geräte-ID gespeichert.
+
+Jedes Protokoll enthält ein Datum, die Zuständigkeit, eine bearbeitbare Prüfliste mit Befunden und Platz für Folgemaßnahmen. Prüfpunkte können ergänzt oder entfernt werden. Gespeicherte Einträge lassen sich nach Objekt, Protokollart und Suchbegriffen filtern. Die Zuordnung und Geräteangaben eines gespeicherten Protokolls bleiben als historischer Stand erhalten. Der Status **Dokumentiert** bestätigt die Erfassung des Protokolls. Gerätesperren, Sicherheitsfreigaben und DMX-Ausgaben werden separat verwaltet.
+
+**Druckvorschau / PDF** öffnet das gespeicherte Einzelprotokoll mit Unterschriftsbereich im Druckzentrum. Von dort aus lässt sich das Dokument drucken oder mit **PDF speichern** als Datei ablegen. Die Listenfunktion druckt die aktuell angezeigte Seite der gefilterten Protokollübersicht.
+
+Die Protokolle liegen in der lokalen SQLite-Inventardatenbank und sind in deren Sicherungen enthalten. Bestehende Geräte- und Betriebsfunktionen teilen sich den Inventarzugang. Konten mit Lesezugriff können Protokolle öffnen und drucken. Administration, Inventarbearbeitung und Wartung können Protokolle speichern. Gleichzeitige Bearbeitungen werden vor dem Speichern anhand der Revision erkannt. Bei Konflikten kann die eigene Fassung als separates Protokoll gespeichert werden.

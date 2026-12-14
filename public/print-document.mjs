@@ -1,13 +1,14 @@
+import {localize,localizeTree,uiLanguage,uiLocale} from "./i18n.mjs";
 export const paperSizes = Object.freeze(Object.fromEntries([
   ["A0", 841, 1189], ["A1", 594, 841], ["A2", 420, 594], ["A3", 297, 420],
   ["A4", 210, 297], ["A5", 148, 210], ["A6", 105, 148], ["Letter", 215.9, 279.4]
 ].map(([name, width, height]) => [name, Object.freeze({width, height})])));
 
-const dateFormat = new Intl.DateTimeFormat("de-DE", {
+const dateFormat = new Intl.DateTimeFormat(uiLocale, {
   timeZone: "Europe/Berlin", day: "2-digit", month: "2-digit", year: "numeric"
 });
-const weekdayDate = new Intl.DateTimeFormat("de-DE",{timeZone:"Europe/Berlin",weekday:"long",day:"2-digit",month:"2-digit",year:"numeric"});
-const clockTime = new Intl.DateTimeFormat("de-DE",{timeZone:"Europe/Berlin",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"});
+const weekdayDate = new Intl.DateTimeFormat(uiLocale,{timeZone:"Europe/Berlin",weekday:"long",day:"2-digit",month:"2-digit",year:"numeric"});
+const clockTime = new Intl.DateTimeFormat(uiLocale,{timeZone:"Europe/Berlin",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"});
 const svgNamespace = "http://www.w3.org/2000/svg";
 const svgTags = new Set(["svg", "g", "path", "rect", "circle", "ellipse", "line", "polyline", "polygon", "text", "tspan",
   "title", "desc", "defs", "marker", "linearGradient", "radialGradient", "stop", "clipPath", "mask", "pattern", "symbol", "use", "image"]);
@@ -156,7 +157,7 @@ export function parsePageRange(value, total) {
 function node(document, tag, className = "", value) {
   const element = document.createElement(tag);
   if (className) element.className = className;
-  if (value != null) element.textContent = value;
+  if (value != null) element.textContent = localize(value);
   return element;
 }
 
@@ -344,10 +345,15 @@ function rowText(value) {
   return typeof value === "object" ? String(value.text ?? "") : String(value);
 }
 
-function rowParts(document, columns, values, continued) {
+function rowParts(document, columns, values, continued, rawValues) {
   const row = node(document, "tr", continued ? "pb-print-table-continuation" : "");
   const cells = columns.map((column, index) => {
-    const cell = node(document, "td", "", values[index]);
+    const literal = rawValues[index]?.literal === true;
+    const cell = node(document, "td", "", literal ? null : values[index]);
+    if (literal) {
+      cell.dataset.localized = "";
+      cell.textContent = values[index];
+    }
     if (column?.align === "right" || column?.align === "center") cell.style.textAlign = column.align;
     return cell;
   });
@@ -536,7 +542,7 @@ export async function renderPrintDocument(document, report = {}, input = {}) {
       for (;;) {
         const nextSlice = yieldToOutput();
         if (nextSlice) await nextSlice;
-        const {row, cells} = rowParts(document, columns, remaining.map(text => text.join("")), continuation);
+        const {row, cells} = rowParts(document, columns, remaining.map(text => text.join("")), continuation, values);
         openTable().append(row);
         if (fits(row)) {
           page.used = started = true;
@@ -637,7 +643,7 @@ export async function renderPrintDocument(document, report = {}, input = {}) {
       placeStandalone(signature);
     }
     for (const [index, item] of pages.entries()) {
-      if (item.counter) item.counter.textContent = `Seite ${index + 1} / ${pages.length}`;
+      if (item.counter) item.counter.textContent = localize(`Seite ${index + 1} / ${pages.length}`);
     }
     return {element, pages: pages.map(item => item.paper), options};
   } finally {
@@ -670,10 +676,11 @@ export function createPrintOutput(document, result, pageNumbers) {
     leaf.append(document.importNode(result.pages[number - 1], true));
     output.append(leaf);
   }
+  localizeTree(output);
   return output;
 }
 
 export function printOutputHtml(result, pageNumbers) {
   const output = createPrintOutput(result.element.ownerDocument, result, pageNumbers);
-  return `<!doctype html><html lang="de"><head><meta charset="utf-8"><title>PGB Light</title></head><body class="pb-printing">${output.outerHTML}</body></html>`;
+  return `<!doctype html><html lang="${uiLanguage}"><head><meta charset="utf-8"><title>PGB Light</title></head><body class="pb-printing">${output.outerHTML}</body></html>`;
 }

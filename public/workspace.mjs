@@ -1,9 +1,10 @@
+import {uiLocale} from "./i18n.mjs";
 import {attachIcon, attachFixtureIcon} from "./icons.mjs";
 
 const storagePrefix = "pgb-light-workspace-v1:";
 const normalize = value => String(value ?? "").toLocaleLowerCase("de").normalize("NFD").replace(/\p{Diacritic}/gu,"").trim();
 const clamp = (value,min,max) => Math.min(max,Math.max(min,value));
-const shortTime = new Intl.DateTimeFormat("de-DE",{timeStyle:"short"});
+const shortTime = new Intl.DateTimeFormat(uiLocale,{timeStyle:"short"});
 
 function element(tag,text = "",className = "") {
   const node = document.createElement(tag);
@@ -35,7 +36,7 @@ function sectionRows(host, title, rows, expanded) {
   host.append(section);
 }
 
-export function mountWorkspace(root, {navigation, actions, find, inspect, overview}) {
+export function mountWorkspace(root, {navigation, actions, find, getCommands, inspect, overview}) {
   const field = name => root.querySelector("[data-" + name + "]");
   const workspace = root.querySelector(".pgb-workspace");
   const nav = field("workspace-nav");
@@ -43,10 +44,12 @@ export function mountWorkspace(root, {navigation, actions, find, inspect, overvi
   const navItems = new Map(navigation.flatMap(([,items])=>items).map(item=>[item.id,item]));
   const dialogs = [];
   let active = "live";
+  let visiblePage = active;
   let account = "lokal";
   let settings = readSettings(account);
   let searchGeneration = 0;
-  let compact = matchMedia("(max-width:760px)");
+  const compact = matchMedia("(max-width:760px)");
+  const narrow = matchMedia("(max-width:1020px)");
 
   function readSettings(id) {
     try {
@@ -65,7 +68,7 @@ export function mountWorkspace(root, {navigation, actions, find, inspect, overvi
   }
   function applyPanes() {
     const sidebarClosed = settings.sidebar ?? compact.matches;
-    const inspectorClosed = settings.inspector ?? compact.matches;
+    const inspectorClosed = settings.inspector ?? (narrow.matches || !["live","setup","patch"].includes(visiblePage));
     workspace.dataset.sidebarClosed = String(sidebarClosed);
     workspace.dataset.inspectorClosed = String(inspectorClosed);
     field("sidebar-toggle").setAttribute("aria-expanded",String(!sidebarClosed));
@@ -134,6 +137,7 @@ export function mountWorkspace(root, {navigation, actions, find, inspect, overvi
     const button = control("",()=>navigate(item.id),item.icon);
     button.append(element("span",item.label));
     button.dataset.route = item.id;
+    button.title = item.label;
     if (secondary) button.setAttribute("aria-label",item.label+" · "+secondary);
     if (!secondary && item.field) button.setAttribute("data-"+item.field,"");
     if (!secondary && item.control) {
@@ -162,7 +166,7 @@ export function mountWorkspace(root, {navigation, actions, find, inspect, overvi
     const focusRoute = nav.contains(document.activeElement) ? document.activeElement?.dataset.route : null;
     const groups = [
       ["Favoriten",settings.favorites.map(id=>navItems.get(id)).filter(Boolean),true],
-      ["Zuletzt verwendet",settings.recent.map(id=>navItems.get(id)).filter(Boolean),true],...navigation
+      ...navigation,["Zuletzt verwendet",settings.recent.map(id=>navItems.get(id)).filter(Boolean),true]
     ];
     nav.replaceChildren(...groups.filter(([,items])=>items.length).map(([title,items,secondary])=>{
       const group = element("details");
@@ -202,6 +206,10 @@ export function mountWorkspace(root, {navigation, actions, find, inspect, overvi
     heading.append(symbol,element("h3",data.title));
     inspector.append(heading);
     for (const [title,rows,open] of data.sections) sectionRows(inspector,title,rows,previous[title] ?? open);
+    if (data.safetyTopics?.length && actions.safety) {
+      inspector.append(control("Gerätebezogene Sicherheitshinweise öffnen",()=>actions.safety(data.safetyTopics),"alert"));
+    }
+    if (data.deviceId && actions.protocols) inspector.append(control("Protokolle zum Gerät",()=>actions.protocols(data.deviceId),"history"));
     if (data.edit) inspector.append(control("Eigenschaften bearbeiten",data.edit,"edit"));
   }
 
@@ -251,6 +259,7 @@ export function mountWorkspace(root, {navigation, actions, find, inspect, overvi
   let resultButtons = [];
   let cursor = 0;
   let searchTimer;
+  let searchScope = "global";
 
   function choose(index) {
     cursor = resultButtons.length ? (index+resultButtons.length)%resultButtons.length : 0;
@@ -262,10 +271,12 @@ export function mountWorkspace(root, {navigation, actions, find, inspect, overvi
     const query = normalize(searchInput.value);
     const terms = query.split(/\s+/).filter(Boolean);
     const match = item=>terms.every(term=>normalize([item.label,item.detail,item.search].join(" ")).includes(term));
-    const sections = [["Bereiche",[...navItems.values()].map(item=>({...item,open:()=>navigate(item.id)})).filter(match)]];
+    const sections = searchScope === "global" ? [["Befehle",getCommands()],
+      ["Bereiche",[...navItems.values()].map(item=>({...item,open:()=>navigate(item.id)}))]]
+      : visiblePage === "settings" ? [["Befehle",getCommands()]] : [];
     let other = [];
-    if (query) {
-      try { other = await find(query); }
+    if (query || searchScope !== "global") {
+      try { other = await find(query,searchScope === "global" ? "" : visiblePage); }
       catch { /* Project navigation remains searchable while a data source is unavailable. */ }
     }
     if (!search.open || generation !== searchGeneration) return;
@@ -289,7 +300,9 @@ export function mountWorkspace(root, {navigation, actions, find, inspect, overvi
     searchState.textContent = resultButtons.length ? `${resultButtons.length} Ergebnisse` : "Keine Treffer.";
     choose(0);
   }
-  function openSearch() {
+  function openSearch(scope="global") {
+    searchScope=scope;
+    searchInput.placeholder=scope==="global" ? "Befehle, Geräte, Szenen und mehr" : "Im Arbeitsbereich suchen";
     if (!search.open) search.showModal();
     searchInput.focus();
     searchInput.select();
@@ -315,7 +328,7 @@ export function mountWorkspace(root, {navigation, actions, find, inspect, overvi
     ["sidebar-toggle","sidebar",()=>setPane("sidebar",workspace.dataset.sidebarClosed!=="true")],
     ["inspector-toggle","inspector",()=>setPane("inspector",workspace.dataset.inspectorClosed!=="true")],
     ["inspector-close","close",()=>{setPane("inspector",true);field("inspector-toggle").focus();}],
-    ["workspace-search","find",openSearch],["workspace-add","plus",()=>navigate("add-fixture")],
+    ["workspace-search","find",actions.search],["workspace-add","plus",actions.add],
     ["workspace-undo","undo",actions.undo],["workspace-redo","redo",actions.redo],
     ["workspace-print","print",actions.print],["fullscreen","expand",actions.fullscreen],
     ["project-identity","edit",actions.rename]
@@ -326,28 +339,22 @@ export function mountWorkspace(root, {navigation, actions, find, inspect, overvi
   setupDivider(field("sidebar-divider"),"left",145,320,1);
   setupDivider(field("inspector-divider"),"right",185,420,-1);
   compact.addEventListener("change",applyPanes);
+  narrow.addEventListener("change",applyPanes);
   root.addEventListener("close",event=>{
     if (event.target === search || !dialogs.length) return;
     dialogs.length = 0;
     renderNav();
   },true);
-  document.addEventListener("keydown",event=>{
-    if ((!event.metaKey && !event.ctrlKey) || event.altKey || event.isComposing || event.defaultPrevented) return;
-    const key = event.key.toLowerCase();
-    const editing = event.target.closest?.("input,textarea,select,[contenteditable=true]");
-    if (root.querySelector("dialog[open]") || editing && !["f","p"].includes(key)) return;
-    const command = {f:openSearch,p:actions.print,s:actions.save,z:event.shiftKey?actions.redo:actions.undo,n:()=>navigate("add-fixture"),
-      d:actions.duplicate,a:actions.selectAll}[key];
-    if (!command) return;
-    event.preventDefault();
-    command();
-  });
   renderNav();
   applyPanes();
-  return {navigate, updateInspector, updateOverview,
+  return {navigate, openSearch, updateInspector, updateOverview,
     selectPage(id) {
+      if (visiblePage !== id) {
+        visiblePage = id;
+        applyPanes();
+      }
       if (navItems.get(active)?.view === id || active === id) return;
-      active = id;
+      active = navItems.has(id) ? id : [...navItems.values()].find(item => item.view === id)?.id ?? id;
       renderNav();
     },
     setAccount(id) {

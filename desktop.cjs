@@ -3,10 +3,28 @@
 const {join} = require("node:path");
 const {tmpdir} = require("node:os");
 const {mkdtemp,readFile,rm,writeFile} = require("node:fs/promises");
-const {app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, screen, session, shell} = require("electron");
-const {startServer, stopServer, startupError} = require("./server.cjs");
+const {app, BrowserWindow, desktopCapturer, dialog, ipcMain, Menu, nativeTheme, screen, session, shell} = require("electron");
+const {startServer, stopServer, startupError,authorizeLocalWorkspace} = require("./server.cjs");
 const {findUpdate, downloadUpdate} = require("./lib/updates.cjs");
 const {documentOutput} = require("./lib/document-output.cjs");
+const {systemAudioMode} = require("./lib/system-audio.cjs");
+
+const englishMenu=require("./public/locale-en.json");
+let nativeLanguage="de";
+function nativeText(text) {
+  return nativeLanguage==="en" && Object.hasOwn(englishMenu,text) ? englishMenu[text] : text;
+}
+function localizedMenu(items) {
+  return items.map(item=>({...item,...(item.label?{label:nativeText(item.label)}:{}),
+    ...(item.submenu?{submenu:localizedMenu(item.submenu)}:{})}));
+}
+function localizedDialog(options) {
+  const result={...options};
+  for (const key of ["title","message","detail","buttonLabel"]) if (result[key]) result[key]=nativeText(result[key]);
+  if (result.buttons) result.buttons=result.buttons.map(nativeText);
+  return result;
+}
+const messageBox=(owner,options)=>dialog.showMessageBox(owner,localizedDialog(options));
 
 const smokeTest = process.argv.includes("--smoke-test");
 const onlineOrigin = "https://lichtregie-szenenplan.corbinmoerchen.chatgpt.site";
@@ -28,12 +46,12 @@ async function checkUpdates() {
     const installed = app.getVersion();
     const update = await findUpdate(installed);
     if (!update) {
-      await dialog.showMessageBox(window, {
+      await messageBox(window, {
         type: "info", title: "Softwareupdate", message: `Lichtregie ${installed} ist aktuell.`, buttons: ["OK"]
       });
       return;
     }
-    const answer = await dialog.showMessageBox(window, {
+    const answer = await messageBox(window, {
       type: "info", title: "Softwareupdate", message: `Lichtregie ${update.version} ist verfügbar.`,
       detail: `Installiert ist ${installed}. Zum Öffnen des Installers wird Lichtregie geschlossen und die DMX-Ausgabe beendet.`,
       buttons: ["Herunterladen und öffnen", "Später"], defaultId: 0, cancelId: 1
@@ -48,7 +66,7 @@ async function checkUpdates() {
     if (error) throw Error(error);
     app.quit();
   } catch (error) {
-    if (!quitting) await dialog.showMessageBox(window, {
+    if (!quitting) await messageBox(window, {
       type: "error", title: "Softwareupdate", message: "Das Update konnte nicht geöffnet werden.",
       detail: error.message, buttons: ["OK"]
     });
@@ -97,21 +115,27 @@ async function requestOnlinePlan(options) {
 }
 
 function setMenu() {
-  Menu.setApplicationMenu(Menu.buildFromTemplate([
+  Menu.setApplicationMenu(Menu.buildFromTemplate(localizedMenu([
     {label: process.platform === "darwin" ? "PGB Light" : "Datei", submenu: [
       {label: "Einstellungen …", click: () => window?.webContents.send("lichtregie:open-settings")},
-      {label: "Druckvorschau …", accelerator:"CmdOrCtrl+P", click:()=>window?.webContents.send("pgb-light:open-print-preview")},
+      {label: "Projekt speichern", click:()=>window?.webContents.send("pgb-light:command","project.save")},
+      {label: "Druckvorschau …", click:()=>window?.webContents.send("pgb-light:command","print.preview")},
       {label: "Nach Updates suchen …", click: checkUpdates},
       {type: "separator"},
       {label: "PGB Light beenden", role: "quit"}
     ]},
     {label: "Bearbeiten", submenu: [
-      {label: "Rückgängig", role: "undo"}, {label: "Wiederholen", role: "redo"},
+      {label: "Rückgängig", click:()=>window?.webContents.send("pgb-light:command","edit.undo")},
+      {label: "Wiederholen", click:()=>window?.webContents.send("pgb-light:command","edit.redo")},
       {type: "separator"},
       {label: "Ausschneiden", role: "cut"}, {label: "Kopieren", role: "copy"},
-      {label: "Einfügen", role: "paste"}, {label: "Alles auswählen", role: "selectAll"}
+      {label: "Einfügen", role: "paste"}, {label: "Alles auswählen",click:()=>window?.webContents.send("pgb-light:command","edit.select-all")}
     ]},
     {label: "Ansicht", submenu: [
+      ...[["Live-Steuerung", "live"], ["Programmer", "setup"], ["DMX-Patch", "patch"], ["DMX-Ausgabe", "outputs"], ["Musikshow","music"]]
+        .map(([label,page]) => ({label,click:()=>window?.webContents.send("pgb-light:command",`workspace.${page}`)})),
+      {label:"Befehlssuche …",click:()=>window?.webContents.send("pgb-light:command","search.global")},
+      {type: "separator"},
       {label: "Darstellung", submenu: Array.from(appearanceChoices, ([value, label]) => ({
         type: "radio", label, checked: nativeTheme.themeSource === value,
         click: () => window?.webContents.send("lichtregie:select-appearance", value)
@@ -120,7 +144,7 @@ function setMenu() {
       {label: "Vergrößern", role: "zoomIn"}, {label: "Verkleinern", role: "zoomOut"},
       {label: "Originalgröße", role: "resetZoom"}, {label: "Vollbild", role: "togglefullscreen"}
     ]}
-  ]));
+  ])));
 }
 async function openMonitorWindow(url) {
   if (monitorWindow && !monitorWindow.isDestroyed()) { monitorWindow.focus(); return; }
@@ -150,7 +174,8 @@ async function openWindow() {
   if (smokeTest) smokeInventory = await mkdtemp(join(tmpdir(), "lichtregie-smoke-inventory-"));
   const inventoryPath = smokeInventory ? join(smokeInventory, "inventory.sqlite") :
     process.env.LICHTREGIE_INVENTORY_DB || join(app.getPath("userData"), "inventory.sqlite");
-  starting = startServer({inventoryPath, inventoryEnvironment: smokeTest ? {} : process.env});
+  starting = startServer({inventoryPath, inventoryEnvironment: smokeTest ? {} : process.env,
+    remoteOnly:process.argv.includes("--remote") || process.env.PGB_LIGHT_REMOTE_ONLY==="1"});
   const url = await starting;
   if (quitting) return;
 
@@ -159,8 +184,10 @@ async function openWindow() {
     height: 850,
     minWidth: 430,
     minHeight: 470,
-    show: !smokeTest,
+    show: false,
     title: "PGB Light",
+    backgroundColor: nativeTheme.shouldUseDarkColors ? "#161b24" : "#edf1f6",
+    ...(process.platform === "darwin" ? {titleBarStyle:"hiddenInset", trafficLightPosition:{x:14,y:17}} : {}),
     webPreferences: {
       preload: join(__dirname, "preload.cjs"),
       sandbox: true,
@@ -170,13 +197,65 @@ async function openWindow() {
       backgroundThrottling: false
     }
   });
+  if (!smokeTest) window.once("ready-to-show", () => window?.show());
   window.webContents.setWindowOpenHandler(() => ({action: "deny"}));
+  let canClose=false;
+  let closingWindow=false;
+  window.on("close", event=>{
+    if (canClose || quitting) return;
+    event.preventDefault();
+    if (closingWindow) return;
+    closingWindow=true;
+    window.webContents.executeJavaScript("window.pgbFlushShow?.()").then(()=>{
+      canClose=true;
+      window.close();
+    }).catch(error=>{
+      closingWindow=false;
+      dialog.showErrorBox(nativeText("Offline-Projekt konnte nicht gespeichert werden"),nativeText(error.message));
+    });
+  });
   window.on("closed",()=>{if (monitorWindow && !monitorWindow.isDestroyed()) monitorWindow.close();});
   window.webContents.on("will-navigate", (event, target) => {
     if (target !== `${url}/`) event.preventDefault();
   });
   const isLocal = event => event.sender === window.webContents && event.senderFrame?.url === `${url}/`;
+  const systemAudio=systemAudioMode(process.platform,process.getSystemVersion());
+  window.webContents.session.setPermissionRequestHandler((contents,permission,callback,details)=>{
+    const main=contents===window?.webContents && details.isMainFrame && details.requestingUrl===`${url}/`;
+    const audioOnly=permission==="media" && details.mediaTypes?.length===1 && details.mediaTypes[0]==="audio";
+    const display=Boolean(systemAudio) && permission==="display-capture";
+    callback(Boolean(main && (audioOnly || display || ["midi","fullscreen","clipboard-sanitized-write"].includes(permission))));
+  });
+  if (systemAudio) window.webContents.session.setDisplayMediaRequestHandler(async(request,grant)=>{
+    if (request.frame!==window?.webContents.mainFrame || request.frame?.url!==`${url}/` || !request.userGesture || !request.audioRequested) {
+      grant(null);return;
+    }
+    try {
+      const choice=await messageBox(window,{type:"question",title:"Systemaudio",
+        message:"Systemaudio für die lokale Musikanalyse freigeben?",
+        detail:"Die Freigabe erfasst den Ton laufender Anwendungen. PGB Light wertet den Ton lokal aus und legt keine Aufnahme an. Das Betriebssystem kann zusätzlich nach einer Bildschirmfreigabe fragen.",
+        buttons:["Abbrechen","Audio analysieren"],defaultId:0,cancelId:0});
+      if (choice.response!==1) {grant(null);return;}
+      const [source]=await desktopCapturer.getSources({types:["screen"],thumbnailSize:{width:0,height:0}});
+      grant(source?{video:source,audio:"loopback"}:null);
+    } catch {grant(null);}
+  });
+  ipcMain.handle("pgb-light:system-audio",event=>isLocal(event)?systemAudio:null);
+  ipcMain.on("pgb-light:language",(event,value)=>{
+    if (!isLocal(event) || !["de","en"].includes(value) || value===nativeLanguage) return;
+    nativeLanguage=value;
+    setMenu();
+    if (monitorWindow && !monitorWindow.isDestroyed()) monitorWindow.webContents.reload();
+  });
   ipcMain.handle("lichtregie:update", event => isLocal(event) ? checkUpdates() : undefined);
+  ipcMain.handle("pgb-light:local-workspace", async event=>{
+    if (!isLocal(event)) return;
+    const choice=await messageBox(window,{type:"question",title:"Veranstaltungsarbeitsplatz registrieren",
+      message:"Diesen Rechner vor Ort für die lokale Lichtausgabe registrieren?",
+      detail:"Die App öffnet danach die vor Ort gespeicherte Show. Die Ausgabe muss separat gestartet werden.",
+      buttons:["Abbrechen","Lokal registrieren"],defaultId:0,cancelId:0});
+    if (choice.response===1) return authorizeLocalWorkspace();
+  });
   ipcMain.handle("lichtregie:online-sign-in", event => isLocal(event) ? openOnline() : undefined);
   ipcMain.handle("lichtregie:online-plan", event => isLocal(event) ? requestOnlinePlan() : undefined);
   ipcMain.handle("lichtregie:open-source", (event, url) => {
@@ -190,7 +269,7 @@ async function openWindow() {
   ipcMain.handle("pgb-light:save-document-pdf",(event,payload)=>isLocal(event)?documentOutput(window,url,payload,"pdf"):undefined);
   ipcMain.handle("lichtregie:print-patch", async event => {
     if (!isLocal(event)) return;
-    const choice = await dialog.showMessageBox(window, {
+    const choice = await messageBox(window, {
       type: "question", message: "DMX-Patch ausgeben", buttons: ["Als PDF speichern", "Drucken", "Abbrechen"],
       defaultId: 0, cancelId: 2
     });
@@ -227,6 +306,9 @@ async function openWindow() {
       const expect = (condition, message) => { if (!condition) throw Error(message); };
       await document.querySelector('.lp-brand img').decode();
       expect(scenes.children.length === 0 && !field('empty').hidden && field('setup').hidden, 'Ein neues Projekt muss leer sein');
+      expect(document.querySelector('.pgb-windowbar') && field('master').closest('.pgb-output-dock') && document.querySelector('#lps').dataset.desktop,
+        'Desktop-Symbolleiste oder globale Ausgabesteuerung fehlt');
+      expect(!field('live-inspector').hidden && field('inspector-content').hidden, 'Live-Inspector verwendet den falschen Kontext');
       expect(!document.querySelector('canvas'), 'Bühnenanimation im Pult');
       expect(field('go').disabled && field('black').disabled && field('live-progress').hidden, 'Live-Steuerung ist ohne USB aktiv');
       expect(field('live-state').textContent === 'Ausgabe aus', 'Ausgabestatus ohne USB ist falsch');
@@ -284,6 +366,7 @@ async function openWindow() {
       add.requestSubmit();
       field('setup-tab').click();
       expect(!field('setup').hidden && field('live').hidden, 'Programmer fehlt');
+      expect(field('live-inspector').hidden && !field('inspector-content').hidden, 'Geräteeigenschaften fehlen im Programmer');
       expect(field('pan').closest('label').hidden && field('gobo').closest('label').hidden, 'Ungepatchte Eigenschaften sind sichtbar');
       const form = document.querySelector('.lp-form');
       form.elements.cueName.value = 'Predigt';
@@ -295,8 +378,19 @@ async function openWindow() {
       expect(project().cues[0].lights[0].level === 37, 'Gerätewert wurde nicht gespeichert');
       expect(project().universes[0].kind === 'virtual', 'Ein ungepatchter Ausgang wurde gespeichert');
       expect(project().lights[0].level === 0 && field('draft-output').disabled, 'Offline-Entwurf verändert die Live-Ausgabe');
+      const enter = value => {field('programmer-entry').value=value;field('programmer-input').requestSubmit();};
+      enter('SELECT ' + project().fixtures[0].id);
+      enter('AT 42');
+      expect(field('level').value === '42' && project().lights[0].level === 0, 'Befehlszeile ändert keinen prüfbaren Offline-Entwurf');
+      enter('AT 101');
+      expect(field('level').value === '42' && field('programmer-result').textContent.includes('0 bis 100'), 'Ungültiger Befehl verändert den Entwurf');
+      enter('AT 37');
+      enter('PREVIEW CUE 1');
+      expect(!field('programmer-preview').hidden && field('programmer-preview').textContent.includes('37 %') && project().active === -1,
+        'Szenenvorschau lädt keine bestätigten gespeicherten Werte');
       field('live-tab').click();
-      expect(scenes.children[0].textContent === 'Predigt' && scenes.children[0].disabled, 'Szenentaste ist offline bedienbar oder fehlt');
+      expect(field('live-keyboard').disabled && field('live-keyboard').getAttribute('aria-pressed') === 'false', 'Offline sind Live-Tasten freigegeben');
+      expect(scenes.children[0].querySelector('.pgb-scene-name').textContent === 'Predigt' && scenes.children[0].disabled, 'Szenentaste ist offline bedienbar oder fehlt');
       scenes.children[0].click();
       expect(project().active === -1 && scenes.children[0].getAttribute('aria-current') === 'false', 'Offline-Szene wird als aktiv angezeigt');
       field('patch-tab').click();
@@ -348,14 +442,16 @@ async function openWindow() {
     await window.webContents.executeJavaScript(`(() => {
       const scene = document.querySelector('[data-scene-grid] button');
       const dimmer = document.querySelector('[data-dmx-channel="0"]');
-      if (scene?.textContent !== 'Predigt' || !scene.disabled || dimmer?.value !== '21') {
+      if (scene?.querySelector('.pgb-scene-name')?.textContent !== 'Predigt' || !scene.disabled || dimmer?.value !== '21') {
         throw Error('Szenenliste oder DMX-Patch aus dem bisherigen Projekt fehlt');
       }
     })()`);
     const pdfPath = join(smokeInventory,"kalibrierung.pdf");
+    const protocolPdfPath = join(smokeInventory,"geraeteprotokoll.pdf");
     const saveDialog = dialog.showSaveDialog;
     try {
-      dialog.showSaveDialog = async()=>({canceled:false,filePath:pdfPath});
+      let savePath = pdfPath;
+      dialog.showSaveDialog = async()=>({canceled:false,filePath:savePath});
       const saved = await window.webContents.executeJavaScript(`(async () => {
         const button = document.querySelector('[data-hardware-print]');
         document.querySelector('[data-settings-tab]').click();
@@ -379,6 +475,44 @@ async function openWindow() {
       })()`);
       const pdf = await readFile(pdfPath);
       if (!saved || pdf.subarray(0,5).toString()!=="%PDF-") throw Error("Nativer PDF-Export konnte nicht geprüft werden.");
+      savePath = protocolPdfPath;
+      await window.webContents.executeJavaScript(`(async () => {
+        const find = (area,title)=>[...area.querySelectorAll('button')].find(button=>button.textContent===title);
+        const wait = async (check,reason)=>{
+          for (let attempt=0;attempt<130;attempt++) {
+            const result=check();
+            if (result) return result;
+            await new Promise(resolve=>setTimeout(resolve,35));
+          }
+          throw Error(reason);
+        };
+        document.querySelector('.pc-dialog').close();
+        document.querySelector('[data-setup-tab]').click();
+        document.querySelector('[data-stage-hits] button').click();
+        find(document.querySelector('[data-inspector-content]'),'Protokolle zum Gerät').click();
+        const page=document.querySelector('[data-protocols-content]');
+        await wait(()=>[...page.querySelectorAll('button')].find(node=>node.textContent==='Neues Protokoll' && !node.disabled),
+          'Neues Geräteprotokoll fehlt').then(button=>button.click());
+        const editor=page.querySelector('dialog[open]');
+        const field=title=>[...editor.querySelectorAll('label')].find(item=>item.firstChild.textContent===title).querySelector('input,textarea,select');
+        if (field('Protokollart').value!=='inspection') throw Error('Gerätebezogene Prüfung fehlt');
+        field('Dokumenttitel').value='Startprüfung';
+        field('Befund / Messwert').value='Prüfbefund der Geräteakte';
+        find(editor,'Protokoll speichern').click();
+        await wait(()=>editor.textContent.includes('Protokoll gespeichert.'),'Speichern des Protokolls fehlgeschlagen');
+        find(editor,'Schließen').click();
+        await wait(()=>find(page,'Startprüfung'),'Geräteprotokoll fehlt in der Liste').then(button=>button.click());
+        await wait(()=>editor.open,'Geräteprotokoll lässt sich nicht erneut öffnen');
+        if (field('Befund / Messwert').value!=='Prüfbefund der Geräteakte') throw Error('Gespeicherter Prüfbefund fehlt');
+        find(editor,'Druckvorschau / PDF').click();
+        await wait(()=>document.querySelector('.pc-print-button:not(:disabled)'),'Druckvorschau des Protokolls fehlt');
+        find(document.querySelector('.pc-dialog'),'Als PDF speichern').click();
+        await wait(()=>document.querySelector('.pc-status').textContent.includes('PDF gespeichert'),'PDF des Protokolls fehlt');
+        document.querySelector('.pc-dialog').close();
+        find(editor,'Schließen').click();
+      })()`);
+      const protocolPdf = await readFile(protocolPdfPath);
+      if (protocolPdf.subarray(0,5).toString()!=="%PDF-") throw Error("Das Geräteprotokoll wurde nicht als PDF exportiert.");
     } finally { dialog.showSaveDialog = saveDialog; }
     await openMonitorWindow(url);
     const showedCue = await monitorWindow.webContents.executeJavaScript(`(async () => {
@@ -389,6 +523,140 @@ async function openWindow() {
       return false;
     })()`);
     if (!showedCue) throw Error("Der zweite Ausgabemonitor empfängt keine Projektdaten.");
+    await window.webContents.executeJavaScript(`(async () => {
+      const field = name => document.querySelector('[data-' + name + ']');
+      const expect = (condition, message) => {if (!condition) throw Error(message);};
+      const wait = async check => {
+        for (let attempt=0;attempt<80;attempt++) {
+          if (check()) return;
+          await new Promise(resolve=>setTimeout(resolve,35));
+        }
+        throw Error('Remote-Projekt erscheint nicht.');
+      };
+      const headers = {'Content-Type':'application/json','X-Lichtpult-Key':document.querySelector('meta[name=lichtregie-session]').content};
+      const send = (path,body) => fetch(path,{method:'POST',headers,body:JSON.stringify(body)});
+      const copied = [...field('remote-workspace').querySelectorAll('button')].find(item=>item.textContent.startsWith('Kopie dieser Show'));
+      copied.click();
+      await wait(()=>field('workstation-status').textContent.includes('Remote-Programmierung') &&
+        field('workstation-status').textContent.includes('Lokal gespeichert'));
+      field('setup-tab').click();
+      field('preview-play').click();
+      expect(!field('simulation-controls').hidden && field('preview-status').textContent.includes('Predigt'),
+        'Simulation verwendet nicht die vorhandene Szene.');
+      field('preview-stop').click();
+      const output=await send('/outputs/start',{outputs:[{kind:'artnet',universe:1,host:'127.0.0.1',address:0}],frames:{},safeFrames:{}});
+      expect(output.status===403 && (await output.json()).error.includes('Remote-Programmiermodus'),'Remote-Ausgabesperre greift nicht im Dienst.');
+      const level=field('level');
+      level.value='48';level.dispatchEvent(new Event('input',{bubbles:true}));
+      await window.pgbFlushShow();
+      const state=await (await send('/show-workspace',{action:'status'})).json();
+      const saved=await (await send('/show-workspace',{action:'read',body:{id:state.active}})).json();
+      expect(saved.working.lights[0].level===48 && saved.project.cues[0].lights[0].level===37,'Remote-Entwurf wurde nicht getrennt gespeichert.');
+    })()`);
+    await window.loadURL(url);
+    await window.webContents.executeJavaScript(`(async () => {
+      document.querySelector('[data-setup-tab]').click();
+      for (let attempt=0;attempt<80;attempt++) {
+        if (document.querySelector('[data-level]').value==='48' &&
+          document.querySelector('[data-workstation-status]').textContent.includes('Remote-Programmierung')) return;
+        await new Promise(resolve=>setTimeout(resolve,35));
+      }
+      throw Error('Offline-Programmer wurde nach dem Neuladen nicht wiederhergestellt.');
+    })()`);
+    await window.webContents.executeJavaScript(`(async () => {
+      const nav=[...document.querySelectorAll('[data-workspace-nav] button')].find(item=>item.textContent.trim()==='Musikshow');
+      if (!nav) throw Error('Musikshow fehlt in der Arbeitsfläche.');
+      nav.click();
+      const desk=document.querySelector('[data-music-desk]');
+      const select=caption=>[...desk.querySelectorAll('label')].find(label=>label.firstChild?.textContent===caption)?.querySelector('select');
+      const targets=select('Gerätefreigabe für diese Show');
+      const mode=select('Betriebsart');
+      if (!targets || !mode) throw Error('Gerätefreigabe oder Musikmodus fehlt.');
+      targets.value='@all';
+      targets.dispatchEvent(new Event('change'));
+      mode.value='bpm';
+      mode.dispatchEvent(new Event('change'));
+      const buttons=[...desk.querySelectorAll('button')];
+      buttons.find(button=>button.textContent.includes('Virtuelle Vorschau')).click();
+      for (let attempt=0;attempt<80 && !desk.querySelector('.music-fixture');attempt++) {
+        await new Promise(resolve=>setTimeout(resolve,35));
+      }
+      if (!desk.querySelector('.music-fixture') || !buttons.find(button=>button.textContent.includes('AutoShow vor Ort starten')).disabled) {
+        throw Error('Die Musikvorschau fehlt oder der Remote-Arbeitsplatz erlaubt physischen Start.');
+      }
+      await window.pgbFlushShow();
+      const headers={'Content-Type':'application/json','X-Lichtpult-Key':document.querySelector('meta[name=lichtregie-session]').content};
+      const send=async (action,body)=> (await fetch('/show-workspace',{method:'POST',headers,body:JSON.stringify({action,body})})).json();
+      const local=await send('status');
+      const saved=await send('read',{id:local.active});
+      if (saved.project.musicShow?.profiles.party?.mode!=='bpm') throw Error('Musikprofil fehlt im gespeicherten Projekt.');
+      const sampleCount=3200;
+      const wave=new Uint8Array(44+2*sampleCount);
+      const view=new DataView(wave.buffer);
+      for (const [offset,label] of [[0,'RIFF'],[8,'WAVE'],[12,'fmt '],[36,'data']]) {
+        wave.set(Array.from(label,ch=>ch.charCodeAt(0)),offset);
+      }
+      view.setUint32(4,wave.length-8,true);
+      view.setUint32(16,16,true);
+      view.setUint16(20,1,true);view.setUint16(22,1,true);
+      view.setUint32(24,16000,true);view.setUint32(28,32000,true);
+      view.setUint16(32,2,true);view.setUint16(34,16,true);
+      view.setUint32(40,2*sampleCount,true);
+      for (let i=0;i<sampleCount;i++) view.setInt16(44+i*2,Math.round(6000*Math.sin(i*Math.PI/20)),true);
+      const transfer=new DataTransfer();
+      transfer.items.add(new File([wave],'Prüfton.wav',{type:'audio/wav'}));
+      const file=desk.querySelector('input[type=file]');
+      file.files=transfer.files;
+      file.dispatchEvent(new Event('change'));
+      for (let attempt=0;attempt<80 && !desk.querySelector('canvas[data-waveform=grid]');attempt++) {
+        await new Promise(resolve=>setTimeout(resolve,35));
+      }
+      buttons.find(button=>button.textContent.includes('Wellenform berechnen')).click();
+      for (let attempt=0;attempt<80;attempt++) {
+        if (desk.querySelector('canvas[data-waveform=ready]')) return;
+        await new Promise(resolve=>setTimeout(resolve,35));
+      }
+      throw Error('Die lokale WAV-Datei wurde nicht als Wellenform entschlüsselt.');
+    })()`);
+    const languageLoad=new Promise((resolve,reject)=>{
+      const timeout=setTimeout(()=>reject(Error("Der Wechsel auf die englische Oberfläche wurde nicht abgeschlossen.")),8000);
+      window.webContents.once("did-finish-load",()=>{clearTimeout(timeout);resolve();});
+    });
+    await window.webContents.executeJavaScript(`(() => {
+      const language=document.querySelector('[data-language]');
+      language.value='en';
+      language.dispatchEvent(new Event('change'));
+    })()`);
+    await languageLoad;
+    await window.webContents.executeJavaScript(`(async () => {
+      const safety=document.querySelector('[data-route="safety-guide"]');
+      if (document.documentElement.lang!=='en' || !safety?.textContent.includes('Safety guide')) {
+        throw Error('Die englische Navigation fehlt nach dem Sprachwechsel.');
+      }
+      if (document.querySelector('[data-route="protocols"]')?.textContent!=='Records') {
+        throw Error('Die englische Protokollnavigation fehlt.');
+      }
+      safety.click();
+      const guide=document.querySelector('[data-safety-guide-content]');
+      if (guide.closest('[hidden]') || !guide.textContent.includes('Fog, haze, fazers and low-lying effects')) {
+        throw Error('Der englische Sicherheitsleitfaden ist nicht verfügbar.');
+      }
+      const search=guide.querySelector('input[type="search"]');
+      if (guide.querySelectorAll('details').length<24) throw Error('Die erweiterten Sicherheitskapitel fehlen.');
+      search.value='dry ice';
+      search.dispatchEvent(new Event('input'));
+      if (!guide.querySelector('[data-safety-topic="gas"]') || guide.querySelector('[data-safety-topic="optics"]')) {
+        throw Error('Die Sicherheitskapitel lassen sich nicht thematisch durchsuchen.');
+      }
+      const test=new OfflineAudioContext(1,7680,48000);
+      await test.audioWorklet.addModule('/ltc-worklet.mjs');
+      const ltc=new AudioWorkletNode(test,'pgb-ltc-input',{processorOptions:{rate:'25',channel:0}});
+      const silence=test.createConstantSource();
+      silence.offset.value=0;
+      silence.connect(ltc).connect(test.destination);
+      silence.start();
+      await test.startRendering();
+    })()`);
     app.quit();
   }
 }
@@ -408,7 +676,10 @@ if (!app.requestSingleInstanceLock()) {
     if (quitting) return;
     quitting = true;
     const deadline = setTimeout(() => app.exit(1), 2500);
-    starting.then(stopServer, () => {}).then(() => smokeInventory && rm(smokeInventory, {recursive: true, force: true})).catch(error => {
+    const save=window && !window.isDestroyed()
+      ? window.webContents.executeJavaScript("window.pgbFlushShow?.()").catch(error=>console.error(error.message))
+      : Promise.resolve();
+    starting.then(()=>save).then(stopServer, () => {}).then(() => smokeInventory && rm(smokeInventory, {recursive: true, force: true})).catch(error => {
       console.error(error.message);
     }).finally(() => {
       closed = true;
@@ -423,7 +694,7 @@ if (!app.requestSingleInstanceLock()) {
       console.error(message);
       app.exit(1);
     } else {
-      dialog.showErrorBox("Lichtregie konnte nicht starten", message);
+      dialog.showErrorBox(nativeText("Lichtregie konnte nicht starten"),nativeText(message));
       app.quit();
     }
   });

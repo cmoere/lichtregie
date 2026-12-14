@@ -1,3 +1,4 @@
+import {uiLocale} from "./i18n.mjs";
 import {validateProfile} from "./profile-model.mjs";
 
 const endpoint = "/profiles/ai/";
@@ -70,7 +71,7 @@ function sourceItem(source) {
   row.append(label, element("span", `${sourceLabels[source.status] ?? "Zu prüfen"}${source.page ? ` · Seite ${source.page}` : ""}`, "profile-ai-badge"));
   if (url) row.append(element("p", url, "profile-ai-url"));
   if (source.excerpt) row.append(element("blockquote", source.excerpt));
-  if (source.analyzedAt) row.append(element("p", new Date(source.analyzedAt).toLocaleString("de-DE"), "profile-ai-help"));
+  if (source.analyzedAt) row.append(element("p", new Date(source.analyzedAt).toLocaleString(uiLocale), "profile-ai-help"));
   return row;
 }
 
@@ -162,7 +163,7 @@ function fileData(file, signal) {
 }
 
 function formatNumber(value) {
-  return new Intl.NumberFormat("de-DE").format(value);
+  return new Intl.NumberFormat(uiLocale).format(value);
 }
 
 export function validateAiEvidenceCoverage(profile) {

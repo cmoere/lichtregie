@@ -1,3 +1,6 @@
+import {startLocalization} from "./i18n.mjs";
+startLocalization(document);
+
 const field = value => document.querySelector("[data-" + value + "]");
 const channel = new BroadcastChannel("pgb-light-monitor-v1");
 const selector = field("universe");

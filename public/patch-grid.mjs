@@ -1,3 +1,4 @@
+import {uiLocale} from "./i18n.mjs";
 import {channelNames, deviceProfiles} from "./show-model.mjs";
 import {channelLimit as addressCount, universeLimit} from "./patch-model.mjs";
 import {attachActionIcon} from "./icons.mjs";
@@ -13,7 +14,7 @@ const profileName = fixture => fixture.profileName || deviceProfiles[fixture.pro
 const locationName = fixture => typeof fixture.location === "string" ? fixture.location : "";
 const typeName = type => fixtureTypes.find(item => item.id === type)?.name || "";
 const formatRange = (start, end) => start === end ? String(start) : `${start}–${end}`;
-const formatUsage = new Intl.NumberFormat("de-DE", {style: "percent", maximumFractionDigits: 1});
+const formatUsage = new Intl.NumberFormat(uiLocale, {style: "percent", maximumFractionDigits: 1});
 let tooltipSequence = 0;
 
 function outputLabel(universe) {

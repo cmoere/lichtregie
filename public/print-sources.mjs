@@ -3,6 +3,9 @@ import {fixtureTypes, functionNames} from "./profile-model.mjs";
 import {channelNames, deviceProfiles} from "./show-model.mjs";
 import {getPlanGraph} from "./inventory-planning.mjs";
 import {eventOutcomeName,eventTypeName,formatEventTime} from "./event-log.mjs";
+import {commandDefinitions,shortcutLabel} from "./commands.mjs";
+import {protocolTypes,protocolStates,protocolOutcomes,displayProtocolDay,protocolTargetName} from "./protocol-model.mjs";
+import {localize} from "./i18n.mjs";
 
 const collator = new Intl.Collator("de", {numeric: true});
 const numberFormat = new Intl.NumberFormat("de", {maximumFractionDigits: 2});
@@ -394,9 +397,61 @@ function inventoryReports(snapshot, installation) {
   return reports;
 }
 
+const literalProtocolText = text => ({text,literal:true});
+
+function addProtocolReports(reports,{document,register} = {}) {
+  if (document) {
+    const {id, day, title, type, status, target, project, revision, author, place, event, updated, updatedBy,
+      notes, followUp, followUpOwner, checks} = document;
+    const raw = literalProtocolText;
+    const fields = (key, heading, entries)=>section(key,heading,[column("field","Feld"),column("text","Angabe")],
+      entries.filter(([,value])=>value != null && value !== "" && (typeof value !== "object" || value.text))
+        .map(([label,value],index)=>record(String(index),{field:label,text:value})));
+    const metadata = fields("protocol-meta","Protokolldaten",[
+      ["Dokumenttitel",raw(title)],["Protokollart",protocolTypes[type].title],["Status",protocolStates[status]],
+      ["Protokoll-ID",raw(id)],["Revision",revision],["Protokolldatum",displayProtocolDay(day)],["Erfasst von",raw(author)],
+      ["Projekt",raw(project.name)],["Ort",raw(place)],["Veranstaltung",raw(event)],["Letzte Bearbeitung",formatEventTime(updated)],
+      ["Zuletzt bearbeitet von",raw(updatedBy)]
+    ]);
+    const equipment = fields("protocol-target","Gerät / Inventarobjekt",target ? [
+      ["Bezeichnung",raw(target.name)],["Gerätekennung",raw(target.label)],["Interne ID",raw(target.id)],
+      ["Inventarnummer",raw(target.inventory)],["Hersteller",raw(target.maker)],["Modell",raw(target.model)],
+      ["Seriennummer",raw(target.serial)],["Position",raw(target.place)],["DMX-Adresse",raw(target.dmx)],["DMX-Modus",raw(target.mode)]
+    ] : []);
+    const findings = section("protocol-findings","Prüfpunkte und Befunde",[
+      column("name","Prüfpunkt"),column("result","Ergebnis"),column("text","Befund / Messwert")
+    ],checks.map((check,index)=>record(String(index),{name:raw(check.item),result:protocolOutcomes[check.outcome],text:raw(check.notes)})));
+    const followup = fields("protocol-summary","Zusammenfassung und Folgemaßnahmen",[
+      ["Zusammenfassung",raw(notes)],["Folgemaßnahmen und Fristen",raw(followUp)],["Zuständig für Folgemaßnahmen",raw(followUpOwner)]
+    ]);
+    reports.set("protocol",report("Protokoll","history",[metadata,equipment,findings,followup],
+      {fileName:[localize(protocolTypes[type].title),target?.inventory || target?.label,id].filter(Boolean).join("_"),
+        printDefaults:{project:project.name,signature:"Datum, Unterschrift"}}));
+  }
+  if (register?.length) {
+    reports.set("protocol-register",report("Protokollübersicht","history",[
+      section("protocol-register","",[
+        column("date","Datum"),column("title","Protokoll"),column("type","Protokollart"),column("target","Protokollbezug"),
+        column("status","Status"),column("issues","Mängel"),column("person","Erfasst von"),column("id","Protokoll-ID",{technical:true})
+      ],register.map(entry=>record(entry.id,{date:displayProtocolDay(entry.day),title:literalProtocolText(entry.title),
+        type:protocolTypes[entry.type].title,target:entry.target ? literalProtocolText(protocolTargetName(entry.target)) : "Allgemein",
+        status:protocolStates[entry.status],issues:entry.issues,person:literalProtocolText(entry.author),id:entry.id})))
+    ],{landscape:true,printDefaults:{project:""}}));
+  }
+}
+
 export function createPrintSources(data, inventory, installation = "active", profileId) {
   const state = data?.state ?? data ?? {};
   const projectReports = rigReports(state,data?.profiles,inventory,installation,profileId);
+  addProtocolReports(projectReports,data?.protocolData);
+  if (data?.keyboard?.profile) {
+    const {profile,mac}=data.keyboard;
+    const rows=commandDefinitions.map(item=>record(item.id,{
+      area:item.category,command:item.label,first:shortcutLabel(profile.bindings[item.id][0],mac),second:shortcutLabel(profile.bindings[item.id][1],mac)
+    }));
+    projectReports.set("keyboard",report("Tastaturbelegung","faders",[section("keyboard",profile.name,
+      [column("area","Bereich"),column("command","Befehl"),column("first","Erste Belegung",{technical:true}),column("second","Zweite Belegung",{technical:true})],rows)]));
+  }
   const log = state.eventLog;
   const events = keyed(log?.events);
   const records = rows(log?.records).map(row=>record(row.id,{
@@ -425,7 +480,7 @@ export function sourceSelection(data, selection) {
 }
 
 export function matchPrintRow(row, query) {
-  return Object.values(row.values).some(value => String(value ?? "").toLocaleLowerCase("de").includes(query));
+  return Object.values(row.values).some(value => String(value?.literal ? value.text ?? "" : value ?? "").toLocaleLowerCase("de").includes(query));
 }
 
 export function selectPrintRows(source, {mode = "all", query = "", selected = new Set(), context = new Set()} = {}) {
@@ -452,7 +507,7 @@ export function composePrintReport(document, source, parts, enabledColumns) {
   return {title:source.title, sections};
 }
 
-const shortColumns = new Set(["number", "universe", "address", "footprint", "revision", "quantity", "vlan", "fine", "offset", "year", "unknown"]);
+const shortColumns = new Set(["number", "universe", "address", "footprint", "revision", "quantity", "vlan", "fine", "offset", "year", "unknown", "issues"]);
 const longColumns = new Set(["name", "description", "notes", "text", "ranges", "objects", "modelNames", "websites", "sources", "target", "a", "b"]);
 const centeredColumns = new Set(["universe", "footprint", "revision", "quantity", "vlan", "fine", "offset", "unknown"]);
 

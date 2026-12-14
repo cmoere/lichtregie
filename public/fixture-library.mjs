@@ -1,3 +1,4 @@
+import {uiLocale} from "./i18n.mjs";
 import {
   fixtureTypes, functionNames, genericProfiles, importProfiles, importQlc, normalizeProfile, validateProfile
 } from "./profile-model.mjs";
@@ -20,7 +21,7 @@ const sourceStatusNames = {
 const typeOptions = fixtureTypes.map(({id, name}) => [id, name]);
 const functionOptions = Object.entries(functionNames);
 const collator = new Intl.Collator("de", {sensitivity: "base", numeric: true});
-const timestampFormat = new Intl.DateTimeFormat("de-DE", {dateStyle: "medium", timeStyle: "short"});
+const timestampFormat = new Intl.DateTimeFormat(uiLocale, {dateStyle: "medium", timeStyle: "short"});
 const newId = () => globalThis.crypto.randomUUID();
 const title = profile => [profile.manufacturer, profile.model].filter(Boolean).join(" ");
 const typeName = type => typeOptions.find(([id]) => id === type)?.[1] || type;

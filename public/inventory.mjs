@@ -1,3 +1,4 @@
+import {uiLocale} from "./i18n.mjs";
 import {attachActionIcon} from "./icons.mjs";
 import {renderInventoryOperations} from "./inventory-operations.mjs";
 import {renderInventoryPlanning} from "./inventory-planning.mjs";
@@ -5,6 +6,7 @@ import {renderInventoryPlanning} from "./inventory-planning.mjs";
 const kindNames = {device:"Gerät", cable:"Kabel", location:"Standort", case:"Behälter", consumable:"Verbrauchsmaterial"};
 const stateNames = {active:"Aktiv",storage:"Eingelagert",reserve:"Reserve",maintenance:"Wartung",repair:"In Reparatur",defective:"Defekt",loan:"Ausgeliehen",blocked:"Gesperrt",archived:"Archiviert"};
 const auditNames = {create:"Angelegt",edit:"Bearbeitet",port:"Anschluss angelegt",connect:"Verbunden",disconnect:"Getrennt",assign:"Gerätezuordnung",category:"Kürzel registriert",plan:"Plan angelegt",
+  "protocol-save":"Protokoll gespeichert",
   "auth-bootstrap":"Administration eingerichtet","auth-create":"Konto angelegt","auth-update":"Konto bearbeitet","auth-password":"Passwort geändert",
   "plan-set-position":"Grundrissposition gespeichert","plan-remove-position":"Grundrissposition entfernt","plan-save-circuit":"Stromkreis gespeichert","plan-remove-circuit":"Stromkreis entfernt",
   "plan-set-load":"Verbraucher eingetragen","plan-remove-load":"Verbraucher entfernt","plan-save-network":"Netzwerkkonfiguration gespeichert","plan-remove-network":"Netzwerkkonfiguration entfernt",
@@ -17,9 +19,9 @@ const auditNames = {create:"Angelegt",edit:"Bearbeitet",port:"Anschluss angelegt
 const roleNames = {admin:"Administration",editor:"Inventarbearbeitung",maintenance:"Wartung",loans:"Ausleihe",
   buyer:"Beschaffung",planner:"Planung",viewer:"Lesen"};
 const signals = ["DMX", "Strom", "Netzwerk", "Audio", "Video", "USB", "Sonstiges"];
-const count = new Intl.NumberFormat("de-DE");
-const money = new Intl.NumberFormat("de-DE", {style:"currency",currency:"EUR"});
-const timestamp = new Intl.DateTimeFormat("de-DE", {dateStyle:"short", timeStyle:"short"});
+const count = new Intl.NumberFormat(uiLocale);
+const money = new Intl.NumberFormat(uiLocale, {style:"currency",currency:"EUR"});
+const timestamp = new Intl.DateTimeFormat(uiLocale, {dateStyle:"short", timeStyle:"short"});
 const safetyNames = {independent:"Unabhängige Sicherheitsanlage",supplemental:"Zusätzliche Notfallbeleuchtung",
   show:"Veranstaltungsbeleuchtung",unknown:"Ungeklärt"};
 const safetyKinds = {asset:"Inventarobjekt",logical:"Logisches Gerät",port:"Port",circuit:"Stromkreis",switch:"Schaltausgang",supply:"Versorgung"};
@@ -113,7 +115,7 @@ const csv = value => {
   return '"' + (/^[\s]*[=+@-]/.test(text) ? "'" : "") + text.replaceAll('"','""') + '"';
 };
 
-export function mountInventory(container, {request, getFixtures, onContext, onPrint, openLabelEditor}) {
+export function mountInventory(container, {request, getFixtures, onContext, onPrint, openLabelEditor, openProtocols}) {
   const dialog = element("dialog");
   dialog.className = "iv-dialog";
   dialog.setAttribute("aria-label","Inventar und Infrastruktur");
@@ -395,6 +397,10 @@ export function mountInventory(container, {request, getFixtures, onContext, onPr
     section.append(heading,note,element("p",item.data.notes||""),group("iv-actions",
       ...(can("edit")?[button("Bearbeiten",()=>editObject(item))]:[]),
       button("QR-Etikett",()=>labelPreview(item)),
+      ...(openProtocols?[button("Protokolle zum Objekt",()=>{
+        dialog.close();
+        openProtocols(item.id);
+      })]:[]),
       ...(openLabelEditor?[button("Etikett gestalten",()=>openLabelEditor(item.id))]:[])));
     if (item.safety?.classification === "independent") {
       section.append(element("p","Unabhängige Anlage oder geschützter Versorgungsweg · Durch Showsteuerung nicht steuerbar"));
@@ -824,6 +830,7 @@ export function mountInventory(container, {request, getFixtures, onContext, onPr
       load();
     },
     getToken: () => access?.account ? token : "",
+    protocolRequest: (action,body) => send(action,body),
     getSnapshot: () => send("snapshot"),
     getLabel: id => send("label",{id})
   };

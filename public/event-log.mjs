@@ -1,6 +1,7 @@
+import {uiLocale} from "./i18n.mjs";
 const types = Object.freeze({check:"Technikcheck",handover:"Dienstübergabe",fault:"Störung",note:"Veranstaltungsnotiz"});
 const outcomes = Object.freeze({open:"Offen",ok:"Geprüft",issue:"Mangel dokumentiert",done:"Erledigt"});
-const dateFormat = new Intl.DateTimeFormat("de-DE",{dateStyle:"short",timeStyle:"medium",timeZone:"Europe/Berlin"});
+const dateFormat = new Intl.DateTimeFormat(uiLocale,{dateStyle:"short",timeStyle:"medium",timeZone:"Europe/Berlin"});
 const text = (value,limit) => typeof value === "string" ? value.trim().slice(0,limit) : "";
 const id = value => typeof value === "string" && /^[\da-f-]{36}$/i.test(value);
 const iso = value => typeof value === "string" && /^\d{4}-\d{2}-\d{2}T/.test(value) && Number.isFinite(Date.parse(value)) ? new Date(value).toISOString() : "";

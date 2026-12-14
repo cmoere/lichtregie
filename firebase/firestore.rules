@@ -1,0 +1,144 @@
+rules_version = '2';
+
+// pgbLightV7/{org}/members/{uid} and projects/{project}/members/{uid} contain a
+// single role string, assigned by a Firebase administrator. Both membership scopes
+// and the project parent document are required for project access.
+// pgbLightDrafts/current contains the project JSON and a typed revision envelope.
+// pgbLightReceipts/{operation} contains the immutable envelope without project JSON.
+// pgbLightReleases/{revision} contains a ready draft and the approving UID and time.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function projectDoc(org, project) {
+      return /databases/$(database)/documents/pgbLightV7/$(org)/projects/$(project);
+    }
+
+    function draftDoc(org, project) {
+      return /databases/$(database)/documents/pgbLightV7/$(org)/projects/$(project)/pgbLightDrafts/current;
+    }
+
+    function receiptDoc(org, project, operation) {
+      return /databases/$(database)/documents/pgbLightV7/$(org)/projects/$(project)/pgbLightReceipts/$(operation);
+    }
+
+    function organizationRole(org) {
+      return get(/databases/$(database)/documents/pgbLightV7/$(org)/members/$(request.auth.uid)).data.role;
+    }
+
+    function projectRole(org, project) {
+      return get(/databases/$(database)/documents/pgbLightV7/$(org)/projects/$(project)/members/$(request.auth.uid)).data.role;
+    }
+
+    function canReadProject(org, project) {
+      return signedIn() && exists(projectDoc(org, project))
+        && organizationRole(org) in ['admin', 'editor', 'viewer']
+        && projectRole(org, project) in ['editor', 'viewer', 'programmer', 'operator', 'lead'];
+    }
+
+    function canEditProject(org, project) {
+      return signedIn() && exists(projectDoc(org, project))
+        && organizationRole(org) in ['admin', 'editor']
+        && projectRole(org, project) in ['editor', 'programmer', 'lead'];
+    }
+
+    function canApproveProject(org, project) {
+      return canEditProject(org, project)
+        && (organizationRole(org) == 'admin' || projectRole(org, project) == 'lead');
+    }
+
+    function validUid(uid) {
+      return uid is string && uid.size() > 0 && uid.size() <= 128;
+    }
+
+    function validMetadata(data, revision) {
+      let fields = ['baseRevision', 'workstation', 'description', 'createdBy', 'createdAt'];
+      return data is map && data.keys().hasAll(fields) && data.keys().hasOnly(fields)
+        && data.baseRevision is int && data.baseRevision == revision - 1
+        && data.workstation is string && data.workstation.matches('^[A-Za-z0-9_-]{1,80}$')
+        && data.description is string && data.description.size() > 0 && data.description.size() <= 200
+        && validUid(data.createdBy) && data.createdAt is timestamp;
+    }
+
+    function envelopeFields() {
+      return ['schema', 'revision', 'name', 'author', 'editedAt', 'operation', 'ready', 'metadata'];
+    }
+
+    function validEnvelope(data) {
+      return data.keys().hasAll(envelopeFields())
+        && data.schema is int && data.schema == 1
+        && data.revision is int && data.revision >= 1 && data.revision <= 1000000000
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 80
+        && validUid(data.author) && data.editedAt is timestamp
+        && data.operation is string && data.operation.matches('^[A-Za-z0-9_-]{1,80}$')
+        && data.ready is bool && validMetadata(data.metadata, data.revision);
+    }
+
+    function validDraft(data) {
+      return validEnvelope(data) && data.keys().hasOnly(envelopeFields().concat(['payload']))
+        && data.payload is string && data.payload.size() > 1 && data.payload.size() <= 983040
+        && data.author == request.auth.uid && data.editedAt == request.time;
+    }
+
+    function matchingNewReceipt(org, project, data) {
+      let path = receiptDoc(org, project, data.operation);
+      return !exists(path) && existsAfter(path)
+        && getAfter(path).data.diff(data).affectedKeys().hasOnly(['payload']);
+    }
+
+    function validReceipt(org, project, operation, data) {
+      let draft = getAfter(draftDoc(org, project)).data;
+      return validEnvelope(data) && data.keys().hasOnly(envelopeFields())
+        && data.operation == operation && data.author == request.auth.uid && data.editedAt == request.time
+        && data.diff(draft).affectedKeys().hasOnly(['payload']);
+    }
+
+    function validRelease(org, project, revision, data) {
+      let draft = getAfter(draftDoc(org, project)).data;
+      let fields = envelopeFields().concat(['payload', 'approvedBy', 'approvedAt']);
+      return data.keys().hasAll(fields) && data.keys().hasOnly(fields)
+        && revision == string(data.revision) && draft.ready == true
+        && data.diff(draft).affectedKeys().hasOnly(['approvedBy', 'approvedAt'])
+        && data.approvedBy == request.auth.uid && data.approvedAt == request.time;
+    }
+
+    match /pgbLightV7/{org} {
+      match /members/{uid} {
+        allow get: if signedIn() && request.auth.uid == uid;
+      }
+
+      match /projects/{project} {
+        match /members/{uid} {
+          allow get: if signedIn() && request.auth.uid == uid;
+        }
+
+        match /pgbLightDrafts/current {
+          allow get: if canReadProject(org, project);
+          allow create: if canEditProject(org, project) && validDraft(request.resource.data)
+            && request.resource.data.revision == 1
+            && request.resource.data.metadata.createdBy == request.auth.uid
+            && request.resource.data.metadata.createdAt == request.time
+            && matchingNewReceipt(org, project, request.resource.data);
+          allow update: if canEditProject(org, project) && validDraft(request.resource.data)
+            && request.resource.data.revision == resource.data.revision + 1
+            && request.resource.data.metadata.createdBy == resource.data.metadata.createdBy
+            && request.resource.data.metadata.createdAt == resource.data.metadata.createdAt
+            && matchingNewReceipt(org, project, request.resource.data);
+        }
+
+        match /pgbLightReceipts/{operation} {
+          allow get: if canReadProject(org, project);
+          allow create: if canEditProject(org, project) && validReceipt(org, project, operation, request.resource.data);
+        }
+
+        match /pgbLightReleases/{revision} {
+          allow get: if canReadProject(org, project);
+          allow list: if canReadProject(org, project) && request.query.limit <= 10;
+          allow create: if canApproveProject(org, project) && validRelease(org, project, revision, request.resource.data);
+        }
+      }
+    }
+  }
+}

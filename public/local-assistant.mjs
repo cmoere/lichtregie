@@ -1,3 +1,4 @@
+import {uiLocale} from "./i18n.mjs";
 const base = "/local-assistant/";
 const storageKey = "pgb-light-local-assistant-v1";
 const textLimit = 150_000;
@@ -13,7 +14,7 @@ const scopeInputs = () => Object.entries(scopeLabels).map(([key, label]) => `<la
 const scopeFrom = fields => Object.fromEntries(Object.keys(scopeLabels).map(name => [name, fields[name].value.trim()]));
 const scopeText = scope => Object.values(scope).filter(Boolean).join(" · ");
 const sourceText = source => [source.name, source.page && `S. ${source.page}`, source.table].filter(Boolean).join(" · ");
-const displayDate = value => new Date(value).toLocaleString("de-DE");
+const displayDate = value => new Date(value).toLocaleString(uiLocale);
 
 function element(tag, text, className) {
   const node = document.createElement(tag);

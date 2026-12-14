@@ -1,6 +1,6 @@
 # PGB Light
 
-PGB Light ist ein Desktop-Lichtpult für macOS und Windows. Die deutschsprachige Oberfläche verbindet Gerätebibliothek, DMX-Patch, Geräteplan, Programmer, Szenentasten, Inventar und Druckzentrum. Bedienung und technische Grenzen beschreibt die [Dokumentation zur Arbeitsfläche und zum Drucksystem](docs/pgb-light.md).
+PGB Light ist ein Desktop-Lichtpult für macOS und Windows. Die deutsche und englische Oberfläche verbindet Gerätebibliothek, DMX-Patch, Geräteplan, Programmer, Szenentasten, Inventar und Druckzentrum. Bedienung und technische Grenzen beschreibt die [Dokumentation zur Arbeitsfläche und zum Drucksystem](docs/pgb-light.md).
 
 Die Installer für Windows und macOS stehen unter [GitHub Releases](https://github.com/cmoere/lichtregie/releases/latest).
 
@@ -64,9 +64,17 @@ Starte die Ausgabe mit **DMX starten**. Die App beginnt im Blackout und schaltet
 
 Die Profilanalyse erstellt einen Entwurf mit Quellenbezug. Unsichere Fundstellen und unvollständige Kanalbereiche müssen vor der Profilfreigabe geprüft und korrigiert werden. **KI-Wissen & Lernhistorie** führt bestätigte Fassungen, widersprüchliche Einträge und zurückgezogene Freigaben. Der Lichtbetrieb hat Vorrang vor rechenintensiven Analysen. [Offizielle Ollama-Dokumentation](https://docs.ollama.com/)
 
+## Musikshow
+
+PGB Light bietet lokale Audioanalyse für Dateien, Eingänge und geeignete Systemaudioquellen, eine stroboskopfreie AutoShow, MIDI- und OSC-Synchronisation und eine programmierbare Musik-Zeitachse. Veranstaltungsprofile und Zeitmarkierungen sind Teil des Lichtprojekts. [Bedienung, Schnittstellen und Abnahme](docs/musikshow.md)
+
+## Sprache, Sicherheit und Timecode
+
+Die Oberflächensprache wird unter **Einstellungen → Sprache** gewählt. Die Musik-Zeitachse unterstützt MIDI Timecode und SMPTE LTC mit einstellbarem Startversatz. Für Ableton Link und OS2L gibt es eine optionale lokale Tempo-Bridge. [Timecode und DJ-Synchronisation](docs/timecode-und-dj.md) · [Sicherheitsleitfaden](docs/sicherheitsleitfaden.md) · [Safety guide in English](docs/safety-guide.en.md)
+
 ## Firebase und Ausgabeschutz
 
-**Verwaltung → Firebase-Projektentwürfe** verbindet berechtigte Firebase-Konten mit einem gemeinsamen Lichtprojektentwurf. Die App prüft vor Anmeldung, Abruf und Übertragung, ob der betreffende Entwurf anonym lesbar ist. Bei öffentlichem Lesezugriff bleibt die Cloud-Verwaltung gesperrt. Die zulässigen Lese- und Schreibzugriffe müssen in den Firebase-Produktionsregeln durchgesetzt werden. [Inbetriebnahme des v5-Stands](docs/v5-inbetriebnahme.md)
+**Synchronisationszentrum** synchronisiert Lichtprojekte und freigegebene Revisionen über Firestore mit berechtigten Firebase-Konten. Die Cloud-Funktionen sind für den Spark-Tarif ausgelegt. **Projekte und Arbeitsplätze** speichert Offline-Projekte und lädt geprüfte Fassungen zur bewussten Übernahme vor Ort. Remote-Arbeitsplätze können Shows mit dem gespeicherten Rig programmieren und als 2D-Simulation abspielen. [Bedienung und Inbetriebnahme](docs/v7-remote.md)
 
 **Sicherheit → Sicherheitsbeleuchtung** führt die unabhängige Anlage in einer eigenen Dokumentationsansicht. Die lokale Ausgabesperre berücksichtigt dokumentierte physische Pfade. Das Verfahren für einen zusätzlichen Notfallplan für freigegebene Veranstaltungsleuchten ist separat beschrieben. [Sicherheitsbeleuchtung](docs/sicherheitsbeleuchtung.md) · [Ausgabeschutz und Notfallplan](docs/ausgabeschutz.md)
 
@@ -103,4 +111,4 @@ RDM erfordert einen bidirektionalen Treiber und ein kompatibles Interface. Für 
 - Bedienung und Geräteorganisation. [Lightkey Gerätebibliothek](https://lightkeyapp.com/de/fixtures) · [Lightkey Hilfe](https://lightkeyapp.com/de/help) · [Technische Daten](https://lightkeyapp.com/de/specs)
 - Geräteformate und Herstellerdefinitionen. [Open Fixture Library](https://open-fixture-library.org/) · [OFL Quellcode](https://github.com/OpenLightingProject/open-fixture-library) · [GDTF-Spezifikation](https://gdtf.eu/gdtf/file-spec/) · [QLC+](https://www.qlcplus.org/)
 - Physische Protokolle. [Art-Net 4](https://art-net.org.uk/downloads/art-net.pdf) · [ETC sACN](https://github.com/ETCLabs/sACN) · [OLA EUROLITE-Treiber](https://github.com/OpenLightingProject/ola/blob/master/plugins/usbdmx/EurolitePro.cpp)
-- Lokale Analyse und Cloud-Verwaltung. [Ollama](https://docs.ollama.com/) · [Firebase Realtime Database](https://firebase.google.com/docs/database) · [Firebase Local Emulator Suite](https://firebase.google.com/docs/emulator-suite)
+- Lokale Analyse und Cloud-Verwaltung. [Ollama](https://docs.ollama.com/) · [Cloud Firestore](https://firebase.google.com/docs/firestore) · [Firebase Local Emulator Suite](https://firebase.google.com/docs/emulator-suite)

@@ -1,3 +1,6 @@
+import {keyboardProfile} from "./commands.mjs";
+import {normalizeMusic} from "./music-model.mjs";
+import {parseProgrammerCommand} from "./programmer-command.mjs";
 import {normalizeProfile} from "./profile-model.mjs";
 import {profileChannelHazard} from "./profile-controls.mjs";
 import {bindDefinition, cleanChannelValues, defaultUniverses, normalizeFixtureDetails, normalizeUniverse, profileKey, profileMode} from "./patch-model.mjs";
@@ -28,6 +31,20 @@ const defaults = {level: 0, color: "#ffffff", pan: 50, tilt: 50, zoom: 0, gobo: 
 const rgb = hex => [1, 3, 5].map(offset => parseInt(hex.slice(offset, offset + 2), 16));
 const hexColor = channels => "#" + channels.map(value => Math.round(value).toString(16).padStart(2, "0")).join("");
 const effectColors = ["#ff6d74", "#ffbd50", "#6ddd6d", "#63e5ff", "#9574ff", "#f169be"];
+export const validShowId = value => typeof value === "string" && /^[a-z\d][a-z\d_-]{0,79}$/i.test(value);
+export function macroCommands(text) {
+  const steps=typeof text==="string" ? text.split(";").map(line=>line.trim()).filter(Boolean) : [];
+  if (!steps.length || steps.length>24) throw Error("Makros benötigen 1 bis 24 Programmer-Befehle.");
+  for (const step of steps) {
+    if (!["select","values"].includes(parseProgrammerCommand(step).kind)) {
+      throw Error("Makros unterstützen Geräteauswahl, Helligkeit, Farbe und Position.");
+    }
+  }
+  return steps;
+}
+function identity(value) {
+  return validShowId(value.id) ? {id:value.id,revision:Number.isSafeInteger(value.revision) && value.revision>0?value.revision:1} : {};
+}
 
 export function newLight() {
   return {...defaults};
@@ -77,7 +94,7 @@ export function normalizeCues(cues, fixtureCount) {
       ...(typeof tile.color === "string" && /^#[\da-f]{6}$/i.test(tile.color) ? {color:tile.color} : {}),
       ...(typeof tile.shortcut === "string" && /^[1-9]$/.test(tile.shortcut) ? {shortcut:tile.shortcut} : {})
     } : null;
-    clean.push({name: cue.name, fade: cue.fade, lights,...(appearance && Object.keys(appearance).length ? {tile:appearance} : {})});
+    clean.push({name: cue.name, fade: cue.fade, lights,...identity(cue),...(appearance && Object.keys(appearance).length ? {tile:appearance} : {})});
   }
   return clean;
 }
@@ -138,14 +155,46 @@ export function restoreProject(value, oldPatch) {
       const light = normalizeLight(preset.lights[fixture.id]);
       return light ? [[fixture.id, light]] : [];
     }));
-    return [{name: preset.name.trim().slice(0, 40), kind: preset.kind, lights: looks}];
+    return [{name: preset.name.trim().slice(0, 40), kind: preset.kind, lights: looks,...identity(preset)}];
   });
   const overlays = (Array.isArray(value.overlays) ? value.overlays : []).slice(0, 24).flatMap(item =>
     item && ["truss", "wall", "stage"].includes(item.kind) && typeof item.name === "string" &&
       [item.x, item.y, item.width, item.height].every(coordinate => validNumber(coordinate, 100))
       ? [{kind: item.kind, name: item.name.trim().slice(0, 40), x: item.x, y: item.y, width: item.width, height: item.height}] : []);
   const projectName = typeof value.projectName === "string" ? value.projectName.trim().slice(0,80) : "";
+  const activeList=validShowId(value.cueListId) ? {cueListId:value.cueListId,
+    cueListName:typeof value.cueListName==="string" && value.cueListName.trim().slice(0,60) || "Hauptliste",
+    cueListRevision:Number.isSafeInteger(value.cueListRevision) && value.cueListRevision>0?value.cueListRevision:1} : {};
+  const listIds=new Set([activeList.cueListId]);
+  const cueLists=[];
+  if (value.cueLists!==undefined && (!Array.isArray(value.cueLists) || value.cueLists.length>31)) return null;
+  for (const list of value.cueLists || []) {
+    if (!validShowId(list?.id) || listIds.has(list.id) || typeof list.name!=="string" || !list.name.trim()) return null;
+    const listCues=normalizeCues(list.cues,fixtures.length);
+    if (!listCues) return null;
+    listIds.add(list.id);
+    cueLists.push({...identity(list),name:list.name.trim().slice(0,60),cues:listCues});
+  }
+  const macros=[];
+  if (value.macros!==undefined && (!Array.isArray(value.macros) || value.macros.length>64)) return null;
+  for (const macro of value.macros || []) {
+    if (!validShowId(macro?.id) || macros.some(item=>item.id===macro.id) || typeof macro.name!=="string" ||
+        !macro.name.trim() || !Array.isArray(macro.steps) || macro.steps.some(step=>typeof step!=="string" || step.includes(";"))) return null;
+    try {macros.push({...identity(macro),name:macro.name.trim().slice(0,60),steps:macroCommands(macro.steps.join(";"))});}
+    catch {return null;}
+  }
+  let shortcutProfile;
+  if (value.shortcutProfile) {
+    try {
+      shortcutProfile=keyboardProfile(value.shortcutProfile);
+      shortcutProfile.bindings=Object.fromEntries(Object.keys(value.shortcutProfile.bindings).map(command=>[command,shortcutProfile.bindings[command]]));
+    }
+    catch {return null;}
+  }
   return {version: 2, fixtures, lights, cues, active: value.active, master: value.master, blackout: value.blackout,
+    ...(validShowId(value.showId) ? {showId:value.showId} : {}),...activeList,cueLists,macros,
+    ...(shortcutProfile ? {shortcutProfile} : {}),
+    ...(value.musicShow!==undefined ? {musicShow:normalizeMusic(value.musicShow)} : {}),
     ...(projectName ? {projectName} : {}),...(value.eventLog ? {eventLog:normalizeEventLog(value.eventLog)} : {}),
     universes: [...new Map(universes.map(item => [item.id, item])).values()], catalogue, presets, overlays};
 }

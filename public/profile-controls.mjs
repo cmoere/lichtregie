@@ -1,3 +1,4 @@
+import {uiLocale} from "./i18n.mjs";
 import {functionNames, isDangerousFunction} from "./profile-model.mjs";
 
 const groupNames = {
@@ -161,7 +162,7 @@ function atFraction(position, {min, max}) {
 function physicalValue(value, channel) {
   if (value === null || !Number.isFinite(channel.physicalMin) || !Number.isFinite(channel.physicalMax)) return "";
   const physical = channel.physicalMin + fraction(value, channelDomain(channel)) * (channel.physicalMax - channel.physicalMin);
-  return `${physical.toLocaleString("de-DE", {maximumFractionDigits: 2})}${channel.unit ? ` ${channel.unit}` : ""}`;
+  return `${physical.toLocaleString(uiLocale, {maximumFractionDigits: 2})}${channel.unit ? ` ${channel.unit}` : ""}`;
 }
 
 function directDomain(channel) {

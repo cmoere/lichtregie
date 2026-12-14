@@ -199,7 +199,6 @@ body { margin: 0; padding: 18px; background: var(--canvas); }
 }
 #lps .lp-live { padding: clamp(14px, 2.4cqw, 32px); }
 #lps .lp-live-scenes { min-width: 0; }
-#lps .lp-live-output { margin-top: 20px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--panel); }
 #lps .lp-live-heading {
   display: flex;
   flex-wrap: wrap;
@@ -322,17 +321,6 @@ body { margin: 0; padding: 18px; background: var(--canvas); }
 }
 #lps .lp-dmx-monitor div.lp-channel-assigned { border-color: var(--accent); background: var(--selection); }
 #lps .lp-dmx-monitor span { color: var(--muted); font-size: 12px; }
-#lps .lp-output {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 10px 14px;
-  border-top: 1px solid var(--line);
-  color: var(--muted);
-  background: var(--sidebar);
-}
 #lps .lp-settings { padding: clamp(18px, 4cqw, 48px); max-width: 760px; }
 #lps .lp-settings h2 { font-size: 24px; margin-bottom: 14px; }
 #lps .lp-setting {
@@ -375,6 +363,7 @@ body { margin: 0; padding: 18px; background: var(--canvas); }
   border-radius: 50%;
   border: 1px solid var(--line);
   background: var(--fixture-color, transparent);
+  opacity: max(0.3, var(--fixture-level, 1));
 }
 #lps .lp-stage-object {
   position: absolute;
