@@ -1,5 +1,15 @@
 # PGB Light
 
+## Startseite und Projekte
+
+Beim Start öffnet PGB Light die **Startseite** (oben in der Seitenleiste). Dort wechselst du zwischen allen Projekten auf diesem Rechner. Ein Projekt enthält Geräte, Patch, Szenen, Musikshow und den Lightkey-Bereich. Beim Wechsel wird das bisherige Projekt automatisch gespeichert.
+
+- **Leeres Projekt:** ohne Geräte und Szenen neu beginnen.
+- **Demo-Projekt:** 8 Geräte (Front, Bühnen-Wash, Kanzel, Altar) und 9 Szenen für einen Gottesdienst – zum Ausprobieren, auch ohne angeschlossene Technik.
+- **Gottesdienst aus Lightkey:** erstellt das Gottesdienst-Projekt der Gemeinde aus der mitgelieferten Lightkey-Datei (46 Geräte, Presets, Cues und beide Live-Seiten). Es ist **schreibgeschützt**: Cues, Presets und Szenen lassen sich abspielen und auf DMX ausgeben, Geräte, Patch und Programmierung aber nicht ändern. Auch nach einem Neustart öffnet es sich immer im Originalzustand. Für Änderungen **Bearbeitbare Kopie anlegen**.
+
+In der Liste lassen sich Projekte öffnen, kopieren, umbenennen und löschen (das geöffnete Projekt nicht). Während die DMX-Ausgabe läuft, ist der Wechsel gesperrt. Oben rechts schaltet der Sprachschalter mit Flaggen zwischen Deutsch und Englisch um.
+
 ## Arbeitsfläche
 
 PGB Light verwendet den vorhandenen Electron-Desktop, den lokalen DMX-Dienst und die bestehende Inventardatenbank. Projekt, Bibliothek und Inventar können lokal verwendet werden. Fenstersteuerungen, Druckdialog und Dateiauswahl kommen vom Betriebssystem. Die bestehenden Projektformate und Aufrufbefehle gelten weiter.
@@ -30,9 +40,11 @@ Der **Etiketteneditor** arbeitet mit Echtmaßen und bietet Vorlagen für Etikett
 
 PGB Light bringt eine eigene KI mit. Sie läuft komplett auf diesem Computer: **kostenlos, ohne Konto, ohne Internet und ohne zusätzliche Installation**. Nur das Sprachmodell wird einmalig geladen.
 
-1. **Einstellungen → Eingebaute KI** (oder im KI-Assistenten bzw. unter **Gerätebibliothek → Mit KI erstellen**) auf **KI-Modell herunterladen** klicken.
-2. Das Modell *Qwen3 4B Instruct* (Qwen/Alibaba Cloud, Apache-2.0-Lizenz, etwa 2,5 GB) wird von Hugging Face geladen und per Prüfsumme kontrolliert. Ein abgebrochener Download wird beim nächsten Klick fortgesetzt.
+1. Du musst nichts tun: Kurz nach dem ersten Start lädt PGB Light das Sprachmodell **automatisch im Hintergrund**. Den Fortschritt zeigt **Einstellungen → Eingebaute KI** (auch im KI-Assistenten und unter **Gerätebibliothek → Mit KI erstellen**).
+2. Das Modell *Qwen3 4B Instruct* (Qwen/Alibaba Cloud, Apache-2.0-Lizenz, etwa 2,5 GB) wird von Hugging Face geladen und per Prüfsumme kontrolliert. Ein unterbrochener Download wird beim nächsten Start automatisch fortgesetzt. Fehlt Speicherplatz (etwa 3,5 GB frei), wartet PGB Light, bis genug frei ist.
 3. Danach ist die KI sofort einsatzbereit – auch offline.
+
+Wer den automatischen Download nicht möchte (z. B. bei mobilem Internet), stoppt ihn dort mit **Download stoppen** oder entfernt den Haken **Automatisch herunterladen**.
 
 Was die KI kann:
 

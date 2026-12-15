@@ -196,7 +196,7 @@ export function restoreProject(value, oldPatch) {
     ...(validShowId(value.showId) ? {showId:value.showId} : {}),...activeList,cueLists,macros,
     ...(shortcutProfile ? {shortcutProfile} : {}),
     ...(value.musicShow!==undefined ? {musicShow:normalizeMusic(value.musicShow)} : {}),
-    ...(projectName ? {projectName} : {}),...(value.eventLog ? {eventLog:normalizeEventLog(value.eventLog)} : {}),
+    ...(projectName ? {projectName} : {}),...(value.locked===true ? {locked:true} : {}),...(value.eventLog ? {eventLog:normalizeEventLog(value.eventLog)} : {}),
     ...(value.lightkey?.format===1 && typeof value.lightkey==="object" && !Array.isArray(value.lightkey) ? {lightkey:value.lightkey} : {}),
     ...(value.streamDeck?.version===1 ? {streamDeck:normalizeStreamDeck(value.streamDeck)} : {}),
     universes: [...new Map(universes.map(item => [item.id, item])).values()], catalogue, presets, overlays};

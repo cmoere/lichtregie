@@ -6,6 +6,101 @@
   ],
   "versions": [
     {
+      "line": "0.20",
+      "builds": [
+        {
+          "version": "0.20.0",
+          "releaseDate": "2026-12-15",
+          "overview": {
+            "label": {
+              "de": "Startseite mit Projekten, Gottesdienst aus Lightkey, KI lädt sich selbst",
+              "en": "Start page with projects, church service from Lightkey, AI downloads itself"
+            },
+            "text": {
+              "de": "Zwischen Projekten wechseln, Demo-Projekt und schreibgeschütztes Gottesdienst-Projekt aus Lightkey. Die KI lädt sich automatisch, Sprachschalter mit Flaggen und neue Gerätesymbole.",
+              "en": "Switch between projects, demo project and a write-protected church service project from Lightkey. The AI downloads itself, language switch with flags and new device icons."
+            }
+          },
+          "sections": {
+            "new": [
+              {
+                "label": {
+                  "de": "Startseite und Projektwechsel",
+                  "en": "Start page and project switching"
+                },
+                "text": {
+                  "de": "Alle Projekte auf diesem Rechner mit einem Klick wechseln, anlegen, kopieren, umbenennen und löschen. Beim Wechsel wird automatisch gespeichert.",
+                  "en": "Switch, create, copy, rename and delete all projects on this computer with one click. Switching saves automatically."
+                }
+              },
+              {
+                "label": {
+                  "de": "Demo-Projekt",
+                  "en": "Demo project"
+                },
+                "text": {
+                  "de": "8 Geräte und 9 Szenen für einen Gottesdienst – zum Ausprobieren ohne Technik.",
+                  "en": "8 fixtures and 9 scenes for a church service – to try out without equipment."
+                }
+              },
+              {
+                "label": {
+                  "de": "Gottesdienst aus Lightkey, schreibgeschützt",
+                  "en": "Church service from Lightkey, write-protected"
+                },
+                "text": {
+                  "de": "Das Gottesdienst-Projekt der Gemeinde aus der mitgelieferten Lightkey-Datei: abspielen ja, verstellen nein. Für Änderungen eine bearbeitbare Kopie anlegen.",
+                  "en": "The parish service project from the bundled Lightkey file: play yes, change no. Create an editable copy for changes."
+                }
+              },
+              {
+                "label": {
+                  "de": "Eingebaute KI lädt sich selbst",
+                  "en": "Built-in AI downloads itself"
+                },
+                "text": {
+                  "de": "Das KI-Modell wird nach dem Start automatisch im Hintergrund geladen – niemand muss es starten.",
+                  "en": "The AI model is downloaded automatically in the background after start – nobody has to start it."
+                }
+              },
+              {
+                "label": {
+                  "de": "Sprachschalter mit Flaggen",
+                  "en": "Language switch with flags"
+                },
+                "text": {
+                  "de": "Deutsch und Englisch oben rechts in PGB Light und auf allen Webseiten.",
+                  "en": "German and English at the top right of PGB Light and on all web pages."
+                }
+              },
+              {
+                "label": {
+                  "de": "Neue Gerätesymbole",
+                  "en": "New device icons"
+                },
+                "text": {
+                  "de": "Alle 47 Gerätetypen in ihrer echten Bauform neu gezeichnet.",
+                  "en": "All 47 device types redrawn in their real shape."
+                }
+              }
+            ],
+            "improved": [
+              {
+                "label": {
+                  "de": "Lightkey-Live-Seiten",
+                  "en": "Lightkey live pages"
+                },
+                "text": {
+                  "de": "Originalgrößen, als Ganzes an das Fenster angepasst – keine überlappenden Tasten mehr.",
+                  "en": "Original sizes, scaled to the window as a whole – no more overlapping buttons."
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
       "line": "0.19",
       "builds": [
         {

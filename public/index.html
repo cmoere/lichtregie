@@ -27,6 +27,7 @@
   <link rel="stylesheet" href="/help.css">
   <link rel="stylesheet" href="/app-lock.css">
   <link rel="stylesheet" href="/builtin-ai.css">
+  <link rel="stylesheet" href="/start-page.css">
   <link rel="stylesheet" href="/operator-design.css">
   <script src="/app.js" type="module"></script>
 </head>
@@ -63,6 +64,10 @@
     </aside>
     <div class="pgb-divider" data-sidebar-divider role="separator" aria-label="Breite der Seitenleiste" aria-orientation="vertical" tabindex="0"></div>
     <main id="pgb-main" tabindex="-1">
+  <section class="pgb-page pgb-start" data-start hidden aria-labelledby="pgb-start-title">
+    <h2 id="pgb-start-title">Startseite</h2>
+    <div data-start-content></div>
+  </section>
   <section class="pgb-page" data-protocols hidden aria-labelledby="pgb-protocols-title">
     <h2 id="pgb-protocols-title">Protokolle</h2>
     <div class="pgb-protocols" data-protocols-content></div>
