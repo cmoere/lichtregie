@@ -37,3 +37,51 @@ input:not([type=range]):not([type=color]) { min-height:36px; padding:4px 10px; b
 .fixture input[type=color] { width:40px; height:30px; border:0; background:none; padding:0; }
 .actions { display:flex; flex-wrap:wrap; gap:6px; }
 @media (max-width:760px) { .layout { grid-template-columns:1fr; } .fixture { grid-template-columns:1fr 1fr 48px 40px; } }
+/* Navigation, guides and downloads */
+.topnav { display:flex; align-items:center; gap:18px; flex-wrap:wrap; padding:10px max(16px,calc((100vw - 1100px)/2)); background:var(--panel); border-bottom:1px solid var(--line); }
+.topnav a { color:var(--text); text-decoration:none; }
+.topnav a:hover { color:var(--accent); }
+.topnav .home-link { display:flex; align-items:center; gap:8px; margin-right:auto; }
+.icon { width:18px; height:18px; flex:none; vertical-align:-3px; }
+a.button { display:inline-flex; align-items:center; gap:8px; min-height:36px; padding:6px 14px; border-radius:8px; border:1px solid var(--line); background:var(--panel); color:var(--text); text-decoration:none; }
+a.button.primary { background:var(--accent); border-color:var(--accent); color:var(--accent-text); font-weight:600; }
+a.button:hover { border-color:var(--accent); }
+button .icon { margin-right:6px; }
+h1 { font-size:26px; margin:8px 0; }
+.guide-list { display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:10px; }
+.guide-card { display:flex; align-items:stretch; background:var(--panel); border:1px solid var(--line); border-radius:14px; overflow:hidden; }
+.guide-card:hover { border-color:var(--accent); }
+.guide-open { flex:1; display:grid; gap:4px; padding:14px 16px; color:inherit; text-decoration:none; }
+.guide-open span { color:var(--muted); font-size:14px; }
+.guide-pdf { display:flex; align-items:center; gap:6px; padding:0 14px; border-left:1px solid var(--line); color:var(--accent); text-decoration:none; font-weight:600; font-size:14px; }
+.guide-pdf:hover { background:color-mix(in srgb,var(--accent) 14%,transparent); }
+.guide { max-width:860px; }
+.crumbs { color:var(--muted); font-size:14px; } .crumbs a { color:var(--accent); }
+.guide-actions { display:flex; flex-wrap:wrap; gap:8px; margin:8px 0 16px; }
+.prose { line-height:1.65; overflow-wrap:anywhere; }
+.prose h1 { font-size:28px; } .prose h2 { margin-top:28px; font-size:20px; } .prose h3 { font-size:17px; }
+.prose a { color:var(--accent); }
+.prose code { background:color-mix(in srgb,var(--line) 45%,transparent); padding:1px 5px; border-radius:5px; font-size:.92em; }
+.prose pre { background:color-mix(in srgb,var(--line) 35%,transparent); padding:12px; border-radius:10px; overflow:auto; }
+.prose pre code { background:none; padding:0; }
+.prose table { border-collapse:collapse; width:100%; display:block; overflow:auto; }
+.prose th, .prose td { border:1px solid var(--line); padding:6px 10px; text-align:left; vertical-align:top; }
+.prose blockquote { border-left:3px solid var(--accent); margin:12px 0; padding:2px 14px; color:var(--muted); }
+.dl-buttons { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:12px; margin:18px 0 8px; }
+.dl-button { display:flex; align-items:center; gap:14px; padding:16px 18px; border-radius:14px; background:var(--panel); border:1px solid var(--line); color:var(--text); text-decoration:none; }
+.dl-button > .icon:first-child { width:30px; height:30px; }
+.dl-button span { flex:1; display:grid; gap:2px; }
+.dl-button b { font-size:17px; } .dl-button small { color:var(--muted); } .dl-button .meta { font-size:12px; }
+.dl-button:hover { border-color:var(--accent); }
+.dl-button.recommended { background:var(--accent); border-color:var(--accent); color:var(--accent-text); }
+.dl-button.recommended small { color:color-mix(in srgb,var(--accent-text) 80%,transparent); }
+.notice { padding:10px 14px; border-radius:10px; background:color-mix(in srgb,var(--accent) 20%,transparent); border:1px solid var(--accent); }
+.download .card { margin-top:16px; }
+.install h3 { display:flex; align-items:center; gap:8px; font-size:16px; margin:14px 0 4px; }
+.install ol { margin:0; padding-left:22px; display:grid; gap:4px; }
+.sums summary { cursor:pointer; font-weight:600; }
+.sums table { border-collapse:collapse; width:100%; font-size:13px; }
+.sums td { border-top:1px solid var(--line); padding:6px 8px; overflow-wrap:anywhere; }
+.older { margin:0; padding-left:20px; }
+@media print { .topnav, .guide-actions, .crumbs { display:none; } body { background:#fff; color:#000; } }
+.card.prose > h2:first-child { margin-top:0; }

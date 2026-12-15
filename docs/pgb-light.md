@@ -74,7 +74,8 @@ Alle Webseiten laufen über HTTPS und ohne IP-Adressen:
 | Startseite | https://cmoere.github.io/lichtregie/ |
 | Online-Szenenplan | https://cmoere.github.io/lichtregie/szenenplan/ |
 | Prüfprotokoll am Handy | https://cmoere.github.io/lichtregie/pruefung/ (öffnet sich über den Prüf-Link) |
-| Download und Updates | https://github.com/cmoere/lichtregie/releases/latest |
+| Download (Windows und macOS) | https://cmoere.github.io/lichtregie/download/ |
+| Anleitungen (lesen und als PDF) | https://cmoere.github.io/lichtregie/anleitungen/ |
 
 Der **Online-Szenenplan** nutzt dieselben Konten wie das Synchronisationszentrum. Administratoren und Bearbeitung ändern Szenen (Name, Überblendzeit, Reihenfolge, Dimmer und Farbe je Gerät), Leser sehen den Plan. In PGB Light holen **Online-Plan übernehmen** und **Lokale Szenen online speichern** unter Einstellungen den Plan ab bzw. laden ihn hoch.
 

@@ -5,6 +5,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const esbuild = require("esbuild");
 const firebaseConfig = require("../lib/firebase-config.cjs");
+const {buildGuides, buildDownload} = require("./site-content.cjs");
 
 const root = path.join(__dirname, "..");
 const out = path.join(root, "_site");
@@ -19,8 +20,14 @@ fs.copyFileSync(path.join(root, "public", "inspection.css"), path.join(out, "ass
 fs.copyFileSync(path.join(root, "public", "gemeinde.png"), path.join(out, "assets", "gemeinde.png"));
 fs.writeFileSync(path.join(out, ".nojekyll"), "");
 
-esbuild.build({
-  entryPoints: {pruefung: path.join(root, "site", "src", "pruefung.mjs"), szenenplan: path.join(root, "site", "src", "szenenplan.mjs")},
-  outdir: path.join(out, "assets"), bundle: true, format: "esm", platform: "browser", target: ["chrome110", "safari16", "firefox115"],
-  minify: true, legalComments: "linked", define: {__FIREBASE_CONFIG__: JSON.stringify(firebaseConfig)}, logLevel: "warning"
-}).then(() => console.log("Webseiten gebaut: " + path.relative(root, out)), error => { console.error(error); process.exit(1); });
+async function main() {
+  await esbuild.build({
+    entryPoints: {pruefung: path.join(root, "site", "src", "pruefung.mjs"), szenenplan: path.join(root, "site", "src", "szenenplan.mjs"), download: path.join(root, "site", "src", "download.mjs")},
+    outdir: path.join(out, "assets"), bundle: true, format: "esm", platform: "browser", target: ["chrome110", "safari16", "firefox115"],
+    minify: true, legalComments: "linked", define: {__FIREBASE_CONFIG__: JSON.stringify(firebaseConfig)}, logLevel: "warning"
+  });
+  const guides = buildGuides({root, out});
+  const download = await buildDownload({root, out});
+  console.log(`Webseiten gebaut: ${path.relative(root, out)} · ${guides} Anleitungen · Download ${download.version || "ohne Release"} (${download.assets} Dateien)`);
+}
+main().catch(error => { console.error(error); process.exit(1); });

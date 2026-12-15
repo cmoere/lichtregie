@@ -5,6 +5,10 @@ name: Webseiten (GitHub Pages)
 on:
   push:
     branches: [main]
+  # Refresh the download page as soon as a new release with installers is published.
+  workflow_run:
+    workflows: ["Desktop installers"]
+    types: [completed]
   workflow_dispatch:
 
 permissions:
@@ -18,6 +22,7 @@ concurrency:
 
 jobs:
   build:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -27,6 +32,8 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - run: npm run site
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
       - uses: actions/configure-pages@v5
         with:
           enablement: true

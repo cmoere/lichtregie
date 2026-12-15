@@ -1,5 +1,7 @@
 # PGB Light
 
+**Download:** https://cmoere.github.io/lichtregie/download/ · **Anleitungen:** https://cmoere.github.io/lichtregie/anleitungen/
+
 PGB Light ist ein Desktop-Lichtpult für macOS und Windows. Die deutsche und englische Oberfläche verbindet Gerätebibliothek, DMX-Patch, Geräteplan, Programmer, Szenentasten, Inventar und Druckzentrum. Bedienung und technische Grenzen beschreibt die [Dokumentation zur Arbeitsfläche und zum Drucksystem](docs/pgb-light.md).
 
 Die Installer für Windows und macOS stehen unter [GitHub Releases](https://github.com/cmoere/lichtregie/releases/latest).

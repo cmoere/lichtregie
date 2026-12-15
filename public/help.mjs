@@ -102,7 +102,8 @@ export const helpTopics = [
       {title: "Prüfprotokoll am Handy", icon: "clipboard", check: "cloud",
         text: "https://cmoere.github.io/lichtregie/pruefung/ – öffnet sich über den Prüf-Link oder QR-Code aus PGB Light. Das Protokoll läuft über das Firebase-Projekt der Gemeinde zum Lichtregie-Rechner; dafür muss PGB Light im Synchronisationszentrum angemeldet sein.",
         actions: [["Protokolle", "protocols", "file"]]},
-      {title: "Download und Updates", icon: "download", text: "https://github.com/cmoere/lichtregie/releases/latest – PGB Light sucht dort selbst nach Updates."}
+      {title: "Download und Updates", icon: "download", text: "https://cmoere.github.io/lichtregie/download/ – Installationsdateien für Windows und macOS mit Installationshilfe. PGB Light sucht außerdem selbst nach Updates."},
+      {title: "Anleitungen", icon: "book", text: "https://cmoere.github.io/lichtregie/anleitungen/ – alle Anleitungen zum Lesen und als PDF zum Herunterladen."}
     ],
     problems: [["Die Prüfseite meldet „Keine Verbindung“", "Das Handy braucht Internet. Prüfe WLAN oder mobile Daten und lade die Seite neu."],
       ["„Der Prüf-Link ist ungültig“", "Der Link ist abgelaufen (nach 2 Stunden), wurde widerrufen oder PGB Light war beim Erstellen nicht im Synchronisationszentrum angemeldet. Neuen Link erstellen."]],

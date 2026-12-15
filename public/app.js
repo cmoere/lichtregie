@@ -900,7 +900,7 @@ if (window.lichtregie) {
   field("online-web").hidden = true;
   field("online-signin").hidden = false;
   if (window.lichtregie.updates) updateSettings = mountUpdateSettings(field("update-setting"), {...window.lichtregie.updates,
-    openWeb: () => window.lichtregie.openSource("https://github.com/cmoere/lichtregie/releases")});
+    openWeb: () => window.lichtregie.openSource("https://cmoere.github.io/lichtregie/download/")});
   field("online-signin").addEventListener("click", openOnline);
   window.lichtregie.onAppearance(setAppearance);
   window.lichtregie.onSettings(section => {
