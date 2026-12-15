@@ -51,7 +51,7 @@ function page({title, depth, body, scripts = "", bodyClass = ""}) {
 <body${bodyClass ? ` class="${bodyClass}"` : ""}>
   <nav class="topnav">
     <a class="home-link" href="${up}"><img src="${up}assets/gemeinde.png" alt="" width="28" height="28"><b>PGB Light</b></a>
-    <a href="${up}download/">Download</a><a href="${up}anleitungen/">Anleitungen</a><a href="${up}szenenplan/">Szenenplan</a>
+    <a href="${up}download/">Download</a><a href="${up}anleitungen/">Anleitungen</a><a href="${up}szenenplan/">Szenenplan</a><a href="${up}lizenzen/">Lizenzen</a>
   </nav>
 ${body}
 </body>
@@ -304,4 +304,51 @@ ${buttons}
   return {version, assets: assets.length};
 }
 
-module.exports = {buildGuides, buildDownload, page, icon};
+// Licences: what PGB Light contains from other projects (data, libraries) with the licence texts.
+function buildLicenses({root, out}) {
+  const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
+  const dir = path.join(out, "lizenzen");
+  fs.mkdirSync(dir, {recursive: true});
+  const bundled = [
+    ["Open Fixture Library", "Gerätekatalog (Geräteprofile)", "MIT", "https://github.com/OpenLightingProject/open-fixture-library"],
+    ["QLC+ Gerätebibliothek", "Gerätekatalog: Gerätedefinitionen aus resources/fixtures, in ein kompaktes Format umgewandelt (© Massimo Callegari und Mitwirkende)", "Apache-2.0", "https://github.com/mcallegari/qlcplus"],
+    ["three.js", "3D-Ansicht der Bühne", "MIT", "https://threejs.org"],
+    ["node-qrcode", "QR-Codes", "MIT", "https://github.com/soldair/node-qrcode"],
+    ["Qwen3-4B-Instruct-2507", "Eingebautes KI-Modell (wird bei Bedarf heruntergeladen)", "Apache-2.0", "https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507"],
+    ["Electron", "Desktop-Anwendung", "MIT", "https://www.electronjs.org"],
+    ["Lucide", "Symbole der Oberfläche", "ISC", "https://lucide.dev"]
+  ];
+  const packages = Object.keys(pkg.dependencies ?? {}).sort().map(name => {
+    let info = {};
+    try { info = JSON.parse(fs.readFileSync(path.join(root, "node_modules", name, "package.json"), "utf8")); } catch {}
+    const repo = typeof info.repository === "string" ? info.repository : info.repository?.url ?? "";
+    const url = info.homepage || repo.replace(/^git\+/, "").replace(/\.git$/, "").replace(/^git:\/\//, "https://") || `https://www.npmjs.com/package/${name}`;
+    return [name, info.description || "", typeof info.license === "string" ? info.license : "", url];
+  });
+  const texts = [["Apache-2.0", path.join(root, "licenses", "QLCplus-Apache-2.0.txt"), "apache-2.0.txt"]];
+  for (const [, source, target] of texts) if (fs.existsSync(source)) fs.copyFileSync(source, path.join(dir, target));
+  const licenseLink = license => license === "Apache-2.0" ? `<a href="apache-2.0.txt">Apache-2.0</a>` :
+    license === "MIT" ? `<a href="https://opensource.org/license/mit">MIT</a>` : escapeHtml(license || "siehe Projekt");
+  const rows = list => list.map(([name, what, license, url]) => `<tr><td><a href="${escapeHtml(url)}">${escapeHtml(name)}</a></td><td>${escapeHtml(what)}</td><td>${licenseLink(license)}</td></tr>`).join("\n");
+  fs.writeFileSync(path.join(dir, "index.html"), page({title: "Lizenzen · PGB Light", depth: 1, body: `  <main class="guide">
+    <h1>Lizenzen</h1>
+    <p class="lead">PGB Light enthält Daten und Programmteile anderer freier Projekte. Hier steht, was woher kommt und unter welcher Lizenz es steht.</p>
+    <section class="card"><h2>Gerätedaten, 3D, QR-Codes und KI</h2>
+      <table class="stage-table"><thead><tr><th>Projekt</th><th>Verwendet für</th><th>Lizenz</th></tr></thead><tbody>
+${rows(bundled)}
+      </tbody></table>
+      <p class="hint">Gerätewerte aus den Katalogen vor dem Einsatz mit dem Handbuch des Herstellers prüfen.</p>
+    </section>
+    <section class="card"><h2>Programmbibliotheken der Desktop-App</h2>
+      <table class="stage-table"><thead><tr><th>Paket</th><th>Beschreibung</th><th>Lizenz</th></tr></thead><tbody>
+${rows(packages)}
+      </tbody></table>
+    </section>
+    <section class="card"><h2>Lizenztexte</h2>
+      <p><a class="button" href="apache-2.0.txt">${icon("file")}Apache License 2.0 (Volltext)</a> <a class="button" href="https://opensource.org/license/mit">${icon("file")}MIT-Lizenz</a></p>
+    </section>
+  </main>`}));
+  return bundled.length + packages.length;
+}
+
+module.exports = {buildGuides, buildDownload, buildLicenses, page, icon};

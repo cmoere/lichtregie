@@ -263,6 +263,10 @@ function savedAppearance() {
   catch { return "system"; }
 }
 const sitePlanUrl="https://cmoere.github.io/lichtregie/szenenplan/";
+field("open-licenses")?.addEventListener("click",()=>{
+  const url="https://cmoere.github.io/lichtregie/lizenzen/";
+  if (window.lichtregie?.openSource) window.lichtregie.openSource(url); else window.open(url,"_blank","noopener");
+});
 async function openOnline() {
   let organization="";
   try { organization=(await request("/firebase/plan",{action:"status"})).organization ?? ""; } catch {}
@@ -653,7 +657,7 @@ function renderCues() {
     name.textContent = cue.name;
     const timing = document.createElement("span");
     timing.className = "pgb-scene-time";
-    timing.textContent = cue.fade ? fadeFormat.format(cue.fade) + " s" : "Sofort";
+    timing.textContent = [cue.fade ? fadeFormat.format(cue.fade) + " s" : "Sofort", cue.startup ? "Start" : "", cue.shutdown ? "Ende" : ""].filter(Boolean).join(" · ");
     tile.append(name,timing);
     const brightest = cue.lights.reduce((best, light) => light.level > best.level ? light : best, newLight());
     tile.className = "lp-scene";
@@ -738,7 +742,9 @@ function editTile(cue,index) {
     ["height","Höhe (Pixel)",cue.tile?.height || 92,{type:"number",min:64,max:180,step:1,required:true}],
     ["color","Tastenfarbe",cue.tile?.color || "#88a6cc",{type:"color"}],
     ["position","Position im Raster",(cue.tile?.order ?? index)+1,{type:"number",min:1,max:state.cues.length,step:1,required:true}],
-    ["shortcut","Zuweisung im Tastaturprofil",cue.tile?.shortcut || "",[["","Ohne Zuweisung"],...slots]]
+    ["shortcut","Zuweisung im Tastaturprofil",cue.tile?.shortcut || "",[["","Ohne Zuweisung"],...slots]],
+    ["startup","Beim Start der DMX-Ausgabe aktivieren",cue.startup===true,{type:"checkbox"}],
+    ["shutdown","Beim Beenden von PGB Light aktivieren",cue.shutdown===true,{type:"checkbox"}]
   ],values=>{
     if (values.shortcut && state.cues.some(other=>other!==cue && other.tile?.shortcut===values.shortcut)) {
       throw Error("Dieses Tastaturkürzel gehört bereits zu einer anderen Szene.");
@@ -747,6 +753,11 @@ function editTile(cue,index) {
     ordered.splice(ordered.indexOf(cue),1);
     ordered.splice(Number(values.position)-1,0,cue);
     cue.tile = {span:Number(values.span),height:Number(values.height),color:values.color,shortcut:values.shortcut};
+    // Only one start scene and one end scene.
+    for (const [key,on] of [["startup",values.startup],["shutdown",values.shutdown]]) {
+      if (on) for (const other of state.cues) delete other[key];
+      if (on) cue[key]=true; else delete cue[key];
+    }
     applyTileOrder(ordered);
   });
 }
@@ -2181,6 +2192,8 @@ async function startDmx() {
     }
     status("DMX-Ausgabe aktiv · " + destinations.length + (destinations.length === 1 ? " Universum" : " Universen"));
     transmission = setInterval(transmit, 40);
+    const startScene = state.cues.findIndex(cue => cue.startup);
+    if (startScene >= 0 && !incidentFrames) setTimeout(() => { if (session) { state.blackout = false; playCue(startScene); renderDmx(); } }, 0);
   } catch (error) {
     outputProblem = error.message;
     showView(nextView);
@@ -3220,7 +3233,26 @@ remoteWorkspace=mountRemoteWorkspace(field("remote-workspace"),{
     if (changed) renderDmx();
   }
 });
-Object.defineProperty(window,"pgbFlushShow",{value:()=>remoteWorkspace.flush()});
+// When PGB Light quits: switch on the end scene / the Lightkey cues marked "Beim Beenden aktivieren"
+// and keep sending for the fade (at most 1.5 s), then save.
+async function shutdownLight() {
+  if (!session || incidentFrames) return;
+  let fade = -1;
+  try { fade = lightkeyWorkspace?.shutdown() ?? -1; } catch {}
+  const endScene = state.cues.findIndex(cue => cue.shutdown);
+  if (endScene >= 0) {
+    state.blackout = false;
+    playCue(endScene);
+    fade = Math.max(fade, state.cues[endScene].fade);
+  }
+  if (fade < 0) return;
+  await new Promise(resolve => setTimeout(resolve, Math.min(1500, Math.max(250, fade * 1000 + 150))));
+  await transmit().catch(() => {});
+}
+Object.defineProperty(window,"pgbFlushShow",{value:async()=>{
+  await shutdownLight().catch(()=>{});
+  return remoteWorkspace.flush();
+}});
 void remoteWorkspace.initialize().catch(error=>status(error.message,"error"));
 field("preview-draft").addEventListener("click",()=>{stopSimulation();simulateDraft=true;renderPreview(draftLights);});
 field("preview-play").addEventListener("click",playSimulation);

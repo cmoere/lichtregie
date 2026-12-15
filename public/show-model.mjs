@@ -95,7 +95,8 @@ export function normalizeCues(cues, fixtureCount) {
       ...(typeof tile.color === "string" && /^#[\da-f]{6}$/i.test(tile.color) ? {color:tile.color} : {}),
       ...(typeof tile.shortcut === "string" && /^[1-9]$/.test(tile.shortcut) ? {shortcut:tile.shortcut} : {})
     } : null;
-    clean.push({name: cue.name, fade: cue.fade, lights,...identity(cue),...(appearance && Object.keys(appearance).length ? {tile:appearance} : {})});
+    clean.push({name: cue.name, fade: cue.fade, lights,...identity(cue),...(appearance && Object.keys(appearance).length ? {tile:appearance} : {}),
+      ...(cue.startup === true ? {startup:true} : {}),...(cue.shutdown === true ? {shutdown:true} : {})});
   }
   return clean;
 }

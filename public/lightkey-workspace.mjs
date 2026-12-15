@@ -645,6 +645,7 @@ export function mountLightkeyWorkspace(host, {getState, save, applyImport, profi
     const behavior = make("Verhalten", "select", item.behavior ?? "toggle", {choices: [["toggle", "Umschalten"], ["flash", "Flash (solange gedrückt)"]]});
     const color = make("Farbe", "color", item.color ?? "#5a6670");
     const startup = make("Beim Start aktivieren", "checkbox", cue.startup === true);
+    const shutdown = make("Beim Beenden aktivieren", "checkbox", cue.shutdown === true);
     const protectedCue = make("Nur entsperrt auslösbar", "checkbox", cue.requiresUnlock === true);
     const actions = el("div", "", "lk-actions");
     actions.append(button("Übernehmen", () => {
@@ -659,6 +660,7 @@ export function mountLightkeyWorkspace(host, {getState, save, applyImport, profi
       const level = read(intensity);
       if (Number.isFinite(level)) cue.intensity = Math.min(1, Math.max(0, level / 100));
       cue.startup = startup.checked;
+      cue.shutdown = shutdown.checked;
       cue.requiresUnlock = protectedCue.checked;
       item.behavior = behavior.value;
       item.color = color.value;
@@ -1120,6 +1122,8 @@ export function mountLightkeyWorkspace(host, {getState, save, applyImport, profi
   return {
     refresh: render,
     importBytes,
+    /** Switches on the "Beim Beenden aktivieren" cues; returns their longest fade (s), or -1 if there are none. */
+    shutdown() { return engine.hasShutdown ? engine.shutdown() : -1; },
     reload(next) {
       program = normalizeLightkey(next) ?? emptyProgram();
       engine.setProgram(program);
