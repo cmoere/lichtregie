@@ -17,6 +17,7 @@ import {mountWorkspace} from "./workspace.mjs";
 import {deviceAddress, inspectedDevices, workspaceCounts, workspaceSearch} from "./workspace-data.mjs";
 import {mountPrintCenter} from "./print-center.mjs";
 import {mountLocalAssistant} from "./local-assistant.mjs";
+import {mountBuiltinAi} from "./builtin-ai.mjs";
 import {mountGroupMixer} from "./live-groups.mjs";
 import {mountStageTools} from "./stage-tools.mjs";
 import {mountEvents,normalizeEventLog} from "./event-log.mjs";
@@ -1980,7 +1981,7 @@ function renderOutputSettings() {
 }
 async function request(path, data, {signal} = {}) {
   const headers = {"X-Lichtpult-Key": dmxKey};
-  const timeout = AbortSignal.timeout(["/profiles/ai/analyze","/local-assistant/chat"].includes(path) ? 180000 :
+  const timeout = AbortSignal.timeout(["/profiles/ai/analyze","/local-assistant/chat"].includes(path) ? 900000 :
     ["/outputs/start","/inventory","/show-workspace","/inspection-portal"].includes(path) ? 15000 :
     path === "/firebase/workspace" ? (String(data?.action).startsWith("inventory-") ? 300000 : 28000) :
     ["/usb-devices", "/eurolite-usb", "/probe"].includes(path) ? 13500 : path === "/ports" ? 5000 : 2500);
@@ -2359,6 +2360,7 @@ const inventory = mountInventory(field("inventory"), {
   })
 });
 const assistant = mountLocalAssistant(field("assistant-content"),{apiKey:dmxKey});
+const aiSettings = mountBuiltinAi(field("ai-settings"),{request:(path,body)=>request(path,body ?? {})});
 const printCenter = mountPrintCenter(field("print-center"), {
   getData: ()=>({state,selection:[...selected].map(index=>state.fixtures[index]?.id).filter(Boolean),
     project:projectTitle(),profiles:library.getProfiles(),installation:currentInstallation,installationTitle:installationTitle(),

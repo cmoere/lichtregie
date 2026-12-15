@@ -1,4 +1,5 @@
 import {bytesToBase64, parseBinaryPlist, parseGeometry, readLightkeyArchive, unpackLightkeyColor} from "./lightkey-archive.mjs";
+import {typeFromName} from "./profile-model.mjs";
 
 /* Converts a Lightkey project into Lichtregie data:
    – Lightkey fixture profiles become Lichtregie profiles (one DMX mode per personality),
@@ -82,6 +83,24 @@ function capabilityRole(capability) {
   return {role: "custom", fine: false};
 }
 
+// Lightkey stores colour channels by name (settings[].params.componentName, e.g. "Red",
+// "CoolWhite", "RedFine") and segments as an NSIndexSet in beamIndexes.
+const componentFunctions = {Red: "red", Green: "green", Blue: "blue", White: "white", CoolWhite: "white", ColdWhite: "white",
+  WarmWhite: "warm-white", Amber: "amber", UV: "uv", Lime: "lime", Cyan: "cyan", Magenta: "magenta", Yellow: "yellow", Indigo: "indigo"};
+function colorComponent(capability) {
+  const raw = list(capability.settings).map(setting => setting?.params?.componentName).find(value => typeof value === "string") ??
+    (typeof capability.componentName === "string" ? capability.componentName : "");
+  const fine = /fine$/i.test(raw);
+  const base = raw.replace(/fine$/i, "");
+  return {name: base, fine, functionId: componentFunctions[base] ?? null};
+}
+function beamIndex(capability) {
+  const beams = capability.beamIndexes;
+  if (Number.isInteger(beams?.NSLocation)) return beams.NSLocation;
+  if (Array.isArray(beams) && Number.isInteger(beams[0])) return beams[0];
+  return undefined;
+}
+
 /** Builds a Lichtregie DMX mode from a Lightkey personality and the lookup table the engine uses. */
 export function personalityMode(personality, index, profileUuid) {
   const capabilities = list(personality?.capabilities).filter(isObject)
@@ -92,15 +111,19 @@ export function personalityMode(personality, index, profileUuid) {
   const map = {intensity: null, color: {}, pan: null, tilt: null, shutter: null, zoom: null, speed: null, custom: {}, other: {}};
   let colorIndex = 0;
   const coarseOf = {};
+  const components = new Map(capabilities.map(({capability, position}) => [position, colorComponent(capability)]));
+  const whites = new Set([...components.values()].map(item => item.functionId).filter(id => id === "white" || id === "warm-white"));
+  if (whites.has("warm-white") && !whites.has("white")) for (const item of components.values()) if (item.functionId === "warm-white") item.functionId = "white";
   // Multi-beam fixtures (LED bars, multi-cell PARs) repeat dimmer and colour capabilities once
   // per segment. Each repetition becomes a PGB Light pixel so segments can be driven one by one.
   const seen = new Map();
   const segmentOf = new Map();
   for (const {capability, position} of capabilities) {
     const {role, fine} = capabilityRole(capability);
-    if (fine || !["dimmer", "color"].includes(role)) continue;
-    const explicit = [capability.segment, capability.segmentIndex, capability.beam].find(value => Number.isInteger(value) && value >= 0);
-    const key = role === "color" ? `color-${Number.isInteger(capability.component) ? capability.component : "x"}` : role;
+    const component = components.get(position);
+    if (fine || component.fine || !["dimmer", "color"].includes(role)) continue;
+    const explicit = [capability.segment, capability.segmentIndex, capability.beam, beamIndex(capability)].find(value => Number.isInteger(value) && value >= 0);
+    const key = role === "color" ? `color-${component.functionId ?? (Number.isInteger(capability.component) ? capability.component : "x")}` : role;
     const count = seen.get(key) ?? 0;
     seen.set(key, count + 1);
     segmentOf.set(position, {key, segment: explicit ?? count, explicit: explicit !== undefined});
@@ -115,16 +138,25 @@ export function personalityMode(personality, index, profileUuid) {
   const segments = Math.max(colorCount, ...[...segmentOf.values()].map(value => value + 1), 1);
   const segmented = segments > 1 && colorCount > 1;
   const colorSlot = new Map();
+  const colorCoarse = new Map();
   capabilities.forEach(({capability, channel, position}, sortedIndex) => {
     const number_ = channel + 1;
     if (channels.has(number_)) return;
-    const {role, fine} = capabilityRole(capability);
+    const component = components.get(position);
+    const {role} = capabilityRole(capability);
+    const fine = capabilityRole(capability).fine || (role === "color" && component.fine);
     const settings = list(capability.settings).map(settingRange);
     const channelId = `channel-${number_}`;
     let functionId = role;
     let name = roleNames[role] ?? "Funktion";
     const segment = segmented && segmentOf.has(position) ? Math.min(segments - 1, segmentOf.get(position)) : null;
-    if (role === "color") {
+    if (role === "color" && component.functionId) {
+      functionId = component.functionId;
+      name = component.name === "CoolWhite" ? "Kaltweiß" : colorNames[functionId] ?? component.name;
+      colorIndex += 1;
+      if (!component.fine && !map.color[functionId]) map.color[functionId] = channelId;
+      if (!component.fine && !colorCoarse.has(`${functionId}:${segment}`)) colorCoarse.set(`${functionId}:${segment}`, number_);
+    } else if (role === "color") {
       let component = capability.component;
       if (!Number.isInteger(component)) {
         // Components without an index repeat R, G, B… within each segment.
@@ -147,6 +179,7 @@ export function personalityMode(personality, index, profileUuid) {
       name += " fein";
       functionId = role === "pan" ? "pan-fine" : role === "tilt" ? "tilt-fine" : "fine";
     }
+    const fineKey = role === "color" && component.functionId ? `${component.functionId}:${segment}` : role;
     const ranges = [];
     if (role === "shutter" && settings.length) {
       for (const setting of settings) {
@@ -186,14 +219,14 @@ export function personalityMode(personality, index, profileUuid) {
       if (!["dimmer", "pan", "tilt", "zoom", "pan-tilt-speed", "shutter", "color", "custom"].includes(role)) map.other[role] = channelId;
       coarseOf[role] = number_;
     }
-    channels.set(number_, {...entry, fineOf: fine ? role : null});
+    channels.set(number_, {...entry, fineOf: fine ? fineKey : null});
   });
   for (let channel = 1; channel <= footprint; channel++) {
     if (!channels.has(channel)) channels.set(channel, {id: `channel-${channel}`, number: channel, name: "Nicht belegt", function: "no-function", min: 0, max: 255, default: 0, ranges: []});
   }
   for (const channel of channels.values()) {
     if (!channel.fineOf) continue;
-    const coarse = channels.get(coarseOf[channel.fineOf]);
+    const coarse = channels.get(coarseOf[channel.fineOf] ?? colorCoarse.get(channel.fineOf));
     if (coarse && coarse.fine == null) {
       coarse.fine = channel.number;
       if (channel.fineOf === "pan" && map.pan) map.pan.fine = channel.id;
@@ -205,10 +238,25 @@ export function personalityMode(personality, index, profileUuid) {
     cells: segmented ? segments : 1};
 }
 
+// Device type from the model name first (PAR, bar, wash …), then from the channel functions.
+function deviceType(name, converted, cells) {
+  const fromName = typeFromName(name);
+  const richest = converted.reduce((best, item) => item.mode.channels.length > best.mode.channels.length ? item : best, converted[0]);
+  const map = richest.map;
+  if (map.pan && map.tilt) {
+    if (fromName?.startsWith("moving-head")) return fromName;
+    if (/\b(?:wash|mw)\d*/i.test(name) || (map.zoom && Object.keys(map.color).length && !map.other.gobo)) return "moving-head-wash";
+    return map.other.gobo ? "moving-head-spot" : "moving-head";
+  }
+  if (fromName && !fromName.startsWith("moving-head")) return cells > 1 && fromName === "led-bar" ? "pixel-bar" : fromName;
+  if (cells > 1) return "pixel-bar";
+  return fixtureType(map);
+}
+
 function fixtureType(map) {
   if (map.pan && map.tilt) return "moving-head";
+  if (Object.keys(map.color).length >= 3) return "led-par";
   if (Object.values(map.custom).some(item => item)) return "effect";
-  if (Object.keys(map.color).length >= 3) return Object.keys(map.color).length > 3 ? "rgbw" : "led-par";
   if (map.intensity) return "dimmer";
   return "custom";
 }
@@ -224,7 +272,7 @@ function convertProfile(profile, used) {
   const converted = (personalities.length ? personalities : [{name: "Standard", capabilities: []}])
     .map((personality, index) => personalityMode(personality, index, uuid));
   const cells = Math.max(...converted.map(item => item.cells));
-  const profileData = {id: base, revision: 1, manufacturer, model, type: cells > 1 ? "pixel-bar" : fixtureType(converted[0].map),
+  const profileData = {id: base, revision: 1, manufacturer, model, type: deviceType(`${manufacturer} ${model}`, converted, cells),
     ...(cells > 1 ? {pixels: Array.from({length: cells}, (_, cell) => ({id: `pixel-${cell + 1}`, name: `Segment ${cell + 1}`, x: cell + 1, y: 1}))} : {}),
     description: "Aus einem Lightkey-Projekt übernommen. Kanalbelegung und Wertebereiche mit dem Gerätehandbuch abgleichen.",
     modes: converted.map(item => item.mode), sources: [{id: "lightkey", title: "Lightkey-Projekt", status: "imported"}]};

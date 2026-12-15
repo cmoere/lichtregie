@@ -70,6 +70,24 @@ export const helpTopics = [
     related: [["Stream-Deck-Seite öffnen", "streamdeck", "streamdeck"]]
   },
   {
+    id: "builtin-ai",
+    icon: "bot",
+    title: "Eingebaute KI einrichten",
+    intro: "PGB Light bringt eine eigene KI mit. Sie läuft auf diesem Computer – kostenlos, ohne Konto, ohne Internet und ohne zusätzliche Installation. Nur das Sprachmodell wird einmalig geladen.",
+    steps: [
+      {title: "Modell laden", icon: "download", text: "In den Einstellungen unter „Eingebaute KI“ auf „KI-Modell herunterladen“ klicken. Das Modell ist etwa 2,5 GB groß; der Download wird per Prüfsumme kontrolliert und kann fortgesetzt werden.",
+        actions: [["Einstellungen öffnen", "settings", "settings"]]},
+      {title: "Geräteprofil aus Handbuch", icon: "file", text: "Gerätebibliothek → „Mit KI erstellen“: Handbuch-PDF, Foto oder Screenshot der DMX-Tabelle hinzufügen und „Mit KI auswerten“ klicken. Jeder Wert braucht einen Beleg im Dokument; den Entwurf trotzdem mit dem Handbuch vergleichen."},
+      {title: "Fragen stellen", icon: "bot", text: "Im KI-Assistenten Fragen zur Lichttechnik stellen – auch mit eigenen PDFs, Textdateien oder Bildern. Text in Bildern wird automatisch erkannt."}
+    ],
+    problems: [
+      ["Der Download bricht ab", "Internetverbindung prüfen und erneut auf „KI-Modell herunterladen“ klicken – der Download wird fortgesetzt."],
+      ["Die KI ist sehr langsam", "Die KI braucht viel Rechenleistung. Auf älteren PCs dauert eine Profilanalyse einige Minuten. Andere Programme schließen; bei laufender DMX-Ausgabe pausiert die Analyse."],
+      ["Gescanntes PDF ohne Text", "Die betreffende Seite als Foto oder Screenshot hinzufügen – PGB Light erkennt den Text darin."]
+    ],
+    related: [["Einstellungen öffnen", "settings", "settings"]]
+  },
+  {
     id: "app-lock",
     icon: "lock",
     title: "PGB Light sperren",

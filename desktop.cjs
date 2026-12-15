@@ -325,6 +325,25 @@ async function openWindow() {
   await window.loadURL(url);
 
   if (smokeTest) {
+    // Built-in AI: engine (llama.cpp), PDF reader and OCR must work in the packaged app without extra programs.
+    const step = async (label, run) => {
+      console.log(`Smoke-Test: ${label} …`);
+      let timer;
+      try {
+        const result = await Promise.race([run(), new Promise((_, reject) => { timer = setTimeout(() => reject(Error(`${label}: Zeitlimit überschritten`)), 90_000); })]);
+        console.log(`Smoke-Test: ${label} ok`);
+        return result;
+      } catch (error) {
+        console.log(`Smoke-Test: ${label} FEHLER: ${error.message}`);
+        throw error;
+      } finally { clearTimeout(timer); }
+    };
+    await step("KI-Laufzeit (llama.cpp)", () => require("./lib/builtin-ai.cjs").createBuiltinAi({directory: join(smokeInventory, "ki-modelle")}).selfTest());
+    const documentReader = require("./lib/document-reader.cjs");
+    await step("PDF-Leser", () => documentReader.selfTest());
+    const screenshot = await step("Bildschirmfoto", async () => (await window.webContents.capturePage()).toPNG());
+    const recognized = await step("Texterkennung", () => documentReader.ocrImage(screenshot));
+    if (!/[A-Za-zÄÖÜäöü]{3,}/.test(recognized)) throw Error("Texterkennung (OCR) liefert keinen Text");
     await window.webContents.executeJavaScript(`(async () => {
       const field = name => document.getElementById('lps').querySelector('[data-' + name + ']');
       const scenes = field('scene-grid');

@@ -19,7 +19,7 @@ Für die lokale Browser-Oberfläche starte `npm start` und öffne <http://127.0.
 
 ## Gerätebibliothek und Patch
 
-- **Gerätebibliothek** durchsucht Hersteller, Modell und Gerätetyp. Du kannst Favoriten markieren, zuletzt verwendete Profile aufrufen und eigene Profile erstellen. Mitgeliefert werden allgemeine DMX-Bausteine und vier Herstellerdefinitionen aus der Open Fixture Library. Die Herstellerdefinitionen enthalten Quellen sowie Handbuch- und Produktlinks, soweit in der Quelle vorhanden.
+- **Gerätebibliothek** durchsucht Hersteller, Modell und Gerätetyp. Du kannst Favoriten markieren, zuletzt verwendete Profile aufrufen und eigene Profile erstellen. Mitgeliefert werden allgemeine DMX-Bausteine und der komplette Katalog der Open Fixture Library (MIT-Lizenz, rund 650 Geräte von knapp 140 Herstellern). Die Herstellerdefinitionen enthalten Quellen sowie Handbuch- und Produktlinks, soweit in der Quelle vorhanden.
 - **Patch → Gerät hinzufügen** öffnet die Auswahl für Bibliothek, KI, manuellen Editor und Dateiimport. Wähle Modus, Universum und Stückzahl. Die App ermittelt zusammenhängende freie Adressen und kann Gerätenummern und Namen fortlaufend vergeben. Beim Hinzufügen mehrerer Geräte lassen sich die vorgeschlagenen Namen und Adressen einzeln vorgeben.
 - **DMX-Patch** zeigt pro Universum alle 512 Adressen mit Belegung, Geräten, Konflikten und Auslastung. Die Listen lassen sich durchsuchen und nach Gruppen filtern. Verschiebe und dupliziere einzelne Geräte oder eine Auswahl. Vollständig identische Adressbereiche können mehrere Geräte teilen, wenn du das für jedes dieser Geräte bewusst festlegst. Bei verschiedenen Werten auf einem gemeinsam adressierten Kanal bestimmt das zuletzt in der Projektliste stehende Gerät den gesendeten Wert.
 - **Bearbeiten** setzt Name, Kurzname, Nummer, Installationsposition, Bemerkungen, Drehung und Gruppen. Ein Gerät kann mehreren Gruppen angehören. Du kannst einen anderen DMX-Modus oder eine neuere Profilrevision bewusst zuweisen. Beim Moduswechsel übernimmt die App eindeutig zuordenbare Werte und skaliert 8-Bit- und 16-Bit-Werte passend.
@@ -60,9 +60,9 @@ Starte die Ausgabe mit **DMX starten**. Die App beginnt im Blackout und schaltet
 - **Gerät testen** ist für ein ausgewähltes Profilgerät mit laufender physischer Ausgabe verfügbar. Achte bei Moving Heads auf einen freien Bewegungsbereich. Der Test kann einen dokumentierten Rohwert, Feinkanal oder Standardwert senden. Geschützte Befehle brauchen eine Bestätigung und werden kurzzeitig ausgegeben. Durch **Test beenden**, Escape, Wechsel der Auswahl oder Blackout kehrt die App zur normalen Ausgabe zurück.
 - **Grand Master** und **Blackout** wirken abhängig von der Kanalrolle und den dokumentierten Werten. Positions-, Relais- und Gerätebefehle werden dabei getrennt behandelt. Halte Not- und Rettungswegbeleuchtung in ihrer eigenen Sicherheitsanlage.
 
-## Lokale KI und Profilanalyse
+## Eingebaute KI und Profilanalyse
 
-**KI-Assistent** und **Gerätebibliothek → Mit KI erstellen** verwenden lokal installierte Ollama-Modelle. Die App verbindet sich über Loopback mit dem Dienst. Text- und Bildfunktionen richten sich nach den tatsächlich installierten Modellen. PDF-Textimport verwendet optional `pdftotext`. Für geeignete gescannte Dokumente und Tabellen bietet die Profilanalyse bei verfügbaren Werkzeugen lokales OCR mit `pdftoppm` und Tesseract.
+**KI-Assistent** und **Gerätebibliothek → Mit KI erstellen** nutzen die eingebaute KI: llama.cpp (über `node-llama-cpp`, im App-Paket enthalten) mit dem Modell Qwen3 4B Instruct (Apache 2.0), das einmalig in der App heruntergeladen und per SHA-256 geprüft wird. PDF-Text liest `pdfjs-dist`, Texterkennung in Bildern `tesseract.js` – ohne zusätzliche Programme. Ein lokales Ollama ist optional weiterhin nutzbar. Der Workflow `ai-model.yml` prüft Download, Profilanalyse und Assistent mit dem echten Modell.
 
 Die Profilanalyse erstellt einen Entwurf mit Quellenbezug. Unsichere Fundstellen und unvollständige Kanalbereiche müssen vor der Profilfreigabe geprüft und korrigiert werden. **KI-Wissen & Lernhistorie** führt bestätigte Fassungen, widersprüchliche Einträge und zurückgezogene Freigaben. Der Lichtbetrieb hat Vorrang vor rechenintensiven Analysen. [Offizielle Ollama-Dokumentation](https://docs.ollama.com/)
 
@@ -103,7 +103,9 @@ RDM erfordert einen bidirektionalen Treiber und ein kompatibles Interface. Für 
 | `public/patch-model.mjs`, `public/patch-grid.mjs`, `public/patch-grid.css` | Mehrere Universen, Patch-Operationen, Raster, Adresskonflikte und Export |
 | `public/universe-output.mjs`, `lib/multi-output.cjs` | Berechnete Gerätewerte, physische Ausgänge und Zeitüberwachung |
 | `public/profile-controls.mjs`, `public/profile-controls.css` | Automatische Bedienelemente, gemeinsame Kanäle und Pixel |
-| `lib/profile-ai.cjs`, `public/profile-ai.mjs`, `public/profile-ai.css` | Lokale Ollama-Profilanalyse und Freigabeoberfläche |
+| `lib/profile-ai.cjs`, `public/profile-ai.mjs`, `public/profile-ai.css` | KI-Profilanalyse und Freigabeoberfläche |
+| `lib/builtin-ai.cjs`, `lib/document-reader.cjs`, `public/builtin-ai.mjs` | Eingebaute KI (llama.cpp), PDF-Text und Texterkennung |
+| `scripts/build-fixture-catalogue.cjs`, `public/fixture-catalogue-data.json` | Gerätekatalog aus der Open Fixture Library |
 | `public/app.js`, `public/show-model.mjs`, `public/index.html`, `public/styles.css` | Integration in Projekt, Programmer, Bühne, Szenen und Speicherung |
 | `server.cjs`, `desktop.cjs`, `preload.cjs` | Lokale Routen, Desktopstart, Quellenlinks sowie PDF und Druck |
 | `test/fixture-modes.test.mjs`, `test/multi-output.test.cjs`, `test/profile-ai.test.cjs` | Regressionstests für Profile, Patch, DMX-Ausgabe und lokale Profilanalyse |

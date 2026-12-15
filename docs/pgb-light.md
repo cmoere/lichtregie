@@ -26,9 +26,30 @@ Die Vorschau vermisst die endgültigen Seiten, zeigt Miniaturen und unterstützt
 
 Der **Etiketteneditor** arbeitet mit Echtmaßen und bietet Vorlagen für Etiketten und Beschriftungsband. Geräte- und Kabeldaten, Text, Rahmen, Linien, Logo, QR und Code 128 lassen sich positionieren, skalieren und ausrichten. Etiketten können als PDF, SVG und PNG ausgegeben werden. Die lokale Stapelverarbeitung unterstützt bis zu 100 Etiketten je Auftrag. Etikettendrucker werden über den Betriebssystemtreiber bedient. Das Kalibrieretikett unter **Einstellungen → Hardware prüfen** nutzt eine 30-mm-Referenzlinie. Die Wahl der tatsächlichen Größe im Druckertreiber ist für die Kalibrierung erforderlich.
 
-## Lokaler KI-Lichttechnikassistent
+## Eingebaute KI
 
-Der KI-Assistent verwendet lokal installierte Ollama-Modelle am lokalen Ollama-Dienst. Er meldet verfügbare Modelle und unterstützte Eingaben. Modell, Chat und Quellen bleiben lokal. Textdateien lassen sich direkt übernehmen. Textbasierte PDFs benötigen die optionale lokale Anwendung `pdftotext`. Bilder können mit einem installierten Modell mit Bildunterstützung ausgewertet werden. Bestätigte Korrekturen und gespeicherte Antworten bleiben im lokalen Anwendungsprofil. Die Gerätebibliothek erstellt Profilentwürfe mit lokaler Ollama-Analyse und optionalem lokalem OCR. Links zu Herstellerunterlagen können als Quellen erfasst werden.
+PGB Light bringt eine eigene KI mit. Sie läuft komplett auf diesem Computer: **kostenlos, ohne Konto, ohne Internet und ohne zusätzliche Installation**. Nur das Sprachmodell wird einmalig geladen.
+
+1. **Einstellungen → Eingebaute KI** (oder im KI-Assistenten bzw. unter **Gerätebibliothek → Mit KI erstellen**) auf **KI-Modell herunterladen** klicken.
+2. Das Modell *Qwen3 4B Instruct* (Qwen/Alibaba Cloud, Apache-2.0-Lizenz, etwa 2,5 GB) wird von Hugging Face geladen und per Prüfsumme kontrolliert. Ein abgebrochener Download wird beim nächsten Klick fortgesetzt.
+3. Danach ist die KI sofort einsatzbereit – auch offline.
+
+Was die KI kann:
+
+- **Geräteprofil aus einem Handbuch erstellen:** PDF, Foto oder Screenshot einer DMX-Tabelle oder eingefügten Text auswerten. Jeder übernommene Wert muss im Dokument wörtlich belegt sein; Angaben ohne Beleg werden verworfen. Den Entwurf vor der Verwendung mit dem Handbuch vergleichen.
+- **KI-Assistent:** Fragen zur Lichttechnik beantworten, auch mit eigenen Quellen (PDF, Textdateien) und Bildern – der Text im Bild wird automatisch erkannt.
+
+PDF-Text und Texterkennung in Bildern laufen in PGB Light selbst; Zusatzprogramme wie `pdftotext` oder Tesseract sind nicht mehr nötig. Gescannte PDF-Seiten ohne Text am besten als Foto oder Screenshot hinzufügen.
+
+Hinweise: Empfohlen sind 8 GB Arbeitsspeicher. Auf Mac mit Apple-Chip ist die KI am schnellsten; auf älteren Windows-PCs kann eine Profilanalyse einige Minuten dauern. Während die DMX-Ausgabe läuft, pausiert die Profilanalyse, damit das Licht Vorrang hat. Das Modell lässt sich unter **Einstellungen → Eingebaute KI** wieder entfernen.
+
+Optional kann weiterhin ein eigenes [Ollama](https://docs.ollama.com/) mit beliebigen Modellen verwendet werden; es erscheint dann zusätzlich in der Modellauswahl.
+
+## Gerätebibliothek und Gerätetypen
+
+Die Bibliothek enthält neben eigenen Profilen den kompletten Gerätekatalog der [Open Fixture Library](https://open-fixture-library.org/) (MIT-Lizenz): rund 650 Geräte von knapp 140 Herstellern, darunter Robe, Martin, Chauvet, ADJ, Cameo, Eurolite, Stairville, Showtec, Clay Paky, GLP, Ayrton, ETC und ARRI. Die Werte stammen aus der Community-Datenbank und müssen vor dem Einsatz mit dem Handbuch geprüft werden.
+
+Beim Erstellen oder Bearbeiten eines Profils wird der **Gerätetyp** über eine Auswahl mit Symbolen gewählt (bewegte Scheinwerfer, LED und Farbe, Theater und Halogen, Effekte und Atmosphäre, Steuerung und Strom, Sicherheit) – mit Suche, z. B. „Nebel“ oder „PAR“. Das Herstellerfeld schlägt bekannte Hersteller vor.
 
 ## Entwicklungsstand und Prüfung
 

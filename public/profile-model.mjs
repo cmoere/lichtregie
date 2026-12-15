@@ -301,6 +301,47 @@ function importedType(name) {
   return Object.hasOwn(importedTypes, key) ? importedTypes[key] : "custom";
 }
 
+// Open Fixture Library categories are broad ("Color Changer" covers PARs, bars and washes).
+// Combine all categories with typical words in the model name for a precise device type.
+const oflNameTypes = [
+  [/\b(?:follow ?spot|verfolger)\b/i, "followspot"], [/\bfresnel\b/i, "fresnel"],
+  [/\b(?:profile|ellipsoidal|source ?four|leko|zoom ?spot)\b/i, "profile-spot"], [/\bblinder\b/i, "blinder"],
+  [/\b(?:strobe|stroboscope)\b/i, "strobe"], [/\b(?:pixel ?bar|pixelbar)\b/i, "pixel-bar"],
+  [/\b(?:bar|batten|leiste)\b/i, "led-bar"], [/\b(?:tube|röhre)\b/i, "led-tube"], [/\b(?:strip|tape|streifen)\b/i, "led-strip"],
+  [/\b(?:panel|wall ?wash|cyc)\b/i, "panel"], [/\bmatrix\b/i, "matrix"], [/\bup ?light\b/i, "uplight"],
+  [/\b(?:par|parcan|par ?\d+|slimpar|tripar|quadpar|hexpar|separ|ml-?(?:56|64)|cob|pot\b)/i, "led-par"], [/\bwash\b/i, "wash"],
+  [/\b(?:bulb|glühlampe|glühbirne|halogen)\b/i, "halogen"], [/\b(?:light ?can|lightcan)\b/i, "uplight"],
+  [/\b(?:mirror ?ball|spiegelkugel)\b/i, "mirror-ball"], [/\b(?:dimmer ?pack|dimmer|dimmerpack)\b/i, "dimmer"],
+  [/\b(?:switch ?pack|relay)\b/i, "relay-pack"]
+];
+export function typeFromName(name) {
+  for (const [pattern, type] of oflNameTypes) if (pattern.test(String(name ?? ""))) return type;
+  return null;
+}
+
+function oflDeviceType(input) {
+  const categories = (Array.isArray(input.categories) ? input.categories : []).map(slug);
+  const name = String(input.name ?? "");
+  if (categories.includes("moving-head")) {
+    if (/\bhybrid\b/i.test(name)) return "moving-head-hybrid";
+    if (/\bbeam\b/i.test(name)) return "moving-head-beam";
+    if (/\b(?:wash|zoom ?wash)\b/i.test(name)) return "moving-head-wash";
+    if (/\b(?:spot|profile)\b/i.test(name)) return "moving-head-spot";
+    return "moving-head";
+  }
+  for (const [category, type] of [["scanner", "scanner"], ["barrel-scanner", "scanner"], ["laser", "laser"], ["hazer", "hazer"],
+    ["smoke", "fog"], ["fan", "fan"], ["pixel-bar", "pixel-bar"], ["matrix", "matrix"]]) {
+    if (categories.includes(category)) return type;
+  }
+  for (const [pattern, type] of oflNameTypes) if (pattern.test(name)) return type;
+  const primary = importedTypes[categories[0]];
+  if (primary && primary !== "color-changer" && primary !== "dimmer") return primary;
+  if (categories.includes("color-changer")) return categories.includes("dimmer") ? "led-par" : "color-changer";
+  if (categories.includes("dimmer")) return "dimmer";
+  for (const category of categories) if (importedTypes[category]) return importedTypes[category];
+  return importedType(input.categories?.[0]);
+}
+
 function uniqueId(name, prefix, used) {
   const base = slug(name) || prefix;
   let id = base;
@@ -535,7 +576,7 @@ function importOfl(input, manufacturerData) {
   const id = `ofl-${slug([manufacturerKey || manufacturer, fixtureKey || input.name].filter(Boolean).join("-")) || "fixture"}`;
   const physical = [...oflPhysical(input.physical), ...input.modes.flatMap(mode => oflPhysical(mode.physical)
     .map(item => ({...item, label: `${mode.name} · ${item.label}`})))];
-  return normalizeProfile({id, manufacturer, model: input.name, type: importedType(input.categories?.[0]),
+  return normalizeProfile({id, manufacturer, model: input.name, type: oflDeviceType(input),
     description: [input.comment, ...warnings].filter(Boolean).join("\n"), firmware: input.rdm?.softwareVersion,
     manualUrl: input.links?.manual?.[0], websiteUrl: input.links?.productPage?.[0], physical,
     pixels: [...matrix.pixels.values()], sources: [{id: "ofl", title: "Open Fixture Library", url, status: "imported"}], modes});
