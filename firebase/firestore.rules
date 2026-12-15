@@ -6,6 +6,10 @@ rules_version = '2';
 // pgbLightDrafts/current contains the project JSON and a typed revision envelope.
 // pgbLightReceipts/{operation} contains the immutable envelope without project JSON.
 // pgbLightReleases/{revision} contains a ready draft and the approving UID and time.
+// Payloads may be gzip-compressed (encoding 'gzip-base64'); the receipt omits payload and encoding.
+// Organisation admins manage organisation roles; they and project leads manage project roles.
+// accessRequests/{uid} is written by a signed-in account that asks for membership.
+// pgbLightInventory/current points to an inventory database upload stored in pgbLightInventoryParts.
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() {
@@ -76,42 +80,139 @@ service cloud.firestore {
         && data.ready is bool && validMetadata(data.metadata, data.revision);
     }
 
+    function validEncoding(data) {
+      return !('encoding' in data) || data.encoding == 'gzip-base64';
+    }
+
     function validDraft(data) {
-      return validEnvelope(data) && data.keys().hasOnly(envelopeFields().concat(['payload']))
-        && data.payload is string && data.payload.size() > 1 && data.payload.size() <= 983040
+      return validEnvelope(data) && data.keys().hasOnly(envelopeFields().concat(['payload', 'encoding']))
+        && data.payload is string && data.payload.size() > 1 && data.payload.size() <= 983040 && validEncoding(data)
         && data.author == request.auth.uid && data.editedAt == request.time;
     }
 
     function matchingNewReceipt(org, project, data) {
       let path = receiptDoc(org, project, data.operation);
       return !exists(path) && existsAfter(path)
-        && getAfter(path).data.diff(data).affectedKeys().hasOnly(['payload']);
+        && getAfter(path).data.diff(data).affectedKeys().hasOnly(['payload', 'encoding']);
     }
 
     function validReceipt(org, project, operation, data) {
       let draft = getAfter(draftDoc(org, project)).data;
       return validEnvelope(data) && data.keys().hasOnly(envelopeFields())
         && data.operation == operation && data.author == request.auth.uid && data.editedAt == request.time
-        && data.diff(draft).affectedKeys().hasOnly(['payload']);
+        && data.diff(draft).affectedKeys().hasOnly(['payload', 'encoding']);
     }
 
     function validRelease(org, project, revision, data) {
       let draft = getAfter(draftDoc(org, project)).data;
       let fields = envelopeFields().concat(['payload', 'approvedBy', 'approvedAt']);
-      return data.keys().hasAll(fields) && data.keys().hasOnly(fields)
+      return data.keys().hasAll(fields) && data.keys().hasOnly(fields.concat(['encoding']))
         && revision == string(data.revision) && draft.ready == true
         && data.diff(draft).affectedKeys().hasOnly(['approvedBy', 'approvedAt'])
         && data.approvedBy == request.auth.uid && data.approvedAt == request.time;
     }
 
+    function isOrgAdmin(org) {
+      return signedIn() && organizationRole(org) == 'admin';
+    }
+
+    function canManageProject(org, project) {
+      return signedIn() && exists(projectDoc(org, project))
+        && (organizationRole(org) == 'admin'
+          || (organizationRole(org) in ['admin', 'editor'] && projectRole(org, project) == 'lead'));
+    }
+
+    function validMember(data, roles) {
+      return data.keys().hasAll(['role', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly(['role', 'email', 'name', 'updatedBy', 'updatedAt'])
+        && data.role in roles && data.updatedBy == request.auth.uid && data.updatedAt == request.time
+        && (!('email' in data) || (data.email is string && data.email.size() <= 254))
+        && (!('name' in data) || (data.name is string && data.name.size() <= 80));
+    }
+
+    function canReadInventory(org) {
+      return signedIn() && organizationRole(org) in ['admin', 'editor', 'viewer'];
+    }
+
+    function canEditInventory(org) {
+      return signedIn() && organizationRole(org) in ['admin', 'editor'];
+    }
+
+    function inventoryHead(org) {
+      return /databases/$(database)/documents/pgbLightV7/$(org)/pgbLightInventory/current;
+    }
+
+    function validInventoryHead(org, data) {
+      let fields = ['schema', 'revision', 'upload', 'previousUpload', 'parts', 'size', 'sha256', 'author', 'authorEmail',
+        'workstation', 'description', 'editedAt', 'counts'];
+      return data.keys().hasAll(fields) && data.keys().hasOnly(fields)
+        && data.schema == 1 && data.revision is int
+        && data.upload is string && data.upload.matches('^[a-f0-9]{32}$') && data.previousUpload is string
+        && data.parts is int && data.parts >= 1 && data.parts <= 200
+        && data.size is int && data.size > 0 && data.sha256 is string && data.sha256.matches('^[a-f0-9]{64}$')
+        && data.author == request.auth.uid && data.authorEmail is string && data.authorEmail.size() <= 254
+        && data.workstation is string && data.workstation.matches('^[A-Za-z0-9_-]{1,80}$')
+        && data.description is string && data.description.size() > 0 && data.description.size() <= 200
+        && data.editedAt == request.time && data.counts is map
+        && exists(/databases/$(database)/documents/pgbLightV7/$(org)/pgbLightInventoryParts/$(data.upload + '-' + string(data.parts - 1)));
+    }
+
     match /pgbLightV7/{org} {
       match /members/{uid} {
-        allow get: if signedIn() && request.auth.uid == uid;
+        allow get: if signedIn() && (request.auth.uid == uid || isOrgAdmin(org));
+        allow list: if isOrgAdmin(org);
+        allow create, update: if isOrgAdmin(org) && validMember(request.resource.data, ['admin', 'editor', 'viewer'])
+          && (uid != request.auth.uid || request.resource.data.role == 'admin');
+        allow delete: if isOrgAdmin(org) && uid != request.auth.uid;
+      }
+
+      match /accessRequests/{uid} {
+        allow get: if signedIn() && (request.auth.uid == uid || isOrgAdmin(org));
+        allow list: if isOrgAdmin(org);
+        allow create, update: if signedIn() && request.auth.uid == uid
+          && request.resource.data.keys().hasAll(['email', 'name', 'message', 'project', 'createdAt'])
+          && request.resource.data.keys().hasOnly(['email', 'name', 'message', 'project', 'createdAt'])
+          && request.resource.data.email == request.auth.token.email
+          && request.resource.data.name is string && request.resource.data.name.size() <= 80
+          && request.resource.data.message is string && request.resource.data.message.size() <= 300
+          && request.resource.data.project is string && request.resource.data.project.matches('^[A-Za-z0-9_-]{1,80}$')
+          && request.resource.data.createdAt == request.time;
+        allow delete: if signedIn() && (request.auth.uid == uid || isOrgAdmin(org));
+      }
+
+      match /pgbLightInventory/current {
+        allow get: if canReadInventory(org);
+        allow create: if canEditInventory(org) && validInventoryHead(org, request.resource.data)
+          && request.resource.data.revision == 1;
+        allow update: if canEditInventory(org) && validInventoryHead(org, request.resource.data)
+          && request.resource.data.revision == resource.data.revision + 1
+          && request.resource.data.previousUpload == resource.data.upload;
+      }
+
+      match /pgbLightInventoryParts/{part} {
+        allow get: if canReadInventory(org);
+        allow list: if canReadInventory(org) && request.query.limit <= 400;
+        allow create: if canEditInventory(org)
+          && request.resource.data.keys().hasAll(['upload', 'index', 'data', 'author'])
+          && request.resource.data.keys().hasOnly(['upload', 'index', 'data', 'author'])
+          && request.resource.data.upload is string && request.resource.data.upload.matches('^[a-f0-9]{32}$')
+          && request.resource.data.index is int && request.resource.data.index >= 0 && request.resource.data.index < 200
+          && part == request.resource.data.upload + '-' + string(request.resource.data.index)
+          && request.resource.data.data is string && request.resource.data.data.size() > 0 && request.resource.data.data.size() <= 921600
+          && request.resource.data.author == request.auth.uid
+          && (!exists(inventoryHead(org)) || request.resource.data.upload != get(inventoryHead(org)).data.upload);
+        allow delete: if canEditInventory(org) && exists(inventoryHead(org))
+          && !(resource.data.upload in [get(inventoryHead(org)).data.upload, get(inventoryHead(org)).data.previousUpload]);
       }
 
       match /projects/{project} {
         match /members/{uid} {
-          allow get: if signedIn() && request.auth.uid == uid;
+          allow get: if signedIn() && (request.auth.uid == uid || canManageProject(org, project));
+          allow list: if canManageProject(org, project);
+          allow create, update: if canManageProject(org, project)
+            && validMember(request.resource.data, ['lead', 'programmer', 'editor', 'operator', 'viewer'])
+            && (uid != request.auth.uid || organizationRole(org) == 'admin' || request.resource.data.role == 'lead');
+          allow delete: if canManageProject(org, project) && (uid != request.auth.uid || organizationRole(org) == 'admin');
         }
 
         match /pgbLightDrafts/current {

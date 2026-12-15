@@ -11,7 +11,7 @@
 
 ## Synchronisieren und freigeben
 
-- **Entwurf synchronisieren** und **Zur Freigabe vorlegen** speichern einen Auftrag dauerhaft in SQLite. Die Statusleiste meldet die Synchronisation erst, wenn Firebase die zugehörige Änderungs-ID mit einem transaktional gespeicherten Empfangsbeleg bestätigt hat. Während laufender DMX-Ausgabe oder Anschlussprüfung werden Übertragung und Abruf von Freigaben verschoben. Nach der Wiederverbindung prüft die App die Warteschlange erneut. Nach einem Neustart oder Ablauf der Firebase-Sitzung ist zur Übertragung eine erneute Firebase-Anmeldung erforderlich.
+- **Entwurf synchronisieren** und **Zur Freigabe vorlegen** speichern einen Auftrag dauerhaft in SQLite. Die Statusleiste meldet die Synchronisation erst, wenn Firebase die zugehörige Änderungs-ID mit einem transaktional gespeicherten Empfangsbeleg bestätigt hat. Während laufender DMX-Ausgabe oder Anschlussprüfung werden Übertragung und Abruf von Freigaben verschoben. Nach der Wiederverbindung prüft die App die Warteschlange erneut. Mit **Angemeldet bleiben** speichert PGB Light die Firebase-Sitzung verschlüsselt über den Schlüsselbund des Betriebssystems (macOS-Schlüsselbund, Windows DPAPI) und verbindet sich nach einem Neustart selbst. Ohne verfügbare Verschlüsselung wird die Option ausgeblendet. Nach **Abmelden** oder wenn Firebase die Sitzung widerruft, ist eine neue Anmeldung erforderlich.
 - Beim Öffnen eines Cloud-Entwurfs speichert PGB Light seine Revision als Ausgangsstand. Gleichzeitig eingegangene Änderungen vergleicht der Konflikteditor mit diesem Stand. Eindeutig unabhängige Änderungen können zusammengeführt werden. Bei konkurrierenden Angaben bleiben Cloud- und lokaler Entwurf gespeichert, bis für jeden Konflikt eine Fassung gewählt wurde. Ohne gemeinsamen Ausgangsstand muss eine Fassung als Ganzes ausgewählt werden.
 - Ein berechtigtes Konto prüft die vorgelegte Cloud-Fassung und gibt deren exakte Revision frei. Die Firestore-Regeln lassen nur die unveränderten Daten der aktuellen vorgelegten Revision zu. Die Freigabe ist danach im Projekt unter derselben Revision unveränderlich.
 - Der Gemeinderechner lädt nach Anmeldung neue Freigaben im Hintergrund herunter. Unter **Projekte und Arbeitsplätze** bleiben die heruntergeladenen Freigaben auch offline lesbar. Die Übernahme ist eine eigene Aktion am registrierten Veranstaltungsarbeitsplatz. Sie prüft Geräte-IDs, technische Profilversionen, Modi, Funktionen und vorhandene physische Inventarzuordnungen. Abweichende Positionen und Gruppen werden angezeigt. Szenen und sämtliche Cue-Listen werden anhand der Geräte-IDs den vor Ort verwendeten DMX-Adressen und Universen zugeordnet. Die bisherige Show wird vor der Übernahme gesichert. Nach der Übernahme lässt sich die Ausgabe separat starten.
@@ -50,9 +50,26 @@ Die Synchronisation verwendet Firebase Authentication und Cloud Firestore im vor
 
    Die UID steht unter **Authentication → Nutzer**. Die E-Mail-Anmeldung und das Konto werden durch Firebase Authentication verwaltet. Mitgliedschaften sind Firestore-Dokumente, die ein berechtigtes Konto im Firebase-Projekt pflegt.
 
-Unter dem Spark-Tarif richtet Google für eine Firestore-Datenbank je Projekt ein Freikontingent ein. Dazu gehören 1 GiB Speicher, 50.000 Dokument-Lesevorgänge und 20.000 Dokument-Schreibvorgänge pro Tag sowie 10 GiB ausgehender Datentransfer pro Monat. Die App überträgt Projektstände bei angeforderten Änderungen und Freigaben. Die Grenze pro synchronisierbarem Show-Entwurf liegt bei 960 KiB. Bei erschöpftem Firebase-Kontingent bleiben Offline-Projekte und die Übertragungswarteschlange verfügbar. [Firestore-Kontingente](https://firebase.google.com/docs/firestore/quotas#free-quota)
+Unter dem Spark-Tarif richtet Google für eine Firestore-Datenbank je Projekt ein Freikontingent ein. Dazu gehören 1 GiB Speicher, 50.000 Dokument-Lesevorgänge und 20.000 Dokument-Schreibvorgänge pro Tag sowie 10 GiB ausgehender Datentransfer pro Monat. Die App überträgt Projektstände bei angeforderten Änderungen und Freigaben. Entwürfe und Freigaben werden gzip-komprimiert übertragen. Die komprimierte Fassung darf 960 KiB groß sein, das entpackte Projekt bis 32 MiB. Ältere Fassungen ohne Kompression lassen sich weiterhin öffnen. Bei erschöpftem Firebase-Kontingent bleiben Offline-Projekte und die Übertragungswarteschlange verfügbar. [Firestore-Kontingente](https://firebase.google.com/docs/firestore/quotas#free-quota)
 
 V7 bezieht keine Projektrollen aus der Realtime Database. Lokal vorgemerkte Entwürfe der bisherigen Anbindung können beim ersten Firestore-Login als neue Entwürfe erscheinen. Bereits heruntergeladene alte Fassungen bleiben als Projektdatei verfügbar. Eine Firestore-Freigabe entsteht durch die neue Freigabeprüfung.
+
+## Mitglieder in der App verwalten
+
+- Wer sich mit einem Firebase-Konto ohne Mitgliedschaft anmeldet, sieht **Zugang beantragen**. Die Anfrage enthält E-Mail, Name und eine kurze Nachricht.
+- Organisations-Administratoren sehen im Synchronisationszentrum unter **Mitglieder** offene Anfragen und alle Konten. Sie vergeben Organisationsrolle (`admin`, `editor`, `viewer`) und Projektrolle (`lead`, `programmer`, `editor`, `operator`, `viewer`) oder lehnen Anfragen ab. Die Lichttechnikleitung (`lead`) kann Projektrollen vergeben.
+- Das eigene Konto kann seine Administratorrolle nicht entziehen. So bleibt immer ein Zugang zur Verwaltung erhalten.
+
+## Inventar und Protokolle in der Cloud
+
+- Unter **Inventar in der Cloud** lädt ein Konto mit Organisationsrolle `admin` oder `editor`, das zugleich im lokalen Inventar Administrator ist, die lokale Inventardatenbank mit Geräten, Prüfungen, Protokollen und Fotos hoch. Offene Prüf-Sitzungen und Prüflinks bleiben lokal.
+- Die Datenbank wird komprimiert, in Teile zu 900 KiB zerlegt und mit SHA-256-Prüfsumme gespeichert. Erst wenn alle Teile vorhanden sind, zeigt der Kopfeintrag auf die neue Revision. Die vorherige Revision bleibt als Rückfall erhalten. Gesamtgrenze: 150 MiB.
+- **Cloud-Stand übernehmen** prüft Teile, Prüfsumme und Datenbankstruktur, sichert die lokale Datenbank und ersetzt sie dann. Während laufender DMX-Ausgabe ist die Übernahme gesperrt.
+- Lesen dürfen alle Mitglieder der Organisation, schreiben `admin` und `editor`.
+
+## Firestore-Regeln ab 0.15.0
+
+Mitgliederverwaltung, Zugangsanfragen, Inventar-Cloud und komprimierte Projekte benötigen die Regeln aus `firebase/firestore.rules` ab Version 0.15.0. Ein Firebase-Administrator spielt sie einmal mit dem Befehl aus Abschnitt „Firestore im Spark-Tarif aktivieren“ ein. Bis dahin funktionieren Anmeldung und Abgleich kleiner Projekte wie bisher, die neuen Funktionen melden fehlende Berechtigung.
 
 ## Daten, Sicherung und Prüfstand
 

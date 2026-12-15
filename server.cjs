@@ -17,6 +17,7 @@ const {createLocalAssistant} = require("./lib/local-assistant.cjs");
 const {getLocalKnowledge} = require("./lib/local-knowledge.cjs");
 const {createInventoryApi} = require("./lib/inventory-api.cjs");
 const {createFirebaseWorkspace} = require("./lib/firebase-workspace.cjs");
+const {createSessionStore} = require("./lib/firebase-session-store.cjs");
 const {createIncidentControl} = require("./lib/incident-control.cjs");
 const {createShowWorkspace} = require("./lib/show-workspace.cjs");
 const {createMusicOsc} = require("./lib/music-osc.cjs");
@@ -67,6 +68,7 @@ const publicFiles = new Map([
   ["/styles.css", ["styles.css", "text/css; charset=utf-8"]],
   ["/app.js", ["app.js", "text/javascript; charset=utf-8"]],
   ["/locale-en.json", ["locale-en.json", "application/json; charset=utf-8"]],
+  ["/releases.json", ["releases.json", "application/json; charset=utf-8"]],
   ...scripts.map(name => [`/${name}.mjs`, [`${name}.mjs`, "text/javascript; charset=utf-8"]]),
   ...styles.map(name => [`/${name}.css`, [`${name}.css`, "text/css; charset=utf-8"]]),
   ["/gemeinde.png", ["gemeinde.png", "image/png"]]
@@ -170,12 +172,12 @@ async function route(req, res) {
     if (req.method==="POST" && req.url==="/firebase/workspace") {
       try {
         const {action,body}=await requestJson(req,2*1024*1024);
-        if (["publish","approve","releases"].includes(action) && (openingOutputs || outputs.busy || probing)) {
+        if (["publish","approve","releases","inventory-download"].includes(action) && (openingOutputs || outputs.busy || probing)) {
           return response(res,409,{error:"Während der lokalen Ausgabe oder Anschlussprüfung ist die Cloud-Übertragung pausiert.",paused:true});
         }
         return response(res,200,await firebaseWorkspace.run(action,body));
       } catch(error) {
-        return response(res,error.status || 400,{error:error.message});
+        return response(res,error.status || 400,{error:error.message,...(error.canRequest?{canRequest:true}:{})});
       }
     }
     if (req.method === "POST" && req.url === "/inventory") {
@@ -289,13 +291,16 @@ const server = http.createServer((req, res) => {
 });
 
 async function startServer({inventoryPath = process.env.LICHTREGIE_INVENTORY_DB || join(homedir(), ".lichtregie", "inventory.sqlite"),
-    inventoryEnvironment = process.env, remoteOnly = process.env.PGB_LIGHT_REMOTE_ONLY === "1"} = {}) {
+    inventoryEnvironment = process.env, remoteOnly = process.env.PGB_LIGHT_REMOTE_ONLY === "1", secureStore = null} = {}) {
   await mkdir(dirname(inventoryPath),{recursive:true});
   const {offlineShow}=await import("./public/show-project.mjs");
   const showsPath=inventoryPath+(firebaseEmulator?".shows-emulator.sqlite":".shows.sqlite");
   showWorkspace=createShowWorkspace(showsPath,{offlineShow,remoteOnly:remoteOnly || firebaseEmulator,
     isBusy:()=>probing || openingOutputs || outputs.busy});
   inventory = createInventoryApi(inventoryPath, inventoryEnvironment);
+  firebaseWorkspace.setInventory(inventory);
+  if (secureStore) firebaseWorkspace.setSessionStore(createSessionStore({file:inventoryPath+(firebaseEmulator?".firebase-emulator-sessions.bin":".firebase-sessions.bin"),
+    encrypt:secureStore.encrypt,decrypt:secureStore.decrypt,available:secureStore.available}));
   inspectionPortal = createInspectionPortal({inventory,files:publicFiles,readJson:requestJson,respond:response,
     publicUrl:process.env.PGB_INSPECTION_PUBLIC_URL});
   const knowledge=getLocalKnowledge(process.env.LICHTREGIE_KNOWLEDGE_FILE || inventoryPath+".knowledge.json");

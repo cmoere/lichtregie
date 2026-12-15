@@ -1,0 +1,76 @@
+"use strict";
+
+const assert = require("node:assert/strict");
+const {mkdtempSync, readFileSync, rmSync, existsSync} = require("node:fs");
+const {tmpdir} = require("node:os");
+const {join} = require("node:path");
+const {test} = require("node:test");
+const {createSessionStore, storedPersistence} = require("../lib/firebase-session-store.cjs");
+const {createFirebaseWorkspace, encodePayload, decodePayload} = require("../lib/firebase-workspace.cjs");
+
+test("Projekte werden komprimiert und bleiben mit alten Entwürfen lesbar", () => {
+  const json = JSON.stringify({version: 2, notes: "Gottesdienst ".repeat(200000)});
+  const encoded = encodePayload(json);
+  assert.equal(encoded.encoding, "gzip-base64");
+  assert.ok(encoded.payload.length < json.length / 20);
+  assert.equal(decodePayload(encoded), json);
+  assert.equal(decodePayload({payload: "{\"version\":2}"}), "{\"version\":2}", "unkomprimierte Fassungen älterer Versionen");
+  assert.equal(decodePayload({payload: "x", encoding: "brotli"}), null);
+});
+
+test("die gespeicherte Anmeldung liegt nur verschlüsselt auf der Platte", async () => {
+  const folder = mkdtempSync(join(tmpdir(), "pgb-session-"));
+  try {
+    const file = join(folder, "sessions.bin");
+    const store = createSessionStore({file, encrypt: text => Buffer.from(text).reverse(), decrypt: buffer => Buffer.from(buffer).reverse().toString()});
+    const values = {};
+    const Persistence = storedPersistence(values, () => store.set("org/show", {email: "a@b.de", organization: "org", project: "show", values}));
+    const instance = new Persistence();
+    await instance._set("firebase:authUser", {refreshToken: "geheim"});
+    assert.ok(!readFileSync(file, "utf8").includes("geheim"), "Klartext darf nicht in der Datei stehen");
+    const reopened = createSessionStore({file, encrypt: text => Buffer.from(text).reverse(), decrypt: buffer => Buffer.from(buffer).reverse().toString()});
+    assert.deepEqual(reopened.get("org/show").values["firebase:authUser"], {refreshToken: "geheim"});
+    assert.deepEqual(reopened.list().map(entry => entry.email), ["a@b.de"]);
+    reopened.remove("org/show");
+    assert.equal(existsSync(file), false);
+    const locked = createSessionStore({file, encrypt: () => assert.fail(), decrypt: () => assert.fail(), available: () => false});
+    assert.throws(() => locked.set("x", {}), /verschlüsselt/);
+  } finally {
+    rmSync(folder, {recursive: true, force: true});
+  }
+});
+
+test("ohne Verschlüsselung gibt es kein „Angemeldet bleiben“", async () => {
+  const service = createFirebaseWorkspace({verifyAccess: async () => {}, openClient: () => assert.fail("keine Anmeldung")});
+  try {
+    assert.deepEqual(await service.run("remembered"), {available: false, entries: []});
+    await assert.rejects(service.run("login", {organization: "org", project: "show", email: "a@b.de", password: "x", remember: true}), {status: 409});
+    await assert.rejects(service.run("members", {token: "unbekannt"}), {status: 401});
+  } finally {
+    await service.close();
+  }
+});
+
+test("Inventar-Export ohne Sitzungen und Übernahme mit vorheriger Sicherung", async () => {
+  const {createInventoryApi} = require("../lib/inventory-api.cjs");
+  const folder = mkdtempSync(join(tmpdir(), "pgb-inventory-cloud-"));
+  const source = createInventoryApi(join(folder, "a.sqlite"), {});
+  const target = createInventoryApi(join(folder, "b.sqlite"), {});
+  try {
+    await source.run("create", {request: "r1", kind: "device", code: "M", name: "Gerät für den Test", profile: "fixture:1", mode: "standard", count: 1});
+    const exported = await source.exportDatabase();
+    assert.equal(exported.counts.assets, 1);
+    await target.run("snapshot");
+    const result = await target.importDatabase(exported.data);
+    assert.equal(result.replaced, true);
+    assert.ok(existsSync(result.backup), "vorher gesichert");
+    const snapshot = await target.run("snapshot");
+    assert.equal(snapshot.assets.length, 1);
+    await assert.rejects(target.importDatabase(Buffer.from("keine Datenbank")), {status: 409});
+    assert.equal((await target.run("snapshot")).assets.length, 1, "ungültige Daten ändern nichts");
+  } finally {
+    await source.close();
+    await target.close();
+    rmSync(folder, {recursive: true, force: true});
+  }
+});

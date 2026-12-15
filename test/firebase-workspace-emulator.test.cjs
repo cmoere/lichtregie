@@ -139,3 +139,122 @@ test("Firestore prüft Mitgliedschaft, Konflikte, atomare Empfangsbelege und unv
   await denied(releasePath+"/2",admin.idToken,{method:"DELETE"});
   await denied(releasePath+"/2",lead.idToken,{method:"PATCH",fields:{approvedBy:{stringValue:lead.uid}}});
 });
+
+const {mkdtempSync,rmSync}=require("node:fs");
+const {tmpdir}=require("node:os");
+const {join}=require("node:path");
+const {randomBytes}=require("node:crypto");
+const {createSessionStore}=require("../lib/firebase-session-store.cjs");
+
+async function emulatorScope(roles) {
+  const users=await Promise.all(roles.map(()=>createUser()));
+  const scope={organization:randomUUID(),project:randomUUID()};
+  const base="pgbLightV7/"+scope.organization;
+  const path=base+"/projects/"+scope.project;
+  assert.equal((await fsRequest(path,"owner",{method:"PATCH",fields:{name:{stringValue:"Show"}}})).status,200);
+  await Promise.all(roles.flatMap(([orgRole,projectRole],index)=>[
+    orgRole && setRole(base,users[index],orgRole),projectRole && setRole(path,users[index],projectRole)].filter(Boolean)));
+  return {users,scope,base,path};
+}
+
+test("große Projekte werden komprimiert synchronisiert",{skip:!active,timeout:60000},async t=>{
+  const {users:[admin],scope}=await emulatorScope([["admin","lead"]]);
+  const service=createFirebaseWorkspace({emulator:true});
+  t.after(()=>service.close());
+  const session=await service.run("login",{...scope,...admin});
+  await waitReady(service,session.token);
+  const notes="Lichtstimmung ".repeat(250000);
+  const project={version:2,projectName:"Groß",fixtures:[],cues:[],universes:[],lightkey:{format:1,presets:{},notes}};
+  assert.ok(JSON.stringify(project).length>3*1024*1024,"größer als ein Firestore-Dokument");
+  const published=await service.run("publish",{token:session.token,base:0,operation:randomUUID(),project});
+  assert.equal(published.receipt.revision,1);
+  await waitReady(service,session.token,1);
+  assert.equal((await service.run("read",{token:session.token})).project.lightkey.notes.length,notes.length);
+});
+
+test("angemeldet bleiben stellt die Sitzung nach einem Neustart wieder her",{skip:!active,timeout:60000},async t=>{
+  const {users:[editor],scope}=await emulatorScope([["editor","programmer"]]);
+  const folder=mkdtempSync(join(tmpdir(),"pgb-firebase-session-"));
+  t.after(()=>rmSync(folder,{recursive:true,force:true}));
+  const store=()=>createSessionStore({file:join(folder,"sessions.bin"),encrypt:text=>Buffer.from(text).reverse(),decrypt:buffer=>Buffer.from(buffer).reverse().toString()});
+  const first=createFirebaseWorkspace({emulator:true,sessionStore:store()});
+  const login=await first.run("login",{...scope,...editor,remember:true});
+  assert.equal(login.remembered,true);
+  await first.close();
+  const second=createFirebaseWorkspace({emulator:true,sessionStore:store()});
+  t.after(()=>second.close());
+  assert.equal((await second.run("remembered")).entries[0].email,editor.email);
+  const restored=await second.run("restore",scope);
+  assert.equal(restored.uid,editor.uid);
+  assert.equal(restored.writable,true);
+  await second.run("logout",{token:restored.token});
+  assert.deepEqual((await second.run("remembered")).entries,[]);
+  await assert.rejects(second.run("restore",scope),{status:404});
+});
+
+test("Mitglieder, Rollen und Beitrittsanfragen in der App",{skip:!active,timeout:60000},async t=>{
+  const {users:[admin,lead,programmer,newcomer],scope,base,path}=await emulatorScope([["admin","lead"],["editor","lead"],["editor","programmer"],[null,null]]);
+  const service=createFirebaseWorkspace({emulator:true});
+  t.after(()=>service.close());
+  const failed=await service.run("login",{...scope,...newcomer}).catch(error=>error);
+  assert.equal(failed.status,403);
+  assert.equal(failed.canRequest,true);
+  assert.deepEqual(await service.run("request-access",{...scope,...newcomer,name:"Neu",message:"Bitte freischalten"}),{requested:true,uid:newcomer.uid});
+  const a=await service.run("login",{...scope,...admin});
+  const l=await service.run("login",{...scope,...lead});
+  const p=await service.run("login",{...scope,...programmer});
+  const list=await service.run("members",{token:a.token});
+  assert.equal(list.requests[0].email,newcomer.email);
+  assert.ok(list.organization.some(member=>member.uid===lead.uid && member.role==="editor"));
+  await assert.rejects(service.run("members",{token:p.token}),{status:403});
+  await service.run("set-role",{token:a.token,level:"organization",uid:newcomer.uid,role:"editor",email:newcomer.email,name:"Neu"});
+  const granted=await service.run("set-role",{token:a.token,level:"project",uid:newcomer.uid,role:"operator",email:newcomer.email,resolveRequest:true});
+  assert.equal(granted.requests.length,0);
+  assert.ok((await service.run("login",{...scope,...newcomer})).token);
+  const leadView=await service.run("members",{token:l.token});
+  assert.deepEqual(leadView.organization,[]);
+  assert.ok(leadView.project.some(member=>member.uid===newcomer.uid && member.role==="operator"));
+  await service.run("set-role",{token:l.token,level:"project",uid:newcomer.uid,role:"programmer"});
+  await assert.rejects(service.run("set-role",{token:l.token,level:"organization",uid:newcomer.uid,role:"admin"}),{status:403});
+  await assert.rejects(service.run("set-role",{token:a.token,level:"organization",uid:admin.uid,role:null}),{status:409});
+  await assert.rejects(service.run("set-role",{token:l.token,level:"project",uid:lead.uid,role:"viewer"}),{status:409});
+  await denied(base+"/members/"+admin.uid,admin.idToken,{method:"DELETE"});
+  await denied(base+"/members/"+programmer.uid,lead.idToken,{method:"PATCH",fields:{role:{stringValue:"admin"},
+    updatedBy:{stringValue:lead.uid},updatedAt:{timestampValue:new Date().toISOString()}}});
+  await denied(path+"/members/"+lead.uid,programmer.idToken,{method:"DELETE"});
+  await denied(base+"/accessRequests/"+admin.uid,newcomer.idToken,{method:"PATCH",fields:{email:{stringValue:newcomer.email}}});
+  await service.run("set-role",{token:a.token,level:"project",uid:newcomer.uid,role:null});
+  await assert.rejects(service.run("login",{...scope,...newcomer}),{status:403});
+});
+
+test("Inventar und Protokolle werden als geprüfte Revision übertragen",{skip:!active,timeout:120000},async t=>{
+  const {users:[editor,viewer],scope,base}=await emulatorScope([["editor","programmer"],["viewer","viewer"]]);
+  const database=randomBytes(2*1024*1024);
+  let imported=null;
+  const inventory={
+    exportDatabase:async token=>{assert.equal(token,"inventar");return {data:database,counts:{assets:3,protocols:2,accounts:1}};},
+    importDatabase:async(data,token)=>{assert.equal(token,"inventar");imported=data;return {replaced:true,backup:"/tmp/sicherung.sqlite"};}
+  };
+  const service=createFirebaseWorkspace({emulator:true,inventory});
+  t.after(()=>service.close());
+  const e=await service.run("login",{...scope,...editor});
+  const v=await service.run("login",{...scope,...viewer});
+  assert.equal(await service.run("inventory-status",{token:e.token}),null);
+  await assert.rejects(service.run("inventory-upload",{token:v.token,inventoryToken:"inventar"}),{status:403});
+  const first=await service.run("inventory-upload",{token:e.token,inventoryToken:"inventar",base:0,description:"Erster Stand"});
+  assert.equal(first.revision,1);
+  assert.ok(first.parts>=3);
+  assert.equal(first.counts.protocols,2);
+  const second=await service.run("inventory-upload",{token:e.token,inventoryToken:"inventar",base:1});
+  assert.equal(second.revision,2);
+  await assert.rejects(service.run("inventory-upload",{token:e.token,inventoryToken:"inventar",base:1}),{status:409});
+  const result=await service.run("inventory-download",{token:v.token,inventoryToken:"inventar",revision:2});
+  assert.equal(result.revision,2);
+  assert.ok(imported.equals(database));
+  const parts=await fsRequest(base+"/pgbLightInventoryParts?pageSize=300",editor.idToken);
+  const uploads=new Set(((await parts.json()).documents ?? []).map(doc=>doc.fields.upload.stringValue));
+  assert.deepEqual(uploads,new Set([first.upload,second.upload]),"ältere Uploads werden gelöscht");
+  await denied(base+"/pgbLightInventoryParts/"+second.upload+"-0",editor.idToken,{method:"DELETE"});
+  await denied(base+"/pgbLightInventory/current",viewer.idToken,{method:"DELETE"});
+  await denied(base+"/pgbLightInventory/current",null);
+});

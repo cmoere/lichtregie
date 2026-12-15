@@ -1,0 +1,882 @@
+{
+  "schemaVersion": 1,
+  "supportedLocales": [
+    "de",
+    "en"
+  ],
+  "versions": [
+    {
+      "line": "0.15",
+      "builds": [
+        {
+          "version": "0.15.0",
+          "releaseDate": "2026-12-15",
+          "overview": {
+            "label": {
+              "de": "Update-Historie und Firebase-Ausbau",
+              "en": "Update history and Firebase expansion"
+            },
+            "text": {
+              "de": "Alle Versionen mit Neuerungen in den Einstellungen. Firebase: angemeldet bleiben, Mitgliederverwaltung, große Projekte und Inventar in der Cloud.",
+              "en": "All versions with their changes in Settings. Firebase: stay signed in, member management, large projects and inventory in the cloud."
+            }
+          },
+          "sections": {
+            "new": [
+              {
+                "label": {
+                  "de": "Update-Historie",
+                  "en": "Update history"
+                },
+                "text": {
+                  "de": "Unter Einstellungen → Updates und Version stehen alle Versionen mit Neuerungen, Verbesserungen, Korrekturen und Hinweisen, gruppiert nach Versionslinie.",
+                  "en": "Settings → Updates and version lists every version with new features, improvements, fixes and notes, grouped by version line."
+                }
+              },
+              {
+                "label": {
+                  "de": "Angemeldet bleiben",
+                  "en": "Stay signed in"
+                },
+                "text": {
+                  "de": "Die Firebase-Sitzung wird verschlüsselt auf dem Rechner gespeichert. Nach einem Neustart verbindet sich PGB Light automatisch und lädt neue Freigaben.",
+                  "en": "The Firebase session is stored encrypted on the computer. After a restart PGB Light reconnects automatically and downloads new releases."
+                }
+              },
+              {
+                "label": {
+                  "de": "Mitglieder verwalten",
+                  "en": "Manage members"
+                },
+                "text": {
+                  "de": "Neue Konten stellen in der App eine Beitrittsanfrage. Administratoren und die Lichttechnikleitung vergeben und entziehen Rollen direkt im Synchronisationszentrum.",
+                  "en": "New accounts request access in the app. Administrators and the lighting lead grant and revoke roles directly in the sync centre."
+                }
+              },
+              {
+                "label": {
+                  "de": "Inventar in der Cloud",
+                  "en": "Inventory in the cloud"
+                },
+                "text": {
+                  "de": "Inventar, Prüfungen, Protokolle und Fotos lassen sich als geprüfte Revision in Firebase sichern und auf einem anderen Rechner übernehmen. Vorher wird die lokale Datenbank gesichert.",
+                  "en": "Inventory, inspections, protocols and photos can be saved to Firebase as a verified revision and taken over on another computer. The local database is backed up first."
+                }
+              }
+            ],
+            "improved": [
+              {
+                "label": {
+                  "de": "Große Projekte",
+                  "en": "Large projects"
+                },
+                "text": {
+                  "de": "Cloud-Entwürfe und Freigaben werden komprimiert übertragen. Projekte mit Lightkey-Daten passen damit in Firebase.",
+                  "en": "Cloud drafts and releases are transferred compressed, so projects with Lightkey data fit into Firebase."
+                }
+              }
+            ],
+            "fixed": [],
+            "known": [
+              {
+                "label": {
+                  "de": "Firestore-Regeln",
+                  "en": "Firestore rules"
+                },
+                "text": {
+                  "de": "Die neuen Funktionen benötigen die aktualisierten Firestore-Regeln aus diesem Release. Ein Firebase-Administrator spielt sie einmal ein.",
+                  "en": "The new features require the updated Firestore rules from this release. A Firebase administrator deploys them once."
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "line": "0.14",
+      "builds": [
+        {
+          "version": "0.14.0",
+          "releaseDate": "2026-12-15",
+          "overview": {
+            "label": {
+              "de": "Lightkey-Bereich",
+              "en": "Lightkey area"
+            },
+            "text": {
+              "de": "Lightkey-Projekte importieren und mit Lightkey-Logik abspielen: Live-Seiten, Preset-Palette, Design-Ansicht und externe Steuerung.",
+              "en": "Import Lightkey projects and play them back with Lightkey logic: Live pages, Preset Palette, Design view and external control."
+            }
+          },
+          "sections": {
+            "new": [
+              {
+                "label": {
+                  "de": "Lightkey-Import",
+                  "en": "Lightkey import"
+                },
+                "text": {
+                  "de": ".lightkeyproj-Dateien mit Geräteprofilen, Geräten, Adressen, Bühnenpositionen, Presets, Sequenzen, Cues, Live-Seiten und Zuordnungen übernehmen; Importbericht.",
+                  "en": ".lightkeyproj files with fixture profiles, fixtures, addresses, stage positions, presets, sequences, cues, Live pages and bindings; import report."
+                }
+              },
+              {
+                "label": {
+                  "de": "Lightkey-Wiedergabe",
+                  "en": "Lightkey playback"
+                },
+                "text": {
+                  "de": "Mehrere Cues gleichzeitig mit Priorität und LTP, Ein- und Ausblendzeit, Haltezeit, Frame-Regler, Beat, Blind und Freeze.",
+                  "en": "Several cues at once with priority and LTP, fade-in and fade-out, hold time, frame modifiers, beat, blind and freeze."
+                }
+              },
+              {
+                "label": {
+                  "de": "Externe Steuerung",
+                  "en": "External control"
+                },
+                "text": {
+                  "de": "MIDI, Tastatur und OSC mit den Adressen von Lightkey; Zuordnungen lassen sich anlernen.",
+                  "en": "MIDI, keyboard and OSC with Lightkey addresses; bindings can be learned."
+                }
+              }
+            ],
+            "improved": [],
+            "fixed": [],
+            "known": [
+              {
+                "label": {
+                  "de": "Native Effekte",
+                  "en": "Native effects"
+                },
+                "text": {
+                  "de": "Lightkey-Effekte werden als Grundform abgespielt, weil ihr Format nicht dokumentiert ist. Pan/Tilt und Cuelisten nach dem Import an der Anlage prüfen.",
+                  "en": "Lightkey effects play back as a basic form because their format is undocumented. Check pan/tilt and cuelists on the rig after import."
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "line": "0.13",
+      "builds": [
+        {
+          "version": "0.13.0",
+          "releaseDate": "2026-12-14",
+          "overview": {
+            "label": {
+              "de": "Design und Updates wie GottesdienstRegie",
+              "en": "Design and updates like GottesdienstRegie"
+            },
+            "text": {
+              "de": "Gemeinsames PGB-Design mit Petrol-Akzent, Lucide-Symbolen und Systemschrift. Updates werden automatisch gesucht, geladen und installiert.",
+              "en": "Shared PGB design with petrol accent, Lucide icons and system font. Updates are found, downloaded and installed automatically."
+            }
+          },
+          "sections": {
+            "new": [
+              {
+                "label": {
+                  "de": "Updates und Version",
+                  "en": "Updates and version"
+                },
+                "text": {
+                  "de": "Automatische Suche, Abfrage mit „Jetzt installieren“, „Später“ und „Beim Beenden installieren“, Download mit Fortschritt und Restzeit, Beta-Kanal.",
+                  "en": "Automatic check, prompt with “Install now”, “Later” and “Install on quit”, download with progress and remaining time, beta channel."
+                }
+              }
+            ],
+            "improved": [
+              {
+                "label": {
+                  "de": "Design",
+                  "en": "Design"
+                },
+                "text": {
+                  "de": "Graphitflächen, Petrol als Akzentfarbe, dieselben Abstände und Rundungen wie GottesdienstRegie. DMX starten wird bei laufender Ausgabe rot.",
+                  "en": "Graphite surfaces, petrol accent, same spacing and radii as GottesdienstRegie. Start DMX turns red while output runs."
+                }
+              },
+              {
+                "label": {
+                  "de": "Symbole",
+                  "en": "Icons"
+                },
+                "text": {
+                  "de": "Lucide-Symbole mit gleicher Strichstärke, Pfeile statt Aufklapp-Dreiecken.",
+                  "en": "Lucide icons with the same stroke width, chevrons instead of disclosure triangles."
+                }
+              }
+            ],
+            "fixed": [],
+            "known": [
+              {
+                "label": {
+                  "de": "Erstes Update",
+                  "en": "First update"
+                },
+                "text": {
+                  "de": "Das Update von 0.12.0 auf 0.13.0 öffnet noch wie bisher den Installer.",
+                  "en": "The update from 0.12.0 to 0.13.0 still opens the installer as before."
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "line": "0.12",
+      "builds": [
+        {
+          "version": "0.12.0",
+          "releaseDate": "2026-12-14",
+          "overview": {
+            "label": {
+              "de": "Desktop-Betrieb und Prüfportal",
+              "en": "Desktop operation and inspection portal"
+            },
+            "text": {
+              "de": "Bildschirm wach halten, Autostart, Prüfungen am Handy per QR-Code und QR-Scanner.",
+              "en": "Keep screen awake, start at login, inspections on the phone via QR code and QR scanner."
+            }
+          },
+          "sections": {
+            "new": [
+              {
+                "label": {
+                  "de": "Bildschirm wach halten",
+                  "en": "Keep screen awake"
+                },
+                "text": {
+                  "de": "Verhindert den Bildschirm-Ruhezustand während des Betriebs.",
+                  "en": "Prevents display sleep during operation."
+                }
+              },
+              {
+                "label": {
+                  "de": "Autostart",
+                  "en": "Start at login"
+                },
+                "text": {
+                  "de": "PGB Light kann sich bei der Anmeldung öffnen; die DMX-Ausgabe startet weiterhin bewusst.",
+                  "en": "PGB Light can open at login; DMX output is still started deliberately."
+                }
+              },
+              {
+                "label": {
+                  "de": "Prüfportal",
+                  "en": "Inspection portal"
+                },
+                "text": {
+                  "de": "Prüf-Link mit QR-Code für die Erfassung am Handy, mit bis zu drei Fotos und PDF-Ausgabe.",
+                  "en": "Inspection link with QR code for capture on the phone, with up to three photos and PDF output."
+                }
+              },
+              {
+                "label": {
+                  "de": "QR-Scanner",
+                  "en": "QR scanner"
+                },
+                "text": {
+                  "de": "Inventar-QR-Codes per Kamera, Bilddatei oder Eingabe lesen.",
+                  "en": "Read inventory QR codes via camera, image file or input."
+                }
+              }
+            ],
+            "improved": [],
+            "fixed": [],
+            "known": []
+          }
+        }
+      ]
+    },
+    {
+      "line": "0.11",
+      "builds": [
+        {
+          "version": "0.11.0",
+          "releaseDate": "2026-12-14",
+          "overview": {
+            "label": {
+              "de": "Protokolle, Musikshow und Projekte",
+              "en": "Protocols, music show and projects"
+            },
+            "text": {
+              "de": "Geräte- und Betriebsprotokolle, Musikshow mit Audioanalyse, Offline-Projekte und Englisch.",
+              "en": "Device and operation protocols, music show with audio analysis, offline projects and English."
+            }
+          },
+          "sections": {
+            "new": [
+              {
+                "label": {
+                  "de": "Protokolle",
+                  "en": "Protocols"
+                },
+                "text": {
+                  "de": "Prüfungen, Wartungen, Veranstaltungen, Übergaben und Störungen mit Unterschriftsfeld und Druck.",
+                  "en": "Inspections, maintenance, events, handovers and faults with signature field and printing."
+                }
+              },
+              {
+                "label": {
+                  "de": "Musikshow",
+                  "en": "Music show"
+                },
+                "text": {
+                  "de": "Lokale Audioanalyse, stroboskopfreie AutoShow, MIDI Timecode, SMPTE LTC, Ableton Link und OS2L.",
+                  "en": "Local audio analysis, strobe-free AutoShow, MIDI timecode, SMPTE LTC, Ableton Link and OS2L."
+                }
+              },
+              {
+                "label": {
+                  "de": "Projekte und Arbeitsplätze",
+                  "en": "Projects and workstations"
+                },
+                "text": {
+                  "de": "Offline-Projekte im Format .pgblight, Revisionsvergleich und 2D-Vorschau.",
+                  "en": "Offline projects in .pgblight format, revision comparison and 2D preview."
+                }
+              },
+              {
+                "label": {
+                  "de": "Deutsch und Englisch",
+                  "en": "German and English"
+                },
+                "text": {
+                  "de": "Oberfläche und Sicherheitsleitfaden in beiden Sprachen; Programmer mit Befehlszeile, Tastenprofilen und Makros.",
+                  "en": "Interface and safety guide in both languages; programmer with command line, key profiles and macros."
+                }
+              }
+            ],
+            "improved": [],
+            "fixed": [],
+            "known": []
+          }
+        }
+      ]
+    },
+    {
+      "line": "0.10",
+      "builds": [
+        {
+          "version": "0.10.2",
+          "releaseDate": "2026-12-13",
+          "overview": {
+            "label": {
+              "de": "DMX-Ausgabe",
+              "en": "DMX output"
+            },
+            "text": {
+              "de": "Übersicht der Ausgabemethoden und direkter USB-Zugriff auf das EUROLITE MK2 unter macOS.",
+              "en": "Overview of output methods and direct USB access to the EUROLITE MK2 on macOS."
+            }
+          },
+          "sections": {
+            "new": [],
+            "improved": [
+              {
+                "label": {
+                  "de": "DMX-Ausgabe",
+                  "en": "DMX output"
+                },
+                "text": {
+                  "de": "Ausgabemethoden, erkannte Anschlüsse, Anschlussprüfung ohne DMX-Frames und konkrete Hinweise bei belegten Anschlüssen.",
+                  "en": "Output methods, detected ports, port check without DMX frames and concrete hints for busy ports."
+                }
+              }
+            ],
+            "fixed": [],
+            "known": []
+          }
+        },
+        {
+          "version": "0.10.1",
+          "releaseDate": "2026-12-13",
+          "overview": {
+            "label": {
+              "de": "Sichere Universen",
+              "en": "Safe universes"
+            },
+            "text": {
+              "de": "Neue Universen starten ohne physischen Ausgang; USB-Geräte werden eindeutig erkannt.",
+              "en": "New universes start without a physical output; USB devices are identified uniquely."
+            }
+          },
+          "sections": {
+            "new": [],
+            "improved": [
+              {
+                "label": {
+                  "de": "DMX-Interfaces",
+                  "en": "DMX interfaces"
+                },
+                "text": {
+                  "de": "Serielle Anschlüsse und USB-Geräteliste mit Seriennummernprüfung.",
+                  "en": "Serial ports and USB device list with serial number check."
+                }
+              }
+            ],
+            "fixed": [
+              {
+                "label": {
+                  "de": "Cloud-Sicherheit",
+                  "en": "Cloud safety"
+                },
+                "text": {
+                  "de": "Die Cloud-Verwaltung stoppt bei öffentlich lesbaren Entwürfen.",
+                  "en": "Cloud management stops for publicly readable drafts."
+                }
+              }
+            ],
+            "known": []
+          }
+        },
+        {
+          "version": "0.10.0",
+          "releaseDate": "2026-12-13",
+          "overview": {
+            "label": {
+              "de": "PGB Light",
+              "en": "PGB Light"
+            },
+            "text": {
+              "de": "Neue Desktop-Arbeitsfläche, Live-Steuerung, Inventar, Druckzentrum und Firebase-Projektentwürfe.",
+              "en": "New desktop workspace, live control, inventory, print centre and Firebase project drafts."
+            }
+          },
+          "sections": {
+            "new": [
+              {
+                "label": {
+                  "de": "Arbeitsfläche",
+                  "en": "Workspace"
+                },
+                "text": {
+                  "de": "Geräte-Inspector, Suche, Hell-, Dunkel- und Nachtmodus, DMX-Monitor.",
+                  "en": "Fixture inspector, search, light, dark and night mode, DMX monitor."
+                }
+              },
+              {
+                "label": {
+                  "de": "Live-Steuerung",
+                  "en": "Live control"
+                },
+                "text": {
+                  "de": "Anpassbare Szenentasten, Gruppenmaster, Flash, Solo und Überblendungen.",
+                  "en": "Customisable scene buttons, group masters, flash, solo and crossfades."
+                }
+              },
+              {
+                "label": {
+                  "de": "Inventar",
+                  "en": "Inventory"
+                },
+                "text": {
+                  "de": "Anlagenplanung, Rollen, Prüfprotokolle, Ausleihe, Beschaffung und Budget.",
+                  "en": "Installation planning, roles, inspection records, loans, procurement and budget."
+                }
+              },
+              {
+                "label": {
+                  "de": "Druckzentrum",
+                  "en": "Print centre"
+                },
+                "text": {
+                  "de": "Vorschau, PDF und Etiketteneditor für QR und Code 128.",
+                  "en": "Preview, PDF and label editor for QR and Code 128."
+                }
+              },
+              {
+                "label": {
+                  "de": "Firebase-Entwürfe",
+                  "en": "Firebase drafts"
+                },
+                "text": {
+                  "de": "Revisionierte Projektentwürfe mit bewusster Übernahme in die lokale Show.",
+                  "en": "Revised project drafts with deliberate takeover into the local show."
+                }
+              }
+            ],
+            "improved": [],
+            "fixed": [],
+            "known": []
+          }
+        }
+      ]
+    },
+    {
+      "line": "0.9",
+      "builds": [
+        {
+          "version": "0.9.0",
+          "releaseDate": "2026-12-12",
+          "overview": {
+            "label": {
+              "de": "Geräteprofile und Inventar",
+              "en": "Fixture profiles and inventory"
+            },
+            "text": {
+              "de": "Geräteprofile, mehrere DMX-Universen und Inventar.",
+              "en": "Fixture profiles, multiple DMX universes and inventory."
+            }
+          },
+          "sections": {
+            "new": [
+              {
+                "label": {
+                  "de": "Geräteprofile",
+                  "en": "Fixture profiles"
+                },
+                "text": {
+                  "de": "Profile mit DMX-Modi und Gerätebibliothek.",
+                  "en": "Profiles with DMX modes and fixture library."
+                }
+              },
+              {
+                "label": {
+                  "de": "Mehrere Universen",
+                  "en": "Multiple universes"
+                },
+                "text": {
+                  "de": "Patch über mehrere DMX-Universen.",
+                  "en": "Patching across multiple DMX universes."
+                }
+              },
+              {
+                "label": {
+                  "de": "Inventar",
+                  "en": "Inventory"
+                },
+                "text": {
+                  "de": "Erste Inventarverwaltung mit lokaler Datenbank.",
+                  "en": "First inventory management with a local database."
+                }
+              }
+            ],
+            "improved": [],
+            "fixed": [],
+            "known": []
+          }
+        }
+      ]
+    },
+    {
+      "line": "0.8",
+      "builds": [
+        {
+          "version": "0.8.2",
+          "releaseDate": "2026-12-12",
+          "overview": {
+            "label": {
+              "de": "EUROLITE MK2",
+              "en": "EUROLITE MK2"
+            },
+            "text": {
+              "de": "Native FTDI-Ausgabe für das EUROLITE USB-DMX512 PRO MK2.",
+              "en": "Native FTDI output for the EUROLITE USB-DMX512 PRO MK2."
+            }
+          },
+          "sections": {
+            "new": [
+              {
+                "label": {
+                  "de": "FTDI-Ausgabe",
+                  "en": "FTDI output"
+                },
+                "text": {
+                  "de": "Direkte serielle Ausgabe an das EUROLITE MK2.",
+                  "en": "Direct serial output to the EUROLITE MK2."
+                }
+              }
+            ],
+            "improved": [],
+            "fixed": [],
+            "known": []
+          }
+        },
+        {
+          "version": "0.8.1",
+          "releaseDate": "2026-12-12",
+          "overview": {
+            "label": {
+              "de": "DMX-Monitor",
+              "en": "DMX monitor"
+            },
+            "text": {
+              "de": "Der Kanalmonitor erscheint erst bei laufender Hardware-Ausgabe.",
+              "en": "The channel monitor appears only while hardware output runs."
+            }
+          },
+          "sections": {
+            "new": [],
+            "improved": [],
+            "fixed": [
+              {
+                "label": {
+                  "de": "Monitor",
+                  "en": "Monitor"
+                },
+                "text": {
+                  "de": "Kein Kanalmonitor ohne echte Ausgabe.",
+                  "en": "No channel monitor without real output."
+                }
+              }
+            ],
+            "known": []
+          }
+        },
+        {
+          "version": "0.8.0",
+          "releaseDate": "2026-12-12",
+          "overview": {
+            "label": {
+              "de": "Echte DMX-Ausgabe",
+              "en": "Real DMX output"
+            },
+            "text": {
+              "de": "Die simulierte Ausgabe entfällt; PGB Light sendet nur an geprüfte USB-DMX-Interfaces.",
+              "en": "Simulated output removed; PGB Light only sends to verified USB-DMX interfaces."
+            }
+          },
+          "sections": {
+            "new": [],
+            "improved": [
+              {
+                "label": {
+                  "de": "USB-DMX",
+                  "en": "USB-DMX"
+                },
+                "text": {
+                  "de": "Ausgabe nur an geprüfte Interfaces.",
+                  "en": "Output only to verified interfaces."
+                }
+              }
+            ],
+            "fixed": [],
+            "known": []
+          }
+        }
+      ]
+    },
+    {
+      "line": "0.7",
+      "builds": [
+        {
+          "version": "0.7.0",
+          "releaseDate": "2026-12-12",
+          "overview": {
+            "label": {
+              "de": "Geräte und Bühnenplan",
+              "en": "Fixtures and stage layout"
+            },
+            "text": {
+              "de": "Programmierung je Gerät und Bühnenansicht.",
+              "en": "Per-fixture programming and stage view."
+            }
+          },
+          "sections": {
+            "new": [
+              {
+                "label": {
+                  "de": "Bühnenansicht",
+                  "en": "Stage view"
+                },
+                "text": {
+                  "de": "Geräte auf einem Bühnenplan anordnen.",
+                  "en": "Arrange fixtures on a stage plan."
+                }
+              }
+            ],
+            "improved": [],
+            "fixed": [],
+            "known": []
+          }
+        }
+      ]
+    },
+    {
+      "line": "0.6",
+      "builds": [
+        {
+          "version": "0.6.0",
+          "releaseDate": "2026-12-11",
+          "overview": {
+            "label": {
+              "de": "Patch, Programmer und Live",
+              "en": "Patch, programmer and live"
+            },
+            "text": {
+              "de": "Getrennte Arbeitsbereiche für Patch, Programmer und Live-Betrieb.",
+              "en": "Separate workspaces for patch, programmer and live operation."
+            }
+          },
+          "sections": {
+            "new": [
+              {
+                "label": {
+                  "de": "Arbeitsbereiche",
+                  "en": "Workspaces"
+                },
+                "text": {
+                  "de": "Patch, Programmer und Live als eigene Ansichten.",
+                  "en": "Patch, programmer and live as separate views."
+                }
+              }
+            ],
+            "improved": [],
+            "fixed": [],
+            "known": []
+          }
+        }
+      ]
+    },
+    {
+      "line": "0.5",
+      "builds": [
+        {
+          "version": "0.5.0",
+          "releaseDate": "2026-12-11",
+          "overview": {
+            "label": {
+              "de": "Menüs und Updates",
+              "en": "Menus and updates"
+            },
+            "text": {
+              "de": "Deutsche Menüs, geprüfte Updates, Darstellung und Online-Szenenplan.",
+              "en": "German menus, verified updates, appearance and online scene plan."
+            }
+          },
+          "sections": {
+            "new": [
+              {
+                "label": {
+                  "de": "Updates",
+                  "en": "Updates"
+                },
+                "text": {
+                  "de": "Updatesuche mit Prüfsumme.",
+                  "en": "Update check with checksum."
+                }
+              },
+              {
+                "label": {
+                  "de": "Darstellung",
+                  "en": "Appearance"
+                },
+                "text": {
+                  "de": "Hell, Dunkel und Systemeinstellung.",
+                  "en": "Light, dark and system."
+                }
+              }
+            ],
+            "improved": [],
+            "fixed": [],
+            "known": []
+          }
+        }
+      ]
+    },
+    {
+      "line": "0.4",
+      "builds": [
+        {
+          "version": "0.4.0",
+          "releaseDate": "2026-12-11",
+          "overview": {
+            "label": {
+              "de": "Gottesdienst-Szenen",
+              "en": "Worship scenes"
+            },
+            "text": {
+              "de": "Szenensteuerung für den Gottesdienst und Gemeinde-Logo.",
+              "en": "Scene control for services and congregation logo."
+            }
+          },
+          "sections": {
+            "new": [
+              {
+                "label": {
+                  "de": "Szenen",
+                  "en": "Scenes"
+                },
+                "text": {
+                  "de": "Szenentasten für den Gottesdienstablauf.",
+                  "en": "Scene buttons for the service."
+                }
+              }
+            ],
+            "improved": [],
+            "fixed": [],
+            "known": []
+          }
+        }
+      ]
+    },
+    {
+      "line": "0.3",
+      "builds": [
+        {
+          "version": "0.3.0",
+          "releaseDate": "2026-12-11",
+          "overview": {
+            "label": {
+              "de": "Desktop-Installer",
+              "en": "Desktop installers"
+            },
+            "text": {
+              "de": "Installer für macOS und Windows.",
+              "en": "Installers for macOS and Windows."
+            }
+          },
+          "sections": {
+            "new": [
+              {
+                "label": {
+                  "de": "Installer",
+                  "en": "Installers"
+                },
+                "text": {
+                  "de": "DMG für macOS (Apple-Chip, Intel) und EXE für Windows.",
+                  "en": "DMG for macOS (Apple chip, Intel) and EXE for Windows."
+                }
+              }
+            ],
+            "improved": [],
+            "fixed": [],
+            "known": []
+          }
+        }
+      ]
+    },
+    {
+      "line": "0.2",
+      "builds": [
+        {
+          "version": "0.2.0",
+          "releaseDate": "2026-12-11",
+          "overview": {
+            "label": {
+              "de": "Erste Version",
+              "en": "First version"
+            },
+            "text": {
+              "de": "Erste veröffentlichte Lichtregie für macOS und Windows.",
+              "en": "First published Lichtregie for macOS and Windows."
+            }
+          },
+          "sections": {
+            "new": [],
+            "improved": [],
+            "fixed": [],
+            "known": []
+          }
+        }
+      ]
+    }
+  ]
+}

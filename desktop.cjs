@@ -3,7 +3,7 @@
 const {basename,join} = require("node:path");
 const {tmpdir} = require("node:os");
 const {mkdtemp,readFile,rm,stat,writeFile} = require("node:fs/promises");
-const {app, BrowserWindow, desktopCapturer, dialog, ipcMain, Menu, nativeTheme, powerSaveBlocker, screen, session, shell} = require("electron");
+const {app, BrowserWindow, desktopCapturer, dialog, ipcMain, Menu, nativeTheme, powerSaveBlocker, safeStorage, screen, session, shell} = require("electron");
 const {startServer, stopServer, startupError,authorizeLocalWorkspace} = require("./server.cjs");
 const {findUpdate, downloadUpdate} = require("./lib/updates.cjs");
 const {createUpdateManager, createUpdatePreferences} = require("./lib/update-manager.cjs");
@@ -205,7 +205,9 @@ async function openWindow() {
   const inventoryPath = smokeInventory ? join(smokeInventory, "inventory.sqlite") :
     process.env.LICHTREGIE_INVENTORY_DB || join(app.getPath("userData"), "inventory.sqlite");
   starting = startServer({inventoryPath, inventoryEnvironment: smokeTest ? {} : process.env,
-    remoteOnly:process.argv.includes("--remote") || process.env.PGB_LIGHT_REMOTE_ONLY==="1"});
+    remoteOnly:process.argv.includes("--remote") || process.env.PGB_LIGHT_REMOTE_ONLY==="1",
+    secureStore:smokeTest ? null : {available:()=>safeStorage.isEncryptionAvailable(),
+      encrypt:text=>safeStorage.encryptString(text),decrypt:buffer=>safeStorage.decryptString(buffer)}});
   const url = await starting;
   if (quitting) return;
   desktopSettings = createDesktopSettings({app,powerSaveBlocker,directory:smokeInventory || app.getPath("userData"),

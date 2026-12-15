@@ -8,7 +8,10 @@ function element(tag,label="") {
 }
 const preview=value=>value===undefined?"Nicht vorhanden":JSON.stringify(value,null,2).slice(0,3200);
 
-export function mountFirebaseWorkspace(host,{request,getProject,openDraft,onStatus,onReleases}) {
+const organizationRoleNames={admin:"Administrator",editor:"Bearbeiter",viewer:"Lesen"};
+const projectRoleNames={lead:"Lichttechnikleitung",programmer:"Programmierung",editor:"Bearbeitung",operator:"Bedienung vor Ort",viewer:"Lesen"};
+
+export function mountFirebaseWorkspace(host,{request,getProject,openDraft,onStatus,onReleases,getInventoryToken=()=>"",onInventoryReplaced=()=>{}}) {
   const login=element("form");
   login.className="pgb-firebase-form";
   const panel=element("section");
@@ -54,8 +57,24 @@ export function mountFirebaseWorkspace(host,{request,getProject,openDraft,onStat
     fields[key]=control;
     login.append(caption,control);
   }
+  const rememberBox=element("input");
+  Object.assign(rememberBox,{type:"checkbox",id:"pgb-cloud-remember",checked:true});
+  const rememberLabel=element("label","Angemeldet bleiben");
+  rememberLabel.htmlFor=rememberBox.id;
+  const rememberRow=element("div");
+  rememberRow.className="pgb-firebase-remember";
+  rememberRow.append(rememberBox,rememberLabel);
   const signIn=element("button","Bei Firebase anmelden");
-  login.append(signIn);
+  const requestAccess=element("button","Zugang beantragen");
+  requestAccess.type="button";
+  requestAccess.hidden=true;
+  login.append(rememberRow,signIn,requestAccess);
+  let rememberAvailable=false;
+  let lastAttempt=null;
+  const membersView=element("details");
+  membersView.className="pgb-firebase-members";
+  const inventoryView=element("details");
+  inventoryView.className="pgb-firebase-inventory";
   const review=button("Cloud-Entwurf prüfen",readDraft);
   const open=button("Cloud-Entwurf als Offline-Projekt öffnen",async()=>{
     if (journal.pending) throw Error("Löse zuerst die ausstehende Synchronisation.");
@@ -83,11 +102,11 @@ export function mountFirebaseWorkspace(host,{request,getProject,openDraft,onStat
     finally {
       token="";workspace=null;offlineScope="";journal={};remoteDraft=null;downloaded=0;
       localStorage.removeItem("pgb-last-sync-workspace");
-      summary.replaceChildren();renderConflicts();
+      summary.replaceChildren();renderConflicts();membersView.replaceChildren();inventoryView.replaceChildren();
     }
   });
   actions.append(review,stage,ready,retry,cancel,releases,logout);
-  panel.append(details,note,actions,summary,open,approve,conflictView);
+  panel.append(details,note,actions,summary,open,approve,conflictView,inventoryView,membersView);
   host.append(login,connection,panel,message);
 
   function key() {
@@ -128,6 +147,9 @@ export function mountFirebaseWorkspace(host,{request,getProject,openDraft,onStat
     approve.disabled=running || !connected || workspace?.remote?.revision!==remoteDraft?.revision;
     logout.disabled=running;
     logout.hidden=!workspace;
+    rememberRow.hidden=!rememberAvailable;
+    membersView.hidden=!workspace?.manager;
+    inventoryView.hidden=!workspace;
   }
   async function command(task,{background=false}={}) {
     if (running) return;
@@ -250,6 +272,10 @@ export function mountFirebaseWorkspace(host,{request,getProject,openDraft,onStat
     try {workspace=await send("status");downloaded=Math.max(downloaded,workspace.downloaded);}
     catch (error) {
       if (error.status!==401) {workspace={...workspace,connected:false};return;}
+      if (workspace.remembered) {
+        try {await adopt(await send("restore",workspace.scope));return;}
+        catch {/* fall through to a manual sign-in */}
+      }
       offlineScope=key();
       token="";workspace=null;remoteDraft=null;
       throw Error("Firebase-Sitzung abgelaufen. Melde dich erneut an, um ausstehende Änderungen zu übertragen.");
@@ -258,12 +284,8 @@ export function mountFirebaseWorkspace(host,{request,getProject,openDraft,onStat
       if (workspace.connected && workspace.approved?.revision>downloaded) await downloadReleases();
     } finally {await pump();}
   }
-  login.addEventListener("submit",event=>{
-    event.preventDefault();
-    const body=Object.fromEntries(Object.entries(fields).map(([field,node])=>[field,node.value]));
-    fields.password.value="";
-    void command(async()=>{
-      workspace=await send("login",body);
+  async function adopt(next) {
+      workspace=next;
       token=workspace.token;
       delete workspace.token;
       offlineScope=key();
@@ -281,9 +303,136 @@ export function mountFirebaseWorkspace(host,{request,getProject,openDraft,onStat
       await updateJournal({...journal,writable:workspace.writable});
       downloaded=workspace.downloaded;cooldown=0;choices={};remoteDraft=null;
       renderConflicts();
+      membersView.open=false;inventoryView.open=false;
+      renderMembers(null);
+      renderInventory(null);
+  }
+  login.addEventListener("submit",event=>{
+    event.preventDefault();
+    const body={...Object.fromEntries(Object.entries(fields).map(([field,node])=>[field,node.value])),remember:rememberAvailable && rememberBox.checked};
+    fields.password.value="";
+    requestAccess.hidden=true;
+    void command(async()=>{
+      try {await adopt(await send("login",body));lastAttempt=null;}
+      catch (error) {
+        lastAttempt=error.canRequest ? body : null;
+        requestAccess.hidden=!error.canRequest;
+        throw error;
+      }
     });
   });
+  requestAccess.addEventListener("click",()=>{
+    const attempt=lastAttempt;
+    if (!attempt) return;
+    const name=prompt("Dein Name für die Anfrage:", "") ?? "";
+    const note_=prompt("Kurze Nachricht an die Verwaltung (optional):", "") ?? "";
+    void command(async()=>{
+      await send("request-access",{...attempt,name,message:note_});
+      lastAttempt=null;
+      requestAccess.hidden=true;
+      message.textContent="Zugang beantragt. Eine Administratorin oder ein Administrator schaltet dich im Synchronisationszentrum frei.";
+    });
+  });
+
+  // Members and roles
+  async function loadMembers() {
+    renderMembers(await send("members"));
+  }
+  function roleSelect(names,value,label) {
+    const select=element("select");
+    select.setAttribute("aria-label",label);
+    select.add(new Option("Keine Rolle",""));
+    for (const [role,name] of Object.entries(names)) select.add(new Option(name,role));
+    select.value=value || "";
+    return select;
+  }
+  function renderMembers(data) {
+    membersView.replaceChildren(element("summary","Mitglieder und Rollen"));
+    if (!data) {
+      membersView.append(button("Mitglieder laden",loadMembers));
+      return;
+    }
+    const change=(level,member,role,extra={})=>command(async()=>{
+      if (!role && !confirm(`Rolle von ${member.email || member.uid} entfernen?`)) return;
+      renderMembers(await send("set-role",{level,uid:member.uid,role:role || null,email:member.email,name:member.name,...extra}));
+    });
+    if (data.requests.length) {
+      membersView.append(element("h4","Beitrittsanfragen"));
+      for (const entry of data.requests) {
+        const row=element("div");
+        row.className="pgb-member-row";
+        const organization=roleSelect(organizationRoleNames,"viewer","Organisationsrolle");
+        const project=roleSelect(projectRoleNames,entry.project===workspace.scope.project ? "operator" : "","Projektrolle");
+        row.append(element("span",`${entry.name || entry.email} · ${entry.email}${entry.message ? " · „"+entry.message+"“" : ""}`),organization,project,
+          button("Freischalten",async()=>{
+            await send("set-role",{level:"organization",uid:entry.uid,role:organization.value || "viewer",email:entry.email,name:entry.name});
+            renderMembers(project.value ? await send("set-role",{level:"project",uid:entry.uid,role:project.value,email:entry.email,name:entry.name,resolveRequest:true})
+              : await send("dismiss-request",{uid:entry.uid}));
+          }),
+          button("Ablehnen",async()=>renderMembers(await send("dismiss-request",{uid:entry.uid}))));
+        membersView.append(row);
+      }
+    }
+    for (const [level,title,list,names] of [["organization","Organisation",data.organization,organizationRoleNames],["project","Projekt",data.project,projectRoleNames]]) {
+      if (level==="organization" && !data.admin) continue;
+      membersView.append(element("h4",title));
+      if (!list.length) membersView.append(element("p","Keine Einträge."));
+      for (const member of list) {
+        const row=element("div");
+        row.className="pgb-member-row";
+        const select=roleSelect(names,member.role,`Rolle von ${member.email || member.uid}`);
+        select.addEventListener("change",()=>void change(level,member,select.value));
+        row.append(element("span",(member.name || member.email || member.uid)+(member.uid===data.self ? " (du)" : "")+(member.email && member.name ? " · "+member.email : "")),select);
+        membersView.append(row);
+      }
+    }
+    membersView.append(element("p","Neue Personen melden sich mit ihrem Firebase-Konto an und stellen dort eine Beitrittsanfrage."),button("Aktualisieren",loadMembers));
+  }
+
+  // Inventory, inspections and protocols
+  async function loadInventory() {
+    renderInventory(await send("inventory-status") ?? {revision:0});
+  }
+  function renderInventory(state) {
+    inventoryView.replaceChildren(element("summary","Inventar und Protokolle in der Cloud"));
+    inventoryView.append(element("p","Inventar, Prüfungen, Protokolle und Fotos werden als vollständiger, geprüfter Stand übertragen. Bei der Übernahme ersetzt der Cloud-Stand das lokale Inventar; die bisherige Datenbank wird vorher gesichert."));
+    if (!state) { inventoryView.append(button("Cloud-Stand prüfen",loadInventory)); return; }
+    inventoryView.append(element("p",state.revision ? `Cloud-Stand ${state.revision} · ${dateTime.format(state.editedAt)} · ${state.authorEmail || state.author} · ${state.counts?.assets ?? 0} Objekte · ${state.counts?.protocols ?? 0} Protokolle · ${state.description}` : "In Firebase liegt noch kein Inventarstand."));
+    if (workspace?.inventoryWritable) {
+      inventoryView.append(button("Lokales Inventar hochladen",async()=>{
+        if (!confirm("Das lokale Inventar mit allen Protokollen und Fotos als neuen Cloud-Stand hochladen?")) return;
+        renderInventory(await send("inventory-upload",{base:state.revision,inventoryToken:getInventoryToken(),description:note.value.trim()}));
+        message.textContent="Inventar hochgeladen.";
+      }));
+    }
+    if (state.revision) {
+      inventoryView.append(button("Cloud-Stand übernehmen",async()=>{
+        if (!confirm(`Cloud-Stand ${state.revision} übernehmen? Das lokale Inventar wird ersetzt; vorher legt PGB Light eine Sicherung an.`)) return;
+        const result=await send("inventory-download",{revision:state.revision,inventoryToken:getInventoryToken()});
+        message.textContent=`Cloud-Stand ${result.revision} übernommen. Sicherung: ${result.backup}`;
+        onInventoryReplaced();
+      }));
+    }
+    inventoryView.append(button("Aktualisieren",loadInventory));
+  }
   try {offlineScope=localStorage.getItem("pgb-last-sync-workspace") || "";} catch {}
+  void (async()=>{
+    try {
+      const remembered=await request("/firebase/workspace",{action:"remembered",body:{}});
+      rememberAvailable=remembered.available;
+      const preferred=remembered.entries.find(entry=>offlineScope.endsWith(`:${entry.organization}:${entry.project}`)) ?? remembered.entries[0];
+      if (preferred) {
+        fields.organization.value=preferred.organization;
+        fields.project.value=preferred.project;
+        fields.email.value=preferred.email ?? "";
+        await command(async()=>{
+          try {await adopt(await send("restore",{organization:preferred.organization,project:preferred.project}));}
+          catch (error) {throw Error("Automatische Anmeldung nicht möglich: "+error.message);}
+        },{background:true});
+      }
+    } catch {/* Without the desktop app there is no remembered sign-in. */}
+    show();
+  })();
   if (offlineScope) void command(async()=>{journal=await local(offlineScope) || {};renderConflicts();},{background:true});
   setInterval(()=>{if (workspace) void command(poll,{background:true});},3000);
   window.addEventListener("offline",show);

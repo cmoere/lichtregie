@@ -1,6 +1,6 @@
 {
   "name": "lichtregie",
-  "version": "0.14.0",
+  "version": "0.15.0",
   "private": true,
   "productName": "Lichtregie",
   "main": "desktop.cjs",
@@ -38,7 +38,10 @@
       "package.json"
     ],
     "extraResources": [
-      {"from": "helpers/pgb-dj-bridge.py", "to": "helpers/pgb-dj-bridge.py"}
+      {
+        "from": "helpers/pgb-dj-bridge.py",
+        "to": "helpers/pgb-dj-bridge.py"
+      }
     ],
     "mac": {
       "target": "dmg",

@@ -148,3 +148,33 @@ img, svg, a { -webkit-user-drag:none; }
 #lps .pgb-setting-check small, #lps .pgb-update-channel small { color:var(--secondary); font-size:11px; line-height:1.4; }
 #lps .pgb-update-notes[hidden] { display:none; }
 #lps .pgb-update-notes p { white-space:pre-wrap; color:var(--secondary); font-size:12px; line-height:1.5; max-height:280px; overflow:auto; }
+
+/* Update history (Versionshinweise) like GottesdienstRegie. */
+#lps .pgb-release-history { display:grid; gap:6px; }
+#lps .pgb-release-web { justify-self:start; }
+#lps .pgb-release-line { border:1px solid var(--line); border-radius:var(--radius-control); background:color-mix(in srgb,var(--sidebar) 55%,transparent); }
+#lps .pgb-release-line > summary { padding:8px 10px; font-weight:600; }
+#lps .pgb-release-build { margin:0 8px 8px; border:1px solid var(--line); border-radius:var(--radius-control); background:var(--paper); }
+#lps .pgb-release-build[data-current=true] { border-color:var(--accent-fill); }
+#lps .pgb-release-build > summary { display:flex; align-items:baseline; gap:10px; padding:7px 10px; }
+#lps .pgb-release-build > summary span { font-weight:600; font-variant-numeric:tabular-nums; }
+#lps .pgb-release-build > summary small { color:var(--secondary); font-size:11px; }
+#lps .pgb-release-build section { padding:2px 12px 8px 28px; }
+#lps .pgb-release-build h4 { margin:6px 0 4px; font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:var(--secondary); }
+#lps .pgb-release-build section:first-of-type h4 { text-transform:none; letter-spacing:normal; color:var(--text); font-size:13px; }
+#lps .pgb-release-build p { margin:0 0 4px; font-size:12px; line-height:1.5; }
+#lps .pgb-release-build p b { font-weight:600; }
+#lps .pgb-release-new h4 { color:var(--success); }
+#lps .pgb-release-fixed h4 { color:var(--brand-accent); }
+#lps .pgb-release-known h4 { color:var(--warning); }
+
+/* Sync centre: remember me, members, cloud inventory. */
+#lps .pgb-firebase-remember { grid-column:2; display:flex; align-items:center; gap:8px; font-size:12px; }
+#lps .pgb-firebase-remember[hidden] { display:none; }
+#lps :is(.pgb-firebase-members,.pgb-firebase-inventory) { margin-top:var(--space-3); padding:var(--space-3); border:1px solid var(--line); border-radius:var(--radius-panel); background:var(--paper); }
+#lps :is(.pgb-firebase-members,.pgb-firebase-inventory)[hidden] { display:none; }
+#lps :is(.pgb-firebase-members,.pgb-firebase-inventory) > summary { font-weight:600; }
+#lps :is(.pgb-firebase-members,.pgb-firebase-inventory) h4 { margin:12px 0 6px; font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:var(--secondary); }
+#lps :is(.pgb-firebase-members,.pgb-firebase-inventory) p { color:var(--secondary); font-size:12px; }
+#lps .pgb-member-row { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:6px 0; border-bottom:1px solid var(--line); }
+#lps .pgb-member-row > span { flex:1 1 260px; min-width:0; overflow-wrap:anywhere; }

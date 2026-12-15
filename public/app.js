@@ -888,7 +888,8 @@ if (window.lichtregie) {
   field("online-signin").hidden = false;
   field("online-import").hidden = false;
   field("online-save").hidden = false;
-  if (window.lichtregie.updates) updateSettings = mountUpdateSettings(field("update-setting"), window.lichtregie.updates);
+  if (window.lichtregie.updates) updateSettings = mountUpdateSettings(field("update-setting"), {...window.lichtregie.updates,
+    openWeb: () => window.lichtregie.openSource("https://github.com/cmoere/lichtregie/releases")});
   field("online-signin").addEventListener("click", openOnline);
   field("online-import").addEventListener("click", importOnline);
   field("online-save").addEventListener("click", publishLocalScenes);
@@ -1971,7 +1972,8 @@ function renderOutputSettings() {
 async function request(path, data, {signal} = {}) {
   const headers = {"X-Lichtpult-Key": dmxKey};
   const timeout = AbortSignal.timeout(["/profiles/ai/analyze","/local-assistant/chat"].includes(path) ? 180000 :
-    ["/outputs/start","/inventory","/show-workspace","/inspection-portal"].includes(path) ? 15000 : path === "/firebase/workspace" ? 28000 :
+    ["/outputs/start","/inventory","/show-workspace","/inspection-portal"].includes(path) ? 15000 :
+    path === "/firebase/workspace" ? (String(data?.action).startsWith("inventory-") ? 300000 : 28000) :
     ["/usb-devices", "/eurolite-usb", "/probe"].includes(path) ? 13500 : path === "/ports" ? 5000 : 2500);
   const options = {headers, signal: signal ? AbortSignal.any([signal, timeout]) : timeout};
   if (data !== undefined) {
@@ -1981,7 +1983,7 @@ async function request(path, data, {signal} = {}) {
   }
   const response = await fetch(path, options);
   const result = await response.json();
-  if (!response.ok) throw Object.assign(Error(result.error || "Die lokale Verbindung ist fehlgeschlagen."),{status:response.status,paused:result.paused===true});
+  if (!response.ok) throw Object.assign(Error(result.error || "Die lokale Verbindung ist fehlgeschlagen."),{status:response.status,paused:result.paused===true,canRequest:result.canRequest===true});
   return result;
 }
 function status(label, level = "info") {
@@ -2424,7 +2426,9 @@ mountFirebaseWorkspace(field("cloud-content"),{
   getProject:async()=>{await remoteWorkspace.flush();return localProjectWithInventory();},
   openDraft:project=>remoteWorkspace.openProject(project),
   onStatus:text=>{field("cloud-status").textContent=text;},
-  onReleases:()=>{void remoteWorkspace?.refresh();}
+  onReleases:()=>{void remoteWorkspace?.refresh();},
+  getInventoryToken:()=>inventory.getToken(),
+  onInventoryReplaced:()=>{void refreshInventory();}
 });
 
 function projectTitle() { return state.projectName || "Unbenanntes Projekt"; }

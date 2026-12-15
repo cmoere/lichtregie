@@ -1,4 +1,4 @@
-import {localize, uiLocale} from "./i18n.mjs";
+import {localize, uiLanguage, uiLocale} from "./i18n.mjs";
 import {attachIcon} from "./icons.mjs";
 
 /* "Updates und Version" panel: same states, buttons and options as in GottesdienstRegie. */
@@ -149,6 +149,7 @@ export function mountUpdateSettings(root, api) {
     try {
       const meta = await api.metadata();
       field("update-version").textContent = meta.version;
+      void loadHistory(meta.version);
       field("update-installed").textContent = date.format(new Date(meta.installedAt));
       field("update-modified").textContent = date.format(new Date(meta.modifiedAt));
       field("update-size").textContent = megabytes.format(meta.fileSize / 1024 / 1024);
@@ -156,9 +157,82 @@ export function mountUpdateSettings(root, api) {
       field("update-details").hidden = false;
     } catch {
       field("update-details").hidden = true;
+      void loadHistory(null);
+    }
+  }
+
+  let history = null;
+  async function loadHistory(version) {
+    const host = field("release-history");
+    if (!host) return;
+    try {
+      history ??= await fetch("/releases.json").then(response => { if (!response.ok) throw Error(); return response.json(); });
+      renderReleaseHistory(host, history, {current: version, openWeb: api.openWeb});
+    } catch {
+      host.replaceChildren(Object.assign(document.createElement("p"), {textContent: localize("Versionshinweise konnten nicht geladen werden.")}));
     }
   }
 
   void refresh();
-  return {refresh, focus: () => root.scrollIntoView({block: "start"})};
+  return {refresh, loadHistory, focus: () => root.scrollIntoView({block: "start"})};
+}
+
+/* Update history like GottesdienstRegie: version lines, builds with overview and sections. */
+const categoryNames = {new: "Neu", improved: "Verbessert", fixed: "Behoben", security: "Sicherheit", known: "Noch offen / Hinweise"};
+
+export function releaseText(value, language = uiLanguage) {
+  if (typeof value === "string") return value;
+  return value?.[language] ?? value?.de ?? value?.en ?? "";
+}
+
+export function renderReleaseHistory(host, data, {current, language = uiLanguage, openWeb} = {}) {
+  const make = (tag, text, className) => {
+    const node = document.createElement(tag);
+    if (text) node.textContent = text;
+    if (className) node.className = className;
+    return node;
+  };
+  const date = new Intl.DateTimeFormat(uiLocale, {dateStyle: "long"});
+  host.replaceChildren();
+  if (openWeb) {
+    const web = make("button", localize("Versionshinweise im Web öffnen"), "pgb-release-web");
+    web.type = "button";
+    web.addEventListener("click", openWeb);
+    attachIcon(web, "upload");
+    host.append(web);
+  }
+  (data?.versions ?? []).forEach((line, lineIndex) => {
+    const lineNode = make("details", "", "pgb-release-line");
+    lineNode.open = lineIndex === 0 || line.builds.some(build => build.version === current);
+    lineNode.append(make("summary", `${localize("Version")} ${line.line}`));
+    line.builds.forEach((build, buildIndex) => {
+      const buildNode = make("details", "", "pgb-release-build");
+      buildNode.open = build.version === current || (lineIndex === 0 && buildIndex === 0 && !current);
+      const summary = make("summary");
+      summary.append(make("span", build.version));
+      const meta = make("small", build.releaseDate ? date.format(new Date(build.releaseDate + "T12:00:00")) : "");
+      if (build.version === current) meta.textContent += ` · ${localize("Aktuelle Version")}`;
+      summary.append(meta);
+      if (build.version === current) buildNode.dataset.current = "true";
+      buildNode.append(summary);
+      if (build.overview) {
+        const overview = make("section");
+        overview.append(make("h4", releaseText(build.overview.label, language)), make("p", releaseText(build.overview.text, language)));
+        buildNode.append(overview);
+      }
+      for (const [key, entries] of Object.entries(build.sections ?? {})) {
+        if (!entries?.length) continue;
+        const section = make("section", "", `pgb-release-${key}`);
+        section.append(make("h4", localize(categoryNames[key] ?? key)));
+        for (const entry of entries) {
+          const row = make("p");
+          row.append(make("b", releaseText(entry.label, language) + ": "), make("span", releaseText(entry.text, language)));
+          section.append(row);
+        }
+        buildNode.append(section);
+      }
+      lineNode.append(buildNode);
+    });
+    host.append(lineNode);
+  });
 }
