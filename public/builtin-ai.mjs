@@ -28,13 +28,17 @@ export function mountBuiltinAi(container, {request, onChange, compact = false} =
   const actions = element("div", "pgb-builtin-ai-actions");
   const download = element("button", "pgb-builtin-ai-download", "KI-Modell herunterladen");
   download.type = "button";
-  const cancel = element("button", "", "Abbrechen");
+  const cancel = element("button", "", "Download stoppen");
   cancel.type = "button";
   const remove = element("button", "pgb-builtin-ai-remove", "Modell entfernen");
   remove.type = "button";
   actions.append(download, cancel, remove);
+  const autoLabel = element("label", "pgb-builtin-ai-auto");
+  const autoBox = element("input");
+  autoBox.type = "checkbox";
+  autoLabel.append(autoBox, document.createTextNode(" Automatisch herunterladen und aktuell halten"));
   const note = element("p", "pgb-builtin-ai-note");
-  card.append(head, progress, actions, note);
+  card.append(head, progress, actions, autoLabel, note);
   container.replaceChildren(card);
 
   let state = null;
@@ -57,9 +61,13 @@ export function mountBuiltinAi(container, {request, onChange, compact = false} =
     } else {
       progress.hidden = true;
       detail.textContent = installed ? `${model.name} · läuft auf diesem Computer, ohne Internet` :
+        next.auto ? `Wird automatisch geladen (${size}) – danach kostenlos und offline` :
         `Einmalig ${size} laden – danach kostenlos und offline`;
     }
-    download.hidden = installed || Boolean(running);
+    if (running?.automatic) title.textContent = "KI wird automatisch geladen …";
+    autoBox.checked = next.auto !== false;
+    autoLabel.hidden = installed;
+    download.hidden = installed || Boolean(running) || next.auto !== false;
     cancel.hidden = !running;
     remove.hidden = !installed || compact;
     note.textContent = error || memoryWarning || (installed ? "" :
@@ -68,7 +76,7 @@ export function mountBuiltinAi(container, {request, onChange, compact = false} =
     if (lastInstalled !== null && lastInstalled !== installed) onChange?.(next);
     lastInstalled = installed;
     clearTimeout(timer);
-    if (running && !disposed) timer = setTimeout(refresh, 800);
+    if (!disposed && (running || (!installed && next.auto !== false))) timer = setTimeout(refresh, running ? 800 : 5000);
   }
 
   async function call(action) {
@@ -83,6 +91,7 @@ export function mountBuiltinAi(container, {request, onChange, compact = false} =
 
   download.addEventListener("click", () => call("download"));
   cancel.addEventListener("click", () => call("cancel"));
+  autoBox.addEventListener("change", () => call(autoBox.checked ? "auto-on" : "auto-off"));
   remove.addEventListener("click", () => {
     if (confirm("KI-Modell von diesem Computer entfernen? Es kann jederzeit erneut geladen werden.")) call("remove");
   });

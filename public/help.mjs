@@ -75,13 +75,13 @@ export const helpTopics = [
     title: "Eingebaute KI einrichten",
     intro: "PGB Light bringt eine eigene KI mit. Sie läuft auf diesem Computer – kostenlos, ohne Konto, ohne Internet und ohne zusätzliche Installation. Nur das Sprachmodell wird einmalig geladen.",
     steps: [
-      {title: "Modell laden", icon: "download", text: "In den Einstellungen unter „Eingebaute KI“ auf „KI-Modell herunterladen“ klicken. Das Modell ist etwa 2,5 GB groß; der Download wird per Prüfsumme kontrolliert und kann fortgesetzt werden.",
+      {title: "Modell lädt sich selbst", icon: "download", text: "Nach dem Start lädt PGB Light das Modell automatisch im Hintergrund (etwa 2,5 GB, per Prüfsumme kontrolliert). Den Fortschritt zeigen die Einstellungen unter „Eingebaute KI“; dort lässt sich der automatische Download auch abschalten.",
         actions: [["Einstellungen öffnen", "settings", "settings"]]},
       {title: "Geräteprofil aus Handbuch", icon: "file", text: "Gerätebibliothek → „Mit KI erstellen“: Handbuch-PDF, Foto oder Screenshot der DMX-Tabelle hinzufügen und „Mit KI auswerten“ klicken. Jeder Wert braucht einen Beleg im Dokument; den Entwurf trotzdem mit dem Handbuch vergleichen."},
       {title: "Fragen stellen", icon: "bot", text: "Im KI-Assistenten Fragen zur Lichttechnik stellen – auch mit eigenen PDFs, Textdateien oder Bildern. Text in Bildern wird automatisch erkannt."}
     ],
     problems: [
-      ["Der Download bricht ab", "Internetverbindung prüfen und erneut auf „KI-Modell herunterladen“ klicken – der Download wird fortgesetzt."],
+      ["Der Download bricht ab", "Internetverbindung prüfen. PGB Light versucht es nach einigen Minuten selbst erneut und setzt den Download fort; der Haken „Automatisch herunterladen“ muss gesetzt sein."],
       ["Die KI ist sehr langsam", "Die KI braucht viel Rechenleistung. Auf älteren PCs dauert eine Profilanalyse einige Minuten. Andere Programme schließen; bei laufender DMX-Ausgabe pausiert die Analyse."],
       ["Gescanntes PDF ohne Text", "Die betreffende Seite als Foto oder Screenshot hinzufügen – PGB Light erkennt den Text darin."]
     ],

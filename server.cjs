@@ -21,6 +21,7 @@ const {createFirebaseWorkspace} = require("./lib/firebase-workspace.cjs");
 const {createSessionStore} = require("./lib/firebase-session-store.cjs");
 const {createIncidentControl} = require("./lib/incident-control.cjs");
 const {createShowWorkspace} = require("./lib/show-workspace.cjs");
+const {createProjectLibrary} = require("./lib/project-library.cjs");
 const {createMusicOsc} = require("./lib/music-osc.cjs");
 const {createLightkeyOsc} = require("./lib/lightkey-osc.cjs");
 const {createInspectionPortal} = require("./lib/inspection-portal.cjs");
@@ -46,6 +47,7 @@ const outputs = createOutputManager({euroliteUsb, assertOutputAllowed:(definitio
 let profileAi;
 let localAssistant;
 let builtinAi;
+let projectLibrary;
 let inventory;
 let incidentControl;
 let activeOutput;
@@ -63,9 +65,9 @@ const scripts = ["show-model", "patch-model", "universe-output", "profile-model"
   "print-document", "print-center", "print-sources", "label-editor", "label-model", "monitor-window","firebase-workspace",
   "commands", "keyboard-settings", "programmer-command", "show-project", "remote-workspace", "show-merge",
   "music-model", "music-audio", "music-engine", "music-workspace", "timecode", "ltc-worklet", "i18n", "safety-guide", "safety-procedures",
-  "protocol-model", "protocol-workspace", "lucide-icons", "update-settings", "lightkey-archive", "lightkey-import", "lightkey-engine", "lightkey-workspace", "lightkey-control", "lightkey-effects", "lightkey-fixtures", "lightkey-palette", "lightkey-ui", "lightkey-controls", "streamdeck", "streamdeck-model", "streamdeck-hid", "help", "app-lock", "builtin-ai", "fixture-type-icons", "fixture-catalogue-worker", "manufacturers", "inspection-page", "inspection-controls", "protocol-photos", "scan-qr"];
+  "protocol-model", "protocol-workspace", "lucide-icons", "update-settings", "lightkey-archive", "lightkey-import", "lightkey-engine", "lightkey-workspace", "lightkey-control", "lightkey-effects", "lightkey-fixtures", "lightkey-palette", "lightkey-ui", "lightkey-controls", "streamdeck", "streamdeck-model", "streamdeck-hid", "help", "app-lock", "builtin-ai", "fixture-type-icons", "fixture-catalogue-worker", "manufacturers", "inspection-page", "inspection-controls", "protocol-photos", "scan-qr", "language-flags", "project-library", "demo-project"];
 const styles = ["fixture-library", "profile-ai", "patch-grid", "profile-controls", "inventory", "inventory-planning", "inventory-operations",
-  "technical-table", "workspace", "local-assistant", "print-center", "label-editor", "monitor-window", "music-workspace","inspection","operator-design","lightkey","streamdeck","help","app-lock","builtin-ai"];
+  "technical-table", "workspace", "local-assistant", "print-center", "label-editor", "monitor-window", "music-workspace","inspection","operator-design","lightkey","streamdeck","help","app-lock","builtin-ai","start-page"];
 const publicFiles = new Map([
   ["/", ["index.html", "text/html; charset=utf-8"]],
   ["/monitor", ["monitor-window.html", "text/html; charset=utf-8"]],
@@ -77,7 +79,8 @@ const publicFiles = new Map([
   ["/fixture-catalogue-data.json", ["fixture-catalogue-data.json", "application/json; charset=utf-8"]],
   ...scripts.map(name => [`/${name}.mjs`, [`${name}.mjs`, "text/javascript; charset=utf-8"]]),
   ...styles.map(name => [`/${name}.css`, [`${name}.css`, "text/css; charset=utf-8"]]),
-  ["/gemeinde.png", ["gemeinde.png", "image/png"]]
+  ["/gemeinde.png", ["gemeinde.png", "image/png"]],
+  ["/vorlagen/gottesdienst.lightkeyproj", ["vorlagen/PGB-Gottesdienst.lightkeyproj", "application/octet-stream"]]
 ].map(([route, [file, type]]) => [
   route, {type, body: type.startsWith("text/")
     ? readFileSync(join(__dirname, "public", file), "utf8").replace("__LOCAL_API_KEY__", secret).replace("__PRINT_STYLE_NONCE__",printStyleNonce)
@@ -170,6 +173,14 @@ async function route(req, res) {
       if (action==="stop") return response(res,200,await lightkeyOsc.stop());
       if (action==="poll") return response(res,200,lightkeyOsc.poll());
       return response(res,400,{error:"Unbekannte OSC-Aktion."});
+    }
+    if (req.method === "POST" && req.url === "/project-library") {
+      try {
+        const {action,body}=await requestJson(req,25*1024*1024);
+        return response(res,200,projectLibrary.run(action,body));
+      } catch(error) {
+        return response(res,error.status || 400,{error:error.message});
+      }
     }
     if (req.method === "POST" && req.url === "/show-workspace") {
       const {action,body}=await requestJson(req,5*1024*1024);
@@ -338,10 +349,12 @@ const server = http.createServer((req, res) => {
 });
 
 async function startServer({inventoryPath = process.env.LICHTREGIE_INVENTORY_DB || join(homedir(), ".lichtregie", "inventory.sqlite"),
-    inventoryEnvironment = process.env, remoteOnly = process.env.PGB_LIGHT_REMOTE_ONLY === "1", secureStore = null} = {}) {
+    inventoryEnvironment = process.env, remoteOnly = process.env.PGB_LIGHT_REMOTE_ONLY === "1", secureStore = null,
+    aiAutoDownload = false} = {}) {
   await mkdir(dirname(inventoryPath),{recursive:true});
   const {offlineShow}=await import("./public/show-project.mjs");
   const showsPath=inventoryPath+(firebaseEmulator?".shows-emulator.sqlite":".shows.sqlite");
+  projectLibrary=createProjectLibrary(inventoryPath+(firebaseEmulator?".projects-emulator.sqlite":".projects.sqlite"));
   showWorkspace=createShowWorkspace(showsPath,{offlineShow,remoteOnly:remoteOnly || firebaseEmulator,
     isBusy:()=>probing || openingOutputs || outputs.busy});
   inventory = createInventoryApi(inventoryPath, inventoryEnvironment);
@@ -353,6 +366,8 @@ async function startServer({inventoryPath = process.env.LICHTREGIE_INVENTORY_DB 
     publicUrl:process.env.PGB_INSPECTION_PUBLIC_URL,cloud:{site:siteUrl,status:()=>firebaseWorkspace.cloudStatus()}});
   const knowledge=getLocalKnowledge(process.env.LICHTREGIE_KNOWLEDGE_FILE || inventoryPath+".knowledge.json");
   builtinAi=createBuiltinAi({directory:process.env.PGB_LIGHT_AI_MODELS || join(dirname(inventoryPath),"ki-modelle")});
+  // Desktop app: fetch the AI model in the background on its own, nobody has to start it.
+  if (aiAutoDownload && process.env.PGB_LIGHT_AI_AUTO !== "0") builtinAi.autoStart();
   profileAi=createProfileAi({builtinAi,isLive:()=>Boolean(openingOutputs || outputs.busy),retrieveKnowledge:scope=>knowledge.retrieve(scope)});
   localAssistant=createLocalAssistant({knowledge,builtinAi,async authorizeProfile(token){
     const access=await inventory.run("auth-status",null,token);
@@ -393,6 +408,8 @@ async function stopServer() {
   });
   await Promise.all([closed, outputs.shutdown(), inspectionPortal?.stop(), inventory?.close(),firebaseWorkspace.close(),musicOsc.stop(),lightkeyOsc.stop()]);
   showWorkspace?.close();
+  projectLibrary?.close();
+  projectLibrary=null;
 }
 
 function startupError(error) {

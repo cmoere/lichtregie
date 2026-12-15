@@ -24,7 +24,8 @@
 #lps .lk-live { display:grid; gap:var(--space-2); }
 #lps .lk-pages { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
 #lps .lk-pages > button[aria-pressed=true] { background:var(--selection); border-color:var(--accent-fill); font-weight:600; }
-#lps .lk-canvas { position:relative; width:100%; min-height:280px; border:1px solid var(--line); border-radius:var(--radius-panel);
+#lps .lk-canvas-fit { width:100%; overflow:auto; }
+#lps .lk-canvas { position:relative; min-height:280px; border:1px solid var(--line); border-radius:var(--radius-panel);
   background-color:var(--workspace,var(--entry)); background-image:radial-gradient(var(--desk-grid) 1px,transparent 1px); background-size:18px 18px; overflow:hidden; }
 #lps .lk-canvas > * { position:absolute; box-sizing:border-box; }
 #lps button.lk-cue { display:flex; align-items:flex-end; justify-content:flex-start; overflow:hidden; padding:8px 10px; text-align:left; font-weight:600;

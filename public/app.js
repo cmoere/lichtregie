@@ -35,6 +35,9 @@ import {mountProtocols} from "./protocol-workspace.mjs";
 import {mountStreamDeck} from "./streamdeck.mjs";
 import {mountHelp} from "./help.mjs";
 import {mountAppLock,liveViews,liveRoutes} from "./app-lock.mjs";
+import {createLanguageSwitch} from "./language-flags.mjs";
+import {mountProjectLibrary} from "./project-library.mjs";
+import {demoProject} from "./demo-project.mjs";
 
 let updateSettings;
 
@@ -89,6 +92,8 @@ let editingCue = null;
 let draftDirty = false;
 let animationId = 0;
 let destination;
+let projectLibrary;
+let librarySyncTimer;
 let onlineRevision = null;
 let session = null;
 let transmission = null;
@@ -177,8 +182,10 @@ function persist() {
     const serialized = JSON.stringify(snapshot);
     const previous = window.localStorage.getItem(storageKey);
     window.localStorage.setItem(storageKey, serialized);
-    field("project-save-state").textContent = "Lokal gespeichert";
+    field("project-save-state").textContent = state.locked ? "Schreibgeschützt" : "Lokal gespeichert";
     field("project-save-state").dataset.error = "false";
+    clearTimeout(librarySyncTimer);
+    librarySyncTimer = setTimeout(() => projectLibrary?.sync(), 4000);
     updateWorkspaceStatus();
     if (previous && previous !== serialized && Date.now() - backupAt > 300000) {
       try {
@@ -202,14 +209,17 @@ function button(label, action) {
   element.addEventListener("click", action);
   return attachActionIcon(element, label);
 }
+const lockedProjectViews=new Set([...liveViews,"start","settings","outputs","notices"]);
 function showView(next) {
   // Locked to live operation: only live views stay open.
   if (appLock?.mode==="live" && !liveViews.has(next)) next="live";
+  // Write-protected project (e.g. Gottesdienst from Lightkey): play only, no editing views.
+  if (state?.locked && !lockedProjectViews.has(next)) next="live";
   if (next !== "setup") finishTest();
   if (view !== next) root.querySelector("main").scrollTop = 0;
   view = next;
   if (next !== "setup") setLayoutMode(false);
-  for (const page of ["live", "setup", "patch", "outputs", "settings", "overview", "assistant", "notices", "incident", "events","cloud","projects","music","safety-guide","protocols","lightkey","streamdeck","help"]) {
+  for (const page of ["start", "live", "setup", "patch", "outputs", "settings", "overview", "assistant", "notices", "incident", "events","cloud","projects","music","safety-guide","protocols","lightkey","streamdeck","help"]) {
     field(page).hidden = page !== next;
   }
   workspace?.selectPage(next);
@@ -2787,6 +2797,7 @@ const subItem = (id,label,icon,page,target,details)=>item(id,label,icon,()=>jump
 const modal = (id,label,icon,open,field)=>item(id,label,icon,open,{modal:true,field});
 const nav = [
   ["Lichtsteuerung",[
+    item("start","Startseite","home",()=>{showView("start");projectLibrary?.refresh();}),
     item("overview","Übersicht","dashboard",()=>showView("overview")),
     mainItem("live","Live","play"),
     item("music","Musikshow","music",()=>showView("music")),
@@ -3094,12 +3105,19 @@ appLock=mountAppLock({root,request,status,toolbar:root.querySelector(".pgb-toolb
   onChange:lock=>{
     if (lock.openSettings) {showView("settings");field("settings").querySelector(".pgb-lock-settings")?.scrollIntoView({block:"start"});return;}
     const mode=lock.locked ? lock.mode : "off";
-    lightkeyWorkspace?.appLock(mode!=="off");
+    lightkeyWorkspace?.appLock(mode!=="off" || state.locked===true);
     if (mode==="live" && !liveViews.has(view)) showView("live");
     for (const dialog of root.querySelectorAll("dialog[open]")) if (mode!=="off") dialog.close();
     render();
   }});
 field("language").value=uiLanguage;
+// Flags in the window bar: one click switches between Deutsch and English.
+field("language-switch-host").replaceWith(createLanguageSwitch({current:uiLanguage,onSelect:language=>{
+  const select=field("language");
+  select.value=language;
+  select.dispatchEvent(new Event("change"));
+  if (select.value!==language) status(field("language-status").textContent || localize("Die Sprache kann gerade nicht gewechselt werden."),"warning");
+}}));
 field("language").addEventListener("change",async event=>{
   const control=event.currentTarget;
   if (control.value===uiLanguage) return;
@@ -3268,6 +3286,51 @@ document.addEventListener("keydown", event => {
   const target=Object.entries(keyboard.active().bindings).find(([,keys])=>keys.includes(shortcut));
   try { if (target && commands.run(target[0],"keyboard")) event.preventDefault(); }
   catch(error) {status(error.message,"error");}
+});
+// Start page: project list, demo project and the write-protected Gottesdienst project.
+function syncProjectLock() {
+  const locked=state.locked===true;
+  root.dataset.projectLocked=String(locked);
+  lightkeyWorkspace?.appLock((appLock?.locked && appLock.mode!=="off") || locked);
+  if (locked && !lockedProjectViews.has(view)) showView("live");
+}
+function projectSnapshot() {
+  ensureShowIds(state);
+  return JSON.parse(JSON.stringify({...state, lights: destination || state.lights}));
+}
+function openLibraryProject(project,{keepView=false}={}) {
+  const restored=restoreProject(project);
+  if (!restored) throw Error("Das Projekt ist beschädigt und kann nicht geöffnet werden.");
+  invalidatePatchHistory();
+  reloadProject(ensureShowIds(restored));
+  lightkeyWorkspace?.reload(state.lightkey);
+  syncProjectLock();
+  updateWorkspaceStatus();
+  render();
+  if (!keepView && view!=="start") showView("start");
+}
+projectLibrary=mountProjectLibrary(field("start-content"),{
+  request,
+  getProject:projectSnapshot,
+  applyProject:openLibraryProject,
+  emptyProject:()=>ensureShowIds(defaults()),
+  demoProject,
+  async buildService() {
+    const response=await fetch("/vorlagen/gottesdienst.lightkeyproj",{cache:"no-store"});
+    if (!response.ok) throw Error("Die Lightkey-Vorlage für den Gottesdienst fehlt in dieser Installation.");
+    const counts=lightkeyWorkspace.importBytes(new Uint8Array(await response.arrayBuffer()),"PGB-Gottesdienst.lightkeyproj",{ask:false,report:false});
+    if (!counts) throw Error("Die Lightkey-Vorlage konnte nicht übernommen werden.");
+  },
+  blocked:()=>session || busy ? localize("Beende zuerst die DMX-Ausgabe, dann kannst du das Projekt wechseln.") :
+    workstation?.mode==="remote" ? localize("Im Remote-Programmiermodus verwaltest du Projekte unter „Projekte und Arbeitsplätze“.") :
+    appLock?.locked ? localize("PGB Light ist gesperrt.") : "",
+  openLive:()=>showView("live"),
+  status
+});
+syncProjectLock();
+void projectLibrary.initialize().then(()=>{
+  syncProjectLock();
+  if (view==="live" && appLock?.mode!=="live" && !session) showView("start");
 });
 renderRig();
 renderAddAddress();

@@ -200,36 +200,44 @@ export function mountLightkeyWorkspace(host, {getState, save, applyImport, profi
     render();
   }
 
+  /** Converts and applies a Lightkey project (bytes). ask=false skips the question (templates). */
+  function importBytes(bytes, fileName, {ask = true, report = true} = {}) {
+    const result = importLightkeyProject(bytes, {fileName, existingUniverses: getState().universes});
+    lastReport = result.report;
+    const {counts} = result.report;
+    if (ask) {
+      const question = `${counts.fixtures} Geräte, ${counts.presets} Presets, ${counts.sequences} Sequenzen, ${counts.cues} Cues und ${counts.pages} Live-Seiten aus „${fileName}“ übernehmen?`;
+      if (!window.confirm(localize(question) + "\n\n" + localize("Die Geräte werden mit ihren Lightkey-Adressen gepatcht. Bestehende Lichtregie-Geräte und -Szenen bleiben erhalten."))) return false;
+    }
+    const applied = applyImport(result);
+    program = normalizeLightkey(result.lightkey);
+    const {classes, ...summary} = result.report;
+    program.source = {...program.source, report: summary};
+    program.fixtures = Object.fromEntries(Object.entries(program.fixtures).filter(([, item]) => applied.has(item.fixture)));
+    program.settings.id = uid();
+    engine.setProgram(program);
+    engine.setBpm(program.settings.bpm);
+    panes = [program.pages.find(page => page.selected)?.id ?? program.pages[0]?.id ?? null];
+    selection = new Set();
+    editingPreset = null;
+    palette.reset();
+    syncFixtures();
+    persist();
+    engine.deactivateAll();
+    engine.startup();
+    control.reload();
+    render();
+    if (report) showReport();
+    status(`Lightkey-Projekt „${fileName}“ übernommen.`);
+    return counts;
+  }
+
   fileInput.addEventListener("change", async () => {
     const file = fileInput.files?.[0];
     fileInput.value = "";
     if (!file) return;
     try {
-      const result = importLightkeyProject(new Uint8Array(await file.arrayBuffer()), {fileName: file.name, existingUniverses: getState().universes});
-      lastReport = result.report;
-      const {counts} = result.report;
-      const question = `${counts.fixtures} Geräte, ${counts.presets} Presets, ${counts.sequences} Sequenzen, ${counts.cues} Cues und ${counts.pages} Live-Seiten aus „${file.name}“ übernehmen?`;
-      if (!window.confirm(localize(question) + "\n\n" + localize("Die Geräte werden mit ihren Lightkey-Adressen gepatcht. Bestehende Lichtregie-Geräte und -Szenen bleiben erhalten."))) return;
-      const applied = applyImport(result);
-      program = normalizeLightkey(result.lightkey);
-      const {classes, ...summary} = result.report;
-      program.source = {...program.source, report: summary};
-      program.fixtures = Object.fromEntries(Object.entries(program.fixtures).filter(([, item]) => applied.has(item.fixture)));
-      program.settings.id = uid();
-      engine.setProgram(program);
-      engine.setBpm(program.settings.bpm);
-      panes = [program.pages.find(page => page.selected)?.id ?? program.pages[0]?.id ?? null];
-      selection = new Set();
-      editingPreset = null;
-      palette.reset();
-      syncFixtures();
-      persist();
-      engine.deactivateAll();
-      engine.startup();
-      control.reload();
-      render();
-      showReport();
-      status(`Lightkey-Projekt „${file.name}“ übernommen.`);
+      importBytes(new Uint8Array(await file.arrayBuffer()), file.name);
     } catch (error) {
       status(error.message, "error");
     }
@@ -497,9 +505,11 @@ export function mountLightkeyWorkspace(host, {getState, save, applyImport, profi
     const node_ = el("div", "", "lk-canvas");
     const width = Math.max(600, ...page.items.map(item => (item.rect?.x ?? 0) + (item.rect?.width ?? 0) + 20));
     const height = Math.max(320, ...page.items.map(item => (item.rect?.y ?? 0) + (item.rect?.height ?? 0) + 20));
-    node_.style.aspectRatio = `${width} / ${height}`;
-    const place = (node, rect) => Object.assign(node.style, {left: `${rect.x / width * 100}%`, top: `${rect.y / height * 100}%`,
-      width: `${rect.width / width * 100}%`, height: `${rect.height / height * 100}%`});
+    // Lightkey positions are in points: keep them 1:1 and zoom the whole page (text included)
+    // to the available width, so buttons never overlap; very wide pages scroll instead.
+    Object.assign(node_.style, {width: `${width}px`, height: `${height}px`});
+    const place = (node, rect) => Object.assign(node.style, {left: `${rect.x}px`, top: `${rect.y}px`,
+      width: `${rect.width}px`, height: `${rect.height}px`});
     const blocked = cuesLocked();
     for (const item of [...page.items].sort((a, b) => (a.kind === "frame" ? -1 : 0) - (b.kind === "frame" ? -1 : 0))) {
       if (item.kind === "frame") {
@@ -575,7 +585,15 @@ export function mountLightkeyWorkspace(host, {getState, save, applyImport, profi
         node_.append(node);
       }
     }
-    return node_;
+    const fit = el("div", "", "lk-canvas-fit");
+    fit.append(node_);
+    const resize = () => {
+      const available = fit.clientWidth;
+      if (!available) return;
+      node_.style.zoom = String(Math.max(0.62, Math.min(1.25, available / width)));
+    };
+    new ResizeObserver(resize).observe(fit);
+    return fit;
   }
 
   function freeSlot(page) {
@@ -1101,6 +1119,7 @@ export function mountLightkeyWorkspace(host, {getState, save, applyImport, profi
 
   return {
     refresh: render,
+    importBytes,
     reload(next) {
       program = normalizeLightkey(next) ?? emptyProgram();
       engine.setProgram(program);

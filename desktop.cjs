@@ -164,7 +164,7 @@ async function openWindow() {
   if (smokeTest) smokeInventory = await mkdtemp(join(tmpdir(), "lichtregie-smoke-inventory-"));
   const inventoryPath = smokeInventory ? join(smokeInventory, "inventory.sqlite") :
     process.env.LICHTREGIE_INVENTORY_DB || join(app.getPath("userData"), "inventory.sqlite");
-  starting = startServer({inventoryPath, inventoryEnvironment: smokeTest ? {} : process.env,
+  starting = startServer({inventoryPath, inventoryEnvironment: smokeTest ? {} : process.env, aiAutoDownload: !smokeTest,
     remoteOnly:process.argv.includes("--remote") || process.env.PGB_LIGHT_REMOTE_ONLY==="1",
     secureStore:smokeTest ? null : {available:()=>safeStorage.isEncryptionAvailable(),
       encrypt:text=>safeStorage.encryptString(text),decrypt:buffer=>safeStorage.decryptString(buffer)}});
@@ -349,6 +349,10 @@ async function openWindow() {
       const scenes = field('scene-grid');
       const expect = (condition, message) => { if (!condition) throw Error(message); };
       await document.querySelector('.lp-brand img').decode();
+      // The app opens on the start page with the project list; the new project has nothing in it yet.
+      for (let i = 0; i < 50 && !field('start-content').querySelector('.pgb-start-tile'); i++) await new Promise(resolve => setTimeout(resolve, 100));
+      expect(!field('start').hidden && field('start-content').querySelectorAll('.pgb-start-tile').length === 3, 'Startseite mit Projektauswahl fehlt');
+      document.querySelector('[data-route=live]').click();
       expect(scenes.children.length === 0 && !field('empty').hidden && field('setup').hidden, 'Ein neues Projekt muss leer sein');
       expect(document.querySelector('.pgb-windowbar') && field('master').closest('.pgb-output-dock') && document.querySelector('#lps').dataset.desktop,
         'Desktop-Symbolleiste oder globale Ausgabesteuerung fehlt');

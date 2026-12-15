@@ -208,3 +208,13 @@ img, svg, a { -webkit-user-drag:none; }
 #lps .pgb-safety-links > button { min-height:28px; padding:0 10px; font-size:12px; }
 #lps .pgb-safety-guide ul a { display:inline-flex; align-items:center; gap:6px; }
 #lps .pgb-safety-guide ul a .lp-icon { width:14px; height:14px; order:2; }
+
+/* Language switch with flags (window bar) */
+#lps .pgb-language-switch { display:inline-flex; gap:2px; padding:2px; border-radius:8px; background:var(--hover, #8881); }
+#lps .pgb-language-switch button.pgb-language-option { display:inline-flex; align-items:center; gap:5px; min-height:26px; padding:0 7px;
+  border:1px solid transparent; border-radius:6px; background:transparent; color:var(--secondary); font-size:11px; font-weight:600; letter-spacing:.02em; }
+#lps .pgb-language-switch button.pgb-language-option[aria-pressed=true] { background:var(--paper); color:var(--text); border-color:var(--hairline); box-shadow:0 1px 2px #0002; }
+#lps .pgb-language-switch button.pgb-language-option:not([aria-pressed=true]) .pgb-flag { opacity:.7; filter:saturate(.8); }
+#lps .pgb-flag { display:inline-flex; width:18px; height:12px; border-radius:2px; overflow:hidden; box-shadow:0 0 0 1px #0003; }
+#lps .pgb-flag svg { width:100%; height:100%; display:block; }
+#lps[data-app-lock=live] .pgb-language-switch { visibility:hidden; pointer-events:none; }

@@ -60,6 +60,26 @@ test("Download prüft Größe und Prüfsumme und setzt abgebrochene Downloads fo
   assert.equal(ai.status().installed, false);
 });
 
+test("das Modell lädt sich automatisch; Stoppen schaltet den Automatik-Download ab", async t => {
+  const dir = await folder(t);
+  let calls = 0;
+  const ai = createBuiltinAi({directory: dir, modelInfo: testModel, fetchImpl: async () => { calls++; return respond(bytes); }});
+  assert.equal(ai.status().auto, true);
+  ai.autoStart({delayMs: 5});
+  for (let i = 0; i < 200 && !ai.installed(); i++) await new Promise(resolve => setTimeout(resolve, 10));
+  assert.equal(ai.installed(), true);
+  assert.equal(calls, 1);
+  await ai.remove();
+  const again = createBuiltinAi({directory: dir, modelInfo: testModel, fetchImpl: async () => { calls++; return respond(bytes); }});
+  assert.equal(again.status().auto, false, "nach dem Entfernen lädt PGB Light das Modell nicht ungefragt neu");
+  again.autoStart({delayMs: 5});
+  await new Promise(resolve => setTimeout(resolve, 60));
+  assert.equal(calls, 1);
+  await again.setAuto(true);
+  const done = await waitFor(again);
+  assert.equal(done.installed, true);
+});
+
 test("eine falsche Prüfsumme verwirft die Datei", async t => {
   const dir = await folder(t);
   const broken = Buffer.from(bytes);

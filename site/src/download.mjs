@@ -51,7 +51,7 @@ fetch("https://api.github.com/repos/cmoere/lichtregie/releases/latest", {headers
       updated++;
     }
     if (!updated) return;
-    document.getElementById("dl-version").textContent = version;
+    for (const node of document.querySelectorAll(".dl-version")) node.textContent = version;
     const notice = document.getElementById("dl-newer");
     notice.textContent = `Gerade erschienen: Version ${version}. Die Knöpfe laden bereits die neue Version.`;
     notice.hidden = false;

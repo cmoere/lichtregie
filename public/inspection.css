@@ -77,3 +77,10 @@ button:disabled { opacity:.62; cursor:default; }
   .inspection-check, .pgb-protocol-photo-list figure { break-inside:avoid; }
   .pgb-protocol-photo-list img { height:60mm; }
 }
+/* Language switch (public web page) */
+header .pgb-language-switch { display:inline-flex; gap:2px; padding:2px; border-radius:9px; background:#8881; margin-left:auto; }
+.pgb-language-option { display:inline-flex; align-items:center; gap:6px; min-height:30px; padding:0 9px; border:1px solid transparent; border-radius:7px;
+  background:transparent; color:inherit; opacity:.7; font:600 12px/1 system-ui, sans-serif; cursor:pointer; }
+.pgb-language-option[aria-pressed=true] { opacity:1; background:Canvas; border-color:#8884; }
+.pgb-flag { display:inline-flex; width:20px; height:13px; border-radius:2px; overflow:hidden; box-shadow:0 0 0 1px #0003; }
+.pgb-flag svg { width:100%; height:100%; display:block; }
