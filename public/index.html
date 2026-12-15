@@ -145,7 +145,16 @@
       </div>
       <div class="pgb-stage-scroll"><div class="lp-stage lp-stage-hits" data-stage-hits aria-label="Bühnenpositionen der Geräte aus berechneten Ausgabewerten"></div></div>
       <div class="pgb-stage-view-wrap" data-stage-view-wrap hidden>
-        <div class="pgb-stage-view" data-stage-view></div>
+        <div class="pgb-room-toolbar">
+          <button type="button" data-room-settings>Raum einrichten …</button>
+          <span class="pgb-room-size" data-room-size></span>
+          <label>Hinzufügen <select data-room-add aria-label="Objekt hinzufügen"></select></label>
+          <span class="lp-caption">Ziehen verschiebt · blaue Ecke ändert die Größe · Entf löscht · Pfeiltasten 10 cm · Alt ohne Raster</span>
+        </div>
+        <div class="pgb-room-editor">
+          <div class="pgb-stage-view" data-stage-view></div>
+          <aside class="pgb-room-inspector" data-room-inspector aria-label="Ausgewähltes Objekt"></aside>
+        </div>
         <p class="lp-caption" data-stage-view-note role="status"></p>
       </div>
       <div class="pgb-overview-actions" data-simulation-controls hidden>

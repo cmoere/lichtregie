@@ -1,0 +1,168 @@
+// Room model in metres: the size of the room and the objects in it (walls, platforms, trusses,
+// pillars, balcony, pews …). Positions are stored in percent of the room (as the flat plan does),
+// so every view and the printed plan stay in step; this module converts to and from metres.
+
+export const defaultRoom = Object.freeze({width: 12, depth: 8, height: 6});
+
+/** Object kinds with default size (m): w = width, d = depth, z = height above floor, h = own height. */
+export const objectKinds = Object.freeze({
+  stage: {label: "Podest / Bühne", w: 6, d: 3, z: 0, h: 0.6},
+  steps: {label: "Stufen", w: 4, d: 0.9, z: 0, h: 0.5},
+  truss: {label: "Traverse", w: 6, d: 0.3, z: 4.5, h: 0.3},
+  wall: {label: "Wand", w: 4, d: 0.25, z: 0, h: null},
+  pillar: {label: "Säule", w: 0.6, d: 0.6, z: 0, h: null},
+  balcony: {label: "Empore", w: 8, d: 3, z: 3, h: 0.3},
+  pews: {label: "Bankreihen", w: 4, d: 6, z: 0, h: 0.9},
+  altar: {label: "Altar", w: 2, d: 0.9, z: 0, h: 1},
+  lectern: {label: "Kanzel / Pult", w: 0.8, d: 0.6, z: 0, h: 1.2},
+  table: {label: "Tisch", w: 1.6, d: 0.8, z: 0, h: 0.75},
+  screen: {label: "Leinwand", w: 4, d: 0.1, z: 1.5, h: 2.25},
+  door: {label: "Tür", w: 1.2, d: 0.25, z: 0, h: 2.1},
+  window: {label: "Fenster", w: 1.5, d: 0.25, z: 1.2, h: 2},
+  box: {label: "Objekt", w: 1, d: 1, z: 0, h: 1}
+});
+export const objectKindIds = Object.keys(objectKinds);
+
+const finite = (value, min, max) => typeof value === "number" && Number.isFinite(value) && value >= min && value <= max;
+const round = (value, step = 0.01) => Math.round(value / step) * step;
+
+export function normalizeRoom(value) {
+  const room = {
+    width: finite(value?.width, 2, 200) ? round(value.width) : defaultRoom.width,
+    depth: finite(value?.depth, 2, 200) ? round(value.depth) : defaultRoom.depth,
+    height: finite(value?.height, 2, 60) ? round(value.height) : defaultRoom.height
+  };
+  const background = value?.background;
+  if (background && typeof background.src === "string" && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(background.src) &&
+    background.src.length <= 2_000_000) {
+    room.background = {src: background.src, opacity: finite(background.opacity, 0.05, 1) ? background.opacity : 0.5};
+  }
+  return room;
+}
+
+/** Normalizes a plan object (percent coordinates) incl. the 3D details; null if invalid. */
+export function normalizeObject(item) {
+  if (!item || !objectKindIds.includes(item.kind) || typeof item.name !== "string" ||
+    ![item.x, item.y, item.width, item.height].every(value => finite(value, 0, 100))) return null;
+  return {kind: item.kind, name: item.name.trim().slice(0, 40), x: item.x, y: item.y, width: item.width, height: item.height,
+    ...(finite(item.z, 0, 60) ? {z: round(item.z)} : {}), ...(finite(item.h, 0.01, 60) ? {h: round(item.h)} : {}),
+    ...(finite(item.rotation, -360, 360) && item.rotation ? {rotation: Math.round(item.rotation) % 360} : {})};
+}
+
+/** Object in metres: centre (cx, cy), size (w, d), base height z, own height h, rotation. */
+export function objectMeters(item, room) {
+  const kind = objectKinds[item.kind] ?? objectKinds.box;
+  const w = item.width / 100 * room.width;
+  const d = item.height / 100 * room.depth;
+  return {kind: item.kind, name: item.name, w, d, cx: item.x / 100 * room.width + w / 2, cy: item.y / 100 * room.depth + d / 2,
+    z: item.z ?? kind.z, h: item.h ?? kind.h ?? room.height, rotation: item.rotation ?? 0};
+}
+
+/** Back to percent (clamped into the room). */
+export function objectFromMeters({kind, name, cx, cy, w, d, z, h, rotation}, room) {
+  const width = Math.min(100, Math.max(0.2, w / room.width * 100));
+  const height = Math.min(100, Math.max(0.2, d / room.depth * 100));
+  const x = Math.min(100 - width, Math.max(0, (cx - w / 2) / room.width * 100));
+  const y = Math.min(100 - height, Math.max(0, (cy - d / 2) / room.depth * 100));
+  const defaults = objectKinds[kind] ?? objectKinds.box;
+  return normalizeObject({kind, name: name ?? "", x: round(x, 0.001), y: round(y, 0.001), width: round(width, 0.001), height: round(height, 0.001),
+    ...(Number.isFinite(z) && z !== defaults.z ? {z} : {}), ...(Number.isFinite(h) && h !== defaults.h ? {h} : {}), rotation: rotation || 0});
+}
+
+/** New object of a kind in the middle of the room (or at a point in metres). */
+export function createObject(kind, room, at = null) {
+  const defaults = objectKinds[kind] ?? objectKinds.box;
+  const w = Math.min(defaults.w, room.width);
+  const d = Math.min(defaults.d, room.depth);
+  return objectFromMeters({kind, name: defaults.label, cx: at?.[0] ?? room.width / 2, cy: at?.[1] ?? room.depth / 2, w, d}, room);
+}
+
+/** Keeps every position in metres when the room size changes. */
+export function resizeRoom(state, next) {
+  const before = normalizeRoom(state.room);
+  const after = normalizeRoom({...before, ...next});
+  const sx = before.width / after.width;
+  const sy = before.depth / after.depth;
+  const clamp = value => Math.min(100, Math.max(0, value));
+  for (const fixture of state.fixtures ?? []) {
+    fixture.x = round(clamp(fixture.x * sx), 0.001);
+    fixture.y = round(clamp(fixture.y * sy), 0.001);
+  }
+  state.overlays = (state.overlays ?? []).map(item => normalizeObject({...item, x: clamp(item.x * sx), y: clamp(item.y * sy),
+    width: Math.min(100, item.width * sx), height: Math.min(100, item.height * sy)})).filter(Boolean)
+    .map(item => ({...item, width: Math.min(item.width, 100 - item.x), height: Math.min(item.height, 100 - item.y)}));
+  state.room = {...after, ...(before.background ? {background: before.background} : {})};
+  return state.room;
+}
+
+/* ---------- Room templates: so a church or hall does not have to be drawn by hand ---------- */
+const rect = (kind, name, x, y, w, d, extra = {}) => ({kind, name, cx: x + w / 2, cy: y + d / 2, w, d, ...extra});
+
+export const roomTemplates = Object.freeze({
+  church: "Kirche (Altarraum vorne, Bankreihen, Mittelgang)",
+  hall: "Saal mit Bühne",
+  stage: "Bühne / Altarraum allein",
+  empty: "Leerer Raum (nur Wände)"
+});
+
+/**
+ * Builds the objects of a template. Options in metres:
+ * width, depth, height, chancel (depth of the raised area at the front), chancelHeight,
+ * aisle (width of the centre aisle, 0 = none), balcony (depth of the balcony at the back, 0 = none),
+ * pillars (per side), walls (draw the outer walls).
+ */
+export function buildRoomTemplate(template, options = {}) {
+  const room = normalizeRoom(options);
+  const {width: W, depth: D, height: H} = room;
+  const items = [];
+  const t = 0.25;
+  if (options.walls !== false) {
+    items.push(rect("wall", "Wand hinten", 0, 0, W, t), rect("wall", "Wand links", 0, 0, t, D), rect("wall", "Wand rechts", W - t, 0, t, D));
+    if (template !== "stage") {
+      const door = Math.min(2.4, W / 4);
+      items.push(rect("wall", "Wand vorne links", 0, D - t, (W - door) / 2, t), rect("wall", "Wand vorne rechts", (W + door) / 2, D - t, (W - door) / 2, t),
+        rect("door", "Eingang", (W - door) / 2, D - t, door, t, {h: 2.4}));
+    }
+  }
+  const chancel = Math.min(Math.max(options.chancel ?? (template === "church" ? Math.min(6, D * 0.25) : template === "hall" ? Math.min(5, D * 0.3) : D * 0.6), 1), D - 1);
+  const chancelHeight = options.chancelHeight ?? (template === "church" ? 0.45 : 0.8);
+  if (template === "church" || template === "hall" || template === "stage") {
+    const inset = template === "church" ? Math.min(1.5, W * 0.1) : 0.3;
+    items.push(rect("stage", template === "church" ? "Altarraum" : "Bühne", inset, t, W - 2 * inset, chancel - t, {h: chancelHeight}));
+    const stepsWidth = Math.min(W - 2 * inset, template === "church" ? W * 0.5 : W * 0.4);
+    items.push(rect("steps", "Stufen", (W - stepsWidth) / 2, chancel, stepsWidth, 0.9, {h: chancelHeight}));
+    items.push(rect("truss", "Traverse Front", inset + 0.5, chancel + 1.5, W - 2 * inset - 1, 0.3, {z: Math.min(H - 0.5, 4.5)}));
+  }
+  if (template === "church") {
+    items.push(rect("altar", "Altar", W / 2 - 1, chancel * 0.35, 2, 0.9, {z: chancelHeight}));
+    items.push(rect("lectern", "Kanzel", W * 0.18, chancel * 0.55, 0.9, 0.7, {z: chancelHeight}));
+    items.push(rect("lectern", "Lesepult", W * 0.78, chancel * 0.55, 0.8, 0.6, {z: chancelHeight}));
+  }
+  if (template === "hall") items.push(rect("screen", "Leinwand", W / 2 - 2, t + 0.1, 4, 0.1, {z: chancelHeight + 1.2}));
+  const balcony = template === "church" ? Math.max(0, options.balcony ?? 0) : 0;
+  const front = chancel + 1.6;
+  const back = D - t - 1.2 - (balcony ? 0 : 0);
+  if (template === "church" || template === "hall") {
+    const aisle = Math.max(0, options.aisle ?? (template === "church" ? 1.8 : 1.4));
+    const side = Math.max(0.8, Math.min(1.5, W * 0.08));
+    const blockWidth = (W - 2 * side - aisle) / 2;
+    if (blockWidth > 1 && back - front > 1) {
+      const name = template === "church" ? "Bankreihen" : "Stuhlreihen";
+      if (aisle > 0) {
+        items.push(rect("pews", `${name} links`, side, front, blockWidth, back - front));
+        items.push(rect("pews", `${name} rechts`, side + blockWidth + aisle, front, blockWidth, back - front));
+      } else items.push(rect("pews", name, side, front, W - 2 * side, back - front));
+    }
+  }
+  if (balcony > 0) items.push(rect("balcony", "Empore", t, D - t - balcony, W - 2 * t, balcony, {z: Math.min(H - 2.2, 3.2)}));
+  const pillars = Math.max(0, Math.min(10, Math.round(options.pillars ?? 0)));
+  if (pillars > 0) {
+    const spanStart = chancel;
+    const spanEnd = D - 1;
+    for (let index = 0; index < pillars; index++) {
+      const y = spanStart + (spanEnd - spanStart) * (index + 0.5) / pillars;
+      for (const x of [Math.max(0.6, W * 0.09), W - Math.max(0.6, W * 0.09)]) items.push(rect("pillar", "Säule", x - 0.3, y - 0.3, 0.6, 0.6));
+    }
+  }
+  return {room, objects: items.map(item => objectFromMeters(item, room)).filter(Boolean)};
+}

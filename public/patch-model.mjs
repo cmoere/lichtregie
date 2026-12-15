@@ -47,7 +47,10 @@ export function normalizeFixtureDetails(fixture) {
   const installedAsset=typeof fixture.installedAsset==="string" && ID.test(fixture.installedAsset) ? fixture.installedAsset : null;
   return {profileRef, start, universe: universeNumber(fixture.universe) ? fixture.universe : 1,
     shortName: text("shortName", 20), number, groups, location: text("location", 80), notes: text("notes", 240),
-    rotation, shared: fixture.shared === true,...(installedAsset?{installedAsset}:{}),...(movementLimits?{movementLimits}:{})};
+    rotation, shared: fixture.shared === true,...(installedAsset?{installedAsset}:{}),...(movementLimits?{movementLimits}:{}),
+    // Mounting height in metres and tilt of the beam from straight down (degrees) for the 2D/3D room view.
+    ...(Number.isFinite(fixture.z) && fixture.z > 0 && fixture.z <= 60 ? {z: Math.round(fixture.z * 100) / 100} : {}),
+    ...(Number.isFinite(fixture.aim) && fixture.aim >= 0 && fixture.aim <= 180 ? {aim: Math.round(fixture.aim)} : {})};
 }
 
 export function defaultUniverses() {

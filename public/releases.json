@@ -6,6 +6,91 @@
   ],
   "versions": [
     {
+      "line": "0.22",
+      "builds": [
+        {
+          "version": "0.22.0",
+          "releaseDate": "2026-12-16",
+          "overview": {
+            "label": {
+              "de": "Raum in Metern nachbilden, 2D/3D bearbeiten, Endszene",
+              "en": "Model the room in metres, edit 2D/3D, end scene"
+            },
+            "text": {
+              "de": "Kirche oder Saal aus einer Vorlage bauen, Grundriss unterlegen, alles in 2D und 3D verschieben und vermessen. Dazu Start-/Endszenen, Lizenzseite und weitere Gerätevorlagen.",
+              "en": "Build a church or hall from a template, add a floor plan, move and measure everything in 2D and 3D. Plus start/end scenes, a licence page and more fixture templates."
+            }
+          },
+          "sections": {
+            "new": [
+              {
+                "label": {
+                  "de": "Raum und Gebäude in Metern",
+                  "en": "Room and building in metres"
+                },
+                "text": {
+                  "de": "Vorlagen für Kirche, Saal und Bühne mit Wänden, Altarraum, Stufen, Bankreihen, Empore und Säulen; Grundriss-Bild als Vorlage.",
+                  "en": "Templates for church, hall and stage with walls, chancel, steps, pews, balcony and pillars; floor plan image as a guide."
+                }
+              },
+              {
+                "label": {
+                  "de": "2D und 3D bearbeitbar",
+                  "en": "Editable 2D and 3D"
+                },
+                "text": {
+                  "de": "Objekte und Scheinwerfer ziehen, Größe ändern, Maße und Höhen in Metern eintragen, 14 Objektarten.",
+                  "en": "Drag objects and fixtures, resize, enter sizes and heights in metres, 14 object kinds."
+                }
+              },
+              {
+                "label": {
+                  "de": "Beim Beenden aktivieren",
+                  "en": "Activate on quit"
+                },
+                "text": {
+                  "de": "Lightkey-Cues und Szenen beim Schließen einschalten; Startszene beim Start der DMX-Ausgabe.",
+                  "en": "Switch on Lightkey cues and scenes when quitting; start scene when DMX output starts."
+                }
+              },
+              {
+                "label": {
+                  "de": "Lizenzen online",
+                  "en": "Licences online"
+                },
+                "text": {
+                  "de": "Eigene Seite mit allen verwendeten Projekten und Lizenztexten.",
+                  "en": "Dedicated page with all projects used and licence texts."
+                }
+              },
+              {
+                "label": {
+                  "de": "Weitere Gerätevorlagen",
+                  "en": "More fixture templates"
+                },
+                "text": {
+                  "de": "24 allgemeine Vorlagen für typische LED-PARs, Moving Heads, Scanner, Laser, Nebel und Hazer.",
+                  "en": "24 generic templates for typical LED PARs, moving heads, scanners, lasers, fog and haze."
+                }
+              }
+            ],
+            "improved": [
+              {
+                "label": {
+                  "de": "Bühnenplan-Ausdruck",
+                  "en": "Stage plan printout"
+                },
+                "text": {
+                  "de": "Maßstäblich mit Meterraster und Maßstabsbalken.",
+                  "en": "To scale with a metre grid and scale bar."
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
       "line": "0.21",
       "builds": [
         {

@@ -25,6 +25,24 @@ In der **Bühnenansicht** gibt es oben drei Ansichten:
 
 Läuft die DMX-Ausgabe, zeigen 2D und 3D das echte Licht. Ohne DMX-Ausgabe zeigen sie, was der Programmer gerade senden würde. Hängende Geräte werden auf etwa 4,5 m Höhe gezeichnet, Uplights und Nebelgeräte auf dem Boden; Moving Heads folgen Pan und Tilt.
 
+## Raum und Gebäude nachbilden (2D/3D bearbeiten)
+
+In der 2D- und 3D-Ansicht der Bühnenansicht lässt sich der ganze Raum maßstäblich in Metern aufbauen.
+
+1. **Raum einrichten …** öffnen und eine **Vorlage** wählen: *Kirche* (Altarraum vorne erhöht, Stufen, Altar, Kanzel, Lesepult, Bankreihen mit Mittelgang, auf Wunsch Empore und Säulen), *Saal mit Bühne*, *Bühne / Altarraum allein* oder *Leerer Raum*. Breite, Länge (vom Altar bzw. der Bühne bis zum Eingang) und Raumhöhe eintragen – fertig ist der Grundaufbau, ohne alles einzeln zu zeichnen.
+2. Optional ein **Grundriss-Bild** (Foto, Scan, PNG/JPEG) hinzufügen. Es wird auf die Raumgröße gelegt und erscheint in 2D unter dem Raum und in 3D auf dem Boden. Breite und Länge so wählen, dass das Seitenverhältnis passt; danach Objekte nur noch passend schieben.
+3. Objekte anklicken und **ziehen** (Raster 10 cm, mit Alt ohne Raster). In 2D ändert die blaue Ecke die Größe. Rechts stehen alle Werte in Metern: Mitte von links/hinten, Breite, Tiefe, Höhe über Boden, eigene Höhe, Drehung.
+4. Über **Hinzufügen** kommen weitere Objekte dazu: Podest, Stufen, Traverse, Wand, Säule, Empore, Bankreihen, Altar, Kanzel/Pult, Tisch, Leinwand, Tür, Fenster und freie Objekte. **Entf** löscht, **Strg/Cmd+D** dupliziert, Pfeiltasten verschieben um 10 cm (mit Umschalt 1 m).
+5. Scheinwerfer genauso ziehen. Für jeden Scheinwerfer lassen sich **Montagehöhe**, **Ausrichtung** und **Neigung** einstellen. Ohne eigene Höhe hängt ein Scheinwerfer automatisch an der Traverse über ihm (sonst auf 4,5 m); Uplights und Nebelgeräte stehen auf dem Boden bzw. auf dem Podest darunter.
+
+Ändert man später die Raumgröße, bleiben alle Positionen in Metern erhalten. In 3D werden Wände zur Kamera hin durchsichtig, damit man in den Raum sieht. Der gedruckte Bühnenplan ist jetzt maßstäblich mit Meterraster und Maßstabsbalken.
+
+## Start- und Endszene, Priorität
+
+- **Lightkey-Bereich:** Im Cue-Inspektor gibt es neben **Priorität** und **Beim Start aktivieren** jetzt **Beim Beenden aktivieren**. Beim Schließen von PGB Light werden diese Cues eingeschaltet und ihre Einblendzeit (höchstens 1,5 s) noch ausgegeben – z. B. ein ruhiges Arbeitslicht statt Dunkelheit.
+- **Szenen:** Unter „Szenen anordnen“ eine Szenentaste anklicken: **Beim Start der DMX-Ausgabe aktivieren** (Startszene statt Blackout) und **Beim Beenden von PGB Light aktivieren** (Endszene). Es gibt je eine Start- und eine Endszene; die Tasten zeigen „Start“ bzw. „Ende“.
+- Priorität wirkt im Lightkey-Bereich (höhere Cue-, Taste- und Seitenpriorität gewinnt). Die klassische Szenenliste spielt immer genau eine Szene, dort gibt es deshalb keine Priorität.
+
 ## Ausdrucke: Stand und QR-Code
 
 - Jede gedruckte Seite trägt unten links **„Stand: TT.MM.JJJJ HH:MM“** (Zeitpunkt des Ausdrucks). Das gilt für das Druckzentrum, Tabellen, Prüfprotokolle und Inventaretiketten; die Anleitungen zeigen den Stand ihrer letzten Änderung.
@@ -79,7 +97,7 @@ Optional kann weiterhin ein eigenes [Ollama](https://docs.ollama.com/) mit belie
 
 ## Gerätebibliothek und Gerätetypen
 
-Die Bibliothek enthält neben eigenen Profilen den kompletten Gerätekatalog der [Open Fixture Library](https://open-fixture-library.org/) (MIT-Lizenz) und die Gerätedefinitionen von [QLC+](https://github.com/mcallegari/qlcplus) (Apache-2.0): zusammen rund 2.270 Geräte von etwa 220 Herstellern, darunter Robe, Martin, Chauvet, ADJ, Cameo, Eurolite, Stairville, Showtec, Briteq, Clay Paky, GLP, Ayrton, Elation, ETC und ARRI. Die Werte stammen aus der Community-Datenbank und müssen vor dem Einsatz mit dem Handbuch geprüft werden.
+Die Bibliothek enthält neben eigenen Profilen den kompletten Gerätekatalog der [Open Fixture Library](https://open-fixture-library.org/) (MIT-Lizenz) und die Gerätedefinitionen von [QLC+](https://github.com/mcallegari/qlcplus) (Apache-2.0): zusammen rund 2.270 Geräte von etwa 220 Herstellern, dazu über 30 **allgemeine Vorlagen** für typische günstige Geräte (z. B. LED-PAR mit 6, 7, 8 oder 10 Kanälen, RGBWA+UV, Tunable White, Moving Head Wash/Spot/Beam, Scanner, Laser, Nebel und Hazer), darunter Robe, Martin, Chauvet, ADJ, Cameo, Eurolite, Stairville, Showtec, Briteq, Clay Paky, GLP, Ayrton, Elation, ETC und ARRI. Die Werte stammen aus der Community-Datenbank und müssen vor dem Einsatz mit dem Handbuch geprüft werden.
 
 Beim Erstellen oder Bearbeiten eines Profils wird der **Gerätetyp** über eine Auswahl mit Symbolen gewählt (bewegte Scheinwerfer, LED und Farbe, Theater und Halogen, Effekte und Atmosphäre, Steuerung und Strom, Sicherheit) – mit Suche, z. B. „Nebel“ oder „PAR“. Das Herstellerfeld schlägt bekannte Hersteller vor.
 
