@@ -66,6 +66,10 @@ function renderGuide(markdown, known) {
     const external = /^https?:/.test(target);
     return `<a href="${escapeHtml(target)}"${title ? ` title="${escapeHtml(title)}"` : ""}${external ? " rel=\"noopener\"" : ""}>${text}</a>`;
   };
+  renderer.heading = function ({tokens, depth, text}) {
+    const id = text.toLowerCase().replace(/<[^>]+>/g, "").replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "");
+    return `<h${depth} id="${escapeHtml(id)}">${this.parser.parseInline(tokens)}</h${depth}>\n`;
+  };
   return marked.parse(markdown, {renderer, gfm: true});
 }
 

@@ -6,6 +6,94 @@
   ],
   "versions": [
     {
+      "line": "0.19",
+      "builds": [
+        {
+          "version": "0.19.0",
+          "releaseDate": "2026-12-15",
+          "overview": {
+            "label": {
+              "de": "Eingebaute KI, Gerätetypen mit Symbolen, 650 Geräte",
+              "en": "Built-in AI, device types with icons, 650 devices"
+            },
+            "text": {
+              "de": "Die KI läuft jetzt in PGB Light selbst – kostenlos, ohne Installation und ohne Internet. Neue Gerätetyp-Auswahl mit Symbolen und der komplette Katalog der Open Fixture Library.",
+              "en": "The AI now runs inside PGB Light – free, without installation and without internet. New device type picker with icons and the complete Open Fixture Library catalogue."
+            }
+          },
+          "sections": {
+            "new": [
+              {
+                "label": {
+                  "de": "Eingebaute KI",
+                  "en": "Built-in AI"
+                },
+                "text": {
+                  "de": "Profilanalyse und KI-Assistent laufen ohne Ollama oder andere Programme. Das Modell (Qwen3 4B, Apache 2.0, 2,5 GB) wird einmalig per Klick geladen und per Prüfsumme kontrolliert; danach kostenlos und offline.",
+                  "en": "Profile analysis and the AI assistant run without Ollama or other programs. The model (Qwen3 4B, Apache 2.0, 2.5 GB) is downloaded once with one click and verified by checksum; afterwards free and offline."
+                }
+              },
+              {
+                "label": {
+                  "de": "PDF und Bilder ohne Zusatzprogramme",
+                  "en": "PDF and images without extra programs"
+                },
+                "text": {
+                  "de": "PDF-Text und Texterkennung in Fotos und Screenshots (Deutsch und Englisch) laufen in der App. Lange Handbücher: automatisch die Seiten mit DMX-Tabellen.",
+                  "en": "PDF text and text recognition in photos and screenshots (German and English) run inside the app. Long manuals: the pages with DMX tables are picked automatically."
+                }
+              },
+              {
+                "label": {
+                  "de": "Gerätetyp mit Symbolen",
+                  "en": "Device type with icons"
+                },
+                "text": {
+                  "de": "Beim Erstellen eines Profils wird der Gerätetyp aus 47 Typen mit eigenen Symbolen gewählt – nach Kategorien geordnet und durchsuchbar. Die Symbole erscheinen auch in der Bibliothek.",
+                  "en": "When creating a profile, the device type is chosen from 47 types with their own icons – grouped by category and searchable. The icons also appear in the library."
+                }
+              },
+              {
+                "label": {
+                  "de": "650 Geräte von 139 Herstellern",
+                  "en": "650 devices from 139 manufacturers"
+                },
+                "text": {
+                  "de": "Der komplette Katalog der Open Fixture Library (MIT-Lizenz), u. a. Robe, Martin, Chauvet, ADJ, Cameo, Eurolite, Stairville, Showtec, Clay Paky, GLP, Ayrton, ETC, ARRI. Dazu Vorschläge für weitere Hersteller.",
+                  "en": "The complete Open Fixture Library catalogue (MIT licence), including Robe, Martin, Chauvet, ADJ, Cameo, Eurolite, Stairville, Showtec, Clay Paky, GLP, Ayrton, ETC, ARRI. Plus suggestions for further manufacturers."
+                }
+              }
+            ],
+            "improved": [
+              {
+                "label": {
+                  "de": "Gerätetypen beim Import",
+                  "en": "Device types on import"
+                },
+                "text": {
+                  "de": "Importierte Open-Fixture-Library-Profile bekommen genauere Gerätetypen (z. B. LED-PAR, LED-Bar, Moving Head Wash/Spot/Beam).",
+                  "en": "Imported Open Fixture Library profiles get more precise device types (e.g. LED PAR, LED bar, moving head wash/spot/beam)."
+                }
+              }
+            ],
+            "fixed": [],
+            "known": [
+              {
+                "label": {
+                  "de": "Rechenleistung",
+                  "en": "Computing power"
+                },
+                "text": {
+                  "de": "Die KI braucht viel Rechenleistung: am schnellsten auf Mac mit Apple-Chip; auf älteren PCs dauert eine Profilanalyse einige Minuten. Empfohlen sind 8 GB Arbeitsspeicher.",
+                  "en": "The AI needs a lot of computing power: fastest on Macs with Apple silicon; on older PCs a profile analysis takes a few minutes. 8 GB of RAM is recommended."
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
       "line": "0.18",
       "builds": [
         {
