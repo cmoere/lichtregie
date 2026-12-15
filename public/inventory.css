@@ -57,3 +57,4 @@
   body.iv-printing { display:block !important; background:white !important; margin:0 !important; padding:0 !important; }
   body.iv-printing .iv-print-label { page:inventory-label; display:flex; margin:0; border:0; }
 }
+@media print { body.iv-printing .iv-print-label .pgb-print-stand { position:absolute; right:1mm; bottom:.5mm; margin:0; font-size:4.5pt; } }

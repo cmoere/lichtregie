@@ -218,3 +218,6 @@ img, svg, a { -webkit-user-drag:none; }
 #lps .pgb-flag { display:inline-flex; width:18px; height:12px; border-radius:2px; overflow:hidden; box-shadow:0 0 0 1px #0003; }
 #lps .pgb-flag svg { width:100%; height:100%; display:block; }
 #lps[data-app-lock=live] .pgb-language-switch { visibility:hidden; pointer-events:none; }
+/* "Stand" line on printed sheets */
+.pgb-print-stand { display:none; }
+@media print { .pgb-print-stand { display:block; margin:3mm 0 0; font-size:8pt; color:#555; font-variant-numeric:tabular-nums; } }

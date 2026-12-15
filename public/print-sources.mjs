@@ -6,6 +6,7 @@ import {eventOutcomeName,eventTypeName,formatEventTime} from "./event-log.mjs";
 import {commandDefinitions,shortcutLabel} from "./commands.mjs";
 import {protocolTypes,protocolStates,protocolOutcomes,displayProtocolDay,protocolTargetName} from "./protocol-model.mjs";
 import {localize} from "./i18n.mjs";
+import {qrMatrix} from "./qr-code.mjs";
 
 const collator = new Intl.Collator("de", {numeric: true});
 const numberFormat = new Intl.NumberFormat("de", {maximumFractionDigits: 2});
@@ -60,7 +61,7 @@ function addressRanges(addresses) {
   return ranges.map(([start, end]) => start === end ? dmxChannel(start) : `${dmxChannel(start)}–${dmxChannel(end)}`).join(", ");
 }
 
-function rigReports(state, supplied, inventory, installation, profileId) {
+function rigReports(state, supplied, inventory, installation, profileId, stagePlanLink = null) {
   const fixtures = rows(state.fixtures);
   const universes = new Map(rows(state.universes).map(item => [item.id, item]));
   const profiles = collectProfiles(state, supplied, fixtures);
@@ -170,8 +171,10 @@ function rigReports(state, supplied, inventory, installation, profileId) {
     ["universes", report("DMX-Universen", "patch", [section("universes", "", [column("universe", "Univ."), column("name", "Name"),
       column("type", "Ausgabe"), column("target", "Schnittstelle / Ziel-IP"), column("outputAddress", "Zieluniversum"),
       column("devices", "Geräte"), column("channels", "Belegte Kanäle"), column("profile", "USB-Profil", {optional:true})], universeEntries)])],
-    ["stage", report("Bühnenplan", "map", [section("stage-map", "", [], [], {graphic: (document, visible) => stageGraphic(document,
-      devices.filter(({fixture}) => visible.has(fixture.id)).map(({fixture}) => fixture), rows(state.overlays))}),
+    ["stage", report("Bühnenplan", "map", [section("stage-map", "", [column("qr", "QR-Code zum Online-Ansehen (Handy/Tablet)", {optional:true})], [],
+      {options:true, optionsTitle:"Bühnenplan", graphic: (document, visible, enabled) => stageGraphic(document,
+      devices.filter(({fixture}) => visible.has(fixture.id)).map(({fixture}) => fixture), rows(state.overlays),
+      enabled?.has("qr") ? stagePlanLink : null)}),
       section("stage-list", "Gerätepositionen", positionColumns, patchEntries)], {landscape:true})]
   ]);
   if (profileId) {
@@ -190,10 +193,28 @@ function svgNodes(document) {
   };
 }
 
-function stageGraphic(document, fixtures, overlays) {
+function stageGraphic(document, fixtures, overlays, link) {
   if (!fixtures.length && !overlays.length) return null;
   const node = svgNodes(document);
-  const graphic = node("svg", {xmlns:svgNS, viewBox:"0 0 1040 580", width:"1040", height:"580", role:"img", "aria-label":"Bühne mit Gerätepositionen"});
+  const width = link ? 1210 : 1040;
+  const graphic = node("svg", {xmlns:svgNS, viewBox:`0 0 ${width} 580`, width:String(width), height:"580", role:"img", "aria-label":"Bühne mit Gerätepositionen"});
+  if (link) {
+    // QR code: opens the plan on https://cmoere.github.io/lichtregie/buehnenplan/ (data in the link, nothing uploaded).
+    const qr = qrMatrix(link, "L");
+    const size = 150;
+    const cell = size / (qr.size + 8);
+    const x0 = 1045;
+    const y0 = 20;
+    graphic.append(node("rect", {x:x0, y:y0, width:size, height:size, fill:"#ffffff", stroke:"#a1a89e"}));
+    let path = "";
+    for (let y = 0; y < qr.size; y++) for (let x = 0; x < qr.size; x++) if (qr.modules[y * qr.size + x]) {
+      path += `M${(x0 + (x + 4) * cell).toFixed(2)} ${(y0 + (y + 4) * cell).toFixed(2)}h${cell.toFixed(3)}v${cell.toFixed(3)}h${(-cell).toFixed(3)}z`;
+    }
+    graphic.append(node("path", {d:path, fill:"#000000"}));
+    graphic.append(node("text", {x:x0 + size / 2, y:y0 + size + 22, "text-anchor":"middle", fill:"#172b19", "font-family":"sans-serif", "font-size":15, "font-weight":700}, localize("Online ansehen")));
+    graphic.append(node("text", {x:x0 + size / 2, y:y0 + size + 42, "text-anchor":"middle", fill:"#4a574b", "font-family":"sans-serif", "font-size":12}, localize("2D- und 3D-Ansicht")));
+    graphic.append(node("text", {x:x0 + size / 2, y:y0 + size + 60, "text-anchor":"middle", fill:"#4a574b", "font-family":"sans-serif", "font-size":12}, localize("mit dem Handy scannen")));
+  }
   graphic.append(node("rect", {x:20, y:20, width:1000, height:540, rx:8, fill:"#fafbf9", stroke:"#a1a89e"}));
   for (let i = 1; i < 10; i += 1) {
     graphic.append(node("path", {d:`M${20 + i * 100} 20V560 M20 ${20 + i * 54}H1020`, stroke:"#e0e5df"}));
@@ -444,7 +465,7 @@ function addProtocolReports(reports,{document,register} = {}) {
 
 export function createPrintSources(data, inventory, installation = "active", profileId) {
   const state = data?.state ?? data ?? {};
-  const projectReports = rigReports(state,data?.profiles,inventory,installation,profileId);
+  const projectReports = rigReports(state,data?.profiles,inventory,installation,profileId,data?.stagePlanLink ?? null);
   addProtocolReports(projectReports,data?.protocolData);
   if (data?.keyboard?.profile) {
     const {profile,mac}=data.keyboard;
@@ -501,7 +522,7 @@ export function composePrintReport(document, source, parts, enabledColumns) {
     if (part.photos) return enabledColumns.get(part.id)?.has("photo") ?
       part.entries.map((row,index)=>({title:index ? "" : part.title,
         image:{src:part.photos[Number(row.key)].src,alt:row.values.photo.text},caption:row.values.photo.text,photo:true})) : [];
-    const graphic = part.graphic?.(document, visible);
+    const graphic = part.graphic?.(document, visible, enabledColumns.get(part.id));
     if (graphic) return [{title:part.title, graphic}];
     if (!part.entries.length) return [];
     const columns = part.columns.filter(col => enabledColumns.get(part.id)?.has(col.key));

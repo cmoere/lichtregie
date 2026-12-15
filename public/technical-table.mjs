@@ -1,9 +1,11 @@
+import {addPrintStand} from "./print-stand.mjs";
 const collator = new Intl.Collator("de", {numeric: true, sensitivity: "base"});
 const searchable = value => String(value ?? "").toLocaleLowerCase("de").normalize("NFD").replace(/\p{Diacritic}/gu, "");
 
 export async function printTechnicalSheet(sheet, printer, bodyClass = "tt-printing") {
   const document = sheet.ownerDocument;
   const window = document.defaultView;
+  addPrintStand(document, sheet);
   document.body.append(sheet);
   document.body.classList.add(bodyClass);
   const cleanup = () => {

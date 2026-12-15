@@ -1,3 +1,4 @@
+import {addPrintStand} from "./print-stand.mjs";
 import {localize,startLocalization} from "./i18n.mjs";
 import {protocolTypes,protocolChecks,protocolDay,protocolOutcomes,protocolTargetName} from "./protocol-model.mjs";
 import {mountProtocolPhotos} from "./protocol-photos.mjs";
@@ -73,7 +74,7 @@ function complete(receipt,submission,target) {
     .querySelector(".pgb-protocol-photo-list"));
   const print = el("button","Protokoll drucken / PDF");
   print.type = "button";
-  print.addEventListener("click",()=>window.print());
+  print.addEventListener("click",()=>{addPrintStand(document,printable);window.print();});
   root.append(printable,print);
 }
 

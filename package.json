@@ -35,7 +35,8 @@
     "electron-builder": "^26.0.12",
     "esbuild": "0.25.10",
     "lucide": "1.78.0",
-    "marked": "^15.0.12"
+    "marked": "^15.0.12",
+    "three": "^0.182.0"
   },
   "build": {
     "appId": "io.github.cmoere.lichtregie",

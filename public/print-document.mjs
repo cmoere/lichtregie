@@ -1,3 +1,4 @@
+import {standText} from "./print-stand.mjs";
 import {localize,localizeTree,uiLanguage,uiLocale} from "./i18n.mjs";
 export const paperSizes = Object.freeze(Object.fromEntries([
   ["A0", 841, 1189], ["A1", 594, 841], ["A2", 420, 594], ["A3", 297, 420],
@@ -58,6 +59,7 @@ const layoutStyles = `
 .pb-print-header, .pb-print-footer { flex:none; color:var(--pb-muted); font-size:8pt; white-space:pre-wrap; overflow-wrap:anywhere; }
 .pb-print-header { margin-bottom:2.5mm; padding-bottom:1.2mm; border-bottom:.22mm solid var(--pb-line); }
 .pb-print-footer { display:flex; justify-content:space-between; align-items:flex-end; gap:2mm; margin-top:2.5mm; padding-top:1.2mm; border-top:.22mm solid var(--pb-line); }
+.pb-print-stand { flex:none; white-space:nowrap; font-variant-numeric:tabular-nums; }
 .pb-print-page-number { flex:none; margin-left:auto; white-space:nowrap; font-variant-numeric:tabular-nums; }
 .pb-print-table { width:100%; margin:0; border-collapse:separate; border-spacing:0; table-layout:fixed; font:inherit; }
 .pb-print-table th, .pb-print-table td { min-width:0; padding:1.35mm var(--pb-cell-padding,1.65mm); text-align:left; vertical-align:top; border:0; border-right:.2mm solid var(--pb-line); border-bottom:.2mm solid var(--pb-line); color:inherit; }
@@ -128,7 +130,8 @@ export function normalizePrintOptions(input = {}) {
     title: input.title, subtitle: input.subtitle, header: input.header, footer: input.footer,
     project: input.project, installation: input.installation, author: input.author, event:input.event,
     revision:input.revision, version:input.version, remarks:input.remarks,
-    date: input.date ?? true, logo: input.logo, signature: input.signature
+    date: input.date ?? true, logo: input.logo, signature: input.signature,
+    stand: standText(input.standDate ?? new Date())
   };
 }
 
@@ -293,8 +296,10 @@ function makePage(document, options, index) {
   const area = node(document, "div", "pb-print-content");
   frame.append(area);
   let counter;
-  if (options.footer || options.pageNumbers) {
+  {
+    // Every printed page carries "Stand: TT.MM.JJJJ HH:MM".
     const footer = node(document, "footer", "pb-print-footer");
+    footer.append(node(document, "span", "pb-print-stand", options.stand));
     if (options.footer) footer.append(node(document, "span", "", options.footer));
     if (options.pageNumbers) {
       counter = node(document, "span", "pb-print-page-number", "Seite 000 / 000");

@@ -498,7 +498,8 @@ export function mountPrintCenter(container, {getData, getInventory, loadQr, getL
     const columnFields = source.sections.filter(part => part.columns.length).map(part => {
       if (!draft.columns.has(part.id)) draft.columns.set(part.id, new Set(part.columns.filter(col => !col.optional).map(col => col.key)));
       const enabled = draft.columns.get(part.id);
-      const fieldset = wrap("fieldset", "pc-columns", ...(part.title ? [node("legend", part.title)] : []));
+      const legend = part.optionsTitle ?? part.title;
+      const fieldset = wrap("fieldset", "pc-columns", ...(legend ? [node("legend", legend)] : []));
       const controls = [];
       for (const col of part.columns) {
         const control = input("checkbox", {checked:enabled.has(col.key)});
@@ -513,12 +514,18 @@ export function mountPrintCenter(container, {getData, getInventory, loadQr, getL
         fieldset.append(toggle(col.label, control));
       }
       function lockLastColumn() {
+        if (part.options) return;
         for (const item of controls) item.disabled = enabled.size === 1 && item.checked;
       }
       lockLastColumn();
       return fieldset;
     });
-    sourcePanel.replaceChildren(dataPanel, ...(columnFields.length ? [details("Tabellenspalten", ...columnFields)] : []));
+    const optionFields = columnFields.filter((_, index) => source.sections.filter(part => part.columns.length)[index].options);
+    const tableFields = columnFields.filter(item => !optionFields.includes(item));
+    const optionsPanel = optionFields.length ? details("Optionen", ...optionFields) : null;
+    if (optionsPanel) optionsPanel.open = true;
+    sourcePanel.replaceChildren(dataPanel, ...(optionsPanel ? [optionsPanel] : []),
+      ...(tableFields.length ? [details("Tabellenspalten", ...tableFields)] : []));
     repaintRows();
   }
 

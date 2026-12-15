@@ -28,6 +28,7 @@
   <link rel="stylesheet" href="/app-lock.css">
   <link rel="stylesheet" href="/builtin-ai.css">
   <link rel="stylesheet" href="/start-page.css">
+  <link rel="stylesheet" href="/stage-view.css">
   <link rel="stylesheet" href="/operator-design.css">
   <script src="/app.js" type="module"></script>
 </head>
@@ -129,11 +130,20 @@
     <section class="lp-panel" aria-label="Geräteplan">
       <div class="lp-titlebar lp-stage-heading">
         <h2>Geräteplan</h2><span class="lp-caption lp-state" data-state role="status"></span>
+        <div class="pgb-segmented" role="group" aria-label="Ansicht des Geräteplans" data-stage-modes>
+          <button type="button" data-stage-mode="plan" aria-pressed="true">Plan</button>
+          <button type="button" data-stage-mode="2d" aria-pressed="false">2D</button>
+          <button type="button" data-stage-mode="3d" aria-pressed="false">3D</button>
+        </div>
         <button type="button" data-stage-layout aria-pressed="false">Bühne anordnen</button>
         <button type="button" data-stage-edit>Bühnenobjekte</button>
         <label class="pgb-stage-zoom">Zoom <select data-stage-zoom aria-label="Bühnenzoom"><option value="1">100 %</option><option value="1.25">125 %</option><option value="1.5">150 %</option><option value="2">200 %</option></select></label>
       </div>
       <div class="pgb-stage-scroll"><div class="lp-stage lp-stage-hits" data-stage-hits aria-label="Bühnenpositionen der Geräte aus berechneten Ausgabewerten"></div></div>
+      <div class="pgb-stage-view-wrap" data-stage-view-wrap hidden>
+        <div class="pgb-stage-view" data-stage-view></div>
+        <p class="lp-caption" data-stage-view-note role="status"></p>
+      </div>
       <div class="pgb-overview-actions" data-simulation-controls hidden>
         <strong>Simulation · keine physische Ausgabe</strong>
         <button type="button" data-preview-draft>Programmer ansehen</button>
