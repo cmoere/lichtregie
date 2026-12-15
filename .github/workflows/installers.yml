@@ -54,7 +54,16 @@ jobs:
           apps=(dist/mac*/Lichtregie.app)
           codesign --verify --deep "${apps[0]}"
           status=0
-          perl -e 'alarm shift; exec @ARGV' 300 "${apps[0]}/Contents/MacOS/Lichtregie" --smoke-test > smoke.log 2>&1 || status=$?
+          "${apps[0]}/Contents/MacOS/Lichtregie" --smoke-test > smoke.log 2>&1 &
+          pid=$!
+          for i in $(seq 1 240); do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
+          if kill -0 "$pid" 2>/dev/null; then
+            echo "Smoke-Test hängt nach 240 s – Prozess wird beendet"
+            pkill -9 -f "Lichtregie.app" || true
+            status=124
+          else
+            wait "$pid" || status=$?
+          fi
           grep -E "Smoke-Test|Error:|rror " smoke.log | grep -v "gl_display\|gl_initializer\|viz_main\|XPC error" || true
           test "$status" -eq 0
           hdiutil verify dist/*.dmg
