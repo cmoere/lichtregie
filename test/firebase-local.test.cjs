@@ -74,3 +74,14 @@ test("Inventar-Export ohne Sitzungen und Übernahme mit vorheriger Sicherung", a
     rmSync(folder, {recursive: true, force: true});
   }
 });
+
+test("gespeicherte Anmeldung ist unabhängig vom zufälligen App-Namen", async () => {
+  const values = {};
+  const Persistence = storedPersistence(values, () => {});
+  const first = new Persistence();
+  await first._set("firebase:authUser:KEY:pgb-light-1b4e28ba-2fa1-11d2-883f-0016d3cca427", {uid: "u1"});
+  const second = new Persistence();
+  assert.deepEqual(await second._get("firebase:authUser:KEY:pgb-light-6fa459ea-ee8a-3ca4-894e-db77e160355e"), {uid: "u1"});
+  await second._remove("firebase:authUser:KEY:pgb-light-6fa459ea-ee8a-3ca4-894e-db77e160355e");
+  assert.deepEqual(values, {});
+});
