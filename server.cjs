@@ -63,7 +63,7 @@ const scripts = ["show-model", "patch-model", "universe-output", "profile-model"
   "print-document", "print-center", "print-sources", "label-editor", "label-model", "monitor-window","firebase-workspace",
   "commands", "keyboard-settings", "programmer-command", "show-project", "remote-workspace", "show-merge",
   "music-model", "music-audio", "music-engine", "music-workspace", "timecode", "ltc-worklet", "i18n", "safety-guide", "safety-procedures",
-  "protocol-model", "protocol-workspace", "lucide-icons", "update-settings", "lightkey-archive", "lightkey-import", "lightkey-engine", "lightkey-workspace", "lightkey-control", "lightkey-effects", "lightkey-fixtures", "lightkey-palette", "lightkey-ui", "lightkey-controls", "streamdeck", "streamdeck-model", "streamdeck-hid", "help", "app-lock", "builtin-ai", "fixture-type-icons", "fixture-catalogue-worker", "manufacturers", "inspection-page", "inspection-controls", "protocol-photos", "scan-qr"];
+  "protocol-model", "protocol-workspace", "lucide-icons", "update-settings", "lightkey-archive", "lightkey-import", "lightkey-engine", "lightkey-workspace", "lightkey-control", "lightkey-effects", "lightkey-fixtures", "lightkey-palette", "lightkey-ui", "lightkey-controls", "streamdeck", "streamdeck-model", "streamdeck-hid", "help", "app-lock", "builtin-ai", "fixture-type-icons", "fixture-catalogue-worker", "manufacturers", "inspection-page", "inspection-controls", "protocol-photos", "scan-qr", "language-flags", "project-library", "demo-project"];
 const styles = ["fixture-library", "profile-ai", "patch-grid", "profile-controls", "inventory", "inventory-planning", "inventory-operations",
   "technical-table", "workspace", "local-assistant", "print-center", "label-editor", "monitor-window", "music-workspace","inspection","operator-design","lightkey","streamdeck","help","app-lock","builtin-ai"];
 const publicFiles = new Map([
@@ -338,7 +338,8 @@ const server = http.createServer((req, res) => {
 });
 
 async function startServer({inventoryPath = process.env.LICHTREGIE_INVENTORY_DB || join(homedir(), ".lichtregie", "inventory.sqlite"),
-    inventoryEnvironment = process.env, remoteOnly = process.env.PGB_LIGHT_REMOTE_ONLY === "1", secureStore = null} = {}) {
+    inventoryEnvironment = process.env, remoteOnly = process.env.PGB_LIGHT_REMOTE_ONLY === "1", secureStore = null,
+    aiAutoDownload = false} = {}) {
   await mkdir(dirname(inventoryPath),{recursive:true});
   const {offlineShow}=await import("./public/show-project.mjs");
   const showsPath=inventoryPath+(firebaseEmulator?".shows-emulator.sqlite":".shows.sqlite");
@@ -353,6 +354,8 @@ async function startServer({inventoryPath = process.env.LICHTREGIE_INVENTORY_DB 
     publicUrl:process.env.PGB_INSPECTION_PUBLIC_URL,cloud:{site:siteUrl,status:()=>firebaseWorkspace.cloudStatus()}});
   const knowledge=getLocalKnowledge(process.env.LICHTREGIE_KNOWLEDGE_FILE || inventoryPath+".knowledge.json");
   builtinAi=createBuiltinAi({directory:process.env.PGB_LIGHT_AI_MODELS || join(dirname(inventoryPath),"ki-modelle")});
+  // Desktop app: fetch the AI model in the background on its own, nobody has to start it.
+  if (aiAutoDownload && process.env.PGB_LIGHT_AI_AUTO !== "0") builtinAi.autoStart();
   profileAi=createProfileAi({builtinAi,isLive:()=>Boolean(openingOutputs || outputs.busy),retrieveKnowledge:scope=>knowledge.retrieve(scope)});
   localAssistant=createLocalAssistant({knowledge,builtinAi,async authorizeProfile(token){
     const access=await inventory.run("auth-status",null,token);

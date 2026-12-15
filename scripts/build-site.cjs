@@ -22,7 +22,7 @@ fs.writeFileSync(path.join(out, ".nojekyll"), "");
 
 async function main() {
   await esbuild.build({
-    entryPoints: {pruefung: path.join(root, "site", "src", "pruefung.mjs"), szenenplan: path.join(root, "site", "src", "szenenplan.mjs"), download: path.join(root, "site", "src", "download.mjs")},
+    entryPoints: {pruefung: path.join(root, "site", "src", "pruefung.mjs"), szenenplan: path.join(root, "site", "src", "szenenplan.mjs"), download: path.join(root, "site", "src", "download.mjs"), lang: path.join(root, "site", "src", "lang.mjs")},
     outdir: path.join(out, "assets"), bundle: true, format: "esm", platform: "browser", target: ["chrome110", "safari16", "firefox115"],
     minify: true, legalComments: "linked", define: {__FIREBASE_CONFIG__: JSON.stringify(firebaseConfig)}, logLevel: "warning"
   });

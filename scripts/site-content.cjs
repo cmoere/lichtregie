@@ -28,6 +28,9 @@ const groups = [
     ["v5-inbetriebnahme", "Inbetriebnahme, Prüfstand und bekannte Grenzen."]]]
 ];
 
+// Rich sentences (with bold words or dates) are written in both languages; CSS shows the active one.
+const both = (de, en, tag = "span") => `<${tag} class="only-de" data-localized>${de}</${tag}><${tag} class="only-en" data-localized lang="en">${en}</${tag}>`;
+const dateEn = iso => new Date(iso).toLocaleDateString("en-GB", {day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Berlin"});
 const escapeHtml = value => String(value).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"})[c]);
 const slugOf = name => name.replace(/\.md$/, "").replace(/\./g, "-");
 const fileTitle = title => title.replace(/[^\p{L}\p{N} _.-]+/gu, " ").replace(/\s+/g, " ").trim().replace(/ /g, "-");
@@ -42,7 +45,8 @@ function page({title, depth, body, scripts = "", bodyClass = ""}) {
   <meta name="color-scheme" content="light dark">
   <title>${escapeHtml(title)}</title>
   <link rel="icon" href="${up}assets/gemeinde.png">
-  <link rel="stylesheet" href="${up}assets/site.css">${scripts}
+  <link rel="stylesheet" href="${up}assets/site.css">
+  <script type="module" src="${up}assets/lang.js"></script>${scripts}
 </head>
 <body${bodyClass ? ` class="${bodyClass}"` : ""}>
   <nav class="topnav">
@@ -128,7 +132,8 @@ function buildGuides({root, out}) {
       <a class="button" href="${encodeURI(mdName)}" download>${icon("file")}Text (Markdown)</a>
       <button type="button" onclick="print()">${icon("print")}Drucken</button>
     </div>
-    <article class="prose" lang="${lang}">
+    ${lang === "de" ? `<p class="notice only-en" data-localized>This guide is currently available in German only. Your browser can translate the page if needed.</p>` : ""}
+    <article class="prose" lang="${lang}" data-localized>
 ${html}
     </article>
   </main>`
@@ -233,18 +238,19 @@ async function buildDownload({root, out}) {
   const buttons = assets.length ? assets.map(a => {
     const [label, hint, logo] = platformLabel[a.platform];
     return `        <a class="dl-button" data-platform="${a.platform}" href="${escapeHtml(a.browser_download_url)}">
-          ${icon(logo)}<span><b>${label}</b><small>${hint}</small><small class="meta">${escapeHtml(a.name)} · ${megabytes(a.size)}</small></span>${icon("download")}
+          ${icon(logo)}<span><b>${label}</b><small>${hint}</small><small class="meta" data-localized>${escapeHtml(a.name)} · ${megabytes(a.size)}</small></span>${icon("download")}
         </a>`;
   }).join("\n") : `        <p>Die Downloads konnten gerade nicht geladen werden. <a href="${repoUrl}/releases/latest">Zur Download-Seite auf GitHub</a></p>`;
 
   const sumRows = assets.filter(a => sums[a.name]).map(a => `<tr><td>${escapeHtml(a.name)}</td><td><code>${sums[a.name]}</code></td></tr>`).join("");
-  const older = releases.slice(1, 8).map(r => `<li><a href="${escapeHtml(r.html_url)}">Version ${escapeHtml(r.tag_name.replace(/^v/, ""))}</a> <span class="hint">· ${dateDe(r.published_at)}</span></li>`).join("");
+  const older = releases.slice(1, 8).map(r => `<li><a href="${escapeHtml(r.html_url)}">Version ${escapeHtml(r.tag_name.replace(/^v/, ""))}</a> <span class="hint">· ${both(dateDe(r.published_at), dateEn(r.published_at))}</span></li>`).join("");
 
   fs.writeFileSync(path.join(dir, "index.html"), page({
     title: "PGB Light herunterladen", depth: 1, scripts: `\n  <script type="module" src="../assets/download.js"></script>`,
     body: `  <main class="download" data-version="${escapeHtml(version || "")}">
     <h1>PGB Light herunterladen</h1>
-    ${latest ? `<p class="lead">Aktuelle Version <b id="dl-version">${escapeHtml(version)}</b> vom ${dateDe(latest.published_at)}. Kostenlos, ohne Anmeldung.</p>` : ""}
+    ${latest ? `<p class="lead" data-localized>${both(`Aktuelle Version <b class="dl-version">${escapeHtml(version)}</b> vom ${dateDe(latest.published_at)}. Kostenlos, ohne Anmeldung.`,
+      `Current version <b class="dl-version">${escapeHtml(version)}</b> from ${dateEn(latest.published_at)}. Free of charge, no sign-up.`)}</p>` : ""}
     <p id="dl-newer" class="notice" hidden></p>
     <div class="dl-buttons">
 ${buttons}
@@ -254,21 +260,29 @@ ${buttons}
     <section class="card install">
       <h2>So installierst du PGB Light</h2>
       <h3>${icon("windows")} Windows</h3>
-      <ol>
+      ${both(`<ol>
         <li>Lade die <b>.exe</b>-Datei herunter und öffne sie mit Doppelklick.</li>
         <li>Zeigt Windows „Der Computer wurde durch Windows geschützt“, klicke auf <b>Weitere Informationen</b> und dann auf <b>Trotzdem ausführen</b>.</li>
         <li>Folge dem Installationsassistenten. PGB Light liegt danach im Startmenü.</li>
-      </ol>
+      </ol>`, `<ol>
+        <li>Download the <b>.exe</b> file and open it with a double-click.</li>
+        <li>If Windows shows “Windows protected your PC”, click <b>More info</b> and then <b>Run anyway</b>.</li>
+        <li>Follow the setup wizard. PGB Light is then in the Start menu.</li>
+      </ol>`, "div")}
       <h3>${icon("apple")} macOS</h3>
-      <ol>
+      ${both(`<ol>
         <li>Wähle die passende Datei: <b>Apple-Chip</b> für Mac mit M1 bis M4, <b>Intel</b> für ältere Mac. Du findest das im Apple-Menü unter <b>Über diesen Mac</b> bei „Chip“ bzw. „Prozessor“.</li>
         <li>Öffne die <b>.dmg</b>-Datei und ziehe PGB Light in den Ordner <b>Programme</b>.</li>
         <li>Beim ersten Start meldet macOS eventuell, dass die App nicht geprüft werden kann. Öffne dann <b>Systemeinstellungen → Datenschutz &amp; Sicherheit</b>, scrolle nach unten und klicke bei PGB Light auf <b>Dennoch öffnen</b>.</li>
-      </ol>
+      </ol>`, `<ol>
+        <li>Choose the right file: <b>Apple chip</b> for Macs with M1 to M4, <b>Intel</b> for older Macs. You can find this in the Apple menu under <b>About This Mac</b> next to “Chip” or “Processor”.</li>
+        <li>Open the <b>.dmg</b> file and drag PGB Light into the <b>Applications</b> folder.</li>
+        <li>On first launch macOS may say the app cannot be verified. Then open <b>System Settings → Privacy &amp; Security</b>, scroll down and click <b>Open Anyway</b> next to PGB Light.</li>
+      </ol>`, "div")}
       <p class="hint">Updates musst du danach nicht mehr hier holen: PGB Light sucht selbst nach neuen Versionen und lädt sie herunter (Einstellungen → Updates).</p>
     </section>
 
-    ${notesMd ? `<section class="card prose"><h2>Neu in Version ${escapeHtml(version)}</h2>${notes}</section>` : ""}
+    ${notesMd ? `<section class="card prose"><h2>Neu in Version ${escapeHtml(version)}</h2><p class="notice only-en" data-localized>The release notes are written in German.</p><div data-localized>${notes}</div></section>` : ""}
     ${sumRows ? `<details class="card sums"><summary>Prüfsummen (SHA-256)</summary><p class="hint">Damit lässt sich prüfen, ob eine heruntergeladene Datei unverändert ist.</p><table>${sumRows}</table></details>` : ""}
     ${older ? `<section class="card"><h2>Frühere Versionen</h2><ul class="older">${older}</ul><p><a href="${repoUrl}/releases">Alle Versionen auf GitHub</a></p></section>` : ""}
   </main>`

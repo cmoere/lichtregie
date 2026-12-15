@@ -164,7 +164,7 @@ async function openWindow() {
   if (smokeTest) smokeInventory = await mkdtemp(join(tmpdir(), "lichtregie-smoke-inventory-"));
   const inventoryPath = smokeInventory ? join(smokeInventory, "inventory.sqlite") :
     process.env.LICHTREGIE_INVENTORY_DB || join(app.getPath("userData"), "inventory.sqlite");
-  starting = startServer({inventoryPath, inventoryEnvironment: smokeTest ? {} : process.env,
+  starting = startServer({inventoryPath, inventoryEnvironment: smokeTest ? {} : process.env, aiAutoDownload: !smokeTest,
     remoteOnly:process.argv.includes("--remote") || process.env.PGB_LIGHT_REMOTE_ONLY==="1",
     secureStore:smokeTest ? null : {available:()=>safeStorage.isEncryptionAvailable(),
       encrypt:text=>safeStorage.encryptString(text),decrypt:buffer=>safeStorage.decryptString(buffer)}});

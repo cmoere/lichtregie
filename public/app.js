@@ -35,6 +35,7 @@ import {mountProtocols} from "./protocol-workspace.mjs";
 import {mountStreamDeck} from "./streamdeck.mjs";
 import {mountHelp} from "./help.mjs";
 import {mountAppLock,liveViews,liveRoutes} from "./app-lock.mjs";
+import {createLanguageSwitch} from "./language-flags.mjs";
 
 let updateSettings;
 
@@ -3100,6 +3101,13 @@ appLock=mountAppLock({root,request,status,toolbar:root.querySelector(".pgb-toolb
     render();
   }});
 field("language").value=uiLanguage;
+// Flags in the window bar: one click switches between Deutsch and English.
+field("language-switch-host").replaceWith(createLanguageSwitch({current:uiLanguage,onSelect:language=>{
+  const select=field("language");
+  select.value=language;
+  select.dispatchEvent(new Event("change"));
+  if (select.value!==language) status(field("language-status").textContent || localize("Die Sprache kann gerade nicht gewechselt werden."),"warning");
+}}));
 field("language").addEventListener("change",async event=>{
   const control=event.currentTarget;
   if (control.value===uiLanguage) return;
