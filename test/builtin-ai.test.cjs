@@ -106,7 +106,10 @@ test("die Profilanalyse nutzt die eingebaute KI ohne Ollama und belegt jeden Wer
     {n: 3, name: "Rot", function: "red", ranges: [{min: 0, max: 300, name: "Rot"}]},
     {n: 9, name: "Erfunden", function: "custom", ranges: []}]}]};
   const calls = [];
-  const ai = createProfileAi({builtinAi: fakeBuiltin(request => ({value: fitSchema(compact, request.schema), incomplete: false}), calls),
+  const answer = ["HERSTELLER: Lichtwerke", "MODELL: PAR 7", "FIRMWARE: 1.4", "TYP: led-par", "MODUS: 8-Kanal-Modus | 8",
+    "1 | Dimmer | dimmer | 0-255 Dimmer", "2 | Stroboskop | strobe | 0-9 kein Strobe; 10-255 Strobe langsam bis schnell",
+    "3 | Rot | red | 0-300 Rot", "9 | Erfunden | custom | 0-255 Erfunden"].join("\n");
+  const ai = createProfileAi({builtinAi: fakeBuiltin(() => ({text: answer, incomplete: false}), calls),
     fetchProvider: async () => { throw Error("Ollama nicht gestartet"); }});
   const status = await ai.status();
   assert.equal(status.preferred, "builtin");
@@ -123,6 +126,7 @@ test("die Profilanalyse nutzt die eingebaute KI ohne Ollama und belegt jeden Wer
     [[1, "Dimmer", "dimmer"], [2, "Strobe", "strobe"], [3, "Rot", "red"]]);
   assert.deepEqual(mode.channels[1].ranges.map(range => [range.min, range.max]), [[0, 9], [10, 255]]);
   assert.equal(mode.channels[2].max, null, "der erfundene Wertebereich 0-300 ist nicht belegt");
+  assert.equal(calls[0].schema, undefined, "ohne Grammatik – schneller");
 });
 
 test("ohne geladenes Modell erklärt die Analyse den einmaligen Download", async () => {
@@ -159,4 +163,30 @@ test("PDF-Text behält Tabellenspalten", () => {
   const item = (str, x, y) => ({str, transform: [10, 0, 0, 10, x, y], width: str.length * 5});
   const text = layoutText([item("Kanal", 10, 700), item("Funktion", 80, 700), item("1", 10, 680), item("Dimmer", 80, 680), item("0-255", 200, 680.6)]);
   assert.equal(text, "Kanal   Funktion\n1   Dimmer   0-255");
+});
+
+test("lange Handbücher: die eingebaute KI bekommt die Seiten mit DMX-Tabelle", async () => {
+  const filler = "Sicherheitshinweise und allgemeine Beschreibung. ".repeat(300);
+  const pages = [`Modell PAR 7 ${filler}`, filler, filler, "8-Kanal-Modus\n1   Dimmer   0-255\n2   Rot   0-255", filler];
+  const file = {name: "Handbuch.pdf", mime: "application/pdf", data: Buffer.from("%PDF-1.4 test").toString("base64")};
+  let prompt = "";
+  const ai = createProfileAi({builtinAi: fakeBuiltin(request => { prompt = request.prompt;
+    return {text: "MODELL: PAR 7\nTYP: led-par", incomplete: false}; }),
+  documentTool: async () => Buffer.from(pages.join("\f")), fetchProvider: async () => { throw Error("aus"); }});
+  const result = await ai.run({mode: "analyze", files: [file]});
+  assert.match(prompt, /1   Dimmer   0-255/);
+  assert.ok(Buffer.byteLength(prompt) < 24_000);
+  assert.ok(result.warnings.some(warning => /Seiten mit DMX-Angaben: 1, 4/.test(warning)), result.warnings.join(" | "));
+});
+
+test("das Zeilenformat der KI wird tolerant gelesen", () => {
+  const {parseCompactText} = require("../lib/profile-ai.cjs");
+  const parsed = parseCompactText(["Hier ist das Ergebnis:", "**HERSTELLER:** Muster", "MODELL: X 1", "TYP: led-par",
+    "MODUS: 4-Kanal-Modus | 4", "- 1 | Rot | red | 0-255 Rot", "2 | Grün | gruen | 0 - 255", "abc", "MODUS: 2-Kanal | x", "1 | Dimmer | dimmer | 0–255 Dimmer"].join("\n"),
+  ["led-par"], ["red", "green", "dimmer", "custom"]);
+  assert.equal(parsed.manufacturer, "Muster");
+  assert.equal(parsed.modes.length, 2);
+  assert.deepEqual(parsed.modes[0].channels.map(c => [c.n, c.name, c.function, c.ranges.length]), [[1, "Rot", "red", 1], [2, "Grün", "custom", 1]]);
+  assert.equal(parsed.modes[1].footprint, null);
+  assert.equal(parsed.modes[1].channels[0].ranges[0].max, 255);
 });
