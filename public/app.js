@@ -32,6 +32,7 @@ import {localize,saveLanguage,startLocalization,uiLanguage,uiLocale} from "./i18
 import {deviceSafetyTopicIds,mountSafetyGuide} from "./safety-guide.mjs";
 import {mountProtocols} from "./protocol-workspace.mjs";
 import {mountStreamDeck} from "./streamdeck.mjs";
+import {mountHelp} from "./help.mjs";
 
 let updateSettings;
 
@@ -98,6 +99,7 @@ let musicWorkspace;
 let lightkeyWorkspace;
 let safetyWorkspace;
 let streamDeck;
+let help;
 let streamDeckPersist=0;
 let workstation;
 let previewTimer;
@@ -201,7 +203,7 @@ function showView(next) {
   if (view !== next) root.querySelector("main").scrollTop = 0;
   view = next;
   if (next !== "setup") setLayoutMode(false);
-  for (const page of ["live", "setup", "patch", "outputs", "settings", "overview", "assistant", "notices", "incident", "events","cloud","projects","music","safety-guide","protocols","lightkey","streamdeck"]) {
+  for (const page of ["live", "setup", "patch", "outputs", "settings", "overview", "assistant", "notices", "incident", "events","cloud","projects","music","safety-guide","protocols","lightkey","streamdeck","help"]) {
     field(page).hidden = page !== next;
   }
   workspace?.selectPage(next);
@@ -2821,6 +2823,7 @@ const nav = [
     modal("safety","Sicherheitsbeleuchtung","emergencyLamp",goToInv("safety"))
   ]],
   ["Werkzeuge",[
+    item("help","Hilfe","book",()=>{showView("help");help?.refresh();}),
     item("assistant","KI-Assistent","bot",()=>showView("assistant")),
     modal("labels","Etiketteneditor","qr",()=>printCenter.open({report:"labels"})),
     modal("print","Druckzentrum","print",()=>printCenter.open()),
@@ -2994,8 +2997,10 @@ const sceneIndex=target=>state.cues.findIndex((cue,index)=>(cue.id ?? `index-${i
 const liveRefusal=()=>!session ? "DMX-Ausgabe ist nicht gestartet." : busy ? "PGB Light ist gerade beschäftigt." :
   incidentFrames ? "Notfallmodus aktiv – Live-Bedienung gesperrt." : tester ? "Beende zuerst den Gerätetest." :
   arrangingCues ? "Beende zuerst das Anordnen der Szenen." : "";
+const openHelp=topic=>{showView("help");help?.open(topic);};
 streamDeck=mountStreamDeck(field("streamdeck-content"),{
   loadDriver:()=>import("./streamdeck-hid.mjs"),
+  openHelp,
   getLayout:()=>state.streamDeck,
   saveLayout:layout=>{state.streamDeck=layout;persist();},
   status,
@@ -3061,6 +3066,10 @@ streamDeck=mountStreamDeck(field("streamdeck-content"),{
   },
   dialFeedback:type=>type==="master" ? {text:`${Math.round(state.master)} %`,level:state.master/100} : lightkeyWorkspace?.dialFeedback(type) ?? {text:"–",level:0}
 });
+help=mountHelp(field("help-content"),{navigate:id=>workspace.navigate(id),
+  checks:()=>({connected:Boolean(streamDeck?.connected),armed:Boolean(streamDeck?.armed),output:Boolean(session),
+    assigned:(state.streamDeck?.pages ?? []).some(page=>Object.keys(page.keys ?? {}).length>0)})});
+setInterval(()=>{if (view==="help") help.updateChecks();},1000);
 field("language").value=uiLanguage;
 field("language").addEventListener("change",async event=>{
   const control=event.currentTarget;

@@ -6,6 +6,8 @@ Unterstützt werden die Modelle mit Tasten-Displays: Stream Deck (Original, MK.2
 
 ## Einrichten
 
+Dieselbe Anleitung steht in PGB Light unter **Werkzeuge → Hilfe → Stream Deck verbinden**, mit Haken für erledigte Schritte und Knöpfen zur richtigen Stelle.
+
 1. Elgato-Software beenden (auch im Infobereich bzw. in der Menüleiste).
 2. Stream Deck einstecken und in PGB Light **Werkzeuge → Stream Deck** öffnen. Das Gerät verbindet sich selbst; sonst **Stream Deck verbinden** wählen.
 3. **Vorschlag laden** belegt die Tasten passend zum Modell: GO, Zurück, Licht aus, Master − und + sowie die Szenen. Eine zweite Seite enthält die Lightkey-Cues. Unten rechts liegt auf jeder Seite die Notfalltaste.

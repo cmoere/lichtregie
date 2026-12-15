@@ -131,7 +131,7 @@ export function drawKey(canvas, face) {
   }
 }
 
-export function mountStreamDeck(host, {getLayout, saveLayout, catalog, feedback, run, dial, dialFeedback, status, loadDriver}) {
+export function mountStreamDeck(host, {getLayout, saveLayout, catalog, feedback, run, dial, dialFeedback, status, loadDriver, openHelp}) {
   let settings = readSettings();
   let deck = null;
   let model = null; // {name, columns, rows, buttons:[{index,row,column,size,feedback}], encoders, lcd}
@@ -370,6 +370,7 @@ export function mountStreamDeck(host, {getLayout, saveLayout, catalog, feedback,
     range.addEventListener("change", saveSettings);
     brightness.append(el("span", "Helligkeit"), range);
     tools.append(arm, brightness);
+    if (openHelp) tools.append(button("Hilfe: Schritt für Schritt", () => openHelp("streamdeck-connect"), "book"));
     head.append(tools);
     wrapNode.append(head);
     if (!settings.armed) wrapNode.append(el("p", "Szenen, Master, Licht aus und Lightkey reagieren erst nach der Freigabe. Die Notfalltaste funktioniert immer – sie muss 2 Sekunden gehalten werden.", "sd-note"));
@@ -538,6 +539,7 @@ export function mountStreamDeck(host, {getLayout, saveLayout, catalog, feedback,
   return {
     refresh: render,
     get connected() { return Boolean(deck); },
+    get armed() { return settings.armed; },
     destroy() { clearInterval(timer); detach(); }
   };
 }

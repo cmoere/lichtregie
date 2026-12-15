@@ -52,6 +52,16 @@
                   "de": "2 Sekunden halten: hält das DMX-Signal oder aktiviert den geprüften Notfallplan. Beenden nur in PGB Light.",
                   "en": "Hold for 2 seconds: holds the DMX signal or activates the approved emergency plan. It can only be ended in PGB Light."
                 }
+              },
+              {
+                "label": {
+                  "de": "Hilfe in PGB Light",
+                  "en": "Help in PGB Light"
+                },
+                "text": {
+                  "de": "Neuer Bereich „Hilfe“ unter Werkzeuge mit Schritt-für-Schritt-Anleitungen. „Stream Deck verbinden“ zeigt live, welche Schritte erledigt sind, und führt per Knopf an die richtige Stelle.",
+                  "en": "New “Help” area under Tools with step-by-step guides. “Connect Stream Deck” shows live which steps are done and takes you to the right place with one click."
+                }
               }
             ],
             "improved": [

@@ -47,3 +47,17 @@ test("Belegung bleibt im Projekt erhalten", async () => {
   assert.ok(restored, "Projekt gültig");
   assert.deepEqual(restored.streamDeck.pages[0].keys[3], {type: "blackout"});
 });
+
+test("Hilfe: Stream Deck verbinden ist vollständig und verweist nur auf vorhandene Funktionen", async () => {
+  const {helpTopics} = await import("../public/help.mjs");
+  const fs = await import("node:fs");
+  const app = fs.readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+  const nav = app.slice(app.indexOf("const nav = ["), app.indexOf("const textEntry"));
+  const ids = new Set([...nav.matchAll(/(?:item|mainItem|subItem|modal)\("([^"]+)"/g)].map(match => match[1]));
+  const guide = helpTopics.find(topic => topic.id === "streamdeck-connect");
+  assert.ok(guide.steps.length >= 6, "ausführlich Schritt für Schritt");
+  assert.deepEqual(guide.steps.filter(step => step.check).map(step => step.check), ["connected", "assigned", "armed", "output"]);
+  for (const topic of helpTopics) for (const [, target] of [...topic.steps.flatMap(step => step.actions ?? []), ...(topic.related ?? [])]) {
+    assert.ok(ids.has(target), `Verweis auf unbekannten Menüpunkt ${target}`);
+  }
+});

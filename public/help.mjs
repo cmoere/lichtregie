@@ -1,0 +1,186 @@
+import {localize} from "./i18n.mjs";
+import {attachIcon} from "./icons.mjs";
+
+/* Help in PGB Light: step-by-step guides. Steps can carry a live check (done / not yet) and
+   buttons that lead straight to the right place in the app. */
+
+export const helpTopics = [
+  {
+    id: "streamdeck-connect",
+    icon: "streamdeck",
+    title: "Stream Deck verbinden",
+    intro: "So schließt du ein Elgato Stream Deck an PGB Light an. PGB Light steuert das Gerät direkt über USB – die Elgato-Software wird dafür nicht gebraucht und muss beendet sein. Dauer: etwa 5 Minuten.",
+    steps: [
+      {title: "Elgato-Software beenden", icon: "close",
+        text: "Die Elgato-Software belegt das Stream Deck. Solange sie läuft, kann PGB Light das Gerät nicht öffnen.",
+        details: [
+          "Windows: Unten rechts in der Taskleiste auf den kleinen Pfeil ^ klicken. Mit der rechten Maustaste auf das Stream-Deck-Symbol klicken und „Beenden“ wählen.",
+          "Mac: Oben rechts in der Menüleiste auf das Stream-Deck-Symbol klicken und „Beenden“ wählen.",
+          "Damit sie nicht beim nächsten Rechnerstart wieder läuft: in den Einstellungen der Elgato-Software den automatischen Start ausschalten."
+        ]},
+      {title: "Stream Deck einstecken", icon: "plug",
+        text: "Das Stream Deck mit dem mitgelieferten Kabel anschließen – am besten direkt am Rechner, nicht über einen USB-Hub ohne eigenes Netzteil.",
+        details: ["War das Gerät schon eingesteckt, kurz ausstecken und wieder einstecken, nachdem die Elgato-Software beendet ist."]},
+      {title: "Stream-Deck-Seite öffnen", icon: "streamdeck", check: "connected",
+        text: "In der Seitenleiste unter „Werkzeuge“ auf „Stream Deck“ klicken. PGB Light verbindet sich von selbst: Oben erscheint ein grüner Punkt mit dem Modellnamen, die Tasten des Geräts werden neu gezeichnet.",
+        details: ["Steht dort „Kein Stream Deck verbunden“, auf „Stream Deck verbinden“ klicken."],
+        actions: [["Stream-Deck-Seite öffnen", "streamdeck", "streamdeck"]]},
+      {title: "Tasten belegen", icon: "spark", check: "assigned",
+        text: "Auf „Vorschlag laden“ klicken. PGB Light belegt das Deck passend zum Modell: GO, Zurück, Licht aus, Master − und +, deine Szenen und unten rechts die Notfalltaste. Auf einer zweiten Seite liegen die Lightkey-Cues.",
+        details: ["Eine einzelne Taste änderst du, indem du sie in der Vorschau anklickst und rechts eine Aktion, ein Ziel und auf Wunsch Beschriftung und Farbe wählst.", "Die Belegung wird im Projekt gespeichert."],
+        actions: [["Stream-Deck-Seite öffnen", "streamdeck", "streamdeck"]]},
+      {title: "Bedienung freigeben", icon: "check", check: "armed",
+        text: "Oben auf der Stream-Deck-Seite den Haken „Bedienung am Stream Deck freigeben“ setzen. Erst danach reagieren Szenen, GO, Master, Licht aus und Lightkey auf das Gerät.",
+        details: ["Die Freigabe gilt nur für diesen Rechner und bleibt nach einem Neustart erhalten.", "Die Notfalltaste funktioniert auch ohne Freigabe."],
+        actions: [["Stream-Deck-Seite öffnen", "streamdeck", "streamdeck"]]},
+      {title: "DMX-Ausgabe starten", icon: "play", check: "output",
+        text: "Unten rechts auf „DMX starten“ klicken. Solange keine DMX-Ausgabe läuft, zeigen die Live-Tasten ein Schloss.",
+        actions: [["DMX-Ausgabe einrichten", "interfaces", "plug"]]},
+      {title: "Ausprobieren", icon: "bulb",
+        text: "Eine Szenentaste drücken: Sie leuchtet in ihrer Farbe, solange die Szene aktiv ist. GO zeigt den Namen der nächsten Szene. Die Notfalltaste muss 2 Sekunden gehalten werden – ein Ring zeigt den Fortschritt.",
+        details: ["Den Notfallmodus beendest du nur in PGB Light unter „Sicherheit → Notfallmodus“, mit Bestätigung."]}
+    ],
+    problems: [
+      ["„Kein Stream Deck gefunden“ oder „konnte nicht geöffnet werden“",
+        "Meist läuft die Elgato-Software noch im Hintergrund. Windows: Task-Manager öffnen (Strg + Umschalt + Esc) und „Stream Deck“ beenden. Mac: Aktivitätsanzeige öffnen und „Stream Deck“ beenden. Danach das Gerät aus- und wieder einstecken."],
+      ["Auf den Tasten ist ein Schloss",
+        "Die Bedienung ist nicht freigegeben, die DMX-Ausgabe läuft nicht, der Notfallmodus ist aktiv oder der Lightkey-Bereich ist gesperrt. Der Statustext unten links nennt den Grund, sobald du eine Taste drückst."],
+      ["Die Verbindung bricht ab",
+        "Anderes Kabel oder anderen USB-Anschluss probieren, möglichst direkt am Rechner. Nach dem Wiedereinstecken verbindet sich PGB Light von selbst."],
+      ["Lightkey-Cues reagieren, aber die Bühne nicht",
+        "Im Lightkey-Bereich „Auf DMX ausgeben“ einschalten. Bis dahin laufen Lightkey-Cues nur in der Vorschau – die Taste zeigt dann „Vorschau“."],
+      ["Ich möchte das Stream Deck wieder mit der Elgato-Software nutzen",
+        "Auf der Stream-Deck-Seite „Trennen“ klicken oder PGB Light schließen und dann die Elgato-Software starten."]
+    ],
+    related: [["Stream-Deck-Seite öffnen", "streamdeck", "streamdeck"], ["Sicherheitsleitfaden", "safety-guide", "shield"]]
+  },
+  {
+    id: "streamdeck-keys",
+    icon: "palette",
+    title: "Stream-Deck-Tasten belegen",
+    intro: "Jede Taste lässt sich frei belegen. Die Vorschau auf der Stream-Deck-Seite zeigt die Tasten genau so, wie sie am Gerät aussehen.",
+    steps: [
+      {title: "Taste auswählen", icon: "streamdeck", text: "Auf der Stream-Deck-Seite eine Taste in der Vorschau anklicken. Rechts erscheint „Taste 1“, „Taste 2“ usw."},
+      {title: "Aktion wählen", icon: "list", text: "Unter „Aktion“ festlegen, was die Taste tut: Szene, GO, Zurück, Licht aus, Master, DMX, Lightkey-Cue, -Preset, -Seite, Tap, Notfall oder Seitenwechsel."},
+      {title: "Ziel wählen", icon: "play", text: "Bei Szenen und Lightkey-Cues, -Presets oder -Seiten unter „Ziel“ den Eintrag auswählen."},
+      {title: "Beschriftung und Farbe", icon: "edit", text: "Optional. Ohne eigene Angabe übernimmt die Taste Namen und Farbe der Szene oder des Cues."},
+      {title: "Weitere Seiten", icon: "plus", text: "„Seite hinzufügen“ legt eine neue Seite an. Belege zwei Tasten mit „Stream-Deck-Seite weiter“ und „zurück“, um am Gerät zu blättern."}
+    ],
+    problems: [["Die Taste bleibt leer", "Gibt es das Ziel noch? Wurde eine Szene oder ein Cue gelöscht, zeigt die Taste „fehlt“. Neues Ziel auswählen."]],
+    related: [["Stream-Deck-Seite öffnen", "streamdeck", "streamdeck"]]
+  },
+  {
+    id: "lightkey-import",
+    icon: "bulb",
+    title: "Lightkey-Projekt übernehmen",
+    intro: "PGB Light liest Projekte aus Lightkey (.lightkeyproj) und übernimmt Geräte, Presets, Sequenzen, Cues und Live-Seiten.",
+    steps: [
+      {title: "Lightkey-Bereich öffnen", icon: "bulb", text: "In der Seitenleiste unter „Lichtsteuerung“ auf „Lightkey“ klicken.", actions: [["Lightkey öffnen", "lightkey", "bulb"]]},
+      {title: "Projekt importieren", icon: "upload", text: "Oben rechts „Mehr → Lightkey-Projekt importieren“ wählen und die .lightkeyproj-Datei auswählen. Die Abfrage mit der Zahl der Geräte, Presets und Cues bestätigen."},
+      {title: "Importbericht lesen", icon: "file", text: "Der Bericht zeigt, was übernommen, angenähert oder nur gespeichert wurde. Du findest ihn später unter „Mehr → Importbericht“."},
+      {title: "Ausrichtung prüfen", icon: "move", text: "Moving Heads in der Design-Ansicht unter „Position → Fein einstellen → Montage“ auf stehend oder hängend stellen und an der Anlage prüfen."},
+      {title: "Auf die Anlage geben", icon: "plug", text: "DMX starten und im Lightkey-Bereich „Auf DMX ausgeben“ einschalten."}
+    ],
+    problems: [["Adressen überschneiden sich", "PGB Light legt neue Geräte dann auf Wunsch in freie virtuelle Universen. Prüfe danach den Patch."]],
+    related: [["Lightkey öffnen", "lightkey", "bulb"], ["Patch", "patch", "patch"]]
+  }
+];
+
+export function mountHelp(host, {navigate, checks = () => ({})}) {
+  let current = helpTopics[0].id;
+  const el = (tag, text = "", className = "") => {
+    const node = document.createElement(tag);
+    if (text) node.textContent = localize(text);
+    if (className) node.className = className;
+    return node;
+  };
+  const jump = ([label, target, icon]) => {
+    const node = el("button", label, "help-jump");
+    node.type = "button";
+    node.addEventListener("click", () => navigate(target));
+    return attachIcon(node, icon);
+  };
+
+  function render() {
+    const topic = helpTopics.find(item => item.id === current) ?? helpTopics[0];
+    const state = checks();
+    const layout = el("div", "", "help-layout");
+    const list = el("nav", "", "help-topics");
+    list.setAttribute("aria-label", localize("Anleitungen"));
+    for (const item of helpTopics) {
+      const node = el("button", item.title);
+      node.type = "button";
+      node.setAttribute("aria-current", String(item.id === topic.id));
+      attachIcon(node, item.icon);
+      node.addEventListener("click", () => { current = item.id; render(); host.scrollIntoView?.({block: "start"}); });
+      list.append(node);
+    }
+    const article = el("article", "", "help-article");
+    const head = el("header");
+    const symbol = el("span", "", "help-symbol");
+    attachIcon(symbol, topic.icon);
+    head.append(symbol, el("h3", topic.title));
+    article.append(head, el("p", topic.intro, "help-intro"));
+    const steps = el("ol", "", "help-steps");
+    topic.steps.forEach((step, index) => {
+      const li = el("li", "", "help-step");
+      if (step.check) li.dataset.check = step.check;
+      const number = el("span", String(index + 1), "help-number");
+      const body = el("div", "", "help-step-body");
+      const title = el("h4", step.title);
+      if (step.check) title.append(el("small", "", "help-state"));
+      body.append(title, el("p", step.text));
+      if (step.details?.length) {
+        const details = el("ul", "", "help-details");
+        for (const line of step.details) details.append(el("li", line));
+        body.append(details);
+      }
+      if (step.actions?.length) {
+        const actions = el("div", "", "help-actions");
+        actions.append(...step.actions.map(jump));
+        body.append(actions);
+      }
+      li.append(number, body);
+      steps.append(li);
+    });
+    article.append(el("h4", "Schritt für Schritt", "help-heading"), steps);
+    if (topic.problems?.length) {
+      article.append(el("h4", "Wenn es nicht klappt", "help-heading"));
+      for (const [question, answer] of topic.problems) {
+        const item = el("details", "", "help-problem");
+        item.append(el("summary", question), el("p", answer));
+        article.append(item);
+      }
+    }
+    if (topic.related?.length) {
+      const related = el("div", "", "help-actions help-related");
+      related.append(el("span", "Weiter zu:"), ...topic.related.map(jump));
+      article.append(related);
+    }
+    layout.append(list, article);
+    host.replaceChildren(layout);
+    updateChecks(state);
+  }
+
+  /** Updates the done/open marks without redrawing (open problem answers stay open). */
+  function updateChecks(state = checks()) {
+    for (const li of host.querySelectorAll(".help-step[data-check]")) {
+      const done = state[li.dataset.check] === true;
+      if (li.dataset.done === String(done)) continue;
+      li.dataset.done = String(done);
+      const badge = li.querySelector(".help-state");
+      badge.textContent = localize(done ? "Erledigt" : "Noch offen");
+      badge.classList.toggle("help-done", done);
+      const number = li.querySelector(".help-number");
+      number.replaceChildren(document.createTextNode(String([...li.parentElement.children].indexOf(li) + 1)));
+      if (done) { number.textContent = ""; attachIcon(number, "check"); }
+    }
+  }
+
+  render();
+  return {
+    refresh: render,
+    updateChecks: () => updateChecks(),
+    open(id) { if (helpTopics.some(item => item.id === id)) current = id; render(); }
+  };
+}

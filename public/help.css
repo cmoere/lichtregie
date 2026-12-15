@@ -1,0 +1,33 @@
+/* Help: step-by-step guides */
+#lps .help-layout { display:grid; grid-template-columns:minmax(200px,250px) minmax(0,820px); gap:var(--space-4); align-items:start; }
+#lps .help-topics { display:grid; gap:4px; position:sticky; top:0; }
+#lps .help-topics > button { justify-content:flex-start; text-align:left; border-color:transparent; background:transparent; min-height:36px; }
+#lps .help-topics > button[aria-current=true] { background:var(--selection); border-color:var(--accent-fill); font-weight:600; }
+#lps .help-article { display:grid; gap:var(--space-3); padding:var(--space-4); background:var(--panel); border:1px solid var(--line); border-radius:var(--radius-panel); }
+#lps .help-article > header { display:flex; align-items:center; gap:12px; }
+#lps .help-article > header h3 { margin:0; font-size:18px; }
+#lps .help-symbol { display:inline-grid; place-items:center; width:40px; height:40px; border-radius:11px; background:color-mix(in srgb,var(--accent-fill) 16%,transparent); color:var(--accent-fill); }
+#lps .help-symbol .lp-icon { width:22px; height:22px; margin:0; }
+#lps .help-intro { margin:0; font-size:14px; line-height:1.55; color:var(--secondary); }
+#lps .help-heading { margin:var(--space-2) 0 0; font-size:12px; letter-spacing:.05em; text-transform:uppercase; color:var(--muted); }
+#lps .help-steps { list-style:none; margin:0; padding:0; display:grid; gap:10px; }
+#lps .help-step { display:grid; grid-template-columns:36px minmax(0,1fr); gap:12px; padding:12px; border:1px solid var(--line); border-radius:12px; background:var(--window); }
+#lps .help-step[data-done=true] { border-color:color-mix(in srgb,var(--success) 55%,var(--line)); background:var(--success-surface); }
+#lps .help-number { display:inline-grid; place-items:center; width:32px; height:32px; border-radius:50%; background:var(--accent-fill); color:var(--accent-text); font-weight:700; }
+#lps .help-step[data-done=true] .help-number { background:var(--success); color:#fff; }
+#lps .help-number .lp-icon { width:18px; height:18px; margin:0; }
+#lps .help-step-body { display:grid; gap:6px; }
+#lps .help-step-body h4 { display:flex; align-items:center; gap:8px; margin:4px 0 0; font-size:14px; }
+#lps .help-step-body p { margin:0; line-height:1.55; }
+#lps .help-state { margin-left:auto; padding:1px 8px; border-radius:999px; font-size:11px; font-weight:600; background:var(--sidebar); color:var(--muted); }
+#lps .help-state.help-done { background:var(--success); color:#fff; }
+#lps .help-details { margin:0; padding-left:18px; color:var(--secondary); line-height:1.5; }
+#lps .help-details li { margin:3px 0; }
+#lps .help-actions { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+#lps .help-actions > span { color:var(--muted); font-size:12px; }
+#lps button.help-jump { min-height:30px; font-size:12px; }
+#lps .help-problem { border:1px solid var(--line); border-radius:10px; padding:8px 12px; }
+#lps .help-problem summary { font-weight:600; cursor:pointer; }
+#lps .help-problem p { margin:8px 0 2px; line-height:1.55; color:var(--secondary); }
+#lps .help-related { padding-top:var(--space-2); border-top:1px solid var(--line); }
+@media (max-width:900px) { #lps .help-layout { grid-template-columns:1fr; } #lps .help-topics { position:static; grid-auto-flow:column; overflow:auto; } }
