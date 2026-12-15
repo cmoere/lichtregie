@@ -269,7 +269,33 @@ const genericPatterns = [
   ["generic-dimmer", "Dimmer", "dimmer", ["dimmer"]],
   ["generic-rgb", "RGB", "rgb", rgb], ["generic-rgbw", "RGBW", "rgbw", [...rgb, "white"]],
   ["generic-rgbww", "RGB + Warmweiß + Kaltweiß", "rgbww", [...rgb, "warm-white", "cold-white"]],
-  ["generic-dimmer-rgb", "Dimmer + RGB", "rgb", ["dimmer", ...rgb]], ["generic-rgb-dimmer", "RGB + Dimmer", "rgb", [...rgb, "dimmer"]]
+  ["generic-dimmer-rgb", "Dimmer + RGB", "rgb", ["dimmer", ...rgb]], ["generic-rgb-dimmer", "RGB + Dimmer", "rgb", [...rgb, "dimmer"]],
+  // Typical layouts of inexpensive LED fixtures (check against the manual of the device).
+  ["generic-rgba", "RGBA", "led-par", [...rgb, "amber"]],
+  ["generic-rgbwa", "RGBWA", "led-par", [...rgb, "white", "amber"]],
+  ["generic-rgbwauv", "RGBWA + UV", "led-par", [...rgb, "white", "amber", "uv"]],
+  ["generic-dimmer-rgbw", "Dimmer + RGBW", "led-par", ["dimmer", ...rgb, "white"]],
+  ["generic-par-6", "LED-PAR · Dimmer, RGB, Strobe, Modus", "led-par", ["dimmer", ...rgb, "strobe", "mode-switch"]],
+  ["generic-par-7", "LED-PAR · Dimmer, RGB, Strobe, Modus, Tempo", "led-par", ["dimmer", ...rgb, "strobe", "mode-switch", "speed"]],
+  ["generic-par-8", "LED-PAR · Dimmer, RGBW, Strobe, Modus, Tempo", "led-par", ["dimmer", ...rgb, "white", "strobe", "mode-switch", "speed"]],
+  ["generic-par-10", "LED-PAR · Dimmer, RGBWA + UV, Strobe, Modus, Tempo", "led-par", ["dimmer", ...rgb, "white", "amber", "uv", "strobe", "mode-switch", "speed"]],
+  ["generic-par-rgb-strobe", "RGB + Strobe", "led-par", [...rgb, "strobe"]],
+  ["generic-tunable-white", "Tunable White · Kalt- und Warmweiß", "panel", ["cold-white", "warm-white"]],
+  ["generic-dimmer-cct", "Dimmer + Farbtemperatur", "panel", ["dimmer", "color-temperature"]],
+  ["generic-uv", "UV", "led-bar", ["uv"]],
+  ["generic-strobe", "Stroboskop · Dimmer, Blitzrate", "strobe", ["dimmer", "strobe-speed"]],
+  ["generic-fog", "Nebelmaschine · Nebelausstoß", "fog", ["fog"]],
+  ["generic-hazer", "Hazer · Dunst, Lüfter", "hazer", ["haze", "fan"]],
+  ["generic-fan", "Ventilator", "fan", ["fan"]],
+  ["generic-relay", "Schaltkanal", "relay-pack", ["relay"]],
+  ["generic-moving-wash-14", "Moving Head Wash · 14 Kanäle", "moving-head-wash",
+    ["pan", "pan-fine", "tilt", "tilt-fine", "pan-tilt-speed", "dimmer", "strobe", ...rgb, "white", "zoom", "color-macro", "reset"]],
+  ["generic-moving-spot-11", "Moving Head Spot · 11 Kanäle", "moving-head-spot",
+    ["pan", "tilt", "pan-fine", "tilt-fine", "pan-tilt-speed", "color-wheel", "gobo", "dimmer", "strobe", "automatic-motion", "reset"]],
+  ["generic-moving-beam-16", "Moving Head Beam · 16 Kanäle", "moving-head-beam",
+    ["color-wheel", "strobe", "dimmer", "gobo", "prism", "prism-rotation", "effect", "frost", "focus", "pan", "pan-fine", "tilt", "tilt-fine", "pan-tilt-speed", "automatic-motion", "reset"]],
+  ["generic-scanner-6", "Scanner · 6 Kanäle", "scanner", ["pan", "tilt", "color-wheel", "gobo", "shutter", "dimmer"]],
+  ["generic-laser-7", "Laser · 7 Kanäle", "laser", ["mode-switch", "effect", "effect-speed", "rotation", "pan", "tilt", "color-macro"]]
 ];
 const panTilt = genericMode("16-bit", "16 Bit · 4 Kanäle", ["pan", "pan-fine", "tilt", "tilt-fine"]);
 panTilt.channels[0].fine = 2;

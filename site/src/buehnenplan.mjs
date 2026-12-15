@@ -30,7 +30,7 @@ async function start() {
   async function mode(next) {
     for (const button of buttons) button.setAttribute("aria-pressed", String(button.dataset.mode === next));
     await view.setMode(next);
-    view.update({fixtures, overlays: plan.overlays, outputs});
+    view.update({room: plan.room, fixtures, overlays: plan.overlays, outputs});
   }
   for (const button of buttons) button.addEventListener("click", () => mode(button.dataset.mode));
   await mode("2d");

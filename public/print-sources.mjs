@@ -7,6 +7,7 @@ import {commandDefinitions,shortcutLabel} from "./commands.mjs";
 import {protocolTypes,protocolStates,protocolOutcomes,displayProtocolDay,protocolTargetName} from "./protocol-model.mjs";
 import {localize} from "./i18n.mjs";
 import {qrMatrix} from "./qr-code.mjs";
+import {normalizeRoom, objectKinds, objectMeters} from "./room-model.mjs";
 
 const collator = new Intl.Collator("de", {numeric: true});
 const numberFormat = new Intl.NumberFormat("de", {maximumFractionDigits: 2});
@@ -174,7 +175,7 @@ function rigReports(state, supplied, inventory, installation, profileId, stagePl
     ["stage", report("Bühnenplan", "map", [section("stage-map", "", [column("qr", "QR-Code zum Online-Ansehen (Handy/Tablet)", {optional:true})], [],
       {options:true, optionsTitle:"Bühnenplan", graphic: (document, visible, enabled) => stageGraphic(document,
       devices.filter(({fixture}) => visible.has(fixture.id)).map(({fixture}) => fixture), rows(state.overlays),
-      enabled?.has("qr") ? stagePlanLink : null)}),
+      enabled?.has("qr") ? stagePlanLink : null, state.room)}),
       section("stage-list", "Gerätepositionen", positionColumns, patchEntries)], {landscape:true})]
   ]);
   if (profileId) {
@@ -193,52 +194,68 @@ function svgNodes(document) {
   };
 }
 
-function stageGraphic(document, fixtures, overlays, link) {
+function stageGraphic(document, fixtures, overlays, link, roomValue) {
   if (!fixtures.length && !overlays.length) return null;
+  const room = normalizeRoom(roomValue);
   const node = svgNodes(document);
-  const width = link ? 1210 : 1040;
-  const graphic = node("svg", {xmlns:svgNS, viewBox:`0 0 ${width} 580`, width:String(width), height:"580", role:"img", "aria-label":"Bühne mit Gerätepositionen"});
+  // True to scale: the room keeps its proportions, with a metre grid and a scale bar.
+  const scale = Math.min(1000 / room.width, 900 / room.depth);
+  const planW = room.width * scale;
+  const planH = room.depth * scale;
+  const x0 = 20;
+  const y0 = 30;
+  const totalW = (link ? planW + 210 : planW) + 40;
+  const totalH = Math.max(planH + 80, link ? 300 : 0);
+  const graphic = node("svg", {xmlns:svgNS, viewBox:`0 0 ${totalW} ${totalH}`, width:String(totalW), height:String(totalH), role:"img", "aria-label":"Bühne mit Gerätepositionen"});
   if (link) {
     // QR code: opens the plan on https://cmoere.github.io/lichtregie/buehnenplan/ (data in the link, nothing uploaded).
     const qr = qrMatrix(link, "L");
     const size = 150;
     const cell = size / (qr.size + 8);
-    const x0 = 1045;
-    const y0 = 20;
-    graphic.append(node("rect", {x:x0, y:y0, width:size, height:size, fill:"#ffffff", stroke:"#a1a89e"}));
+    const qx = x0 + planW + 30;
+    const qy = y0;
+    graphic.append(node("rect", {x:qx, y:qy, width:size, height:size, fill:"#ffffff", stroke:"#a1a89e"}));
     let path = "";
     for (let y = 0; y < qr.size; y++) for (let x = 0; x < qr.size; x++) if (qr.modules[y * qr.size + x]) {
-      path += `M${(x0 + (x + 4) * cell).toFixed(2)} ${(y0 + (y + 4) * cell).toFixed(2)}h${cell.toFixed(3)}v${cell.toFixed(3)}h${(-cell).toFixed(3)}z`;
+      path += `M${(qx + (x + 4) * cell).toFixed(2)} ${(qy + (y + 4) * cell).toFixed(2)}h${cell.toFixed(3)}v${cell.toFixed(3)}h${(-cell).toFixed(3)}z`;
     }
     graphic.append(node("path", {d:path, fill:"#000000"}));
-    graphic.append(node("text", {x:x0 + size / 2, y:y0 + size + 22, "text-anchor":"middle", fill:"#172b19", "font-family":"sans-serif", "font-size":15, "font-weight":700}, localize("Online ansehen")));
-    graphic.append(node("text", {x:x0 + size / 2, y:y0 + size + 42, "text-anchor":"middle", fill:"#4a574b", "font-family":"sans-serif", "font-size":12}, localize("2D- und 3D-Ansicht")));
-    graphic.append(node("text", {x:x0 + size / 2, y:y0 + size + 60, "text-anchor":"middle", fill:"#4a574b", "font-family":"sans-serif", "font-size":12}, localize("mit dem Handy scannen")));
+    graphic.append(node("text", {x:qx + size / 2, y:qy + size + 22, "text-anchor":"middle", fill:"#172b19", "font-family":"sans-serif", "font-size":15, "font-weight":700}, localize("Online ansehen")));
+    graphic.append(node("text", {x:qx + size / 2, y:qy + size + 42, "text-anchor":"middle", fill:"#4a574b", "font-family":"sans-serif", "font-size":12}, localize("2D- und 3D-Ansicht")));
+    graphic.append(node("text", {x:qx + size / 2, y:qy + size + 60, "text-anchor":"middle", fill:"#4a574b", "font-family":"sans-serif", "font-size":12}, localize("mit dem Handy scannen")));
   }
-  graphic.append(node("rect", {x:20, y:20, width:1000, height:540, rx:8, fill:"#fafbf9", stroke:"#a1a89e"}));
-  for (let i = 1; i < 10; i += 1) {
-    graphic.append(node("path", {d:`M${20 + i * 100} 20V560 M20 ${20 + i * 54}H1020`, stroke:"#e0e5df"}));
-  }
+  graphic.append(node("rect", {x:x0, y:y0, width:planW, height:planH, rx:4, fill:"#fafbf9", stroke:"#a1a89e"}));
+  for (let m = 1; m < room.width; m++) graphic.append(node("path", {d:`M${x0 + m * scale} ${y0}V${y0 + planH}`, stroke:m % 5 ? "#e8ece7" : "#d2d8d0"}));
+  for (let m = 1; m < room.depth; m++) graphic.append(node("path", {d:`M${x0} ${y0 + m * scale}H${x0 + planW}`, stroke:m % 5 ? "#e8ece7" : "#d2d8d0"}));
+  const label = (x, y, text, extra = {}) => graphic.append(node("text", {x, y, fill:"#4a574b", "font-family":"sans-serif", "font-size":12, ...extra}, text));
+  label(x0 + planW / 2, y0 - 10, `${localize("Hinten / Altar · Bühne")}`, {"text-anchor":"middle"});
+  label(x0 + planW / 2, y0 + planH + 18, `${localize("Vorne / Publikum")} · ${numberFormat.format(room.width)} × ${numberFormat.format(room.depth)} m, ${localize("Höhe")} ${numberFormat.format(room.height)} m`, {"text-anchor":"middle"});
+  const bar = room.width > 20 ? 5 : room.width > 8 ? 2 : 1;
+  graphic.append(node("path", {d:`M${x0} ${y0 + planH + 34}h${bar * scale}M${x0} ${y0 + planH + 30}v8M${x0 + bar * scale} ${y0 + planH + 30}v8`, stroke:"#172b19", "stroke-width":2}));
+  label(x0 + bar * scale + 6, y0 + planH + 38, `${bar} m`);
   for (const overlay of overlays) {
-    const x = 20 + overlay.x * 10;
-    const y = 20 + overlay.y * 5.4;
-    const width = Math.min(overlay.width * 10, 1020 - x);
-    const height = Math.min(overlay.height * 5.4, 560 - y);
-    graphic.append(node("rect", {x, y, width, height, rx:3, fill:"#dce4da", "fill-opacity":".55", stroke:"#879788"}));
-    if (width > 30 && height > 20) graphic.append(node("text", {x:x + 4, y:y + 15, fill:"#3d5140", "font-family":"sans-serif", "font-size":14},
-      (overlay.name || overlayNames[overlay.kind] || "").slice(0, Math.floor(width / 8))));
+    const m = objectMeters(overlay, room);
+    const group = node("g", {transform:`translate(${x0 + m.cx * scale} ${y0 + m.cy * scale}) rotate(${m.rotation})`});
+    const dark = ["wall", "pillar", "door"].includes(overlay.kind);
+    group.append(node("rect", {x:-m.w * scale / 2, y:-m.d * scale / 2, width:m.w * scale, height:m.d * scale, rx:overlay.kind === "pillar" ? m.w * scale / 2 : 2,
+      fill:dark ? "#8b938a" : overlay.kind === "truss" ? "#ffffff" : "#dce4da", "fill-opacity":dark ? ".9" : ".6", stroke:"#6f7c70",
+      ...(overlay.kind === "truss" ? {"stroke-dasharray":"6 3"} : {})}));
+    const name = overlay.name || objectKinds[overlay.kind]?.label || overlayNames[overlay.kind] || "";
+    if (m.w * scale > 34 && m.d * scale > 16) group.append(node("text", {x:0, y:5, "text-anchor":"middle", fill:"#3d5140", "font-family":"sans-serif", "font-size":12},
+      name.slice(0, Math.floor(m.w * scale / 7))));
+    graphic.append(group);
   }
   const markers = new Set();
   for (const fixture of fixtures) {
-    const x = 20 + fixture.x * 10;
-    const y = 20 + fixture.y * 5.4;
+    const x = x0 + fixture.x / 100 * planW;
+    const y = y0 + fixture.y / 100 * planH;
     let short = String(fixture.number ?? fixture.shortName).trim();
     if (!short || markers.has(short)) short = fixture.name;
     markers.add(short);
     graphic.append(node("circle", {cx:x, cy:y, r:5, fill:"#3f6b41", stroke:"#fff", "stroke-width":1.5}));
-    const left = x > 900;
+    const left = x > x0 + planW - 100;
     graphic.append(node("text", {x:x + (left ? -9 : 9), y:y + 5, "text-anchor":left ? "end" : "start", fill:"#172b19", stroke:"#fafbf9",
-      "stroke-width":3, "paint-order":"stroke", "font-family":"sans-serif", "font-size":14, "font-weight":600}, short));
+      "stroke-width":3, "paint-order":"stroke", "font-family":"sans-serif", "font-size":13, "font-weight":600}, short));
   }
   return graphic;
 }

@@ -6,16 +6,18 @@ const round = value => Math.round((Number(value) || 0) * 10) / 10;
 const text = (value, limit) => String(value ?? "").trim().slice(0, limit);
 
 /** Compact plan data (also used by the online page). */
-export function stagePlanData({projectName, fixtures = [], overlays = [], stand = Date.now()}) {
+export function stagePlanData({projectName, fixtures = [], overlays = [], room = null, stand = Date.now()}) {
   return {
     v: 1, n: text(projectName, 60), s: Math.round(Number(stand) / 60000),
-    o: overlays.slice(0, 24).map(item => [item.kind, round(item.x), round(item.y), round(item.width), round(item.height), text(item.name, 30)]),
+    ...(room ? {r: [room.width, room.depth, room.height].map(value => Math.round(value * 100) / 100)} : {}),
+    o: overlays.slice(0, 120).map(item => [item.kind, round(item.x), round(item.y), round(item.width), round(item.height), text(item.name, 30),
+      item.z ?? null, item.h ?? null, item.rotation ?? 0]),
     f: fixtures.slice(0, 400).map(item => {
       const short = text(item.number ?? item.shortName, 8);
       const type = item.definition?.type ?? item.type ?? "";
       return [text(item.name, 32), short, round(item.x), round(item.y), Math.round(item.rotation || 0), type,
         Number.isInteger(item.universe) ? item.universe : 0, Number.isInteger(item.start) ? item.start : Number(item.channels?.find(Number.isInteger)) || 0,
-        round(item.z ?? item.height ?? 0)];
+        round(item.z ?? 0), Number.isFinite(item.aim) ? item.aim : null];
     })
   };
 }
@@ -52,7 +54,10 @@ export async function readStageShare(hash) {
   if (data?.v !== 1 || !Array.isArray(data.f)) return null;
   return {
     projectName: data.n, stand: data.s * 60000,
-    overlays: (data.o ?? []).map(([kind, x, y, width, height, name]) => ({kind, x, y, width, height, name})),
-    fixtures: data.f.map(([name, short, x, y, rotation, type, universe, start, z]) => ({name, short, x, y, rotation, type, universe, start, z}))
+    ...(Array.isArray(data.r) ? {room: {width: data.r[0], depth: data.r[1], height: data.r[2]}} : {}),
+    overlays: (data.o ?? []).map(([kind, x, y, width, height, name, z, h, rotation]) => ({kind, x, y, width, height, name,
+      ...(z !== null && z !== undefined ? {z} : {}), ...(h !== null && h !== undefined ? {h} : {}), ...(rotation ? {rotation} : {})})),
+    fixtures: data.f.map(([name, short, x, y, rotation, type, universe, start, z, aim]) => ({name, short, x, y, rotation, type, universe, start,
+      ...(z ? {z} : {}), ...(aim !== null && aim !== undefined ? {aim} : {})}))
   };
 }

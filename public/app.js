@@ -38,7 +38,8 @@ import {mountAppLock,liveViews,liveRoutes} from "./app-lock.mjs";
 import {createLanguageSwitch} from "./language-flags.mjs";
 import {mountProjectLibrary} from "./project-library.mjs";
 import {demoProject} from "./demo-project.mjs";
-import {createStageView} from "./stage-view.mjs";
+import {createStageView,fixtureHeight} from "./stage-view.mjs";
+import {objectKinds,objectKindIds,objectMeters,objectFromMeters,createObject,normalizeRoom,resizeRoom,roomTemplates,buildRoomTemplate} from "./room-model.mjs";
 import {stageShareUrl} from "./stage-share.mjs";
 
 let updateSettings;
@@ -263,6 +264,10 @@ function savedAppearance() {
   catch { return "system"; }
 }
 const sitePlanUrl="https://cmoere.github.io/lichtregie/szenenplan/";
+field("open-licenses")?.addEventListener("click",()=>{
+  const url="https://cmoere.github.io/lichtregie/lizenzen/";
+  if (window.lichtregie?.openSource) window.lichtregie.openSource(url); else window.open(url,"_blank","noopener");
+});
 async function openOnline() {
   let organization="";
   try { organization=(await request("/firebase/plan",{action:"status"})).organization ?? ""; } catch {}
@@ -653,7 +658,7 @@ function renderCues() {
     name.textContent = cue.name;
     const timing = document.createElement("span");
     timing.className = "pgb-scene-time";
-    timing.textContent = cue.fade ? fadeFormat.format(cue.fade) + " s" : "Sofort";
+    timing.textContent = [cue.fade ? fadeFormat.format(cue.fade) + " s" : "Sofort", cue.startup ? "Start" : "", cue.shutdown ? "Ende" : ""].filter(Boolean).join(" · ");
     tile.append(name,timing);
     const brightest = cue.lights.reduce((best, light) => light.level > best.level ? light : best, newLight());
     tile.className = "lp-scene";
@@ -738,7 +743,9 @@ function editTile(cue,index) {
     ["height","Höhe (Pixel)",cue.tile?.height || 92,{type:"number",min:64,max:180,step:1,required:true}],
     ["color","Tastenfarbe",cue.tile?.color || "#88a6cc",{type:"color"}],
     ["position","Position im Raster",(cue.tile?.order ?? index)+1,{type:"number",min:1,max:state.cues.length,step:1,required:true}],
-    ["shortcut","Zuweisung im Tastaturprofil",cue.tile?.shortcut || "",[["","Ohne Zuweisung"],...slots]]
+    ["shortcut","Zuweisung im Tastaturprofil",cue.tile?.shortcut || "",[["","Ohne Zuweisung"],...slots]],
+    ["startup","Beim Start der DMX-Ausgabe aktivieren",cue.startup===true,{type:"checkbox"}],
+    ["shutdown","Beim Beenden von PGB Light aktivieren",cue.shutdown===true,{type:"checkbox"}]
   ],values=>{
     if (values.shortcut && state.cues.some(other=>other!==cue && other.tile?.shortcut===values.shortcut)) {
       throw Error("Dieses Tastaturkürzel gehört bereits zu einer anderen Szene.");
@@ -747,6 +754,11 @@ function editTile(cue,index) {
     ordered.splice(ordered.indexOf(cue),1);
     ordered.splice(Number(values.position)-1,0,cue);
     cue.tile = {span:Number(values.span),height:Number(values.height),color:values.color,shortcut:values.shortcut};
+    // Only one start scene and one end scene.
+    for (const [key,on] of [["startup",values.startup],["shutdown",values.shutdown]]) {
+      if (on) for (const other of state.cues) delete other[key];
+      if (on) cue[key]=true; else delete cue[key];
+    }
     applyTileOrder(ordered);
   });
 }
@@ -2181,6 +2193,8 @@ async function startDmx() {
     }
     status("DMX-Ausgabe aktiv · " + destinations.length + (destinations.length === 1 ? " Universum" : " Universen"));
     transmission = setInterval(transmit, 40);
+    const startScene = state.cues.findIndex(cue => cue.startup);
+    if (startScene >= 0 && !incidentFrames) setTimeout(() => { if (session) { state.blackout = false; playCue(startScene); renderDmx(); } }, 0);
   } catch (error) {
     outputProblem = error.message;
     showView(nextView);
@@ -3220,7 +3234,26 @@ remoteWorkspace=mountRemoteWorkspace(field("remote-workspace"),{
     if (changed) renderDmx();
   }
 });
-Object.defineProperty(window,"pgbFlushShow",{value:()=>remoteWorkspace.flush()});
+// When PGB Light quits: switch on the end scene / the Lightkey cues marked "Beim Beenden aktivieren"
+// and keep sending for the fade (at most 1.5 s), then save.
+async function shutdownLight() {
+  if (!session || incidentFrames) return;
+  let fade = -1;
+  try { fade = lightkeyWorkspace?.shutdown() ?? -1; } catch {}
+  const endScene = state.cues.findIndex(cue => cue.shutdown);
+  if (endScene >= 0) {
+    state.blackout = false;
+    playCue(endScene);
+    fade = Math.max(fade, state.cues[endScene].fade);
+  }
+  if (fade < 0) return;
+  await new Promise(resolve => setTimeout(resolve, Math.min(1500, Math.max(250, fade * 1000 + 150))));
+  await transmit().catch(() => {});
+}
+Object.defineProperty(window,"pgbFlushShow",{value:async()=>{
+  await shutdownLight().catch(()=>{});
+  return remoteWorkspace.flush();
+}});
 void remoteWorkspace.initialize().catch(error=>status(error.message,"error"));
 field("preview-draft").addEventListener("click",()=>{stopSimulation();simulateDraft=true;renderPreview(draftLights);});
 field("preview-play").addEventListener("click",playSimulation);
@@ -3283,7 +3316,7 @@ for (const [control, icon] of Object.entries({
 field("hardware-usb").addEventListener("click", () => showView("outputs"));
 field("live-output-settings").addEventListener("click", () => showView("outputs"));
 field("hardware-print").addEventListener("click", () => printCenter.open({report:"calibration"}));
-field("stage-edit").addEventListener("click", editStageObjects);
+field("stage-edit").addEventListener("click", () => { setStageMode("2d"); status("Raum und Bühnenobjekte bearbeitest du jetzt direkt in der 2D- oder 3D-Ansicht."); });
 field("test-device").addEventListener("click", toggleTest);
 field("test-apply").addEventListener("click", setRawTestValue);
 field("test-reset").addEventListener("click", () => {
@@ -3350,13 +3383,17 @@ try { setNavMode(localStorage.getItem("pgb-light-nav-mode")==="all" ? "all" : "s
 
 // Geräteplan views: flat plan (editable), 2D top view and 3D view with beams.
 const legacyTypes={dimmer:"halogen",dimmerRgb:"led-par",rgb:"led-par",rgbw:"led-par",movingHead:"moving-head"};
-var stageView=createStageView(field("stage-view"));
+var stageView=createStageView(field("stage-view"),{editable:true,
+  onSelect:key=>{roomSelection=key;renderRoomInspector();},
+  onChange:(key,values)=>applyRoomChange(key,values),
+  onKey:(event,key)=>roomKey(event,key)});
+var roomSelection=null;
 var stageMode="plan";
 var stageViewFrame=0;
 var stageViewSignature="";
 function stageViewFixtures() {
   return state.fixtures.map(fixture=>({id:fixture.id,name:fixture.name,short:fixture.shortName || fixture.number || "",x:fixture.x,y:fixture.y,
-    rotation:fixture.rotation || 0,z:fixture.z,type:fixture.definition?.type || legacyTypes[fixture.profile] || "led-par"}));
+    rotation:fixture.rotation || 0,z:fixture.z,aim:fixture.aim,type:fixture.definition?.type || legacyTypes[fixture.profile] || "led-par"}));
 }
 function stageViewOutputs() {
   const live=[...stageOutputs.values()].some(item=>item.live);
@@ -3398,11 +3435,12 @@ function scheduleStageView() {
     if (stageMode==="plan" || field("setup").hidden) return;
     const fixtures=stageViewFixtures();
     const {outputs,note}=stageViewOutputs();
-    const signature=JSON.stringify([fixtures,state.overlays,[...outputs]]);
+    const signature=JSON.stringify([fixtures,state.overlays,state.room,roomSelection,[...outputs]]);
     if (field("stage-view-note").textContent!==note) field("stage-view-note").textContent=note;
     if (signature===stageViewSignature) return;
     stageViewSignature=signature;
-    stageView.update({fixtures,overlays:state.overlays,outputs});
+    stageView.update({room:state.room,fixtures,overlays:state.overlays,outputs,selected:roomSelection});
+    renderRoomInspector();
   });
 }
 function setStageMode(mode) {
@@ -3421,6 +3459,230 @@ function setStageMode(mode) {
 for (const control of document.querySelectorAll("[data-stage-mode]")) control.addEventListener("click",()=>setStageMode(control.dataset.stageMode));
 try { const saved=localStorage.getItem("pgb-light-stage-mode"); if (saved==="2d" || saved==="3d") setStageMode(saved); } catch {}
 
+// Room editor: realistic room in metres (size, walls, platforms, trusses, pews …) edited in 2D and 3D.
+const roomEditable=()=>!state.locked && workstation?.mode!=="remote" ? true : workstation?.mode==="remote";
+const fmt=value=>Math.round(value*100)/100;
+function roomChanged() {
+  stageViewSignature="";
+  patchedDevicesChanged();
+  scheduleStageView();
+}
+function applyRoomChange(key,values) {
+  if (state.locked) { status("Dieses Projekt ist schreibgeschützt.","warning"); stageViewSignature=""; scheduleStageView(); return; }
+  const room=normalizeRoom(state.room);
+  if (key.startsWith("o:")) {
+    const index=Number(key.slice(2));
+    const item=state.overlays[index];
+    if (!item) return;
+    const changed=objectFromMeters({...objectMeters(item,room),...values},room);
+    if (changed) state.overlays[index]={...changed,...(item.z!==undefined?{z:item.z}:{}),...(item.h!==undefined?{h:item.h}:{}),...(values.z!==undefined?{z:values.z}:{}),...(values.h!==undefined?{h:values.h}:{})};
+    if (values.z===null) delete state.overlays[index].z;
+    if (values.h===null) delete state.overlays[index].h;
+  } else {
+    const fixture=state.fixtures.find(item=>`f:${item.id}`===key);
+    if (!fixture) return;
+    if (values.cx!==undefined) fixture.x=Math.round(Math.min(100,Math.max(0,values.cx/room.width*100))*1000)/1000;
+    if (values.cy!==undefined) fixture.y=Math.round(Math.min(100,Math.max(0,values.cy/room.depth*100))*1000)/1000;
+    for (const field of ["z","aim","rotation"]) if (values[field]!==undefined) {
+      if (values[field]===null || !Number.isFinite(values[field])) delete fixture[field]; else fixture[field]=values[field];
+    }
+  }
+  roomChanged();
+}
+function roomKey(event,key) {
+  if (!key || state.locked || event.target.closest("input,select,textarea")) return;
+  if (event.key==="Escape") { roomSelection=null; stageView.select(null); renderRoomInspector(); return; }
+  if ((event.key==="Delete" || event.key==="Backspace") && key.startsWith("o:")) { event.preventDefault(); removeRoomObject(Number(key.slice(2))); return; }
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase()==="d" && key.startsWith("o:")) { event.preventDefault(); duplicateRoomObject(Number(key.slice(2))); return; }
+  const moves={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
+  if (!moves[event.key]) return;
+  event.preventDefault();
+  const step=event.shiftKey ? 1 : 0.1;
+  const room=normalizeRoom(state.room);
+  const current=key.startsWith("o:") ? objectMeters(state.overlays[Number(key.slice(2))],room)
+    : (fixture=>({cx:fixture.x/100*room.width,cy:fixture.y/100*room.depth}))(state.fixtures.find(item=>`f:${item.id}`===key));
+  applyRoomChange(key,{cx:fmt(current.cx+moves[event.key][0]*step),cy:fmt(current.cy+moves[event.key][1]*step)});
+}
+function addRoomObject(kind) {
+  if (state.locked) return status("Dieses Projekt ist schreibgeschützt.","warning");
+  if (state.overlays.length>=300) return status("Es sind bereits 300 Raumobjekte vorhanden.","warning");
+  const item=createObject(kind,normalizeRoom(state.room));
+  if (!item) return;
+  state.overlays.push(item);
+  roomSelection=`o:${state.overlays.length-1}`;
+  roomChanged();
+}
+function duplicateRoomObject(index) {
+  const room=normalizeRoom(state.room);
+  const item=state.overlays[index];
+  const m=objectMeters(item,room);
+  const copy=objectFromMeters({...m,cx:m.cx+0.5,cy:m.cy+0.5},room);
+  if (!copy) return;
+  state.overlays.push({...copy,...(item.z!==undefined?{z:item.z}:{}),...(item.h!==undefined?{h:item.h}:{})});
+  roomSelection=`o:${state.overlays.length-1}`;
+  roomChanged();
+}
+function removeRoomObject(index) {
+  state.overlays.splice(index,1);
+  roomSelection=null;
+  roomChanged();
+}
+function numberField(label,value,{min=-1000,max=1000,step=0.1,unit="m",placeholder=""}={},onChange) {
+  const wrap=document.createElement("label");
+  wrap.className="pgb-room-field";
+  const caption=document.createElement("span");
+  caption.textContent=label;
+  const input=document.createElement("input");
+  Object.assign(input,{type:"number",min:String(min),max:String(max),step:String(step),value:value===null||value===undefined?"":String(fmt(value)),placeholder});
+  input.disabled=Boolean(state.locked);
+  const suffix=document.createElement("small");
+  suffix.textContent=unit;
+  input.addEventListener("change",()=>onChange(input.value==="" ? null : input.valueAsNumber));
+  wrap.append(caption,input,suffix);
+  return wrap;
+}
+function renderRoomInspector() {
+  const host=field("room-inspector");
+  if (!host) return;
+  const room=normalizeRoom(state.room);
+  field("room-size").textContent=`${fmt(room.width)} × ${fmt(room.depth)} m · Höhe ${fmt(room.height)} m · ${state.overlays.length} Objekte`;
+  const key=roomSelection;
+  const title=document.createElement("h3");
+  if (!key) {
+    title.textContent="Nichts ausgewählt";
+    const hint=document.createElement("p");
+    hint.className="lp-caption";
+    hint.textContent="Klicke auf ein Objekt oder einen Scheinwerfer, um Lage, Größe und Höhe in Metern einzustellen. Mit „Raum einrichten …“ erzeugst du Kirche oder Saal aus einer Vorlage, statt alles einzeln zu zeichnen.";
+    host.replaceChildren(title,hint);
+    return;
+  }
+  const fields=[];
+  if (key.startsWith("o:")) {
+    const index=Number(key.slice(2));
+    const item=state.overlays[index];
+    if (!item) { roomSelection=null; return renderRoomInspector(); }
+    const m=objectMeters(item,room);
+    title.textContent=item.name || objectKinds[item.kind].label;
+    const kind=document.createElement("select");
+    kind.disabled=Boolean(state.locked);
+    for (const id of objectKindIds) kind.append(new Option(objectKinds[id].label,id,false,id===item.kind));
+    kind.addEventListener("change",()=>{state.overlays[index]={...item,kind:kind.value};delete state.overlays[index].z;delete state.overlays[index].h;roomChanged();});
+    const name=document.createElement("input");
+    Object.assign(name,{type:"text",maxLength:40,value:item.name});
+    name.disabled=Boolean(state.locked);
+    name.addEventListener("change",()=>{state.overlays[index]={...item,name:name.value.trim()};roomChanged();});
+    const labelled=(text,control)=>{const wrap=document.createElement("label");wrap.className="pgb-room-field wide";const span=document.createElement("span");span.textContent=text;wrap.append(span,control);return wrap;};
+    fields.push(labelled("Art",kind),labelled("Bezeichnung",name),
+      numberField("Mitte von links",m.cx,{min:0,max:room.width},value=>value!==null&&applyRoomChange(key,{cx:value})),
+      numberField("Mitte von hinten",m.cy,{min:0,max:room.depth},value=>value!==null&&applyRoomChange(key,{cy:value})),
+      numberField("Breite",m.w,{min:0.05,max:room.width},value=>value!==null&&applyRoomChange(key,{w:value})),
+      numberField("Tiefe",m.d,{min:0.05,max:room.depth},value=>value!==null&&applyRoomChange(key,{d:value})),
+      numberField("Höhe über Boden",m.z,{min:0,max:60},value=>applyRoomChange(key,{z:value})),
+      numberField("Eigene Höhe",m.h,{min:0.01,max:60},value=>applyRoomChange(key,{h:value})),
+      numberField("Drehung",m.rotation,{min:-360,max:360,step:5,unit:"°"},value=>applyRoomChange(key,{rotation:value ?? 0})));
+    const actions=document.createElement("div");
+    actions.className="pgb-overview-actions";
+    if (!state.locked) actions.append(button("Duplizieren",()=>duplicateRoomObject(index)),button("Löschen",()=>removeRoomObject(index)));
+    host.replaceChildren(title,...fields,actions);
+    return;
+  }
+  const fixture=state.fixtures.find(item=>`f:${item.id}`===key);
+  if (!fixture) { roomSelection=null; return renderRoomInspector(); }
+  title.textContent=fixture.name;
+  const info=stageViewFixtures().find(item=>item.id===fixture.id);
+  const auto=fixtureHeight({...info,z:undefined},room,state.overlays);
+  fields.push(
+    numberField("Von links",fixture.x/100*room.width,{min:0,max:room.width},value=>value!==null&&applyRoomChange(key,{cx:value})),
+    numberField("Von hinten",fixture.y/100*room.depth,{min:0,max:room.depth},value=>value!==null&&applyRoomChange(key,{cy:value})),
+    numberField("Montagehöhe",fixture.z,{min:0,max:60,placeholder:`automatisch ${fmt(auto)}`},value=>applyRoomChange(key,{z:value})),
+    numberField("Ausrichtung",fixture.rotation || 0,{min:0,max:359,step:5,unit:"°"},value=>applyRoomChange(key,{rotation:value===null?0:((Math.round(value)%360)+360)%360})),
+    numberField("Neigung",fixture.aim,{min:0,max:180,step:5,unit:"°",placeholder:"automatisch"},value=>applyRoomChange(key,{aim:value})));
+  const hint=document.createElement("p");
+  hint.className="lp-caption";
+  hint.textContent="Neigung: 0° = senkrecht nach unten, 90° = waagrecht, 180° = nach oben. Moving Heads folgen im Betrieb Pan und Tilt.";
+  host.replaceChildren(title,...fields,hint);
+}
+{
+  const select=field("room-add");
+  select.append(new Option("Objekt wählen …",""),...objectKindIds.map(id=>new Option(objectKinds[id].label,id)));
+  select.addEventListener("change",()=>{ if (select.value) addRoomObject(select.value); select.value=""; });
+}
+async function compressPlanImage(file) {
+  if (file.size>25e6) throw Error("Das Bild ist zu groß (höchstens 25 MB).");
+  const bitmap=await createImageBitmap(file);
+  const scale=Math.min(1,1800/Math.max(bitmap.width,bitmap.height));
+  const canvas=document.createElement("canvas");
+  canvas.width=Math.round(bitmap.width*scale);
+  canvas.height=Math.round(bitmap.height*scale);
+  canvas.getContext("2d").drawImage(bitmap,0,0,canvas.width,canvas.height);
+  for (const quality of [0.82,0.7,0.55,0.4]) {
+    const url=canvas.toDataURL("image/jpeg",quality);
+    if (url.length<1_500_000) return {src:url,ratio:bitmap.width/bitmap.height};
+  }
+  throw Error("Das Bild lässt sich nicht klein genug speichern.");
+}
+function openRoomSettings() {
+  if (state.locked) return status("Dieses Projekt ist schreibgeschützt.","warning");
+  const room=normalizeRoom(state.room);
+  let planImage=room.background ?? null;
+  const file=document.createElement("input");
+  Object.assign(file,{type:"file",accept:"image/png,image/jpeg,image/webp",hidden:true});
+  const note=document.createElement("p");
+  note.className="lp-caption";
+  note.textContent=planImage ? "Grundriss vorhanden – er liegt unter dem Raum in 2D und auf dem Boden in 3D." :
+    "Tipp: Foto oder Scan des Grundrisses hinzufügen. Er wird auf die Raumgröße gelegt; dann nur noch nachzeichnen.";
+  file.addEventListener("change",async()=>{
+    const chosen=file.files?.[0];
+    if (!chosen) return;
+    try {
+      const image=await compressPlanImage(chosen);
+      planImage={src:image.src,opacity:0.5};
+      note.textContent=`Grundriss geladen (Seitenverhältnis ${fmt(image.ratio)}). Breite und Länge so einstellen, dass das Verhältnis passt, dann „Übernehmen“.`;
+    } catch (error) { note.textContent=error.message; }
+  });
+  const form=showForm("Raum einrichten",[
+    ["template","Vorlage","keep",[["keep","Nur Raumgröße ändern"],...Object.entries(roomTemplates)]],
+    ["width","Breite (m)",room.width,{type:"number",min:2,max:200,step:0.1,required:true}],
+    ["depth","Länge (m, von Altar/Bühne bis Eingang)",room.depth,{type:"number",min:2,max:200,step:0.1,required:true}],
+    ["height","Raumhöhe (m)",room.height,{type:"number",min:2,max:60,step:0.1,required:true}],
+    ["chancel","Tiefe Altarraum / Bühne (m)",Math.min(6,room.depth*0.25),{type:"number",min:1,max:100,step:0.1}],
+    ["chancelHeight","Höhe Altarraum / Bühne (m)",0.45,{type:"number",min:0,max:3,step:0.05}],
+    ["aisle","Mittelgang (m, 0 = keiner)",1.8,{type:"number",min:0,max:10,step:0.1}],
+    ["balcony","Empore hinten (Tiefe in m, 0 = keine)",0,{type:"number",min:0,max:30,step:0.1}],
+    ["pillars","Säulen je Seite",0,{type:"number",min:0,max:10,step:1}],
+    ["replace","Vorhandene Raumobjekte ersetzen",true,{type:"checkbox"}]
+  ],values=>{
+    const size={width:values.width,depth:values.depth,height:values.height};
+    resizeRoom(state,size);
+    if (values.template!=="keep") {
+      const built=buildRoomTemplate(values.template,{...size,chancel:values.chancel,chancelHeight:values.chancelHeight,aisle:values.aisle,
+        balcony:values.balcony,pillars:values.pillars});
+      state.overlays=values.replace ? built.objects : [...state.overlays,...built.objects].slice(0,300);
+    }
+    state.room={...normalizeRoom(state.room),...(planImage?{background:planImage}:{})};
+    if (!planImage) delete state.room.background;
+    roomSelection=null;
+    roomChanged();
+    status(values.template==="keep" ? "Raumgröße geändert – alle Positionen bleiben in Metern erhalten." : `Raum aus der Vorlage „${roomTemplates[values.template]}“ erstellt. Jetzt Objekte verschieben und Scheinwerfer platzieren.`);
+  },({actions})=>{
+    actions.prepend(button("Grundriss-Bild …",()=>file.click()),button("Grundriss entfernen",()=>{planImage=null;note.textContent="Grundriss wird beim Übernehmen entfernt.";}));
+  });
+  form.template.form.insertBefore(note,form.template.form.querySelector("[role=alert]"));
+  form.template.form.append(file);
+  const sync=()=>{
+    const church=form.template.value==="church";
+    for (const key of ["aisle","balcony","pillars"]) form[key].closest("label").hidden=!church && !(key==="aisle" && form.template.value==="hall");
+    for (const key of ["chancel","chancelHeight","replace"]) form[key].closest("label").hidden=form.template.value==="keep" || (form.template.value==="empty" && key!=="replace");
+  };
+  form.template.addEventListener("change",()=>{
+    if (form.template.value==="church") { form.chancelHeight.value="0.45"; if (Number(form.depth.value)<15) { form.width.value="14"; form.depth.value="26"; form.height.value="10"; } }
+    if (form.template.value==="hall") { form.chancelHeight.value="0.8"; form.aisle.value="1.4"; }
+    sync();
+  });
+  sync();
+}
+field("room-settings").addEventListener("click",openRoomSettings);
+
 // Link with the plan for the QR code on the printed stage plan (kept up to date in the background).
 var stagePlanLink=null;
 var stagePlanTimer;
@@ -3429,7 +3691,7 @@ function refreshStagePlanLink() {
   stagePlanTimer=setTimeout(async()=>{
     try { stagePlanLink=await stageShareUrl({projectName:projectTitle(),fixtures:stageViewFixtures().map((item,index)=>({...item,
       universe:state.fixtures[index].universe,start:state.fixtures[index].start ?? state.fixtures[index].channels?.find(Number.isInteger)})),
-      overlays:state.overlays}); }
+      overlays:state.overlays,room:normalizeRoom(state.room)}); }
     catch { stagePlanLink=null; }
   },400);
 }

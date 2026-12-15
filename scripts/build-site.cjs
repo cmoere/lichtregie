@@ -5,7 +5,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const esbuild = require("esbuild");
 const firebaseConfig = require("../lib/firebase-config.cjs");
-const {buildGuides, buildDownload} = require("./site-content.cjs");
+const {buildGuides, buildDownload, buildLicenses} = require("./site-content.cjs");
 
 const root = path.join(__dirname, "..");
 const out = path.join(root, "_site");
@@ -29,6 +29,7 @@ async function main() {
   });
   const guides = buildGuides({root, out});
   const download = await buildDownload({root, out});
+  buildLicenses({root, out});
   console.log(`Webseiten gebaut: ${path.relative(root, out)} · ${guides} Anleitungen · Download ${download.version || "ohne Release"} (${download.assets} Dateien)`);
 }
 main().catch(error => { console.error(error); process.exit(1); });

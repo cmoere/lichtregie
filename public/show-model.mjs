@@ -1,3 +1,4 @@
+import {normalizeObject, normalizeRoom} from "./room-model.mjs";
 import {normalizeStreamDeck} from "./streamdeck-model.mjs";
 import {keyboardProfile} from "./commands.mjs";
 import {normalizeMusic} from "./music-model.mjs";
@@ -95,7 +96,8 @@ export function normalizeCues(cues, fixtureCount) {
       ...(typeof tile.color === "string" && /^#[\da-f]{6}$/i.test(tile.color) ? {color:tile.color} : {}),
       ...(typeof tile.shortcut === "string" && /^[1-9]$/.test(tile.shortcut) ? {shortcut:tile.shortcut} : {})
     } : null;
-    clean.push({name: cue.name, fade: cue.fade, lights,...identity(cue),...(appearance && Object.keys(appearance).length ? {tile:appearance} : {})});
+    clean.push({name: cue.name, fade: cue.fade, lights,...identity(cue),...(appearance && Object.keys(appearance).length ? {tile:appearance} : {}),
+      ...(cue.startup === true ? {startup:true} : {}),...(cue.shutdown === true ? {shutdown:true} : {})});
   }
   return clean;
 }
@@ -158,10 +160,7 @@ export function restoreProject(value, oldPatch) {
     }));
     return [{name: preset.name.trim().slice(0, 40), kind: preset.kind, lights: looks,...identity(preset)}];
   });
-  const overlays = (Array.isArray(value.overlays) ? value.overlays : []).slice(0, 24).flatMap(item =>
-    item && ["truss", "wall", "stage"].includes(item.kind) && typeof item.name === "string" &&
-      [item.x, item.y, item.width, item.height].every(coordinate => validNumber(coordinate, 100))
-      ? [{kind: item.kind, name: item.name.trim().slice(0, 40), x: item.x, y: item.y, width: item.width, height: item.height}] : []);
+  const overlays = (Array.isArray(value.overlays) ? value.overlays : []).slice(0, 300).map(normalizeObject).filter(Boolean);
   const projectName = typeof value.projectName === "string" ? value.projectName.trim().slice(0,80) : "";
   const activeList=validShowId(value.cueListId) ? {cueListId:value.cueListId,
     cueListName:typeof value.cueListName==="string" && value.cueListName.trim().slice(0,60) || "Hauptliste",
@@ -199,6 +198,7 @@ export function restoreProject(value, oldPatch) {
     ...(projectName ? {projectName} : {}),...(value.locked===true ? {locked:true} : {}),...(value.eventLog ? {eventLog:normalizeEventLog(value.eventLog)} : {}),
     ...(value.lightkey?.format===1 && typeof value.lightkey==="object" && !Array.isArray(value.lightkey) ? {lightkey:value.lightkey} : {}),
     ...(value.streamDeck?.version===1 ? {streamDeck:normalizeStreamDeck(value.streamDeck)} : {}),
+    ...(value.room ? {room: normalizeRoom(value.room)} : {}),
     universes: [...new Map(universes.map(item => [item.id, item])).values()], catalogue, presets, overlays};
 }
 

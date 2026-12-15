@@ -494,6 +494,18 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
     }
   }
 
+  /** Cues marked "Beim Beenden aktivieren": switched on when PGB Light quits. Returns the longest fade in seconds. */
+  function shutdown() {
+    let longest = 0;
+    for (const [cueId, cue] of Object.entries(lightkey.cues ?? {})) {
+      if (!cue.shutdown) continue;
+      const source = [...buttonOf.values()].find(button => button.cue === cueId)?.id ?? null;
+      setCue(cueId, true, {source, force: true});
+      longest = Math.max(longest, Number(cue.fadeIn) || 0);
+    }
+    return longest;
+  }
+
   function tap() {
     const at = now();
     taps = [...taps.filter(value => at - value < 2.5), at].slice(-4);
@@ -632,6 +644,8 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
     get locked() { return locked; },
     lights,
     startup,
+    shutdown,
+    get hasShutdown() { return Object.values(lightkey.cues ?? {}).some(cue => cue.shutdown); },
     subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); }
   };
 }
