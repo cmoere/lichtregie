@@ -15,7 +15,15 @@ const map = {
   star:"Star", alert:"TriangleAlert", power:"Zap", node:"Network", spark:"Sparkles", effect:"WandSparkles",
   fog:"CloudFog", haze:"Wind", exit:"DoorOpen", truss:"Construction",
   lock:"Lock", unlock:"LockOpen", keyboard:"Keyboard", copy:"Copy", trash:"Trash2", columns:"Columns2",
-  up:"ArrowUp", down:"ArrowDown", folder:"FolderPlus", route:"Route"
+  up:"ArrowUp", down:"ArrowDown", folder:"FolderPlus", route:"Route",
+  dashboard:"LayoutDashboard", music:"Music", bulb:"Lightbulb", stage:"Theater", list:"ListOrdered", palette:"Palette",
+  factory:"Factory", activity:"Activity", calendar:"CalendarDays", file:"FileText", clipboard:"ClipboardCheck",
+  handshake:"Handshake", shield:"ShieldCheck", siren:"Siren", bot:"Bot", projects:"FolderKanban", cloud:"Cloud",
+  flame:"Flame", eye:"Eye", thermometer:"Thermometer", users:"Users", weather:"CloudRain", truck:"Truck", move:"Move",
+  sun:"Sun", flask:"FlaskConical", powerOff:"PowerOff", plugZap:"PlugZap", hardHat:"HardHat", lifebuoy:"LifeBuoy",
+  external:"ExternalLink", laser:"Crosshair", flash:"Flashlight", radiation:"Radiation", scan:"ScanEye",
+  megaphone:"Megaphone", checklist:"ClipboardList", book:"BookOpen", listChecks:"ListChecks", arrowRight:"ArrowRight",
+  more:"Ellipsis", info:"Info", chevron:"ChevronDown", gauge:"Gauge"
 };
 const icons = {};
 for (const [name, component] of Object.entries(map)) {

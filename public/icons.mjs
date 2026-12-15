@@ -95,7 +95,7 @@ export function attachFixtureIcon(node,type) {
 }
 
 export function attachIcon(node, name) {
-  if (!node || !Object.hasOwn(paths, name)) return node;
+  if (!node || (!Object.hasOwn(paths, name) && !Object.hasOwn(lucideIcons, name))) return node;
   const old = node.firstElementChild;
   if (old?.classList.contains("lp-icon")) {
     if (node.dataset.icon === name) return node;

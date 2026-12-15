@@ -7,6 +7,7 @@ import {createPaletteEditor} from "./lightkey-palette.mjs";
 import {curveNames, effectTemplates, fanValues} from "./lightkey-effects.mjs";
 import {controllable, fixturePixels, mapFromMode} from "./lightkey-fixtures.mjs";
 import {button, el, field, hex, iconButton, read, rgb, slider, uid} from "./lightkey-ui.mjs";
+import {attachIcon as attachIconTo} from "./icons.mjs";
 
 /* Lightkey area: Live view (pages, split view, cue buttons, faders, frames with modifiers,
    cuelists, page priority, lock), Preset Palette (presets, groups, sequences, effects, all
@@ -109,15 +110,21 @@ export function mountLightkeyWorkspace(host, {getState, save, applyImport, profi
   const toolbar = el("div", "", "lk-toolbar");
   const tabs = el("div", "", "lk-tabs");
   tabs.setAttribute("role", "tablist");
-  const tabButtons = Object.fromEntries([["live", "Live"], ["palette", "Preset-Palette"], ["design", "Design"], ["control", "Externe Steuerung"]].map(([key, label]) => {
-    const node = button(label, () => { tab = key; render(); });
+  const tabButtons = Object.fromEntries([
+    ["live", "Live", "play", "Cues, Fader und Cuelisten auf Live-Seiten auslösen"],
+    ["palette", "Preset-Palette", "palette", "Presets, Sequenzen und Effekte schalten und bearbeiten"],
+    ["design", "Design", "stage", "Geräte einstellen, auffächern und als Preset speichern"],
+    ["control", "Externe Steuerung", "keyboard", "MIDI, Tasten und OSC zuordnen"]
+  ].map(([key, label, icon, hint]) => {
+    const node = button(label, () => { tab = key; render(); }, "", icon);
     node.setAttribute("role", "tab");
+    node.title = localize(hint);
     return [key, node];
   }));
   tabs.append(...Object.values(tabButtons));
   const fileInput = Object.assign(document.createElement("input"), {type: "file", accept: ".lightkeyproj", hidden: true});
-  const importButton = button("Lightkey-Projekt importieren", () => fileInput.click(), "", "upload");
-  const reportButton = button("Importbericht", () => showReport(), "", "find");
+  const importButton = button("Lightkey-Projekt importieren", () => { closeMenu(); fileInput.click(); }, "", "upload");
+  const reportButton = button("Importbericht", () => { closeMenu(); showReport(); }, "", "file");
   const masterControl = slider("Master", 1, 0, 1, .01, value => engine.setMaster(value));
   const masterInput = masterControl.querySelector("input");
   const bpmLabel = el("strong", "", "lk-bpm");
@@ -125,24 +132,54 @@ export function mountLightkeyWorkspace(host, {getState, save, applyImport, profi
   const tapButton = button("Tap", () => { engine.tap(); renderBeat(); persist(); });
   const halfButton = button("÷2", () => { engine.halveBeat(); renderBeat(); persist(); });
   const doubleButton = button("×2", () => { engine.doubleBeat(); renderBeat(); persist(); });
-  const bpmButton = button("BPM", () => dialog("Tempo setzen", [["bpm", "BPM", engine.bpm, {type: "number", min: 20, max: 300, step: .1, required: true}]],
+  const bpmButton = button("BPM …", () => dialog("Tempo setzen", [["bpm", "BPM", engine.bpm, {type: "number", min: 20, max: 300, step: .1, required: true}]],
     ({bpm}) => { engine.setBpm(bpm); renderBeat(); persist(); }));
-  const blindButton = button("Blind", () => { engine.setBlind(engine.blind ? "exit" : "enter"); render(); });
+  const blindButton = button("Blind", () => { engine.setBlind(engine.blind ? "exit" : "enter"); render(); }, "", "eye");
+  blindButton.title = localize("Änderungen nur in der Vorschau, die Bühne bleibt unverändert");
   const cancelBlind = button("Blind abbrechen", () => { engine.setBlind("cancel"); render(); });
-  const freezeButton = button("Freeze", () => { engine.setFreeze(!engine.frozen); render(); });
+  const freezeButton = button("Freeze", () => { engine.setFreeze(!engine.frozen); render(); }, "", "pause");
+  freezeButton.title = localize("Hält die Ausgabe an");
   const liveButton = button("Auf DMX ausgeben", () => {
     if (!live && !liveAllowed()) { status("Starte zuerst die DMX-Ausgabe. Lightkey-Cues werden dann über die geprüfte Lichtregie-Ausgabe gesendet.", "warning"); return; }
     live = !live;
     render();
-  }, "lk-live-toggle");
+  }, "lk-live-toggle", "plug");
   const lockButton = button("Sperren", () => {
     if (!lock.on) return setLock(true);
     if (window.confirm(localize("Sperre aufheben? Danach lassen sich Seiten, Presets und Cues wieder bearbeiten."))) setLock(false);
   }, "lk-lock", "lock");
-  const keysButton = iconButton("Tastenkürzel", "keyboard", () => showShortcuts());
-  const settingsButton = iconButton("Einstellungen des Lightkey-Bereichs", "settings", () => showSettings());
-  toolbar.append(tabs, el("span", "", "lk-spacer"), bpmLabel, beatDot, tapButton, halfButton, doubleButton, bpmButton, blindButton, cancelBlind, freezeButton,
-    masterControl, liveButton, importButton, reportButton, lockButton, keysButton, settingsButton, fileInput);
+  const keysButton = button("Tastenkürzel", () => { closeMenu(); showShortcuts(); }, "", "keyboard");
+  const settingsButton = button("Einstellungen", () => { closeMenu(); showSettings(); }, "", "settings");
+  const adoptButton = button("Geräte aus dem Patch übernehmen", () => { closeMenu(); adoptFixtures(); }, "", "plus");
+  // Rarely used functions live in a menu so the toolbar stays calm.
+  const menu = el("div", "", "lk-menu");
+  menu.hidden = true;
+  menu.setAttribute("role", "menu");
+  for (const node of [importButton, reportButton, adoptButton, keysButton, settingsButton]) { node.setAttribute("role", "menuitem"); menu.append(node); }
+  const moreButton = button("Mehr", () => { menu.hidden ? openMenu() : closeMenu(); }, "lk-more", "more");
+  moreButton.setAttribute("aria-haspopup", "menu");
+  moreButton.setAttribute("aria-expanded", "false");
+  const moreWrap = el("div", "", "lk-more-wrap");
+  moreWrap.append(moreButton, menu);
+  function openMenu() { menu.hidden = false; moreButton.setAttribute("aria-expanded", "true"); menu.querySelector("button:not([disabled]):not([hidden])")?.focus(); }
+  function closeMenu() { if (menu.hidden) return; menu.hidden = true; moreButton.setAttribute("aria-expanded", "false"); }
+  document.addEventListener("pointerdown", event => { if (!moreWrap.contains(event.target)) closeMenu(); });
+  menu.addEventListener("keydown", event => { if (event.key === "Escape") { closeMenu(); moreButton.focus(); } });
+  const group = (label, ...nodes) => {
+    const box = el("div", "", "lk-group");
+    box.setAttribute("role", "group");
+    box.setAttribute("aria-label", localize(label));
+    box.append(el("span", label, "lk-group-label"), ...nodes);
+    return box;
+  };
+  const topRow = el("div", "", "lk-toolbar-row");
+  topRow.append(tabs, el("span", "", "lk-spacer"), masterControl, liveButton);
+  const secondRow = el("div", "", "lk-toolbar-row");
+  const tempo = el("span", "", "lk-tempo");
+  tempo.append(beatDot, bpmLabel);
+  secondRow.append(group("Tempo", tempo, tapButton, halfButton, doubleButton, bpmButton), group("Vorschau", blindButton, cancelBlind, freezeButton),
+    el("span", "", "lk-spacer"), lockButton, moreWrap);
+  toolbar.append(topRow, secondRow, fileInput);
   const body = el("div", "", "lk-body");
   const footer = el("p", "", "lk-status");
   footer.setAttribute("role", "status");
@@ -284,10 +321,15 @@ export function mountLightkeyWorkspace(host, {getState, save, applyImport, profi
 
   function livePage() {
     const wrap = el("div", "", "lk-live");
+    if (!program.pages.length) {
+      wrap.append(onboarding());
+      return wrap;
+    }
     const bar = el("div", "", "lk-pages");
     const locked = isLocked();
     const page = pageOf(activePane);
-    if (!locked) {
+    if (!cuesLocked()) bar.append(button("Alle Cues aus", () => engine.deactivateAll(), "", "close"));
+    if (editing && !locked) {
       bar.append(button("Neue Seite", () => {
         dialog("Neue Live-Seite", [["name", "Name", `Seite ${program.pages.length + 1}`, {required: true, maxLength: 60}]], ({name}) => {
           const created = {id: uid(), name: name.trim(), fade: .3, priority: 0, items: []};
@@ -299,21 +341,58 @@ export function mountLightkeyWorkspace(host, {getState, save, applyImport, profi
         });
       }, "", "plus"), button("Cue aus aktiven Presets", () => cueFromPalette(page), "", "plus"));
     }
-    if (!cuesLocked()) bar.append(button("Alle Cues aus", () => engine.deactivateAll(), "", "close"));
     const split = button(panes.length > 1 ? "Eine Seite" : "Geteilte Ansicht", () => toggleSplit(), "", "columns");
     split.setAttribute("aria-pressed", String(panes.length > 1));
     bar.append(el("span", "", "lk-spacer"), split);
-    if (!locked) bar.append(button(editing ? "Bearbeiten beenden" : "Bearbeiten", () => { editing = !editing; selectedButton = null; render(); }, "", "edit"));
-    wrap.append(bar);
-    if (!program.pages.length) {
-      wrap.append(el("p", "Noch keine Live-Seite. Importiere ein Lightkey-Projekt oder lege eine Seite an.", "lk-empty"));
-      return wrap;
+    if (!locked) {
+      const edit = button(editing ? "Fertig" : "Bearbeiten", () => { editing = !editing; selectedButton = null; render(); }, editing ? "lk-primary" : "", editing ? "check" : "edit");
+      edit.setAttribute("aria-pressed", String(editing));
+      bar.append(edit);
     }
+    wrap.append(bar);
+    if (editing && !locked) wrap.append(el("p", "Bearbeiten: Taste anklicken, um sie einzustellen. Das Zahnrad neben dem Seitennamen öffnet die Seiteneinstellungen.", "lk-hint lk-edit-hint"));
     const grid = el("div", "", "lk-panes");
     grid.dataset.split = String(panes.length > 1);
     panes.forEach((_, index) => grid.append(livePane(index)));
     wrap.append(grid);
     return wrap;
+  }
+
+  /** Guided start: three steps from fixtures to a Live page. */
+  function onboarding() {
+    const box = el("section", "", "lk-start");
+    box.append(el("h3", "So legst du los"));
+    const steps = el("ol", "", "lk-start-steps");
+    const hasFixtures = Object.keys(program.fixtures).length > 0;
+    const hasPresets = Object.keys(program.presets).length > 0;
+    const step = (icon, title, text, done, ...actions) => {
+      const li = el("li", "", "lk-start-step");
+      li.dataset.done = String(done);
+      const head = el("div", "", "lk-start-head");
+      const symbol = el("span", "", "lk-start-icon");
+      attachIconTo(symbol, done ? "check" : icon);
+      head.append(symbol, el("b", title));
+      const row = el("div", "", "lk-actions");
+      row.append(...actions);
+      li.append(head, el("p", text), row);
+      steps.append(li);
+    };
+    step("bulb", "Geräte bereitstellen", "Importiere ein Lightkey-Projekt mit Geräten, Presets und Live-Seiten – oder nutze die Geräte, die du in PGB Light gepatcht hast.", hasFixtures,
+      button("Lightkey-Projekt importieren", () => fileInput.click(), "lk-primary", "upload"), button("Geräte aus dem Patch übernehmen", () => adoptFixtures(), "", "plus"));
+    step("palette", "Looks bauen", "Stelle in der Design-Ansicht Farbe, Dimmer und Position ein und speichere sie als Preset. Für Bewegung gibt es fertige Effekte.", hasPresets,
+      button("Design öffnen", () => { tab = "design"; render(); }, hasFixtures && !hasPresets ? "lk-primary" : "", "stage"));
+    step("play", "Live-Seite anlegen", "Lege eine Seite an und mache aus aktiven Presets Cue-Tasten. Mit „Auf DMX ausgeben“ geht das Licht an die Anlage.", false,
+      button("Neue Seite", () => {
+        const created = {id: uid(), name: localize("Seite 1"), fade: .3, priority: 0, items: []};
+        program.pages.push(created);
+        panes = [created.id];
+        editing = true;
+        engine.setProgram(program);
+        persist();
+        render();
+      }, hasPresets ? "lk-primary" : "", "plus"));
+    box.append(steps);
+    return box;
   }
 
   function toggleSplit() {
@@ -624,7 +703,15 @@ export function mountLightkeyWorkspace(host, {getState, save, applyImport, profi
       Object.assign(node.style, {left: `${fixture.x}%`, top: `${fixture.y}%`});
       preview.append(node);
     }
-    if (!all.length) preview.append(el("p", "Noch keine Geräte im Lightkey-Bereich. Importiere ein Lightkey-Projekt oder übernimm die Geräte aus dem Patch.", "lk-empty lk-preview-empty"));
+    if (!all.length) {
+      const empty = el("div", "", "lk-empty lk-preview-empty");
+      const inner = el("div");
+      const row = el("div", "", "lk-actions");
+      row.append(button("Lightkey-Projekt importieren", () => fileInput.click(), "lk-primary", "upload"), button("Geräte aus dem Patch übernehmen", () => adoptFixtures(), "", "plus"));
+      inner.append(el("p", "Noch keine Geräte im Lightkey-Bereich."), row);
+      empty.append(inner);
+      preview.append(empty);
+    }
     left.append(preview);
     wrap.append(left, designInspector());
     return wrap;
@@ -875,10 +962,10 @@ export function mountLightkeyWorkspace(host, {getState, save, applyImport, profi
     blindButton.setAttribute("aria-pressed", String(engine.blind));
     cancelBlind.hidden = !engine.blind;
     freezeButton.setAttribute("aria-pressed", String(engine.frozen));
-    for (const node of [blindButton, cancelBlind, freezeButton, bpmButton, importButton]) node.disabled = locked;
+    for (const node of [blindButton, cancelBlind, freezeButton, bpmButton, importButton, adoptButton]) node.disabled = locked;
     masterInput.disabled = cuesLocked();
     liveButton.setAttribute("aria-pressed", String(live));
-    liveButton.textContent = localize(live ? "DMX-Ausgabe aktiv" : "Auf DMX ausgeben");
+    liveButton.lastChild.textContent = localize(live ? "DMX-Ausgabe aktiv" : "Auf DMX ausgeben");
     lockButton.setAttribute("aria-pressed", String(locked));
     lockButton.lastChild.textContent = localize(locked ? "Gesperrt" : "Sperren");
     lockButton.title = localize(locked ? "Klicken, um die Sperre aufzuheben" : "Lightkey-Bereich gegen Bearbeiten sperren");

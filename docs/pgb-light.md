@@ -108,8 +108,8 @@ Weitere Funktionen:
 - **Seiteneinstellungen:** Im Bearbeiten-Modus öffnet das Zahnrad neben den Seiten Name, Standard-Überblendzeit, Seitenpriorität, Reihenfolge und Löschen.
 - **Überblendkurven:** Cues und Sequenzen blenden linear, mit S-Kurve, schnell oder langsam startend über.
 - **Sperren:** schützt den Bereich gegen Bearbeiten. Cues mit **Nur entsperrt auslösbar** reagieren dann nicht. In den Einstellungen lassen sich beim Sperren auch Cues, Fader und externe Steuerung sperren. Die Sperre bleibt nach einem Neustart bestehen.
-- **Letzter Zustand:** Beim Start stellt PGB Light aktive Cues, Presets, Sequenzen, Fader, Frame-Modifier, Master, Tempo und die geöffneten Seiten wieder her. Ohne gespeicherten Zustand starten die Cues mit **Beim Start aktivieren**. Abschalten lässt sich das in den Einstellungen des Bereichs (Zahnrad oben rechts). Auf die Anlage geht davon erst etwas mit **Auf DMX ausgeben**.
-- **Tastenkürzel:** Das Tastatursymbol oder **?** zeigt alle Kürzel: Enter für GO der ersten Cueliste, Umschalt + Enter zurück, 1 bis 9 für die Seiten, T Tap, B Blind, F Freeze, G geteilte Ansicht, E Bearbeiten, Umschalt + Rücktaste alle Cues aus, Strg/⌘ + Umschalt + L Sperren. Zuordnungen aus dem Projekt und Tasten des aktiven PGB-Light-Tastaturprofils haben Vorrang.
+- **Letzter Zustand:** Beim Start stellt PGB Light aktive Cues, Presets, Sequenzen, Fader, Frame-Modifier, Master, Tempo und die geöffneten Seiten wieder her. Ohne gespeicherten Zustand starten die Cues mit **Beim Start aktivieren**. Abschalten lässt sich das unter **Mehr → Einstellungen**. Auf die Anlage geht davon erst etwas mit **Auf DMX ausgeben**.
+- **Tastenkürzel:** **Mehr → Tastenkürzel** oder **?** zeigt alle Kürzel: Enter für GO der ersten Cueliste, Umschalt + Enter zurück, 1 bis 9 für die Seiten, T Tap, B Blind, F Freeze, G geteilte Ansicht, E Bearbeiten, Umschalt + Rücktaste alle Cues aus, Strg/⌘ + Umschalt + L Sperren. Zuordnungen aus dem Projekt und Tasten des aktiven PGB-Light-Tastaturprofils haben Vorrang.
 
 **Externe Steuerung:**
 

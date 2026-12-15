@@ -1,4 +1,6 @@
 import {practicalSafety,safetyChapter as chapter} from "./safety-procedures.mjs";
+import {attachIcon} from "./icons.mjs";
+import {localize} from "./i18n.mjs";
 
 const generalSafety=[
   chapter("planning","Verantwortung und Freigabe","Responsibility and authorisation",[
@@ -119,6 +121,40 @@ export const safetyGroups=[
     topics:["control","power-failure","handover","emergency","shutdown"]}
 ];
 
+/** Symbol and matching app functions (navigation ids) for every chapter. */
+export const safetyTopicMeta={
+  immediate:{icon:"siren",links:["incident","fault","safety"]},
+  planning:{icon:"clipboard",links:["events","accounts","checks"]},
+  survey:{icon:"scan",links:["planning","checks","safety"]},
+  receive:{icon:"eye",links:["inventory","maintenance","fault"]},
+  commissioning:{icon:"listChecks",links:["checks","dmx-monitor","stage"]},
+  light:{icon:"bulb",links:["library","maintenance"]},
+  optics:{icon:"sun",links:["library","effects"]},
+  heat:{icon:"thermometer",links:["planning","maintenance"]},
+  movement:{icon:"move",links:["stage","patch","maintenance"]},
+  flash:{icon:"flash",links:["effects","music","lightkey"]},
+  fog:{icon:"fog",links:["inventory","maintenance"]},
+  "fog-controls":{icon:"gauge",links:["effects","lightkey","checks"]},
+  "fog-care":{icon:"flask",links:["maintenance","inventory"]},
+  gas:{icon:"haze",links:["planning","inventory"]},
+  laser:{icon:"laser",links:["library","accounts"]},
+  special:{icon:"spark",links:["inventory","events"]},
+  electric:{icon:"plugZap",links:["power","cables"]},
+  rigging:{icon:"truss",links:["planning","maintenance"]},
+  stands:{icon:"hardHat",links:["planning","stage"]},
+  weather:{icon:"weather",links:["events","power"]},
+  fire:{icon:"flame",links:["safety","planning"]},
+  crowd:{icon:"users",links:["events","effects"]},
+  control:{icon:"node",links:["interfaces","dmx-monitor","network"]},
+  "power-failure":{icon:"powerOff",links:["power","incident","interfaces"]},
+  handover:{icon:"handshake",links:["handover","protocols"]},
+  emergency:{icon:"lifebuoy",links:["incident","safety","fault"]},
+  shutdown:{icon:"checklist",links:["protocols","handover"]}
+};
+export const safetyGroupIcons={planning:"clipboard",equipment:"bulb",site:"plugZap",running:"activity"};
+/** Functions offered above the chapters for quick access. */
+export const safetyQuickLinks=["incident","fault","safety","checks","maintenance"];
+
 const byId=new Map([...generalSafety,...practicalSafety].map(item=>[item.id,item]));
 export const safetyGuide=["immediate",...safetyGroups.flatMap(group=>group.topics)].map(id=>byId.get(id));
 
@@ -169,9 +205,20 @@ export function findSafetyTopics(query="",{language="de",group="all",topics=[]}=
   });
 }
 
-export function mountSafetyGuide(host,{language="de",openLink}={}) {
+export function mountSafetyGuide(host,{language="de",openLink,navigate,describe=()=>null}={}) {
   const english=language==="en";
   const set=(tag,text)=>Object.assign(document.createElement(tag),{textContent:text});
+  const word=text=>english?localize(text,"en"):text;
+  /** Button that opens a function of the app, with its navigation symbol. */
+  function jump(id,className="") {
+    const item=describe(id);
+    if (!item || !navigate) return null;
+    const node=set("button",word(item.label));
+    node.type="button";
+    if (className) node.className=className;
+    node.addEventListener("click",()=>navigate(id));
+    return attachIcon(node,item.icon);
+  }
   host.dataset.localized="native";
   const intro=set("p",english?
     "Use this guide alongside the venue’s risk assessment, the manufacturer’s instructions and local regulations. Arrange qualified review for the actual installation.":
@@ -195,7 +242,16 @@ export function mountSafetyGuide(host,{language="de",openLink}={}) {
   status.setAttribute("role","status");
   const list=set("div","");
   tools.append(search,group,showAll);
-  host.append(intro,tools,status,list);
+  const quick=set("nav","");
+  quick.className="pgb-safety-quick";
+  quick.setAttribute("aria-label",english?"Safety functions":"Sicherheitsfunktionen");
+  for (const id of safetyQuickLinks) {
+    const node=jump(id,id==="incident"?"pgb-safety-danger":"");
+    if (node) quick.append(node);
+  }
+  host.append(intro);
+  if (quick.childElementCount) host.append(quick);
+  host.append(tools,status,list);
   function detail(item) {
     const section=set("details","");
     section.dataset.safetyTopic=item.id;
@@ -203,7 +259,19 @@ export function mountSafetyGuide(host,{language="de",openLink}={}) {
     if (item.id==="immediate") section.className="pgb-safety-urgent";
     const checks=set("ul","");
     for (const point of english?item.english:item.checks) checks.append(set("li",point));
-    section.append(set("summary",english?item.en:item.de),checks);
+    const summary=set("summary","");
+    const title=set("span",english?item.en:item.de);
+    summary.append(attachIcon(set("span",""),safetyTopicMeta[item.id]?.icon) ,title);
+    summary.firstChild.className="pgb-safety-icon";
+    summary.append(set("small",english?`${checks.childElementCount} points`:`${checks.childElementCount} Punkte`));
+    section.append(summary,checks);
+    const related=(safetyTopicMeta[item.id]?.links ?? []).map(id=>jump(id)).filter(Boolean);
+    if (related.length) {
+      const box=set("div","");
+      box.className="pgb-safety-links";
+      box.append(set("span",english?"In PGB Light:":"In PGB Light:"),...related);
+      section.append(box);
+    }
     section.addEventListener("toggle",()=>{
       if (!section.isConnected || search.value.trim()) return;
       if (section.open) opened.add(item.id);
@@ -213,7 +281,20 @@ export function mountSafetyGuide(host,{language="de",openLink}={}) {
   }
   function render() {
     const found=findSafetyTopics(search.value,{language,group:group.value,topics});
-    list.replaceChildren(...found.map(detail));
+    list.replaceChildren();
+    const urgent=found.find(item=>item.id==="immediate");
+    if (urgent) list.append(detail(urgent));
+    for (const area of safetyGroups) {
+      const items=found.filter(item=>area.topics.includes(item.id));
+      if (!items.length) continue;
+      const section=set("section","");
+      section.className="pgb-safety-group";
+      const heading=set("h3","");
+      heading.append(attachIcon(set("span",""),safetyGroupIcons[area.id]),set("span",english?area.en:area.de),set("small",String(items.length)));
+      heading.firstChild.className="pgb-safety-icon";
+      section.append(heading,...items.map(detail));
+      list.append(section);
+    }
     showAll.hidden=!topics.length && !search.value && group.value==="all";
     if (topics.length) status.textContent=english?`Fixture-related chapters: ${found.length}`:`Gerätebezogene Kapitel: ${found.length}`;
     else status.textContent=english?`Chapters shown: ${found.length}`:`Angezeigte Kapitel: ${found.length}`;
@@ -233,6 +314,7 @@ export function mountSafetyGuide(host,{language="de",openLink}={}) {
   const refs=set("ul","");
   for (const [name,url] of safetySources) {
     const link=set("a",name);link.href=url;link.target="_blank";link.rel="noopener noreferrer";
+    attachIcon(link,"external");
     if (openLink) link.addEventListener("click",event=>{event.preventDefault();openLink(url);});
     const item=set("li","");item.append(link);refs.append(item);
   }

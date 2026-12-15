@@ -178,3 +178,33 @@ img, svg, a { -webkit-user-drag:none; }
 #lps :is(.pgb-firebase-members,.pgb-firebase-inventory) p { color:var(--secondary); font-size:12px; }
 #lps .pgb-member-row { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:6px 0; border-bottom:1px solid var(--line); }
 #lps .pgb-member-row > span { flex:1 1 260px; min-width:0; overflow-wrap:anywhere; }
+
+/* Overview: every area of the app as a card */
+#lps .pgb-overview-heading { margin:var(--space-4) 0 var(--space-2); font-size:15px; }
+#lps .pgb-overview-areas { display:grid; grid-template-columns:repeat(auto-fill,minmax(270px,1fr)); gap:var(--space-3); }
+#lps .pgb-area-card { display:grid; align-content:start; gap:6px; padding:var(--space-3); background:var(--panel); border:1px solid var(--line); border-radius:var(--radius-panel); }
+#lps .pgb-area-card > h3 { display:flex; align-items:center; justify-content:flex-start; gap:8px; margin:0; font-size:14px; text-align:left; }
+#lps .pgb-area-card > h3 .lp-icon { width:18px; height:18px; color:var(--accent-fill); }
+#lps .pgb-area-hint { margin:0; color:var(--muted); font-size:12px; line-height:1.4; }
+#lps .pgb-area-links { display:flex; flex-wrap:wrap; gap:6px; margin-top:4px; }
+#lps .pgb-area-links > button { min-height:30px; padding:0 10px; font-size:12px; }
+
+/* Safety guide: quick functions, grouped chapters with symbols and links into the app */
+#lps .pgb-safety-quick { display:flex; flex-wrap:wrap; gap:8px; margin:var(--space-3) 0 var(--space-2); max-width:90ch; }
+#lps .pgb-safety-quick > button { min-height:36px; padding:0 14px; font-weight:600; }
+#lps .pgb-safety-quick > button.pgb-safety-danger { background:var(--danger,#bc312e); border-color:var(--danger,#bc312e); color:#fff; }
+#lps .pgb-safety-group { max-width:90ch; margin-top:var(--space-4); }
+#lps .pgb-safety-group > h3 { display:flex; align-items:center; gap:8px; margin:0 0 4px; font-size:14px; text-transform:none; }
+#lps .pgb-safety-group > h3 > small { margin-left:auto; color:var(--muted); font-weight:500; font-size:12px; }
+#lps .pgb-safety-guide summary { display:flex; align-items:center; gap:10px; }
+#lps .pgb-safety-guide summary > span:nth-child(2) { flex:1; }
+#lps .pgb-safety-guide summary > small { color:var(--muted); font-weight:500; font-size:12px; }
+#lps .pgb-safety-icon { display:inline-grid; place-items:center; width:30px; height:30px; flex:none; border-radius:8px; background:color-mix(in srgb,var(--accent-fill) 14%,transparent); color:var(--accent-fill); }
+#lps .pgb-safety-icon .lp-icon { width:17px; height:17px; margin:0; }
+#lps .pgb-safety-urgent .pgb-safety-icon { background:color-mix(in srgb,var(--danger,#bc312e) 16%,transparent); color:var(--danger,#bc312e); }
+#lps .pgb-safety-group > h3 .pgb-safety-icon { width:26px; height:26px; background:none; }
+#lps .pgb-safety-links { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-top:var(--space-2); padding-top:var(--space-2); border-top:1px dashed var(--line); }
+#lps .pgb-safety-links > span { color:var(--muted); font-size:12px; margin-right:2px; }
+#lps .pgb-safety-links > button { min-height:28px; padding:0 10px; font-size:12px; }
+#lps .pgb-safety-guide ul a { display:inline-flex; align-items:center; gap:6px; }
+#lps .pgb-safety-guide ul a .lp-icon { width:14px; height:14px; order:2; }

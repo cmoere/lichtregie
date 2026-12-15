@@ -13,6 +13,18 @@ function element(tag,text = "",className = "") {
   return node;
 }
 
+const groupIcons = {"Lichtsteuerung":"bulb","Geräte und DMX":"patch","Infrastruktur":"cable","Inventar und Betrieb":"box",
+  "Sicherheit":"shield","Werkzeuge":"wrench","Verwaltung":"settings"};
+const groupHints = {
+  "Lichtsteuerung":"Szenen abrufen, programmieren, Musikshow und Lightkey-Pult.",
+  "Geräte und DMX":"Geräte patchen, Profile verwalten, DMX-Ausgabe einrichten und prüfen.",
+  "Infrastruktur":"Kabel, Anlagenplan, Strom und Netzwerk der Lichttechnik.",
+  "Inventar und Betrieb":"Bestand, Prüfungen, Ausleihe, Veranstaltungen und Störungen.",
+  "Sicherheit":"Leitfaden, Notfallmodus und Sicherheitsbeleuchtung.",
+  "Werkzeuge":"Assistent, Etiketten und Druckzentrum.",
+  "Verwaltung":"Projekte, Synchronisation, Benutzer und Einstellungen."
+};
+
 function control(text, callback, icon) {
   const node = element("button",text);
   node.type = "button";
@@ -230,6 +242,20 @@ export function mountWorkspace(root, {navigation, actions, find, getCommands, in
       quick.append(control(item.label,()=>navigate(key),item.icon));
     }
     host.replaceChildren(counters,quick);
+    // Every area of the app at a glance, grouped like the sidebar.
+    const areas = element("div","","pgb-overview-areas");
+    for (const [title,items] of navigation) {
+      const card = element("section","","pgb-area-card");
+      const head = element("h3",title);
+      attachIcon(head,groupIcons[title] ?? items[0]?.icon);
+      card.append(head);
+      if (groupHints[title]) card.append(element("p",groupHints[title],"pgb-area-hint"));
+      const links = element("div","","pgb-area-links");
+      for (const item of items) if (item.id !== "overview") links.append(control(item.label,()=>navigate(item.id),item.icon));
+      card.append(links);
+      areas.append(card);
+    }
+    host.append(element("h3","Alle Bereiche","pgb-overview-heading"),areas);
     for (const [title,entries] of data.lists) {
       if (!entries.length) continue;
       const list = element("ul","","pgb-overview-list");

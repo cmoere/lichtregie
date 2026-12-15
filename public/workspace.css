@@ -492,3 +492,4 @@ body { padding: 0; background: var(--canvas); }
 #lps .pgb-desktop-switch input { margin:0; accent-color:var(--accent-fill); }
 #lps .pgb-desktop-settings-error { color:var(--danger); font-size:var(--font-label); }
 #lps .pgb-desktop-settings-error:empty { display:none; }
+#lps .pgb-page[hidden] { display:none !important; }

@@ -2773,23 +2773,23 @@ const subItem = (id,label,icon,page,target,details)=>item(id,label,icon,()=>jump
 const modal = (id,label,icon,open,field)=>item(id,label,icon,open,{modal:true,field});
 const nav = [
   ["Lichtsteuerung",[
-    item("overview","Übersicht","patch",()=>showView("overview")),
+    item("overview","Übersicht","dashboard",()=>showView("overview")),
     mainItem("live","Live","play"),
-    item("music","Musikshow","effect",()=>showView("music")),
-    item("lightkey","Lightkey","spark",()=>showView("lightkey")),
-    subItem("stage","Bühnenansicht","map","setup","stage-hits"),
+    item("music","Musikshow","music",()=>showView("music")),
+    item("lightkey","Lightkey","bulb",()=>showView("lightkey")),
+    subItem("stage","Bühnenansicht","stage","setup","stage-hits"),
     mainItem("setup","Programmer","faders"),
-    subItem("cues","Szenen und Cue-Liste","play","setup","cues"),
-    subItem("presets","Presets","faders","setup","preset-add"),
+    subItem("cues","Szenen und Cue-Liste","list","setup","cues"),
+    subItem("presets","Presets","palette","setup","preset-add"),
     subItem("effects","Effekte","effect","setup","effects")
   ]],
   ["Geräte und DMX",[
     mainItem("patch","Patch","patch"),
     modal("library","Gerätebibliothek","library",()=>library.open(),"library-open"),
     modal("add-fixture","Gerät hinzufügen","plus",()=>library.open({page:"add"})),
-    modal("manufacturers","Hersteller","library",()=>library.open({page:"manufacturers"})),
+    modal("manufacturers","Hersteller","factory",()=>library.open({page:"manufacturers"})),
     item("interfaces", "DMX-Ausgabe", "plug", () => showView("outputs"), {view:"outputs"}),
-    subItem("dmx-monitor","DMX-Monitor","monitor","patch","monitor-universe")
+    subItem("dmx-monitor","DMX-Monitor","activity","patch","monitor-universe")
   ]],
   ["Infrastruktur",[
     modal("cables","Verkabelung","cable",goToInv("cables")),
@@ -2802,27 +2802,27 @@ const nav = [
     modal("maintenance","Wartung und Prüfungen","wrench",goToInv("operations","maintenance")),
     modal("loan","Ausleihe","loan",goToInv("operations","loan")),
     modal("purchases","Beschaffung","purchase",goToInv("operations","procurement")),
-    item("events","Veranstaltungen","history",()=>{showView("events");eventWorkspace.render("");},{view:"events"}),
-    item("protocols","Protokolle","history",()=>openProtocols(),{view:"protocols"}),
-    item("checks","Lichttechnik-Check","check",()=>{showView("events");eventWorkspace.render("check");},{view:"events"}),
-    item("handover","Dienstübergabe","loan",()=>{showView("events");eventWorkspace.render("handover");},{view:"events"}),
+    item("events","Veranstaltungen","calendar",()=>{showView("events");eventWorkspace.render("");},{view:"events"}),
+    item("protocols","Protokolle","file",()=>openProtocols(),{view:"protocols"}),
+    item("checks","Lichttechnik-Check","clipboard",()=>{showView("events");eventWorkspace.render("check");},{view:"events"}),
+    item("handover","Dienstübergabe","handshake",()=>{showView("events");eventWorkspace.render("handover");},{view:"events"}),
     item("fault","Störungen","alert",()=>{showView("events");eventWorkspace.render("fault");},{view:"events"}),
     item("diagnostics","Meldungen und Diagnose","bug",()=>showView("notices"))
   ]],
   ["Sicherheit",[
-    item("safety-guide","Sicherheitsleitfaden","alert",()=>openSafety()),
-    item("incident","Notfallmodus","alert",()=>showView("incident")),
+    item("safety-guide","Sicherheitsleitfaden","shield",()=>openSafety()),
+    item("incident","Notfallmodus","siren",()=>showView("incident")),
     modal("safety","Sicherheitsbeleuchtung","emergencyLamp",goToInv("safety"))
   ]],
   ["Werkzeuge",[
-    item("assistant","KI-Assistent","spark",()=>showView("assistant")),
+    item("assistant","KI-Assistent","bot",()=>showView("assistant")),
     modal("labels","Etiketteneditor","qr",()=>printCenter.open({report:"labels"})),
     modal("print","Druckzentrum","print",()=>printCenter.open()),
     ...(window.lichtregie?.openMonitor?[item("secondary","Ausgabemonitor öffnen","monitor",()=>window.lichtregie.openMonitor())]:[])
   ]],
   ["Verwaltung",[
-    item("projects","Projekte und Arbeitsplätze","box",()=>showView("projects")),
-    item("cloud","Synchronisationszentrum","node",()=>showView("cloud")),
+    item("projects","Projekte und Arbeitsplätze","projects",()=>showView("projects")),
+    item("cloud","Synchronisationszentrum","cloud",()=>showView("cloud")),
     modal("accounts","Benutzer und Rechte","team",goToInv("accounts")),
     modal("history","Änderungshistorie","history",goToInv("audit")),
     mainItem("settings","Einstellungen","settings")
@@ -2979,7 +2979,9 @@ lightkeyWorkspace=mountLightkeyWorkspace(field("lightkey-desk"),{
     workstation?.authorized && workstation.mode==="local" && inventorySnapshot),
   reservedKey:key=>Object.values(keyboard?.active().bindings ?? {}).some(keys=>keys.includes(key))
 });
-safetyWorkspace=mountSafetyGuide(field("safety-guide-content"),{language:uiLanguage,openLink:window.lichtregie?.openSource});
+const navLookup=new Map(nav.flatMap(([,items])=>items).map(entry=>[entry.id,entry]));
+safetyWorkspace=mountSafetyGuide(field("safety-guide-content"),{language:uiLanguage,openLink:window.lichtregie?.openSource,
+  navigate:id=>workspace.navigate(id),describe:id=>navLookup.get(id)});
 field("language").value=uiLanguage;
 field("language").addEventListener("change",async event=>{
   const control=event.currentTarget;

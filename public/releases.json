@@ -9,6 +9,89 @@
       "line": "0.16",
       "builds": [
         {
+          "version": "0.16.1",
+          "releaseDate": "2026-12-15",
+          "overview": {
+            "label": {
+              "de": "Übersichtlicher",
+              "en": "Clearer layout"
+            },
+            "text": {
+              "de": "Neue Übersicht mit allen Bereichen, eigene Symbole für jeden Menüpunkt, ein gegliederter Sicherheitsleitfaden mit Verweisen und ein aufgeräumter Lightkey-Bereich.",
+              "en": "New overview with every area, a symbol of its own for each menu item, a structured safety guide with links and a tidier Lightkey area."
+            }
+          },
+          "sections": {
+            "new": [
+              {
+                "label": {
+                  "de": "Alle Bereiche in der Übersicht",
+                  "en": "All areas in the overview"
+                },
+                "text": {
+                  "de": "Die Übersicht zeigt jeden Bereich der App als Karte mit kurzer Beschreibung und Direktlinks.",
+                  "en": "The overview shows every area of the app as a card with a short description and direct links."
+                }
+              },
+              {
+                "label": {
+                  "de": "Sicherheitsleitfaden mit Verweisen",
+                  "en": "Safety guide with links"
+                },
+                "text": {
+                  "de": "Kapitel mit Symbolen, nach Bereichen gegliedert. Schnellzugriffe auf Notfallmodus, Störungen, Sicherheitsbeleuchtung, Lichttechnik-Check und Prüfungen. Jedes Kapitel verweist auf die passenden Funktionen der App.",
+                  "en": "Chapters with symbols, grouped by area. Quick access to emergency mode, faults, emergency lighting, lighting check and inspections. Every chapter links to the matching functions of the app."
+                }
+              },
+              {
+                "label": {
+                  "de": "Geführter Einstieg im Lightkey-Bereich",
+                  "en": "Guided start in the Lightkey area"
+                },
+                "text": {
+                  "de": "Drei Schritte von den Geräten über Looks zur Live-Seite.",
+                  "en": "Three steps from fixtures to looks to a Live page."
+                }
+              }
+            ],
+            "improved": [
+              {
+                "label": {
+                  "de": "Navigation",
+                  "en": "Navigation"
+                },
+                "text": {
+                  "de": "Jeder Menüpunkt hat ein eigenes, passendes Symbol.",
+                  "en": "Every menu item has a fitting symbol of its own."
+                }
+              },
+              {
+                "label": {
+                  "de": "Lightkey-Werkzeugleiste",
+                  "en": "Lightkey toolbar"
+                },
+                "text": {
+                  "de": "Tempo und Vorschau sind gruppiert, seltene Funktionen liegen im Menü „Mehr“, Seiten-Werkzeuge erscheinen nur beim Bearbeiten.",
+                  "en": "Tempo and preview are grouped, rarely used functions are in the “More” menu, page tools only appear while editing."
+                }
+              }
+            ],
+            "fixed": [
+              {
+                "label": {
+                  "de": "Lightkey auf allen Seiten",
+                  "en": "Lightkey on every page"
+                },
+                "text": {
+                  "de": "Der Lightkey-Bereich wurde unter jeder anderen Seite mit angezeigt, in der Übersicht sogar statt ihr.",
+                  "en": "The Lightkey area was shown below every other page, and in the overview even instead of it."
+                }
+              }
+            ],
+            "known": []
+          }
+        },
+        {
           "version": "0.16.0",
           "releaseDate": "2026-12-15",
           "overview": {
