@@ -606,5 +606,23 @@ export function importLightkeyProject(bytes, {fileName = "", existingUniverses =
   const lightkey = {format: lightkeyFormat, source: {fileName, appVersion: report.appVersion, importedAt: new Date().toISOString()},
     fixtures: lightkeyFixtures, presets, sequences, palette, cues, pages, bindings,
     settings: {panInversion: top.panAnglesIncludeInversion === true, bpm: 120}, stage: {name: stage.name, width: stage.width, height: stage.height}, raw};
+  fitStagePositions(fixtures, new Set(Object.keys(stage.positions).map(uuid => `lk-${uuid.toLowerCase()}`)));
   return {lightkey, profiles: [...profiles.values()].map(item => item.profile), fixtures, universes, report};
+}
+
+/** Lightkey stages are often much larger than the rig: spread the positions over the plan
+    (each axis that uses less than 70 % of the plan is stretched, at most fivefold). */
+export function fitStagePositions(fixtures, placed) {
+  const items = fixtures.filter(item => placed.has(item.id));
+  if (items.length < 2) return;
+  for (const axis of ["x", "y"]) {
+    const values = items.map(item => item[axis]);
+    const min = Math.min(...values);
+    const max = Math.max(...values);
+    const span = max - min;
+    if (span >= 70) continue;
+    const scale = span > 0 ? Math.min(5, 84 / span) : 1;
+    const offset = 50 - (min + max) / 2 * scale;
+    for (const item of items) item[axis] = Math.round(Math.min(96, Math.max(4, item[axis] * scale + offset)) * 10) / 10;
+  }
 }

@@ -1,6 +1,6 @@
 {
   "name": "lichtregie",
-  "version": "0.20.1",
+  "version": "0.21.0",
   "private": true,
   "productName": "Lichtregie",
   "main": "desktop.cjs",
@@ -35,7 +35,8 @@
     "electron-builder": "^26.0.12",
     "esbuild": "0.25.10",
     "lucide": "1.78.0",
-    "marked": "^15.0.12"
+    "marked": "^15.0.12",
+    "three": "^0.182.0"
   },
   "build": {
     "appId": "io.github.cmoere.lichtregie",
@@ -45,6 +46,7 @@
       "server.cjs",
       "lib/**",
       "public/**",
+      "licenses/**",
       "package.json",
       "!node_modules/node-llama-cpp/llama/gitRelease.bundle",
       "!node_modules/node-llama-cpp/llama/llama.cpp{,/**}",

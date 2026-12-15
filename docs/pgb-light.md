@@ -10,6 +10,26 @@ Beim Start öffnet PGB Light die **Startseite** (oben in der Seitenleiste). Dort
 
 In der Liste lassen sich Projekte öffnen, kopieren, umbenennen und löschen (das geöffnete Projekt nicht). Während die DMX-Ausgabe läuft, ist der Wechsel gesperrt. Oben rechts schaltet der Sprachschalter mit Flaggen zwischen Deutsch und Englisch um.
 
+## Übersichtlicher arbeiten
+
+- **Einfach / Alle:** Oben in der Seitenleiste umschalten. „Einfach“ zeigt nur, was für den Betrieb nötig ist (Startseite, Live, Lightkey, Bühnenansicht, Programmer, Szenen, Patch, Gerätebibliothek, DMX-Ausgabe, Hilfe, Einstellungen, Sicherheit). „Alle“ zeigt zusätzlich Inventar, Protokolle, Veranstaltungen, Infrastruktur und Cloud.
+- **DMX-Interface-Status:** Unten links steht immer, ob ein DMX-Interface erkannt ist. Grün: „Interface bereit“ bzw. „DMX läuft“. Gelb: Interface erkannt, aber noch keinem Universum zugeordnet. Rot: kein Interface angeschlossen – USB-Kabel prüfen. PGB Light sucht alle 10 Sekunden neu; ein Klick öffnet die Einrichtung unter **DMX-Ausgabe**.
+
+## Geräteplan: Plan, 2D und 3D
+
+In der **Bühnenansicht** gibt es oben drei Ansichten:
+
+- **Plan:** die bearbeitbare Fläche zum Anordnen der Geräte (wie bisher).
+- **2D:** Draufsicht auf die Bühne mit Gerätesymbolen und farbigen Lichtkegeln auf dem Boden.
+- **3D:** räumliche Ansicht mit Lichtstrahlen, Traversen, Wänden und Podesten. Ziehen dreht die Ansicht, Mausrad zoomt, Doppelklick setzt sie zurück.
+
+Läuft die DMX-Ausgabe, zeigen 2D und 3D das echte Licht. Ohne DMX-Ausgabe zeigen sie, was der Programmer gerade senden würde. Hängende Geräte werden auf etwa 4,5 m Höhe gezeichnet, Uplights und Nebelgeräte auf dem Boden; Moving Heads folgen Pan und Tilt.
+
+## Ausdrucke: Stand und QR-Code
+
+- Jede gedruckte Seite trägt unten links **„Stand: TT.MM.JJJJ HH:MM“** (Zeitpunkt des Ausdrucks). Das gilt für das Druckzentrum, Tabellen, Prüfprotokolle und Inventaretiketten; die Anleitungen zeigen den Stand ihrer letzten Änderung.
+- **Bühnenplan mit QR-Code:** Im Druckzentrum beim Dokument „Bühnenplan“ unter **Optionen** „QR-Code zum Online-Ansehen“ anhaken. Der QR-Code öffnet den Plan auf https://cmoere.github.io/lichtregie/buehnenplan/ – mit 2D- und 3D-Ansicht und Geräteliste. Der Plan steckt vollständig im QR-Code; er wird nicht hochgeladen und nirgends gespeichert.
+
 ## Arbeitsfläche
 
 PGB Light verwendet den vorhandenen Electron-Desktop, den lokalen DMX-Dienst und die bestehende Inventardatenbank. Projekt, Bibliothek und Inventar können lokal verwendet werden. Fenstersteuerungen, Druckdialog und Dateiauswahl kommen vom Betriebssystem. Die bestehenden Projektformate und Aufrufbefehle gelten weiter.
@@ -59,7 +79,7 @@ Optional kann weiterhin ein eigenes [Ollama](https://docs.ollama.com/) mit belie
 
 ## Gerätebibliothek und Gerätetypen
 
-Die Bibliothek enthält neben eigenen Profilen den kompletten Gerätekatalog der [Open Fixture Library](https://open-fixture-library.org/) (MIT-Lizenz): rund 650 Geräte von knapp 140 Herstellern, darunter Robe, Martin, Chauvet, ADJ, Cameo, Eurolite, Stairville, Showtec, Clay Paky, GLP, Ayrton, ETC und ARRI. Die Werte stammen aus der Community-Datenbank und müssen vor dem Einsatz mit dem Handbuch geprüft werden.
+Die Bibliothek enthält neben eigenen Profilen den kompletten Gerätekatalog der [Open Fixture Library](https://open-fixture-library.org/) (MIT-Lizenz) und die Gerätedefinitionen von [QLC+](https://github.com/mcallegari/qlcplus) (Apache-2.0): zusammen rund 2.270 Geräte von etwa 220 Herstellern, darunter Robe, Martin, Chauvet, ADJ, Cameo, Eurolite, Stairville, Showtec, Briteq, Clay Paky, GLP, Ayrton, Elation, ETC und ARRI. Die Werte stammen aus der Community-Datenbank und müssen vor dem Einsatz mit dem Handbuch geprüft werden.
 
 Beim Erstellen oder Bearbeiten eines Profils wird der **Gerätetyp** über eine Auswahl mit Symbolen gewählt (bewegte Scheinwerfer, LED und Farbe, Theater und Halogen, Effekte und Atmosphäre, Steuerung und Strom, Sicherheit) – mit Suche, z. B. „Nebel“ oder „PAR“. Das Herstellerfeld schlägt bekannte Hersteller vor.
 

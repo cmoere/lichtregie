@@ -38,6 +38,8 @@ import {mountAppLock,liveViews,liveRoutes} from "./app-lock.mjs";
 import {createLanguageSwitch} from "./language-flags.mjs";
 import {mountProjectLibrary} from "./project-library.mjs";
 import {demoProject} from "./demo-project.mjs";
+import {createStageView} from "./stage-view.mjs";
+import {stageShareUrl} from "./stage-share.mjs";
 
 let updateSettings;
 
@@ -172,6 +174,8 @@ function reserveFixtureId(proposed) {
   throw Error("Eine eindeutige logische Geräte-ID konnte nicht reserviert werden.");
 }
 function persist() {
+  refreshStagePlanLink();
+  scheduleStageView();
   ensureShowIds(state);
   if (workstation?.mode==="remote") {
     remoteWorkspace?.schedule();
@@ -501,6 +505,7 @@ function selectionSupports(property) {
   return selected.size > 0 && [...selected].every(index => supports(state.fixtures[index], property));
 }
 function renderLevels() {
+  scheduleStageView();
   const [light = newLight(), ...others] = [...selected].map(index => draftLights[index]);
   const entries = [...selected].flatMap(index => {
     const fixture = state.fixtures[index];
@@ -1124,7 +1129,9 @@ function applyPixelEffect(effect) {
   renderLevels();
 }
 
+var stageOutputs = new Map();
 function renderStageOutput() {
+  stageOutputs.clear();
   fixtureButtons.forEach(({stageButton}, index) => {
     const fixture = state.fixtures[index];
     const sending = session?.destinations.some(output => output.universe === fixture.universe);
@@ -1144,6 +1151,8 @@ function renderStageOutput() {
         const activePixels = new Set(readings.filter(channel => channel.pixel && channel.value &&
           ["dimmer", "red", "green", "blue", "white"].includes(channel.function)).map(channel => channel.pixel));
         details = [...info.map(channel => channel.name + " " + channel.value), activePixels.size ? activePixels.size + " aktive Pixel" : ""].filter(Boolean).join(" · ");
+        const axis = key => { const channel = readings.find(item => item.function === key); return channel ? channel.value / 255 : undefined; };
+        stageOutputs.set(fixture.id, {pan: axis("pan"), tilt: axis("tilt")});
       } else {
         const [dimmer, red, green, blue] = fixture.channels;
         color = [red, green, blue].map(address => frame[address - 1] ?? 0);
@@ -1151,12 +1160,14 @@ function renderStageOutput() {
       }
     }
     const indicator = level ? "rgb(" + (color.some(Boolean) ? color : [248, 224, 172]).join(",") + ")" : "transparent";
+    stageOutputs.set(fixture.id, {...stageOutputs.get(fixture.id), color, level: level / 255, live: Boolean(frame)});
     if (stageButton.style.getPropertyValue("--fixture-color") !== indicator) stageButton.style.setProperty("--fixture-color", indicator);
     stageButton.style.setProperty("--fixture-level",String(level/255));
     stageButton.dataset.sending = String(Boolean(frame));
     stageButton.title = [fixture.name, fixture.location, simulated?`Simulation ${level}/255`:frame?`DMX ${level}/255`:"",
       previewSkipped.get(fixture.id),details].filter(Boolean).join(" · ");
   });
+  scheduleStageView();
   const test = state.fixtures.find(item => item.id === tester?.id);
   if (test) {
     const address = test.start + Number(field("test-channel").value) - 1;
@@ -2028,6 +2039,7 @@ function renderDmx() {
   const mode = field("dmx-mode");
   mode.textContent = session ? "DMX aktiv" : "DMX aus";
   mode.dataset.active = String(Boolean(session));
+  renderInterfaceChip();
   renderTransport();
   renderMonitor();
   renderTest();
@@ -2049,10 +2061,50 @@ function refreshPorts() {
     note.textContent = [`${usbPorts.length} auswählbare USB-Anschlüsse erkannt.`, ...errors].join(" ");
   }).finally(() => {
     portScan = null;
+    renderInterfaceChip();
     if (view === "outputs") renderOutputSettings();
   });
   return portScan;
 }
+// Always visible in the bottom bar: is a DMX interface connected and ready?
+function interfaceName(port) {
+  if (port.direct) return "EUROLITE USB-DMX512 PRO (USB direkt)";
+  if (port.mk2Candidate) return "EUROLITE USB-DMX512 PRO MK2";
+  if (String(port.vendorId).toLowerCase()==="0403") return "USB-DMX-Interface (FTDI)";
+  return port.name ? `${port.name} (${port.path})` : port.path;
+}
+function interfaceStatus() {
+  const usbUniverses=state.universes.filter(item=>item.kind==="usb" && item.path);
+  const network=state.universes.filter(item=>item.kind==="artnet" || item.kind==="sacn");
+  const candidates=usbPorts.filter(port=>port.direct || port.vendorId);
+  const assigned=usbUniverses.map(item=>usbPorts.find(port=>samePort(port.path,item.path) && (!item.identity || item.identity===port.identity))).filter(Boolean);
+  if (session) return {state:"running",text:assigned[0] ? `DMX läuft · ${interfaceName(assigned[0])}` : network.length ? "DMX läuft · Netzwerk" : "DMX läuft"};
+  if (!portScanComplete && portScan) return {state:"checking",text:"Interface wird gesucht …"};
+  if (assigned.length) return {state:"ready",text:`Interface bereit · ${interfaceName(assigned[0])}`,
+    detail:"Das zugeordnete DMX-Interface ist angeschlossen. Mit „DMX starten“ geht das Licht raus."};
+  if (usbUniverses.length && candidates.length) return {state:"found",text:`Interface erkannt · ${interfaceName(candidates[0])} · anderer Anschluss zugeordnet`,
+    detail:"Das zugeordnete Interface fehlt, aber ein anderes ist angeschlossen. Unter DMX-Ausgabe neu zuordnen."};
+  if (candidates.length) return {state:"found",text:`Interface erkannt · ${interfaceName(candidates[0])} · noch nicht zugeordnet`,
+    detail:"Klicken, um das Interface unter DMX-Ausgabe einem Universum zuzuordnen."};
+  if (network.length && !usbUniverses.length) return {state:"ready",text:`Netzwerk-Ausgabe (${network.map(item=>item.kind==="artnet"?"Art-Net":"sACN").join(", ")})`,
+    detail:"Ausgabe über das Netzwerk, kein USB-Interface nötig."};
+  return {state:"none",text:usbUniverses.length ? "Interface nicht angeschlossen" : "Kein DMX-Interface erkannt",
+    detail:"USB-Kabel des DMX-Interfaces prüfen. Klicken für die Einrichtung unter DMX-Ausgabe."};
+}
+function renderInterfaceChip() {
+  const chip=field("interface-chip");
+  if (!chip) return;
+  const {state:mode,text,detail}=interfaceStatus();
+  chip.dataset.state=mode;
+  if (field("interface-text").textContent!==localize(text)) field("interface-text").textContent=text;
+  chip.title=detail ? localize(detail) : "";
+}
+field("interface-chip").addEventListener("click",()=>showView("outputs"));
+setInterval(()=>{
+  if (!session && !busy && document.visibilityState==="visible") void refreshPorts();
+},10000);
+setTimeout(()=>{ if (!session && !busy) void refreshPorts(); },1500);
+
 function refreshInterfaces() {
   void refreshPorts();
   if (deviceScan) return deviceScan;
@@ -2372,7 +2424,7 @@ const inventory = mountInventory(field("inventory"), {
 const assistant = mountLocalAssistant(field("assistant-content"),{apiKey:dmxKey});
 const aiSettings = mountBuiltinAi(field("ai-settings"),{request:(path,body)=>request(path,body ?? {})});
 const printCenter = mountPrintCenter(field("print-center"), {
-  getData: ()=>({state,selection:[...selected].map(index=>state.fixtures[index]?.id).filter(Boolean),
+  getData: ()=>({state,stagePlanLink,selection:[...selected].map(index=>state.fixtures[index]?.id).filter(Boolean),
     project:projectTitle(),profiles:library.getProfiles(),installation:currentInstallation,installationTitle:installationTitle(),
     keyboard:keyboard && {profile:keyboard.active(),mac:isMac}}),
   getInventory: ()=>inventory.getSnapshot().catch(error=>{
@@ -3287,6 +3339,102 @@ document.addEventListener("keydown", event => {
   try { if (target && commands.run(target[0],"keyboard")) event.preventDefault(); }
   catch(error) {status(error.message,"error");}
 });
+// Sidebar: "Einfach" shows only what is needed to run the light, "Alle Bereiche" shows everything.
+function setNavMode(mode) {
+  root.dataset.navMode=mode;
+  for (const control of document.querySelectorAll("[data-nav-mode]")) control.setAttribute("aria-pressed",String(control.dataset.navMode===mode));
+  try { localStorage.setItem("pgb-light-nav-mode",mode); } catch {}
+}
+for (const control of document.querySelectorAll("[data-nav-mode]")) control.addEventListener("click",()=>setNavMode(control.dataset.navMode));
+try { setNavMode(localStorage.getItem("pgb-light-nav-mode")==="all" ? "all" : "simple"); } catch { setNavMode("simple"); }
+
+// Geräteplan views: flat plan (editable), 2D top view and 3D view with beams.
+const legacyTypes={dimmer:"halogen",dimmerRgb:"led-par",rgb:"led-par",rgbw:"led-par",movingHead:"moving-head"};
+var stageView=createStageView(field("stage-view"));
+var stageMode="plan";
+var stageViewFrame=0;
+var stageViewSignature="";
+function stageViewFixtures() {
+  return state.fixtures.map(fixture=>({id:fixture.id,name:fixture.name,short:fixture.shortName || fixture.number || "",x:fixture.x,y:fixture.y,
+    rotation:fixture.rotation || 0,z:fixture.z,type:fixture.definition?.type || legacyTypes[fixture.profile] || "led-par"}));
+}
+function stageViewOutputs() {
+  const live=[...stageOutputs.values()].some(item=>item.live);
+  if (live) return {outputs:stageOutputs,note:"Zeigt die laufende DMX-Ausgabe."};
+  // Without DMX output: show what the programmer / current scene would send.
+  try {
+    const {frames}=previewUniverseLevels({...state,lights:draftLights,master:state.master,blackout:false},0);
+    const outputs=new Map();
+    state.fixtures.forEach(fixture=>{
+      const frame=frames[fixture.universe];
+      if (!frame) return;
+      const mode=profileMode(fixture);
+      let color=[0,0,0];let level=0;let pan;let tilt;
+      if (mode) {
+        const readings=mode.channels.map(channel=>({...channel,value:frame[fixture.start+channel.number-2] ?? 0}));
+        color=["red","green","blue"].map(key=>Math.max(0,...readings.filter(channel=>channel.function===key).map(channel=>channel.value)));
+        const white=Math.max(0,...readings.filter(channel=>channel.function==="white").map(channel=>channel.value));
+        if (white) color=color.map(value=>Math.min(255,value+white));
+        const dimmers=readings.filter(channel=>channel.function==="dimmer");
+        level=dimmers.length ? Math.max(...dimmers.map(channel=>channel.value)) : Math.max(...color,0);
+        const axis=key=>{const channel=readings.find(item=>item.function===key);return channel?channel.value/255:undefined;};
+        pan=axis("pan");tilt=axis("tilt");
+      } else {
+        const [dimmer,red,green,blue]=fixture.channels;
+        color=[red,green,blue].map(address=>address ? frame[address-1] ?? 0 : 0);
+        level=dimmer ? frame[dimmer-1] ?? 0 : Math.max(...color);
+      }
+      outputs.set(fixture.id,{color,level:level/255,pan,tilt});
+    });
+    return {outputs,note:"Vorschau aus dem Programmer – DMX-Ausgabe ist aus."};
+  } catch {
+    return {outputs:new Map(),note:"Keine Vorschau möglich. Starte die DMX-Ausgabe, um die Lichtstimmung zu sehen."};
+  }
+}
+function scheduleStageView() {
+  if (!stageView || (stageMode!=="2d" && stageMode!=="3d") || stageViewFrame) return;
+  stageViewFrame=requestAnimationFrame(()=>{
+    stageViewFrame=0;
+    if (stageMode==="plan" || field("setup").hidden) return;
+    const fixtures=stageViewFixtures();
+    const {outputs,note}=stageViewOutputs();
+    const signature=JSON.stringify([fixtures,state.overlays,[...outputs]]);
+    if (field("stage-view-note").textContent!==note) field("stage-view-note").textContent=note;
+    if (signature===stageViewSignature) return;
+    stageViewSignature=signature;
+    stageView.update({fixtures,overlays:state.overlays,outputs});
+  });
+}
+function setStageMode(mode) {
+  stageMode=mode;
+  for (const control of document.querySelectorAll("[data-stage-mode]")) control.setAttribute("aria-pressed",String(control.dataset.stageMode===mode));
+  const plan=mode==="plan";
+  if (!plan && layoutMode) setLayoutMode(false);
+  document.querySelector(".pgb-stage-scroll").hidden=!plan;
+  field("stage-view-wrap").hidden=plan;
+  field("stage-layout").disabled=!plan;
+  field("stage-zoom").disabled=!plan;
+  stageViewSignature="";
+  void stageView.setMode(plan ? null : mode).then(scheduleStageView);
+  try { localStorage.setItem("pgb-light-stage-mode",mode); } catch {}
+}
+for (const control of document.querySelectorAll("[data-stage-mode]")) control.addEventListener("click",()=>setStageMode(control.dataset.stageMode));
+try { const saved=localStorage.getItem("pgb-light-stage-mode"); if (saved==="2d" || saved==="3d") setStageMode(saved); } catch {}
+
+// Link with the plan for the QR code on the printed stage plan (kept up to date in the background).
+var stagePlanLink=null;
+var stagePlanTimer;
+function refreshStagePlanLink() {
+  clearTimeout(stagePlanTimer);
+  stagePlanTimer=setTimeout(async()=>{
+    try { stagePlanLink=await stageShareUrl({projectName:projectTitle(),fixtures:stageViewFixtures().map((item,index)=>({...item,
+      universe:state.fixtures[index].universe,start:state.fixtures[index].start ?? state.fixtures[index].channels?.find(Number.isInteger)})),
+      overlays:state.overlays}); }
+    catch { stagePlanLink=null; }
+  },400);
+}
+refreshStagePlanLink();
+
 // Start page: project list, demo project and the write-protected Gottesdienst project.
 function syncProjectLock() {
   const locked=state.locked===true;

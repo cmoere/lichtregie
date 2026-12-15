@@ -1,0 +1,28 @@
+/* 2D top view and 3D view of the stage (app and online page) */
+.pgb-stage-view { position:relative; width:100%; border-radius:12px; overflow:hidden; background:#0b0d12; }
+.pgb-stage-view[hidden] { display:none; }
+.pgb-stage-3d { display:block; cursor:grab; touch-action:none; }
+.pgb-stage-3d:active { cursor:grabbing; }
+.pgb-stage-top { display:block; width:100%; height:auto; background:#0b0d12; }
+.pgb-stage-top .floor { fill:#1d2026; stroke:#3a3f48; }
+.pgb-stage-top .grid { stroke:#2a2e35; stroke-width:1; }
+.pgb-stage-top .edge { fill:#7c8591; font:600 12px system-ui, sans-serif; text-anchor:middle; letter-spacing:.04em; }
+.pgb-stage-top .overlay { fill:#59606a; fill-opacity:.35; stroke:#8a939e; stroke-dasharray:4 3; }
+.pgb-stage-top .overlay.wall { fill:#3a3f47; fill-opacity:.9; stroke-dasharray:none; }
+.pgb-stage-top .overlay.stage { fill:#4a4239; fill-opacity:.55; stroke:#7d6f5e; stroke-dasharray:none; }
+.pgb-stage-top .overlay-name { fill:#b9c0c9; font:600 11px system-ui, sans-serif; }
+.pgb-stage-top .fixture circle { fill:#111318; stroke:#69717c; stroke-width:1.5; }
+.pgb-stage-top .fixture.is-on circle { stroke:var(--glow); stroke-width:2.5; filter:drop-shadow(0 0 6px var(--glow)); }
+.pgb-stage-top .fixture .icon { fill:none; stroke:#d6dbe1; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+
+.pgb-stage-top .fixture .label { fill:#e6e9ee; font:600 11px system-ui, sans-serif; text-anchor:middle; paint-order:stroke; stroke:#0b0d12; stroke-width:3; }
+.pgb-stage-view-error { margin:0; padding:24px; color:#f4c7c7; font:14px system-ui, sans-serif; }
+.pgb-stage-view-hint { position:absolute; left:12px; bottom:10px; margin:0; padding:4px 10px; border-radius:999px; background:#000a; color:#cfd5dc;
+  font:12px system-ui, sans-serif; pointer-events:none; }
+.pgb-stage-top .fixture .icon { color:#d6dbe1; }
+#lps .pgb-segmented { display:inline-flex; padding:2px; gap:2px; border-radius:8px; background:var(--hover, #8881); }
+#lps .pgb-segmented button { min-height:26px; padding:0 12px; border:1px solid transparent; border-radius:6px; background:transparent; font-weight:600; font-size:12px; color:var(--secondary); }
+#lps .pgb-segmented button[aria-pressed=true] { background:var(--paper); color:var(--text); border-color:var(--hairline); box-shadow:0 1px 2px #0002; }
+#lps .pgb-stage-view-wrap { display:grid; gap:6px; margin-top:8px; }
+#lps .pgb-stage-view-wrap[hidden] { display:none; }
+.pgb-stage-top .pools { mix-blend-mode:screen; }

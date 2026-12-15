@@ -341,7 +341,8 @@ export function mountFixtureLibrary(container, {
       if (libraryArgs && ["library", "pick"].includes(screen) && !document.activeElement?.matches?.("input[type=search]")) showLibrary(...libraryArgs);
     });
     worker.addEventListener("error", () => { catalogue.state = "error"; worker.terminate(); });
-    worker.postMessage({url: new URL("./fixture-catalogue-data.json", import.meta.url).href});
+    worker.postMessage({url: new URL("./fixture-catalogue-data.json", import.meta.url).href,
+      qlcUrl: new URL("./fixture-catalogue-qlc.json.gz", import.meta.url).href});
   }
   loadCatalogue();
   function manufacturerList() {
@@ -554,7 +555,7 @@ export function mountFixtureLibrary(container, {
     const brands = new Set(builtin.filter(entry => entry.kind === "reference").map(entry => entry.profile.manufacturer)).size;
     const devices = builtin.filter(entry => entry.kind === "reference").length;
     credit.textContent = catalogue.state === "loading" ? "Gerätekatalog wird geladen …" :
-      `Gerätekatalog: ${devices} Geräte von ${brands} Herstellern · Quelle Open Fixture Library (MIT-Lizenz)${catalogue.info?.date ? `, Stand ${catalogue.info.date}` : ""}. Werte vor dem Einsatz mit dem Handbuch prüfen.`;
+      `Gerätekatalog: ${devices} Geräte von ${brands} Herstellern · Quellen: Open Fixture Library (MIT-Lizenz) und QLC+ Gerätebibliothek (Apache-2.0)${catalogue.info?.date ? `, Stand ${catalogue.info.date.split("-").reverse().join(".")}` : ""}. Werte vor dem Einsatz mit dem Handbuch prüfen.`;
     content.append(group("fl-actions", ...commands), group("fl-filters", search, typeFilter, manufacturerFilter, grouping),
       group("fl-library-toolbar", categories, views), split, credit);
     redraw();

@@ -6,6 +6,101 @@
   ],
   "versions": [
     {
+      "line": "0.21",
+      "builds": [
+        {
+          "version": "0.21.0",
+          "releaseDate": "2026-12-16",
+          "overview": {
+            "label": {
+              "de": "Übersichtlicher, 2D/3D-Ansicht, QR-Bühnenplan, 2.270 Geräte",
+              "en": "Clearer layout, 2D/3D view, QR stage plan, 2,270 devices"
+            },
+            "text": {
+              "de": "Einfache Navigation, Interface-Status immer sichtbar, Bühnenansicht in 2D und 3D, QR-Code auf dem Bühnenplan, Stand-Angabe auf allen Ausdrucken und 1.620 weitere Geräte.",
+              "en": "Simple navigation, interface status always visible, stage view in 2D and 3D, QR code on the stage plan, date stamp on all printouts and 1,620 more devices."
+            }
+          },
+          "sections": {
+            "new": [
+              {
+                "label": {
+                  "de": "Einfach / Alle",
+                  "en": "Simple / All"
+                },
+                "text": {
+                  "de": "Die Seitenleiste zeigt auf Wunsch nur die Bereiche für den Betrieb.",
+                  "en": "The sidebar can show only the areas needed for operation."
+                }
+              },
+              {
+                "label": {
+                  "de": "Interface-Status",
+                  "en": "Interface status"
+                },
+                "text": {
+                  "de": "Unten links immer sichtbar: Interface bereit, erkannt aber nicht zugeordnet oder nicht angeschlossen.",
+                  "en": "Always visible at the bottom left: interface ready, detected but not assigned, or not connected."
+                }
+              },
+              {
+                "label": {
+                  "de": "2D- und 3D-Ansicht",
+                  "en": "2D and 3D view"
+                },
+                "text": {
+                  "de": "Draufsicht mit Lichtkegeln und drehbare 3D-Bühne mit Strahlen, Traversen und Podesten.",
+                  "en": "Top view with light pools and a rotatable 3D stage with beams, trusses and platforms."
+                }
+              },
+              {
+                "label": {
+                  "de": "QR-Code auf dem Bühnenplan",
+                  "en": "QR code on the stage plan"
+                },
+                "text": {
+                  "de": "Öffnet den Plan auf dem Handy (HTTPS, 2D/3D); die Daten stecken im QR-Code.",
+                  "en": "Opens the plan on a phone (HTTPS, 2D/3D); the data is inside the QR code."
+                }
+              },
+              {
+                "label": {
+                  "de": "Stand auf allen Ausdrucken",
+                  "en": "Date stamp on all printouts"
+                },
+                "text": {
+                  "de": "„Stand: TT.MM.JJJJ HH:MM“ im Druckzentrum, auf Tabellen, Protokollen, Etiketten und Anleitungen.",
+                  "en": "“As of: DD.MM.YYYY HH:MM” in the print centre, on tables, reports, labels and guides."
+                }
+              },
+              {
+                "label": {
+                  "de": "1.620 weitere Geräte",
+                  "en": "1,620 more devices"
+                },
+                "text": {
+                  "de": "Gerätedefinitionen aus QLC+ (Apache-2.0); zusammen rund 2.270 Geräte von etwa 220 Herstellern.",
+                  "en": "Fixture definitions from QLC+ (Apache 2.0); about 2,270 devices from about 220 manufacturers in total."
+                }
+              }
+            ],
+            "improved": [
+              {
+                "label": {
+                  "de": "Lightkey-Positionen",
+                  "en": "Lightkey positions"
+                },
+                "text": {
+                  "de": "Importierte Bühnenpositionen werden über den Plan verteilt.",
+                  "en": "Imported stage positions are spread across the plan."
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
       "line": "0.20",
       "builds": [
         {

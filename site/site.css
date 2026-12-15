@@ -96,3 +96,10 @@ h1 { font-size:26px; margin:8px 0; }
 html:not([lang=en]) .only-en { display:none; }
 .topnav .pgb-language-switch { margin-left:0; }
 html[lang=en] .only-de { display:none; }
+.guide-stand { margin:.2rem 0 1rem; font-variant-numeric:tabular-nums; }
+.stage-page { max-width:1100px; }
+.stage-modes { display:inline-flex; gap:2px; padding:2px; border-radius:9px; background:#8881; margin:0 0 10px; }
+.stage-modes button { min-height:32px; padding:0 16px; border:1px solid transparent; border-radius:7px; background:transparent; color:inherit; font:600 13px system-ui, sans-serif; cursor:pointer; opacity:.7; }
+.stage-modes button[aria-pressed=true] { opacity:1; background:Canvas; border-color:#8884; }
+.stage-table { width:100%; border-collapse:collapse; font-size:14px; }
+.stage-table th, .stage-table td { text-align:left; padding:6px 8px; border-bottom:1px solid #8883; }

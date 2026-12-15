@@ -89,9 +89,21 @@ function printPdf(chrome, htmlFile, pdfFile) {
   if (!fs.existsSync(pdfFile) || fs.statSync(pdfFile).size < 1000) throw new Error(`PDF fehlt: ${pdfFile}`);
 }
 
-function printDocument(title, html, root) {
+function printDocument(title, html, root, stand) {
   return `<!doctype html><html lang="de"><head><meta charset="utf-8"><title>${escapeHtml(title)}</title>
-<link rel="stylesheet" href="file://${path.join(root, "site", "print.css")}"></head><body>${html}</body></html>`;
+<link rel="stylesheet" href="file://${path.join(root, "site", "print.css")}"></head><body><p class="stand">${escapeHtml(stand)}</p>${html}</body></html>`;
+}
+
+// "Stand: TT.MM.JJJJ HH:MM" – last change of the guide (git), otherwise the build time.
+function standOf(file, root) {
+  let date = new Date();
+  try {
+    const iso = execFileSync("git", ["log", "-1", "--format=%cI", "--", file], {cwd: root, encoding: "utf8"}).trim();
+    if (iso) date = new Date(iso);
+  } catch {}
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("de-DE", {timeZone: "Europe/Berlin", day: "2-digit", month: "2-digit", year: "numeric",
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23"}).formatToParts(date).map(part => [part.type, part.value]));
+  return `Stand: ${parts.day}.${parts.month}.${parts.year} ${parts.hour}:${parts.minute}`;
 }
 
 function buildGuides({root, out}) {
@@ -109,6 +121,7 @@ function buildGuides({root, out}) {
     const markdown = fs.readFileSync(source, "utf8");
     const title = (/^#\s+(.+)$/m.exec(markdown) || [, slug])[1].trim();
     const html = renderGuide(markdown, known);
+    const stand = standOf(source, root);
     const short = fileTitle(title.replace(/^PGB[ -]Light\s*(V\d+\s*)?[·–-]?\s*/i, "")) || "Handbuch";
     const pdfName = `PGB-Light-${short}.pdf`;
     const mdName = `${path.basename(source)}`;
@@ -118,7 +131,7 @@ function buildGuides({root, out}) {
     let pdf = false;
     if (chrome) {
       const htmlFile = path.join(tmp, `${slug}.html`);
-      fs.writeFileSync(htmlFile, printDocument(title, html, root));
+      fs.writeFileSync(htmlFile, printDocument(title, html, root, stand));
       printPdf(chrome, htmlFile, path.join(dir, pdfName));
       pdf = true;
     }
@@ -133,6 +146,7 @@ function buildGuides({root, out}) {
       <button type="button" onclick="print()">${icon("print")}Drucken</button>
     </div>
     ${lang === "de" ? `<p class="notice only-en" data-localized>This guide is currently available in German only. Your browser can translate the page if needed.</p>` : ""}
+    <p class="guide-stand hint" data-localized>${escapeHtml(stand)}</p>
     <article class="prose" lang="${lang}" data-localized>
 ${html}
     </article>

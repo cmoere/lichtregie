@@ -1,3 +1,4 @@
+import {addPrintStand} from "./print-stand.mjs";
 import {uiLocale} from "./i18n.mjs";
 import {attachActionIcon} from "./icons.mjs";
 import {renderInventoryOperations} from "./inventory-operations.mjs";
@@ -450,6 +451,7 @@ export function mountInventory(container, {request, getFixtures, onContext, onPr
           if (openLabelEditor) return openLabelEditor(item.id);
           const sheet = label.cloneNode(true);
           sheet.classList.add("iv-print-label");
+          addPrintStand(document,sheet);
           document.body.append(sheet);
           try { await sheet.querySelector("img").decode(); }
           catch { sheet.remove(); alert.textContent="Der QR-Code konnte nicht dargestellt werden."; return; }

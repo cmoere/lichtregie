@@ -15,3 +15,4 @@ blockquote { border-left:3px solid #608f9a; margin:8pt 0; padding:2pt 10pt; colo
 .chapter { break-before:page; }
 .cover { font-size:32pt; border:0; text-align:center; margin-top:80mm; }
 .cover small { font-size:16pt; color:#52616c; font-weight:400; }
+.stand { margin:0 0 4mm; font-size:8.5pt; color:#555; text-align:right; }
