@@ -106,7 +106,7 @@ export function mountRemoteWorkspace(host,{request,localAuthorization,getProject
   function describe() {
     const remote=workstation?.mode==="remote";
     const description=remote ? `Remote-Programmierung · ${current ? (saveError ? "Speicherung blockiert" : waiting || saving ? "Speicherung ausstehend" : `Lokal gespeichert · Revision ${current.revision}`) : "Kein Projekt geöffnet"}`
-      : workstation?.authorized ? "Veranstaltungsarbeitsplatz · registriert" : "Veranstaltungsarbeitsplatz · Registrierung erforderlich";
+      : workstation?.authorized ? "Veranstaltungsarbeitsplatz · registriert" : "Veranstaltungsarbeitsplatz";
     mode.textContent=workstation?.workstation ? `${description} · Arbeitsplatz ${workstation.workstation}` : description;
     onStatus({workstation,current,saving:Boolean(waiting || saving),problem:saveError,description});
     remoteButtonState(remote);

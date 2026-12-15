@@ -132,7 +132,8 @@ export function mountFirebaseWorkspace(host,{request,getProject,openDraft,onStat
     details.textContent=[workspace && workspace.scope.organization+" / "+workspace.scope.project,
       workspace?.remote && "Cloud-Revision "+workspace.remote.revision+(workspace.remote.ready?" · Zur Freigabe bereit":" · Entwurf"),
       workspace?.approved && "Freigegeben · Revision "+workspace.approved.revision,sync].filter(Boolean).join(" · ");
-    onStatus([state,sync].filter(Boolean).join(" · "));
+    // Cloud sync is optional: without a sign-in the status bar stays quiet instead of asking for one.
+    onStatus(workspace || offlineScope || pending ? [state,sync].filter(Boolean).join(" · ") : "");
     login.hidden=Boolean(workspace);
     panel.hidden=!workspace && !offlineScope;
     signIn.disabled=running;

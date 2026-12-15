@@ -274,7 +274,8 @@ body { padding: 0; background: var(--canvas); }
 #lps .pgb-status-bar { min-height:26px; padding-block:2px; color:var(--muted); }
 #lps .pgb-status-leading, #lps .pgb-status-extra { white-space:nowrap; overflow:hidden; }
 #lps .pgb-status-leading > span, #lps .pgb-status-extra > span { overflow:hidden; text-overflow:ellipsis; }
-#lps .pgb-status-leading > span + span { padding-left:var(--space-2); border-left:1px solid var(--line); }
+#lps .pgb-status-leading > span + span, #lps .pgb-status-extra > span:not(:empty) + span:not(:empty) { padding-left:var(--space-2); border-left:1px solid var(--line); }
+#lps .pgb-status-leading > span:empty, #lps .pgb-status-extra > span:empty { display:none; }
 #lps .pgb-status-extra { margin-left:auto; }
 #lps .pgb-search {
   width:min(580px,calc(100vw - 24px)); max-height:min(65vh,550px); margin-block-start:12vh;

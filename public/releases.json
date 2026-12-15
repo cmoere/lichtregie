@@ -9,6 +9,34 @@
       "line": "0.20",
       "builds": [
         {
+          "version": "0.20.1",
+          "releaseDate": "2026-12-15",
+          "overview": {
+            "label": {
+              "de": "Keine Firebase-Meldung mehr ohne Anmeldung",
+              "en": "No Firebase notice without sign-in"
+            },
+            "text": {
+              "de": "Die freiwillige Cloud-Synchronisation meldet sich in der Statusleiste nur noch, wenn sie benutzt wird.",
+              "en": "The optional cloud sync only shows up in the status bar when it is used."
+            }
+          },
+          "sections": {
+            "fixed": [
+              {
+                "label": {
+                  "de": "Statusleiste",
+                  "en": "Status bar"
+                },
+                "text": {
+                  "de": "„Firebase-Anmeldung erforderlich“ und „Registrierung erforderlich“ erscheinen ohne Cloud-Nutzung nicht mehr; Einträge sind sauber getrennt.",
+                  "en": "“Firebase sign-in required” and “Registration required” no longer appear without cloud use; entries are cleanly separated."
+                }
+              }
+            ]
+          }
+        },
+        {
           "version": "0.20.0",
           "releaseDate": "2026-12-15",
           "overview": {
