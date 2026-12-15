@@ -79,10 +79,13 @@ test("separates Prüfportal nimmt Handy-Protokolle an und bietet keine Steuerung
     res.writeHead(status,{"Content-Type":mime});
     res.end(typeof value==="string" ? value : JSON.stringify(value));
   };
-  const portal = createInspectionPortal({inventory,files,readJson,respond,port:0});
+  // Own HTTPS reverse proxy: the portal itself only listens on 127.0.0.1.
+  const portal = createInspectionPortal({inventory,files,readJson,respond,port:0,publicUrl:"https://pruefung.example.org"});
   t.after(async()=>{await portal.stop();await inventory.close();rmSync(directory,{recursive:true,force:true});});
   assert.equal(portal.status().running,false);
-  const address = (await portal.start()).urls.find(value=>value.startsWith("http://127.0.0.1:"));
+  const started = await portal.start();
+  assert.deepEqual(started.urls,["https://pruefung.example.org/pruefung"],"nach außen nur HTTPS ohne IP-Adresse");
+  const address = started.local;
   assert.match(await (await fetch(address)).text(),/Prüfprotokoll/);
   const origin = new URL(address).origin;
   const post = (path,body,source=origin)=>fetch(origin+path,{
@@ -105,7 +108,7 @@ test("separates Prüfportal nimmt Handy-Protokolle an und bietet keine Steuerung
 test("liest ein Inventar-QR und einen Prüf-Link mit dem mitgelieferten Browser-Decoder",()=>{
   const qr = require("qrcode");
   const decode = require("jsqr");
-  for (const value of ["PGB:device:ABCDEFGHJKLMNPQ2","http://127.0.0.1:4398/pruefung?lang=de#"+"a".repeat(43)]) {
+  for (const value of ["PGB:device:ABCDEFGHJKLMNPQ2","https://cmoere.github.io/lichtregie/pruefung/?lang=de#"+"a".repeat(43)]) {
     const {size,data} = qr.create(value,{errorCorrectionLevel:"M"}).modules;
     const edge = (size+8)*5;
     const raster = new Uint8ClampedArray(edge*edge*4).fill(255);
@@ -122,4 +125,19 @@ test("liest ein Inventar-QR und einen Prüf-Link mit dem mitgelieferten Browser-
     }
     assert.equal(decode(raster,edge,edge)?.data,value);
   }
+});
+
+test("Prüf-Links laufen ohne eigenen Proxy über die HTTPS-Seite und öffnen keinen Netzwerk-Port",async()=>{
+  let account = {signedIn:false,editor:false};
+  const portal = createInspectionPortal({inventory:null,files:new Map(),readJson:null,respond:null,
+    cloud:{site:"https://cmoere.github.io/lichtregie",status:()=>account}});
+  await assert.rejects(portal.start(),{status:401,message:/Synchronisationszentrum/});
+  account = {signedIn:true,editor:true};
+  const status = await portal.start();
+  assert.equal(status.running,true);
+  assert.deepEqual(status.urls,["https://cmoere.github.io/lichtregie/pruefung/"]);
+  assert.ok(status.urls.every(url=>url.startsWith("https://") && !/\d+\.\d+\.\d+\.\d+/.test(url)),"keine IP-Adresse");
+  account = {signedIn:true,editor:false};
+  assert.equal(portal.status().running,false,"ohne Bearbeiterrolle keine Links");
+  await portal.stop();
 });

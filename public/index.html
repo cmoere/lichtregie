@@ -25,6 +25,7 @@
   <link rel="stylesheet" href="/lightkey.css">
   <link rel="stylesheet" href="/streamdeck.css">
   <link rel="stylesheet" href="/help.css">
+  <link rel="stylesheet" href="/app-lock.css">
   <link rel="stylesheet" href="/operator-design.css">
   <script src="/app.js" type="module"></script>
 </head>
@@ -440,13 +441,13 @@
     <div class="lp-setting lp-online">
       <div>
         <h3>Gemeinsamer Szenenplan</h3>
-        <p>Öffne den Online-Plan, um dich anzumelden oder die Szenen zu bearbeiten.</p>
+        <p>Der Online-Szenenplan läuft unter https://cmoere.github.io/lichtregie/szenenplan/ mit dem Konto aus dem Synchronisationszentrum. Zum Übernehmen und Speichern muss PGB Light dort angemeldet sein.</p>
       </div>
       <div class="lp-online-actions">
-        <a data-online-web href="https://lichtregie-szenenplan.corbinmoerchen.chatgpt.site" target="_blank" rel="noopener">Online-Szenenplan öffnen</a>
+        <a data-online-web href="https://cmoere.github.io/lichtregie/szenenplan/" target="_blank" rel="noopener">Online-Szenenplan öffnen</a>
         <button type="button" data-online-signin hidden>Online-Szenenplan öffnen</button>
-        <button type="button" data-online-import hidden>Online-Plan übernehmen</button>
-        <button type="button" data-online-save hidden>Lokale Szenen online speichern</button>
+        <button type="button" data-online-import>Online-Plan übernehmen</button>
+        <button type="button" data-online-save>Lokale Szenen online speichern</button>
       </div>
       <p data-online-status role="status"></p>
     </div>

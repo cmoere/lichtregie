@@ -75,9 +75,9 @@ export function mountInspectionControls({inventory,portal,openExternal,selectAss
     const addressField = group("label","pgb-protocol-field",el("span","Webadresse"),address);
     const result = el("div");
     result.className = "pgb-inspection-content";
-    const network = button("Prüfportal starten",()=>toggle());
+    const network = button("Prüf-Links freigeben",()=>toggle());
     const generate = button("Prüf-Link erstellen",()=>issue());
-    const warning = el("p","Im lokalen WLAN können Personen mit diesem Link ein Protokoll einreichen. Ein Link gilt zwei Stunden und ist einmal verwendbar.");
+    const warning = el("p","Wer diesen Link hat, kann über eine sichere HTTPS-Seite ein Protokoll einreichen – mit jedem Handy mit Internet, ohne Konto und ohne IP-Adresse. Ein Link gilt zwei Stunden und ist einmal verwendbar. Dafür muss PGB Light im Synchronisationszentrum angemeldet sein.");
     const controls = group("div","pgb-protocol-actions",network,generate);
     content.append(reference,warning,group("label","pgb-protocol-field",el("span","Protokollart"),targetType),addressField,controls,result);
     let state;
@@ -85,7 +85,7 @@ export function mountInspectionControls({inventory,portal,openExternal,selectAss
     let active;
     const valid = ()=>generation === current && dialog.open;
     function render() {
-      network.textContent = state?.running ? "Prüfportal beenden" : "Prüfportal starten";
+      network.textContent = localize(state?.running ? "Prüf-Links sperren" : "Prüf-Links freigeben");
       network.disabled = pending;
       const selected = address.value;
       address.replaceChildren(...(state?.urls ?? []).map(url=>Object.assign(el("option",url),{value:url})));
@@ -104,7 +104,7 @@ export function mountInspectionControls({inventory,portal,openExternal,selectAss
         if (valid() && !state.running) {
           result.replaceChildren();
           active = undefined;
-          notice("Prüfportal beendet. Bestehende Links sind erreichbar, sobald es wieder läuft.");
+          notice("Prüf-Links gesperrt. Neue Links lassen sich erst nach erneuter Freigabe erstellen.");
         }
       } catch (error) {if (valid()) notice(error.message,true);}
       finally {if (valid()) {pending=false;render();}}
@@ -124,7 +124,7 @@ export function mountInspectionControls({inventory,portal,openExternal,selectAss
         active = invitation;
         link.searchParams.set("lang",uiLanguage);
         link.hash = invitation.token;
-        const {image} = await portal("qr",{url:link.href});
+        const {image} = await portal("qr",{url:link.href,expires:new Date(invitation.expires).getTime()});
         if (!valid()) return;
         const code = Object.assign(el("img"),{src:image,alt:"QR-Code zur Prüfseite"});
         const url = Object.assign(el("input"),{value:link.href,readOnly:true});
@@ -173,7 +173,7 @@ export function mountInspectionControls({inventory,portal,openExternal,selectAss
       matches.replaceChildren();
       if (/^https?:\/\//i.test(value)) {
         const link = new URL(value);
-        if (link.pathname !== "/pruefung" || !codeUrl.test(link.hash.slice(1)) || link.username || link.password) {
+        if (link.protocol !== "https:" || !/\/pruefung\/?$/.test(link.pathname) || !codeUrl.test(link.hash.slice(1)) || link.username || link.password) {
           throw Error("Der QR-Code enthält keinen PGB-Light-Prüf-Link.");
         }
         const address = el("code",link.host);

@@ -23,6 +23,8 @@ const {createShowWorkspace} = require("./lib/show-workspace.cjs");
 const {createMusicOsc} = require("./lib/music-osc.cjs");
 const {createLightkeyOsc} = require("./lib/lightkey-osc.cjs");
 const {createInspectionPortal} = require("./lib/inspection-portal.cjs");
+const {siteUrl} = require("./lib/firebase-workspace.cjs");
+const {createAppLock} = require("./lib/app-lock.cjs");
 
 const host = "127.0.0.1";
 const portNumber = 4397;
@@ -46,6 +48,7 @@ let inventory;
 let incidentControl;
 let activeOutput;
 let inspectionPortal;
+let appLock;
 const firebaseEmulator = process.env.PGB_FIREBASE_EMULATOR==="1";
 const firebaseWorkspace = createFirebaseWorkspace({emulator:firebaseEmulator,
   workstationId:()=>showWorkspace.status().workstation,
@@ -58,9 +61,9 @@ const scripts = ["show-model", "patch-model", "universe-output", "profile-model"
   "print-document", "print-center", "print-sources", "label-editor", "label-model", "monitor-window","firebase-workspace",
   "commands", "keyboard-settings", "programmer-command", "show-project", "remote-workspace", "show-merge",
   "music-model", "music-audio", "music-engine", "music-workspace", "timecode", "ltc-worklet", "i18n", "safety-guide", "safety-procedures",
-  "protocol-model", "protocol-workspace", "lucide-icons", "update-settings", "lightkey-archive", "lightkey-import", "lightkey-engine", "lightkey-workspace", "lightkey-control", "lightkey-effects", "lightkey-fixtures", "lightkey-palette", "lightkey-ui", "lightkey-controls", "streamdeck", "streamdeck-model", "streamdeck-hid", "help", "inspection-page", "inspection-controls", "protocol-photos", "scan-qr"];
+  "protocol-model", "protocol-workspace", "lucide-icons", "update-settings", "lightkey-archive", "lightkey-import", "lightkey-engine", "lightkey-workspace", "lightkey-control", "lightkey-effects", "lightkey-fixtures", "lightkey-palette", "lightkey-ui", "lightkey-controls", "streamdeck", "streamdeck-model", "streamdeck-hid", "help", "app-lock", "inspection-page", "inspection-controls", "protocol-photos", "scan-qr"];
 const styles = ["fixture-library", "profile-ai", "patch-grid", "profile-controls", "inventory", "inventory-planning", "inventory-operations",
-  "technical-table", "workspace", "local-assistant", "print-center", "label-editor", "monitor-window", "music-workspace","inspection","operator-design","lightkey","streamdeck","help"];
+  "technical-table", "workspace", "local-assistant", "print-center", "label-editor", "monitor-window", "music-workspace","inspection","operator-design","lightkey","streamdeck","help","app-lock"];
 const publicFiles = new Map([
   ["/", ["index.html", "text/html; charset=utf-8"]],
   ["/monitor", ["monitor-window.html", "text/html; charset=utf-8"]],
@@ -169,6 +172,17 @@ async function route(req, res) {
       const {action,body}=await requestJson(req,5*1024*1024);
       return response(res,200,showWorkspace.run(action,body));
     }
+    if (req.method==="POST" && req.url==="/firebase/plan") {
+      try {
+        const {action,plan}=await requestJson(req,2*1024*1024);
+        if (action==="read") return response(res,200,await firebaseWorkspace.plan.read());
+        if (action==="save") return response(res,200,await firebaseWorkspace.plan.save(plan));
+        if (action==="status") return response(res,200,firebaseWorkspace.cloudStatus());
+        return response(res,400,{error:"Unbekannte Aktion des Online-Szenenplans."});
+      } catch(error) {
+        return response(res,error.status || 400,{error:error.message});
+      }
+    }
     if (req.method==="POST" && req.url==="/firebase/workspace") {
       try {
         const {action,body}=await requestJson(req,2*1024*1024);
@@ -184,7 +198,33 @@ async function route(req, res) {
       try {
         const {action, body, token} = await requestJson(req, 2 * 1024 * 1024);
         const result = await inventory.run(action, body, token, Boolean(openingOutputs || outputs.busy));
+        // A revoked phone link also disappears from the HTTPS relay.
+        if (action === "inspection-revoke" && typeof body?.token === "string") void firebaseWorkspace.relay.remove(body.token).catch(() => {});
         return response(res, 200, result);
+      } catch (error) {
+        return response(res, error.status || 400, {error: error.message});
+      }
+    }
+    if (req.method === "POST" && req.url === "/app-lock") {
+      const {action, password, current, mode, onStart, username} = await requestJson(req);
+      try {
+        if (action === "status") return response(res, 200, appLock.status());
+        if (action === "configure") return response(res, 200, appLock.configure({current, password, mode, onStart}));
+        if (action === "lock") return response(res, 200, appLock.lock());
+        if (action === "unlock") return response(res, 200, appLock.unlock(password));
+        if (action === "remove") return response(res, 200, appLock.remove(current));
+        if (action === "recover") {
+          // A forgotten lock password is reset by an inventory administrator.
+          const login = await inventory.run("auth-login", {username, password}, null);
+          try {
+            const access = await inventory.run("auth-status", null, login.token);
+            if (access.role !== "admin") return response(res, 403, {error: "Nur ein Inventar-Administrator kann die Sperre aufheben."});
+            return response(res, 200, appLock.reset());
+          } finally {
+            await inventory.run("auth-logout", null, login.token).catch(() => {});
+          }
+        }
+        return response(res, 400, {error: "Unbekannte Aktion der Sperre."});
       } catch (error) {
         return response(res, error.status || 400, {error: error.message});
       }
@@ -200,10 +240,13 @@ async function route(req, res) {
         const urls = inspectionPortal.status().urls;
         const link = new URL(body?.url);
         const base = link.origin+link.pathname;
-        if (!urls.includes(base) || !/^#[A-Za-z0-9_-]{43}$/.test(link.hash) || body.url.length > 390) {
+        if (!urls.includes(base) || link.protocol !== "https:" || !/^#[A-Za-z0-9_-]{43}$/.test(link.hash) || body.url.length > 390) {
           return response(res,400,{error:"Ungültige Adresse des Prüfportals."});
         }
-        await inventory.inspectionLink({token:link.hash.slice(1)});
+        const open = await inventory.inspectionLink({token:link.hash.slice(1)});
+        if (base === inspectionPortal.cloudUrl) {
+          await firebaseWorkspace.relay.publish({token:link.hash.slice(1),open,expires:Number.isFinite(body?.expires) ? body.expires : undefined});
+        }
         const image = await require("qrcode").toDataURL(link.href,{width:320,margin:4,errorCorrectionLevel:"M"});
         return response(res,200,{image});
       }
@@ -298,11 +341,12 @@ async function startServer({inventoryPath = process.env.LICHTREGIE_INVENTORY_DB 
   showWorkspace=createShowWorkspace(showsPath,{offlineShow,remoteOnly:remoteOnly || firebaseEmulator,
     isBusy:()=>probing || openingOutputs || outputs.busy});
   inventory = createInventoryApi(inventoryPath, inventoryEnvironment);
+  appLock = createAppLock({file: inventoryPath + ".app-lock.json"});
   firebaseWorkspace.setInventory(inventory);
   if (secureStore) firebaseWorkspace.setSessionStore(createSessionStore({file:inventoryPath+(firebaseEmulator?".firebase-emulator-sessions.bin":".firebase-sessions.bin"),
     encrypt:secureStore.encrypt,decrypt:secureStore.decrypt,available:secureStore.available}));
   inspectionPortal = createInspectionPortal({inventory,files:publicFiles,readJson:requestJson,respond:response,
-    publicUrl:process.env.PGB_INSPECTION_PUBLIC_URL});
+    publicUrl:process.env.PGB_INSPECTION_PUBLIC_URL,cloud:{site:siteUrl,status:()=>firebaseWorkspace.cloudStatus()}});
   const knowledge=getLocalKnowledge(process.env.LICHTREGIE_KNOWLEDGE_FILE || inventoryPath+".knowledge.json");
   profileAi=createProfileAi({isLive:()=>Boolean(openingOutputs || outputs.busy),retrieveKnowledge:scope=>knowledge.retrieve(scope)});
   localAssistant=createLocalAssistant({knowledge,async authorizeProfile(token){

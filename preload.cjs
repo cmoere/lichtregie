@@ -20,9 +20,6 @@ contextBridge.exposeInMainWorld("lichtregie", {
     onStatus: callback => { ipcRenderer.on("pgb-light:update-status", (_event, status) => callback(status)); }
   },
   reportOutput: active => ipcRenderer.send("pgb-light:output-state", active === true),
-  signIn: () => ipcRenderer.invoke("lichtregie:online-sign-in"),
-  readOnlinePlan: () => ipcRenderer.invoke("lichtregie:online-plan"),
-  saveOnlinePlan: plan => ipcRenderer.invoke("lichtregie:online-save", plan),
   openSource: url => ipcRenderer.invoke("lichtregie:open-source", url),
   printPatch: () => ipcRenderer.invoke("lichtregie:print-patch"),
   printDocument: payload => ipcRenderer.invoke("pgb-light:print-document",payload),

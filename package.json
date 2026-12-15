@@ -1,6 +1,6 @@
 {
   "name": "lichtregie",
-  "version": "0.17.0",
+  "version": "0.18.0",
   "private": true,
   "productName": "Lichtregie",
   "main": "desktop.cjs",
@@ -11,7 +11,8 @@
     "dist": "electron-builder",
     "test": "node --check desktop.cjs && node --check preload.cjs && node --check server.cjs && node --check public/app.js && node --check lib/inventory-store.cjs && node --check lib/inventory-api.cjs && node --test",
     "icons": "node scripts/build-icons.cjs",
-    "streamdeck": "node scripts/build-streamdeck.cjs"
+    "streamdeck": "node scripts/build-streamdeck.cjs",
+    "site": "node scripts/build-site.cjs"
   },
   "engines": {
     "node": ">=22.16.0"

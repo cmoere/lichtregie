@@ -6,6 +6,94 @@
   ],
   "versions": [
     {
+      "line": "0.18",
+      "builds": [
+        {
+          "version": "0.18.0",
+          "releaseDate": "2026-12-15",
+          "overview": {
+            "label": {
+              "de": "Sperre mit Passwort und HTTPS-Seiten",
+              "en": "Password lock and HTTPS pages"
+            },
+            "text": {
+              "de": "PGB Light lässt sich wie Lightkey mit eigenem Passwort sperren. Prüfprotokolle und Online-Szenenplan laufen über eigene HTTPS-Seiten ohne IP-Adressen.",
+              "en": "PGB Light can be locked with its own password like Lightkey. Inspection protocols and the online scene plan run on own HTTPS pages without IP addresses."
+            }
+          },
+          "sections": {
+            "new": [
+              {
+                "label": {
+                  "de": "Sperre mit Passwort",
+                  "en": "Lock with password"
+                },
+                "text": {
+                  "de": "Wie bei Lightkey: „Nur Live-Bedienung“ oder „Alles sperren“ mit Sperrbildschirm, auf Wunsch schon beim Start. Entsperren nur mit dem Passwort; ein Inventar-Administrator kann eine vergessene Sperre aufheben.",
+                  "en": "Like Lightkey: “live operation only” or “lock everything” with a lock screen, optionally on start. Unlock only with the password; an inventory administrator can remove a forgotten lock."
+                }
+              },
+              {
+                "label": {
+                  "de": "Prüfprotokolle über HTTPS",
+                  "en": "Inspection protocols over HTTPS"
+                },
+                "text": {
+                  "de": "Prüf-Links öffnen https://cmoere.github.io/lichtregie/pruefung/ – mit jedem Handy mit Internet, ohne IP-Adresse. Das Protokoll läuft über Firebase zum Lichtregie-Rechner, der keinen Netzwerk-Port mehr öffnet.",
+                  "en": "Inspection links open https://cmoere.github.io/lichtregie/pruefung/ – with any phone with internet, without an IP address. The protocol travels via Firebase to the lighting computer, which no longer opens a network port."
+                }
+              },
+              {
+                "label": {
+                  "de": "Eigener Online-Szenenplan",
+                  "en": "Own online scene plan"
+                },
+                "text": {
+                  "de": "https://cmoere.github.io/lichtregie/szenenplan/ mit den Konten des Synchronisationszentrums ersetzt die bisherige externe Seite.",
+                  "en": "https://cmoere.github.io/lichtregie/szenenplan/ with the sync centre accounts replaces the former external page."
+                }
+              }
+            ],
+            "improved": [
+              {
+                "label": {
+                  "de": "Hilfe",
+                  "en": "Help"
+                },
+                "text": {
+                  "de": "Neue Anleitungen „PGB Light sperren“ und „Webseiten und Adressen“.",
+                  "en": "New guides “Lock PGB Light” and “Websites and addresses”."
+                }
+              },
+              {
+                "label": {
+                  "de": "Online-Plan für alle Projekte",
+                  "en": "Online plan for all projects"
+                },
+                "text": {
+                  "de": "Übernehmen und Speichern funktionieren jetzt auch mit neuen Geräteprofilen und mehr als 32 Geräten.",
+                  "en": "Taking over and saving now also work with new fixture profiles and more than 32 fixtures."
+                }
+              }
+            ],
+            "fixed": [],
+            "known": [
+              {
+                "label": {
+                  "de": "Firestore-Regeln einspielen",
+                  "en": "Deploy Firestore rules"
+                },
+                "text": {
+                  "de": "Prüf-Links über HTTPS und der Online-Szenenplan brauchen die Firestore-Regeln dieser Version. Ein Firebase-Administrator spielt sie einmal ein.",
+                  "en": "HTTPS inspection links and the online scene plan need the Firestore rules of this version. A Firebase administrator deploys them once."
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
       "line": "0.17",
       "builds": [
         {

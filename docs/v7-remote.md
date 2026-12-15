@@ -69,7 +69,7 @@ V7 bezieht keine Projektrollen aus der Realtime Database. Lokal vorgemerkte Entw
 
 ## Firestore-Regeln ab 0.15.0
 
-Mitgliederverwaltung, Zugangsanfragen, Inventar-Cloud und komprimierte Projekte benötigen die Regeln aus `firebase/firestore.rules` ab Version 0.15.0. Ein Firebase-Administrator spielt sie einmal mit dem Befehl aus Abschnitt „Firestore im Spark-Tarif aktivieren“ ein. Bis dahin funktionieren Anmeldung und Abgleich kleiner Projekte wie bisher, die neuen Funktionen melden fehlende Berechtigung.
+Mitgliederverwaltung, Zugangsanfragen, Inventar-Cloud und komprimierte Projekte benötigen die Regeln aus `firebase/firestore.rules` ab Version 0.15.0. Online-Szenenplan (`pgbLightV7/{org}/scenePlan/current`) und Prüf-Links über HTTPS (`pgbLightRelay`) benötigen die Regeln ab Version 0.18.0. Ein Firebase-Administrator spielt sie einmal mit dem Befehl aus Abschnitt „Firestore im Spark-Tarif aktivieren“ ein. Bis dahin funktionieren Anmeldung und Abgleich kleiner Projekte wie bisher, die neuen Funktionen melden fehlende Berechtigung.
 
 ## Daten, Sicherung und Prüfstand
 

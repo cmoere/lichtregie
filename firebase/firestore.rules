@@ -10,6 +10,7 @@ rules_version = '2';
 // Organisation admins manage organisation roles; they and project leads manage project roles.
 // accessRequests/{uid} is written by a signed-in account that asks for membership.
 // pgbLightInventory/current points to an inventory database upload stored in pgbLightInventoryParts.
+// pgbLightV7/{org}/scenePlan/current holds the online scene plan; pgbLightRelay carries phone inspections.
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() {
@@ -157,7 +158,83 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/pgbLightV7/$(org)/pgbLightInventoryParts/$(data.upload + '-' + string(data.parts - 1)));
     }
 
+    function orgEditor(org) {
+      return signedIn() && organizationRole(org) in ['admin', 'editor'];
+    }
+
+    // Phone inspections over HTTPS: pgbLightRelay/{sha256 of the link token} is published by a
+    // signed-in organisation editor. Whoever holds the link may read it and hand in exactly one
+    // submission (in parts of up to 900 KiB). Only the organisation reads submissions back; the
+    // publishing computer writes the receipt or an error.
+    function relayDoc(relay) {
+      return /databases/$(database)/documents/pgbLightRelay/$(relay);
+    }
+
+    function relaySubmission(relay) {
+      return /databases/$(database)/documents/pgbLightRelay/$(relay)/submission/current;
+    }
+
+    function relayOpen(relay) {
+      return exists(relayDoc(relay)) && get(relayDoc(relay)).data.expiresAt > request.time
+        && get(relayDoc(relay)).data.receipt == null && !exists(relaySubmission(relay));
+    }
+
+    function relayOrganisation(relay) {
+      return get(relayDoc(relay)).data.org;
+    }
+
+    function validPlan(data) {
+      return data.keys().hasAll(['revision', 'payload', 'encoding', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly(['revision', 'payload', 'encoding', 'updatedBy', 'updatedAt'])
+        && data.revision is int && data.payload is string && data.payload.size() > 0 && data.payload.size() <= 921600
+        && data.encoding == 'gzip-base64' && data.updatedBy == request.auth.uid && data.updatedAt == request.time;
+    }
+
+    match /pgbLightRelay/{relay} {
+      allow get: if relay.matches('^[a-f0-9]{64}$');
+      allow list: if false;
+      allow create: if relay.matches('^[a-f0-9]{64}$') && orgEditor(request.resource.data.org)
+        && request.resource.data.keys().hasAll(['org', 'createdBy', 'createdAt', 'expiresAt', 'open', 'receipt', 'error'])
+        && request.resource.data.keys().hasOnly(['org', 'createdBy', 'createdAt', 'expiresAt', 'open', 'receipt', 'error'])
+        && request.resource.data.org is string && request.resource.data.org.matches('^[A-Za-z0-9_-]{1,80}$')
+        && request.resource.data.createdBy == request.auth.uid && request.resource.data.createdAt == request.time
+        && request.resource.data.expiresAt is timestamp && request.resource.data.expiresAt > request.time
+        && request.resource.data.expiresAt <= request.time + duration.value(3, 'h')
+        && request.resource.data.open is string && request.resource.data.open.size() <= 20000
+        && request.resource.data.receipt == null && request.resource.data.error == null;
+      allow update: if orgEditor(resource.data.org)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['receipt', 'error'])
+        && (request.resource.data.receipt == null || (request.resource.data.receipt is string && request.resource.data.receipt.size() <= 2000))
+        && (request.resource.data.error == null || (request.resource.data.error is string && request.resource.data.error.size() <= 500));
+      allow delete: if orgEditor(resource.data.org);
+
+      match /parts/{part} {
+        allow create: if part.matches('^[a-z0-9]{8}-[0-9]$') && relayOpen(relay)
+          && request.resource.data.keys().hasOnly(['data'])
+          && request.resource.data.data is string && request.resource.data.data.size() > 0 && request.resource.data.data.size() <= 921600;
+        allow get, list, delete: if orgEditor(relayOrganisation(relay));
+      }
+
+      match /submission/{entry} {
+        allow create: if entry == 'current' && relayOpen(relay)
+          && request.resource.data.keys().hasAll(['parts', 'attempt', 'sha256', 'createdAt'])
+          && request.resource.data.keys().hasOnly(['parts', 'attempt', 'sha256', 'createdAt'])
+          && request.resource.data.attempt is string && request.resource.data.attempt.matches('^[a-z0-9]{8}$')
+          && request.resource.data.parts is int && request.resource.data.parts >= 1 && request.resource.data.parts <= 10
+          && request.resource.data.sha256 is string && request.resource.data.sha256.matches('^[a-f0-9]{64}$')
+          && request.resource.data.createdAt == request.time;
+        allow get, delete: if orgEditor(relayOrganisation(relay));
+      }
+    }
+
     match /pgbLightV7/{org} {
+      // Online scene plan, edited on https://cmoere.github.io/lichtregie/szenenplan/ and in the app.
+      match /scenePlan/current {
+        allow get: if canReadInventory(org);
+        allow create: if orgEditor(org) && validPlan(request.resource.data) && request.resource.data.revision == 1;
+        allow update: if orgEditor(org) && validPlan(request.resource.data) && request.resource.data.revision == resource.data.revision + 1;
+      }
+
       match /members/{uid} {
         allow get: if signedIn() && (request.auth.uid == uid || isOrgAdmin(org));
         allow list: if isOrgAdmin(org);

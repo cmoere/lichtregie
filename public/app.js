@@ -33,6 +33,7 @@ import {deviceSafetyTopicIds,mountSafetyGuide} from "./safety-guide.mjs";
 import {mountProtocols} from "./protocol-workspace.mjs";
 import {mountStreamDeck} from "./streamdeck.mjs";
 import {mountHelp} from "./help.mjs";
+import {mountAppLock,liveViews,liveRoutes} from "./app-lock.mjs";
 
 let updateSettings;
 
@@ -100,7 +101,9 @@ let lightkeyWorkspace;
 let safetyWorkspace;
 let streamDeck;
 let help;
+let appLock;
 let streamDeckPersist=0;
+let cloudSignedIn=false;
 let workstation;
 let previewTimer;
 let previewFrames;
@@ -199,6 +202,8 @@ function button(label, action) {
   return attachActionIcon(element, label);
 }
 function showView(next) {
+  // Locked to live operation: only live views stay open.
+  if (appLock?.mode==="live" && !liveViews.has(next)) next="live";
   if (next !== "setup") finishTest();
   if (view !== next) root.querySelector("main").scrollTop = 0;
   view = next;
@@ -242,10 +247,15 @@ function savedAppearance() {
   try { return window.localStorage.getItem(appearanceKey); }
   catch { return "system"; }
 }
+const sitePlanUrl="https://cmoere.github.io/lichtregie/szenenplan/";
 async function openOnline() {
-  try { await window.lichtregie.signIn(); }
-  catch (error) { field("online-status").textContent = error.message; }
+  let organization="";
+  try { organization=(await request("/firebase/plan",{action:"status"})).organization ?? ""; } catch {}
+  const url=sitePlanUrl+(organization ? "#org="+encodeURIComponent(organization) : "");
+  if (window.lichtregie?.openSource) window.lichtregie.openSource(url); else window.open(url,"_blank","noopener");
 }
+const readOnlinePlan=()=>request("/firebase/plan",{action:"read"});
+const saveOnlinePlan=plan=>request("/firebase/plan",{action:"save",plan});
 function showOnlineResult(message, busy = false) {
   field("online-status").textContent = message;
   field("online-import").disabled = busy;
@@ -256,20 +266,20 @@ function showOnlineError(error) {
 }
 function readSharedPlan(plan) {
   if (!Number.isSafeInteger(plan?.revision)) return null;
-  const fixtures = Array.isArray(plan.fixtures)
-    ? plan.fixtures.map(fixture => normalizeFixture({...fixture, channels: []})) : legacyFixtures();
-  if (fixtures.length > fixtureLimit || fixtures.some(fixture => !fixture) || new Set(fixtures.map(fixture => fixture.id)).size !== fixtures.length) return null;
-  const cues = normalizeCues(plan.scenes, fixtures.length);
+  // Fixtures already in the project are used as they are; unknown ones must be valid on their own.
+  const candidates = Array.isArray(plan.fixtures)
+    ? plan.fixtures.map(fixture => state.fixtures.find(local => local.id === fixture?.id) ?? normalizeFixture({...fixture, channels: []})) : legacyFixtures();
+  const keep = candidates.map((fixture, index) => fixture ? index : -1).filter(index => index >= 0);
+  const fixtures = keep.map(index => candidates[index]);
+  if (fixtures.length > fixtureLimit || new Set(fixtures.map(fixture => fixture.id)).size !== fixtures.length) return null;
+  const scenes = Array.isArray(plan.scenes) ? plan.scenes.map(scene => ({...scene, lights: keep.map(index => scene?.lights?.[index] ?? newLight())})) : null;
+  const cues = normalizeCues(scenes, fixtures.length);
   return cues && {fixtures, cues};
 }
 async function importOnline() {
-  if (state.fixtures.some(fixture => fixture.profileRef) || state.fixtures.length > 32) {
-    showOnlineResult("Dieses Projekt verwendet neue Gerätedaten. Der vorhandene Online-Editor unterstützt derzeit die bisherigen Geräteprofile.");
-    return;
-  }
   showOnlineResult("Online-Plan wird geladen …", true);
   try {
-    const plan = await window.lichtregie.readOnlinePlan();
+    const plan = await readOnlinePlan();
     const approved = readSharedPlan(plan);
     if (!approved) throw Error("Der Online-Plan ist ungültig.");
     const added = approved.fixtures.filter(fixture => !state.fixtures.some(local => local.id === fixture.id));
@@ -304,13 +314,9 @@ async function importOnline() {
 }
 async function publishLocalScenes() {
   if (workstation?.mode==="remote") {showOnlineResult("Synchronisiere Remote-Entwürfe im Firebase-Bereich.");return;}
-  if (state.fixtures.some(fixture => fixture.profileRef) || state.fixtures.length > 32) {
-    showOnlineResult("Dieses Projekt verwendet neue Gerätedaten. Der vorhandene Online-Editor unterstützt derzeit die bisherigen Geräteprofile.");
-    return;
-  }
   showOnlineResult("Online-Plan wird geprüft …", true);
   try {
-    const current = await window.lichtregie.readOnlinePlan();
+    const current = await readOnlinePlan();
     if (current.revision !== 0 && current.revision !== onlineRevision) {
       throw Error("Übernimm zuerst den aktuellen Online-Plan, bevor du Änderungen online speicherst.");
     }
@@ -318,11 +324,11 @@ async function publishLocalScenes() {
       showOnlineResult("Speichern abgebrochen.");
       return;
     }
-    const fixtures = state.fixtures.map(({id, name, profile, x, y}, index) => ({
-      id, name, profile, x, y,
+    const fixtures = state.fixtures.map(({id, name, profile, profileRef, x, y}, index) => ({
+      id, name, profile, ...(profileRef ? {profileRef} : {}), x, y,
       capabilities: ["level", "color", "pan", "tilt", "zoom", "gobo", "shutter"].filter(property => supports(state.fixtures[index], property))
     }));
-    const saved = await window.lichtregie.saveOnlinePlan({revision: current.revision, fixtures, scenes: state.cues});
+    const saved = await saveOnlinePlan({revision: current.revision, fixtures, scenes: state.cues});
     onlineRevision = saved.revision;
     showOnlineResult("Szenen online gespeichert.");
   } catch (error) {
@@ -881,6 +887,8 @@ async function refreshDesktopSettings(change) {
 field("stage-zoom").addEventListener("change",event=>{
   field("stage-hits").style.width = Number(event.target.value)*100 + "%";
 });
+field("online-import").addEventListener("click", importOnline);
+field("online-save").addEventListener("click", publishLocalScenes);
 field("layout-cues").addEventListener("click",()=>{
   arrangingCues = !arrangingCues;
   field("layout-cues").setAttribute("aria-pressed",String(arrangingCues));
@@ -891,13 +899,9 @@ if (window.lichtregie) {
   field("update-setting").hidden = false;
   field("online-web").hidden = true;
   field("online-signin").hidden = false;
-  field("online-import").hidden = false;
-  field("online-save").hidden = false;
   if (window.lichtregie.updates) updateSettings = mountUpdateSettings(field("update-setting"), {...window.lichtregie.updates,
     openWeb: () => window.lichtregie.openSource("https://github.com/cmoere/lichtregie/releases")});
   field("online-signin").addEventListener("click", openOnline);
-  field("online-import").addEventListener("click", importOnline);
-  field("online-save").addEventListener("click", publishLocalScenes);
   window.lichtregie.onAppearance(setAppearance);
   window.lichtregie.onSettings(section => {
     showView("settings");
@@ -2857,6 +2861,7 @@ const commands = createCommands({
     "workspace.outputs":()=>showView("outputs"),"workspace.keyboard":()=>jump("settings","keyboard-settings"),
     "workspace.music":()=>showView("music"),
     "workspace.lightkey":()=>showView("lightkey"),
+    "app.lock":()=>appLock?.lock(),
     "programmer.prompt":focusProgrammerCommand,
     "live.go":()=>state.cues[state.active+1] ? playCue(state.active+1) : false,
     "live.back":()=>state.active>0 ? playCue(state.active-1) : false,
@@ -2875,6 +2880,7 @@ const searchAreas = {
   overview:["Geräte","Szenen","Inventar"],events:["Wartung"],notices:["Wartung"],settings:["Befehle"]
 };
 workspace = mountWorkspace(root,{navigation:nav,
+  allow:id=>appLock?.mode!=="live" || liveRoutes.has(id),
   actions:{
     undo:()=>commands.run("edit.undo","toolbar"),redo:()=>commands.run("edit.redo","toolbar"),
     print:()=>commands.run("print.preview","toolbar"),search:()=>commands.run("search.global","toolbar"),
@@ -3027,6 +3033,7 @@ streamDeck=mountStreamDeck(field("streamdeck-content"),{
     }
   },
   run:action=>{
+    if (appLock?.mode==="full" && action.type!=="emergency") return localize("PGB Light ist gesperrt.");
     if (action.type.startsWith("lightkey-")) return lightkeyWorkspace?.control(action) ?? true;
     if (action.type==="dmx") { session ? stopDmx() : startDmx(); return true; }
     if (action.type==="emergency") {
@@ -3068,8 +3075,28 @@ streamDeck=mountStreamDeck(field("streamdeck-content"),{
 });
 help=mountHelp(field("help-content"),{navigate:id=>workspace.navigate(id),
   checks:()=>({connected:Boolean(streamDeck?.connected),armed:Boolean(streamDeck?.armed),output:Boolean(session),
+    lockConfigured:Boolean(appLock?.configured),cloud:Boolean(cloudSignedIn),
     assigned:(state.streamDeck?.pages ?? []).some(page=>Object.keys(page.keys ?? {}).length>0)})});
-setInterval(()=>{if (view==="help") help.updateChecks();},1000);
+setInterval(()=>{
+  if (view!=="help") return;
+  help.updateChecks();
+  request("/firebase/plan",{action:"status"}).then(value=>{cloudSignedIn=value.editor;}).catch(()=>{});
+},1000);
+appLock=mountAppLock({root,request,status,toolbar:root.querySelector(".pgb-toolbar"),settingsHost:field("settings"),
+  onEmergency:()=>{
+    if (!session) {status("Ohne laufende DMX-Ausgabe gibt es kein Signal zum Halten.","warning");return;}
+    if (incidentFrames) return;
+    if (!window.confirm("Das zuletzt bestätigte DMX-Signal halten und Live-Befehle sperren?")) return;
+    holdSignal();render();
+  },
+  onChange:lock=>{
+    if (lock.openSettings) {showView("settings");field("settings").querySelector(".pgb-lock-settings")?.scrollIntoView({block:"start"});return;}
+    const mode=lock.locked ? lock.mode : "off";
+    lightkeyWorkspace?.appLock(mode!=="off");
+    if (mode==="live" && !liveViews.has(view)) showView("live");
+    for (const dialog of root.querySelectorAll("dialog[open]")) if (mode!=="off") dialog.close();
+    render();
+  }});
 field("language").value=uiLanguage;
 field("language").addEventListener("change",async event=>{
   const control=event.currentTarget;

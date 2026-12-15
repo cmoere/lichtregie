@@ -70,6 +70,45 @@ export const helpTopics = [
     related: [["Stream-Deck-Seite öffnen", "streamdeck", "streamdeck"]]
   },
   {
+    id: "app-lock",
+    icon: "lock",
+    title: "PGB Light sperren",
+    intro: "Wie bei Lightkey lässt sich PGB Light mit einem eigenen Passwort sperren – zum Beispiel, damit im Gottesdienst niemand versehentlich den Patch ändert.",
+    steps: [
+      {title: "Passwort festlegen", icon: "settings", check: "lockConfigured",
+        text: "In den Einstellungen unter „Sperre mit Passwort“ ein Passwort mit mindestens 4 Zeichen eingeben und wiederholen.",
+        details: ["Das Passwort wird nur als Hash auf diesem Rechner gespeichert."], actions: [["Einstellungen öffnen", "settings", "settings"]]},
+      {title: "Art der Sperre wählen", icon: "lock",
+        text: "„Nur Live-Bedienung erlauben“ lässt Live, Lightkey, Notfallmodus, Hilfe und das Stream Deck bedienbar. „Alles sperren“ zeigt einen Sperrbildschirm.",
+        details: ["„Beim Start gesperrt öffnen“ sperrt PGB Light bei jedem Start."]},
+      {title: "Sperren", icon: "lock", text: "Auf das Schloss oben rechts klicken oder in der Befehlssuche „PGB Light sperren“ wählen."},
+      {title: "Entsperren", icon: "unlock", text: "Im Sperrbildschirm oder über „Entsperren“ in der Leiste oben das Passwort eingeben. Nach drei Fehlversuchen wird die Eingabe zunehmend verzögert."}
+    ],
+    problems: [
+      ["Passwort vergessen", "Auf „Passwort vergessen?“ klicken und mit dem Konto eines Inventar-Administrators anmelden. Die Sperre wird aufgehoben; danach ein neues Passwort festlegen."],
+      ["Notfall während der Sperre", "„Notfall: DMX-Signal halten“ auf dem Sperrbildschirm und die Notfalltaste am Stream Deck funktionieren immer."]
+    ],
+    related: [["Einstellungen öffnen", "settings", "settings"]]
+  },
+  {
+    id: "web-addresses",
+    icon: "cloud",
+    title: "Webseiten und Adressen",
+    intro: "Alle Webseiten von PGB Light laufen über HTTPS unter einer festen Adresse – ohne IP-Adressen und ohne fremde Anbieter.",
+    steps: [
+      {title: "Startseite", icon: "dashboard", text: "https://cmoere.github.io/lichtregie/ – Übersicht mit allen Links."},
+      {title: "Online-Szenenplan", icon: "list", text: "https://cmoere.github.io/lichtregie/szenenplan/ – mit dem Konto aus dem Synchronisationszentrum anmelden. In PGB Light holt „Online-Plan übernehmen“ (Einstellungen) die Szenen ab.",
+        actions: [["Synchronisationszentrum", "cloud", "cloud"]]},
+      {title: "Prüfprotokoll am Handy", icon: "clipboard", check: "cloud",
+        text: "https://cmoere.github.io/lichtregie/pruefung/ – öffnet sich über den Prüf-Link oder QR-Code aus PGB Light. Das Protokoll läuft über das Firebase-Projekt der Gemeinde zum Lichtregie-Rechner; dafür muss PGB Light im Synchronisationszentrum angemeldet sein.",
+        actions: [["Protokolle", "protocols", "file"]]},
+      {title: "Download und Updates", icon: "download", text: "https://github.com/cmoere/lichtregie/releases/latest – PGB Light sucht dort selbst nach Updates."}
+    ],
+    problems: [["Die Prüfseite meldet „Keine Verbindung“", "Das Handy braucht Internet. Prüfe WLAN oder mobile Daten und lade die Seite neu."],
+      ["„Der Prüf-Link ist ungültig“", "Der Link ist abgelaufen (nach 2 Stunden), wurde widerrufen oder PGB Light war beim Erstellen nicht im Synchronisationszentrum angemeldet. Neuen Link erstellen."]],
+    related: [["Synchronisationszentrum", "cloud", "cloud"]]
+  },
+  {
     id: "lightkey-import",
     icon: "bulb",
     title: "Lightkey-Projekt übernehmen",

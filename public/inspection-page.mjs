@@ -2,10 +2,12 @@ import {localize,startLocalization} from "./i18n.mjs";
 import {protocolTypes,protocolChecks,protocolDay,protocolOutcomes,protocolTargetName} from "./protocol-model.mjs";
 import {mountProtocolPhotos} from "./protocol-photos.mjs";
 
-startLocalization(document);
-const root = document.querySelector("#inspection-form");
-const status = document.querySelector("#inspection-status");
-const token = location.hash.slice(1);
+/* Phone inspection form. The transport is pluggable: the local portal posts to /api/inspection,
+   the HTTPS page on GitHub Pages relays through Firebase (see site/src/pruefung.mjs). */
+let root;
+let status;
+let token = location.hash.slice(1);
+let transport = localTransport;
 const el = (tag,text) => Object.assign(document.createElement(tag),{textContent:text ?? ""});
 const group = (tag,className,...children) => {
   const box = el(tag);
@@ -28,7 +30,9 @@ function input(type,value,maxLength,required=false) {
 }
 const field = (title,control) => group("label","",el("span",title),control);
 
-async function send(action,form) {
+async function send(action,form) { return transport(action,token,form); }
+
+async function localTransport(action,token,form) {
   const controller = new AbortController();
   const timeout = setTimeout(()=>controller.abort(),25000);
   try {
@@ -138,7 +142,14 @@ function render({type,target,event:defaultEvent}) {
   root.replaceChildren(form);
 }
 
-if (!/^[A-Za-z0-9_-]{43}$/.test(token)) notify("Öffne einen Prüf-Link aus PGB Light oder scanne den zugehörigen QR-Code.",true);
-else {
-  send("open").then(result=>result.receipt ? complete(result.receipt) : render(result)).catch(error=>notify(error.message,true));
+export function runInspection({send:customTransport,token:customToken}={}) {
+  startLocalization(document);
+  root = document.querySelector("#inspection-form");
+  status = document.querySelector("#inspection-status");
+  if (customTransport) transport = customTransport;
+  if (customToken !== undefined) token = customToken;
+  if (!/^[A-Za-z0-9_-]{43}$/.test(token)) notify("Öffne einen Prüf-Link aus PGB Light oder scanne den zugehörigen QR-Code.",true);
+  else send("open").then(result=>result.receipt ? complete(result.receipt) : render(result)).catch(error=>notify(error.message,true));
 }
+
+if (document.querySelector('meta[name="pgb-inspection"][content="local"]')) runInspection();

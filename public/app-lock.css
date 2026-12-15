@@ -1,0 +1,38 @@
+/* Lock with password (like Lightkey) */
+#lps .pgb-lock-button[aria-pressed=true] { color:var(--warning); }
+#lps .pgb-lock-screen { position:fixed; inset:0; z-index:1000; display:grid; place-items:center; padding:24px;
+  background:radial-gradient(ellipse at 50% 0%,#1d2a2e,#07080a 70%); color:#f5f5f7; }
+#lps .pgb-lock-screen[hidden] { display:none; }
+#lps .pgb-lock-card { width:min(420px,100%); display:grid; gap:14px; justify-items:center; text-align:center; padding:32px 28px; border-radius:20px;
+  background:#141417ee; border:1px solid #2c2c31; box-shadow:0 30px 80px #000a; }
+#lps .pgb-lock-card h2 { margin:0; font-size:22px; color:#fff; }
+#lps .pgb-lock-symbol { display:grid; place-items:center; width:64px; height:64px; border-radius:18px; background:#ffffff12; color:#fff; }
+#lps .pgb-lock-symbol .lp-icon { width:32px; height:32px; margin:0; }
+#lps .pgb-lock-hint { margin:0; color:var(--muted,#a1a1a8); font-size:13px; line-height:1.5; }
+#lps .pgb-lock-card .pgb-lock-hint { color:#a1a1a8; }
+#lps .pgb-lock-form { display:grid; gap:10px; width:100%; text-align:left; }
+#lps .pgb-lock-field { display:grid; gap:4px; font-size:12px; color:var(--muted); }
+#lps .pgb-lock-card .pgb-lock-field { color:#a1a1a8; }
+#lps .pgb-lock-card input { background:#0b0b0d; color:#fff; border:1px solid #3a3a40; min-height:40px; font-size:16px; border-radius:10px; padding:0 12px; }
+#lps button.pgb-lock-primary { background:var(--accent-fill); border-color:var(--accent-fill); color:var(--accent-text); font-weight:600; min-height:38px; }
+#lps .pgb-lock-message { margin:0; min-height:1.2em; color:var(--danger,#e5797b); font-size:13px; }
+#lps button.pgb-lock-link { border:0; background:none; color:#a1a1a8; text-decoration:underline; min-height:0; padding:4px; }
+#lps .pgb-lock-recovery { display:grid; gap:8px; width:100%; text-align:left; margin-top:6px; padding-top:10px; border-top:1px solid #2c2c31; }
+#lps .pgb-lock-recovery[hidden] { display:none; }
+#lps button.pgb-lock-emergency { margin-top:6px; background:#5c1a1c; border-color:#e5484d; color:#fff; font-weight:600; }
+#lps .pgb-lock-banner { position:fixed; z-index:900; top:8px; left:50%; transform:translateX(-50%); display:flex; align-items:center; gap:10px;
+  padding:6px 8px 6px 14px; border-radius:999px; background:#1b1b1f; color:#fff; border:1px solid var(--warning); box-shadow:0 8px 24px #0006; font-weight:600; font-size:13px; }
+#lps .pgb-lock-banner[hidden] { display:none; }
+#lps .pgb-lock-banner > span { display:inline-flex; align-items:center; gap:6px; }
+#lps .pgb-lock-banner > button { min-height:28px; border-radius:999px; }
+#lps .pgb-lock-popover { position:absolute; top:calc(100% + 8px); right:0; width:280px; padding:12px; border-radius:14px; background:#1b1b1f; border:1px solid #3a3a40; box-shadow:0 16px 40px #000a; }
+#lps .pgb-lock-popover[hidden] { display:none; }
+#lps .pgb-lock-popover input { background:#0b0b0d; color:#fff; border:1px solid #3a3a40; }
+#lps .pgb-lock-config { display:grid; gap:10px; max-width:420px; }
+#lps .pgb-lock-check { display:flex; align-items:center; gap:8px; }
+#lps .pgb-lock-actions { display:flex; gap:8px; margin-top:10px; }
+/* Live-only lock: hide everything that edits the show */
+#lps[data-app-lock=live] .pgb-nav-row:has(> button[data-route]):not(:has(> button:is([data-route=live],[data-route=lightkey],[data-route=incident],[data-route=help],[data-route=safety-guide]))) { display:none; }
+#lps[data-app-lock=live] :is(.pgb-toolset,[data-project-identity],[data-layout-cues],[data-live-add-cue],[data-workspace-search],[data-empty-setup],[data-live-output-settings]) { visibility:hidden; pointer-events:none; }
+#lps[data-app-lock=live] [data-workspace-nav] details:not(:has(.pgb-nav-row > button:is([data-route=live],[data-route=lightkey],[data-route=incident],[data-route=help],[data-route=safety-guide]))) { display:none; }
+#lps[data-app-lock=full] .pgb-workspace { visibility:hidden; }

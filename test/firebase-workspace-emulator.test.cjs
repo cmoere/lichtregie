@@ -258,3 +258,80 @@ test("Inventar und Protokolle werden als geprüfte Revision übertragen",{skip:!
   await denied(base+"/pgbLightInventory/current",viewer.idToken,{method:"DELETE"});
   await denied(base+"/pgbLightInventory/current",null);
 });
+
+test("Prüf-Links über HTTPS: Handy reicht über Firebase ein, der Rechner übernimmt ins Inventar",{skip:!active,timeout:60000},async t=>{
+  const {createHash}=require("node:crypto");
+  const [editor,viewer]=await Promise.all([createUser(),createUser()]);
+  const scope={organization:randomUUID(),project:randomUUID()};
+  const base="pgbLightV7/"+scope.organization;
+  assert.equal((await fsRequest(base+"/projects/"+scope.project,"owner",{method:"PATCH",fields:{name:{stringValue:"Show"}}})).status,200);
+  await Promise.all([setRole(base,editor,"editor"),setRole(base+"/projects/"+scope.project,editor,"programmer"),
+    setRole(base,viewer,"viewer"),setRole(base+"/projects/"+scope.project,viewer,"viewer")]);
+  const received=[];
+  const service=createFirebaseWorkspace({emulator:true,inventory:{submitInspection:async body=>{received.push(body);return {id:"protokoll-1"};}}});
+  t.after(()=>service.close());
+  const session=await service.run("login",{...scope,...editor});
+  await waitReady(service,session.token);
+  assert.equal(service.cloudStatus().editor,true);
+  const token="A".repeat(43);
+  const id=createHash("sha256").update(token).digest("hex");
+  const published=await service.relay.publish({token,open:{type:"inspection",target:{name:"PAR 1"}}});
+  assert.equal(published.url,`https://cmoere.github.io/lichtregie/pruefung/#${token}`);
+  // The phone (no account) reads the link and hands in the protocol in two parts.
+  const head=await fsRequest("pgbLightRelay/"+id,null);
+  assert.equal(head.status,200);
+  assert.match((await head.json()).fields.open.stringValue,/PAR 1/);
+  await denied("pgbLightRelay",null);
+  const form=JSON.stringify({title:"Prüfung",notes:"x".repeat(10)});
+  for (const [index,chunk] of [form.slice(0,10),form.slice(10)].entries()) {
+    const part=await fsRequest(`pgbLightRelay/${id}/parts/abcdefgh-${index}`,null,{method:"PATCH",fields:{data:{stringValue:chunk}}});
+    assert.equal(part.status,200,await part.text());
+  }
+  await denied(`pgbLightRelay/${id}/parts/abcdefgh-0`,null,{method:"PATCH",fields:{data:{stringValue:"überschreiben"}}});
+  await denied(`pgbLightRelay/${id}/parts/abcdefgh-0`,viewer.idToken);
+  const submission=await fetch(database+`/pgbLightRelay/${id}/submission?documentId=current`,{method:"POST",headers:{"content-type":"application/json"},
+    body:JSON.stringify({fields:{parts:{integerValue:"2"},attempt:{stringValue:"abcdefgh"},sha256:{stringValue:createHash("sha256").update(form).digest("hex")},
+      createdAt:{timestampValue:new Date().toISOString()}}})});
+  // createdAt must be the server time: a client time is refused, the server timestamp is accepted.
+  assert.ok([400,403].includes(submission.status));
+  const commit=await fetch(database.replace("/documents","/documents:commit"),{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({writes:[{
+    update:{name:`projects/${settings.projectId}/databases/(default)/documents/pgbLightRelay/${id}/submission/current`,
+      fields:{parts:{integerValue:"2"},attempt:{stringValue:"abcdefgh"},sha256:{stringValue:createHash("sha256").update(form).digest("hex")}}},
+    updateTransforms:[{fieldPath:"createdAt",setToServerValue:"REQUEST_TIME"}]}]})});
+  assert.equal(commit.status,200,await commit.text());
+  await denied(`pgbLightRelay/${id}/parts/zzzzzzzz-0`,null,{method:"PATCH",fields:{data:{stringValue:"zu spät"}}});
+  await service.relay.poll();
+  assert.equal(received.length,1);
+  assert.deepEqual(received[0],{token,form:JSON.parse(form)});
+  const done=await (await fsRequest("pgbLightRelay/"+id,null)).json();
+  assert.equal(JSON.parse(done.fields.receipt.stringValue).id,"protokoll-1");
+  assert.equal((await fsRequest(`pgbLightRelay/${id}/submission/current`,editor.idToken)).status,404,"Einreichung aufgeräumt");
+  // A viewer may not publish links; strangers may not change receipts.
+  await denied("pgbLightRelay/"+"b".repeat(64),viewer.idToken,{method:"PATCH",fields:{org:{stringValue:scope.organization}}});
+  await denied("pgbLightRelay/"+id,null,{method:"PATCH",fields:{receipt:{stringValue:"gefälscht"}}});
+  await service.relay.remove(token);
+  assert.equal((await fsRequest("pgbLightRelay/"+id,null)).status,404,"widerrufen");
+});
+
+test("Online-Szenenplan: Bearbeiter speichern mit Revision, Leser nur lesen",{skip:!active,timeout:60000},async t=>{
+  const [editor,viewer]=await Promise.all([createUser(),createUser()]);
+  const scope={organization:randomUUID(),project:randomUUID()};
+  const base="pgbLightV7/"+scope.organization;
+  assert.equal((await fsRequest(base+"/projects/"+scope.project,"owner",{method:"PATCH",fields:{name:{stringValue:"Show"}}})).status,200);
+  await Promise.all([setRole(base,editor,"editor"),setRole(base+"/projects/"+scope.project,editor,"programmer"),
+    setRole(base,viewer,"viewer"),setRole(base+"/projects/"+scope.project,viewer,"viewer")]);
+  const service=createFirebaseWorkspace({emulator:true});
+  t.after(()=>service.close());
+  const session=await service.run("login",{...scope,...editor});
+  await waitReady(service,session.token);
+  assert.deepEqual(await service.plan.read(),{revision:0,fixtures:[],scenes:[],organization:scope.organization});
+  const scenes=[{name:"Predigt",fade:2,lights:[{level:80,color:"#ffcc88"}]}];
+  assert.deepEqual(await service.plan.save({revision:0,fixtures:[{id:"par-1",name:"PAR 1"}],scenes}),{revision:1});
+  await assert.rejects(service.plan.save({revision:0,fixtures:[],scenes:[]}),{status:409});
+  const plan=await service.plan.read();
+  assert.equal(plan.revision,1);
+  assert.deepEqual(plan.scenes,scenes);
+  assert.equal((await fsRequest(base+"/scenePlan/current",viewer.idToken)).status,200,"Leser dürfen lesen");
+  await denied(base+"/scenePlan/current",viewer.idToken,{method:"PATCH",fields:{revision:{integerValue:"2"}}});
+  await denied(base+"/scenePlan/current",null);
+});

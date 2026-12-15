@@ -53,6 +53,7 @@ export function mountLightkeyWorkspace(host, {getState, save, applyImport, profi
   let frame = 0;
   let stateTimer = 0;
   let lock = {on: false, cues: false, ...readStore(lockKey)};
+  let appLocked = lock.byApp === true;
   const section = host.closest(".pgb-lightkey");
   let ambientFrame = 0;
   let lastAmbient = "";
@@ -149,6 +150,7 @@ export function mountLightkeyWorkspace(host, {getState, save, applyImport, profi
     render();
   }, "lk-live-toggle", "plug");
   const lockButton = button("Sperren", () => {
+    if (appLocked) return status("PGB Light ist gesperrt. Entsperre zuerst über das Schloss oben rechts.", "warning");
     if (!lock.on) return setLock(true);
     if (window.confirm(localize("Sperre aufheben? Danach lassen sich Seiten, Presets und Cues wieder bearbeiten."))) setLock(false);
   }, "lk-lock", "lock");
@@ -189,12 +191,12 @@ export function mountLightkeyWorkspace(host, {getState, save, applyImport, profi
   footer.setAttribute("role", "status");
   host.append(toolbar, body, footer);
 
-  function setLock(on) {
+  function setLock(on, {quiet = false} = {}) {
     lock = {...lock, on};
     writeStore(lockKey, lock);
     engine.setLocked(on);
     if (on) { editing = false; selectedButton = null; if (tab !== "live") tab = "live"; }
-    status(on ? "Lightkey-Bereich gesperrt. Zum Entsperren auf „Gesperrt“ klicken." : "Sperre aufgehoben.");
+    if (!quiet) status(on ? "Lightkey-Bereich gesperrt. Zum Entsperren auf „Gesperrt“ klicken." : "Sperre aufgehoben.");
     render();
   }
 
@@ -1118,6 +1120,13 @@ export function mountLightkeyWorkspace(host, {getState, save, applyImport, profi
       return engine.lights(engine.output(), fixtures, profileMode);
     },
     stop() { live = false; render(); },
+    /** PGB Light was locked or unlocked as a whole: lock this area too, restore it afterwards. */
+    appLock(on) {
+      // Remembered across restarts so unlocking the app also unlocks this area again.
+      if (on && !lock.on) { appLocked = true; lock.byApp = true; setLock(true, {quiet: true}); }
+      else if (on) appLocked = appLocked || lock.byApp === true;
+      else if (appLocked) { appLocked = false; lock.byApp = false; setLock(false, {quiet: true}); }
+    },
     /** Stream Deck: what can be put on keys. */
     catalog() {
       const used = new Map();

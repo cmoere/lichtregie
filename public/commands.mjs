@@ -30,6 +30,7 @@ const definitions = [
   ["workspace.outputs","DMX-Ausgabe öffnen","Zeigt Interfaces und zugeordnete Universen.",global,primary("Digit4")],
   ["workspace.music","Musikshow öffnen","Wechselt zur lokalen Musik-Lichtsteuerung.",global],
   ["workspace.keyboard","Tastaturprofile öffnen","Zeigt die lokalen Tastaturbelegungen.",global],
+  ["app.lock","PGB Light sperren","Sperrt PGB Light; Entsperren nur mit dem Passwort der Sperre.",global],
   ["programmer.prompt","Befehlszeile öffnen","Fokussiert die Eingabe für Auswahl und Entwürfe.",["setup"],primary("Shift+K")],
   ["live.go","GO · Nächste Szene","Startet die nächste Szene in der aktiven lokalen Ausgabe.",live],
   ["live.back","BACK · Vorige Szene","Startet die vorherige Szene in der aktiven lokalen Ausgabe.",live],

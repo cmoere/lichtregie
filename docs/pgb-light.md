@@ -55,13 +55,44 @@ Die Protokolle liegen in der lokalen SQLite-Inventardatenbank und sind in deren 
 ### Prüfungen am Handy erfassen
 
 1. Öffne in der App **Betrieb → Protokolle**. Wähle das Gerät, das Inventarobjekt oder **Allgemeine Protokolle**. Bei einem physischen Inventarobjekt kannst du auch sein Etikett über **QR-Code scannen** einlesen. Die Desktop-App unterstützt Kamera, Bild und Code-Eingabe.
-2. Öffne **Prüf-Link und QR-Code**, starte das Prüfportal und wähle Protokollart und Webadresse. Am Handy kannst du den erzeugten QR-Code mit der Kamera öffnen oder den kopierten Link im Browser aufrufen.
+2. Öffne **Prüf-Link und QR-Code**, wähle **Prüf-Links freigeben** und die Protokollart. Am Handy öffnest du den QR-Code mit der Kamera oder den kopierten Link im Browser. Der Link beginnt immer mit `https://cmoere.github.io/lichtregie/pruefung/`.
 3. Erfasse Befunde und Folgemaßnahmen. Füge bei Bedarf bis zu drei Fotos mit Beschriftung hinzu. Der Browser verkleinert die Bilder und erzeugt neue JPEG-Dateien. Die Fotos werden mit dem Protokoll in der lokalen SQLite-Inventardatenbank samt Sicherungen gespeichert.
 4. Übermittle das Protokoll. Die Seite zeigt die Protokoll-ID und eine Druckansicht mit Fotos. In der App öffnest du den Eintrag in der Geräteakte oder unter **Betrieb → Protokolle**. Mit **Neu laden** holst du gerade eingegangene Einträge ab. Der Desktop-PDF-Export enthält die Fotos und ihre Beschriftungen.
 
-Der App-Rechner muss laufen. Standardmäßig ist das Prüfportal nach dem Einschalten über Port **4398** im selben vertrauenswürdigen WLAN erreichbar. Wähle die IP-Adresse, die zum WLAN des Handys gehört. Ein Prüf-Link gilt zwei Stunden, ist widerrufbar und erlaubt genau eine Einreichung. Die Person am Handy benötigt dafür kein Inventarkonto. Kamera- und Dateizugriff werden auf dem jeweils verwendeten Gerät freigegeben.
+So funktioniert die Übertragung: Die Prüfseite liegt auf GitHub Pages und läuft über HTTPS. Das Handy legt das Protokoll verschlüsselt im Firebase-Projekt der Gemeinde ab. Der Lichtregie-Rechner holt es dort alle paar Sekunden ab, speichert es im lokalen Inventar und meldet dem Handy die Protokoll-ID. Der Rechner öffnet dafür keinen Netzwerk-Port und ist im WLAN nicht erreichbar. Es gibt keine IP-Adressen mehr.
 
-Für einen Zugang außerhalb des lokalen Netzes lässt sich ein eigener HTTPS-Reverse-Proxy verwenden. Setze vor dem App-Start `PGB_INSPECTION_PUBLIC_URL` auf dessen HTTPS-Ursprung, etwa `https://pruefung.example.org`. Das Prüfportal bindet dann an `127.0.0.1:4398`. Der Proxy leitet ausschließlich diesen Port weiter und erhält den ursprünglichen Host-Header. Der Lichtpult-Dienst auf Port 4397 bleibt lokal.
+Voraussetzungen: PGB Light läuft und ist im **Synchronisationszentrum** mit der Rolle Administrator oder Bearbeitung angemeldet; das Handy hat Internet. Ein Prüf-Link gilt zwei Stunden, ist widerrufbar und erlaubt genau eine Einreichung. Die Person am Handy braucht kein Konto. Ist der Rechner gerade offline, übernimmt er das Protokoll, sobald er wieder verbunden ist (innerhalb der Gültigkeit des Links).
+
+Alternativ lässt sich ein eigener HTTPS-Reverse-Proxy mit eigener Domain nutzen: `PGB_INSPECTION_PUBLIC_URL` vor dem App-Start auf dessen HTTPS-Ursprung setzen, etwa `https://pruefung.example.org`. Das Prüfportal bindet dann nur an `127.0.0.1:4398`.
+
+## Webseiten und Adressen
+
+Alle Webseiten laufen über HTTPS und ohne IP-Adressen:
+
+| Seite | Adresse |
+| --- | --- |
+| Startseite | https://cmoere.github.io/lichtregie/ |
+| Online-Szenenplan | https://cmoere.github.io/lichtregie/szenenplan/ |
+| Prüfprotokoll am Handy | https://cmoere.github.io/lichtregie/pruefung/ (öffnet sich über den Prüf-Link) |
+| Download und Updates | https://github.com/cmoere/lichtregie/releases/latest |
+
+Der **Online-Szenenplan** nutzt dieselben Konten wie das Synchronisationszentrum. Administratoren und Bearbeitung ändern Szenen (Name, Überblendzeit, Reihenfolge, Dimmer und Farbe je Gerät), Leser sehen den Plan. In PGB Light holen **Online-Plan übernehmen** und **Lokale Szenen online speichern** unter Einstellungen den Plan ab bzw. laden ihn hoch.
+
+Die Seiten veröffentlicht der Workflow `.github/workflows/pages.yml` bei jeder Änderung auf `main`. Falls GitHub Pages noch nicht eingeschaltet ist: im Repository **Settings → Pages → Source: GitHub Actions** wählen. Die neuen Firestore-Regeln spielt ein Firebase-Administrator ein (`firebase deploy --project pgb-light --config firebase.firestore.json --only firestore`).
+
+Die Oberfläche von PGB Light selbst ist ein interner Dienst auf diesem Rechner. Er ist von außen nicht erreichbar und wird nicht als Webseite aufgerufen.
+
+## Sperre mit Passwort
+
+Wie bei Lightkey lässt sich PGB Light mit einem eigenen Passwort sperren.
+
+1. **Einstellungen → Sperre mit Passwort:** Passwort festlegen (mindestens 4 Zeichen) und wählen, was beim Sperren gilt:
+   - **Nur Live-Bedienung erlauben:** Live, Lightkey (ohne Bearbeiten), Notfallmodus, Sicherheitsleitfaden, Hilfe und das Stream Deck bleiben bedienbar. Patch, Programmer, Inventar, Einstellungen und alle Bearbeitungen sind gesperrt.
+   - **Alles sperren:** Ein Sperrbildschirm verdeckt PGB Light. Nur **Notfall: DMX-Signal halten** und die Notfalltaste am Stream Deck funktionieren.
+2. Auf Wunsch **Beim Start gesperrt öffnen**.
+3. Sperren über das **Schloss oben rechts** oder die Befehlssuche („PGB Light sperren“). Entsperren nur mit dem Passwort.
+
+Das Passwort wird nur als Hash auf diesem Rechner gespeichert. Nach drei Fehlversuchen wird die Eingabe zunehmend verzögert. Die Sperre bleibt auch nach einem Neustart bestehen. **Passwort vergessen?** Ein Inventar-Administrator kann die Sperre mit seinem Konto aufheben. Danach ist ein neues Passwort festzulegen.
 
 ## Desktop-Betrieb
 

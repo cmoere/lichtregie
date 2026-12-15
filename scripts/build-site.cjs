@@ -1,0 +1,26 @@
+"use strict";
+// Builds the public HTTPS pages for GitHub Pages into _site/: start page, phone inspection
+// form (relayed through Firebase) and the online scene plan. Run with `npm run site`.
+const fs = require("node:fs");
+const path = require("node:path");
+const esbuild = require("esbuild");
+const firebaseConfig = require("../lib/firebase-config.cjs");
+
+const root = path.join(__dirname, "..");
+const out = path.join(root, "_site");
+fs.rmSync(out, {recursive: true, force: true});
+for (const page of ["", "pruefung", "szenenplan"]) {
+  fs.mkdirSync(path.join(out, page), {recursive: true});
+  fs.copyFileSync(path.join(root, "site", page, "index.html"), path.join(out, page, "index.html"));
+}
+fs.mkdirSync(path.join(out, "assets"), {recursive: true});
+fs.copyFileSync(path.join(root, "site", "site.css"), path.join(out, "assets", "site.css"));
+fs.copyFileSync(path.join(root, "public", "inspection.css"), path.join(out, "assets", "inspection.css"));
+fs.copyFileSync(path.join(root, "public", "gemeinde.png"), path.join(out, "assets", "gemeinde.png"));
+fs.writeFileSync(path.join(out, ".nojekyll"), "");
+
+esbuild.build({
+  entryPoints: {pruefung: path.join(root, "site", "src", "pruefung.mjs"), szenenplan: path.join(root, "site", "src", "szenenplan.mjs")},
+  outdir: path.join(out, "assets"), bundle: true, format: "esm", platform: "browser", target: ["chrome110", "safari16", "firefox115"],
+  minify: true, legalComments: "linked", define: {__FIREBASE_CONFIG__: JSON.stringify(firebaseConfig)}, logLevel: "warning"
+}).then(() => console.log("Webseiten gebaut: " + path.relative(root, out)), error => { console.error(error); process.exit(1); });

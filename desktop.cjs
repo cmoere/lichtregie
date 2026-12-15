@@ -30,9 +30,7 @@ function localizedDialog(options) {
 const messageBox=(owner,options)=>dialog.showMessageBox(owner,localizedDialog(options));
 
 const smokeTest = process.argv.includes("--smoke-test");
-const onlineOrigin = "https://lichtregie-szenenplan.corbinmoerchen.chatgpt.site";
 let window;
-let onlineWindow;
 let monitorWindow;
 let starting;
 let closed = false;
@@ -104,44 +102,6 @@ async function updateMetadata() {
 function checkUpdates() {
   openUpdateSettings();
   return updates?.check();
-}
-
-function onlineSession() {
-  return session.fromPartition("persist:lichtregie-online");
-}
-
-async function openOnline() {
-  if (onlineWindow && !onlineWindow.isDestroyed()) {
-    onlineWindow.focus();
-    return;
-  }
-  onlineWindow = new BrowserWindow({
-    parent: window, width: 940, height: 730, title: "Lichtregie · Szenenplan",
-    webPreferences: {session: onlineSession(), sandbox: true, contextIsolation: true, nodeIntegration: false}
-  });
-  onlineWindow.webContents.on("will-navigate", (event, target) => {
-    if (new URL(target).protocol !== "https:") event.preventDefault();
-  });
-  onlineWindow.webContents.setWindowOpenHandler(({url}) => new URL(url).protocol === "https:"
-    ? {action: "allow", overrideBrowserWindowOptions: {webPreferences: {session: onlineSession(), sandbox: true, contextIsolation: true, nodeIntegration: false}}}
-    : {action: "deny"});
-  await onlineWindow.loadURL(onlineOrigin);
-}
-
-async function requestOnlinePlan(options) {
-  const response = await onlineSession().fetch(`${onlineOrigin}/api/plan`, {
-    credentials: "include", redirect: "manual", signal: AbortSignal.timeout(10000),
-    ...options
-  });
-  if ([401, 403, 302, 307].includes(response.status) || response.type === "opaqueredirect") {
-    throw Error("Melde dich zuerst über „Online-Szenenplan öffnen“ an.");
-  }
-  if (!response.headers.get("content-type")?.includes("application/json")) {
-    throw Error("Der Szenenplan ist gerade nicht erreichbar. Prüfe deine Anmeldung und die Internetverbindung.");
-  }
-  const plan = await response.json();
-  if (!response.ok) throw Error(plan.error || "Der Szenenplan ist gerade nicht erreichbar.");
-  return plan;
 }
 
 function setMenu() {
@@ -326,8 +286,6 @@ async function openWindow() {
       buttons:["Abbrechen","Lokal registrieren"],defaultId:0,cancelId:0});
     if (choice.response===1) return authorizeLocalWorkspace();
   });
-  ipcMain.handle("lichtregie:online-sign-in", event => isLocal(event) ? openOnline() : undefined);
-  ipcMain.handle("lichtregie:online-plan", event => isLocal(event) ? requestOnlinePlan() : undefined);
   ipcMain.handle("lichtregie:open-source", (event, url) => {
     if (!isLocal(event) || typeof url !== "string" || url.length > 2048) return;
     const target = new URL(url);
@@ -358,9 +316,6 @@ async function openWindow() {
       }));
     }
   });
-  ipcMain.handle("lichtregie:online-save", (event, plan) => isLocal(event) ? requestOnlinePlan({
-    method: "PUT", headers: {"Content-Type": "application/json", Origin: onlineOrigin}, body: JSON.stringify(plan)
-  }) : undefined);
   ipcMain.on("lichtregie:appearance", (event, value) => {
     if (!isLocal(event) || !appearanceChoices.has(value) || nativeTheme.themeSource === value) return;
     nativeTheme.themeSource = value;

@@ -48,7 +48,7 @@ function sectionRows(host, title, rows, expanded) {
   host.append(section);
 }
 
-export function mountWorkspace(root, {navigation, actions, find, getCommands, inspect, overview}) {
+export function mountWorkspace(root, {navigation, actions, find, getCommands, inspect, overview, allow = () => true}) {
   const field = name => root.querySelector("[data-" + name + "]");
   const workspace = root.querySelector(".pgb-workspace");
   const nav = field("workspace-nav");
@@ -129,7 +129,7 @@ export function mountWorkspace(root, {navigation, actions, find, getCommands, in
 
   function navigate(id) {
     const item = navItems.get(id);
-    if (!item) return;
+    if (!item || !allow(id)) return;
     if (settings.recent[0] !== id) {
       settings.recent = [id,...settings.recent.filter(entry=>entry !== id)].slice(0,6);
       save();
