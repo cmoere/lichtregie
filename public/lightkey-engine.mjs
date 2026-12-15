@@ -3,6 +3,9 @@
    priority, then the cue or frame priority, then the latest activation wins (LTP). Fades blend
    from what is on stage. Output: per-fixture DMX values for Lichtregie's safe output pipeline. */
 
+import {applyCurve, applyPgbEffect, effectFeature} from "./lightkey-effects.mjs";
+import {cellMaps} from "./lightkey-fixtures.mjs";
+
 const TAU = Math.PI * 2;
 const clamp = (value, min = 0, max = 1) => Math.min(max, Math.max(min, value));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -10,6 +13,8 @@ const discreteFeatures = new Set(["Shutter"]);
 const DEFAULT_TILT_ZERO = Math.PI / 2;
 
 export const featureKeys = {Intensity: ["intensity"], Color: ["color", "white"], PanTilt: ["pan", "tilt"], Shutter: ["shutter", "strobe"], Zoom: ["zoom"]};
+/** Keys that exist per pixel (cell); everything else belongs to the whole fixture. */
+const cellKeys = new Set(["intensity", "color", "white"]);
 
 function rectsAttached(a, b) {
   const touchX = Math.abs(a.x + a.width - b.x) <= 1.5 || Math.abs(b.x + b.width - a.x) <= 1.5;
@@ -67,6 +72,7 @@ function applyEffect(effect, values, time, index, count, rate) {
 }
 
 export function createLightkeyEngine(program, {now = () => performance.now() / 1000} = {}) {
+  let locked = false;
   let lightkey = program;
   let master = 1;
   let frozen = null;
@@ -120,11 +126,12 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
   function level(activation, at) {
     if (!activation) return 0;
     const progress = activation.duration > 0 ? clamp((at - activation.changed) / activation.duration) : 1;
-    return lerp(activation.from, activation.target, progress);
+    return lerp(activation.from, activation.target, applyCurve(activation.curve, progress));
   }
 
-  function setCue(cueId, on, {source = null, fade} = {}) {
+  function setCue(cueId, on, {source = null, fade, force = false} = {}) {
     if (!lightkey.cues[cueId]) return false;
+    if (locked && lightkey.cues[cueId].requiresUnlock && !force) return false;
     const at = time();
     const current = cues.get(cueId);
     const from = level(current, at);
@@ -137,9 +144,9 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
         }
       }
       cues.set(cueId, {from, target: 1, changed: at, duration: fade ?? cueFade(cueId, "in", source), order: ++order, source: source ?? current?.source ?? null,
-        started: current?.target > 0 ? current.started : at});
+        started: current?.target > 0 ? current.started : at, curve: lightkey.cues[cueId].curve ?? "linear"});
     } else if (current) {
-      cues.set(cueId, {...current, from, target: 0, changed: at, duration: fade ?? cueFade(cueId, "out", current.source)});
+      cues.set(cueId, {...current, from, target: 0, changed: at, duration: fade ?? cueFade(cueId, "out", current.source), curve: lightkey.cues[cueId].curve ?? "linear"});
     }
     changed();
     return true;
@@ -210,7 +217,7 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
     const step = steps[path[position]];
     const fade = sequence.beatControlled ? Math.min(sequence.crossfade, stepTime(step)) : sequence.crossfade;
     const hold = stepTime(step) - fade;
-    const weight = fade > 0 && elapsed > hold ? clamp((elapsed - hold) / fade) : 0;
+    const weight = fade > 0 && elapsed > hold ? applyCurve(sequence.curve, (elapsed - hold) / fade) : 0;
     return {from: pick(0), to: pick(1), weight, finished: false};
   }
 
@@ -272,25 +279,74 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
 
     const fixtureIds = Object.keys(lightkey.fixtures ?? {});
     const values = Object.fromEntries(fixtureIds.map(id => [id, {}]));
+    const cellsOf = fixtureId => Math.max(1, Math.trunc(lightkey.fixtures?.[fixtureId]?.cells ?? 1));
     for (const layer of layers) {
-      for (const [fixtureId, entry] of Object.entries(layer.fixtures)) {
+      const entries = {...layer.fixtures};
+      const units = new Map();
+      for (const effect of layer.effects ?? []) {
+        if (effect.engine !== "pgb") continue;
+        let total = 0;
+        const offsets = new Map();
+        for (const fixtureId of effect.fixtures) {
+          if (!values[fixtureId]) continue;
+          if (!entries[fixtureId]) entries[fixtureId] = {features: [], segments: [{}]};
+          offsets.set(fixtureId, total);
+          total += effect.pixels && effectFeature(effect) !== "PanTilt" ? cellsOf(fixtureId) : 1;
+        }
+        units.set(effect, {offsets, total});
+      }
+      for (const [fixtureId, entry] of Object.entries(entries)) {
         const target = values[fixtureId];
         if (!target) continue;
-        const segment = {...entry.segments?.[0]};
-        if (segment.intensity !== undefined) segment.intensity *= layer.intensity;
+        const info = lightkey.fixtures[fixtureId];
+        const count = cellsOf(fixtureId);
+        const features = new Set(entry.features ?? []);
+        const segments = [];
+        for (let cell = 0; cell < count; cell++) {
+          const segment = {...entry.segments?.[0], ...(cell > 0 ? entry.segments?.[cell] : null)};
+          if (segment.intensity !== undefined) segment.intensity *= layer.intensity;
+          segments.push(segment);
+        }
         for (const effect of layer.effects ?? []) {
-          if (!effect.fixtures.length || effect.fixtures.includes(fixtureId)) {
-            applyEffect(effect, segment, at, Math.max(0, effect.fixtures.indexOf(fixtureId)), effect.fixtures.length, layer.speed * bpm / 60);
+          if (effect.engine === "pgb") {
+            const unit = units.get(effect);
+            if (!unit?.offsets.has(fixtureId)) continue;
+            const feature = effectFeature(effect);
+            features.add(feature);
+            const perCell = effect.pixels && feature !== "PanTilt";
+            segments.forEach((segment, cell) => {
+              // Effects run on top of what lower layers already put on stage.
+              for (const key of featureKeys[feature] ?? []) {
+                if (segment[key] !== undefined) continue;
+                const below = cell > 0 && cellKeys.has(key) ? target.cells?.[cell]?.[key] ?? target[key] : target[key];
+                if (key === "intensity") segment.intensity = (below ?? 1) * layer.intensity;
+                else if (below !== undefined) segment[key] = Array.isArray(below) ? [...below] : below;
+              }
+              applyPgbEffect(effect, segment, {time: at, bpm, speed: layer.speed, unit: unit.offsets.get(fixtureId) + (perCell ? cell : 0),
+                units: unit.total, tiltZero: info?.tiltZero ?? DEFAULT_TILT_ZERO});
+            });
+          } else if (!effect.fixtures.length || effect.fixtures.includes(fixtureId)) {
+            for (const segment of segments) applyEffect(effect, segment, at, Math.max(0, effect.fixtures.indexOf(fixtureId)), effect.fixtures.length, layer.speed * bpm / 60);
           }
         }
-        for (const feature of entry.features ?? []) {
+        for (const feature of features) {
           if (feature.startsWith("custom--")) {
             target.custom = {...target.custom, [feature]: mixValue(feature, feature, target.custom?.[feature], entry.custom?.[feature], layer.weight)};
             continue;
           }
           for (const key of featureKeys[feature] ?? []) {
-            if (segment[key] === undefined) continue;
-            target[key] = mixValue(feature, key, target[key] ?? defaults(key), segment[key], layer.weight);
+            if (count > 1 && cellKeys.has(key)) {
+              target.cells ??= Array.from({length: count}, () => ({}));
+              segments.forEach((segment, cell) => {
+                if (segment[key] === undefined) return;
+                const slot = target.cells[cell] ??= {};
+                slot[key] = mixValue(feature, key, slot[key] ?? defaults(key), segment[key], layer.weight);
+              });
+              if (target.cells[0]?.[key] !== undefined) target[key] = target.cells[0][key];
+              continue;
+            }
+            if (segments[0][key] === undefined) continue;
+            target[key] = mixValue(feature, key, target[key] ?? defaults(key), segments[0][key], layer.weight);
           }
         }
       }
@@ -330,6 +386,28 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
       if (map.color.blue) put(map.color.blue, color[2] * gain);
       if (map.color.white) put(map.color.white, (state.white ?? 0) * gain);
       for (const name of ["amber", "uv", "lime", "cyan", "warm-white", "cold-white", "indigo"]) if (map.color[name]) put(map.color[name], 0);
+      const cells = cellMaps(fixture, mode);
+      let cellOutput = null;
+      if (cells.length) {
+        const factor = info.ignoresMaster ? 1 : master;
+        const states = cells.map((_, cell) => state.cells?.[cell] ?? state);
+        const levels = states.map(cell => clamp((cell.intensity ?? state.intensity ?? 0) * factor));
+        const peak = Math.max(0, ...levels);
+        if (map.intensity) put(map.intensity, peak);
+        cellOutput = [];
+        cells.forEach((cellMap, cell) => {
+          const relative = map.intensity ? (peak > 0 ? levels[cell] / peak : 0) : levels[cell];
+          let cellGain = relative;
+          if (cellMap.intensity) { put(cellMap.intensity, relative); cellGain = 1; }
+          const cellColor = states[cell].color ?? [1, 1, 1];
+          if (cellMap.color.red) put(cellMap.color.red, cellColor[0] * cellGain);
+          if (cellMap.color.green) put(cellMap.color.green, cellColor[1] * cellGain);
+          if (cellMap.color.blue) put(cellMap.color.blue, cellColor[2] * cellGain);
+          if (cellMap.color.white) put(cellMap.color.white, (states[cell].white ?? 0) * cellGain);
+          for (const name of ["amber", "uv", "lime", "cyan", "warm-white", "cold-white", "indigo"]) if (cellMap.color[name]) put(cellMap.color[name], 0);
+          cellOutput.push({intensity: levels[cell], color: cellColor});
+        });
+      }
       const tiltZero = info.tiltZero ?? DEFAULT_TILT_ZERO;
       if (map.pan) put(map.pan.channel, .5 + (state.pan ?? 0) * 180 / Math.PI / (map.pan.range || 540) * (info.invertPan ? -1 : 1));
       if (map.tilt) put(map.tilt.channel, .5 + ((state.tilt ?? tiltZero) - tiltZero) * 180 / Math.PI / (map.tilt.range || 270) * (info.invertTilt ? -1 : 1));
@@ -351,7 +429,7 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
         const byte = Math.round(range[0] + (range[1] - range[0]) * clamp(value?.[1] ?? 0));
         raw[target.channel] = channel.fine ? byte * 256 : byte;
       }
-      out.push({values: raw, intensity, color, pan: state.pan, tilt: state.tilt, shutter: state.shutter ?? 1});
+      out.push({values: raw, intensity, color, pan: state.pan, tilt: state.tilt, shutter: state.shutter ?? 1, cells: cellOutput});
     }
     return out;
   }
@@ -473,12 +551,19 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
     deactivateAll() { for (const id of [...cues.keys()]) if (cueActive(id)) setCue(id, false); presets.clear(); sequences.clear(); changed(); },
     cuelistGo, cuelistBack: listId => cuelistGo(listId, -1), cuelistStop,
     cuelistState: listId => cuelists.get(listId) ?? {index: -1, running: false},
-    override(fixtureUuid, feature, data) {
+    override(fixtureUuid, feature, data, cell = null) {
       const current = overrides.get(fixtureUuid) ?? {data: {features: [], segments: [{}], custom: {}}, order: 0};
       const next = structuredClone(current);
       if (!next.data.features.includes(feature)) next.data.features.push(feature);
       if (feature.startsWith("custom--")) next.data.custom[feature] = data.value;
-      else Object.assign(next.data.segments[0], data);
+      else if (Number.isInteger(cell) && cell >= 0 && Object.keys(data).every(key => cellKeys.has(key))) {
+        while (next.data.segments.length <= cell) next.data.segments.push({});
+        Object.assign(next.data.segments[cell], data);
+      } else {
+        Object.assign(next.data.segments[0], data);
+        // A fixture-wide value replaces earlier per-pixel values of the same keys.
+        for (const segment of next.data.segments.slice(1)) for (const key of Object.keys(data)) delete segment[key];
+      }
       next.order = ++order;
       overrides.set(fixtureUuid, next);
       changed();
@@ -515,6 +600,36 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
       return live;
     },
     preview: at => evaluate(at ?? time()),
+    /** Running state for "restore last state on start" (no fades, no Design overrides). */
+    exportState() {
+      const ids = map => [...map.keys()];
+      return {version: 1, cues: [...cues].filter(([, activation]) => activation.target > 0).map(([id, activation]) => [id, activation.source ?? null]),
+        presets: ids(presets), sequences: ids(sequences), faders: [...faders], frameModifiers: [...frameModifiers],
+        cuelists: [...cuelists].filter(([, state]) => state.index >= 0).map(([id, state]) => [id, state.index]), master, bpm};
+    },
+    importState(state) {
+      if (state?.version !== 1) return false;
+      cues.clear(); presets.clear(); sequences.clear(); faders.clear(); frameModifiers.clear(); cuelists.clear();
+      const at = time();
+      for (const [id, value] of Array.isArray(state.faders) ? state.faders : []) if (buttonOf.has(id) && Number.isFinite(value)) faders.set(id, clamp(value));
+      for (const [id, value] of Array.isArray(state.frameModifiers) ? state.frameModifiers : []) if (value && typeof value === "object") frameModifiers.set(id, {...value});
+      for (const [id, source] of Array.isArray(state.cues) ? state.cues : []) {
+        if (!lightkey.cues[id]) continue;
+        cues.set(id, {from: 1, target: 1, changed: at, duration: 0, order: ++order, source: buttonOf.has(source) ? source : null, started: at, curve: "linear"});
+      }
+      for (const id of Array.isArray(state.presets) ? state.presets : []) if (lightkey.presets[id]) presets.set(id, {order: ++order, started: at});
+      for (const id of Array.isArray(state.sequences) ? state.sequences : []) if (lightkey.sequences[id]) sequences.set(id, {order: ++order, started: at});
+      for (const [id, index] of Array.isArray(state.cuelists) ? state.cuelists : []) {
+        const list = cuelist(id);
+        if (list && Number.isInteger(index) && index >= 0 && index < list.cues.length) cuelists.set(id, {index, running: true, changed: at});
+      }
+      if (Number.isFinite(state.master)) master = clamp(state.master);
+      if (Number.isFinite(state.bpm)) bpm = clamp(state.bpm, 20, 300);
+      changed();
+      return true;
+    },
+    setLocked(value) { locked = Boolean(value); changed(); },
+    get locked() { return locked; },
     lights,
     startup,
     subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); }

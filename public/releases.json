@@ -6,6 +6,124 @@
   ],
   "versions": [
     {
+      "line": "0.16",
+      "builds": [
+        {
+          "version": "0.16.0",
+          "releaseDate": "2026-12-15",
+          "overview": {
+            "label": {
+              "de": "Lightkey-Bereich: Effekte, Pixel und Live-Bedienung",
+              "en": "Lightkey area: effects, pixels and live operation"
+            },
+            "text": {
+              "de": "Effekt-Editor mit Auffächern und Bewegungsbahnen, bearbeitbare Presets und Sequenzen, Pixel-Steuerung, geteilte Live-Ansicht, Sperre, Überblendkurven, letzter Zustand beim Start und Tastenkürzel.",
+              "en": "Effect editor with fanning and movement paths, editable presets and sequences, pixel control, split Live view, lock, fade curves, last state on start and keyboard shortcuts."
+            }
+          },
+          "sections": {
+            "new": [
+              {
+                "label": {
+                  "de": "Effekt-Editor",
+                  "en": "Effect editor"
+                },
+                "text": {
+                  "de": "Zwölf Vorlagen für Dimmer, Farbe und Bewegung mit Tempo im Takt, Größe, Auffächern, Blöcken, Richtung und eigenen Bewegungsbahnen. Effekte laufen relativ zum Bühnenzustand.",
+                  "en": "Twelve templates for dimmer, colour and movement with beat-synced speed, size, fanning, blocks, direction and custom movement paths. Effects run relative to what is on stage."
+                }
+              },
+              {
+                "label": {
+                  "de": "Presets und Sequenzen bearbeiten",
+                  "en": "Edit presets and sequences"
+                },
+                "text": {
+                  "de": "In der Preset-Palette lassen sich Presets, Sequenzen und Gruppen umbenennen, verschieben, sortieren, duplizieren und löschen. Presets lassen sich in der Design-Ansicht ändern, Sequenzen haben einen Schritt-Editor.",
+                  "en": "Presets, sequences and groups can be renamed, moved, sorted, duplicated and deleted in the Preset Palette. Presets can be changed in the Design view, sequences have a step editor."
+                }
+              },
+              {
+                "label": {
+                  "de": "Pixel und Segmente",
+                  "en": "Pixels and segments"
+                },
+                "text": {
+                  "de": "LED-Bars und Mehrfachgeräte werden je Pixel gesteuert: in der Design-Ansicht, beim Auffächern und in Effekten wie dem Pixel-Lauflicht. Lightkey-Geräte mit mehreren Segmenten werden beim Import aufgeteilt.",
+                  "en": "LED bars and multi-cell fixtures are controlled per pixel: in the Design view, when fanning and in effects such as the pixel chase. Lightkey fixtures with several segments are split on import."
+                }
+              },
+              {
+                "label": {
+                  "de": "Geteilte Live-Ansicht",
+                  "en": "Split Live view"
+                },
+                "text": {
+                  "de": "Zwei Live-Seiten nebeneinander, Seiteneinstellungen mit Priorität und Standard-Überblendzeit.",
+                  "en": "Two Live pages side by side, page settings with priority and default fade."
+                }
+              },
+              {
+                "label": {
+                  "de": "Sperren",
+                  "en": "Lock"
+                },
+                "text": {
+                  "de": "Schützt den Lightkey-Bereich gegen Bearbeiten, auf Wunsch auch Cues, Fader und externe Steuerung. Cues lassen sich als „nur entsperrt auslösbar“ markieren.",
+                  "en": "Protects the Lightkey area against editing, optionally also cues, faders and external control. Cues can be marked as only working when unlocked."
+                }
+              },
+              {
+                "label": {
+                  "de": "Letzter Zustand und Tastenkürzel",
+                  "en": "Last state and shortcuts"
+                },
+                "text": {
+                  "de": "Aktive Cues, Presets, Fader, Master und Tempo kommen nach einem Neustart wieder. Eine Übersicht zeigt alle Tastenkürzel und Zuordnungen.",
+                  "en": "Active cues, presets, faders, master and tempo come back after a restart. An overview shows all keyboard shortcuts and assignments."
+                }
+              }
+            ],
+            "improved": [
+              {
+                "label": {
+                  "de": "Überblendkurven",
+                  "en": "Fade curves"
+                },
+                "text": {
+                  "de": "Cues und Sequenzen blenden linear, mit S-Kurve, schnell oder langsam startend über.",
+                  "en": "Cues and sequences fade linearly, with an S-curve, fast start or slow start."
+                }
+              },
+              {
+                "label": {
+                  "de": "Geräte aus dem Patch",
+                  "en": "Fixtures from the patch"
+                },
+                "text": {
+                  "de": "In PGB Light gepatchte Geräte lassen sich im Lightkey-Bereich nutzen, auch ohne Lightkey-Import.",
+                  "en": "Fixtures patched in PGB Light can be used in the Lightkey area, even without a Lightkey import."
+                }
+              }
+            ],
+            "fixed": [],
+            "known": [
+              {
+                "label": {
+                  "de": "Segment-Reihenfolge",
+                  "en": "Segment order"
+                },
+                "text": {
+                  "de": "Lightkey dokumentiert die Segment-Nummerierung nicht. Prüfe die Pixel-Reihenfolge importierter Mehrfachgeräte einmal an der Anlage.",
+                  "en": "Lightkey does not document segment numbering. Check the pixel order of imported multi-cell fixtures once on the rig."
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
       "line": "0.15",
       "builds": [
         {

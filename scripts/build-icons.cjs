@@ -13,7 +13,9 @@ const map = {
   qr:"QrCode", print:"Printer", wrench:"Wrench", loan:"ArrowLeftRight", purchase:"ShoppingCart", bug:"Bug",
   sidebar:"PanelLeft", inspector:"PanelRight", monitor:"Monitor", expand:"Maximize", undo:"Undo2", redo:"Redo2",
   star:"Star", alert:"TriangleAlert", power:"Zap", node:"Network", spark:"Sparkles", effect:"WandSparkles",
-  fog:"CloudFog", haze:"Wind", exit:"DoorOpen", truss:"Construction"
+  fog:"CloudFog", haze:"Wind", exit:"DoorOpen", truss:"Construction",
+  lock:"Lock", unlock:"LockOpen", keyboard:"Keyboard", copy:"Copy", trash:"Trash2", columns:"Columns2",
+  up:"ArrowUp", down:"ArrowDown", folder:"FolderPlus", route:"Route"
 };
 const icons = {};
 for (const [name, component] of Object.entries(map)) {

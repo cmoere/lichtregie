@@ -1,0 +1,182 @@
+/* PGB effect engine for the Lightkey area: effect templates with fanning across fixtures and
+   pixels, beat sync, movement paths and fade curves. Effects are plain data inside presets
+   ({engine: "pgb", type, fixtures, ...}) so they travel with the show file. */
+
+const TAU = Math.PI * 2;
+const clamp = (value, min = 0, max = 1) => Math.min(max, Math.max(min, value));
+const lerp = (a, b, t) => a + (b - a) * t;
+const frac = value => value - Math.floor(value);
+
+/** Fade curves for cues and sequence crossfades: progress 0..1 → level 0..1. */
+export const fadeCurves = Object.freeze({
+  linear: t => t,
+  s: t => t * t * (3 - 2 * t),
+  fast: t => 1 - (1 - t) ** 2,
+  slow: t => t * t
+});
+export const curveNames = [["linear", "Linear"], ["s", "S-Kurve"], ["fast", "Schnell starten"], ["slow", "Langsam starten"]];
+export function applyCurve(name, progress) {
+  return (fadeCurves[name] ?? fadeCurves.linear)(clamp(progress));
+}
+
+export const effectTemplates = Object.freeze([
+  {type: "dimmer-wave", feature: "Intensity", name: "Dimmer-Welle", width: .5},
+  {type: "dimmer-chase", feature: "Intensity", name: "Lauflicht", width: .3},
+  {type: "dimmer-ramp", feature: "Intensity", name: "Rampe", width: .5},
+  {type: "dimmer-sparkle", feature: "Intensity", name: "Funkeln", width: .2, speed: 2},
+  {type: "color-rainbow", feature: "Color", name: "Regenbogen", speed: .25},
+  {type: "color-fade", feature: "Color", name: "Zwei Farben überblenden", speed: .25},
+  {type: "color-chase", feature: "Color", name: "Farblauf", width: .5},
+  {type: "position-circle", feature: "PanTilt", name: "Kreis", speed: .25},
+  {type: "position-eight", feature: "PanTilt", name: "Acht", speed: .25},
+  {type: "position-pan", feature: "PanTilt", name: "Schwenken", speed: .25},
+  {type: "position-tilt", feature: "PanTilt", name: "Nicken", speed: .25},
+  {type: "position-path", feature: "PanTilt", name: "Eigene Bewegungsbahn", speed: .25}
+]);
+const templateByType = new Map(effectTemplates.map(item => [item.type, item]));
+
+/** Ready-made movement paths (points in -1..1, x = pan, y = tilt), closed loops. */
+export const pathTemplates = Object.freeze({
+  square: {name: "Quadrat", points: [[-1, -1], [1, -1], [1, 1], [-1, 1]]},
+  triangle: {name: "Dreieck", points: [[0, -1], [1, 1], [-1, 1]]},
+  diamond: {name: "Raute", points: [[0, -1], [1, 0], [0, 1], [-1, 0]]},
+  zigzag: {name: "Zickzack", points: [[-1, -1], [-.5, 1], [0, -1], [.5, 1], [1, -1], [.5, 1], [0, -1], [-.5, 1]]},
+  line: {name: "Linie", points: [[-1, 0], [1, 0]]}
+});
+
+export const fanModes = [["linear", "Gleichmäßig"], ["mirror", "Von der Mitte"], ["random", "Zufällig"]];
+
+export function effectFeature(effect) {
+  return templateByType.get(effect?.type)?.feature ?? "Intensity";
+}
+
+/** New effect with the template's defaults for the given fixtures (ordered). */
+export function newEffect(type, fixtures, extra = {}) {
+  const template = templateByType.get(type) ?? effectTemplates[0];
+  return {engine: "pgb", id: crypto.randomUUID().toUpperCase(), type: template.type, fixtures: [...fixtures],
+    speed: template.speed ?? 1, beatSync: true, size: 1, fan: 1, fanMode: "linear", blocks: 1, direction: 1,
+    width: template.width ?? .5, base: 0, pixels: true, colors: ["#ff0000", "#0040ff"],
+    points: template.type === "position-path" ? pathTemplates.square.points.map(point => [...point]) : [], ...extra};
+}
+
+/** Cleans an effect from a file or the editor; returns null if it is not a PGB effect. */
+export function normalizeEffect(input) {
+  if (input?.engine !== "pgb" || !templateByType.has(input.type)) return null;
+  const number = (value, fallback, min, max) => Number.isFinite(Number(value)) ? clamp(Number(value), min, max) : fallback;
+  const color = value => /^#[0-9a-f]{6}$/i.test(value) ? value.toLowerCase() : "#ffffff";
+  return {engine: "pgb", id: typeof input.id === "string" ? input.id : crypto.randomUUID().toUpperCase(), type: input.type,
+    fixtures: Array.isArray(input.fixtures) ? input.fixtures.filter(item => typeof item === "string").slice(0, 512) : [],
+    speed: number(input.speed, 1, .01, 20), beatSync: input.beatSync !== false, size: number(input.size, 1, 0, 1),
+    fan: number(input.fan, 1, 0, 4), fanMode: fanModes.some(([key]) => key === input.fanMode) ? input.fanMode : "linear",
+    blocks: Math.trunc(number(input.blocks, 1, 1, 64)), direction: Number(input.direction) < 0 ? -1 : 1,
+    width: number(input.width, .5, .02, 1), base: number(input.base, 0, 0, 1), pixels: input.pixels !== false,
+    colors: Array.isArray(input.colors) && input.colors.length >= 2 ? input.colors.slice(0, 2).map(color) : ["#ff0000", "#0040ff"],
+    points: Array.isArray(input.points) ? input.points.filter(point => Array.isArray(point) && point.length === 2)
+      .slice(0, 64).map(([x, y]) => [number(x, 0, -1, 1), number(y, 0, -1, 1)]) : []};
+}
+
+function hash(value) {
+  const seed = Math.sin(value * 12.9898 + 78.233) * 43758.5453;
+  return frac(seed);
+}
+
+/** Phase offset 0..1 of unit `index` among `count` units. */
+export function fanPhase(effect, index, count) {
+  if (count <= 1) return 0;
+  const blocks = Math.max(1, Math.min(count, effect.blocks || 1));
+  const size = Math.ceil(count / blocks);
+  const local = index % size;
+  const span = Math.min(size, count);
+  let position;
+  if (effect.fanMode === "mirror") position = span > 1 ? Math.abs(local - (span - 1) / 2) / span : 0;
+  else if (effect.fanMode === "random") position = hash(local + 1);
+  else position = local / span;
+  return position * (effect.fan ?? 1) * (effect.direction < 0 ? -1 : 1);
+}
+
+const hex = value => [1, 3, 5].map(offset => parseInt(value.slice(offset, offset + 2), 16) / 255);
+function hsvColor(hue) {
+  const h = frac(hue) * 6;
+  const x = 1 - Math.abs(h % 2 - 1);
+  return [[1, x, 0], [x, 1, 0], [0, 1, x], [0, x, 1], [x, 0, 1], [1, 0, x]][Math.min(5, Math.floor(h))];
+}
+
+/** Point on a closed Catmull-Rom path through `points` at position t (0..1). */
+export function pathPoint(points, t) {
+  if (!points?.length) return [0, 0];
+  if (points.length === 1) return points[0];
+  const count = points.length;
+  const scaled = frac(t) * count;
+  const index = Math.floor(scaled);
+  const local = scaled - index;
+  const p = offset => points[(index + offset + count) % count];
+  const [p0, p1, p2, p3] = [p(-1), p(0), p(1), p(2)];
+  const t2 = local * local, t3 = t2 * local;
+  return [0, 1].map(axis => .5 * (2 * p1[axis] + (-p0[axis] + p2[axis]) * local +
+    (2 * p0[axis] - 5 * p1[axis] + 4 * p2[axis] - p3[axis]) * t2 + (-p0[axis] + 3 * p1[axis] - 3 * p2[axis] + p3[axis]) * t3));
+}
+
+/** Movement offset (-1..1, -1..1) for position effects at cycle position c. */
+export function movement(effect, c) {
+  switch (effect.type) {
+    case "position-circle": return [Math.cos(c * TAU), Math.sin(c * TAU)];
+    case "position-eight": return [Math.sin(c * TAU), Math.sin(c * TAU * 2) / 2];
+    case "position-pan": return [Math.sin(c * TAU), 0];
+    case "position-tilt": return [0, Math.sin(c * TAU)];
+    case "position-path": return pathPoint(effect.points?.length ? effect.points : pathTemplates.square.points, c);
+    default: return [0, 0];
+  }
+}
+
+/** Waveform 0..1 of dimmer effects at cycle position c. */
+export function dimmerWave(effect, c, cycleIndex, unit) {
+  const width = clamp(effect.width ?? .5, .02, 1);
+  switch (effect.type) {
+    case "dimmer-chase": return c < width ? Math.sin(Math.PI * c / width) : 0;
+    case "dimmer-ramp": return 1 - c;
+    case "dimmer-sparkle": return hash(cycleIndex * 131 + unit * 17) < width ? 1 : 0;
+    default: return (1 - Math.cos(c * TAU)) / 2;
+  }
+}
+
+/**
+ * Applies a PGB effect to one segment (fixture or pixel) in place.
+ * time in seconds, bpm for beat sync, speed = cue/frame speed modifier.
+ */
+export function applyPgbEffect(effect, segment, {time, bpm = 120, speed = 1, unit = 0, units = 1, tiltZero = Math.PI / 2}) {
+  const rate = (effect.beatSync ? (effect.speed ?? 1) * bpm / 60 : (effect.speed ?? 1)) * speed;
+  const position = time * rate - fanPhase(effect, unit, units);
+  const c = frac(position);
+  const size = clamp(effect.size ?? 1);
+  const feature = effectFeature(effect);
+  if (feature === "Intensity") {
+    const base = clamp(effect.base ?? 0);
+    const wave = base + (1 - base) * dimmerWave(effect, c, Math.floor(position * 4), unit);
+    segment.intensity = (segment.intensity ?? 1) * (1 - size + size * wave);
+  } else if (feature === "Color") {
+    const [first, second] = (effect.colors ?? ["#ff0000", "#0040ff"]).map(hex);
+    let color;
+    if (effect.type === "color-rainbow") color = hsvColor(c);
+    else if (effect.type === "color-chase") color = c < clamp(effect.width ?? .5, .02, 1) ? second : first;
+    else { const t = (1 - Math.cos(c * TAU)) / 2; color = first.map((value, index) => lerp(value, second[index], t)); }
+    const current = segment.color ?? [1, 1, 1];
+    segment.color = color.map((value, index) => lerp(current[index], value, size));
+  } else if (feature === "PanTilt") {
+    const [x, y] = movement(effect, c);
+    segment.pan = (segment.pan ?? 0) + x * size * Math.PI / 2;
+    segment.tilt = (segment.tilt ?? tiltZero) + y * size * Math.PI / 4;
+  }
+  return segment;
+}
+
+/**
+ * Static fan for the Design view: spreads `from`..`to` over the ordered selection.
+ * mode "linear" runs edge to edge, "mirror" from the centre outwards.
+ */
+export function fanValues(count, from, to, mode = "linear") {
+  return Array.from({length: count}, (_, index) => {
+    if (count <= 1) return from;
+    const t = mode === "mirror" ? Math.abs(index - (count - 1) / 2) / ((count - 1) / 2) : index / (count - 1);
+    return Array.isArray(from) ? from.map((value, axis) => lerp(value, to[axis], t)) : lerp(from, to, t);
+  });
+}

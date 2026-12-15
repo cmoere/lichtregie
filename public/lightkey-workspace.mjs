@@ -1,19 +1,23 @@
 import {localize} from "./i18n.mjs";
-import {attachIcon} from "./icons.mjs";
+import {keyboardShortcut, shortcutLabel} from "./commands.mjs";
 import {createLightkeyEngine} from "./lightkey-engine.mjs";
 import {importLightkeyProject} from "./lightkey-import.mjs";
 import {createLightkeyControl} from "./lightkey-control.mjs";
+import {createPaletteEditor} from "./lightkey-palette.mjs";
+import {curveNames, effectTemplates, fanValues} from "./lightkey-effects.mjs";
+import {controllable, fixturePixels, mapFromMode} from "./lightkey-fixtures.mjs";
+import {button, el, field, hex, iconButton, read, rgb, slider, uid} from "./lightkey-ui.mjs";
 
-/* Lightkey area: Live view (pages, cue buttons, faders, frames with modifiers, cuelists),
-   Preset Palette (presets, groups, sequences), Design view (preview, selection, properties),
-   beat, blind mode, freeze and master dimmer. Imports .lightkeyproj files. */
+/* Lightkey area: Live view (pages, split view, cue buttons, faders, frames with modifiers,
+   cuelists, page priority, lock), Preset Palette (presets, groups, sequences, effects, all
+   editable), Design view (preview, pixels, fanning, effects), beat, blind mode, freeze,
+   master dimmer, restoring the last state on start and a keyboard shortcut overview. */
 
 const emptyProgram = () => ({format: 1, source: null, fixtures: {}, presets: {}, sequences: {}, palette: [], cues: {}, pages: [],
   bindings: [], settings: {bpm: 120}, stage: {width: 800, height: 600}, raw: {}});
-const uid = () => crypto.randomUUID().toUpperCase();
-const percent = value => `${Math.round(value * 100)} %`;
-const hex = color => "#" + color.map(value => Math.round(Math.min(1, Math.max(0, value)) * 255).toString(16).padStart(2, "0")).join("");
-const rgb = value => [1, 3, 5].map(offset => parseInt(value.slice(offset, offset + 2), 16) / 255);
+const mac = window.lichtregie?.platform === "darwin" || (!window.lichtregie && /Mac/.test(navigator.platform));
+const lockKey = "pgb-lightkey-lock-v1";
+const stateKey = id => `pgb-lightkey-state-v1:${id}`;
 
 export function normalizeLightkey(value) {
   if (!value || value.format !== 1 || typeof value !== "object") return null;
@@ -23,45 +27,83 @@ export function normalizeLightkey(value) {
   return program;
 }
 
-function el(tag, text = "", className = "") {
-  const node = document.createElement(tag);
-  if (text) node.textContent = localize(text);
-  if (className) node.className = className;
-  return node;
+function readStore(key) {
+  try { return JSON.parse(localStorage.getItem(key) ?? "null"); } catch { return null; }
 }
-function button(text, action, className = "", icon = null) {
-  const node = el("button", text, className);
-  node.type = "button";
-  node.addEventListener("click", action);
-  if (icon) attachIcon(node, icon);
-  return node;
-}
-function slider(label, value, min, max, step, onInput, format = percent) {
-  const wrap = el("label", "", "lk-slider");
-  const name = el("span", label);
-  const input = Object.assign(document.createElement("input"), {type: "range", min, max, step, value});
-  const output = el("output", format(Number(value)));
-  input.addEventListener("input", () => { output.textContent = format(input.valueAsNumber); onInput(input.valueAsNumber); });
-  input.setAttribute("aria-label", localize(label));
-  wrap.append(name, input, output);
-  return wrap;
+function writeStore(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch {/* Storage full or blocked: state is not remembered. */}
 }
 
-export function mountLightkeyWorkspace(host, {getState, save, applyImport, profileMode, visible, dialog, status, liveAllowed, request}) {
+export function mountLightkeyWorkspace(host, {getState, save, applyImport, profileMode, visible, dialog, status, liveAllowed, request, reservedKey = () => false}) {
   host.classList.add("lk-desk");
   let program = normalizeLightkey(getState().lightkey) ?? emptyProgram();
   const engine = createLightkeyEngine(program);
   let tab = "live";
-  let pageId = program.pages.find(page => page.selected)?.id ?? program.pages[0]?.id ?? null;
+  let panes = [program.pages.find(page => page.selected)?.id ?? program.pages[0]?.id ?? null];
+  let activePane = 0;
   let editing = false;
   let selectedButton = null;
   let selection = new Set();
+  let cell = "all";
+  let editingPreset = null;
   let live = false;
   let lastReport = null;
   let frame = 0;
+  let stateTimer = 0;
+  let lock = {on: false, cues: false, ...readStore(lockKey)};
 
   const persist = () => { program.settings.bpm = engine.bpm; save(program); };
-  const control = createLightkeyControl({engine, getProgram: () => program, selectPage: id => { pageId = id; render(); }, request, save: () => persist()});
+  const isLocked = () => lock.on;
+  const cuesLocked = () => lock.on && lock.cues;
+  const control = createLightkeyControl({engine, getProgram: () => program, selectPage: id => showPage(id), request, save: () => persist(), isLocked: cuesLocked});
+
+  // Fixtures: names, stage positions and pixel counts
+  const lichtregieFixture = uuid => getState().fixtures.find(item => item.id === program.fixtures[uuid]?.fixture);
+  const fixtureName = uuid => lichtregieFixture(uuid)?.name ?? program.fixtures[uuid]?.name ?? "?";
+  const fixturePosition = uuid => { const fixture = lichtregieFixture(uuid); return {x: fixture?.x ?? 0, y: fixture?.y ?? 0}; };
+  const cellsOf = uuid => Math.max(1, Math.trunc(program.fixtures[uuid]?.cells ?? 1));
+
+  /** Keeps pixel counts (and maps of PGB Light fixtures) in step with the patch. */
+  function syncFixtures() {
+    let dirty = false;
+    for (const info of Object.values(program.fixtures)) {
+      const fixture = getState().fixtures.find(item => item.id === info.fixture);
+      const mode = fixture && profileMode(fixture);
+      if (!mode) continue;
+      const pixels = fixturePixels(fixture, mode).length;
+      const cells = pixels > 1 ? pixels : 1;
+      if ((info.cells ?? 1) !== cells) { info.cells = cells; dirty = true; }
+      if (info.native) {
+        const map = mapFromMode(mode);
+        if (JSON.stringify(map) !== JSON.stringify(info.map)) { info.map = map; dirty = true; }
+      }
+    }
+    if (!program.settings.id) { program.settings.id = uid(); dirty = true; }
+    if (dirty) { engine.setProgram(program); persist(); }
+  }
+
+  /** Makes fixtures patched in PGB Light usable in the Lightkey area. */
+  function adoptFixtures() {
+    const used = new Set(Object.values(program.fixtures).map(info => info.fixture));
+    let added = 0;
+    for (const fixture of getState().fixtures) {
+      if (used.has(fixture.id)) continue;
+      const mode = profileMode(fixture);
+      if (!mode) continue;
+      const map = mapFromMode(mode);
+      const pixels = fixturePixels(fixture, mode).length;
+      if (!controllable(map, pixels > 1 ? [pixels] : [])) continue;
+      program.fixtures[uid()] = {fixture: fixture.id, name: fixture.name, map, cells: pixels > 1 ? pixels : 1, native: true};
+      added += 1;
+    }
+    engine.setProgram(program);
+    persist();
+    status(added ? `${added} Geräte aus dem Patch übernommen. Sie stehen jetzt in der Design-Ansicht.` : "Alle steuerbaren Geräte aus dem Patch sind bereits übernommen.");
+    render();
+  }
+
+  const palette = createPaletteEditor({getProgram: () => program, engine, persist, render: () => render(), status, getSelection: () => [...selection],
+    fixtureName, fixturePosition, cellsOf, openDesign: presetId => editPresetInDesign(presetId), isLocked, dialog});
 
   // Toolbar
   const toolbar = el("div", "", "lk-toolbar");
@@ -77,6 +119,7 @@ export function mountLightkeyWorkspace(host, {getState, save, applyImport, profi
   const importButton = button("Lightkey-Projekt importieren", () => fileInput.click(), "", "upload");
   const reportButton = button("Importbericht", () => showReport(), "", "find");
   const masterControl = slider("Master", 1, 0, 1, .01, value => engine.setMaster(value));
+  const masterInput = masterControl.querySelector("input");
   const bpmLabel = el("strong", "", "lk-bpm");
   const beatDot = el("span", "", "lk-beat-dot");
   const tapButton = button("Tap", () => { engine.tap(); renderBeat(); persist(); });
@@ -92,11 +135,27 @@ export function mountLightkeyWorkspace(host, {getState, save, applyImport, profi
     live = !live;
     render();
   }, "lk-live-toggle");
-  toolbar.append(tabs, el("span", "", "lk-spacer"), bpmLabel, beatDot, tapButton, halfButton, doubleButton, bpmButton, blindButton, cancelBlind, freezeButton, masterControl, liveButton, importButton, reportButton, fileInput);
+  const lockButton = button("Sperren", () => {
+    if (!lock.on) return setLock(true);
+    if (window.confirm(localize("Sperre aufheben? Danach lassen sich Seiten, Presets und Cues wieder bearbeiten."))) setLock(false);
+  }, "lk-lock", "lock");
+  const keysButton = iconButton("Tastenkürzel", "keyboard", () => showShortcuts());
+  const settingsButton = iconButton("Einstellungen des Lightkey-Bereichs", "settings", () => showSettings());
+  toolbar.append(tabs, el("span", "", "lk-spacer"), bpmLabel, beatDot, tapButton, halfButton, doubleButton, bpmButton, blindButton, cancelBlind, freezeButton,
+    masterControl, liveButton, importButton, reportButton, lockButton, keysButton, settingsButton, fileInput);
   const body = el("div", "", "lk-body");
   const footer = el("p", "", "lk-status");
   footer.setAttribute("role", "status");
   host.append(toolbar, body, footer);
+
+  function setLock(on) {
+    lock = {...lock, on};
+    writeStore(lockKey, lock);
+    engine.setLocked(on);
+    if (on) { editing = false; selectedButton = null; if (tab !== "live") tab = "live"; }
+    status(on ? "Lightkey-Bereich gesperrt. Zum Entsperren auf „Gesperrt“ klicken." : "Sperre aufgehoben.");
+    render();
+  }
 
   fileInput.addEventListener("change", async () => {
     const file = fileInput.files?.[0];
@@ -113,9 +172,14 @@ export function mountLightkeyWorkspace(host, {getState, save, applyImport, profi
       const {classes, ...summary} = result.report;
       program.source = {...program.source, report: summary};
       program.fixtures = Object.fromEntries(Object.entries(program.fixtures).filter(([, item]) => applied.has(item.fixture)));
+      program.settings.id = uid();
       engine.setProgram(program);
       engine.setBpm(program.settings.bpm);
-      pageId = program.pages.find(page => page.selected)?.id ?? program.pages[0]?.id ?? null;
+      panes = [program.pages.find(page => page.selected)?.id ?? program.pages[0]?.id ?? null];
+      selection = new Set();
+      editingPreset = null;
+      palette.reset();
+      syncFixtures();
       persist();
       engine.deactivateAll();
       engine.startup();
@@ -128,124 +192,271 @@ export function mountLightkeyWorkspace(host, {getState, save, applyImport, profi
     }
   });
 
-  function showReport() {
-    const report = lastReport ?? program.source?.report;
-    dialog("Lightkey-Importbericht", [], () => {}, ({actions, dialog: modal}) => {
-      const content = el("div", "", "lk-report");
-      if (!report) content.append(el("p", "Noch kein Lightkey-Projekt importiert."));
-      else {
-        const counts = report.counts ?? {};
-        const rows = [["Datei", report.fileName], ["Lightkey-Version", report.appVersion || "unbekannt"], ["Geräteprofile", counts.profiles], ["Geräte", counts.fixtures],
-          ["Universen", counts.universes], ["Presets", counts.presets], ["Sequenzen", counts.sequences], ["Cues", counts.cues], ["Live-Seiten", counts.pages],
-          ["Zuordnungen (MIDI, Tasten)", counts.bindings], ["Native Effekte", counts.effects], ["Bühnenpositionen", counts.stagePositions]];
-        const list = el("dl");
-        for (const [label, value] of rows) list.append(el("dt", label), el("dd", String(value ?? "–")));
-        content.append(list);
-        for (const [title, items] of [["Angenähert", report.approximated], ["Unverändert gespeichert, noch ohne Funktion", report.kept], ["Hinweise", report.warnings]]) {
-          if (!items?.length) continue;
-          content.append(el("h3", title));
-          const ul = el("ul");
-          for (const item of items) ul.append(el("li", item));
-          content.append(ul);
-        }
-        content.append(el("p", "Pan und Tilt rechnet PGB Light aus den Lightkey-Winkeln um. Prüfe die Ausrichtung der Moving Heads in der Design-Ansicht unter „Montage“ einmal an der Anlage. Stroboskop- und Makrokanäle bleiben durch die Sicherheitsprüfung von PGB Light gesperrt."));
-      }
-      actions.before?.(content);
+  /** Shows content in the app dialog without a submit button. */
+  function infoDialog(title, content) {
+    dialog(title, [], () => {}, ({dialog: modal}) => {
       queueMicrotask(() => {
         const form = modal.querySelector("form");
         if (form && !form.contains(content)) form.querySelector("h2")?.after(content);
         form?.querySelector("button:not([type=button])")?.remove();
+        const close = [...(form?.querySelectorAll("button") ?? [])].find(node => node.textContent.trim() === "Abbrechen");
+        if (close) close.lastChild.textContent = localize("Schließen");
       });
     });
   }
 
-  // Live view
-  function livePage() {
-    const page = program.pages.find(item => item.id === pageId) ?? program.pages[0];
-    const wrap = el("div", "", "lk-live");
-    const pageBar = el("div", "", "lk-pages");
-    for (const item of program.pages) {
-      const node = button(item.name, () => { pageId = item.id; selectedButton = null; render(); });
-      node.setAttribute("aria-pressed", String(item.id === page?.id));
-      pageBar.append(node);
+  function showReport() {
+    const report = lastReport ?? program.source?.report;
+    const content = el("div", "", "lk-report");
+    if (!report) content.append(el("p", "Noch kein Lightkey-Projekt importiert."));
+    else {
+      const counts = report.counts ?? {};
+      const rows = [["Datei", report.fileName], ["Lightkey-Version", report.appVersion || "unbekannt"], ["Geräteprofile", counts.profiles], ["Geräte", counts.fixtures],
+        ["Universen", counts.universes], ["Presets", counts.presets], ["Sequenzen", counts.sequences], ["Cues", counts.cues], ["Live-Seiten", counts.pages],
+        ["Zuordnungen (MIDI, Tasten)", counts.bindings], ["Native Effekte", counts.effects], ["Bühnenpositionen", counts.stagePositions]];
+      const list = el("dl");
+      for (const [label, value] of rows) list.append(el("dt", label), el("dd", String(value ?? "–")));
+      content.append(list);
+      for (const [title, items] of [["Angenähert", report.approximated], ["Unverändert gespeichert, noch ohne Funktion", report.kept], ["Hinweise", report.warnings]]) {
+        if (!items?.length) continue;
+        content.append(el("h3", title));
+        const ul = el("ul");
+        for (const item of items) ul.append(el("li", item));
+        content.append(ul);
+      }
+      content.append(el("p", "Pan und Tilt rechnet PGB Light aus den Lightkey-Winkeln um. Prüfe die Ausrichtung der Moving Heads in der Design-Ansicht unter „Montage“ einmal an der Anlage. Stroboskop- und Makrokanäle bleiben durch die Sicherheitsprüfung von PGB Light gesperrt."));
     }
-    pageBar.append(button("Neue Seite", () => {
-      dialog("Neue Live-Seite", [["name", "Name", `Seite ${program.pages.length + 1}`, {required: true, maxLength: 60}]], ({name}) => {
-        const created = {id: uid(), name: name.trim(), fade: .3, priority: 0, items: []};
-        program.pages.push(created);
-        pageId = created.id;
-        engine.setProgram(program);
-        persist();
-        render();
-      });
-    }, "", "plus"));
-    const editToggle = button(editing ? "Bearbeiten beenden" : "Bearbeiten", () => { editing = !editing; selectedButton = null; render(); }, "", "edit");
-    pageBar.append(el("span", "", "lk-spacer"), button("Cue aus aktiven Presets", () => cueFromPalette(page), "", "plus"),
-      button("Alle Cues aus", () => engine.deactivateAll(), "", "close"), editToggle);
-    wrap.append(pageBar);
-    if (!page) {
+    infoDialog("Lightkey-Importbericht", content);
+  }
+
+  // Settings
+  function showSettings() {
+    dialog("Lightkey-Bereich einstellen", [
+      ["restore", "Beim Start den letzten Zustand wiederherstellen (aktive Cues, Presets, Fader, Master, Tempo)", program.settings.restoreState !== false, {type: "checkbox"}],
+      ["lockCues", "Beim Sperren auch Cues, Fader und externe Steuerung sperren", lock.cues === true, {type: "checkbox"}]
+    ], ({restore, lockCues}) => {
+      program.settings.restoreState = restore;
+      lock = {...lock, cues: lockCues};
+      writeStore(lockKey, lock);
+      persist();
+      saveState();
+      render();
+    }, ({actions}) => {
+      const adopt = button("Geräte aus dem Patch übernehmen", () => adoptFixtures(), "", "plus");
+      adopt.disabled = isLocked();
+      adopt.title = localize("Macht in PGB Light gepatchte Geräte im Lightkey-Bereich steuerbar, auch ohne Lightkey-Import.");
+      actions.prepend(adopt);
+    });
+  }
+
+  // Restoring the last state on start
+  function saveState() {
+    clearTimeout(stateTimer);
+    stateTimer = 0;
+    if (!program.settings.id) return;
+    if (program.settings.restoreState === false) { try { localStorage.removeItem(stateKey(program.settings.id)); } catch {} return; }
+    writeStore(stateKey(program.settings.id), {engine: engine.exportState(), panes, savedAt: new Date().toISOString()});
+  }
+  const saveStateSoon = () => { if (!stateTimer) stateTimer = setTimeout(saveState, 800); };
+  function restoreState() {
+    const saved = program.settings.restoreState !== false && program.settings.id ? readStore(stateKey(program.settings.id)) : null;
+    if (saved?.engine && engine.importState(saved.engine)) {
+      masterInput.value = String(engine.master);
+      masterControl.querySelector("output").textContent = `${Math.round(engine.master * 100)} %`;
+      const known = new Set(program.pages.map(page => page.id));
+      const restored = Array.isArray(saved.panes) ? saved.panes.filter(id => known.has(id)).slice(0, 2) : [];
+      if (restored.length) panes = restored;
+      return true;
+    }
+    engine.startup();
+    return false;
+  }
+
+  // Live view
+  function showPage(id, pane = activePane) {
+    if (!program.pages.some(page => page.id === id)) return;
+    panes[Math.min(pane, panes.length - 1)] = id;
+    selectedButton = null;
+    saveStateSoon();
+    render();
+  }
+  const pageOf = index => program.pages.find(item => item.id === panes[index]) ?? program.pages[0];
+
+  function livePage() {
+    const wrap = el("div", "", "lk-live");
+    const bar = el("div", "", "lk-pages");
+    const locked = isLocked();
+    const page = pageOf(activePane);
+    if (!locked) {
+      bar.append(button("Neue Seite", () => {
+        dialog("Neue Live-Seite", [["name", "Name", `Seite ${program.pages.length + 1}`, {required: true, maxLength: 60}]], ({name}) => {
+          const created = {id: uid(), name: name.trim(), fade: .3, priority: 0, items: []};
+          program.pages.push(created);
+          panes[activePane] = created.id;
+          engine.setProgram(program);
+          persist();
+          render();
+        });
+      }, "", "plus"), button("Cue aus aktiven Presets", () => cueFromPalette(page), "", "plus"));
+    }
+    if (!cuesLocked()) bar.append(button("Alle Cues aus", () => engine.deactivateAll(), "", "close"));
+    const split = button(panes.length > 1 ? "Eine Seite" : "Geteilte Ansicht", () => toggleSplit(), "", "columns");
+    split.setAttribute("aria-pressed", String(panes.length > 1));
+    bar.append(el("span", "", "lk-spacer"), split);
+    if (!locked) bar.append(button(editing ? "Bearbeiten beenden" : "Bearbeiten", () => { editing = !editing; selectedButton = null; render(); }, "", "edit"));
+    wrap.append(bar);
+    if (!program.pages.length) {
       wrap.append(el("p", "Noch keine Live-Seite. Importiere ein Lightkey-Projekt oder lege eine Seite an.", "lk-empty"));
       return wrap;
     }
-    const canvas = el("div", "", "lk-canvas");
+    const grid = el("div", "", "lk-panes");
+    grid.dataset.split = String(panes.length > 1);
+    panes.forEach((_, index) => grid.append(livePane(index)));
+    wrap.append(grid);
+    return wrap;
+  }
+
+  function toggleSplit() {
+    if (panes.length > 1) { panes = [panes[activePane] ?? panes[0]]; activePane = 0; }
+    else {
+      const other = program.pages.find(page => page.id !== panes[0]) ?? program.pages[0];
+      panes = [panes[0], other?.id ?? null];
+    }
+    saveStateSoon();
+    render();
+  }
+
+  function livePane(index) {
+    const page = pageOf(index);
+    const pane = el("section", "", "lk-pane");
+    pane.dataset.active = String(index === activePane && panes.length > 1);
+    pane.addEventListener("pointerdown", () => { if (activePane !== index) { activePane = index; for (const node of body.querySelectorAll(".lk-pane")) node.dataset.active = String(node === pane && panes.length > 1); } }, true);
+    const chips = el("div", "", "lk-page-chips");
+    program.pages.forEach((item, position) => {
+      const node = button(item.name, () => { activePane = index; showPage(item.id, index); });
+      node.setAttribute("aria-pressed", String(item.id === page?.id));
+      if (position < 9) node.title = `${localize("Taste")} ${position + 1}`;
+      if (item.priority) node.append(el("small", `P${item.priority}`, "lk-badge"));
+      chips.append(node);
+    });
+    if (editing && page) chips.append(iconButton("Seite einstellen", "settings", () => pageSettings(page)));
+    pane.append(chips);
+    if (!page) return pane;
+    pane.append(canvas(page));
+    if (editing && selectedButton) {
+      const item = page.items.find(entry => entry.id === selectedButton);
+      if (item) pane.append(cueInspector(page, item));
+    }
+    return pane;
+  }
+
+  function pageSettings(page) {
+    dialog("Live-Seite einstellen", [
+      ["name", "Name", page.name, {required: true, maxLength: 60}],
+      ["fade", "Standard-Überblendzeit (s)", page.fade ?? .3, {type: "number", min: 0, max: 600, step: .1, required: true}],
+      ["priority", "Seitenpriorität (höher gewinnt)", page.priority ?? 0, {type: "number", min: -100, max: 100, step: 1, required: true}]
+    ], ({name, fade, priority}) => {
+      if (!Number.isFinite(fade) || !Number.isFinite(priority)) throw Error(localize("Prüfe Überblendzeit und Priorität."));
+      page.name = name.trim().slice(0, 60) || page.name;
+      page.fade = Math.max(0, fade);
+      page.priority = Math.trunc(Math.min(100, Math.max(-100, priority)));
+      engine.setProgram(program);
+      persist();
+      render();
+    }, ({actions, dialog: modal}) => {
+      const index = program.pages.indexOf(page);
+      const move = direction => {
+        const next = index + direction;
+        if (next < 0 || next >= program.pages.length) return;
+        [program.pages[index], program.pages[next]] = [program.pages[next], program.pages[index]];
+        persist();
+        modal.close();
+        render();
+      };
+      const remove = button("Seite löschen", () => {
+        if (!window.confirm(localize(`Live-Seite „${page.name}“ mit allen Tasten löschen? Cues, die nur hier liegen, werden ebenfalls entfernt.`))) return;
+        program.pages = program.pages.filter(item => item !== page);
+        const used = new Set(program.pages.flatMap(item => item.items.map(entry => entry.cue).filter(Boolean)));
+        for (const item of page.items) if (item.cue && !used.has(item.cue)) { engine.setCue(item.cue, false, {force: true}); delete program.cues[item.cue]; }
+        panes = panes.map(id => id === page.id ? program.pages[0]?.id ?? null : id);
+        engine.setProgram(program);
+        persist();
+        modal.close();
+        render();
+      }, "lk-danger", "trash");
+      actions.prepend(iconButton("Seite nach links", "arrowLeft", () => move(-1)), button("Nach rechts", () => move(1)), remove);
+      queueMicrotask(() => modal.querySelector("form label:last-of-type")?.after(el("p", "Cues auf Seiten mit höherer Priorität setzen sich gegen gleichzeitig aktive Cues anderer Seiten durch. Innerhalb gleicher Priorität gewinnt der zuletzt gestartete Cue.", "lk-hint")));
+    });
+  }
+
+  function canvas(page) {
+    const node_ = el("div", "", "lk-canvas");
     const width = Math.max(600, ...page.items.map(item => (item.rect?.x ?? 0) + (item.rect?.width ?? 0) + 20));
     const height = Math.max(320, ...page.items.map(item => (item.rect?.y ?? 0) + (item.rect?.height ?? 0) + 20));
-    canvas.style.aspectRatio = `${width} / ${height}`;
+    node_.style.aspectRatio = `${width} / ${height}`;
     const place = (node, rect) => Object.assign(node.style, {left: `${rect.x / width * 100}%`, top: `${rect.y / height * 100}%`,
       width: `${rect.width / width * 100}%`, height: `${rect.height / height * 100}%`});
+    const blocked = cuesLocked();
     for (const item of [...page.items].sort((a, b) => (a.kind === "frame" ? -1 : 0) - (b.kind === "frame" ? -1 : 0))) {
       if (item.kind === "frame") {
         const frameNode = el("section", "", "lk-frame");
         place(frameNode, item.rect);
         const head = el("header");
         head.append(el("b", item.name || "Frame"));
-        if (item.back) head.append(button("◀", () => engine.frameStep(item.id, -1), "lk-step"));
-        if (item.forward) head.append(button("▶", () => engine.frameStep(item.id, 1), "lk-step"));
+        if (!blocked) {
+          if (item.back) head.append(button("◀", () => engine.frameStep(item.id, -1), "lk-step"));
+          if (item.forward) head.append(button("▶", () => engine.frameStep(item.id, 1), "lk-step"));
+        }
         const values = engine.frameModifierValues(item.id);
         const mods = el("div", "", "lk-modifiers");
         mods.append(slider("Tempo", values.speed, 0, 4, .05, value => engine.setFrameModifier(item.id, "speed", value)),
           slider("Fade", values.fadeTime, 0, 2, .05, value => engine.setFrameModifier(item.id, "fadeTime", value)),
           slider("Dimmer", values.intensity, 0, 1, .01, value => engine.setFrameModifier(item.id, "intensity", value)));
-        head.append(button("Zurücksetzen", () => { engine.resetFrameModifier(item.id); render(); }, "lk-mini"));
+        if (blocked) for (const input of mods.querySelectorAll("input")) input.disabled = true;
+        else head.append(button("Zurücksetzen", () => { engine.resetFrameModifier(item.id); render(); }, "lk-mini"));
         frameNode.append(head, mods);
-        canvas.append(frameNode);
+        node_.append(frameNode);
       } else if (item.kind === "button") {
         const cue = program.cues[item.cue];
         const node = button(cue?.name ?? "Cue fehlt", () => {
           if (editing) { selectedButton = item.id; render(); return; }
-          if (item.behavior !== "flash") engine.toggleCue(item.cue, {source: item.id});
+          if (blocked) return;
+          if (item.behavior !== "flash" && !engine.toggleCue(item.cue, {source: item.id}) && cue?.requiresUnlock && isLocked()) status("Dieser Cue ist nur entsperrt auslösbar.", "warning");
         }, "lk-cue");
         if (item.behavior === "flash") {
-          node.addEventListener("pointerdown", () => { if (!editing) engine.setCue(item.cue, true, {source: item.id}); });
-          for (const type of ["pointerup", "pointerleave", "pointercancel"]) node.addEventListener(type, () => { if (!editing && engine.cueActive(item.cue)) engine.setCue(item.cue, false, {source: item.id}); });
+          node.addEventListener("pointerdown", () => { if (!editing && !blocked) engine.setCue(item.cue, true, {source: item.id}); });
+          for (const type of ["pointerup", "pointerleave", "pointercancel"]) node.addEventListener(type, () => { if (!editing && !blocked && engine.cueActive(item.cue)) engine.setCue(item.cue, false, {source: item.id}); });
         }
         node.dataset.cue = item.cue;
         node.dataset.button = item.id;
+        if (blocked || (cue?.requiresUnlock && isLocked())) node.setAttribute("aria-disabled", "true");
+        if (cue?.requiresUnlock) node.dataset.protected = "true";
         if (item.color) node.style.setProperty("--cue-color", item.color);
         if (selectedButton === item.id) node.dataset.selected = "true";
         node.append(el("i", "", "lk-cue-level"));
         place(node, item.rect);
-        canvas.append(node);
+        node_.append(node);
       } else if (item.kind === "fader") {
         const cue = program.cues[item.cue];
         const node = el("label", "", "lk-fader");
         node.append(el("span", cue?.name ?? "Fader"));
-        const input = Object.assign(document.createElement("input"), {type: "range", min: 0, max: 1, step: .01, value: engine.fader(item.id)});
+        const input = Object.assign(document.createElement("input"), {type: "range", min: 0, max: 1, step: .01, value: engine.fader(item.id), disabled: blocked});
         input.addEventListener("input", () => engine.setFader(item.id, input.valueAsNumber));
         if (!item.vertical) node.dataset.horizontal = "true";
         node.append(input);
         place(node, item.rect);
-        canvas.append(node);
+        node_.append(node);
       } else if (item.kind === "text") {
         const node = el("div", item.text, "lk-text");
         place(node, item.rect);
-        canvas.append(node);
+        node_.append(node);
       } else if (item.kind === "cuelist") {
         const node = el("section", "", "lk-cuelist");
         place(node, item.rect);
         const state = engine.cuelistState(item.id);
         const head = el("header");
-        head.append(el("b", item.name), button("GO", () => engine.cuelistGo(item.id), "lk-go"), button("Zurück", () => engine.cuelistBack(item.id)), button("Stopp", () => engine.cuelistStop(item.id)));
+        head.append(el("b", item.name));
+        if (!blocked) head.append(button("GO", () => { engine.cuelistGo(item.id); render(); }, "lk-go"), button("Zurück", () => { engine.cuelistBack(item.id); render(); }), button("Stopp", () => { engine.cuelistStop(item.id); render(); }));
         const ol = el("ol");
         item.cues.forEach((cueId, index) => {
           const li = el("li", program.cues[cueId]?.name ?? "Cue fehlt");
@@ -253,16 +464,14 @@ export function mountLightkeyWorkspace(host, {getState, save, applyImport, profi
           ol.append(li);
         });
         node.append(head, ol);
-        canvas.append(node);
+        node_.append(node);
       } else {
         const node = el("div", `${item.class ?? "Element"} (aus Lightkey, gespeichert)`, "lk-unknown");
         place(node, item.rect ?? {x: 0, y: 0, width: 160, height: 40});
-        canvas.append(node);
+        node_.append(node);
       }
     }
-    wrap.append(canvas);
-    if (editing && selectedButton) wrap.append(cueInspector(page, page.items.find(item => item.id === selectedButton)));
-    return wrap;
+    return node_;
   }
 
   function freeSlot(page) {
@@ -274,21 +483,21 @@ export function mountLightkeyWorkspace(host, {getState, save, applyImport, profi
     return {x: 20, y: 20 + taken.length * 10, width: 120, height: 60};
   }
 
+  function flatten(nodes) { return nodes.flatMap(node => node.kind === "group" ? flatten(node.children) : [node]); }
+
   function cueFromPalette(page) {
     if (!page) return status("Lege zuerst eine Live-Seite an.", "warning");
     const items = [];
-    const walk = nodes => nodes.forEach(node => {
-      if (node.kind === "group") walk(node.children);
-      else if (node.kind === "preset" && engine.presetActive(node.id)) items.push({kind: "preset", id: node.id});
+    for (const node of flatten(program.palette)) {
+      if (node.kind === "preset" && engine.presetActive(node.id)) items.push({kind: "preset", id: node.id});
       else if (node.kind === "sequence" && engine.sequenceActive(node.id)) items.push({kind: "sequence", id: node.id});
-    });
-    walk(program.palette);
+    }
     const designPreset = storeOverrides("Design");
     if (designPreset) items.push({kind: "preset", id: designPreset});
     if (!items.length) return status("Aktiviere zuerst Presets in der Preset-Palette oder stelle Geräte in der Design-Ansicht ein.", "warning");
     dialog("Neuer Cue", [["name", "Name", "Neuer Cue", {required: true, maxLength: 60}]], ({name}) => {
       const cueId = uid();
-      program.cues[cueId] = {name: name.trim(), items, fadeIn: 1, fadeOut: 1, hold: -1, priority: 0, intensity: 1, startup: false, shutdown: false, modifiers: {}};
+      program.cues[cueId] = {name: name.trim(), items, fadeIn: 1, fadeOut: 1, hold: -1, priority: 0, intensity: 1, curve: "linear", startup: false, shutdown: false, modifiers: {}};
       page.items.push({kind: "button", id: `${page.id}-${uid().slice(0, 8)}`, cue: cueId, rect: freeSlot(page), color: null, behavior: "toggle"});
       engine.setProgram(program);
       engine.clearOverrides();
@@ -302,44 +511,39 @@ export function mountLightkeyWorkspace(host, {getState, save, applyImport, profi
     const panel = el("aside", "", "lk-inspector");
     if (!cue) return panel;
     panel.append(el("h3", "Cue bearbeiten"));
-    const fields = [["name", "Name", cue.name, "text"], ["fadeIn", "Einblendzeit (s)", cue.fadeIn, "number"], ["fadeOut", "Ausblendzeit (s)", cue.fadeOut, "number"],
-      ["hold", "Haltezeit (s, leer = bis zum Ausschalten)", cue.hold > 0 ? cue.hold : "", "number"], ["priority", "Priorität", cue.priority, "number"],
-      ["intensity", "Intensität (%)", Math.round(cue.intensity * 100), "number"]];
-    const form = el("form", "", "lk-form");
-    for (const [key, label, value, type] of fields) {
-      const wrap = el("label", label);
-      const input = Object.assign(document.createElement("input"), {type, value, name: key, step: "any"});
-      wrap.append(input);
-      form.append(wrap);
-    }
-    const behavior = el("label", "Verhalten");
-    const select = document.createElement("select");
-    select.name = "behavior";
-    for (const [value, label] of [["toggle", "Umschalten"], ["flash", "Flash (solange gedrückt)"]]) select.add(new Option(localize(label), value, false, item.behavior === value));
-    behavior.append(select);
-    const color = el("label", "Farbe");
-    const colorInput = Object.assign(document.createElement("input"), {type: "color", name: "color", value: item.color ?? "#5a6670"});
-    color.append(colorInput);
-    const startup = el("label", "Beim Start aktivieren", "lk-check");
-    const startupInput = Object.assign(document.createElement("input"), {type: "checkbox", name: "startup", checked: cue.startup});
-    startup.prepend(startupInput);
-    form.append(behavior, color, startup);
+    const form = el("div", "", "lk-form");
+    const make = (label, kind, value, options) => { const entry = field(label, kind, value, options); form.append(entry.wrap); return entry.input; };
+    const name = make("Name", "text", cue.name, {maxLength: 60});
+    const fadeIn = make("Einblendzeit (s)", "number", cue.fadeIn, {min: 0, step: .1});
+    const fadeOut = make("Ausblendzeit (s)", "number", cue.fadeOut, {min: 0, step: .1});
+    const curve = make("Überblendkurve", "select", cue.curve ?? "linear", {choices: curveNames});
+    const hold = make("Haltezeit (s, leer = bis zum Ausschalten)", "number", cue.hold > 0 ? cue.hold : "", {min: 0, step: .1});
+    const priority = make("Priorität", "number", cue.priority, {step: 1});
+    const intensity = make("Intensität (%)", "number", Math.round(cue.intensity * 100), {min: 0, max: 100, step: 1});
+    const behavior = make("Verhalten", "select", item.behavior ?? "toggle", {choices: [["toggle", "Umschalten"], ["flash", "Flash (solange gedrückt)"]]});
+    const color = make("Farbe", "color", item.color ?? "#5a6670");
+    const startup = make("Beim Start aktivieren", "checkbox", cue.startup === true);
+    const protectedCue = make("Nur entsperrt auslösbar", "checkbox", cue.requiresUnlock === true);
     const actions = el("div", "", "lk-actions");
     actions.append(button("Übernehmen", () => {
-      const data = new FormData(form);
-      cue.name = String(data.get("name") || cue.name).slice(0, 60);
-      for (const key of ["fadeIn", "fadeOut", "priority"]) { const value = Number(data.get(key)); if (Number.isFinite(value)) cue[key] = key === "priority" ? Math.trunc(value) : Math.max(0, value); }
-      const hold = Number(data.get("hold"));
-      cue.hold = data.get("hold") === "" || !(hold > 0) ? -1 : hold;
-      const intensity = Number(data.get("intensity"));
-      if (Number.isFinite(intensity)) cue.intensity = Math.min(1, Math.max(0, intensity / 100));
-      cue.startup = startupInput.checked;
-      item.behavior = select.value;
-      item.color = colorInput.value;
+      cue.name = String(name.value || cue.name).slice(0, 60);
+      for (const [key, input] of [["fadeIn", fadeIn], ["fadeOut", fadeOut], ["priority", priority]]) {
+        const value = read(input);
+        if (Number.isFinite(value)) cue[key] = key === "priority" ? Math.trunc(value) : Math.max(0, value);
+      }
+      cue.curve = curve.value;
+      const holdValue = read(hold);
+      cue.hold = holdValue > 0 ? holdValue : -1;
+      const level = read(intensity);
+      if (Number.isFinite(level)) cue.intensity = Math.min(1, Math.max(0, level / 100));
+      cue.startup = startup.checked;
+      cue.requiresUnlock = protectedCue.checked;
+      item.behavior = behavior.value;
+      item.color = color.value;
       engine.setProgram(program);
       persist();
       render();
-    }), button("Taste entfernen", () => {
+    }, "lk-primary", "check"), button("Taste entfernen", () => {
       page.items = page.items.filter(entry => entry !== item);
       for (const frameItem of page.items) if (frameItem.kind === "frame") frameItem.members = frameItem.members.filter(member => member !== item.id);
       if (!program.pages.some(other => other.items.some(entry => entry.cue === item.cue))) delete program.cues[item.cue];
@@ -347,58 +551,55 @@ export function mountLightkeyWorkspace(host, {getState, save, applyImport, profi
       engine.setProgram(program);
       persist();
       render();
-    }));
+    }, "lk-danger", "trash"));
     panel.append(form, actions);
     return panel;
   }
 
-  // Preset Palette
-  function palettePanel() {
-    const wrap = el("div", "", "lk-palette");
-    const head = el("div", "", "lk-pages");
-    head.append(el("b", "Preset-Palette"), el("span", "", "lk-spacer"), button("Alle Presets aus", () => {
-      for (const node of flatten(program.palette)) { engine.setPreset(node.id, false); engine.setSequence(node.id, false); }
-      render();
-    }, "", "close"));
-    wrap.append(head);
-    if (!program.palette.length) wrap.append(el("p", "Noch keine Presets. Stelle Geräte in der Design-Ansicht ein und speichere sie als Preset.", "lk-empty"));
-    wrap.append(tree(program.palette));
-    return wrap;
-  }
-  function flatten(nodes) { return nodes.flatMap(node => node.kind === "group" ? flatten(node.children) : [node]); }
-  function tree(nodes) {
-    const list = el("ul", "", "lk-tree");
-    for (const node of nodes) {
-      const li = el("li");
-      if (node.kind === "group") {
-        const details = el("details");
-        details.open = true;
-        const summary = el("summary", node.name);
-        if (node.exclusive) summary.append(el("small", "nur eines aktiv", "lk-badge"));
-        details.append(summary, tree(node.children));
-        li.append(details);
-      } else {
-        const item = node.kind === "preset" ? program.presets[node.id] : program.sequences[node.id];
-        const active = node.kind === "preset" ? engine.presetActive(node.id) : engine.sequenceActive(node.id);
-        const entry = button(item?.name ?? "fehlt", () => {
-          if (node.kind === "preset") engine.togglePreset(node.id); else engine.toggleSequence(node.id);
-          render();
-        }, "lk-preset", node.kind === "sequence" ? "play" : "faders");
-        entry.setAttribute("aria-pressed", String(active));
-        const fixtures = node.kind === "preset" ? Object.keys(item?.fixtures ?? {}).length : item?.steps.length;
-        const features = node.kind === "preset" ? [...new Set(Object.values(item?.fixtures ?? {}).flatMap(entry_ => entry_.features))]
-          .map(feature => feature.startsWith("custom--") ? "Funktion" : {Intensity: "Dimmer", Color: "Farbe", PanTilt: "Position", Shutter: "Shutter", Speed: "Tempo"}[feature] ?? feature) : [];
-        entry.append(el("small", node.kind === "preset" ? `${fixtures} Geräte · ${[...new Set(features)].join(", ")}${item?.effects?.length ? " · Effekt" : ""}` : `${fixtures} Schritte`));
-        li.append(entry);
+  // Design view
+  function editPresetInDesign(presetId) {
+    const preset = program.presets[presetId];
+    if (!preset) return;
+    engine.clearOverrides();
+    for (const [uuid, entry] of Object.entries(preset.fixtures ?? {})) {
+      for (const feature of entry.features ?? []) {
+        if (feature.startsWith("custom--")) { engine.override(uuid, feature, {value: entry.custom?.[feature]}); continue; }
+        const keys = {Intensity: ["intensity"], Color: ["color", "white"], PanTilt: ["pan", "tilt"], Shutter: ["shutter", "strobe"], Zoom: ["zoom"]}[feature] ?? [];
+        (entry.segments ?? [{}]).forEach((segment, index) => {
+          const data = Object.fromEntries(keys.filter(key => segment?.[key] !== undefined).map(key => [key, structuredClone(segment[key])]));
+          if (Object.keys(data).length) engine.override(uuid, feature, data, index > 0 ? index : null);
+        });
       }
-      list.append(li);
     }
-    return list;
+    selection = new Set(Object.keys(preset.fixtures ?? {}));
+    editingPreset = presetId;
+    tab = "design";
+    render();
   }
 
-  // Design view
   function designPanel() {
+    syncFixtures();
     const wrap = el("div", "", "lk-design");
+    const left = el("div", "", "lk-design-main");
+    if (editingPreset && program.presets[editingPreset]) {
+      const banner = el("div", "", "lk-banner");
+      banner.append(el("span", `${localize("Preset bearbeiten")}: „${program.presets[editingPreset].name}“`), button("Preset aktualisieren", () => {
+        const fixtures = overrideFixtures();
+        program.presets[editingPreset].fixtures = fixtures;
+        engine.clearOverrides();
+        engine.setProgram(program);
+        persist();
+        status(`Preset „${program.presets[editingPreset].name}“ aktualisiert.`);
+        editingPreset = null;
+        render();
+      }, "lk-primary", "save"), button("Abbrechen", () => { editingPreset = null; engine.clearOverrides(); render(); }));
+      left.append(banner);
+    }
+    const tools = el("div", "", "lk-actions");
+    const all = Object.keys(program.fixtures);
+    tools.append(button("Alle auswählen", () => { selection = new Set(all); render(); }), button("Auswahl aufheben", () => { selection = new Set(); render(); }));
+    if (!isLocked()) tools.append(button("Geräte aus dem Patch übernehmen", () => adoptFixtures(), "", "plus"));
+    left.append(tools);
     const preview = el("div", "", "lk-preview");
     preview.style.aspectRatio = `${program.stage.width || 800} / ${program.stage.height || 600}`;
     const fixtures = getState().fixtures;
@@ -411,75 +612,96 @@ export function mountLightkeyWorkspace(host, {getState, save, applyImport, profi
         render();
       }, "lk-fixture");
       node.dataset.uuid = uuid;
-      node.append(el("i", "", "lk-beam"), el("span", fixture.shortName || fixture.name));
+      if (cellsOf(uuid) > 1) {
+        const cells = el("span", "", "lk-cells");
+        for (let index = 0; index < cellsOf(uuid); index++) cells.append(el("i", "", "lk-cell"));
+        node.append(cells);
+      } else node.append(el("i", "", "lk-beam"));
+      node.append(el("span", fixture.shortName || fixture.name));
+      if (selection.has(uuid) && selection.size > 1) node.append(el("b", String([...selection].indexOf(uuid) + 1), "lk-order"));
       node.setAttribute("aria-label", fixture.name);
       node.setAttribute("aria-pressed", String(selection.has(uuid)));
       Object.assign(node.style, {left: `${fixture.x}%`, top: `${fixture.y}%`});
       preview.append(node);
     }
+    if (!all.length) preview.append(el("p", "Noch keine Geräte im Lightkey-Bereich. Importiere ein Lightkey-Projekt oder übernimm die Geräte aus dem Patch.", "lk-empty lk-preview-empty"));
+    left.append(preview);
+    wrap.append(left, designInspector());
+    return wrap;
+  }
+
+  function designInspector() {
     const inspector = el("aside", "", "lk-inspector");
-    if (!selection.size) inspector.append(el("p", "Wähle Geräte in der Vorschau aus. Mit Umschalt-Taste wählst du mehrere."));
-    else {
-      const uuids = [...selection];
-      const maps = uuids.map(uuid => program.fixtures[uuid]?.map ?? {});
-      const first = engine.preview().values[uuids[0]] ?? {};
-      inspector.append(el("h3", `${uuids.length} ${uuids.length === 1 ? "Gerät" : "Geräte"}`));
-      const apply = (feature, data) => { for (const uuid of uuids) engine.override(uuid, feature, data); };
-      if (maps.some(map => map.intensity || Object.keys(map.color ?? {}).length)) {
-        inspector.append(slider("Dimmer", first.intensity ?? 0, 0, 1, .01, value => apply("Intensity", {intensity: value})));
+    if (!selection.size) {
+      inspector.append(el("p", "Wähle Geräte in der Vorschau aus. Mit Umschalt-Taste wählst du mehrere; die Reihenfolge der Auswahl bestimmt das Auffächern und den Effektverlauf."));
+      return inspector;
+    }
+    const uuids = [...selection].filter(uuid => program.fixtures[uuid]);
+    const maps = uuids.map(uuid => program.fixtures[uuid]?.map ?? {});
+    const first = engine.preview().values[uuids[0]] ?? {};
+    const maxCells = Math.max(...uuids.map(cellsOf));
+    if (cell !== "all" && cell >= maxCells) cell = "all";
+    const cellIndex = cell === "all" ? null : cell;
+    const shown = cellIndex === null ? first : first.cells?.[cellIndex] ?? first;
+    inspector.append(el("h3", `${uuids.length} ${uuids.length === 1 ? "Gerät" : "Geräte"}`));
+    if (maxCells > 1) {
+      const choice = field("Pixel", "select", String(cell), {choices: [["all", "Alle Pixel gemeinsam"], ...Array.from({length: maxCells}, (_, index) => [String(index), `Pixel ${index + 1}`])]});
+      choice.input.addEventListener("change", () => { cell = choice.input.value === "all" ? "all" : Number(choice.input.value); render(); });
+      inspector.append(choice.wrap);
+    }
+    const apply = (feature, data, pixel = cellIndex) => { for (const uuid of uuids) engine.override(uuid, feature, data, ["Intensity", "Color"].includes(feature) ? pixel : null); };
+    const hasColor = maps.some(map => map.color?.red) || uuids.some(uuid => cellsOf(uuid) > 1);
+    if (maps.some(map => map.intensity || Object.keys(map.color ?? {}).length) || maxCells > 1) {
+      inspector.append(slider("Dimmer", shown.intensity ?? 0, 0, 1, .01, value => apply("Intensity", {intensity: value})));
+    }
+    if (hasColor) {
+      const label = el("label", "Farbe", "lk-color");
+      const picker = Object.assign(document.createElement("input"), {type: "color", value: hex(shown.color ?? [1, 1, 1])});
+      picker.addEventListener("input", () => apply("Color", {color: rgb(picker.value)}));
+      label.append(picker);
+      const swatches = el("div", "", "lk-swatches");
+      for (const [name, color] of [["Weiß", "#ffffff"], ["Warm", "#ffc890"], ["Rot", "#ff0000"], ["Orange", "#ff7a00"], ["Gelb", "#ffd400"], ["Grün", "#00ff40"], ["Cyan", "#00e5ff"], ["Blau", "#0040ff"], ["Violett", "#8a00ff"], ["Magenta", "#ff00c8"]]) {
+        const swatch = button("", () => { picker.value = color; apply("Color", {color: rgb(color)}); }, "lk-swatch");
+        swatch.style.background = color;
+        swatch.setAttribute("aria-label", localize(name));
+        swatch.title = localize(name);
+        swatches.append(swatch);
       }
-      if (maps.some(map => map.color?.red)) {
-        const label = el("label", "Farbe", "lk-color");
-        const picker = Object.assign(document.createElement("input"), {type: "color", value: hex(first.color ?? [1, 1, 1])});
-        picker.addEventListener("input", () => apply("Color", {color: rgb(picker.value)}));
-        label.append(picker);
-        const swatches = el("div", "", "lk-swatches");
-        for (const [name, color] of [["Weiß", "#ffffff"], ["Warm", "#ffc890"], ["Rot", "#ff0000"], ["Orange", "#ff7a00"], ["Gelb", "#ffd400"], ["Grün", "#00ff40"], ["Cyan", "#00e5ff"], ["Blau", "#0040ff"], ["Violett", "#8a00ff"], ["Magenta", "#ff00c8"]]) {
-          const swatch = button("", () => { picker.value = color; apply("Color", {color: rgb(color)}); }, "lk-swatch");
-          swatch.style.background = color;
-          swatch.setAttribute("aria-label", localize(name));
-          swatch.title = localize(name);
-          swatches.append(swatch);
-        }
-        inspector.append(label, swatches);
-      }
-      if (maps.some(map => map.pan && map.tilt)) {
-        const degrees = value => `${Math.round(value * 180 / Math.PI)}°`;
-        inspector.append(slider("Pan", first.pan ?? 0, -Math.PI * 1.5, Math.PI * 1.5, .01, value => apply("PanTilt", {pan: value, tilt: engine.preview().values[uuids[0]]?.tilt ?? Math.PI / 2}), degrees),
-          slider("Tilt", first.tilt ?? Math.PI / 2, -Math.PI, Math.PI, .01, value => apply("PanTilt", {tilt: value, pan: engine.preview().values[uuids[0]]?.pan ?? 0}), degrees));
-        const mounting = el("label", "Montage", "lk-select");
-        const select = document.createElement("select");
-        for (const [value, label] of [["standing", "stehend"], ["hanging", "hängend"]]) select.add(new Option(localize(label), value));
-        const info = program.fixtures[uuids[0]];
-        select.value = info.tiltZero < 0 ? "hanging" : "standing";
-        select.addEventListener("change", () => {
-          for (const uuid of uuids) program.fixtures[uuid].tiltZero = select.value === "hanging" ? -Math.PI / 2 : Math.PI / 2;
-          engine.setProgram(program);
-          persist();
-        });
-        const invert = el("label", "Pan umkehren", "lk-check");
-        const invertInput = Object.assign(document.createElement("input"), {type: "checkbox", checked: info.invertPan === true});
-        invertInput.addEventListener("change", () => { for (const uuid of uuids) program.fixtures[uuid].invertPan = invertInput.checked; engine.setProgram(program); persist(); });
-        invert.prepend(invertInput);
-        mounting.append(select);
-        inspector.append(mounting, invert);
-      }
-      const custom = Object.entries(maps[0].custom ?? {});
-      for (const [key, target] of custom) {
-        const mode = profileMode(getState().fixtures.find(item => item.id === program.fixtures[uuids[0]].fixture));
-        const channel = mode?.channels.find(item => item.id === target.channel);
-        const label = el("label", channel?.name ?? "Funktion", "lk-select");
-        const select = document.createElement("select");
-        target.settings.forEach((range, index) => select.add(new Option(channel?.ranges?.find(item => item.min === range[0])?.name ?? `${range[0]}–${range[1]}`, String(index))));
-        const level = Object.assign(document.createElement("input"), {type: "range", min: 0, max: 1, step: .01, value: first.custom?.[key]?.[1] ?? 0});
-        if (first.custom?.[key]) select.value = String(first.custom[key][0]);
-        const update = () => { for (const uuid of uuids) engine.override(uuid, key, {value: [Number(select.value), level.valueAsNumber]}); };
-        select.addEventListener("change", update);
-        level.addEventListener("input", update);
-        label.append(select, level);
-        inspector.append(label);
-      }
-      const actions = el("div", "", "lk-actions");
+      inspector.append(label, swatches);
+    }
+    const movers = maps.some(map => map.pan && map.tilt);
+    if (movers) {
+      const degrees = value => `${Math.round(value * 180 / Math.PI)}°`;
+      inspector.append(slider("Pan", first.pan ?? 0, -Math.PI * 1.5, Math.PI * 1.5, .01, value => apply("PanTilt", {pan: value, tilt: engine.preview().values[uuids[0]]?.tilt ?? Math.PI / 2}), degrees),
+        slider("Tilt", first.tilt ?? Math.PI / 2, -Math.PI, Math.PI, .01, value => apply("PanTilt", {tilt: value, pan: engine.preview().values[uuids[0]]?.pan ?? 0}), degrees));
+      const info = program.fixtures[uuids[0]];
+      const mounting = field("Montage", "select", info.tiltZero < 0 ? "hanging" : "standing", {choices: [["standing", "stehend"], ["hanging", "hängend"]]});
+      mounting.input.addEventListener("change", () => {
+        for (const uuid of uuids) program.fixtures[uuid].tiltZero = mounting.input.value === "hanging" ? -Math.PI / 2 : Math.PI / 2;
+        engine.setProgram(program);
+        persist();
+      });
+      const invert = field("Pan umkehren", "checkbox", info.invertPan === true);
+      invert.input.addEventListener("change", () => { for (const uuid of uuids) program.fixtures[uuid].invertPan = invert.input.checked; engine.setProgram(program); persist(); });
+      inspector.append(mounting.wrap, invert.wrap);
+    }
+    for (const [key, target] of Object.entries(maps[0].custom ?? {})) {
+      const mode = profileMode(lichtregieFixture(uuids[0]));
+      const channel = mode?.channels.find(item => item.id === target.channel);
+      const label = el("label", channel?.name ?? "Funktion", "lk-select");
+      const select = document.createElement("select");
+      target.settings.forEach((range, index) => select.add(new Option(channel?.ranges?.find(item => item.min === range[0])?.name ?? `${range[0]}–${range[1]}`, String(index))));
+      const level = Object.assign(document.createElement("input"), {type: "range", min: 0, max: 1, step: .01, value: first.custom?.[key]?.[1] ?? 0});
+      if (first.custom?.[key]) select.value = String(first.custom[key][0]);
+      const update = () => { for (const uuid of uuids) engine.override(uuid, key, {value: [Number(select.value), level.valueAsNumber]}); };
+      select.addEventListener("change", update);
+      level.addEventListener("input", update);
+      label.append(select, level);
+      inspector.append(label);
+    }
+    if (uuids.length > 1 || maxCells > 1) inspector.append(fanPanel(uuids, {color: hasColor, movers}));
+    const actions = el("div", "", "lk-actions");
+    if (!isLocked()) {
       actions.append(button("Als Preset speichern", () => {
         dialog("Neues Preset", [["name", "Name", "Neues Preset", {required: true, maxLength: 60}]], ({name}) => {
           const id = storeOverrides(name.trim(), uuids);
@@ -490,26 +712,152 @@ export function mountLightkeyWorkspace(host, {getState, save, applyImport, profi
           persist();
           render();
         });
-      }, "", "save"), button("Überschreibungen löschen", () => { for (const uuid of uuids) engine.clearOverrides(uuid); render(); }, "", "close"));
-      inspector.append(actions);
+      }, "", "save"), button("Effekt erstellen", () => {
+        dialog("Effekt erstellen", [["type", "Vorlage", effectTemplates[0].type, effectTemplates.map(item => [item.type, localize(item.name)])]], ({type}) => {
+          if (palette.createEffect(type, uuids)) { tab = "palette"; render(); }
+        });
+      }, "", "effect"));
     }
-    wrap.append(preview, inspector);
-    return wrap;
+    actions.append(button("Überschreibungen löschen", () => { for (const uuid of uuids) engine.clearOverrides(uuid); render(); }, "", "close"));
+    inspector.append(actions);
+    return inspector;
+  }
+
+  /** Static fan: spreads dimmer, colour, pan or tilt over the ordered selection or its pixels. */
+  function fanPanel(uuids, {color, movers}) {
+    const box = el("details", "", "lk-fan");
+    box.open = true;
+    box.append(el("summary", "Auffächern"));
+    const pixelsAvailable = uuids.some(uuid => cellsOf(uuid) > 1);
+    const over = field("Über", "select", pixelsAvailable ? "pixels" : "fixtures", {choices: [["fixtures", "Geräte (Auswahlreihenfolge)"], ...(pixelsAvailable ? [["pixels", "Einzelne Pixel"]] : [])]});
+    const shape = field("Verlauf", "select", "linear", {choices: [["linear", "Von Rand zu Rand"], ["mirror", "Von der Mitte nach außen"]]});
+    box.append(over.wrap, shape.wrap);
+    const units = () => over.input.value === "pixels"
+      ? uuids.flatMap(uuid => Array.from({length: cellsOf(uuid)}, (_, index) => ({uuid, cell: cellsOf(uuid) > 1 ? index : null})))
+      : uuids.map(uuid => ({uuid, cell: null}));
+    const row = (label, inputs, run) => {
+      const line = el("div", "", "lk-fan-row");
+      line.append(el("span", label), ...inputs.map(item => item.wrap), button("Anwenden", run, "lk-mini"));
+      box.append(line);
+    };
+    const from = field("von %", "number", 100, {min: 0, max: 100, step: 1});
+    const to = field("bis %", "number", 0, {min: 0, max: 100, step: 1});
+    row("Dimmer", [from, to], () => {
+      const list = units();
+      const values = fanValues(list.length, (read(from.input) || 0) / 100, (read(to.input) || 0) / 100, shape.input.value);
+      list.forEach((unit, index) => engine.override(unit.uuid, "Intensity", {intensity: Math.min(1, Math.max(0, values[index]))}, unit.cell));
+    });
+    if (color) {
+      const start = field("von", "color", "#ff0000");
+      const end = field("bis", "color", "#0040ff");
+      row("Farbverlauf", [start, end], () => {
+        const list = units();
+        const values = fanValues(list.length, rgb(start.input.value), rgb(end.input.value), shape.input.value);
+        list.forEach((unit, index) => engine.override(unit.uuid, "Color", {color: values[index]}, unit.cell));
+      });
+    }
+    if (movers) {
+      for (const [key, label, low, high] of [["pan", "Pan", -45, 45], ["tilt", "Tilt", -20, 20]]) {
+        const a = field("von °", "number", low, {min: -270, max: 270, step: 1});
+        const b = field("bis °", "number", high, {min: -270, max: 270, step: 1});
+        row(label, [a, b], () => {
+          const movable = uuids.filter(uuid => program.fixtures[uuid]?.map?.pan);
+          const values = fanValues(movable.length, read(a.input) || 0, read(b.input) || 0, shape.input.value);
+          movable.forEach((uuid, index) => {
+            const current = engine.preview().values[uuid] ?? {};
+            const zero = key === "tilt" ? program.fixtures[uuid]?.tiltZero ?? Math.PI / 2 : 0;
+            const value = zero + values[index] * Math.PI / 180;
+            engine.override(uuid, "PanTilt", key === "pan" ? {pan: value, tilt: current.tilt ?? Math.PI / 2} : {tilt: value, pan: current.pan ?? 0});
+          });
+        });
+      }
+    }
+    box.append(el("p", "Die Werte verteilen sich in der Reihenfolge, in der du die Geräte ausgewählt hast.", "lk-hint"));
+    return box;
+  }
+
+  /** Current Design overrides as preset fixture data. */
+  function overrideFixtures(only) {
+    const fixtures = {};
+    for (const [uuid, entry] of engine.overrides()) {
+      if (only && !only.includes(uuid)) continue;
+      fixtures[uuid] = structuredClone(entry.data);
+    }
+    return fixtures;
   }
 
   /** Turns current Design overrides into a preset; returns its id. */
   function storeOverrides(name, only) {
-    const overrides = engine.overrides();
-    const fixtures = {};
-    for (const [uuid, entry] of overrides) {
-      if (only && !only.includes(uuid)) continue;
-      fixtures[uuid] = structuredClone(entry.data);
-    }
+    const fixtures = overrideFixtures(only);
     if (!Object.keys(fixtures).length) return null;
     const id = uid();
     program.presets[id] = {name, fixtures, effects: []};
     engine.setProgram(program);
     return id;
+  }
+
+  // Keyboard shortcuts of the Lightkey area
+  const firstCuelist = () => pageOf(activePane)?.items.find(item => item.kind === "cuelist");
+  const shortcuts = [
+    {keys: ["Enter"], label: "GO der ersten Cueliste auf der Seite", run: () => { const list = firstCuelist(); if (list) { engine.cuelistGo(list.id); render(); } }, cue: true},
+    {keys: ["Shift+Enter"], label: "Cueliste einen Schritt zurück", run: () => { const list = firstCuelist(); if (list) { engine.cuelistBack(list.id); render(); } }, cue: true},
+    {keys: ["Digit1", "Digit9"], label: "Live-Seite 1 bis 9 anzeigen", range: true},
+    {keys: ["T"], label: "Tap Tempo", run: () => { engine.tap(); renderBeat(); persist(); }},
+    {keys: ["B"], label: "Blind-Modus an/aus", run: () => { engine.setBlind(engine.blind ? "exit" : "enter"); render(); }, edit: true},
+    {keys: ["F"], label: "Freeze an/aus", run: () => { engine.setFreeze(!engine.frozen); render(); }, edit: true},
+    {keys: ["G"], label: "Geteilte Ansicht an/aus", run: () => { tab = "live"; toggleSplit(); }},
+    {keys: ["E"], label: "Live-Seite bearbeiten an/aus", run: () => { tab = "live"; editing = !editing; selectedButton = null; render(); }, edit: true},
+    {keys: ["Shift+Backspace"], label: "Alle Cues aus", run: () => engine.deactivateAll(), cue: true},
+    {keys: ["Primary+Shift+L"], label: "Lightkey-Bereich sperren", run: () => { if (!lock.on) setLock(true); }},
+    {keys: ["?"], label: "Diese Übersicht öffnen", run: () => showShortcuts()}
+  ];
+  const keyText = key => key === "?" ? "?" : shortcutLabel(key, mac);
+
+  function onKeyDown(event) {
+    if (event.defaultPrevented || event.repeat || !host.offsetParent || !visible()) return;
+    if (event.target.closest?.("input,textarea,select,[contenteditable=true],dialog") || document.querySelector("dialog[open]")) return;
+    if (event.key === "Enter" && event.target.closest?.("button,a,summary")) return;
+    const key = event.key === "?" ? "?" : keyboardShortcut(event, mac);
+    // Keys of the active PGB Light keyboard profile (for example GO or blackout) keep working.
+    if (!key || reservedKey(key)) return;
+    const digit = /^Digit([1-9])$/.exec(key);
+    if (digit) {
+      const page = program.pages[Number(digit[1]) - 1];
+      if (page) { event.preventDefault(); tab = "live"; showPage(page.id); }
+      return;
+    }
+    const shortcut = shortcuts.find(item => !item.range && item.keys.includes(key));
+    if (!shortcut) return;
+    if ((shortcut.edit && isLocked()) || (shortcut.cue && cuesLocked())) { event.preventDefault(); status("Der Lightkey-Bereich ist gesperrt.", "warning"); return; }
+    event.preventDefault();
+    shortcut.run();
+  }
+  document.addEventListener("keydown", onKeyDown);
+
+  function showShortcuts() {
+    const content = el("div", "", "lk-shortcuts");
+    const table = (rows, head) => {
+      const node = el("table", "", "lk-bindings");
+      const header = el("tr");
+      for (const text of head) header.append(el("th", text));
+      node.append(header);
+      for (const cells of rows) {
+        const row = el("tr");
+        cells.forEach((text, index) => {
+          const td = el("td");
+          if (index === 0) td.append(el("kbd", text)); else td.textContent = localize(text);
+          row.append(td);
+        });
+        node.append(row);
+      }
+      return node;
+    };
+    content.append(el("h3", "Lightkey-Bereich"), table(shortcuts.map(item => [item.range ? `${keyText(item.keys[0])} … ${keyText(item.keys[1])}` : item.keys.map(keyText).join(" / "), item.label]), ["Taste", "Aktion"]),
+      el("p", "Die Kürzel wirken nur, solange der Lightkey-Bereich geöffnet ist und kein Eingabefeld den Fokus hat. Zuordnungen aus dem Projekt und Tasten des aktiven PGB-Light-Tastaturprofils haben Vorrang.", "lk-hint"));
+    const rows = control.bindingRows();
+    content.append(el("h3", "Zuordnungen aus dem Projekt"));
+    content.append(rows.length ? table(rows.map(row => [row.trigger, row.action]), ["Auslöser", "Aktion"]) : el("p", "Keine Tasten- oder MIDI-Zuordnungen. Lege sie unter „Externe Steuerung“ an.", "lk-hint"));
+    infoDialog("Tastenkürzel", content);
   }
 
   // Beat and status
@@ -518,17 +866,29 @@ export function mountLightkeyWorkspace(host, {getState, save, applyImport, profi
   }
 
   function render() {
-    for (const [key, node] of Object.entries(tabButtons)) node.setAttribute("aria-selected", String(key === tab));
+    const locked = isLocked();
+    if (locked && tab !== "live") tab = "live";
+    for (const [key, node] of Object.entries(tabButtons)) {
+      node.setAttribute("aria-selected", String(key === tab));
+      node.disabled = locked && key !== "live";
+    }
     blindButton.setAttribute("aria-pressed", String(engine.blind));
     cancelBlind.hidden = !engine.blind;
     freezeButton.setAttribute("aria-pressed", String(engine.frozen));
+    for (const node of [blindButton, cancelBlind, freezeButton, bpmButton, importButton]) node.disabled = locked;
+    masterInput.disabled = cuesLocked();
     liveButton.setAttribute("aria-pressed", String(live));
     liveButton.textContent = localize(live ? "DMX-Ausgabe aktiv" : "Auf DMX ausgeben");
+    lockButton.setAttribute("aria-pressed", String(locked));
+    lockButton.lastChild.textContent = localize(locked ? "Gesperrt" : "Sperren");
+    lockButton.title = localize(locked ? "Klicken, um die Sperre aufzuheben" : "Lightkey-Bereich gegen Bearbeiten sperren");
     reportButton.hidden = !lastReport && !program.source;
+    host.dataset.locked = String(locked);
     renderBeat();
-    body.replaceChildren(tab === "live" ? livePage() : tab === "palette" ? palettePanel() : tab === "design" ? designPanel() : control.panel());
+    body.replaceChildren(tab === "live" ? livePage() : tab === "palette" ? palette.panel() : tab === "design" ? designPanel() : control.panel());
     footer.textContent = localize(engine.blind ? "Blind-Modus: Änderungen erscheinen nur in der Vorschau, die Bühne bleibt unverändert." :
-      engine.frozen ? "Ausgabe eingefroren." : live ? "Lightkey steuert die Geräte über die DMX-Ausgabe." : "Vorschau – die Lightkey-Cues werden erst mit „Auf DMX ausgeben“ gesendet.");
+      engine.frozen ? "Ausgabe eingefroren." : locked ? (lock.cues ? "Gesperrt: Bedienung und Bearbeitung sind gesperrt." : "Gesperrt: Cues lassen sich auslösen, Bearbeiten ist gesperrt.")
+        : live ? "Lightkey steuert die Geräte über die DMX-Ausgabe." : "Vorschau – die Lightkey-Cues werden erst mit „Auf DMX ausgeben“ gesendet.");
   }
 
   function animate() {
@@ -543,18 +903,26 @@ export function mountLightkeyWorkspace(host, {getState, save, applyImport, profi
     }
     for (const node of body.querySelectorAll(".lk-fixture")) {
       const state = result.values[node.dataset.uuid] ?? {};
-      const color = state.color ?? [1, 1, 1];
+      const paint = (target, value) => {
+        target.style.background = hex(value.color ?? state.color ?? [1, 1, 1]);
+        target.style.opacity = String(.08 + .92 * (value.intensity ?? state.intensity ?? 0) * engine.master);
+      };
       const beam = node.querySelector(".lk-beam");
-      beam.style.background = hex(color);
-      beam.style.opacity = String(.08 + .92 * (state.intensity ?? 0) * engine.master);
+      if (beam) paint(beam, state);
+      node.querySelectorAll(".lk-cell").forEach((cellNode, index) => paint(cellNode, state.cells?.[index] ?? state));
     }
-    for (const node of body.querySelectorAll(".lk-cuelist li")) node.removeAttribute("data-live");
   }
 
+  // Start
+  engine.setLocked(lock.on);
+  syncFixtures();
+  const restored = restoreState();
+  engine.subscribe(saveStateSoon);
+  addEventListener("beforeunload", saveState);
   render();
   animate();
-  engine.startup();
   control.reload();
+  if (restored) status("Letzter Zustand des Lightkey-Bereichs wiederhergestellt.");
 
   return {
     refresh: render,
@@ -562,6 +930,11 @@ export function mountLightkeyWorkspace(host, {getState, save, applyImport, profi
       program = normalizeLightkey(next) ?? emptyProgram();
       engine.setProgram(program);
       engine.setBpm(program.settings.bpm ?? 120);
+      palette.reset();
+      editingPreset = null;
+      const known = new Set(program.pages.map(page => page.id));
+      panes = panes.map(id => known.has(id) ? id : program.pages[0]?.id ?? null);
+      syncFixtures();
       control.reload();
       render();
     },
@@ -574,6 +947,12 @@ export function mountLightkeyWorkspace(host, {getState, save, applyImport, profi
     stop() { live = false; render(); },
     get live() { return live; },
     engine,
-    destroy() { cancelAnimationFrame(frame); control.destroy(); }
+    destroy() {
+      cancelAnimationFrame(frame);
+      saveState();
+      control.destroy();
+      document.removeEventListener("keydown", onKeyDown);
+      removeEventListener("beforeunload", saveState);
+    }
   };
 }

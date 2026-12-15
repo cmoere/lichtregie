@@ -82,7 +82,7 @@ Unter Windows läuft der Installer still in den vorhandenen Installationsordner.
 Der Bereich **Lightkey** arbeitet wie Lightkey auf dem Mac. **Lightkey-Projekt importieren** liest eine `.lightkeyproj`-Datei. PGB Light übernimmt daraus:
 
 - **Geräteprofile:** Jede Lightkey-Persönlichkeit wird ein DMX-Modus.
-- **Geräte:** mit Universum, Adresse und Bühnenposition.
+- **Geräte:** mit Universum, Adresse und Bühnenposition. LED-Bars und andere Geräte mit mehreren Segmenten bekommen je Segment einen Pixel.
 - **Programmierung:** Presets, Preset-Gruppen (auch „nur eines aktiv“), Sequenzen, Cues mit Ein- und Ausblendzeit, Haltezeit, Priorität und Intensität.
 - **Live-Seiten:** Cue-Tasten, Fader, Frames mit Modifiern und Pfeilen, Textfelder und Cuelisten.
 - **Zuordnungen:** MIDI- und Tastaturzuordnungen.
@@ -98,11 +98,18 @@ Die Wiedergabe folgt der Lightkey-Logik:
 
 Weitere Funktionen:
 
-- **Preset-Palette:** Presets und Sequenzen schalten.
-- **Design-Ansicht:** zeigt die Vorschau mit Lichtfarben. Dort lassen sich Dimmer, Farbe, Pan/Tilt und Gerätefunktionen einstellen und als Preset speichern.
+- **Preset-Palette:** Presets und Sequenzen schalten und bearbeiten. Über den Stift neben einem Eintrag lassen sich Presets, Sequenzen und Gruppen umbenennen, verschieben, sortieren, duplizieren und löschen. **Werte in Design bearbeiten** lädt ein Preset in die Design-Ansicht; **Preset aktualisieren** speichert die Änderung. Der Sequenz-Editor verwaltet Schritte mit eigener Dauer, Haltezeit, Überblendzeit und -kurve, Tempo, Beat-Steuerung, Rückwärts, Hin und zurück, Zufall, Wiederholungen und Stehenbleiben am Ende.
+- **Effekte:** **Neuer Effekt** oder **Effekt erstellen** in der Design-Ansicht legt ein Preset mit einem Effekt an. Vorlagen: Dimmer-Welle, Lauflicht, Rampe, Funkeln, Regenbogen, zwei Farben überblenden, Farblauf, Kreis, Acht, Schwenken, Nicken und eigene Bewegungsbahn. Einstellbar sind Tempo (im Takt oder je Sekunde), Größe, Auffächern über die Geräte (gleichmäßig, von der Mitte, zufällig), Blöcke, Richtung, Breite und Grundhelligkeit. Die Reihenfolge der Geräte bestimmt den Verlauf. Bewegungsbahnen zeichnest du per Klick oder wählst eine Vorlage. Effekte laufen relativ zum Bühnenzustand, ein Kreis also um die aktuelle Position.
+- **Design-Ansicht:** zeigt die Vorschau mit Lichtfarben, bei Pixel-Geräten jeden Pixel einzeln. Dort lassen sich Dimmer, Farbe, Pan/Tilt und Gerätefunktionen einstellen, für Pixel-Geräte auch je Pixel, und als Preset speichern. **Auffächern** verteilt Dimmer, Farbverlauf, Pan oder Tilt über die Auswahl oder über die einzelnen Pixel, von Rand zu Rand oder von der Mitte aus. **Geräte aus dem Patch übernehmen** macht in PGB Light gepatchte Geräte im Lightkey-Bereich steuerbar, auch ohne Lightkey-Import.
 - **Beat:** Tap, BPM, ÷2 und ×2.
 - **Blind und Freeze:** **Blind** zeigt Änderungen nur in der Vorschau. **Freeze** hält die Ausgabe an.
 - **Master:** regelt die Gesamthelligkeit der Lightkey-Ausgabe.
+- **Geteilte Ansicht:** zeigt zwei Live-Seiten nebeneinander. Die zuletzt angeklickte Seite ist für Tastenkürzel und neue Cues aktiv.
+- **Seiteneinstellungen:** Im Bearbeiten-Modus öffnet das Zahnrad neben den Seiten Name, Standard-Überblendzeit, Seitenpriorität, Reihenfolge und Löschen.
+- **Überblendkurven:** Cues und Sequenzen blenden linear, mit S-Kurve, schnell oder langsam startend über.
+- **Sperren:** schützt den Bereich gegen Bearbeiten. Cues mit **Nur entsperrt auslösbar** reagieren dann nicht. In den Einstellungen lassen sich beim Sperren auch Cues, Fader und externe Steuerung sperren. Die Sperre bleibt nach einem Neustart bestehen.
+- **Letzter Zustand:** Beim Start stellt PGB Light aktive Cues, Presets, Sequenzen, Fader, Frame-Modifier, Master, Tempo und die geöffneten Seiten wieder her. Ohne gespeicherten Zustand starten die Cues mit **Beim Start aktivieren**. Abschalten lässt sich das in den Einstellungen des Bereichs (Zahnrad oben rechts). Auf die Anlage geht davon erst etwas mit **Auf DMX ausgeben**.
+- **Tastenkürzel:** Das Tastatursymbol oder **?** zeigt alle Kürzel: Enter für GO der ersten Cueliste, Umschalt + Enter zurück, 1 bis 9 für die Seiten, T Tap, B Blind, F Freeze, G geteilte Ansicht, E Bearbeiten, Umschalt + Rücktaste alle Cues aus, Strg/⌘ + Umschalt + L Sperren. Zuordnungen aus dem Projekt und Tasten des aktiven PGB-Light-Tastaturprofils haben Vorrang.
 
 **Externe Steuerung:**
 
@@ -113,7 +120,8 @@ Die Lightkey-Cues gehen erst mit **Auf DMX ausgeben** an die Anlage. Sie laufen 
 
 Grenzen:
 
-- **Native Effekte:** Lightkey speichert die Parameter seiner nativen Effekte in einem nicht dokumentierten Binärformat. PGB Light spielt sie als passende Grundform ab (Puls, Farbwechsel, Bewegung) und bewahrt die Originaldaten.
+- **Native Effekte:** Lightkey speichert die Parameter seiner nativen Effekte in einem nicht dokumentierten Binärformat. PGB Light spielt sie als passende Grundform ab (Puls, Farbwechsel, Bewegung) und bewahrt die Originaldaten. Für genaue Kontrolle legst du denselben Effekt mit dem PGB-Effekt-Editor neu an.
+- **Segmente:** Lightkey nummeriert die Segmente von Mehrfachgeräten nicht dokumentiert. PGB Light teilt wiederholte Dimmer- und Farbkanäle der Reihe nach auf. Prüfe die Pixel-Reihenfolge einmal an der Anlage.
 - **Pan und Tilt:** PGB Light rechnet die Werte aus den Lightkey-Winkeln um. Die Ausrichtung prüfst du einmal an der Anlage und stellst sie in der Design-Ansicht unter **Montage** ein.
 - **Cuelisten:** Ihr Dateiformat ist nicht dokumentiert. Prüfe Reihenfolge und Zeiten nach dem Import.
 

@@ -3,6 +3,16 @@ import {lucideIcons} from "./lucide-icons.mjs";
 const svg = "http://www.w3.org/2000/svg";
 const paths = {
   play: "M8 5l12 7-12 7z",
+  lock: "M6 11h12v10H6zm2 0V7a4 4 0 0 1 8 0v4",
+  unlock: "M6 11h12v10H6zm2 0V7a4 4 0 0 1 8-1",
+  keyboard: "M3 6h18v12H3zm4 4h1m3 0h1m3 0h1m-9 4h8",
+  copy: "M8 8h12v12H8zM4 16V4h12",
+  trash: "M4 7h16M10 11v6m4-6v6M6 7l1 13h10l1-13M9 7V4h6v3",
+  columns: "M3 4h18v16H3zm9 0v16",
+  up: "M12 19V5m-6 6 6-6 6 6",
+  down: "M12 5v14m-6-6 6 6 6-6",
+  folder: "M3 6h6l2 2h10v11H3zm9 5v5m-2.5-2.5h5",
+  route: "M6 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm12-10a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM8 17h7a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h7",
   stop: "M6 6h12v12H6z",
   faders: "M6 3v5m0 4v9m6-18v10m0 4v4m6-18v2m0 4v12M3 8h6v4H3zm6 5h6v4H9zm6-8h6v4h-6z",
   patch: "M4 4h16v16H4zm0 5h16M4 15h16M9 4v16m6-16v16",

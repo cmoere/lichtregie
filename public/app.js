@@ -2976,7 +2976,8 @@ lightkeyWorkspace=mountLightkeyWorkspace(field("lightkey-desk"),{
   status,
   request,
   liveAllowed:()=>Boolean(session && !busy && !tester && !incidentFrames && incidentMode==="show" &&
-    workstation?.authorized && workstation.mode==="local" && inventorySnapshot)
+    workstation?.authorized && workstation.mode==="local" && inventorySnapshot),
+  reservedKey:key=>Object.values(keyboard?.active().bindings ?? {}).some(keys=>keys.includes(key))
 });
 safetyWorkspace=mountSafetyGuide(field("safety-guide-content"),{language:uiLanguage,openLink:window.lichtregie?.openSource});
 field("language").value=uiLanguage;

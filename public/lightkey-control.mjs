@@ -43,7 +43,7 @@ export function describeTrigger(binding) {
   return localize("DMX-Eingang (gespeichert)");
 }
 
-export function createLightkeyControl({engine, getProgram, selectPage, request, save = () => {}}) {
+export function createLightkeyControl({engine, getProgram, selectPage, request, save = () => {}, isLocked = () => false}) {
   let midi = null;
   let midiState = "aus";
   let learning = null;
@@ -77,6 +77,7 @@ export function createLightkeyControl({engine, getProgram, selectPage, request, 
   /** Runs a Lightkey action; `pressed` for buttons, `value` (0–1) for faders. */
   function perform(action, {pressed = true, value = null} = {}) {
     const type = String(action.type || "");
+    if (isLocked()) { if (pressed) remember(localize("Gesperrt") + `: ${type}`); return; }
     if (action.cue && /Cue/i.test(type) && !/Intensity|Modifier/i.test(type)) return setActive("cue", action.cue, pressed, action.behavior, buttonFor(action.cue));
     if (action.cue && /Intensity/i.test(type) && value != null) { const source = buttonFor(action.cue); if (source) engine.setFader(source, value); return; }
     if (action.preset) return setActive("preset", action.preset, pressed, action.behavior);
@@ -330,6 +331,9 @@ export function createLightkeyControl({engine, getProgram, selectPage, request, 
       return panelNode;
     },
     reload() { renderPanel(); },
+    /** Key and MIDI assignments for the shortcut overview. */
+    bindingRows: () => getProgram().bindings.filter(binding => ["key", "midi"].includes(binding.source))
+      .map(binding => ({source: binding.source, trigger: describeTrigger(binding), action: label(binding.action)})),
     perform,
     handleOsc,
     destroy() {
