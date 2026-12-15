@@ -26,6 +26,7 @@
   <link rel="stylesheet" href="/streamdeck.css">
   <link rel="stylesheet" href="/help.css">
   <link rel="stylesheet" href="/app-lock.css">
+  <link rel="stylesheet" href="/builtin-ai.css">
   <link rel="stylesheet" href="/operator-design.css">
   <script src="/app.js" type="module"></script>
 </head>
@@ -354,6 +355,11 @@
         <option value="orange">Orange</option><option value="cyan">Cyan</option>
       </select>
     </div>
+    <section class="pgb-ai-settings" aria-labelledby="pgb-ai-settings-title">
+      <h3 id="pgb-ai-settings-title">Eingebaute KI</h3>
+      <p class="pgb-ai-settings-hint">Hilft beim Erstellen von Geräteprofilen aus Handbüchern und beantwortet Fragen im Assistenten. Sie läuft komplett auf diesem Computer: kostenlos, ohne Konto und ohne Internet – nur das Modell wird einmalig geladen.</p>
+      <div data-ai-settings></div>
+    </section>
     <section class="pgb-update-settings" data-update-setting hidden aria-labelledby="pgb-update-title">
       <h3 id="pgb-update-title">Updates und Version</h3>
       <p>Installierte Version: <b data-update-version>–</b></p>

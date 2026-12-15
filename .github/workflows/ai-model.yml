@@ -1,0 +1,35 @@
+name: Eingebaute KI (echtes Modell)
+
+# Downloads the real language model (checksum check) and lets it analyse a sample manual.
+on:
+  push:
+    paths:
+      - lib/builtin-ai.cjs
+      - lib/profile-ai.cjs
+      - lib/local-assistant.cjs
+      - lib/document-reader.cjs
+      - scripts/ai-real-test.cjs
+      - .github/workflows/ai-model.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  model:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      NODE_LLAMA_CPP_SKIP_DOWNLOAD: 'true'
+      PGB_AI_MODELS: ${{ github.workspace }}/.ai-models
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - uses: actions/cache@v4
+        with:
+          path: .ai-models
+          key: ai-model-${{ hashFiles('lib/builtin-ai.cjs') }}
+      - run: node scripts/ai-real-test.cjs

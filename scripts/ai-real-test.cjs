@@ -1,0 +1,73 @@
+"use strict";
+// End-to-end check of the built-in AI with the real model (run in CI, needs ~3 GB download):
+// download + checksum, profile extraction from a sample manual, assistant answer.
+const os = require("node:os");
+const path = require("node:path");
+const {createBuiltinAi} = require("../lib/builtin-ai.cjs");
+const {createProfileAi} = require("../lib/profile-ai.cjs");
+const {createLocalAssistant} = require("../lib/local-assistant.cjs");
+
+const manual = `Muster-Licht GmbH · Bedienungsanleitung
+Modell: PAR 7x10 RGBW · Firmware 2.1
+
+DMX-Modi
+4-Kanal-Modus (4 DMX-Kanäle)
+Kanal   Funktion   Wert
+1   Rot   0-255
+2   Grün   0-255
+3   Blau   0-255
+4   Weiß   0-255
+
+8-Kanal-Modus (8 DMX-Kanäle)
+Kanal   Funktion   Wert
+1   Dimmer   0-255
+2   Rot   0-255
+3   Grün   0-255
+4   Blau   0-255
+5   Weiß   0-255
+6   Strobe   0-9 kein Strobe; 10-255 Strobe langsam bis schnell
+7   Programme   0-255
+8   Programmgeschwindigkeit   0-255`;
+
+(async () => {
+  const directory = process.env.PGB_AI_MODELS || path.join(os.homedir(), ".pgb-ai-models");
+  const ai = createBuiltinAi({directory});
+  if (!ai.installed()) {
+    ai.startDownload();
+    let last = 0;
+    while (ai.status().download) {
+      await new Promise(resolve => setTimeout(resolve, 2000));
+      const state = ai.status().download;
+      if (state && state.received - last > 250e6) { last = state.received; console.log(`Download ${(state.received / 1e9).toFixed(2)} GB · ${state.stage}`); }
+    }
+    const status = ai.status();
+    if (!status.installed) throw Error(`Download fehlgeschlagen: ${status.error}`);
+  }
+  console.log("Modell vorhanden, Prüfsumme bestätigt.");
+
+  let started = Date.now();
+  const profileAi = createProfileAi({builtinAi: ai, fetchProvider: async () => { throw Error("kein Ollama"); }});
+  const result = await profileAi.run({mode: "analyze", provider: "builtin", manufacturer: "Muster-Licht", model: "PAR 7x10 RGBW", text: manual},
+    {signal: AbortSignal.timeout(30 * 60 * 1000), progress: stage => console.log(`Analyse: ${stage} nach ${Math.round((Date.now() - started) / 1000)} s`)});
+  console.log(`Analyse fertig in ${Math.round((Date.now() - started) / 1000)} s`);
+  console.log(JSON.stringify({manufacturer: result.profile?.manufacturer, model: result.profile?.model,
+    modes: result.profile?.modes.map(mode => ({name: mode.name, footprint: mode.footprint, channels: mode.channels.map(c => `${c.number} ${c.name} ${c.function}`)})),
+    warnings: result.warnings, issues: result.validationIssues}, null, 2));
+  const modes = result.profile?.modes ?? [];
+  if (!modes.some(mode => mode.channels.length >= 4)) throw Error("Die KI hat keinen belegten DMX-Modus mit mindestens 4 Kanälen geliefert.");
+  if (!modes.some(mode => mode.channels.some(c => c.number === 6 && /strobe/i.test(c.name)))) throw Error("Kanal 6 (Strobe) fehlt im 8-Kanal-Modus.");
+
+  started = Date.now();
+  const assistant = createLocalAssistant({builtinAi: ai, fetchImpl: async () => { throw Error("kein Ollama"); }});
+  let sent;
+  const req = Object.assign(require("node:stream").Readable.from([]), {url: "/local-assistant/chat", method: "POST", headers: {}});
+  const res = Object.assign(new (require("node:events"))(), {once() {}});
+  await assistant.handle(req, res, {response: (r, status, value) => { sent = {status, value}; }, requestJson: async () => ({
+    model: "builtin", question: "Welche Kanäle braucht der PAR im 8-Kanal-Modus und welcher Kanal ist der Strobe?",
+    sources: [{name: "Handbuch", text: manual}]})});
+  console.log(`Antwort nach ${Math.round((Date.now() - started) / 1000)} s (HTTP ${sent.status}):\n${sent.value.content ?? sent.value.error}`);
+  if (sent.status !== 200 || !/6/.test(sent.value.content)) throw Error("Der Assistent hat keine brauchbare Antwort geliefert.");
+  await ai.unload();
+  console.log("Eingebaute KI: alles in Ordnung.");
+  process.exit(0);
+})().catch(error => { console.error(error); process.exit(1); });

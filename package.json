@@ -18,10 +18,15 @@
     "node": ">=22.16.0"
   },
   "dependencies": {
+    "@tesseract.js-data/deu": "^1.0.0",
+    "@tesseract.js-data/eng": "^1.0.0",
     "firebase": "13.5.0",
     "jsqr": "1.4.0",
+    "node-llama-cpp": "^3.22.4",
+    "pdfjs-dist": "^6.5.438",
     "qrcode": "1.5.4",
     "serialport": "13.0.0",
+    "tesseract.js": "^7.0.0",
     "usb": "2.19.2"
   },
   "devDependencies": {
@@ -40,7 +45,26 @@
       "server.cjs",
       "lib/**",
       "public/**",
-      "package.json"
+      "package.json",
+      "!node_modules/node-llama-cpp/llama/gitRelease.bundle",
+      "!node_modules/node-llama-cpp/llama/llama.cpp{,/**}",
+      "!node_modules/@node-llama-cpp/*-cuda{,/**}",
+      "!node_modules/@node-llama-cpp/*-cuda-ext{,/**}",
+      "!node_modules/@node-llama-cpp/linux-*{,/**}",
+      "!node_modules/pdfjs-dist/{build,web,image_decoders,types}{,/**}",
+      "!node_modules/pdfjs-dist/legacy/{web,image_decoders}{,/**}",
+      "!node_modules/@tesseract.js-data/*/4.0.0{,/**}"
+    ],
+    "asarUnpack": [
+      "node_modules/node-llama-cpp/bins/**",
+      "node_modules/node-llama-cpp/llama/localBuilds/**",
+      "node_modules/@node-llama-cpp/**",
+      "node_modules/tesseract.js/**",
+      "node_modules/tesseract.js-core/**",
+      "node_modules/@tesseract.js-data/**",
+      "node_modules/pdfjs-dist/cmaps/**",
+      "node_modules/pdfjs-dist/standard_fonts/**",
+      "node_modules/pdfjs-dist/wasm/**"
     ],
     "extraResources": [
       {

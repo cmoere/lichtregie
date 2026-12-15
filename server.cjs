@@ -14,6 +14,7 @@ const {connectedUsbDevices} = require("./lib/usb-devices.cjs");
 const {createOutputManager,assertProtectedOutputs} = require("./lib/multi-output.cjs");
 const {createProfileAi} = require("./lib/profile-ai.cjs");
 const {createLocalAssistant} = require("./lib/local-assistant.cjs");
+const {createBuiltinAi} = require("./lib/builtin-ai.cjs");
 const {getLocalKnowledge} = require("./lib/local-knowledge.cjs");
 const {createInventoryApi} = require("./lib/inventory-api.cjs");
 const {createFirebaseWorkspace} = require("./lib/firebase-workspace.cjs");
@@ -44,6 +45,7 @@ const outputs = createOutputManager({euroliteUsb, assertOutputAllowed:(definitio
 }});
 let profileAi;
 let localAssistant;
+let builtinAi;
 let inventory;
 let incidentControl;
 let activeOutput;
@@ -61,9 +63,9 @@ const scripts = ["show-model", "patch-model", "universe-output", "profile-model"
   "print-document", "print-center", "print-sources", "label-editor", "label-model", "monitor-window","firebase-workspace",
   "commands", "keyboard-settings", "programmer-command", "show-project", "remote-workspace", "show-merge",
   "music-model", "music-audio", "music-engine", "music-workspace", "timecode", "ltc-worklet", "i18n", "safety-guide", "safety-procedures",
-  "protocol-model", "protocol-workspace", "lucide-icons", "update-settings", "lightkey-archive", "lightkey-import", "lightkey-engine", "lightkey-workspace", "lightkey-control", "lightkey-effects", "lightkey-fixtures", "lightkey-palette", "lightkey-ui", "lightkey-controls", "streamdeck", "streamdeck-model", "streamdeck-hid", "help", "app-lock", "inspection-page", "inspection-controls", "protocol-photos", "scan-qr"];
+  "protocol-model", "protocol-workspace", "lucide-icons", "update-settings", "lightkey-archive", "lightkey-import", "lightkey-engine", "lightkey-workspace", "lightkey-control", "lightkey-effects", "lightkey-fixtures", "lightkey-palette", "lightkey-ui", "lightkey-controls", "streamdeck", "streamdeck-model", "streamdeck-hid", "help", "app-lock", "builtin-ai", "inspection-page", "inspection-controls", "protocol-photos", "scan-qr"];
 const styles = ["fixture-library", "profile-ai", "patch-grid", "profile-controls", "inventory", "inventory-planning", "inventory-operations",
-  "technical-table", "workspace", "local-assistant", "print-center", "label-editor", "monitor-window", "music-workspace","inspection","operator-design","lightkey","streamdeck","help","app-lock"];
+  "technical-table", "workspace", "local-assistant", "print-center", "label-editor", "monitor-window", "music-workspace","inspection","operator-design","lightkey","streamdeck","help","app-lock","builtin-ai"];
 const publicFiles = new Map([
   ["/", ["index.html", "text/html; charset=utf-8"]],
   ["/monitor", ["monitor-window.html", "text/html; charset=utf-8"]],
@@ -251,6 +253,7 @@ async function route(req, res) {
         return response(res,200,{image});
       }
     }
+    if (builtinAi.matches(req)) return await builtinAi.handle(req, res, {response});
     if (profileAi.matches(req)) return await profileAi.handle(req, res, {response});
     if (localAssistant.matches(req)) {
       if (req.method==="POST" && ["/local-assistant/chat","/local-assistant/document"].includes(req.url) &&
@@ -348,8 +351,9 @@ async function startServer({inventoryPath = process.env.LICHTREGIE_INVENTORY_DB 
   inspectionPortal = createInspectionPortal({inventory,files:publicFiles,readJson:requestJson,respond:response,
     publicUrl:process.env.PGB_INSPECTION_PUBLIC_URL,cloud:{site:siteUrl,status:()=>firebaseWorkspace.cloudStatus()}});
   const knowledge=getLocalKnowledge(process.env.LICHTREGIE_KNOWLEDGE_FILE || inventoryPath+".knowledge.json");
-  profileAi=createProfileAi({isLive:()=>Boolean(openingOutputs || outputs.busy),retrieveKnowledge:scope=>knowledge.retrieve(scope)});
-  localAssistant=createLocalAssistant({knowledge,async authorizeProfile(token){
+  builtinAi=createBuiltinAi({directory:process.env.PGB_LIGHT_AI_MODELS || join(dirname(inventoryPath),"ki-modelle")});
+  profileAi=createProfileAi({builtinAi,isLive:()=>Boolean(openingOutputs || outputs.busy),retrieveKnowledge:scope=>knowledge.retrieve(scope)});
+  localAssistant=createLocalAssistant({knowledge,builtinAi,async authorizeProfile(token){
     const access=await inventory.run("auth-status",null,token);
     if (!access.account || !["admin","editor"].includes(access.role)) {
       throw Object.assign(Error("Für bestätigtes Profilwissen ist ein berechtigtes persönliches Inventarkonto erforderlich."),{status:403});

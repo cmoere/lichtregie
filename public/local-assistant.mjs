@@ -1,4 +1,5 @@
 import {uiLocale} from "./i18n.mjs";
+import {mountBuiltinAi} from "./builtin-ai.mjs";
 const base = "/local-assistant/";
 const storageKey = "pgb-light-local-assistant-v1";
 const textLimit = 150_000;
@@ -109,9 +110,10 @@ export function mountLocalAssistant(container, {apiKey}) {
     <header class="pgb-assistant-header">
       <p>Fragen zur Lichttechnik klären und eigene Quellen auf diesem Rechner auswerten.</p>
       <div class="pgb-assistant-model">
-        <label>Ollama-Modell <select data-la-model disabled><option value="">Modelle werden beim Öffnen geprüft</option></select></label>
-        <button type="button" data-la-refresh>Verbindung prüfen</button>
-        <p data-la-status role="status">Erfordert Ollama und ein lokal installiertes Modell.</p>
+        <div data-la-builtin></div>
+        <label>KI-Modell <select data-la-model disabled><option value="">Modelle werden beim Öffnen geprüft</option></select></label>
+        <button type="button" data-la-refresh>Erneut prüfen</button>
+        <p data-la-status role="status">Die eingebaute KI läuft auf diesem Computer.</p>
       </div>
     </header>
     <div class="pgb-assistant-layout">
@@ -308,7 +310,7 @@ export function mountLocalAssistant(container, {apiKey}) {
 
   function updateChatControls() {
     const ready = Boolean(modelDetails && modelDetails.chat !== false && modelDetails.name === elements.model.value);
-    const vision = ready && modelDetails.vision;
+    const vision = ready && (modelDetails.vision || modelDetails.ocr);
     const busy = Boolean(activeRequest);
     elements.send.disabled = busy || readingImage || !ready || Boolean(attachment && !vision) || !questionInput.value.trim();
     elements.new.disabled = busy || readingImage || !conversation.length;
@@ -318,7 +320,9 @@ export function mountLocalAssistant(container, {apiKey}) {
     elements["image-remove"].hidden = !attachment;
     elements["image-remove"].disabled = busy || readingImage;
     elements["image-name"].textContent = attachment?.name ?? "";
-    elements["image-help"].textContent = vision ? "PNG, JPEG oder WebP bis 5 MB. Das Bild gilt für die nächste Nachricht." :
+    elements["image-help"].textContent = vision ? (modelDetails.ocr && !modelDetails.vision ?
+      "PNG, JPEG oder WebP bis 5 MB. Der Text im Bild (z. B. eine DMX-Tabelle) wird automatisch erkannt." :
+      "PNG, JPEG oder WebP bis 5 MB. Das Bild gilt für die nächste Nachricht.") :
       attachment ? "Für dieses Bild wähle ein Modell mit Bildunterstützung oder entferne den Anhang." : "Bildanhänge benötigen ein Modell mit Bildunterstützung.";
   }
 
@@ -329,14 +333,14 @@ export function mountLocalAssistant(container, {apiKey}) {
     statusRequest = current;
     elements.refresh.disabled = true;
     modelDetails = undefined;
-    elements.status.textContent = "Lokale Verbindung und Modelle werden geprüft …";
+    elements.status.textContent = "KI wird geprüft …";
     updateChatControls();
     try {
       const status = await api("status?model=" + encodeURIComponent(model), {signal: current.signal});
       if (current.signal.aborted) return;
       elements.model.replaceChildren();
       if (!status.names.length) elements.model.add(new Option("Kein lokales Modell verfügbar", ""));
-      for (const name of status.names) elements.model.add(new Option(name, name));
+      for (const name of status.names) elements.model.add(new Option(status.labels?.[name] ?? name, name));
       if (status.selected) {
         elements.model.value = status.selected.name;
         state.model = status.selected.name;
@@ -347,7 +351,7 @@ export function mountLocalAssistant(container, {apiKey}) {
       modelDetails = status.selected;
       elements.status.textContent = status.selected?.vision ? `${status.message} Bildunterstützung verfügbar.` : status.message;
       elements.upload.elements.file.accept = textExtensions + (status.pdf ? ",.pdf" : "");
-      elements.pdf.textContent = status.pdf ? "Unterstützt PDF mit Text und UTF-8-Textdateien bis 8 MB." :
+      elements.pdf.textContent = status.pdf ? "Unterstützt PDF und UTF-8-Textdateien bis 8 MB." :
         "UTF-8-Textdateien bis 8 MB. Für PDF wird der lokale PDF-Textleser pdftotext benötigt.";
     } catch (error) {
       if (!current.signal.aborted) elements.status.textContent = error.message;
@@ -546,6 +550,14 @@ export function mountLocalAssistant(container, {apiKey}) {
   }
 
   elements.refresh.addEventListener("click", () => refresh(elements.model.value || state.model));
+  const builtinCard = mountBuiltinAi(container.querySelector("[data-la-builtin]"), {
+    request: (path, body) => fetch(path, {method: "POST", headers: {"x-lichtpult-key": apiKey, "Content-Type": "application/json"},
+      body: JSON.stringify(body ?? {})}).then(async response => {
+      const result = await response.json();
+      if (!response.ok) throw Error(result.error || "Die eingebaute KI ist nicht erreichbar.");
+      return result;
+    }),
+    onChange: () => refresh(elements.model.value === "builtin" || !state.model ? "builtin" : state.model)});
   elements.model.addEventListener("change", () => refresh(elements.model.value));
   elements.form.addEventListener("submit", sendMessage);
   questionInput.addEventListener("input", updateChatControls);
@@ -868,5 +880,5 @@ export function mountLocalAssistant(container, {apiKey}) {
   });
   renderLibrary();
   updateChatControls();
-  return {refresh() { refresh(); refreshKnowledge(); }};
+  return {refresh() { refresh(); refreshKnowledge(); builtinCard.refresh(); }};
 }

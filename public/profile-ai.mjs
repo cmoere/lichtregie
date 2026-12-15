@@ -1,5 +1,6 @@
 import {uiLocale} from "./i18n.mjs";
 import {validateProfile} from "./profile-model.mjs";
+import {mountBuiltinAi} from "./builtin-ai.mjs";
 
 const endpoint = "/profiles/ai/";
 const fileTypes = {
@@ -8,12 +9,12 @@ const fileTypes = {
 };
 const progressLabels = {
   prepare: "Quellen werden vorbereitet …",
-  model: "Das installierte Modell wird geprüft …",
-  pdf: "PDF-Text und Seitenlayout werden lokal ausgelesen …",
-  ocr: "Bildtext wird lokal erkannt …",
-  extract: "Ollama wertet die Quellen lokal aus …",
+  model: "Die KI wird gestartet …",
+  pdf: "PDF-Text und Tabellen werden ausgelesen …",
+  ocr: "Text im Bild wird erkannt …",
+  extract: "Die KI wertet die Quellen auf diesem Computer aus – das kann einige Minuten dauern …",
   check: "Profilentwurf und Quellenverweise werden geprüft …",
-  retry: "Ollama ist ausgelastet. Die Auswertung wird erneut versucht …"
+  retry: "Die KI ist ausgelastet. Die Auswertung wird erneut versucht …"
 };
 const sourceLabels = {
   detected: "Textstelle gefunden", uncertain: "Zu prüfen", undocumented: "Ohne Beleg",
@@ -202,7 +203,7 @@ export function mountProfileAI(container, {request, onDraft, onClose, findProfil
   const lifecycle = new AbortController();
   const panel = element("section", "", "profile-ai");
   const header = element("header", "", "profile-ai-header");
-  const title = element("h2", "Geräteprofil mit lokaler KI erstellen");
+  const title = element("h2", "Geräteprofil mit KI erstellen");
   const close = button("Schließen");
   header.append(title, close);
   const form = element("form", "", "profile-ai-form");
@@ -220,11 +221,14 @@ export function mountProfileAI(container, {request, onDraft, onClose, findProfil
   libraryMatches.hidden = true;
   const runtime = element("select");
   runtime.disabled = true;
-  const runtimeStatus = element("p", "Ollama wird geprüft …", "profile-ai-help");
+  const runtimeStatus = element("p", "KI wird geprüft …", "profile-ai-help");
   runtimeStatus.setAttribute("role", "status");
-  const reload = button("Ollama erneut prüfen");
+  const reload = button("Erneut prüfen");
   const runtimeActions = element("div", "", "profile-ai-runtime");
-  runtimeActions.append(field("Lokales Ollama-Modell", runtime), reload, runtimeStatus);
+  const builtinHost = element("div", "", "profile-ai-builtin");
+  runtimeActions.append(builtinHost, field("KI-Modell", runtime), reload, runtimeStatus);
+  const builtin = mountBuiltinAi(builtinHost, {request: (path, body) => request(path, body, {signal: lifecycle.signal}), compact: true,
+    onChange: () => loadRuntime()});
   const sourceOptions = element("fieldset", "", "profile-ai-input-sources");
   sourceOptions.append(element("legend", "Dokumente und DMX-Tabellen"));
   const urls = element("textarea");
@@ -245,9 +249,9 @@ export function mountProfileAI(container, {request, onDraft, onClose, findProfil
   const fileHelp = element("p", "PDF, Bild oder UTF-8-Text", "profile-ai-help");
   sourceOptions.append(field("Quelltext oder DMX-Tabelle", text), field("Dateien", files), fileHelp,
     field("Quelllinks für die manuelle Recherche", urls), field("Weitere Gerätehinweise", notes));
-  const privacy = element("p", "Ollama analysiert die Unterlagen auf diesem Computer. Quelllinks dienen als Verweise. Scans und Bilder benötigen OCR oder ein installiertes Modell mit Bildunterstützung.", "profile-ai-help");
+  const privacy = element("p", "Die KI wertet die Unterlagen auf diesem Computer aus – nichts wird ins Internet gesendet. Text in Bildern und Fotos wird automatisch erkannt. Quelllinks dienen als Verweise.", "profile-ai-help");
   const actions = element("div", "", "profile-ai-actions");
-  const start = button("Lokal auswerten", "profile-ai-primary");
+  const start = button("Mit KI auswerten", "profile-ai-primary");
   start.type = "submit";
   start.disabled = true;
   const cancel = button("Abbrechen");
@@ -262,7 +266,7 @@ export function mountProfileAI(container, {request, onDraft, onClose, findProfil
 
   function updateStart() {
     const manualLinksOnly = Boolean(urls.value.trim()) && !text.value.trim() && !files.files.length;
-    start.textContent = manualLinksOnly ? "Quelllinks anzeigen" : "Lokal auswerten";
+    start.textContent = manualLinksOnly ? "Quelllinks anzeigen" : "Mit KI auswerten";
     start.disabled = Boolean(current) || (!manualLinksOnly && (!settings?.selected || settings.isLive));
   }
 
@@ -283,7 +287,7 @@ export function mountProfileAI(container, {request, onDraft, onClose, findProfil
     const requested = runtime.value;
     reload.disabled = true;
     runtime.disabled = true;
-    runtimeStatus.textContent = "Ollama wird geprüft …";
+    runtimeStatus.textContent = "KI wird geprüft …";
     settings = null;
     updateStart();
     try {
@@ -292,7 +296,8 @@ export function mountProfileAI(container, {request, onDraft, onClose, findProfil
       settings = status;
       runtime.replaceChildren();
       for (const model of settings.models) {
-        const label = `${model.name} · ${formatNumber(Math.round(model.size / 1024 / 1024))} MB`;
+        const label = model.builtin ? `${model.label}${model.installed ? "" : " (noch nicht geladen)"}` :
+          `${model.label ?? model.name} · ${formatNumber(Math.round(model.size / 1024 / 1024))} MB`;
         const option = element("option", label);
         option.value = model.name;
         runtime.append(option);
@@ -305,10 +310,11 @@ export function mountProfileAI(container, {request, onDraft, onClose, findProfil
       if (settings.isLive) runtimeStatus.textContent = "Die KI-Analyse ist bei aktiver DMX-Ausgabe pausiert.";
       else if (settings.selected) {
         const selected = settings.selected;
-        runtimeStatus.textContent = ["Lokal verbunden", selected.vision ? "Text und Bild" : "Text", selected.digest && `Modell-ID ${selected.digest.slice(0, 12)}`].filter(Boolean).join(" · ");
-      } else runtimeStatus.textContent = settings.providers[0].setup;
+        runtimeStatus.textContent = selected.builtin ? "Bereit · Text, PDF und Bilder (Texterkennung)" :
+          ["Ollama verbunden", selected.vision ? "Text und Bild" : "Text", selected.digest && `Modell-ID ${selected.digest.slice(0, 12)}`].filter(Boolean).join(" · ");
+      } else runtimeStatus.textContent = settings.providers.find(provider => provider.setup)?.setup ?? "";
     } catch (error) {
-      if (!disposed && version === statusRequest) runtimeStatus.textContent = error.message || "Der Ollama-Status konnte nicht geladen werden.";
+      if (!disposed && version === statusRequest) runtimeStatus.textContent = error.message || "Der KI-Status konnte nicht geladen werden.";
     } finally {
       if (!disposed && version === statusRequest) {
         reload.disabled = Boolean(current);
@@ -452,7 +458,7 @@ export function mountProfileAI(container, {request, onDraft, onClose, findProfil
       setStatus("Anfrage läuft …");
       progressTimer = setTimeout(poll, 450);
       const data = await request(endpoint + "analyze", {
-        provider: "ollama", runtimeModel: settings?.selected?.name, mode: "analyze", manufacturer: manufacturer.value,
+        provider: settings?.selected?.builtin ? "builtin" : "ollama", runtimeModel: settings?.selected?.name, mode: "analyze", manufacturer: manufacturer.value,
         model: model.value, firmware: firmware.value, dmxMode: dmxMode.value, notes: notes.value,
         text: text.value, urls: links, files: uploads, refresh, requestId
       }, {signal});
@@ -470,6 +476,7 @@ export function mountProfileAI(container, {request, onDraft, onClose, findProfil
 
   function dispose() {
     disposed = true;
+    builtin.dispose();
     lifecycle.abort();
     current?.abort();
     stopProgress();

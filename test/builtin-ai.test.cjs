@@ -1,0 +1,157 @@
+"use strict";
+
+const assert = require("node:assert/strict");
+const {test} = require("node:test");
+const fs = require("node:fs");
+const {mkdtemp, rm, writeFile} = require("node:fs/promises");
+const {tmpdir} = require("node:os");
+const {join} = require("node:path");
+const {createHash} = require("node:crypto");
+const {createBuiltinAi, grammarSchema, fitSchema, model} = require("../lib/builtin-ai.cjs");
+const {createProfileAi, draftSchema} = require("../lib/profile-ai.cjs");
+const {createLocalAssistant} = require("../lib/local-assistant.cjs");
+const {layoutText} = require("../lib/document-reader.cjs");
+
+const bytes = Buffer.from("GGUF-Testmodell-".repeat(4096));
+const testModel = {...model, file: "test.gguf", url: "https://models.example.org/test.gguf", size: bytes.length,
+  sha256: createHash("sha256").update(bytes).digest("hex")};
+
+async function folder(t) {
+  const dir = await mkdtemp(join(tmpdir(), "pgb-ai-"));
+  t.after(() => rm(dir, {recursive: true, force: true}));
+  return dir;
+}
+
+async function waitFor(ai) {
+  for (let i = 0; i < 200 && ai.status().download; i++) await new Promise(resolve => setTimeout(resolve, 10));
+  return ai.status();
+}
+
+const respond = (body, status = 200) => new Response(new ReadableStream({start(controller) {
+  for (let offset = 0; offset < body.length; offset += 8192) controller.enqueue(body.subarray(offset, offset + 8192));
+  controller.close();
+}}), {status});
+
+test("das Modell ist fest auf eine geprüfte Quelle mit Prüfsumme und offener Lizenz gesetzt", () => {
+  assert.match(model.url, /^https:\/\/huggingface\.co\/[^/]+\/[^/]+\/resolve\/[0-9a-f]{40}\//);
+  assert.match(model.sha256, /^[0-9a-f]{64}$/);
+  assert.equal(model.license, "Apache-2.0");
+  assert.ok(model.size > 1e9 && model.size < 4e9);
+});
+
+test("Download prüft Größe und Prüfsumme und setzt abgebrochene Downloads fort", async t => {
+  const dir = await folder(t);
+  const half = bytes.length / 2;
+  await writeFile(join(dir, "test.gguf.part"), bytes.subarray(0, half));
+  const requests = [];
+  const ai = createBuiltinAi({directory: dir, modelInfo: testModel, fetchImpl: async (url, options) => {
+    requests.push(options.headers.Range);
+    assert.equal(url, testModel.url);
+    return respond(bytes.subarray(half), 206);
+  }});
+  assert.equal(ai.status().installed, false);
+  ai.startDownload();
+  const done = await waitFor(ai);
+  assert.equal(done.error, "");
+  assert.equal(done.installed, true);
+  assert.deepEqual(requests, [`bytes=${half}-`]);
+  assert.equal(fs.existsSync(join(dir, "test.gguf.part")), false);
+  await ai.remove();
+  assert.equal(ai.status().installed, false);
+});
+
+test("eine falsche Prüfsumme verwirft die Datei", async t => {
+  const dir = await folder(t);
+  const broken = Buffer.from(bytes);
+  broken[10] ^= 1;
+  const ai = createBuiltinAi({directory: dir, modelInfo: testModel, fetchImpl: async () => respond(broken)});
+  ai.startDownload();
+  const done = await waitFor(ai);
+  assert.equal(done.installed, false);
+  assert.match(done.error, /Prüfsumme/);
+  assert.equal(fs.existsSync(join(dir, "test.gguf.part")), false);
+});
+
+test("JSON-Schema wird in eine Grammatik übersetzt und Antworten werden auf das Schema zugeschnitten", () => {
+  const grammar = grammarSchema(draftSchema);
+  assert.ok(grammar.properties.modes.items.properties.channels.items.properties.number.oneOf);
+  assert.equal(JSON.stringify(grammar).includes("anyOf"), false);
+  const fitted = fitSchema({schemaVersion: 7, manufacturer: "x".repeat(500), modes: [{name: "A", footprint: 9999,
+    channels: [{number: "2", name: "Dimmer", min: 0, max: 300, ranges: []}]}]}, draftSchema);
+  assert.equal(fitted.schemaVersion, 1);
+  assert.equal(fitted.manufacturer.length, 160);
+  assert.equal(fitted.modes[0].footprint, null);
+  assert.equal(fitted.modes[0].channels[0].number, 2);
+  assert.equal(fitted.modes[0].channels[0].max, null);
+  assert.deepEqual(fitted.evidence, []);
+});
+
+function fakeBuiltin(answer, calls = []) {
+  return {
+    model: testModel, installed: () => true,
+    status: () => ({name: "Eingebaute KI · Test", installed: true}),
+    async generate(request) {
+      calls.push(request);
+      return typeof answer === "function" ? answer(request) : answer;
+    }
+  };
+}
+
+test("die Profilanalyse nutzt die eingebaute KI ohne Ollama und prüft weiterhin jedes Zitat", async () => {
+  const identity = "Hersteller Lichtwerke, Modell Dimmer 101";
+  const table = "Kanal 1: Dimmer, 0 bis 255; Standardwert 0.";
+  const draft = {schemaVersion: 1, manufacturer: "Lichtwerke", model: "Dimmer 101", type: "", description: "", deviceVersion: "", firmware: "",
+    physical: [], pixels: [], identityRefs: ["id"], warnings: [], imageFindings: [],
+    modes: [{name: "", footprint: 1, sourceRefs: [], channels: [{number: 1, name: "Dimmer", function: "dimmer", group: "", min: 0, max: 255,
+      default: 0, home: null, blackout: null, fine: null, invert: null, physicalMin: null, physicalMax: null, unit: "", pixel: null,
+      sourceRefs: ["row"], ranges: []}]}],
+    evidence: [{id: "id", sourceRef: "local-text", page: "", excerpt: identity}, {id: "row", sourceRef: "local-text", page: "", excerpt: table}]};
+  const calls = [];
+  const ai = createProfileAi({builtinAi: fakeBuiltin({value: draft, incomplete: false}, calls),
+    fetchProvider: async () => { throw Error("Ollama nicht gestartet"); }});
+  const status = await ai.status();
+  assert.equal(status.preferred, "builtin");
+  assert.equal(status.selected.builtin, true);
+  const result = await ai.run({mode: "analyze", text: `${identity}\n${table}`});
+  assert.equal(result.provider, "builtin");
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].schema, draftSchema);
+  assert.equal(result.profile.model, "Dimmer 101");
+  assert.equal(result.profile.modes[0].channels[0].default, 0);
+});
+
+test("ohne geladenes Modell erklärt die Analyse den einmaligen Download", async () => {
+  const builtin = {...fakeBuiltin({}), installed: () => false, status: () => ({name: "Eingebaute KI", installed: false})};
+  const ai = createProfileAi({builtinAi: builtin, fetchProvider: async () => { throw Error("aus"); }});
+  const status = await ai.status();
+  assert.equal(status.selected, null);
+  assert.match(status.providers[0].setup, /einmalig/);
+  await assert.rejects(ai.run({mode: "analyze", text: "x", provider: "builtin"}), error => error.status === 409);
+});
+
+test("der Assistent antwortet mit der eingebauten KI und liest Bildtext per OCR", async () => {
+  const calls = [];
+  const builtinAi = fakeBuiltin(request => ({text: "Kanal 2 steuert den Strobe.", incomplete: false}), calls);
+  const reader = {ocrImage: async () => "Kanal 2   Strobe   010-255", pdfPages: async () => ["Seite"]};
+  const assistant = createLocalAssistant({builtinAi, reader, fetchImpl: async () => { throw Error("Ollama aus"); }});
+  let sent;
+  const respond = (res, status, value) => { sent = {status, value}; };
+  const png = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0, 0]).toString("base64");
+  const body = {model: "builtin", question: "Was macht Kanal 2?", image: {mime: "image/png", data: png}};
+  const req = Object.assign(require("node:stream").Readable.from([]), {url: "/local-assistant/chat", method: "POST", headers: {}});
+  const res = Object.assign(new (require("node:events"))(), {once() {}});
+  await assistant.handle(req, res, {response: respond, requestJson: async () => body});
+  assert.equal(sent.status, 200, JSON.stringify(sent.value));
+  assert.equal(sent.value.content, "Kanal 2 steuert den Strobe.");
+  assert.match(calls[0].prompt, /Strobe   010-255/);
+  const statusReq = {url: "/local-assistant/status?model=", method: "GET", headers: {}};
+  await assistant.handle(statusReq, res, {response: respond, requestJson: async () => ({})});
+  assert.equal(sent.value.selected.name, "builtin");
+  assert.equal(sent.value.pdf, true);
+});
+
+test("PDF-Text behält Tabellenspalten", () => {
+  const item = (str, x, y) => ({str, transform: [10, 0, 0, 10, x, y], width: str.length * 5});
+  const text = layoutText([item("Kanal", 10, 700), item("Funktion", 80, 700), item("1", 10, 680), item("Dimmer", 80, 680), item("0-255", 200, 680.6)]);
+  assert.equal(text, "Kanal   Funktion\n1   Dimmer   0-255");
+});
