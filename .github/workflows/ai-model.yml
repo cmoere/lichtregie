@@ -8,7 +8,7 @@ on:
       - lib/profile-ai.cjs
       - lib/local-assistant.cjs
       - lib/document-reader.cjs
-      - scripts/ai-real-test.cjs
+      - scripts/ai-real-check.cjs
       - .github/workflows/ai-model.yml
   workflow_dispatch:
 
@@ -32,4 +32,4 @@ jobs:
         with:
           path: .ai-models
           key: ai-model-${{ hashFiles('lib/builtin-ai.cjs') }}
-      - run: node scripts/ai-real-test.cjs
+      - run: node scripts/ai-real-check.cjs
