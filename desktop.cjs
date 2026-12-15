@@ -263,6 +263,18 @@ async function openWindow() {
     const display=Boolean(systemAudio) && permission==="display-capture";
     callback(Boolean(main && (audioOnly || cameraOnly || display || ["midi","fullscreen","clipboard-sanitized-write"].includes(permission))));
   });
+  // Elgato Stream Deck over WebHID: only Elgato devices (vendor 0x0fd9), only for the local app page.
+  const elgato=0x0fd9;
+  const localOrigin=new URL(url).origin;
+  window.webContents.session.on("select-hid-device",(event,details,callback)=>{
+    event.preventDefault();
+    const local=details.frame?.url===`${url}/` || details.frame?.origin===localOrigin;
+    callback(local ? details.deviceList.find(device=>device.vendorId===elgato)?.deviceId ?? "" : "");
+  });
+  window.webContents.session.setDevicePermissionHandler(details=>
+    details.deviceType==="hid" && details.origin===localOrigin && details.device?.vendorId===elgato);
+  window.webContents.session.setPermissionCheckHandler((contents,permission,requestingOrigin)=>
+    permission==="hid" ? requestingOrigin===localOrigin : true);
   if (systemAudio) window.webContents.session.setDisplayMediaRequestHandler(async(request,grant)=>{
     if (request.frame!==window?.webContents.mainFrame || request.frame?.url!==`${url}/` || !request.userGesture || !request.audioRequested) {
       grant(null);return;

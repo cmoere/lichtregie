@@ -1,3 +1,4 @@
+import {normalizeStreamDeck} from "./streamdeck-model.mjs";
 import {keyboardProfile} from "./commands.mjs";
 import {normalizeMusic} from "./music-model.mjs";
 import {parseProgrammerCommand} from "./programmer-command.mjs";
@@ -197,6 +198,7 @@ export function restoreProject(value, oldPatch) {
     ...(value.musicShow!==undefined ? {musicShow:normalizeMusic(value.musicShow)} : {}),
     ...(projectName ? {projectName} : {}),...(value.eventLog ? {eventLog:normalizeEventLog(value.eventLog)} : {}),
     ...(value.lightkey?.format===1 && typeof value.lightkey==="object" && !Array.isArray(value.lightkey) ? {lightkey:value.lightkey} : {}),
+    ...(value.streamDeck?.version===1 ? {streamDeck:normalizeStreamDeck(value.streamDeck)} : {}),
     universes: [...new Map(universes.map(item => [item.id, item])).values()], catalogue, presets, overlays};
 }
 

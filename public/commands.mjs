@@ -46,7 +46,7 @@ export const commandDefinitions = Object.freeze(definitions.map(([id,label,descr
   category:id.startsWith("live.") ? "Live-Steuerung" : contexts.length ? "Bearbeitung" : "Arbeitsfläche",
   risk:id.startsWith("live.") ? "live" : "local",
   permission:id.startsWith("live.") ? "local-operator" : "workspace",
-  inputs:Object.freeze(id.startsWith("live.scene.") ? ["keyboard"] : id.startsWith("live.") ? ["toolbar","keyboard"] : ["toolbar","keyboard","menu","palette"])
+  inputs:Object.freeze(id.startsWith("live.scene.") ? ["keyboard"] : id.startsWith("live.") ? ["toolbar","keyboard","streamdeck"] : ["toolbar","keyboard","menu","palette"])
 })));
 const byId = new Map(commandDefinitions.map(command=>[command.id,command]));
 const modifierOrder = ["Primary","Ctrl","Meta","Alt","Shift"];
@@ -113,7 +113,8 @@ export function keyboardProfile(input) {
 }
 
 export function commandCanRun(command, source, state) {
-  if (!command?.inputs.includes(source) || state.modal || (command.contexts.length && !command.contexts.includes(state.view))) return false;
+  // The Stream Deck is a dedicated controller: it works from every view and has its own release switch.
+  if (!command?.inputs.includes(source) || state.modal || (source !== "streamdeck" && command.contexts.length && !command.contexts.includes(state.view))) return false;
   if (source === "keyboard" && (state.learning || (state.editing && !["search.area","search.global"].includes(command.id)))) return false;
   if (command.permission === "local-operator") {
     return state.outputReady && !state.arranging && !state.incident && !state.testing &&

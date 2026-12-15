@@ -1118,6 +1118,65 @@ export function mountLightkeyWorkspace(host, {getState, save, applyImport, profi
       return engine.lights(engine.output(), fixtures, profileMode);
     },
     stop() { live = false; render(); },
+    /** Stream Deck: what can be put on keys. */
+    catalog() {
+      const used = new Map();
+      for (const pageItem of program.pages) for (const item of pageItem.items) if (item.cue && program.cues[item.cue] && !used.has(item.cue)) used.set(item.cue, item.color);
+      for (const id of Object.keys(program.cues)) if (!used.has(id)) used.set(id, null);
+      return {
+        cues: [...used].map(([id, color]) => [id, program.cues[id].name, color]),
+        presets: flatten(program.palette).filter(node => node.kind === "preset" && program.presets[node.id]).map(node => [node.id, program.presets[node.id].name]),
+        pages: program.pages.map(item => [item.id, item.name])
+      };
+    },
+    /** Stream Deck key feedback for Lightkey actions. */
+    feedback(action) {
+      const ready = !cuesLocked();
+      if (action.type === "lightkey-cue") {
+        const cue = program.cues[action.target];
+        if (!cue) return {label: "Cue fehlt", ready: false};
+        const color = program.pages.flatMap(item => item.items).find(item => item.cue === action.target)?.color ?? null;
+        const level = engine.cueLevel(action.target);
+        return {label: cue.name, color, active: level > .999, level, ready: ready && !(cue.requiresUnlock && isLocked()), sub: live ? "" : localize("Vorschau")};
+      }
+      if (action.type === "lightkey-preset") {
+        const preset = program.presets[action.target];
+        return preset ? {label: preset.name, active: engine.presetActive(action.target), ready} : {label: "Preset fehlt", ready: false};
+      }
+      if (action.type === "lightkey-page") {
+        const pageItem = program.pages.find(item => item.id === action.target);
+        return pageItem ? {label: pageItem.name, active: panes.includes(action.target), ready: true} : {label: "Seite fehlt", ready: false};
+      }
+      if (action.type === "lightkey-tap") return {label: "Tap", sub: `${Math.round(engine.bpm)} BPM`, active: engine.beatPhase() < .15, ready: true};
+      if (action.type === "lightkey-off") return {label: "Alle Cues aus", ready};
+      return {};
+    },
+    /** Runs a Lightkey action from the Stream Deck; returns a message if it was refused. */
+    control(action) {
+      if (cuesLocked() && action.type !== "lightkey-page") return localize("Der Lightkey-Bereich ist gesperrt.");
+      if (action.type === "lightkey-cue") {
+        if (!program.cues[action.target]) return localize("Dieser Lightkey-Cue existiert nicht mehr.");
+        if (!engine.toggleCue(action.target) && program.cues[action.target].requiresUnlock && isLocked()) return localize("Dieser Cue ist nur entsperrt auslösbar.");
+      } else if (action.type === "lightkey-preset") engine.togglePreset(action.target);
+      else if (action.type === "lightkey-page") showPage(action.target);
+      else if (action.type === "lightkey-tap") { engine.tap(); renderBeat(); persist(); }
+      else if (action.type === "lightkey-off") engine.deactivateAll();
+      if (visible()) render();
+      return true;
+    },
+    dial(type, amount) {
+      if (cuesLocked()) return;
+      if (type === "lightkey-master") {
+        engine.setMaster(Math.min(1, Math.max(0, engine.master + amount * .02)));
+        masterInput.value = String(engine.master);
+        masterControl.querySelector("output").textContent = `${Math.round(engine.master * 100)} %`;
+      } else if (type === "lightkey-bpm") { engine.setBpm(Math.min(300, Math.max(20, Math.round(engine.bpm) + amount))); renderBeat(); persist(); }
+    },
+    dialFeedback(type) {
+      if (type === "lightkey-master") return {text: `${Math.round(engine.master * 100)} %`, level: engine.master};
+      if (type === "lightkey-bpm") return {text: `${Math.round(engine.bpm)}`, level: (engine.bpm - 20) / 280};
+      return {text: "–", level: 0};
+    },
     get live() { return live; },
     engine,
     destroy() {

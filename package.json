@@ -1,6 +1,6 @@
 {
   "name": "lichtregie",
-  "version": "0.16.1",
+  "version": "0.17.0",
   "private": true,
   "productName": "Lichtregie",
   "main": "desktop.cjs",
@@ -10,7 +10,8 @@
     "desktop": "electron .",
     "dist": "electron-builder",
     "test": "node --check desktop.cjs && node --check preload.cjs && node --check server.cjs && node --check public/app.js && node --check lib/inventory-store.cjs && node --check lib/inventory-api.cjs && node --test",
-    "icons": "node scripts/build-icons.cjs"
+    "icons": "node scripts/build-icons.cjs",
+    "streamdeck": "node scripts/build-streamdeck.cjs"
   },
   "engines": {
     "node": ">=22.16.0"
@@ -23,8 +24,10 @@
     "usb": "2.19.2"
   },
   "devDependencies": {
+    "@elgato-stream-deck/webhid": "7.9.0",
     "electron": "^45.0.0",
     "electron-builder": "^26.0.12",
+    "esbuild": "0.25.10",
     "lucide": "1.78.0"
   },
   "build": {

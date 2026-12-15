@@ -21,7 +21,7 @@ const groupHints = {
   "Infrastruktur":"Kabel, Anlagenplan, Strom und Netzwerk der Lichttechnik.",
   "Inventar und Betrieb":"Bestand, Prüfungen, Ausleihe, Veranstaltungen und Störungen.",
   "Sicherheit":"Leitfaden, Notfallmodus und Sicherheitsbeleuchtung.",
-  "Werkzeuge":"Assistent, Etiketten und Druckzentrum.",
+  "Werkzeuge":"Assistent, Etiketten, Druckzentrum und Stream Deck.",
   "Verwaltung":"Projekte, Synchronisation, Benutzer und Einstellungen."
 };
 

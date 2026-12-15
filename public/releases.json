@@ -6,6 +6,84 @@
   ],
   "versions": [
     {
+      "line": "0.17",
+      "builds": [
+        {
+          "version": "0.17.0",
+          "releaseDate": "2026-12-15",
+          "overview": {
+            "label": {
+              "de": "Elgato Stream Deck",
+              "en": "Elgato Stream Deck"
+            },
+            "text": {
+              "de": "PGB Light steuert das Stream Deck direkt über USB: Szenen, GO, Master, Licht aus, DMX, Lightkey und eine Notfalltaste – mit Rückmeldung auf den Tasten.",
+              "en": "PGB Light drives the Stream Deck directly over USB: scenes, GO, master, lights off, DMX, Lightkey and an emergency key – with feedback on the keys."
+            }
+          },
+          "sections": {
+            "new": [
+              {
+                "label": {
+                  "de": "Stream Deck direkt per USB",
+                  "en": "Stream Deck directly over USB"
+                },
+                "text": {
+                  "de": "Ohne Elgato-Software. Unterstützt Original, MK.2, Mini, XL, Neo und Stream Deck + mit Drehreglern und Display. Die Belegung wird im Projekt gespeichert, mehrere Seiten sind möglich.",
+                  "en": "Without the Elgato software. Supports Original, MK.2, Mini, XL, Neo and Stream Deck + with dials and display. The layout is saved in the project, several pages are possible."
+                }
+              },
+              {
+                "label": {
+                  "de": "Tasten mit Rückmeldung",
+                  "en": "Keys with feedback"
+                },
+                "text": {
+                  "de": "Szenen leuchten, solange sie aktiv sind; Lightkey-Cues zeigen den Überblendverlauf; GO zeigt die nächste Szene, Master den aktuellen Wert. Symbole wie in PGB Light.",
+                  "en": "Scenes glow while active; Lightkey cues show the fade progress; GO shows the next scene, master the current value. Symbols as in PGB Light."
+                }
+              },
+              {
+                "label": {
+                  "de": "Notfalltaste",
+                  "en": "Emergency key"
+                },
+                "text": {
+                  "de": "2 Sekunden halten: hält das DMX-Signal oder aktiviert den geprüften Notfallplan. Beenden nur in PGB Light.",
+                  "en": "Hold for 2 seconds: holds the DMX signal or activates the approved emergency plan. It can only be ended in PGB Light."
+                }
+              }
+            ],
+            "improved": [
+              {
+                "label": {
+                  "de": "Vorschlag für die Belegung",
+                  "en": "Suggested layout"
+                },
+                "text": {
+                  "de": "Ein Klick belegt das Deck passend zum Modell mit Transport, Master, Szenen, Lightkey-Cues und Notfalltaste.",
+                  "en": "One click fills the deck for its model with transport, master, scenes, Lightkey cues and the emergency key."
+                }
+              }
+            ],
+            "fixed": [],
+            "known": [
+              {
+                "label": {
+                  "de": "Elgato-Software beenden",
+                  "en": "Close the Elgato software"
+                },
+                "text": {
+                  "de": "Solange die Elgato-Software läuft, ist das Gerät belegt.",
+                  "en": "While the Elgato software is running, the device is busy."
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
       "line": "0.16",
       "builds": [
         {

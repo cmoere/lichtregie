@@ -77,6 +77,10 @@ Unter **Einstellungen → Updates und Version** stehen die installierte Version,
 
 Unter Windows läuft der Installer still in den vorhandenen Installationsordner. Unter macOS ersetzt PGB Light das Programm im bisherigen Ordner, zum Beispiel unter `Programme`. Fehlen dafür die Schreibrechte, öffnet sich stattdessen das Disk-Image. **Beta-Updates erhalten** bezieht zusätzlich Vorabversionen, die auf GitHub als Pre-release markiert sind.
 
+## Elgato Stream Deck
+
+PGB Light steuert ein Stream Deck direkt über USB, ohne Elgato-Software: Szenen, GO, Master, Licht aus, DMX, Lightkey-Cues und eine Notfalltaste, mit Rückmeldung auf den Tasten. [Anleitung](stream-deck.md)
+
 ## Lightkey
 
 Der Bereich **Lightkey** arbeitet wie Lightkey auf dem Mac. **Lightkey-Projekt importieren** liest eine `.lightkeyproj`-Datei. PGB Light übernimmt daraus:

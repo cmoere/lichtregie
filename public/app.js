@@ -31,6 +31,7 @@ import {mountLightkeyWorkspace} from "./lightkey-workspace.mjs";
 import {localize,saveLanguage,startLocalization,uiLanguage,uiLocale} from "./i18n.mjs";
 import {deviceSafetyTopicIds,mountSafetyGuide} from "./safety-guide.mjs";
 import {mountProtocols} from "./protocol-workspace.mjs";
+import {mountStreamDeck} from "./streamdeck.mjs";
 
 let updateSettings;
 
@@ -96,6 +97,8 @@ let remoteWorkspace;
 let musicWorkspace;
 let lightkeyWorkspace;
 let safetyWorkspace;
+let streamDeck;
+let streamDeckPersist=0;
 let workstation;
 let previewTimer;
 let previewFrames;
@@ -198,7 +201,7 @@ function showView(next) {
   if (view !== next) root.querySelector("main").scrollTop = 0;
   view = next;
   if (next !== "setup") setLayoutMode(false);
-  for (const page of ["live", "setup", "patch", "outputs", "settings", "overview", "assistant", "notices", "incident", "events","cloud","projects","music","safety-guide","protocols","lightkey"]) {
+  for (const page of ["live", "setup", "patch", "outputs", "settings", "overview", "assistant", "notices", "incident", "events","cloud","projects","music","safety-guide","protocols","lightkey","streamdeck"]) {
     field(page).hidden = page !== next;
   }
   workspace?.selectPage(next);
@@ -2253,14 +2256,17 @@ field("incident-toggle").addEventListener("click",()=>{
       return;
     }
     if (!window.confirm("Das zuletzt bestätigte DMX-Signal halten und Live-Befehle sperren?")) return;
-    musicWorkspace?.stop();lightkeyWorkspace?.stop();
-    stopFade();
-    incidentFrames = structuredClone(session.lastFrames);
-    root.dataset.incident = "true";
-    status("DMX-Signal manuell gehalten","warning");
+    holdSignal();
   }
   render();
 });
+function holdSignal() {
+  musicWorkspace?.stop();lightkeyWorkspace?.stop();
+  stopFade();
+  incidentFrames = structuredClone(session.lastFrames);
+  root.dataset.incident = "true";
+  status("DMX-Signal manuell gehalten","warning");
+}
 field("dmx-addresses").addEventListener("change", event => {
   if (!Object.hasOwn(event.target.dataset, "dmxChannel")) return;
   const index = Number(event.target.dataset.dmxChannel);
@@ -2818,6 +2824,7 @@ const nav = [
     item("assistant","KI-Assistent","bot",()=>showView("assistant")),
     modal("labels","Etiketteneditor","qr",()=>printCenter.open({report:"labels"})),
     modal("print","Druckzentrum","print",()=>printCenter.open()),
+    item("streamdeck","Stream Deck","streamdeck",()=>{showView("streamdeck");streamDeck?.refresh();}),
     ...(window.lichtregie?.openMonitor?[item("secondary","Ausgabemonitor öffnen","monitor",()=>window.lichtregie.openMonitor())]:[])
   ]],
   ["Verwaltung",[
@@ -2982,6 +2989,78 @@ lightkeyWorkspace=mountLightkeyWorkspace(field("lightkey-desk"),{
 const navLookup=new Map(nav.flatMap(([,items])=>items).map(entry=>[entry.id,entry]));
 safetyWorkspace=mountSafetyGuide(field("safety-guide-content"),{language:uiLanguage,openLink:window.lichtregie?.openSource,
   navigate:id=>workspace.navigate(id),describe:id=>navLookup.get(id)});
+// Elgato Stream Deck directly over USB: scenes, transport, master, blackout, Lightkey and emergency.
+const sceneIndex=target=>state.cues.findIndex((cue,index)=>(cue.id ?? `index-${index}`)===target);
+const liveRefusal=()=>!session ? "DMX-Ausgabe ist nicht gestartet." : busy ? "PGB Light ist gerade beschäftigt." :
+  incidentFrames ? "Notfallmodus aktiv – Live-Bedienung gesperrt." : tester ? "Beende zuerst den Gerätetest." :
+  arrangingCues ? "Beende zuerst das Anordnen der Szenen." : "";
+streamDeck=mountStreamDeck(field("streamdeck-content"),{
+  loadDriver:()=>import("./streamdeck-hid.mjs"),
+  getLayout:()=>state.streamDeck,
+  saveLayout:layout=>{state.streamDeck=layout;persist();},
+  status,
+  catalog:()=>{
+    const lightkey=lightkeyWorkspace?.catalog() ?? {cues:[],presets:[],pages:[]};
+    return {scenes:state.cues.map((cue,index)=>[cue.id ?? `index-${index}`,cue.name,cue.tile?.color ?? null]),
+      lightkeyCues:lightkey.cues,lightkeyPresets:lightkey.presets,lightkeyPages:lightkey.pages};
+  },
+  feedback:action=>{
+    const ready=!liveRefusal();
+    switch (action.type) {
+      case "scene": {
+        const index=sceneIndex(action.target);
+        const cue=state.cues[index];
+        return cue ? {label:cue.name,color:cue.tile?.color ?? null,active:Boolean(session) && state.active===index,ready} : {label:localize("Szene fehlt"),ready:false};
+      }
+      case "go": return {label:"GO",sub:state.cues[state.active+1]?.name ?? localize("Ende"),color:"#2f8f5b",ready:ready && Boolean(state.cues[state.active+1])};
+      case "back": return {label:localize("Zurück"),sub:state.cues[state.active-1]?.name ?? "",ready:ready && state.active>0};
+      case "blackout": return {label:localize(state.blackout?"Licht ein":"Licht aus"),active:state.blackout,color:"#3a3a40",ready};
+      case "master-up": case "master-down": return {label:"Master",sub:`${Math.round(state.master)} %`,level:state.master/100,ready:Boolean(session) && !incidentFrames};
+      case "dmx": return {label:localize(session?"DMX stoppen":"DMX starten"),active:Boolean(session),color:"#973b3d",ready:!busy};
+      case "emergency": return {label:localize("Notfall"),sub:localize(incidentFrames?"AKTIV":"2 s halten"),active:Boolean(incidentFrames),ready:Boolean(session)};
+      default: return lightkeyWorkspace?.feedback(action) ?? {};
+    }
+  },
+  run:action=>{
+    if (action.type.startsWith("lightkey-")) return lightkeyWorkspace?.control(action) ?? true;
+    if (action.type==="dmx") { session ? stopDmx() : startDmx(); return true; }
+    if (action.type==="emergency") {
+      if (!session) return localize("Ohne laufende DMX-Ausgabe gibt es kein Signal zum Halten.");
+      if (incidentFrames) return true;
+      if (incidentPlanAvailable && inventory.getToken()) void changeApprovedOutput("activate");
+      else { holdSignal(); render(); }
+      showView("incident");
+      return true;
+    }
+    if (action.type==="master-up" || action.type==="master-down") {
+      if (!session || incidentFrames) return localize(liveRefusal() || "Master ist gesperrt.");
+      state.master=clamp(0,Math.round(state.master+(action.type==="master-up"?10:-10)),100);
+      render();persist();
+      return true;
+    }
+    const refusal=liveRefusal();
+    if (refusal) return localize(refusal);
+    if (action.type==="scene") {
+      const index=sceneIndex(action.target);
+      if (index<0) return localize("Diese Szene existiert nicht mehr.");
+      playCue(index);
+      return true;
+    }
+    if (action.type==="go") return commands.run("live.go","streamdeck") || localize("Keine nächste Szene.");
+    if (action.type==="back") return commands.run("live.back","streamdeck") || localize("Keine vorige Szene.");
+    if (action.type==="blackout") { field("black").click(); return true; }
+    return true;
+  },
+  dial:(type,amount)=>{
+    if (type==="master") {
+      if (!session || incidentFrames) return;
+      state.master=clamp(0,Math.round(state.master+amount*2),100);
+      render();
+      clearTimeout(streamDeckPersist);streamDeckPersist=setTimeout(persist,600);
+    } else lightkeyWorkspace?.dial(type,amount);
+  },
+  dialFeedback:type=>type==="master" ? {text:`${Math.round(state.master)} %`,level:state.master/100} : lightkeyWorkspace?.dialFeedback(type) ?? {text:"–",level:0}
+});
 field("language").value=uiLanguage;
 field("language").addEventListener("change",async event=>{
   const control=event.currentTarget;
