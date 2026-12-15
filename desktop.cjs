@@ -330,8 +330,13 @@ async function openWindow() {
       console.log(`Smoke-Test: ${label} …`);
       let timer;
       try {
-        return await Promise.race([run(), new Promise((_, reject) => { timer = setTimeout(() => reject(Error(`${label}: Zeitlimit überschritten`)), 90_000); })]);
-      } finally { clearTimeout(timer); console.log(`Smoke-Test: ${label} ok`); }
+        const result = await Promise.race([run(), new Promise((_, reject) => { timer = setTimeout(() => reject(Error(`${label}: Zeitlimit überschritten`)), 90_000); })]);
+        console.log(`Smoke-Test: ${label} ok`);
+        return result;
+      } catch (error) {
+        console.log(`Smoke-Test: ${label} FEHLER: ${error.message}`);
+        throw error;
+      } finally { clearTimeout(timer); }
     };
     await step("KI-Laufzeit (llama.cpp)", () => require("./lib/builtin-ai.cjs").createBuiltinAi({directory: join(smokeInventory, "ki-modelle")}).selfTest());
     const documentReader = require("./lib/document-reader.cjs");
