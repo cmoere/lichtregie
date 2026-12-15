@@ -753,6 +753,8 @@ if (!app.requestSingleInstanceLock()) {
     if (quitting) return;
     if (smokeTest) {
       console.error(message);
+      // Native helpers must never keep a failed check alive.
+      setTimeout(() => process.kill(process.pid, "SIGKILL"), 3000).unref?.();
       app.exit(1);
     } else {
       dialog.showErrorBox(nativeText("Lichtregie konnte nicht starten"),nativeText(message));
