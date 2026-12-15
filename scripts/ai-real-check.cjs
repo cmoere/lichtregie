@@ -30,6 +30,7 @@ Kanal   Funktion   Wert
 8   Programmgeschwindigkeit   0-255`;
 
 (async () => {
+  process.env.PGB_AI_DEBUG = "1";
   const directory = process.env.PGB_AI_MODELS || path.join(os.homedir(), ".pgb-ai-models");
   const ai = createBuiltinAi({directory});
   if (!ai.installed()) {

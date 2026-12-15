@@ -215,6 +215,7 @@ export function mountProfileAI(container, {request, onDraft, onClose, findProfil
     input.maxLength = 160;
     input.autocomplete = "off";
   }
+  if (document.getElementById("pgb-manufacturers")) manufacturer.setAttribute("list", "pgb-manufacturers");
   const group = element("div", "", "profile-ai-grid");
   group.append(field("Hersteller", manufacturer), field("Gerätemodell", model), field("Firmware", firmware), field("DMX-Modus", dmxMode));
   const libraryMatches = element("div", "", "profile-ai-library");

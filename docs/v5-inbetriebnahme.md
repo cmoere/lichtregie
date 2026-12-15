@@ -17,7 +17,7 @@ Die generelle Positivfreigabe für beliebige neue gewöhnliche DMX-Ziele ist noc
 
 ## Kostenlose lokale KI
 
-Starte Ollama lokal und wähle in der App ein tatsächlich installiertes Modell aus. Bildanalyse erfordert ein lokales Vision-Modell. Für textbasierte PDFs wird `pdftotext` benötigt. Die Profilanalyse kann gescannte Seiten mit `pdftoppm` und Tesseract verarbeiten, wenn beide Werkzeuge zur Verfügung stehen. Bei fehlenden Werkzeugen bleiben Text, Profilimport und manuelle Eingabe verfügbar.
+Ab Version 0.19.0 bringt PGB Light eine eingebaute KI mit (llama.cpp und das Modell Qwen3 4B Instruct, einmaliger Download von etwa 2,5 GB). PDF-Text und Texterkennung laufen in der App; zusätzliche Programme oder ein separates Ollama sind nicht nötig. Ein vorhandenes Ollama kann optional weiter genutzt werden. Details: [Eingebaute KI](pgb-light.md#eingebaute-ki).
 
 Das Projekt enthält keine integrierte kostenpflichtige KI-API. Herstellerlinks und Dokumente sind manuell auswählbare Quellen. Technische Profilwerte werden unabhängig vom Modell geprüft. Freigegebenes Profilwissen verknüpft Hersteller, exaktes Modell, Firmware und Modus mit einer Profilrevision, Originalquelle, prüfender Person und Begründung. **KI-Wissen & Lernhistorie** zeigt die Versionen und erlaubt die Rücknahme. Eine Abfrage erhält nur freigegebene Einträge mit passenden Versions- und Modusangaben.
 

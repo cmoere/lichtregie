@@ -97,27 +97,32 @@ function fakeBuiltin(answer, calls = []) {
   };
 }
 
-test("die Profilanalyse nutzt die eingebaute KI ohne Ollama und prüft weiterhin jedes Zitat", async () => {
-  const identity = "Hersteller Lichtwerke, Modell Dimmer 101";
-  const table = "Kanal 1: Dimmer, 0 bis 255; Standardwert 0.";
-  const draft = {schemaVersion: 1, manufacturer: "Lichtwerke", model: "Dimmer 101", type: "", description: "", deviceVersion: "", firmware: "",
-    physical: [], pixels: [], identityRefs: ["id"], warnings: [], imageFindings: [],
-    modes: [{name: "", footprint: 1, sourceRefs: [], channels: [{number: 1, name: "Dimmer", function: "dimmer", group: "", min: 0, max: 255,
-      default: 0, home: null, blackout: null, fine: null, invert: null, physicalMin: null, physicalMax: null, unit: "", pixel: null,
-      sourceRefs: ["row"], ranges: []}]}],
-    evidence: [{id: "id", sourceRef: "local-text", page: "", excerpt: identity}, {id: "row", sourceRef: "local-text", page: "", excerpt: table}]};
+test("die Profilanalyse nutzt die eingebaute KI ohne Ollama und belegt jeden Wert mit der echten Tabellenzeile", async () => {
+  const text = ["Hersteller Lichtwerke · Modell PAR 7 · Firmware 1.4", "8-Kanal-Modus (8 DMX-Kanäle)", "Kanal   Funktion   Wert",
+    "1   Dimmer   0-255", "2   Strobe   0-9 kein Strobe; 10-255 Strobe langsam bis schnell", "3   Rot   0-255"].join("\n");
+  const compact = {manufacturer: "Lichtwerke", model: "PAR 7", firmware: "1.4", type: "led-par", warnings: [], modes: [{name: "8-Kanal-Modus", footprint: 8, channels: [
+    {n: 1, name: "Dimmer", function: "dimmer", ranges: [{min: 0, max: 255, name: "Dimmer"}]},
+    {n: 2, name: "Stroboskop", function: "strobe", ranges: [{min: 0, max: 9, name: "kein Strobe"}, {min: 10, max: 255, name: "Strobe langsam bis schnell"}]},
+    {n: 3, name: "Rot", function: "red", ranges: [{min: 0, max: 300, name: "Rot"}]},
+    {n: 9, name: "Erfunden", function: "custom", ranges: []}]}]};
   const calls = [];
-  const ai = createProfileAi({builtinAi: fakeBuiltin({value: draft, incomplete: false}, calls),
+  const ai = createProfileAi({builtinAi: fakeBuiltin(request => ({value: fitSchema(compact, request.schema), incomplete: false}), calls),
     fetchProvider: async () => { throw Error("Ollama nicht gestartet"); }});
   const status = await ai.status();
   assert.equal(status.preferred, "builtin");
   assert.equal(status.selected.builtin, true);
-  const result = await ai.run({mode: "analyze", text: `${identity}\n${table}`});
+  const result = await ai.run({mode: "analyze", text});
   assert.equal(result.provider, "builtin");
   assert.equal(calls.length, 1);
-  assert.equal(calls[0].schema, draftSchema);
-  assert.equal(result.profile.model, "Dimmer 101");
-  assert.equal(result.profile.modes[0].channels[0].default, 0);
+  assert.match(calls[0].prompt, /1   Dimmer   0-255/);
+  const [mode] = result.profile.modes;
+  assert.equal(result.profile.model, "PAR 7");
+  assert.equal(result.profile.firmware, "1.4");
+  assert.equal(mode.footprint, 8);
+  assert.deepEqual(mode.channels.map(channel => [channel.number, channel.name, channel.function]),
+    [[1, "Dimmer", "dimmer"], [2, "Strobe", "strobe"], [3, "Rot", "red"]]);
+  assert.deepEqual(mode.channels[1].ranges.map(range => [range.min, range.max]), [[0, 9], [10, 255]]);
+  assert.equal(mode.channels[2].max, null, "der erfundene Wertebereich 0-300 ist nicht belegt");
 });
 
 test("ohne geladenes Modell erklärt die Analyse den einmaligen Download", async () => {

@@ -8,6 +8,8 @@ import {importGdtf} from "./gdtf-import.mjs";
 import {attachActionIcon, attachIcon} from "./icons.mjs";
 import {mountTechnicalTable, printTechnicalSheet} from "./technical-table.mjs";
 import {brandLogo,editBrandAssets} from "./brand-assets.mjs";
+import {fixtureTypeGroups, fixtureTypeIcon} from "./fixture-type-icons.mjs";
+import {ensureManufacturerList} from "./manufacturers.mjs";
 
 const storageKey = "lichtregie-fixture-library-v1";
 const automaticBackupKey = "lichtregie-fixture-library-auto-v1";
@@ -120,12 +122,84 @@ function input(label, value, update, config = {}) {
   control.required = Boolean(config.required);
   control.disabled = Boolean(config.disabled);
   if (config.name) control.name = config.name;
+  if (config.list) control.setAttribute("list", config.list);
   control.addEventListener(isSelect || isCheck ? "change" : "input", () => {
     if (isCheck) update(control.checked);
     else if (isNumber) update(control.value === "" ? null : control.valueAsNumber);
     else update(control.value);
   });
   return labelled(label, control, isCheck ? "fl-check" : config.wide ? "fl-wide" : "");
+}
+
+// Device type picker: current type with icon; opens a searchable grid of all types grouped by
+// category, each with a small icon.
+function typePicker(object, {open = false} = {}) {
+  const wrapper = el("div", "fl-field fl-wide fl-type-picker");
+  const current = el("button", "fl-type-current");
+  current.type = "button";
+  const panel = el("div", "fl-type-panel");
+  panel.hidden = !open;
+  const search = el("input");
+  search.type = "search";
+  search.placeholder = "Gerätetyp suchen, z. B. Moving Head, PAR, Nebel …";
+  search.setAttribute("aria-label", "Gerätetyp suchen");
+  const groups = el("div", "fl-type-groups");
+  panel.append(search, groups);
+  function renderCurrent() {
+    current.setAttribute("aria-expanded", String(!panel.hidden));
+    current.replaceChildren(fixtureTypeIcon(object.type), el("b", "", typeName(object.type) || "Gerätetyp wählen"),
+      el("span", "fl-type-change", panel.hidden ? "Ändern" : "Schließen"));
+  }
+  function renderGroups() {
+    const query = search.value.trim().toLocaleLowerCase("de");
+    groups.replaceChildren();
+    for (const [title, ids] of fixtureTypeGroups) {
+      const matches = ids.filter(id => !query || title.toLocaleLowerCase("de").includes(query) ||
+        `${typeName(id)} ${id}`.toLocaleLowerCase("de").includes(query));
+      if (!matches.length) continue;
+      const grid = el("div", "fl-type-grid");
+      grid.setAttribute("role", "radiogroup");
+      grid.setAttribute("aria-label", title);
+      for (const id of matches) {
+        const tile = el("button", "fl-type-tile");
+        tile.type = "button";
+        tile.setAttribute("role", "radio");
+        tile.setAttribute("aria-checked", String(object.type === id));
+        tile.title = typeName(id);
+        tile.append(fixtureTypeIcon(id), el("span", "", typeName(id)));
+        tile.addEventListener("click", () => {
+          object.type = id;
+          panel.hidden = true;
+          renderCurrent();
+          renderGroups();
+          current.focus();
+        });
+        grid.append(tile);
+      }
+      groups.append(el("h4", "", title), grid);
+    }
+    if (!groups.children.length) groups.append(el("p", "fl-muted", "Kein passender Gerätetyp gefunden."));
+  }
+  current.addEventListener("click", () => {
+    panel.hidden = !panel.hidden;
+    renderCurrent();
+    if (!panel.hidden) search.focus();
+  });
+  search.addEventListener("input", renderGroups);
+  search.addEventListener("keydown", event => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      groups.querySelector(".fl-type-tile")?.click();
+    } else if (event.key === "Escape") {
+      panel.hidden = true;
+      renderCurrent();
+      current.focus();
+    }
+  });
+  wrapper.append(el("span", "", "Gerätetyp"), current, panel);
+  renderCurrent();
+  renderGroups();
+  return wrapper;
 }
 
 function bound(object, key, label, config) {
@@ -248,6 +322,31 @@ export function mountFixtureLibrary(container, {
   const builtin = [...genericProfiles.map(profile => ({profile, kind: "generic"})),
     ...catalogueProfiles.map(profile => ({profile, kind: "reference"}))];
   const library = loadLibrary();
+  // Full Open Fixture Library catalogue (MIT License): loaded and converted in the background.
+  let catalogue = {state: "idle", info: null};
+  let libraryArgs = null;
+  function loadCatalogue() {
+    if (catalogue.state !== "idle" || typeof Worker === "undefined") return;
+    catalogue.state = "loading";
+    let worker;
+    try { worker = new Worker(new URL("./fixture-catalogue-worker.mjs", import.meta.url), {type: "module"}); }
+    catch { catalogue.state = "error"; return; }
+    worker.addEventListener("message", ({data}) => {
+      worker.terminate();
+      if (data.error) { catalogue.state = "error"; return; }
+      const known = new Set(builtin.map(entry => entry.profile.id));
+      for (const profile of data.profiles) if (!known.has(profile.id)) builtin.push({profile, kind: "reference"});
+      catalogue = {state: "ready", info: data.info};
+      manufacturerList();
+      if (libraryArgs && ["library", "pick"].includes(screen) && !document.activeElement?.matches?.("input[type=search]")) showLibrary(...libraryArgs);
+    });
+    worker.addEventListener("error", () => { catalogue.state = "error"; worker.terminate(); });
+    worker.postMessage({url: new URL("./fixture-catalogue-data.json", import.meta.url).href});
+  }
+  loadCatalogue();
+  function manufacturerList() {
+    return ensureManufacturerList([...builtin, ...library.entries].map(({profile}) => profile.manufacturer));
+  }
   const filters = {search: "", type: "", manufacturer: "", list: "all"};
   const tableSettings = {};
   let libraryView = "list";
@@ -355,6 +454,7 @@ export function mountFixtureLibrary(container, {
   }
 
   function showLibrary(message, forPatch = false) {
+    libraryArgs = [message, forPatch];
     begin(forPatch ? "pick" : "library", forPatch ? "Geräteprofil auswählen" : "Gerätebibliothek", message);
     const search = input("Profile suchen", filters.search, value => {
       filters.search = value;
@@ -418,7 +518,11 @@ export function mountFixtureLibrary(container, {
         {id: "model", label: "Profil", width: 213, value: ({profile}) => title(profile),
           render: ({profile}) => profileButton(profile)},
         {id: "manufacturer", label: "Hersteller", width: 126, value: ({profile}) => profile.manufacturer},
-        {id: "type", label: "Gerätetyp", width: 132, value: ({profile}) => typeName(profile.type)},
+        {id: "type", label: "Gerätetyp", width: 150, value: ({profile}) => typeName(profile.type), render: ({profile}) => {
+          const cell = el("span", "fl-type-cell");
+          cell.append(fixtureTypeIcon(profile.type, "fl-type-icon is-small"), typeName(profile.type));
+          return cell;
+        }},
         {id: "modes", label: "DMX-Modi", width: 90, value: ({profile}) => profile.modes.length},
         {id: "source", label: "Herkunft", width: 130, value: ({kind}) => sourceNames[kind]},
         {id: "evidence", label: "Quellenstatus", width: 134, value: ({profile, kind}) => profileEvidence(profile, kind)},
@@ -446,8 +550,13 @@ export function mountFixtureLibrary(container, {
       action("Bibliothek sichern", saveBackup),
       action("Automatische Sicherung einlesen", restoreAutomatic), printMenu
     ];
+    const credit = el("p", "fl-muted fl-catalogue-credit");
+    const brands = new Set(builtin.filter(entry => entry.kind === "reference").map(entry => entry.profile.manufacturer)).size;
+    const devices = builtin.filter(entry => entry.kind === "reference").length;
+    credit.textContent = catalogue.state === "loading" ? "Gerätekatalog wird geladen …" :
+      `Gerätekatalog: ${devices} Geräte von ${brands} Herstellern · Quelle Open Fixture Library (MIT-Lizenz)${catalogue.info?.date ? `, Stand ${catalogue.info.date}` : ""}. Werte vor dem Einsatz mit dem Handbuch prüfen.`;
     content.append(group("fl-actions", ...commands), group("fl-filters", search, typeFilter, manufacturerFilter, grouping),
-      group("fl-library-toolbar", categories, views), split);
+      group("fl-library-toolbar", categories, views), split, credit);
     redraw();
     search.querySelector("input").focus();
 
@@ -521,7 +630,11 @@ export function mountFixtureLibrary(container, {
       name.dataset.profileId = profile.id;
       const copy = el("span", "fl-profile-copy");
       copy.append(el("strong", "", title(profile)));
-      if (kind) copy.append(el("small", "", `${typeName(profile.type)} · ${sourceNames[kind]}`));
+      if (kind) {
+        const meta = el("small", "fl-profile-meta");
+        meta.append(fixtureTypeIcon(profile.type, "fl-type-icon is-small"), `${typeName(profile.type)} · ${sourceNames[kind]}`);
+        copy.append(meta);
+      }
       name.append(profileVisual(profile), copy);
       return name;
     }
@@ -970,9 +1083,9 @@ export function mountFixtureLibrary(container, {
 
   function profileFields() {
     return group("fl-grid",
-      bound(draft, "manufacturer", "Hersteller"),
+      bound(draft, "manufacturer", "Hersteller", {list: manufacturerList(), placeholder: "z. B. Robe, Cameo, Eurolite"}),
       bound(draft, "model", "Modell", {required: true}),
-      bound(draft, "type", "Gerätetyp", {choices: typeOptions}),
+      typePicker(draft, {open: !draft.model}),
       bound(draft, "deviceVersion", "Geräteversion"),
       bound(draft, "firmware", "Firmware"),
       bound(draft, "manualUrl", "Handbuch-URL", {type: "url"}),
