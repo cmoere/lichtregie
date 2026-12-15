@@ -125,3 +125,19 @@ test("Lightkey-Geräte mit mehreren Segmenten werden in Pixel aufgeteilt", async
     pixels: [1, 2, 3, 4].map(number => ({id: `pixel-${number}`, name: `Segment ${number}`, x: number, y: 1})), modes: [mode]});
   assert.equal(profile.modes[0].channels.filter(channel => channel.pixel).length, 12, "Profil mit Pixeln ist gültig");
 });
+
+test("Lightkey-Farbkanäle mit componentName (Red, CoolWhite, RedFine) und beamIndexes", async () => {
+  const {personalityMode} = await import("../public/lightkey-import.mjs");
+  const color = (channel, componentName, beam) => ({$class: "LXColorComponentCapability", channel, settings: [{params: {componentName}}],
+    ...(beam !== undefined ? {beamIndexes: {$class: "NSIndexSet", NSLocation: beam, NSLength: 1}} : {})});
+  const rgbw = personalityMode({name: "6ch", capabilities: [color(0, "Red"), {$class: "LXIntensityCapability", channel: 4, settings: []},
+    color(3, "CoolWhite"), color(1, "Green"), color(2, "Blue"), color(5, "RedFine")]}, 0, "X");
+  assert.deepEqual(rgbw.mode.channels.map(channel => channel.function), ["red", "green", "blue", "white", "dimmer", "fine"]);
+  assert.equal(rgbw.mode.channels[0].fine, 6);
+  assert.equal(rgbw.cells, 1);
+  const bar = personalityMode({name: "bar", capabilities: [color(0, "Red", 0), color(1, "Green", 0), color(2, "Blue", 0),
+    color(3, "Red", 1), color(4, "Green", 1), color(5, "Blue", 1)]}, 0, "Y");
+  assert.equal(bar.cells, 2);
+  assert.deepEqual(bar.mode.channels.map(channel => [channel.function, channel.pixel]),
+    [["red", "pixel-1"], ["green", "pixel-1"], ["blue", "pixel-1"], ["red", "pixel-2"], ["green", "pixel-2"], ["blue", "pixel-2"]]);
+});

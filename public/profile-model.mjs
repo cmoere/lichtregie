@@ -309,10 +309,16 @@ const oflNameTypes = [
   [/\b(?:strobe|stroboscope)\b/i, "strobe"], [/\b(?:pixel ?bar|pixelbar)\b/i, "pixel-bar"],
   [/\b(?:bar|batten|leiste)\b/i, "led-bar"], [/\b(?:tube|röhre)\b/i, "led-tube"], [/\b(?:strip|tape|streifen)\b/i, "led-strip"],
   [/\b(?:panel|wall ?wash|cyc)\b/i, "panel"], [/\bmatrix\b/i, "matrix"], [/\bup ?light\b/i, "uplight"],
-  [/\b(?:par|parcan|par ?\d+|slimpar|tripar|quadpar|hexpar)/i, "led-par"], [/\bwash\b/i, "wash"],
+  [/\b(?:par|parcan|par ?\d+|slimpar|tripar|quadpar|hexpar|separ|ml-?(?:56|64)|cob|pot\b)/i, "led-par"], [/\bwash\b/i, "wash"],
+  [/\b(?:bulb|glühlampe|glühbirne|halogen)\b/i, "halogen"], [/\b(?:light ?can|lightcan)\b/i, "uplight"],
   [/\b(?:mirror ?ball|spiegelkugel)\b/i, "mirror-ball"], [/\b(?:dimmer ?pack|dimmer|dimmerpack)\b/i, "dimmer"],
   [/\b(?:switch ?pack|relay)\b/i, "relay-pack"]
 ];
+export function typeFromName(name) {
+  for (const [pattern, type] of oflNameTypes) if (pattern.test(String(name ?? ""))) return type;
+  return null;
+}
+
 function oflDeviceType(input) {
   const categories = (Array.isArray(input.categories) ? input.categories : []).map(slug);
   const name = String(input.name ?? "");

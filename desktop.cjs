@@ -326,11 +326,18 @@ async function openWindow() {
 
   if (smokeTest) {
     // Built-in AI: engine (llama.cpp), PDF reader and OCR must work in the packaged app without extra programs.
-    await require("./lib/builtin-ai.cjs").createBuiltinAi({directory: join(smokeInventory, "ki-modelle")}).selfTest();
+    const step = async (label, run) => {
+      console.log(`Smoke-Test: ${label} …`);
+      let timer;
+      try {
+        return await Promise.race([run(), new Promise((_, reject) => { timer = setTimeout(() => reject(Error(`${label}: Zeitlimit überschritten`)), 90_000); })]);
+      } finally { clearTimeout(timer); console.log(`Smoke-Test: ${label} ok`); }
+    };
+    await step("KI-Laufzeit (llama.cpp)", () => require("./lib/builtin-ai.cjs").createBuiltinAi({directory: join(smokeInventory, "ki-modelle")}).selfTest());
     const documentReader = require("./lib/document-reader.cjs");
-    await documentReader.selfTest();
-    const screenshot = (await window.webContents.capturePage()).toPNG();
-    const recognized = await documentReader.ocrImage(screenshot);
+    await step("PDF-Leser", () => documentReader.selfTest());
+    const screenshot = await step("Bildschirmfoto", async () => (await window.webContents.capturePage()).toPNG());
+    const recognized = await step("Texterkennung", () => documentReader.ocrImage(screenshot));
     if (!/[A-Za-zÄÖÜäöü]{3,}/.test(recognized)) throw Error("Texterkennung (OCR) liefert keinen Text");
     await window.webContents.executeJavaScript(`(async () => {
       const field = name => document.getElementById('lps').querySelector('[data-' + name + ']');
