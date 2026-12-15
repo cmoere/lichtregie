@@ -3837,5 +3837,16 @@
   "Design öffnen": "Open Design",
   "Seite 1": "Page 1",
   "Noch keine Geräte im Lightkey-Bereich.": "No fixtures in the Lightkey area yet.",
-  "Bearbeiten: Taste anklicken, um sie einzustellen. Das Zahnrad neben dem Seitennamen öffnet die Seiteneinstellungen.": "Editing: click a button to set it up. The gear next to the page name opens the page settings."
+  "Bearbeiten: Taste anklicken, um sie einzustellen. Das Zahnrad neben dem Seitennamen öffnet die Seiteneinstellungen.": "Editing: click a button to set it up. The gear next to the page name opens the page settings.",
+  "Live-Seite": "Live page",
+  "Position": "Position",
+  "Eigene Farbe": "Custom colour",
+  "Lieblingsfarben": "Favourite colours",
+  "Lieblingsfarbe": "Favourite colour",
+  "Klicken: verwenden · Rechtsklick: entfernen": "Click: use · Right-click: remove",
+  "Aktuelle Farbe als Lieblingsfarbe speichern": "Save current colour as a favourite",
+  "Aktuelle Farbe hier speichern": "Save current colour here",
+  "Fein einstellen": "Fine adjustment",
+  "Farbrad: Farbton im Kreis, Sättigung nach außen": "Colour wheel: hue around, saturation outwards",
+  "Position: links/rechts ist Pan, oben/unten ist Tilt": "Position: left/right is pan, up/down is tilt"
 }

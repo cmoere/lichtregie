@@ -13,16 +13,36 @@
           "releaseDate": "2026-12-15",
           "overview": {
             "label": {
-              "de": "Übersichtlicher",
-              "en": "Clearer layout"
+              "de": "Übersichtlicher und im Lightkey-Look",
+              "en": "Clearer, with the Lightkey look"
             },
             "text": {
-              "de": "Neue Übersicht mit allen Bereichen, eigene Symbole für jeden Menüpunkt, ein gegliederter Sicherheitsleitfaden mit Verweisen und ein aufgeräumter Lightkey-Bereich.",
-              "en": "New overview with every area, a symbol of its own for each menu item, a structured safety guide with links and a tidier Lightkey area."
+              "de": "Neue Übersicht mit allen Bereichen, eigene Symbole im Menü, gegliederter Sicherheitsleitfaden mit Verweisen und ein Lightkey-Bereich im Stil von Lightkey: dunkel, mit Farbrad, Lieblingsfarben, Positionsfeld und Lichtstrahlen in der Vorschau.",
+              "en": "New overview with every area, own symbols in the menu, a structured safety guide with links and a Lightkey area in Lightkey style: dark, with colour wheel, favourite colours, position pad and light beams in the preview."
             }
           },
           "sections": {
             "new": [
+              {
+                "label": {
+                  "de": "Lightkey-Look",
+                  "en": "Lightkey look"
+                },
+                "text": {
+                  "de": "Der Lightkey-Bereich ist jetzt weiß auf schwarz wie Lightkey. Der Hintergrund färbt sich leicht in der Farbe, die gerade leuchtet; aktive Cue-Tasten leuchten in ihrer Farbe.",
+                  "en": "The Lightkey area is now white on black like Lightkey. The background takes on the colour that is on stage; active cue buttons glow in their colour."
+                }
+              },
+              {
+                "label": {
+                  "de": "Farbrad, Lieblingsfarben und Positionsfeld",
+                  "en": "Colour wheel, favourites and position pad"
+                },
+                "text": {
+                  "de": "In der Design-Ansicht stellst du Farben am Farbrad ein, speicherst bis zu 25 Lieblingsfarben und ziehst Moving Heads im Positionsfeld. Die Vorschau zeigt virtuelle Lichtstrahlen.",
+                  "en": "In the Design view you pick colours on a colour wheel, store up to 25 favourite colours and drag moving heads on the position pad. The preview shows virtual light beams."
+                }
+              },
               {
                 "label": {
                   "de": "Alle Bereiche in der Übersicht",
@@ -73,6 +93,16 @@
                 "text": {
                   "de": "Tempo und Vorschau sind gruppiert, seltene Funktionen liegen im Menü „Mehr“, Seiten-Werkzeuge erscheinen nur beim Bearbeiten.",
                   "en": "Tempo and preview are grouped, rarely used functions are in the “More” menu, page tools only appear while editing."
+                }
+              },
+              {
+                "label": {
+                  "de": "Seitenmenü",
+                  "en": "Page menu"
+                },
+                "text": {
+                  "de": "Live-Seiten wählst du wie in Lightkey 6 über ein Menü, das die aktuelle Seite zeigt.",
+                  "en": "Live pages are chosen from a menu that shows the current page, as in Lightkey 6."
                 }
               }
             ],

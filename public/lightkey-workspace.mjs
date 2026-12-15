@@ -8,6 +8,7 @@ import {curveNames, effectTemplates, fanValues} from "./lightkey-effects.mjs";
 import {controllable, fixturePixels, mapFromMode} from "./lightkey-fixtures.mjs";
 import {button, el, field, hex, iconButton, read, rgb, slider, uid} from "./lightkey-ui.mjs";
 import {attachIcon as attachIconTo} from "./icons.mjs";
+import {colorWheel, positionPad} from "./lightkey-controls.mjs";
 
 /* Lightkey area: Live view (pages, split view, cue buttons, faders, frames with modifiers,
    cuelists, page priority, lock), Preset Palette (presets, groups, sequences, effects, all
@@ -52,6 +53,9 @@ export function mountLightkeyWorkspace(host, {getState, save, applyImport, profi
   let frame = 0;
   let stateTimer = 0;
   let lock = {on: false, cues: false, ...readStore(lockKey)};
+  const section = host.closest(".pgb-lightkey");
+  let ambientFrame = 0;
+  let lastAmbient = "";
 
   const persist = () => { program.settings.bpm = engine.bpm; save(program); };
   const isLocked = () => lock.on;
@@ -411,13 +415,32 @@ export function mountLightkeyWorkspace(host, {getState, save, applyImport, profi
     pane.dataset.active = String(index === activePane && panes.length > 1);
     pane.addEventListener("pointerdown", () => { if (activePane !== index) { activePane = index; for (const node of body.querySelectorAll(".lk-pane")) node.dataset.active = String(node === pane && panes.length > 1); } }, true);
     const chips = el("div", "", "lk-page-chips");
+    // Like Lightkey 6: a menu shows the selected page and lists all pages.
+    const menuWrap = el("div", "", "lk-page-menu-wrap");
+    const list = el("div", "", "lk-page-list");
+    list.hidden = true;
+    list.setAttribute("role", "menu");
+    const opener = button(page?.name ?? "Seite", () => {
+      list.hidden = !list.hidden;
+      opener.setAttribute("aria-expanded", String(!list.hidden));
+      if (!list.hidden) list.querySelector("[aria-checked=true]")?.focus();
+    }, "lk-page-menu", "chevron");
+    opener.setAttribute("aria-haspopup", "menu");
+    opener.setAttribute("aria-expanded", "false");
+    opener.setAttribute("aria-label", `${localize("Live-Seite")}: ${page?.name ?? ""}`);
     program.pages.forEach((item, position) => {
       const node = button(item.name, () => { activePane = index; showPage(item.id, index); });
-      node.setAttribute("aria-pressed", String(item.id === page?.id));
-      if (position < 9) node.title = `${localize("Taste")} ${position + 1}`;
+      node.setAttribute("role", "menuitemradio");
+      node.setAttribute("aria-checked", String(item.id === page?.id));
       if (item.priority) node.append(el("small", `P${item.priority}`, "lk-badge"));
-      chips.append(node);
+      if (position < 9) node.append(el("kbd", String(position + 1)));
+      list.append(node);
     });
+    list.addEventListener("keydown", event => { if (event.key === "Escape") { list.hidden = true; opener.focus(); } });
+    document.addEventListener("pointerdown", event => { if (!menuWrap.contains(event.target)) { list.hidden = true; opener.setAttribute("aria-expanded", "false"); } });
+    menuWrap.append(opener, list);
+    chips.append(menuWrap);
+    if (page?.priority) chips.append(el("small", `${localize("Priorität")} ${page.priority}`, "lk-badge"));
     if (editing && page) chips.append(iconButton("Seite einstellen", "settings", () => pageSettings(page)));
     pane.append(chips);
     if (!page) return pane;
@@ -738,29 +761,77 @@ export function mountLightkeyWorkspace(host, {getState, save, applyImport, profi
     }
     const apply = (feature, data, pixel = cellIndex) => { for (const uuid of uuids) engine.override(uuid, feature, data, ["Intensity", "Color"].includes(feature) ? pixel : null); };
     const hasColor = maps.some(map => map.color?.red) || uuids.some(uuid => cellsOf(uuid) > 1);
+    const property = (title, icon) => {
+      const box = el("section", "", "lk-prop");
+      const head = el("h4", title);
+      attachIconTo(head, icon);
+      box.append(head);
+      inspector.append(box);
+      return box;
+    };
     if (maps.some(map => map.intensity || Object.keys(map.color ?? {}).length) || maxCells > 1) {
-      inspector.append(slider("Dimmer", shown.intensity ?? 0, 0, 1, .01, value => apply("Intensity", {intensity: value})));
+      property("Dimmer", "sun").append(slider("Dimmer", shown.intensity ?? 0, 0, 1, .01, value => apply("Intensity", {intensity: value})));
     }
     if (hasColor) {
-      const label = el("label", "Farbe", "lk-color");
+      const box = property("Farbe", "palette");
       const picker = Object.assign(document.createElement("input"), {type: "color", value: hex(shown.color ?? [1, 1, 1])});
-      picker.addEventListener("input", () => apply("Color", {color: rgb(picker.value)}));
-      label.append(picker);
+      const wheel = colorWheel(shown.color ?? [1, 1, 1], color => { picker.value = hex(color); apply("Color", {color}); });
+      const choose = color => { picker.value = color; wheel.set(rgb(color)); apply("Color", {color: rgb(color)}); };
+      picker.addEventListener("input", () => { wheel.set(rgb(picker.value)); apply("Color", {color: rgb(picker.value)}); });
+      // 25 favourite colours like Lightkey: click an empty slot to store the current colour,
+      // click a stored colour to use it, right-click (or long-press) to clear it.
+      const favorites = el("div", "", "lk-favorites");
+      program.settings.colorFavorites ??= [];
+      const stored = program.settings.colorFavorites;
+      for (let slot = 0; slot < 25; slot++) {
+        const color = stored[slot];
+        const node = button(color ? "" : "+", () => {
+          if (color) return choose(color);
+          if (isLocked()) return;
+          stored[slot] = picker.value;
+          persist();
+          render();
+        }, "lk-fav");
+        if (color) {
+          node.dataset.color = color;
+          node.style.background = color;
+          node.setAttribute("aria-label", `${localize("Lieblingsfarbe")} ${slot + 1}: ${color}`);
+          node.title = localize("Klicken: verwenden · Rechtsklick: entfernen");
+          node.addEventListener("contextmenu", event => {
+            event.preventDefault();
+            if (isLocked()) return;
+            stored[slot] = null;
+            persist();
+            render();
+          });
+        } else {
+          node.setAttribute("aria-label", `${localize("Aktuelle Farbe als Lieblingsfarbe speichern")} (${slot + 1})`);
+          node.title = localize("Aktuelle Farbe hier speichern");
+        }
+        favorites.append(node);
+      }
       const swatches = el("div", "", "lk-swatches");
       for (const [name, color] of [["Weiß", "#ffffff"], ["Warm", "#ffc890"], ["Rot", "#ff0000"], ["Orange", "#ff7a00"], ["Gelb", "#ffd400"], ["Grün", "#00ff40"], ["Cyan", "#00e5ff"], ["Blau", "#0040ff"], ["Violett", "#8a00ff"], ["Magenta", "#ff00c8"]]) {
-        const swatch = button("", () => { picker.value = color; apply("Color", {color: rgb(color)}); }, "lk-swatch");
+        const swatch = button("", () => choose(color), "lk-swatch");
         swatch.style.background = color;
         swatch.setAttribute("aria-label", localize(name));
         swatch.title = localize(name);
         swatches.append(swatch);
       }
-      inspector.append(label, swatches);
+      const custom = el("label", "Eigene Farbe", "lk-check");
+      custom.prepend(picker);
+      box.append(wheel.node, swatches, el("small", "Lieblingsfarben", "lk-hint"), favorites, custom);
     }
     const movers = maps.some(map => map.pan && map.tilt);
     if (movers) {
+      const box = property("Position", "move");
+      const now = () => engine.preview().values[uuids[0]] ?? {};
+      box.append(positionPad({pan: first.pan ?? 0, tilt: first.tilt ?? Math.PI / 2, onMove: ({pan, tilt}) => apply("PanTilt", {pan, tilt})}));
       const degrees = value => `${Math.round(value * 180 / Math.PI)}°`;
-      inspector.append(slider("Pan", first.pan ?? 0, -Math.PI * 1.5, Math.PI * 1.5, .01, value => apply("PanTilt", {pan: value, tilt: engine.preview().values[uuids[0]]?.tilt ?? Math.PI / 2}), degrees),
-        slider("Tilt", first.tilt ?? Math.PI / 2, -Math.PI, Math.PI, .01, value => apply("PanTilt", {tilt: value, pan: engine.preview().values[uuids[0]]?.pan ?? 0}), degrees));
+      const fine = el("details", "", "lk-fine");
+      fine.append(el("summary", "Fein einstellen"),
+        slider("Pan", first.pan ?? 0, -Math.PI * 1.5, Math.PI * 1.5, .01, value => apply("PanTilt", {pan: value, tilt: now().tilt ?? Math.PI / 2}), degrees),
+        slider("Tilt", first.tilt ?? Math.PI / 2, -Math.PI, Math.PI, .01, value => apply("PanTilt", {tilt: value, pan: now().pan ?? 0}), degrees));
       const info = program.fixtures[uuids[0]];
       const mounting = field("Montage", "select", info.tiltZero < 0 ? "hanging" : "standing", {choices: [["standing", "stehend"], ["hanging", "hängend"]]});
       mounting.input.addEventListener("change", () => {
@@ -770,7 +841,8 @@ export function mountLightkeyWorkspace(host, {getState, save, applyImport, profi
       });
       const invert = field("Pan umkehren", "checkbox", info.invertPan === true);
       invert.input.addEventListener("change", () => { for (const uuid of uuids) program.fixtures[uuid].invertPan = invert.input.checked; engine.setProgram(program); persist(); });
-      inspector.append(mounting.wrap, invert.wrap);
+      fine.append(mounting.wrap, invert.wrap);
+      box.append(fine);
     }
     for (const [key, target] of Object.entries(maps[0].custom ?? {})) {
       const mode = profileMode(lichtregieFixture(uuids[0]));
@@ -991,12 +1063,26 @@ export function mountLightkeyWorkspace(host, {getState, save, applyImport, profi
     for (const node of body.querySelectorAll(".lk-fixture")) {
       const state = result.values[node.dataset.uuid] ?? {};
       const paint = (target, value) => {
-        target.style.background = hex(value.color ?? state.color ?? [1, 1, 1]);
-        target.style.opacity = String(.08 + .92 * (value.intensity ?? state.intensity ?? 0) * engine.master);
+        target.style.setProperty("--beam", hex(value.color ?? state.color ?? [1, 1, 1]));
+        target.style.setProperty("--beam-level", String((value.intensity ?? state.intensity ?? 0) * engine.master));
       };
       const beam = node.querySelector(".lk-beam");
       if (beam) paint(beam, state);
       node.querySelectorAll(".lk-cell").forEach((cellNode, index) => paint(cellNode, state.cells?.[index] ?? state));
+    }
+    // Adaptive background like Lightkey: the desk takes on the colour that is on stage.
+    if (++ambientFrame % 12 === 0) {
+      const sum = [0, 0, 0];
+      let weight = 0;
+      for (const state of Object.values(result.values)) {
+        const level = (state.intensity ?? 0) * engine.master;
+        if (!(level > 0)) continue;
+        const color = state.color ?? [1, 1, 1];
+        for (let axis = 0; axis < 3; axis++) sum[axis] += color[axis] * level;
+        weight += level;
+      }
+      const ambient = weight > 0 ? hex(sum.map(value => value / weight * Math.min(1, weight / 2))) : "#000000";
+      if (ambient !== lastAmbient) { lastAmbient = ambient; section?.style.setProperty("--lk-ambient", ambient); }
     }
   }
 
