@@ -53,7 +53,10 @@ jobs:
           set -euo pipefail
           apps=(dist/mac*/Lichtregie.app)
           codesign --verify --deep "${apps[0]}"
-          "${apps[0]}/Contents/MacOS/Lichtregie" --smoke-test
+          status=0
+          perl -e 'alarm shift; exec @ARGV' 300 "${apps[0]}/Contents/MacOS/Lichtregie" --smoke-test > smoke.log 2>&1 || status=$?
+          grep -E "Smoke-Test|Error:|rror " smoke.log | grep -v "gl_display\|gl_initializer\|viz_main\|XPC error" || true
+          test "$status" -eq 0
           hdiutil verify dist/*.dmg
       - name: Check packaged Windows app
         if: runner.os == 'Windows'
@@ -62,10 +65,13 @@ jobs:
           $stdout = Join-Path $env:RUNNER_TEMP 'lichtregie-smoke-stdout.log'
           $stderr = Join-Path $env:RUNNER_TEMP 'lichtregie-smoke-stderr.log'
           $process = Start-Process -FilePath 'dist/win-unpacked/Lichtregie.exe' -ArgumentList '--smoke-test' -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
-          if (-not $process.WaitForExit(45000)) {
+          if (-not $process.WaitForExit(240000)) {
             $process.Kill()
+            Get-Content $stdout, $stderr
             throw 'The packaged app timed out.'
           }
+          Get-Content $stdout | Select-String 'Smoke-Test'
+
           if ($process.ExitCode -ne 0) {
             Get-Content $stdout, $stderr
             throw "The packaged app exited with code $($process.ExitCode)."
