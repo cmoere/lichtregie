@@ -40,6 +40,8 @@ function compact(value, parent = "") {
   const brand = name => key(name).replace(/^(americandj|adj)$/, "adj").replace(/lighting$|lights$|light$|professional$|pro$/, "");
   const ofl = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "public", "fixture-catalogue-data.json"), "utf8"));
   const known = new Set(ofl.fixtures.map(item => `${brand(item.manufacturer)}|${key(item.name)}`));
+  // Use the Open Fixture Library spelling of a manufacturer when both have it (e.g. "American DJ" → "ADJ").
+  const names = new Map(ofl.fixtures.map(item => [brand(item.manufacturer), item.manufacturer]));
   const files = [];
   const walk = dir => { for (const name of fs.readdirSync(dir).sort()) { const file = path.join(dir, name); if (fs.statSync(file).isDirectory()) walk(file); else if (name.endsWith(".qxf")) files.push(file); } };
   walk(folder);
@@ -54,6 +56,7 @@ function compact(value, parent = "") {
     try {
       const imported = importQlc(fs.readFileSync(file, "utf8"), Parser);
       const profile = Array.isArray(imported) ? imported[0] : imported;
+      profile.manufacturer = names.get(brand(profile.manufacturer)) ?? profile.manufacturer;
       const id = `${brand(profile.manufacturer)}|${key(profile.model)}`;
       if (known.has(id) || seen.has(id)) { duplicates++; continue; }
       seen.add(id);

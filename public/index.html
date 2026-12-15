@@ -61,6 +61,10 @@
   </header>
   <div class="pgb-workspace">
     <aside class="pgb-sidebar" aria-label="Navigation">
+      <div class="pgb-nav-mode pgb-segmented" role="group" aria-label="Umfang der Navigation">
+        <button type="button" data-nav-mode="simple" aria-pressed="true" title="Nur die wichtigsten Bereiche für den Betrieb">Einfach</button>
+        <button type="button" data-nav-mode="all" aria-pressed="false" title="Alle Bereiche inklusive Inventar, Protokolle und Technik">Alle</button>
+      </div>
       <nav data-workspace-nav></nav>
     </aside>
     <div class="pgb-divider" data-sidebar-divider role="separator" aria-label="Breite der Seitenleiste" aria-orientation="vertical" tabindex="0"></div>
@@ -497,6 +501,9 @@
   <footer class="lp-output">
     <div class="pgb-output-dock" role="group" aria-label="Globale Lichtausgabe">
       <span class="lp-mode" data-dmx-mode>DMX aus</span>
+      <button type="button" class="pgb-interface-chip" data-interface-chip data-state="checking" title="DMX-Interface: Zustand und Einrichtung">
+        <span class="pgb-interface-dot" aria-hidden="true"></span><span data-interface-text>Interface wird gesucht …</span>
+      </button>
       <div class="lp-transport">
         <div class="lp-master">
           <label for="pgb-master">Grand Master</label>

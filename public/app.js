@@ -2039,6 +2039,7 @@ function renderDmx() {
   const mode = field("dmx-mode");
   mode.textContent = session ? "DMX aktiv" : "DMX aus";
   mode.dataset.active = String(Boolean(session));
+  renderInterfaceChip();
   renderTransport();
   renderMonitor();
   renderTest();
@@ -2060,10 +2061,50 @@ function refreshPorts() {
     note.textContent = [`${usbPorts.length} auswählbare USB-Anschlüsse erkannt.`, ...errors].join(" ");
   }).finally(() => {
     portScan = null;
+    renderInterfaceChip();
     if (view === "outputs") renderOutputSettings();
   });
   return portScan;
 }
+// Always visible in the bottom bar: is a DMX interface connected and ready?
+function interfaceName(port) {
+  if (port.direct) return "EUROLITE USB-DMX512 PRO (USB direkt)";
+  if (port.mk2Candidate) return "EUROLITE USB-DMX512 PRO MK2";
+  if (String(port.vendorId).toLowerCase()==="0403") return "USB-DMX-Interface (FTDI)";
+  return port.name ? `${port.name} (${port.path})` : port.path;
+}
+function interfaceStatus() {
+  const usbUniverses=state.universes.filter(item=>item.kind==="usb" && item.path);
+  const network=state.universes.filter(item=>item.kind==="artnet" || item.kind==="sacn");
+  const candidates=usbPorts.filter(port=>port.direct || port.vendorId);
+  const assigned=usbUniverses.map(item=>usbPorts.find(port=>samePort(port.path,item.path) && (!item.identity || item.identity===port.identity))).filter(Boolean);
+  if (session) return {state:"running",text:assigned[0] ? `DMX läuft · ${interfaceName(assigned[0])}` : network.length ? "DMX läuft · Netzwerk" : "DMX läuft"};
+  if (!portScanComplete && portScan) return {state:"checking",text:"Interface wird gesucht …"};
+  if (assigned.length) return {state:"ready",text:`Interface bereit · ${interfaceName(assigned[0])}`,
+    detail:"Das zugeordnete DMX-Interface ist angeschlossen. Mit „DMX starten“ geht das Licht raus."};
+  if (usbUniverses.length && candidates.length) return {state:"found",text:`Interface erkannt · ${interfaceName(candidates[0])} · anderer Anschluss zugeordnet`,
+    detail:"Das zugeordnete Interface fehlt, aber ein anderes ist angeschlossen. Unter DMX-Ausgabe neu zuordnen."};
+  if (candidates.length) return {state:"found",text:`Interface erkannt · ${interfaceName(candidates[0])} · noch nicht zugeordnet`,
+    detail:"Klicken, um das Interface unter DMX-Ausgabe einem Universum zuzuordnen."};
+  if (network.length && !usbUniverses.length) return {state:"ready",text:`Netzwerk-Ausgabe (${network.map(item=>item.kind==="artnet"?"Art-Net":"sACN").join(", ")})`,
+    detail:"Ausgabe über das Netzwerk, kein USB-Interface nötig."};
+  return {state:"none",text:usbUniverses.length ? "Interface nicht angeschlossen" : "Kein DMX-Interface erkannt",
+    detail:"USB-Kabel des DMX-Interfaces prüfen. Klicken für die Einrichtung unter DMX-Ausgabe."};
+}
+function renderInterfaceChip() {
+  const chip=field("interface-chip");
+  if (!chip) return;
+  const {state:mode,text,detail}=interfaceStatus();
+  chip.dataset.state=mode;
+  if (field("interface-text").textContent!==localize(text)) field("interface-text").textContent=text;
+  chip.title=detail ? localize(detail) : "";
+}
+field("interface-chip").addEventListener("click",()=>showView("outputs"));
+setInterval(()=>{
+  if (!session && !busy && document.visibilityState==="visible") void refreshPorts();
+},10000);
+setTimeout(()=>{ if (!session && !busy) void refreshPorts(); },1500);
+
 function refreshInterfaces() {
   void refreshPorts();
   if (deviceScan) return deviceScan;
@@ -3298,6 +3339,15 @@ document.addEventListener("keydown", event => {
   try { if (target && commands.run(target[0],"keyboard")) event.preventDefault(); }
   catch(error) {status(error.message,"error");}
 });
+// Sidebar: "Einfach" shows only what is needed to run the light, "Alle Bereiche" shows everything.
+function setNavMode(mode) {
+  root.dataset.navMode=mode;
+  for (const control of document.querySelectorAll("[data-nav-mode]")) control.setAttribute("aria-pressed",String(control.dataset.navMode===mode));
+  try { localStorage.setItem("pgb-light-nav-mode",mode); } catch {}
+}
+for (const control of document.querySelectorAll("[data-nav-mode]")) control.addEventListener("click",()=>setNavMode(control.dataset.navMode));
+try { setNavMode(localStorage.getItem("pgb-light-nav-mode")==="all" ? "all" : "simple"); } catch { setNavMode("simple"); }
+
 // Geräteplan views: flat plan (editable), 2D top view and 3D view with beams.
 const legacyTypes={dimmer:"halogen",dimmerRgb:"led-par",rgb:"led-par",rgbw:"led-par",movingHead:"moving-head"};
 var stageView=createStageView(field("stage-view"));

@@ -296,10 +296,11 @@ function makePage(document, options, index) {
   const area = node(document, "div", "pb-print-content");
   frame.append(area);
   let counter;
-  {
-    // Every printed page carries "Stand: TT.MM.JJJJ HH:MM".
+  // Every printed page carries "Stand: TT.MM.JJJJ HH:MM" (small label pages have no room for it).
+  const stand = options.height >= 90 && options.width >= 90;
+  if (stand || options.footer || options.pageNumbers) {
     const footer = node(document, "footer", "pb-print-footer");
-    footer.append(node(document, "span", "pb-print-stand", options.stand));
+    if (stand) footer.append(node(document, "span", "pb-print-stand", options.stand));
     if (options.footer) footer.append(node(document, "span", "", options.footer));
     if (options.pageNumbers) {
       counter = node(document, "span", "pb-print-page-number", "Seite 000 / 000");

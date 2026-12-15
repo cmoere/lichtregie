@@ -52,3 +52,8 @@
 #lps[data-project-locked=true] :is(.pgb-toolset,[data-layout-cues],[data-live-add-cue],[data-empty-setup]) { visibility:hidden; pointer-events:none; }
 #lps[data-project-locked=true] [data-project-identity] { pointer-events:none; }
 #lps[data-project-locked=true] [data-project-identity] .lp-icon { display:none; }
+/* Sidebar: simple / all areas */
+#lps .pgb-nav-mode { display:flex; margin:8px 10px 4px; }
+#lps .pgb-nav-mode button { flex:1; }
+#lps[data-nav-mode=simple] .pgb-nav-row:has(> button[data-route]):not(:has(> button:is([data-route=start],[data-route=live],[data-route=lightkey],[data-route=stage],[data-route=setup],[data-route=cues],[data-route=presets],[data-route=patch],[data-route=library],[data-route=add-fixture],[data-route=interfaces],[data-route=dmx-monitor],[data-route=music],[data-route=help],[data-route=assistant],[data-route=settings],[data-route=incident],[data-route=safety-guide],[data-route=streamdeck]))) { display:none; }
+#lps[data-nav-mode=simple] .pgb-sidebar details:not(:has(.pgb-nav-row:not([style*="none"]) > button[data-route]:is([data-route=start],[data-route=live],[data-route=lightkey],[data-route=stage],[data-route=setup],[data-route=cues],[data-route=presets],[data-route=patch],[data-route=library],[data-route=add-fixture],[data-route=interfaces],[data-route=dmx-monitor],[data-route=music],[data-route=help],[data-route=assistant],[data-route=settings],[data-route=incident],[data-route=safety-guide],[data-route=streamdeck]))) { display:none; }

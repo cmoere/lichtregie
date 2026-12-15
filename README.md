@@ -19,7 +19,7 @@ Für die lokale Browser-Oberfläche starte `npm start` und öffne <http://127.0.
 
 ## Gerätebibliothek und Patch
 
-- **Gerätebibliothek** durchsucht Hersteller, Modell und Gerätetyp. Du kannst Favoriten markieren, zuletzt verwendete Profile aufrufen und eigene Profile erstellen. Mitgeliefert werden allgemeine DMX-Bausteine und der komplette Katalog der Open Fixture Library (MIT-Lizenz, rund 650 Geräte von knapp 140 Herstellern). Die Herstellerdefinitionen enthalten Quellen sowie Handbuch- und Produktlinks, soweit in der Quelle vorhanden.
+- **Gerätebibliothek** durchsucht Hersteller, Modell und Gerätetyp. Du kannst Favoriten markieren, zuletzt verwendete Profile aufrufen und eigene Profile erstellen. Mitgeliefert werden allgemeine DMX-Bausteine, der komplette Katalog der Open Fixture Library (MIT-Lizenz) und die Gerätedefinitionen von QLC+ (Apache-2.0) – zusammen rund 2.270 Geräte von etwa 220 Herstellern. Die Herstellerdefinitionen enthalten Quellen sowie Handbuch- und Produktlinks, soweit in der Quelle vorhanden.
 - **Patch → Gerät hinzufügen** öffnet die Auswahl für Bibliothek, KI, manuellen Editor und Dateiimport. Wähle Modus, Universum und Stückzahl. Die App ermittelt zusammenhängende freie Adressen und kann Gerätenummern und Namen fortlaufend vergeben. Beim Hinzufügen mehrerer Geräte lassen sich die vorgeschlagenen Namen und Adressen einzeln vorgeben.
 - **DMX-Patch** zeigt pro Universum alle 512 Adressen mit Belegung, Geräten, Konflikten und Auslastung. Die Listen lassen sich durchsuchen und nach Gruppen filtern. Verschiebe und dupliziere einzelne Geräte oder eine Auswahl. Vollständig identische Adressbereiche können mehrere Geräte teilen, wenn du das für jedes dieser Geräte bewusst festlegst. Bei verschiedenen Werten auf einem gemeinsam adressierten Kanal bestimmt das zuletzt in der Projektliste stehende Gerät den gesendeten Wert.
 - **Bearbeiten** setzt Name, Kurzname, Nummer, Installationsposition, Bemerkungen, Drehung und Gruppen. Ein Gerät kann mehreren Gruppen angehören. Du kannst einen anderen DMX-Modus oder eine neuere Profilrevision bewusst zuweisen. Beim Moduswechsel übernimmt die App eindeutig zuordenbare Werte und skaliert 8-Bit- und 16-Bit-Werte passend.
@@ -106,6 +106,7 @@ RDM erfordert einen bidirektionalen Treiber und ein kompatibles Interface. Für 
 | `lib/profile-ai.cjs`, `public/profile-ai.mjs`, `public/profile-ai.css` | KI-Profilanalyse und Freigabeoberfläche |
 | `lib/builtin-ai.cjs`, `lib/document-reader.cjs`, `public/builtin-ai.mjs` | Eingebaute KI (llama.cpp), PDF-Text und Texterkennung |
 | `scripts/build-fixture-catalogue.cjs`, `public/fixture-catalogue-data.json` | Gerätekatalog aus der Open Fixture Library |
+| `scripts/build-qlc-catalogue.cjs`, `public/fixture-catalogue-qlc.json.gz` | Zusätzliche Geräte aus der QLC+-Bibliothek (Lizenzen in `licenses/`) |
 | `public/app.js`, `public/show-model.mjs`, `public/index.html`, `public/styles.css` | Integration in Projekt, Programmer, Bühne, Szenen und Speicherung |
 | `server.cjs`, `desktop.cjs`, `preload.cjs` | Lokale Routen, Desktopstart, Quellenlinks sowie PDF und Druck |
 | `test/fixture-modes.test.mjs`, `test/multi-output.test.cjs`, `test/profile-ai.test.cjs` | Regressionstests für Profile, Patch, DMX-Ausgabe und lokale Profilanalyse |

@@ -17,7 +17,6 @@ export function addPrintStand(document, host = document.body, className = "pgb-p
   if (!line) {
     line = document.createElement("p");
     line.className = className;
-    line.dataset.localized = "native";
     host.append(line);
   }
   line.textContent = standText();
