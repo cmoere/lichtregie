@@ -80,6 +80,7 @@ const publicFiles = new Map([
   ...scripts.map(name => [`/${name}.mjs`, [`${name}.mjs`, "text/javascript; charset=utf-8"]]),
   ...styles.map(name => [`/${name}.css`, [`${name}.css`, "text/css; charset=utf-8"]]),
   ["/gemeinde.png", ["gemeinde.png", "image/png"]],
+  ["/fixture-catalogue-qlc.json.gz", ["fixture-catalogue-qlc.json.gz", "application/gzip"]],
   ["/vorlagen/gottesdienst.lightkeyproj", ["vorlagen/PGB-Gottesdienst.lightkeyproj", "application/octet-stream"]]
 ].map(([route, [file, type]]) => [
   route, {type, body: type.startsWith("text/")
