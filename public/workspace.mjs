@@ -48,12 +48,13 @@ function sectionRows(host, title, rows, expanded) {
   host.append(section);
 }
 
-export function mountWorkspace(root, {navigation, actions, find, getCommands, inspect, overview, allow = () => true}) {
+export function mountWorkspace(root, {navigation: allNavigation, simpleNavigation = null, actions, find, getCommands, inspect, overview, allow = () => true}) {
   const field = name => root.querySelector("[data-" + name + "]");
   const workspace = root.querySelector(".pgb-workspace");
   const nav = field("workspace-nav");
   const inspector = field("inspector-content");
-  const navItems = new Map(navigation.flatMap(([,items])=>items).map(item=>[item.id,item]));
+  let navigation = allNavigation;
+  const navItems = new Map([...allNavigation, ...(simpleNavigation ?? [])].flatMap(([,items])=>items).map(item=>[item.id,item]));
   const dialogs = [];
   let active = "live";
   let visiblePage = active;
@@ -374,6 +375,11 @@ export function mountWorkspace(root, {navigation, actions, find, getCommands, in
   renderNav();
   applyPanes();
   return {navigate, openSearch, updateInspector, updateOverview,
+    /** Simple (few, task-based entries) or full navigation ("Profi-Ansicht"). */
+    setSimple(on) {
+      navigation = on && simpleNavigation ? simpleNavigation : allNavigation;
+      renderNav();
+    },
     selectPage(id) {
       if (visiblePage !== id) {
         visiblePage = id;

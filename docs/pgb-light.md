@@ -12,7 +12,15 @@ In der Liste lassen sich Projekte öffnen, kopieren, umbenennen und löschen (da
 
 ## Übersichtlicher arbeiten
 
-- **Einfach / Alle:** Oben in der Seitenleiste umschalten. „Einfach“ zeigt nur, was für den Betrieb nötig ist (Startseite, Live, Lightkey, Bühnenansicht, Programmer, Szenen, Patch, Gerätebibliothek, DMX-Ausgabe, Hilfe, Einstellungen, Sicherheit). „Alle“ zeigt zusätzlich Inventar, Protokolle, Veranstaltungen, Infrastruktur und Cloud.
+- **Einfaches Menü:** Die Seitenleiste zeigt nur drei Gruppen:
+  - **Licht:** Startseite, **Live spielen**, **Licht programmieren**, Bühne und Raum
+  - **Geräte:** Meine Geräte, Gerät hinzufügen, DMX-Anschluss, Stream Deck
+  - **Hilfe und mehr:** Hilfe, KI-Hilfe, Drucken, Verlauf, Notfall, Einstellungen
+
+  „Live spielen“ und „Licht programmieren“ öffnen automatisch das Richtige: Bei einem Lightkey-Projekt das **Lichtpult** (Reiter Spielen, Looks, Geräte einstellen, Tasten und MIDI), sonst die Szenen und den Programmer.
+- **Profi-Ansicht:** Unter **Einstellungen → Profi-Ansicht** einschalten. Dann erscheinen zusätzlich Inventar, Protokolle, Veranstaltungen, Infrastruktur, Cloud, Arbeitsplätze, Befehlszeile, Makros und mehrere Cue-Listen.
+- **Ein Knopf für das Licht:** „DMX starten“ (unten rechts) gibt bei Lightkey-Projekten auch gleich die Cues aus. Umgekehrt startet „Auf DMX ausgeben“ im Lichtpult die DMX-Ausgabe mit. Beim allerersten Start fragt der Computer einmal, ob er das echte Licht steuern darf.
+- **Vorbereitungsmodus:** Zum Vorbereiten zu Hause, ohne dass Licht angesteuert wird. Ein Hinweis oben zeigt, wenn er aktiv ist; **„Zurück zum normalen Betrieb“** beendet ihn.
 - **DMX-Interface-Status:** Unten links steht immer, ob ein DMX-Interface erkannt ist. Grün: „Interface bereit“ bzw. „DMX läuft“. Gelb: Interface erkannt, aber noch keinem Universum zugeordnet. Rot: kein Interface angeschlossen – USB-Kabel prüfen. PGB Light sucht alle 10 Sekunden neu; ein Klick öffnet die Einrichtung unter **DMX-Ausgabe**.
 
 ## Geräteplan: Plan, 2D und 3D

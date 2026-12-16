@@ -329,10 +329,10 @@ async function openWindow() {
   });
   ipcMain.handle("pgb-light:local-workspace", async event=>{
     if (!isLocal(event)) return;
-    const choice=await messageBox(window,{type:"question",title:"Veranstaltungsarbeitsplatz registrieren",
-      message:"Diesen Rechner vor Ort für die lokale Lichtausgabe registrieren?",
-      detail:"Die App öffnet danach die vor Ort gespeicherte Show. Die Ausgabe muss separat gestartet werden.",
-      buttons:["Abbrechen","Lokal registrieren"],defaultId:0,cancelId:0});
+    const choice=await messageBox(window,{type:"question",title:"Licht mit diesem Computer steuern",
+      message:"Soll dieser Computer das echte Licht steuern dürfen?",
+      detail:"Wähle „Ja“ für den Computer am Lichtpult. PGB Light öffnet danach die hier gespeicherte Show. Das Licht geht erst an, wenn du „DMX starten“ drückst.",
+      buttons:["Abbrechen","Ja, dieser Computer steuert das Licht"],defaultId:1,cancelId:0});
     if (choice.response===1) return authorizeLocalWorkspace();
   });
   ipcMain.handle("lichtregie:open-source", (event, url) => {
@@ -401,6 +401,11 @@ async function openWindow() {
       // The app opens on the start page with the project list; the new project has nothing in it yet.
       for (let i = 0; i < 50 && !field('start-content').querySelector('.pgb-start-tile'); i++) await new Promise(resolve => setTimeout(resolve, 100));
       expect(!field('start').hidden && field('start-content').querySelectorAll('.pgb-start-tile').length === 3, 'Startseite mit Projektauswahl fehlt');
+      // The simple menu is the default; the rest of this test uses the full menu ("Profi-Ansicht").
+      expect(!document.querySelector('[data-route=protocols]') && document.querySelector('[data-route=build]'), 'Einfache Ansicht fehlt');
+      const proView=document.querySelector('[data-pro-view]');
+      if (!proView.checked) proView.click();
+      expect(document.querySelector('[data-route=protocols]'), 'Profi-Ansicht zeigt nicht alle Bereiche');
       document.querySelector('[data-route=live]').click();
       expect(scenes.children.length === 0 && !field('empty').hidden && field('setup').hidden, 'Ein neues Projekt muss leer sein');
       expect(document.querySelector('.pgb-windowbar') && field('master').closest('.pgb-output-dock') && document.querySelector('#lps').dataset.desktop,
@@ -650,8 +655,9 @@ async function openWindow() {
       const send = (path,body) => fetch(path,{method:'POST',headers,body:JSON.stringify(body)});
       const copied = [...field('remote-workspace').querySelectorAll('button')].find(item=>item.textContent.startsWith('Kopie dieser Show'));
       copied.click();
-      await wait(()=>field('workstation-status').textContent.includes('Remote-Programmierung') &&
-        field('workstation-status').textContent.includes('Lokal gespeichert'));
+      await wait(()=>field('workstation-status').textContent.includes('Vorbereitungsmodus') &&
+        field('workstation-status').textContent.includes('gespeichert · Stand'));
+      expect(!field('mode-banner').hidden,'Hinweis zum Vorbereitungsmodus fehlt.');
       field('setup-tab').click();
       field('preview-play').click();
       expect(!field('simulation-controls').hidden && field('preview-status').textContent.includes('Predigt'),
@@ -671,7 +677,7 @@ async function openWindow() {
       document.querySelector('[data-setup-tab]').click();
       for (let attempt=0;attempt<80;attempt++) {
         if (document.querySelector('[data-level]').value==='48' &&
-          document.querySelector('[data-workstation-status]').textContent.includes('Remote-Programmierung')) return;
+          document.querySelector('[data-workstation-status]').textContent.includes('Vorbereitungsmodus')) return;
         await new Promise(resolve=>setTimeout(resolve,35));
       }
       throw Error('Offline-Programmer wurde nach dem Neuladen nicht wiederhergestellt.');

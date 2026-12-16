@@ -60,14 +60,15 @@
   </header>
   <div class="pgb-workspace">
     <aside class="pgb-sidebar" aria-label="Navigation">
-      <div class="pgb-nav-mode pgb-segmented" role="group" aria-label="Umfang der Navigation">
-        <button type="button" data-nav-mode="simple" aria-pressed="true" title="Nur die wichtigsten Bereiche für den Betrieb">Einfach</button>
-        <button type="button" data-nav-mode="all" aria-pressed="false" title="Alle Bereiche inklusive Inventar, Protokolle und Technik">Alle</button>
-      </div>
       <nav data-workspace-nav></nav>
     </aside>
     <div class="pgb-divider" data-sidebar-divider role="separator" aria-label="Breite der Seitenleiste" aria-orientation="vertical" tabindex="0"></div>
     <main id="pgb-main" tabindex="-1">
+  <div class="pgb-mode-banner" data-mode-banner role="status" hidden>
+    <strong>Vorbereitungsmodus</strong>
+    <span>Du bereitest die Show vor. Das echte Licht wird dabei nicht angesteuert – sicher zum Üben, z. B. zu Hause.</span>
+    <button type="button" data-mode-banner-leave>Zurück zum normalen Betrieb</button>
+  </div>
   <section class="pgb-page pgb-start" data-start hidden aria-labelledby="pgb-start-title">
     <h2 id="pgb-start-title">Startseite</h2>
     <div data-start-content></div>
@@ -85,7 +86,7 @@
     <div data-music-desk></div>
   </section>
   <section class="pgb-page pgb-lightkey" data-lightkey hidden aria-labelledby="pgb-lightkey-title">
-    <h2 id="pgb-lightkey-title">Lightkey</h2>
+    <h2 id="pgb-lightkey-title">Lichtpult</h2>
     <div data-lightkey-desk></div>
   </section>
   <section class="pgb-page" data-projects hidden aria-labelledby="pgb-projects-title">
@@ -179,12 +180,12 @@
         <span class="lp-caption" role="status" data-preview-status></span>
         <span class="lp-caption" data-preview-note></span>
       </div>
-      <div class="pgb-overview-actions" aria-label="Cue-Listen verwalten">
+      <div class="pgb-overview-actions" aria-label="Cue-Listen verwalten" data-pro-only>
         <label>Cue-Liste <select data-show-cue-list aria-label="Cue-Liste auswählen"></select></label>
         <button type="button" data-new-cue-list>Neue Cue-Liste</button>
         <button type="button" data-rename-cue-list>Cue-Liste umbenennen</button>
       </div>
-      <details class="pgb-command-line" data-programmer-console>
+      <details class="pgb-command-line" data-programmer-console data-pro-only>
         <summary>Befehlszeile</summary>
         <form data-programmer-input>
           <label for="pgb-command-entry">Programmer-Befehl</label>
@@ -195,7 +196,7 @@
         <p class="lp-caption" role="status" data-programmer-result></p>
         <ul data-programmer-preview hidden aria-label="Gespeicherte Szenenwerte"></ul>
       </details>
-      <details class="pgb-command-line">
+      <details class="pgb-command-line" data-pro-only>
         <summary>Programmiermakros und Tastenprofil</summary>
         <div class="pgb-overview-actions">
           <button type="button" data-new-programmer-macro>Makro erstellen</button>
@@ -382,6 +383,11 @@
       <label for="pgb-user-name">Dein Name</label>
       <input id="pgb-user-name" data-user-name maxlength="80" autocomplete="name" placeholder="z. B. Max Mustermann">
       <span class="lp-caption">Erscheint auf Ausdrucken („Gedruckt von …“) und im Verlauf.</span>
+    </div>
+    <div class="lp-setting">
+      <label for="pgb-pro-view">Profi-Ansicht</label>
+      <label class="pgb-inline-check"><input id="pgb-pro-view" type="checkbox" data-pro-view> Alle Bereiche im Menü zeigen</label>
+      <span class="lp-caption">Aus: nur die wichtigsten Bereiche (Live spielen, Licht programmieren, Bühne, Geräte, Hilfe). An: zusätzlich Inventar, Protokolle, Cloud, Arbeitsplätze, Programmer-Details usw.</span>
     </div>
     <div class="lp-setting">
       <label for="pgb-language">Sprache <span class="lp-caption">(Neustart nötig)</span></label>

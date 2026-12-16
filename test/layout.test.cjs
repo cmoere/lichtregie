@@ -24,9 +24,13 @@ test("ausgeblendete Seiten bleiben ausgeblendet", () => {
 
 test("jeder Menüpunkt hat ein eigenes Symbol", () => {
   const app = fs.readFileSync(path.join(pub, "app.js"), "utf8");
-  const nav = app.slice(app.indexOf("const nav = ["), app.indexOf("const textEntry"));
-  const icons = [...nav.matchAll(/(?:item|mainItem|subItem|modal)\("[^"]+","[^"]+","([^"]+)"/g)].map(match => match[1]);
-  assert.ok(icons.length > 30);
-  const doubled = icons.filter((icon, index) => icons.indexOf(icon) !== index);
-  assert.deepEqual(doubled, [], "Symbole doppelt vergeben");
+  const icons = text => [...text.matchAll(/(?:item|mainItem|subItem|modal)\("[^"]+","[^"]+","([^"]+)"/g)].map(match => match[1]);
+  const full = icons(app.slice(app.indexOf("const nav = ["), app.indexOf("const usesLightkey")));
+  const simple = icons(app.slice(app.indexOf("const simpleNav = ["), app.indexOf("const textEntry")));
+  assert.ok(full.length > 30);
+  assert.ok(simple.length >= 10 && simple.length <= 16, "Die einfache Ansicht soll übersichtlich bleiben");
+  for (const list of [full, simple]) {
+    const doubled = list.filter((icon, index) => list.indexOf(icon) !== index);
+    assert.deepEqual(doubled, [], "Symbole doppelt vergeben");
+  }
 });

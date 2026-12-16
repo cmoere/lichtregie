@@ -36,7 +36,7 @@ function writeStore(key, value) {
   try { localStorage.setItem(key, JSON.stringify(value)); } catch {/* Storage full or blocked: state is not remembered. */}
 }
 
-export function mountLightkeyWorkspace(host, {getState, save, applyImport, profileMode, visible, dialog, status, liveAllowed, request, reservedKey = () => false}) {
+export function mountLightkeyWorkspace(host, {getState, save, applyImport, profileMode, visible, dialog, status, liveAllowed, request, reservedKey = () => false, startOutput = null}) {
   host.classList.add("lk-desk");
   let program = normalizeLightkey(getState().lightkey) ?? emptyProgram();
   const engine = createLightkeyEngine(program);
@@ -116,10 +116,10 @@ export function mountLightkeyWorkspace(host, {getState, save, applyImport, profi
   const tabs = el("div", "", "lk-tabs");
   tabs.setAttribute("role", "tablist");
   const tabButtons = Object.fromEntries([
-    ["live", "Live", "play", "Cues, Fader und Cuelisten auf Live-Seiten auslösen"],
-    ["palette", "Preset-Palette", "palette", "Presets, Sequenzen und Effekte schalten und bearbeiten"],
-    ["design", "Design", "stage", "Geräte einstellen, auffächern und als Preset speichern"],
-    ["control", "Externe Steuerung", "keyboard", "MIDI, Tasten und OSC zuordnen"]
+    ["live", "Spielen", "play", "Cues, Fader und Cuelisten auf Live-Seiten auslösen"],
+    ["palette", "Looks (Presets)", "palette", "Presets, Sequenzen und Effekte schalten und bearbeiten"],
+    ["design", "Geräte einstellen", "stage", "Geräte einstellen, auffächern und als Preset speichern"],
+    ["control", "Tasten und MIDI", "keyboard", "MIDI, Tasten und OSC zuordnen"]
   ].map(([key, label, icon, hint]) => {
     const node = button(label, () => { tab = key; render(); }, "", icon);
     node.setAttribute("role", "tab");
@@ -145,7 +145,12 @@ export function mountLightkeyWorkspace(host, {getState, save, applyImport, profi
   const freezeButton = button("Freeze", () => { engine.setFreeze(!engine.frozen); render(); }, "", "pause");
   freezeButton.title = localize("Hält die Ausgabe an");
   const liveButton = button("Auf DMX ausgeben", () => {
-    if (!live && !liveAllowed()) { status("Starte zuerst die DMX-Ausgabe. Lightkey-Cues werden dann über die geprüfte Lichtregie-Ausgabe gesendet.", "warning"); return; }
+    if (!live && !liveAllowed()) {
+      // One button instead of two: start the DMX output right here, then send the cues.
+      if (startOutput) { void startOutput().then(() => { if (liveAllowed()) { live = true; render(); } }); return; }
+      status("Starte zuerst die DMX-Ausgabe. Lightkey-Cues werden dann über die geprüfte Lichtregie-Ausgabe gesendet.", "warning");
+      return;
+    }
     live = !live;
     render();
   }, "lk-live-toggle", "plug");
@@ -1122,6 +1127,10 @@ export function mountLightkeyWorkspace(host, {getState, save, applyImport, profi
   return {
     refresh: render,
     importBytes,
+    /** True when the project contains Lightkey cues or live pages (then this area is the place to play and build light). */
+    get inUse() { return Boolean(program.cues?.length || program.pages?.some(page => page.buttons?.length || page.items?.length)); },
+    setLive(on) { if (on && !liveAllowed()) return; live = Boolean(on); render(); },
+    showTab(next) { if (["live", "palette", "design", "control"].includes(next) && !(locked && next !== "live")) { tab = next; render(); } },
     /** Switches on the "Beim Beenden aktivieren" cues; returns their longest fade (s), or -1 if there are none. */
     shutdown() { return engine.hasShutdown ? engine.shutdown() : -1; },
     reload(next) {
