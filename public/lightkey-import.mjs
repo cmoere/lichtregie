@@ -442,6 +442,7 @@ export function importLightkeyProject(bytes, {fileName = "", existingUniverses =
     };
     visit(stageObject);
   }
+  const drawings = stageObject ? stageDrawings(stageObject, stage) : [];
 
   const fixtures = [];
   const lightkeyFixtures = {};
@@ -462,8 +463,8 @@ export function importLightkeyProject(bytes, {fileName = "", existingUniverses =
       profileRef: {id: profile.profile.id, revision: 1, modeId: profile.profile.modes[personality].id},
       start: address >= 1 && address <= 512 ? address : null, universe,
       channels: Array(9).fill(null),
-      x: position ? Math.min(100, Math.max(0, position.x / stage.width * 100)) : 10 + (index % 10) * 9,
-      y: position ? Math.min(100, Math.max(0, position.y / stage.height * 100)) : 30 + Math.floor(index / 10) * 12});
+      x: position ? position.x / stage.width * 100 : 10 + (index % 10) * 9,
+      y: position ? position.y / stage.height * 100 : 30 + Math.floor(index / 10) * 12});
     lightkeyFixtures[uuid] = {fixture: fixtureId, name, map: profile.maps[personality], profile: profile.uuid, personality, cells: profile.cells[personality] ?? 1,
       ignoresMaster: fixture.ignoresMasterIntensity === true,
       limits: Object.fromEntries(["panLowerLimit", "panUpperLimit", "tiltLowerLimit", "tiltUpperLimit"]
@@ -600,29 +601,105 @@ export function importLightkeyProject(bytes, {fileName = "", existingUniverses =
 
   report.counts = {profiles: profiles.size, fixtures: fixtures.length, universes: lightkeyUniverses.length, presets: Object.values(presets).filter(item => !item.step).length,
     sequences: Object.keys(sequences).length, cues: Object.keys(cues).length, pages: pages.length, bindings: bindings.length, effects: effectCount,
-    stagePositions: Object.keys(stage.positions).length};
+    stagePositions: Object.keys(stage.positions).length, drawings: drawings.length};
   if (!report.counts.stagePositions && fixtures.length) report.approximated.push("Die Bühnenpositionen wurden nicht gefunden; die Geräte stehen in einem Raster.");
 
+  // Default values (Lightkey "Defaults") and the favourite colours.
+  let defaults = null;
+  if (isObject(top.defaultsPreset) && top.defaultsPreset.fpStore) {
+    defaults = id(top.defaultsPreset.UUID) || "lightkey-defaults";
+    presets[defaults] = {...presetData(top.defaultsPreset, report), name: "Standardwerte", step: true, defaults: true};
+  }
+  const colorFavorites = list(top.colorFavorites).map(item => {
+    const packed = list(item?.componentColor)[0];
+    if (!Number.isFinite(packed)) return null;
+    const {r, g, b} = unpackLightkeyColor(packed);
+    return "#" + [r, g, b].map(value => Math.round(Math.min(1, Math.max(0, value)) * 255).toString(16).padStart(2, "0")).join("");
+  }).slice(0, 25);
   const lightkey = {format: lightkeyFormat, source: {fileName, appVersion: report.appVersion, importedAt: new Date().toISOString()},
-    fixtures: lightkeyFixtures, presets, sequences, palette, cues, pages, bindings,
-    settings: {panInversion: top.panAnglesIncludeInversion === true, bpm: 120}, stage: {name: stage.name, width: stage.width, height: stage.height}, raw};
-  fitStagePositions(fixtures, new Set(Object.keys(stage.positions).map(uuid => `lk-${uuid.toLowerCase()}`)));
-  return {lightkey, profiles: [...profiles.values()].map(item => item.profile), fixtures, universes, report};
+    fixtures: lightkeyFixtures, presets, sequences, palette, cues, pages, bindings, ...(defaults ? {defaults} : {}),
+    settings: {panInversion: top.panAnglesIncludeInversion === true, bpm: 120, ...(colorFavorites.some(Boolean) ? {colorFavorites} : {})}, stage: {name: stage.name, width: stage.width, height: stage.height}, raw};
+  fitStagePositions(fixtures, new Set(Object.keys(stage.positions).map(uuid => `lk-${uuid.toLowerCase()}`)),
+    [...drawings, ...drawings.flatMap(item => item.a ? [item.a, item.b] : [])]);
+  for (const fixture of fixtures) { fixture.x = Math.min(100, Math.max(0, fixture.x)); fixture.y = Math.min(100, Math.max(0, fixture.y)); }
+  // Drawings: centre → top-left corner, kept inside the plan.
+  const overlays = drawings.map(({x, y, width, height, textHeight, ...rest}) => {
+    if (rest.a) return {...rest, x, y, width, height}; // straight lines: converted with the room size (metres) on import
+    const w = Math.min(100, width);
+    const d = Math.min(100, height);
+    return {...rest, width: Math.round(w * 1000) / 1000, height: Math.round(d * 1000) / 1000,
+      x: Math.round(Math.min(100 - w, Math.max(0, x - w / 2)) * 1000) / 1000, y: Math.round(Math.min(100 - d, Math.max(0, y - d / 2)) * 1000) / 1000,
+      ...(textHeight ? {textScale: d} : {})};
+  });
+  return {lightkey, profiles: [...profiles.values()].map(item => item.profile), fixtures, universes, overlays, report};
 }
 
 /** Lightkey stages are often much larger than the rig: spread the positions over the plan
-    (each axis that uses less than 70 % of the plan is stretched, at most fivefold). */
-export function fitStagePositions(fixtures, placed) {
-  const items = fixtures.filter(item => placed.has(item.id));
-  if (items.length < 2) return;
-  for (const axis of ["x", "y"]) {
+    (each axis that uses less than 70 % of the plan is stretched, at most fivefold). Positions outside
+    the plan (Lightkey allows negative coordinates) are pulled in. extras: stage drawings (x, y = centre,
+    width/height in percent) that move and scale together with the fixtures. */
+export function fitStagePositions(fixtures, placed, extras = []) {
+  const items = [...fixtures.filter(item => placed.has(item.id)), ...extras];
+  if (items.length < 2) {
+    for (const item of items) for (const axis of ["x", "y"]) item[axis] = Math.min(100, Math.max(0, item[axis]));
+    return;
+  }
+  for (const [axis, size] of [["x", "width"], ["y", "height"]]) {
     const values = items.map(item => item[axis]);
     const min = Math.min(...values);
     const max = Math.max(...values);
     const span = max - min;
-    if (span >= 70) continue;
-    const scale = span > 0 ? Math.min(5, 84 / span) : 1;
+    const inside = min >= 0 && max <= 100;
+    if (span >= 70 && inside) continue;
+    const scale = span >= 70 ? Math.min(1, 92 / span) : span > 0 ? Math.min(5, 84 / span) : 1;
     const offset = 50 - (min + max) / 2 * scale;
-    for (const item of items) item[axis] = Math.round(Math.min(96, Math.max(4, item[axis] * scale + offset)) * 10) / 10;
+    for (const item of items) {
+      item[axis] = Math.round(Math.min(96, Math.max(4, item[axis] * scale + offset)) * 10) / 10;
+      if (Number.isFinite(item[size])) item[size] = Math.min(100, item[size] * scale);
+    }
   }
+}
+
+// Lightkey stage drawings (rectangles, lines, arcs, pictures, texts) → PGB Light room objects.
+const artworkKinds = [[/speaker|monitor/i, "speaker", "Lautsprecher"], [/drum/i, "drums", "Schlagzeug"], [/guitar|bass/i, "person", "Gitarre"],
+  [/keyboard|piano/i, "piano", "Keyboard"], [/singer|vocal|micro/i, "person", "Gesang"], [/musician|person|people/i, "person", "Musiker"],
+  [/truss/i, "truss", "Traverse"], [/screen|projector/i, "screen", "Leinwand"], [/tree|plant/i, "plant", "Pflanze"]];
+const hex = color => color && [color.r, color.g, color.b].every(Number.isFinite) &&
+  !(color.r > 0.92 && color.g > 0.92 && color.b > 0.92) ? "#" + [color.r, color.g, color.b].map(value => Math.round(Math.min(1, Math.max(0, value)) * 255).toString(16).padStart(2, "0")).join("") : null;
+
+export function stageDrawings(stageObject, stage) {
+  const items = list(stageObject?.items).filter(isObject);
+  const drawings = [];
+  for (const item of items) {
+    const kind = String(item.$class ?? "");
+    if (kind === "LXFixtureStageItem") continue;
+    const center = parseGeometry(item.center);
+    const size = parseGeometry(item.unrotatedSize);
+    if (!center) continue;
+    const w = Math.max(0.5, (size?.x ?? 10) / stage.width * 100);
+    const h = Math.max(0.5, (size?.y ?? 10) / stage.height * 100);
+    const base = {x: center.x / stage.width * 100, y: center.y / stage.height * 100, width: w, height: h,
+      rotation: Math.round(-(Number(item.angleCCW) || 0)) % 360};
+    if (kind.endsWith("TextCanvasItem")) {
+      const words = text(item.contents?.NSString ?? item.contents?.string ?? item.string ?? "").trim();
+      if (!words) continue;
+      drawings.push({...base, kind: "text", name: "", text: words.slice(0, 200), color: hex(item.fillColor) ?? hex(item.contents?.NSAttributes?.NSColor), textHeight: size?.y ?? 7});
+    } else if (kind.endsWith("SplineCanvasItem")) {
+      const knots = list(item.splineKnots).map(knot => parseGeometry(knot?.["NS.pointval"] ?? knot)).filter(Boolean);
+      if (knots.length >= 2) {
+        const [a, b] = [knots[0], knots.at(-1)];
+        drawings.push({...base, kind: "line", name: "Linie", rotation: 0, color: hex(item.strokeColor),
+          a: {x: a.x / stage.width * 100, y: a.y / stage.height * 100}, b: {x: b.x / stage.width * 100, y: b.y / stage.height * 100}});
+      }
+    } else if (kind.endsWith("ArcCanvasItem")) {
+      drawings.push({...base, kind: "arc", name: "Bogen", start: Number(item.startAngle) || 0, end: Number(item.endAngle) || 90, color: hex(item.strokeColor)});
+    } else if (kind.endsWith("RectCanvasItem")) {
+      drawings.push({...base, kind: "area", name: "Fläche", color: hex(Number(item.fillOpacity) > 0 ? item.fillColor : item.strokeColor)});
+    } else if (kind.endsWith("ImageCanvasItem")) {
+      const artwork = text(item.artworkIdentifier);
+      const match = artworkKinds.find(([pattern]) => pattern.test(artwork));
+      drawings.push({...base, kind: match?.[1] ?? "box", name: match?.[2] ?? artwork.replace(/^Artwork-/, "").replace(/Template$/, "").replace(/-/g, " ").slice(0, 40)});
+    }
+  }
+  return drawings;
 }

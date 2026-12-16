@@ -1,6 +1,6 @@
 // Additional lighting manufacturers for suggestions (not included in the Open Fixture Library catalogue).
 export const extraManufacturers = Object.freeze([
-  "Acme", "Altman Lighting", "Anolis", "Antari", "Apollo Design", "Avolites", "Botex", "Cirro Lite", "City Theatrical",
+  "Acme", "Altman Lighting", "Anolis", "Antari", "Ape Labs", "Apollo Design", "Avolites", "Botex", "Cirro Lite", "City Theatrical",
   "Color Kinetics", "Doctor MX", "DMXking", "Elumen8", "Enttec", "Expolite", "Fieryzeal", "Fine Art", "Godox",
   "High End Systems", "Highlite", "Involight", "Jands", "JEM", "Kvant", "LaserAnimation Sollinger", "Le Maitre",
   "Lightronics", "Litepanels", "LSC Lighting", "LumenRadio", "MA Lighting", "Mac Mah", "Nanlite", "Obsidian Control Systems",

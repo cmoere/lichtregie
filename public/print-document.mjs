@@ -1,4 +1,4 @@
-import {standText} from "./print-stand.mjs";
+import {printText} from "./print-stand.mjs";
 import {localize,localizeTree,uiLanguage,uiLocale} from "./i18n.mjs";
 export const paperSizes = Object.freeze(Object.fromEntries([
   ["A0", 841, 1189], ["A1", 594, 841], ["A2", 420, 594], ["A3", 297, 420],
@@ -131,7 +131,7 @@ export function normalizePrintOptions(input = {}) {
     project: input.project, installation: input.installation, author: input.author, event:input.event,
     revision:input.revision, version:input.version, remarks:input.remarks,
     date: input.date ?? true, logo: input.logo, signature: input.signature,
-    stand: standText(input.standDate ?? new Date())
+    stand: printText(input.standDate ?? new Date(), input.printedBy)
   };
 }
 

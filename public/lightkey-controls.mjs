@@ -1,4 +1,6 @@
 import {localize} from "./i18n.mjs";
+import {attachIcon} from "./icons.mjs";
+import {pickScreenColor} from "./eyedropper.mjs";
 
 /* Lightkey-style property controls for the Design view: a colour wheel (hue around,
    saturation outwards) and a position pad (pan left/right, tilt up/down). */
@@ -93,6 +95,26 @@ export function colorWheel(color, onPick) {
     onPick(hsvToRgb(hue, saturation));
   });
   place();
+  // Pipette: take a colour from anywhere on the screen.
+  if (typeof globalThis.EyeDropper === "function") {
+    const dropper = document.createElement("button");
+    dropper.type = "button";
+    dropper.className = "lk-wheel-eyedropper pgb-eyedropper";
+    dropper.title = localize("Farbe vom Bildschirm auswählen");
+    dropper.setAttribute("aria-label", dropper.title);
+    attachIcon(dropper, "pipette");
+    dropper.addEventListener("pointerdown", event => event.stopPropagation());
+    dropper.addEventListener("click", async event => {
+      event.stopPropagation();
+      const hex = await pickScreenColor();
+      if (!hex) return;
+      const rgb = [1, 3, 5].map(index => parseInt(hex.slice(index, index + 2), 16) / 255);
+      ({hue, saturation} = rgbToHsv(rgb));
+      place();
+      onPick(hsvToRgb(hue, saturation));
+    });
+    wrap.append(dropper);
+  }
   return {node: wrap, set(next) { ({hue, saturation} = rgbToHsv(next)); place(); }};
 }
 

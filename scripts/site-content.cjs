@@ -51,7 +51,7 @@ function page({title, depth, body, scripts = "", bodyClass = ""}) {
 <body${bodyClass ? ` class="${bodyClass}"` : ""}>
   <nav class="topnav">
     <a class="home-link" href="${up}"><img src="${up}assets/gemeinde.png" alt="" width="28" height="28"><b>PGB Light</b></a>
-    <a href="${up}download/">Download</a><a href="${up}anleitungen/">Anleitungen</a><a href="${up}szenenplan/">Szenenplan</a><a href="${up}lizenzen/">Lizenzen</a>
+    <a href="${up}download/">Download</a><a href="${up}anleitungen/">Anleitungen</a><a href="${up}szenenplan/">Szenenplan</a><a href="${up}lizenzen/">Lizenzen</a><a href="${up}lizenz/">Lizenzvereinbarung</a>
   </nav>
 ${body}
 </body>
@@ -332,7 +332,7 @@ function buildLicenses({root, out}) {
   const rows = list => list.map(([name, what, license, url]) => `<tr><td><a href="${escapeHtml(url)}">${escapeHtml(name)}</a></td><td>${escapeHtml(what)}</td><td>${licenseLink(license)}</td></tr>`).join("\n");
   fs.writeFileSync(path.join(dir, "index.html"), page({title: "Lizenzen · PGB Light", depth: 1, body: `  <main class="guide">
     <h1>Lizenzen</h1>
-    <p class="lead">PGB Light enthält Daten und Programmteile anderer freier Projekte. Hier steht, was woher kommt und unter welcher Lizenz es steht.</p>
+    <p class="lead">PGB Light enthält Daten und Programmteile anderer freier Projekte. Hier steht, was woher kommt und unter welcher Lizenz es steht. Die Bedingungen für PGB Light selbst stehen in der <a href="../lizenz/">Lizenzvereinbarung</a>.</p>
     <section class="card"><h2>Gerätedaten, 3D, QR-Codes und KI</h2>
       <table class="stage-table"><thead><tr><th>Projekt</th><th>Verwendet für</th><th>Lizenz</th></tr></thead><tbody>
 ${rows(bundled)}
@@ -348,7 +348,37 @@ ${rows(packages)}
       <p><a class="button" href="apache-2.0.txt">${icon("file")}Apache License 2.0 (Volltext)</a> <a class="button" href="https://opensource.org/license/mit">${icon("file")}MIT-Lizenz</a></p>
     </section>
   </main>`}));
+  buildEula({root, out});
   return bundled.length + packages.length;
+}
+
+// The licence agreement that is accepted during installation, also readable online (German and English).
+function buildEula({root, out}) {
+  const dir = path.join(out, "lizenz");
+  fs.mkdirSync(dir, {recursive: true});
+  const render = text => {
+    const [title, ...rest] = text.trim().split("\n");
+    const blocks = rest.join("\n").split(/\n\s*\n/).map(block => block.trim()).filter(Boolean);
+    return {title, html: blocks.map(block => /^\d+\. /.test(block) && !block.includes("\n") ?
+      `<h3>${escapeHtml(block)}</h3>` : /^\d+\. [^\n]+\n/.test(block) ?
+      `<h3>${escapeHtml(block.split("\n")[0])}</h3>` + block.split("\n").slice(1).map(line => `<p>${escapeHtml(line)}</p>`).join("") :
+      block.split("\n").map(line => `<p>${escapeHtml(line)}</p>`).join("")).join("\n")};
+  };
+  const de = render(fs.readFileSync(path.join(root, "licenses", "EULA-de.txt"), "utf8"));
+  const en = render(fs.readFileSync(path.join(root, "licenses", "EULA-en.txt"), "utf8"));
+  for (const language of ["de", "en"]) fs.copyFileSync(path.join(root, "licenses", `EULA-${language}.txt`), path.join(dir, `lizenzvereinbarung-${language}.txt`));
+  fs.writeFileSync(path.join(dir, "index.html"), page({title: "Lizenzvereinbarung · PGB Light", depth: 1, body: `  <main class="guide">
+    <h1>Lizenzvereinbarung</h1>
+    <p class="lead">Dieser Vereinbarung stimmst du bei der Installation von PGB Light zu. <span lang="en">You accept this agreement when installing PGB Light.</span></p>
+    <p><a class="button" href="lizenzvereinbarung-de.txt">${icon("file")}Deutsch (Text)</a> <a class="button" href="lizenzvereinbarung-en.txt">${icon("file")}English (text)</a> <a class="button" href="#en">English version ↓</a></p>
+    <section class="card" lang="de"><h2>${escapeHtml(de.title)}</h2>
+${de.html}
+    </section>
+    <section class="card" id="en" lang="en"><h2>${escapeHtml(en.title)}</h2>
+${en.html}
+    </section>
+    <p class="hint">Lizenzen der enthaltenen Fremdkomponenten: <a href="../lizenzen/">Lizenzen</a></p>
+  </main>`}));
 }
 
 module.exports = {buildGuides, buildDownload, buildLicenses, page, icon};

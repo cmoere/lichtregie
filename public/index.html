@@ -55,7 +55,6 @@
       </div>
       <button class="pgb-icon-button" type="button" data-workspace-search aria-label="Suchen" title="Suchen"></button>
       <button class="pgb-icon-button" type="button" data-inspector-toggle aria-label="Eigenschaften ein- oder ausblenden" title="Eigenschaften ein- oder ausblenden"></button>
-      <div data-language-switch-host></div>
       <button class="pgb-icon-button" type="button" data-fullscreen aria-label="Vollbild" title="Vollbild"></button>
     </div>
   </header>
@@ -149,7 +148,22 @@
           <button type="button" data-room-settings>Raum einrichten …</button>
           <span class="pgb-room-size" data-room-size></span>
           <label>Hinzufügen <select data-room-add aria-label="Objekt hinzufügen"></select></label>
-          <span class="lp-caption">Ziehen verschiebt · blaue Ecke ändert die Größe · Entf löscht · Pfeiltasten 10 cm · Alt ohne Raster</span>
+          <span class="pgb-room-tools">
+            <button type="button" class="pgb-icon-button" data-room-undo title="Rückgängig (Strg/Cmd+Z)" aria-label="Rückgängig" disabled></button>
+            <button type="button" class="pgb-icon-button" data-room-redo title="Wiederholen (Strg/Cmd+Umschalt+Z)" aria-label="Wiederholen" disabled></button>
+            <button type="button" class="pgb-icon-button" data-room-view="out" title="Verkleinern (−)" aria-label="Verkleinern"></button>
+            <button type="button" class="pgb-icon-button" data-room-view="in" title="Vergrößern (+)" aria-label="Vergrößern"></button>
+            <button type="button" class="pgb-icon-button" data-room-view="fit" title="Ganzen Raum zeigen (0)" aria-label="Ganzen Raum zeigen"></button>
+            <span class="pgb-segmented" data-room-cameras hidden role="group" aria-label="Kamera">
+              <button type="button" data-room-view="home" title="Übersicht">Übersicht</button>
+              <button type="button" data-room-view="front" title="Von vorne (Publikum)">Vorne</button>
+              <button type="button" data-room-view="side" title="Von der Seite">Seite</button>
+              <button type="button" data-room-view="top" title="Von oben">Oben</button>
+              <button type="button" data-room-view="back" title="Von der Bühne">Bühne</button>
+            </span>
+            <button type="button" class="pgb-icon-button" data-room-image title="Ansicht als Bild speichern" aria-label="Ansicht als Bild speichern"></button>
+          </span>
+          <span class="lp-caption">Ziehen verschiebt · blaue Ecke ändert die Größe · Kreis oben dreht (15°-Schritte) · leere Fläche ziehen bewegt die Ansicht · Mausrad zoomt · Entf löscht · Pfeiltasten 10 cm · Alt ohne Raster · Strg/Cmd+Z rückgängig</span>
         </div>
         <div class="pgb-room-editor">
           <div class="pgb-stage-view" data-stage-view></div>
@@ -328,8 +342,11 @@
     <div data-assistant-content></div>
   </section>
   <section class="pgb-page" data-notices hidden aria-labelledby="pgb-notices-title">
-    <h2 id="pgb-notices-title">Meldungen und Diagnose</h2>
-    <div data-notices-list></div>
+    <h2 id="pgb-notices-title">Verlauf und Meldungen</h2>
+    <p class="lp-caption">Hier steht dauerhaft, was auf diesem Computer passiert ist – mit Zeitpunkt und Person (Name unter Einstellungen).</p>
+    <div class="pgb-history" data-history></div>
+    <details class="pgb-history-diagnostics"><summary>Diagnose seit dem Start</summary>
+    <div data-notices-list></div></details>
   </section>
   <section class="pgb-page" data-events hidden aria-labelledby="pgb-events-title">
     <h2 id="pgb-events-title">Veranstaltungen und Betrieb</h2>
@@ -362,7 +379,12 @@
   <section class="lp-settings" id="lp-settings" data-settings hidden aria-labelledby="lp-settings-heading">
     <h2 id="lp-settings-heading">Einstellungen</h2>
     <div class="lp-setting">
-      <label for="pgb-language">Sprache</label>
+      <label for="pgb-user-name">Dein Name</label>
+      <input id="pgb-user-name" data-user-name maxlength="80" autocomplete="name" placeholder="z. B. Max Mustermann">
+      <span class="lp-caption">Erscheint auf Ausdrucken („Gedruckt von …“) und im Verlauf.</span>
+    </div>
+    <div class="lp-setting">
+      <label for="pgb-language">Sprache <span class="lp-caption">(Neustart nötig)</span></label>
       <select id="pgb-language" data-language data-localized="native">
         <option value="de" lang="de">Deutsch</option>
         <option value="en" lang="en">English</option>
@@ -424,7 +446,7 @@
       <p class="pgb-desktop-settings-error" data-update-preferences-error role="status"></p>
       <h4>Versionshinweise</h4>
       <div class="pgb-release-history" data-release-history></div>
-      <p class="lp-caption">PGB Light enthält Gerätedaten und Programmteile anderer freier Projekte (u. a. Open Fixture Library, QLC+, three.js). <button type="button" data-open-licenses>Lizenzen anzeigen</button></p>
+      <p class="lp-caption">PGB Light enthält Gerätedaten und Programmteile anderer freier Projekte (u. a. Open Fixture Library, QLC+, three.js). <button type="button" data-open-licenses>Lizenzen anzeigen</button> <button type="button" data-open-eula>Lizenzvereinbarung</button></p>
       <div class="pgb-update-notes" data-update-notes hidden>
         <h4>Online-Versionshinweise</h4>
         <p></p>

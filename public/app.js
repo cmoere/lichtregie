@@ -10,6 +10,9 @@ import {assertSafeProfiles, incidentFixturePatch,outputUniverseLevels,previewUni
 import {mountFixtureLibrary} from "./fixture-library.mjs";
 import {mountInventory} from "./inventory.mjs";
 import {attachActionIcon, attachFixtureIcon, attachIcon} from "./icons.mjs";
+import {installEyedroppers} from "./eyedropper.mjs";
+import {mountHistory,recordHistory,historyEntries,formatHistoryTime,historyLevelName} from "./history.mjs";
+import {setUserName,userName} from "./print-stand.mjs";
 import {mountUpdateSettings} from "./update-settings.mjs";
 import {mountPatchGrid} from "./patch-grid.mjs";
 import {mountProfileControls, profileChannelHazard} from "./profile-controls.mjs";
@@ -35,11 +38,10 @@ import {mountProtocols} from "./protocol-workspace.mjs";
 import {mountStreamDeck} from "./streamdeck.mjs";
 import {mountHelp} from "./help.mjs";
 import {mountAppLock,liveViews,liveRoutes} from "./app-lock.mjs";
-import {createLanguageSwitch} from "./language-flags.mjs";
 import {mountProjectLibrary} from "./project-library.mjs";
 import {demoProject} from "./demo-project.mjs";
 import {createStageView,fixtureHeight} from "./stage-view.mjs";
-import {objectKinds,objectKindIds,objectMeters,objectFromMeters,createObject,normalizeRoom,resizeRoom,roomTemplates,buildRoomTemplate} from "./room-model.mjs";
+import {objectKinds,objectKindIds,objectGroups,objectMeters,objectFromMeters,createObject,normalizeObject,normalizeRoom,resizeRoom,roomTemplates,buildRoomTemplate} from "./room-model.mjs";
 import {stageShareUrl} from "./stage-share.mjs";
 
 let updateSettings;
@@ -266,6 +268,10 @@ function savedAppearance() {
 const sitePlanUrl="https://cmoere.github.io/lichtregie/szenenplan/";
 field("open-licenses")?.addEventListener("click",()=>{
   const url="https://cmoere.github.io/lichtregie/lizenzen/";
+  if (window.lichtregie?.openSource) window.lichtregie.openSource(url); else window.open(url,"_blank","noopener");
+});
+field("open-eula")?.addEventListener("click",()=>{
+  const url="https://cmoere.github.io/lichtregie/lizenz/";
   if (window.lichtregie?.openSource) window.lichtregie.openSource(url); else window.open(url,"_blank","noopener");
 });
 async function openOnline() {
@@ -2029,8 +2035,12 @@ async function request(path, data, {signal} = {}) {
   if (!response.ok) throw Object.assign(Error(result.error || "Die lokale Verbindung ist fehlgeschlagen."),{status:response.status,paused:result.paused===true,canRequest:result.canRequest===true});
   return result;
 }
+const viewAreas={start:"Startseite",live:"Live",setup:"Bühnenansicht",patch:"Geräte",outputs:"DMX-Ausgabe",settings:"Einstellungen",
+  overview:"Übersicht",assistant:"KI",notices:"Verlauf",incident:"Notfall",events:"Veranstaltungen",cloud:"Online",projects:"Projekte",
+  music:"Musik",protocols:"Protokolle",lightkey:"Lightkey",streamdeck:"Stream Deck",help:"Hilfe"};
 function status(label, level = "info") {
   field("dmx-status").textContent = label;
+  try { recordHistory(label,{level,area:viewAreas[view] ?? "",project:state?.name ?? ""}); } catch {}
   if (notices[0]?.message !== label) {
     notices.unshift({message:label,level,time:Date.now()});
     notices.splice(80);
@@ -2438,7 +2448,7 @@ const inventory = mountInventory(field("inventory"), {
 const assistant = mountLocalAssistant(field("assistant-content"),{apiKey:dmxKey});
 const aiSettings = mountBuiltinAi(field("ai-settings"),{request:(path,body)=>request(path,body ?? {})});
 const printCenter = mountPrintCenter(field("print-center"), {
-  getData: ()=>({state,stagePlanLink,selection:[...selected].map(index=>state.fixtures[index]?.id).filter(Boolean),
+  getData: ()=>({state,stagePlanLink,history:historyForPrint(),selection:[...selected].map(index=>state.fixtures[index]?.id).filter(Boolean),
     project:projectTitle(),profiles:library.getProfiles(),installation:currentInstallation,installationTitle:installationTitle(),
     keyboard:keyboard && {profile:keyboard.active(),mac:isMac}}),
   getInventory: ()=>inventory.getSnapshot().catch(error=>{
@@ -2644,7 +2654,18 @@ function updateWorkspaceStatus() {
     frames:session?.lastFrames ?? {}});
 }
 workspaceMonitor?.addEventListener("message",event=>{if (event.data?.kind === "request") updateWorkspaceStatus();});
+let historyView=null;
+let historyPrintList=null;
+function historyForPrint() {
+  return (historyPrintList ?? historyEntries()).map(entry=>({id:entry.id,time:formatHistoryTime(entry.at),who:entry.who,area:entry.area,
+    type:historyLevelName(entry.level),message:entry.message+(entry.count>1?` (${entry.count}×)`:"")}));
+}
 function renderNotices() {
+  historyView ??= mountHistory(field("history"),{onNotice:message=>status(message),onPrint:list=>{
+    historyPrintList=list;
+    try { printCenter.open({report:"history"}); } finally { setTimeout(()=>{historyPrintList=null;},0); }
+  }});
+  historyView.refresh();
   const host = field("notices-list");
   host.replaceChildren(button("DMX-Interfaces öffnen",()=>field("hardware-usb").click()),
     ...(window.lichtregie?.openMonitor?[button("Ausgabemonitor öffnen",()=>window.lichtregie.openMonitor())]:[]));
@@ -2898,7 +2919,7 @@ const nav = [
     item("checks","Lichttechnik-Check","clipboard",()=>{showView("events");eventWorkspace.render("check");},{view:"events"}),
     item("handover","Dienstübergabe","handshake",()=>{showView("events");eventWorkspace.render("handover");},{view:"events"}),
     item("fault","Störungen","alert",()=>{showView("events");eventWorkspace.render("fault");},{view:"events"}),
-    item("diagnostics","Meldungen und Diagnose","bug",()=>showView("notices"))
+    item("diagnostics","Verlauf und Meldungen","listChecks",()=>showView("notices"))
   ]],
   ["Sicherheit",[
     item("safety-guide","Sicherheitsleitfaden","shield",()=>openSafety()),
@@ -3053,6 +3074,22 @@ function applyLightkeyImport(result) {
   Object.assign(state.catalogue, catalogue);
   state.universes = universes;
   state.fixtures.push(...added);
+  // Lightkey stage drawing (texts, lines, arcs, areas, pictures) becomes part of the room plan.
+  if (Array.isArray(result.overlays) && result.overlays.length) {
+    const room=normalizeRoom(state.room);
+    const drawn=result.overlays.map(({textScale,a,b,...item})=>{
+      if (a && b) {
+        // Straight line between two points: length and angle in metres, so it stays straight in any room shape.
+        const ax=a.x/100*room.width, ay=a.y/100*room.depth, bx=b.x/100*room.width, by=b.y/100*room.depth;
+        return objectFromMeters({kind:"line",name:item.name,color:item.color,cx:(ax+bx)/2,cy:(ay+by)/2,w:Math.max(0.05,Math.hypot(bx-ax,by-ay)),d:0.1,
+          rotation:Math.round(Math.atan2(by-ay,bx-ax)*180/Math.PI)},room);
+      }
+      // Text size: as high as in Lightkey, but never wider than the original text box (avoids overlapping labels).
+      const fitWidth=item.text ? item.width/100*room.width/(Math.max(1,item.text.length)*0.55) : Infinity;
+      return normalizeObject({...item,...(textScale?{size:Math.min(5,Math.max(0.12,Math.min(textScale/100*room.depth,fitWidth)))}:{})});
+    }).filter(Boolean);
+    state.overlays=[...(state.overlays ?? []),...drawn].slice(0,300);
+  }
   for (const _ of added) {
     state.lights.push(newLight());
     draftLights.push(newLight());
@@ -3176,14 +3213,17 @@ appLock=mountAppLock({root,request,status,toolbar:root.querySelector(".pgb-toolb
     for (const dialog of root.querySelectorAll("dialog[open]")) if (mode!=="off") dialog.close();
     render();
   }});
+installEyedroppers(document);
+field("user-name").value=userName();
+field("user-name").addEventListener("change",event=>{
+  setUserName(event.currentTarget.value);
+  status(userName()?`Name gespeichert: ${userName()}`:"Name entfernt.");
+});
+if (!userName() && window.lichtregie?.systemUserName) window.lichtregie.systemUserName().then(name=>{
+  if (name && !userName()) { setUserName(name); field("user-name").value=name; }
+}).catch(()=>{});
 field("language").value=uiLanguage;
-// Flags in the window bar: one click switches between Deutsch and English.
-field("language-switch-host").replaceWith(createLanguageSwitch({current:uiLanguage,onSelect:language=>{
-  const select=field("language");
-  select.value=language;
-  select.dispatchEvent(new Event("change"));
-  if (select.value!==language) status(field("language-status").textContent || localize("Die Sprache kann gerade nicht gewechselt werden."),"warning");
-}}));
+// The language is changed only here in the settings; it takes effect after a restart.
 field("language").addEventListener("change",async event=>{
   const control=event.currentTarget;
   if (control.value===uiLanguage) return;
@@ -3192,9 +3232,18 @@ field("language").addEventListener("change",async event=>{
     field("language-status").textContent=localize("Beende die DMX-Ausgabe vor dem Sprachwechsel.");
     return;
   }
+  const next=control.value;
+  const english=next==="en";
+  const ok=window.confirm(english?"PGB Light restarts to change the language. Your project is saved first. Restart now?":
+    "PGB Light wird für den Sprachwechsel neu gestartet. Dein Projekt wird vorher gespeichert. Jetzt neu starten?");
+  if (!ok) { control.value=uiLanguage; return; }
   try {
     await remoteWorkspace.flush();
-    saveLanguage(control.value);
+    saveLanguage(next);
+    if (window.lichtregie?.relaunch) {
+      await window.pgbFlushShow?.();
+      if (await window.lichtregie.relaunch()) return;
+    }
     location.reload();
   } catch(error) {
     control.value=uiLanguage;
@@ -3453,6 +3502,7 @@ function setStageMode(mode) {
   field("stage-layout").disabled=!plan;
   field("stage-zoom").disabled=!plan;
   stageViewSignature="";
+  if (field("room-cameras")) field("room-cameras").hidden=mode!=="3d";
   void stageView.setMode(plan ? null : mode).then(scheduleStageView);
   try { localStorage.setItem("pgb-light-stage-mode",mode); } catch {}
 }
@@ -3462,6 +3512,49 @@ try { const saved=localStorage.getItem("pgb-light-stage-mode"); if (saved==="2d"
 // Room editor: realistic room in metres (size, walls, platforms, trusses, pews …) edited in 2D and 3D.
 const roomEditable=()=>!state.locked && workstation?.mode!=="remote" ? true : workstation?.mode==="remote";
 const fmt=value=>Math.round(value*100)/100;
+// Undo/redo for the room editor (room size, objects, fixture positions).
+const roomUndo=[];
+const roomRedo=[];
+function roomSnapshot() {
+  return JSON.stringify({room:state.room,overlays:state.overlays,fixtures:state.fixtures.map(item=>({id:item.id,x:item.x,y:item.y,z:item.z,aim:item.aim,rotation:item.rotation}))});
+}
+function rememberRoom() {
+  const snapshot=roomSnapshot();
+  if (roomUndo.at(-1)!==snapshot) roomUndo.push(snapshot);
+  if (roomUndo.length>100) roomUndo.shift();
+  roomRedo.length=0;
+  updateRoomUndo();
+}
+function restoreRoom(snapshot) {
+  const data=JSON.parse(snapshot);
+  state.room=data.room;
+  state.overlays=data.overlays;
+  for (const saved of data.fixtures) {
+    const fixture=state.fixtures.find(item=>item.id===saved.id);
+    if (!fixture) continue;
+    fixture.x=saved.x; fixture.y=saved.y;
+    for (const key of ["z","aim","rotation"]) if (saved[key]===undefined) delete fixture[key]; else fixture[key]=saved[key];
+  }
+  if (roomSelection?.startsWith("o:") && !state.overlays[Number(roomSelection.slice(2))]) roomSelection=null;
+  stageViewSignature="";
+  patchedDevicesChanged();
+  scheduleStageView();
+  updateRoomUndo();
+}
+function undoRoom(redo=false) {
+  if (state.locked) return;
+  const from=redo?roomRedo:roomUndo;
+  const to=redo?roomUndo:roomRedo;
+  const snapshot=from.pop();
+  if (!snapshot) return;
+  to.push(roomSnapshot());
+  restoreRoom(snapshot);
+  status(redo?"Raumänderung wiederholt.":"Raumänderung rückgängig gemacht.");
+}
+function updateRoomUndo() {
+  if (field("room-undo")) field("room-undo").disabled=!roomUndo.length || Boolean(state.locked);
+  if (field("room-redo")) field("room-redo").disabled=!roomRedo.length || Boolean(state.locked);
+}
 function roomChanged() {
   stageViewSignature="";
   patchedDevicesChanged();
@@ -3469,6 +3562,7 @@ function roomChanged() {
 }
 function applyRoomChange(key,values) {
   if (state.locked) { status("Dieses Projekt ist schreibgeschützt.","warning"); stageViewSignature=""; scheduleStageView(); return; }
+  rememberRoom();
   const room=normalizeRoom(state.room);
   if (key.startsWith("o:")) {
     const index=Number(key.slice(2));
@@ -3490,7 +3584,10 @@ function applyRoomChange(key,values) {
   roomChanged();
 }
 function roomKey(event,key) {
-  if (!key || state.locked || event.target.closest("input,select,textarea")) return;
+  if (state.locked || event.target.closest("input,select,textarea")) return;
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase()==="z") { event.preventDefault(); undoRoom(event.shiftKey); return; }
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase()==="y") { event.preventDefault(); undoRoom(true); return; }
+  if (!key) return;
   if (event.key==="Escape") { roomSelection=null; stageView.select(null); renderRoomInspector(); return; }
   if ((event.key==="Delete" || event.key==="Backspace") && key.startsWith("o:")) { event.preventDefault(); removeRoomObject(Number(key.slice(2))); return; }
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase()==="d" && key.startsWith("o:")) { event.preventDefault(); duplicateRoomObject(Number(key.slice(2))); return; }
@@ -3506,9 +3603,14 @@ function roomKey(event,key) {
 function addRoomObject(kind) {
   if (state.locked) return status("Dieses Projekt ist schreibgeschützt.","warning");
   if (state.overlays.length>=300) return status("Es sind bereits 300 Raumobjekte vorhanden.","warning");
-  const item=createObject(kind,normalizeRoom(state.room));
+  const room=normalizeRoom(state.room);
+  // New objects are placed slightly apart so they do not hide each other.
+  const step=state.overlays.length%6;
+  const item=createObject(kind,room,[room.width/2+(step-2.5)*Math.min(1,room.width/12),room.depth/2+(step%3-1)*Math.min(1,room.depth/12)]);
   if (!item) return;
+  rememberRoom();
   state.overlays.push(item);
+  recordHistory(`Raumobjekt hinzugefügt: ${objectKinds[kind].label}`,{level:"change",area:"Raum"});
   roomSelection=`o:${state.overlays.length-1}`;
   roomChanged();
 }
@@ -3516,14 +3618,18 @@ function duplicateRoomObject(index) {
   const room=normalizeRoom(state.room);
   const item=state.overlays[index];
   const m=objectMeters(item,room);
-  const copy=objectFromMeters({...m,cx:m.cx+0.5,cy:m.cy+0.5},room);
+  const copy=objectFromMeters({...m,cx:m.cx+0.5,cy:m.cy+0.5,locked:false},room);
   if (!copy) return;
+  rememberRoom();
   state.overlays.push({...copy,...(item.z!==undefined?{z:item.z}:{}),...(item.h!==undefined?{h:item.h}:{})});
   roomSelection=`o:${state.overlays.length-1}`;
   roomChanged();
 }
 function removeRoomObject(index) {
-  state.overlays.splice(index,1);
+  if (state.overlays[index]?.locked) return status("Das Objekt ist gesperrt. Entsperre es zuerst im Bereich rechts.","warning");
+  rememberRoom();
+  const removed=state.overlays.splice(index,1)[0];
+  recordHistory(`Raumobjekt gelöscht: ${removed?.name || removed?.text || objectKinds[removed?.kind]?.label || ""}`,{level:"change",area:"Raum"});
   roomSelection=null;
   roomChanged();
 }
@@ -3565,12 +3671,17 @@ function renderRoomInspector() {
     title.textContent=item.name || objectKinds[item.kind].label;
     const kind=document.createElement("select");
     kind.disabled=Boolean(state.locked);
-    for (const id of objectKindIds) kind.append(new Option(objectKinds[id].label,id,false,id===item.kind));
-    kind.addEventListener("change",()=>{state.overlays[index]={...item,kind:kind.value};delete state.overlays[index].z;delete state.overlays[index].h;roomChanged();});
+    for (const [group,label] of Object.entries(objectGroups)) {
+      const optgroup=document.createElement("optgroup");
+      optgroup.label=label;
+      optgroup.append(...objectKindIds.filter(id=>objectKinds[id].group===group).map(id=>new Option(objectKinds[id].label,id,false,id===item.kind)));
+      kind.append(optgroup);
+    }
+    kind.addEventListener("change",()=>{rememberRoom();state.overlays[index]={...item,kind:kind.value};delete state.overlays[index].z;delete state.overlays[index].h;roomChanged();});
     const name=document.createElement("input");
     Object.assign(name,{type:"text",maxLength:40,value:item.name});
     name.disabled=Boolean(state.locked);
-    name.addEventListener("change",()=>{state.overlays[index]={...item,name:name.value.trim()};roomChanged();});
+    name.addEventListener("change",()=>{rememberRoom();state.overlays[index]={...item,name:name.value.trim()};roomChanged();});
     const labelled=(text,control)=>{const wrap=document.createElement("label");wrap.className="pgb-room-field wide";const span=document.createElement("span");span.textContent=text;wrap.append(span,control);return wrap;};
     fields.push(labelled("Art",kind),labelled("Bezeichnung",name),
       numberField("Mitte von links",m.cx,{min:0,max:room.width},value=>value!==null&&applyRoomChange(key,{cx:value})),
@@ -3580,10 +3691,39 @@ function renderRoomInspector() {
       numberField("Höhe über Boden",m.z,{min:0,max:60},value=>applyRoomChange(key,{z:value})),
       numberField("Eigene Höhe",m.h,{min:0.01,max:60},value=>applyRoomChange(key,{h:value})),
       numberField("Drehung",m.rotation,{min:-360,max:360,step:5,unit:"°"},value=>applyRoomChange(key,{rotation:value ?? 0})));
+    const shape=objectKinds[item.kind]?.shape;
+    const update=patch=>{ rememberRoom(); const next=normalizeObject({...state.overlays[index],...patch}); if (next) state.overlays[index]=next; roomChanged(); };
+    if (shape==="text" || shape==="dimension") {
+      const text=document.createElement("input");
+      Object.assign(text,{type:"text",maxLength:200,value:item.text ?? "",placeholder:shape==="dimension"?"Optional: Beschriftung":"Text"});
+      text.disabled=Boolean(state.locked);
+      text.addEventListener("change",()=>update({text:text.value}));
+      fields.unshift(labelled(shape==="dimension"?"Beschriftung":"Text",text));
+      if (shape==="text") fields.push(numberField("Schriftgröße",m.size,{min:0.05,max:5,step:0.05},value=>value!==null&&update({size:value})));
+    }
+    const color=document.createElement("input");
+    Object.assign(color,{type:"color",value:item.color ?? "#808890"});
+    color.disabled=Boolean(state.locked);
+    color.addEventListener("change",()=>update({color:color.value}));
+    const colorWrap=labelled("Farbe",color);
+    if (item.color && !state.locked) colorWrap.append(button("Standard",()=>update({color:null})));
+    const check=(label,checked,onChange)=>{const wrap=document.createElement("label");wrap.className="pgb-room-field wide pgb-room-check";const box=document.createElement("input");
+      box.type="checkbox";box.checked=checked;box.disabled=Boolean(state.locked);box.addEventListener("change",()=>onChange(box.checked));const span=document.createElement("span");span.textContent=label;wrap.append(box,span);return wrap;};
+    fields.push(colorWrap,check("Gesperrt (nicht verschiebbar)",item.locked===true,value=>update({locked:value})),
+      check("In 3D ausblenden",item.hidden3d===true,value=>update({hidden3d:value})));
+    const align=document.createElement("div");
+    align.className="pgb-overview-actions pgb-room-align";
+    const move=(values)=>applyRoomChange(key,values);
+    if (!state.locked && !item.locked) align.append(
+      button("Mittig",()=>move({cx:room.width/2})),
+      button("An Wand links",()=>move({cx:m.w/2})),button("An Wand rechts",()=>move({cx:room.width-m.w/2})),
+      button("An Wand hinten",()=>move({cy:m.d/2})),button("An Wand vorne",()=>move({cy:room.depth-m.d/2})),
+      button("Nach vorne holen",()=>{rememberRoom();state.overlays.push(state.overlays.splice(index,1)[0]);roomSelection=`o:${state.overlays.length-1}`;roomChanged();}),
+      button("Nach hinten legen",()=>{rememberRoom();state.overlays.unshift(state.overlays.splice(index,1)[0]);roomSelection="o:0";roomChanged();}));
     const actions=document.createElement("div");
     actions.className="pgb-overview-actions";
     if (!state.locked) actions.append(button("Duplizieren",()=>duplicateRoomObject(index)),button("Löschen",()=>removeRoomObject(index)));
-    host.replaceChildren(title,...fields,actions);
+    host.replaceChildren(title,...fields,align,actions);
     return;
   }
   const fixture=state.fixtures.find(item=>`f:${item.id}`===key);
@@ -3604,7 +3744,13 @@ function renderRoomInspector() {
 }
 {
   const select=field("room-add");
-  select.append(new Option("Objekt wählen …",""),...objectKindIds.map(id=>new Option(objectKinds[id].label,id)));
+  select.append(new Option("Objekt wählen …",""));
+  for (const [group,label] of Object.entries(objectGroups)) {
+    const optgroup=document.createElement("optgroup");
+    optgroup.label=label;
+    optgroup.append(...objectKindIds.filter(id=>objectKinds[id].group===group).map(id=>new Option(objectKinds[id].label,id)));
+    select.append(optgroup);
+  }
   select.addEventListener("change",()=>{ if (select.value) addRoomObject(select.value); select.value=""; });
 }
 async function compressPlanImage(file) {
@@ -3652,6 +3798,7 @@ function openRoomSettings() {
     ["pillars","Säulen je Seite",0,{type:"number",min:0,max:10,step:1}],
     ["replace","Vorhandene Raumobjekte ersetzen",true,{type:"checkbox"}]
   ],values=>{
+    rememberRoom();
     const size={width:values.width,depth:values.depth,height:values.height};
     resizeRoom(state,size);
     if (values.template!=="keep") {
@@ -3682,6 +3829,37 @@ function openRoomSettings() {
   sync();
 }
 field("room-settings").addEventListener("click",openRoomSettings);
+attachIcon(field("room-undo"),"undo");
+attachIcon(field("room-redo"),"redo");
+field("room-undo").addEventListener("click",()=>undoRoom(false));
+field("room-redo").addEventListener("click",()=>undoRoom(true));
+for (const control of document.querySelectorAll("[data-room-view]")) {
+  const icons={in:"zoomIn",out:"zoomOut",fit:"expand"};
+  if (icons[control.dataset.roomView]) attachIcon(control,icons[control.dataset.roomView]);
+  control.addEventListener("click",()=>stageView.view(control.dataset.roomView));
+}
+attachIcon(field("room-image"),"camera");
+field("room-image").addEventListener("click",async()=>{
+  try {
+    let url=stageView.snapshot();
+    if (!url) {
+      const svg=document.querySelector("[data-stage-view] svg");
+      if (!svg) throw Error("Öffne zuerst die 2D- oder 3D-Ansicht.");
+      const copy=svg.cloneNode(true);
+      copy.setAttribute("xmlns","http://www.w3.org/2000/svg");
+      const styles=[...document.styleSheets].flatMap(sheet=>{try{return [...sheet.cssRules].map(rule=>rule.cssText).filter(text=>text.includes("pgb-stage-top"));}catch{return [];}}).join("\n");
+      const style=document.createElementNS("http://www.w3.org/2000/svg","style");
+      style.textContent=styles.replaceAll("#lps ","");
+      copy.prepend(style);
+      copy.classList.add("pgb-stage-top");
+      url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(copy)],{type:"image/svg+xml"}));
+    }
+    const link=Object.assign(document.createElement("a"),{href:url,download:`${projectTitle() || "Raum"}-${stageMode}-${new Date().toISOString().slice(0,10)}.${url.startsWith("data:image/png")?"png":"svg"}`});
+    link.click();
+    if (url.startsWith("blob:")) setTimeout(()=>URL.revokeObjectURL(url),1000);
+    status("Ansicht als Bild gespeichert.");
+  } catch (error) { status(error.message,"warning"); }
+});
 
 // Link with the plan for the QR code on the printed stage plan (kept up to date in the background).
 var stagePlanLink=null;

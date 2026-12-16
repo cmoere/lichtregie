@@ -126,7 +126,7 @@ export function mountLocalAssistant(container, {apiKey}) {
           <p data-la-empty>Stelle eine Frage oder wähle eine Quelle aus.</p>
         </div>
         <form class="pgb-assistant-form" data-la-form>
-          <label>Nachricht <textarea name="question" rows="3" maxlength="4000" required placeholder="Was möchtest du wissen?"></textarea></label>
+          <label>Nachricht <textarea name="question" rows="3" maxlength="4000" required placeholder="Was möchtest du wissen? Enter sendet, Umschalt+Enter neue Zeile, ↑ holt die letzte Frage zurück. Bilder einfügen (Strg/Cmd+V) oder hineinziehen."></textarea></label>
           <details data-la-chat-scope>
             <summary>Freigegebenes Gerätewissen abrufen</summary>
             <fieldset class="pgb-assistant-fields">
@@ -450,6 +450,17 @@ export function mountLocalAssistant(container, {apiKey}) {
     const message = element("article", "", `pgb-assistant-message pgb-assistant-message-${role}`);
     const copy = element("p", text, "pgb-assistant-content");
     message.append(element("h4", role === "user" ? "Du" : "Lokales Modell"), copy);
+    if (role === "assistant") {
+      const copyButton = element("button", "Kopieren", "pgb-assistant-copy");
+      copyButton.type = "button";
+      copyButton.title = "Antwort in die Zwischenablage kopieren";
+      copyButton.addEventListener("click", async () => {
+        try { await navigator.clipboard.writeText(copy.textContent); copyButton.textContent = "Kopiert"; }
+        catch { copyButton.textContent = "Nicht möglich"; }
+        setTimeout(() => { copyButton.textContent = "Kopieren"; }, 1500);
+      });
+      message.append(copyButton);
+    }
     elements.empty.hidden = true;
     elements.log.append(message);
     elements.log.scrollTop = elements.log.scrollHeight;
@@ -579,6 +590,58 @@ export function mountLocalAssistant(container, {apiKey}) {
     attachment = undefined;
     updateChatControls();
   });
+  // Keyboard: Enter sends, Shift+Enter makes a new line, ↑/↓ in an empty box walk through earlier questions, Esc stops.
+  const asked = [];
+  let askedIndex = -1;
+  questionInput.addEventListener("keydown", event => {
+    if (event.isComposing) return;
+    if (event.key === "Enter" && !event.shiftKey && !event.altKey) {
+      event.preventDefault();
+      if (!elements.send.disabled) elements.form.requestSubmit(elements.send);
+      return;
+    }
+    if (event.key === "Escape" && activeRequest) { event.preventDefault(); activeRequest.abort(); return; }
+    const atStart = questionInput.selectionStart === 0 && questionInput.selectionEnd === 0;
+    if (event.key === "ArrowUp" && asked.length && (!questionInput.value || (askedIndex >= 0 && atStart))) {
+      event.preventDefault();
+      askedIndex = askedIndex < 0 ? asked.length - 1 : Math.max(0, askedIndex - 1);
+      questionInput.value = asked[askedIndex];
+      updateChatControls();
+    } else if (event.key === "ArrowDown" && askedIndex >= 0) {
+      event.preventDefault();
+      askedIndex = askedIndex + 1 < asked.length ? askedIndex + 1 : -1;
+      questionInput.value = askedIndex < 0 ? "" : asked[askedIndex];
+      updateChatControls();
+    }
+  });
+  elements.form.addEventListener("submit", () => {
+    const text = questionInput.value.trim();
+    if (text && asked.at(-1) !== text) asked.push(text);
+    if (asked.length > 50) asked.shift();
+    askedIndex = -1;
+  }, {capture: true});
+  // Pasting or dropping a picture attaches it (screenshots of manuals work, the text in them is read).
+  async function attachImage(file) {
+    if (!file || elements["image-button"].disabled) return false;
+    const transfer = new DataTransfer();
+    transfer.items.add(file);
+    elements["image-file"].files = transfer.files;
+    elements["image-file"].dispatchEvent(new Event("change"));
+    return true;
+  }
+  questionInput.addEventListener("paste", event => {
+    const file = [...(event.clipboardData?.files ?? [])].find(item => imageTypes.includes(item.type));
+    if (file) { event.preventDefault(); void attachImage(file); }
+  });
+  for (const target of [questionInput, elements.log]) {
+    target.addEventListener("dragover", event => { if ([...(event.dataTransfer?.items ?? [])].some(item => item.kind === "file")) event.preventDefault(); });
+    target.addEventListener("drop", event => {
+      const file = [...(event.dataTransfer?.files ?? [])].find(item => imageTypes.includes(item.type));
+      if (!file) return;
+      event.preventDefault();
+      void attachImage(file);
+    });
+  }
   elements["image-file"].addEventListener("change", async event => {
     const file = event.target.files[0];
     event.target.value = "";

@@ -264,7 +264,7 @@ export function mountLightkeyWorkspace(host, {getState, save, applyImport, profi
       const counts = report.counts ?? {};
       const rows = [["Datei", report.fileName], ["Lightkey-Version", report.appVersion || "unbekannt"], ["Geräteprofile", counts.profiles], ["Geräte", counts.fixtures],
         ["Universen", counts.universes], ["Presets", counts.presets], ["Sequenzen", counts.sequences], ["Cues", counts.cues], ["Live-Seiten", counts.pages],
-        ["Zuordnungen (MIDI, Tasten)", counts.bindings], ["Native Effekte", counts.effects], ["Bühnenpositionen", counts.stagePositions]];
+        ["Zuordnungen (MIDI, Tasten)", counts.bindings], ["Native Effekte", counts.effects], ["Bühnenpositionen", counts.stagePositions], ["Bühnenzeichnung (Texte, Linien, Flächen)", counts.drawings ?? 0]];
       const list = el("dl");
       for (const [label, value] of rows) list.append(el("dt", label), el("dd", String(value ?? "–")));
       content.append(list);

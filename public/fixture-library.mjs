@@ -342,7 +342,8 @@ export function mountFixtureLibrary(container, {
     });
     worker.addEventListener("error", () => { catalogue.state = "error"; worker.terminate(); });
     worker.postMessage({url: new URL("./fixture-catalogue-data.json", import.meta.url).href,
-      qlcUrl: new URL("./fixture-catalogue-qlc.json.gz", import.meta.url).href});
+      qlcUrl: new URL("./fixture-catalogue-qlc.json.gz", import.meta.url).href,
+      extraUrl: new URL("./fixture-catalogue-extra.json", import.meta.url).href});
   }
   loadCatalogue();
   function manufacturerList() {

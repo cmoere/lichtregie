@@ -259,3 +259,5 @@
 #lps .lk-fine { display:grid; gap:6px; }
 #lps .pgb-lightkey .lk-inspector .lk-slider input { flex:1; width:auto; }
 #lps .pgb-lightkey .lk-inspector .lk-slider { display:flex; }
+#lps .lk-wheel { position: relative; }
+#lps .lk-wheel-eyedropper { position: absolute; right: -4px; bottom: -4px; }

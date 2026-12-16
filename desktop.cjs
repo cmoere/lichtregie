@@ -30,6 +30,34 @@ function localizedDialog(options) {
 const messageBox=(owner,options)=>dialog.showMessageBox(owner,localizedDialog(options));
 
 const smokeTest = process.argv.includes("--smoke-test");
+const licenseVersion = "2026-12";
+// The licence agreement is accepted in the installer; people who updated from an older version (or use the
+// mac app without the disk image) confirm it once at the first start of this version.
+async function acceptLicense() {
+  if (smokeTest) return;
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const file = path.join(app.getPath("userData"), "lizenzvereinbarung.json");
+  try { if (JSON.parse(fs.readFileSync(file, "utf8")).version === licenseVersion) return; } catch {}
+  const english = /^en/i.test(app.getLocale?.() ?? "");
+  const text = english ? "PGB Light is provided free of charge, without warranty (liability only for intent and gross negligence). You are responsible for the safe set-up and operation of connected lighting devices. Third-party components are governed by their own licences." :
+    "PGB Light wird kostenlos und ohne Gewährleistung überlassen (Haftung nur für Vorsatz und grobe Fahrlässigkeit). Für den sicheren Aufbau und Betrieb der angeschlossenen Lichtgeräte bist du selbst verantwortlich. Für Fremdkomponenten gelten deren eigene Lizenzen.";
+  for (;;) {
+    const {response} = await dialog.showMessageBox({type: "info", title: "PGB Light",
+      message: english ? "Licence agreement" : "Lizenzvereinbarung",
+      detail: text + (english ? "\n\nDo you accept the licence agreement?" : "\n\nStimmst du der Lizenzvereinbarung zu?"),
+      buttons: english ? ["Accept", "Read in full", "Decline and quit"] : ["Zustimmen", "Vollständig lesen", "Ablehnen und beenden"],
+      defaultId: 0, cancelId: 2, noLink: true});
+    if (response === 0) {
+      fs.mkdirSync(path.dirname(file), {recursive: true});
+      fs.writeFileSync(file, JSON.stringify({version: licenseVersion, accepted: new Date().toISOString()}));
+      return;
+    }
+    if (response === 1) { await shell.openExternal("https://cmoere.github.io/lichtregie/lizenz/"); continue; }
+    app.exit(0);
+    throw new Error("Lizenzvereinbarung abgelehnt.");
+  }
+}
 let window;
 let monitorWindow;
 let starting;
@@ -250,6 +278,27 @@ async function openWindow() {
     } catch {grant(null);}
   });
   ipcMain.handle("pgb-light:system-audio",event=>isLocal(event)?systemAudio:null);
+  // Changing the language restarts the program (the language is only read at start-up).
+  // Default for "Dein Name": the full name of the computer account (macOS/Windows), else the login name.
+  ipcMain.handle("pgb-light:user-name",async event=>{
+    if (!isLocal(event)) return "";
+    const os=require("node:os");
+    let login="";
+    try { login=os.userInfo().username; } catch {}
+    const run=(command,args)=>new Promise(resolve=>require("node:child_process").execFile(command,args,{timeout:3000,windowsHide:true},
+      (error,stdout)=>resolve(error?"":String(stdout).trim())));
+    let full="";
+    if (process.platform==="darwin" && login) full=await run("id",["-F",login]);
+    else if (process.platform==="win32") full=await run("powershell.exe",["-NoProfile","-Command",
+      "([adsi]\"WinNT://$env:USERDOMAIN/$env:USERNAME,user\").FullName"]);
+    return (full || login).slice(0,80);
+  });
+  ipcMain.handle("pgb-light:relaunch",event=>{
+    if (!isLocal(event) || quitting || smokeTest) return false;
+    app.relaunch();
+    setTimeout(()=>app.quit(),50);
+    return true;
+  });
   ipcMain.handle("pgb-light:desktop-settings",(event,change)=>{
     if (!isLocal(event) || quitting) return undefined;
     if (change == null) return desktopSettings.status();
@@ -687,6 +736,7 @@ async function openWindow() {
       window.webContents.once("did-finish-load",()=>{clearTimeout(timeout);resolve();});
     });
     await window.webContents.executeJavaScript(`(() => {
+      window.confirm=()=>true;
       const language=document.querySelector('[data-language]');
       language.value='en';
       language.dispatchEvent(new Event('change'));
@@ -752,7 +802,7 @@ if (!app.requestSingleInstanceLock()) {
       app.quit();
     });
   });
-  app.whenReady().then(openWindow).catch(error => {
+  app.whenReady().then(acceptLicense).then(openWindow).catch(error => {
     const message = startupError(error);
     if (quitting) return;
     if (smokeTest) {

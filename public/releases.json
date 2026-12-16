@@ -6,6 +6,111 @@
   ],
   "versions": [
     {
+      "line": "0.23",
+      "builds": [
+        {
+          "version": "0.23.0",
+          "releaseDate": "2026-12-16",
+          "overview": {
+            "label": {
+              "de": "Lizenz, großer Raum-Editor, Verlauf, Lightkey komplett",
+              "en": "Licence, bigger room editor, history, complete Lightkey"
+            },
+            "text": {
+              "de": "Lizenzvereinbarung beim Installieren, über 50 Objektarten mit Texten und Maßlinien, Verlauf mit Person, „Gedruckt von“, Pipette, Ape Labs/Botex/LED-Streifen und eine stabilere KI.",
+              "en": "Licence agreement at installation, over 50 object kinds with texts and dimension lines, history with person, \"printed by\", eyedropper, Ape Labs/Botex/LED strips and a more robust AI."
+            }
+          },
+          "sections": {
+            "new": [
+              {
+                "label": {
+                  "de": "Lizenzvereinbarung",
+                  "en": "Licence agreement"
+                },
+                "text": {
+                  "de": "Zustimmung bei der Installation und beim ersten Start; online unter /lizenz/.",
+                  "en": "Accepted during installation and at first start; online at /lizenz/."
+                }
+              },
+              {
+                "label": {
+                  "de": "Raum-Editor",
+                  "en": "Room editor"
+                },
+                "text": {
+                  "de": "Über 50 Objektarten, Texte, Maßlinien, Farben, Sperren, Drehgriff, Zoom, Kameraansichten, Rückgängig, Bild speichern.",
+                  "en": "Over 50 object kinds, texts, dimension lines, colours, locking, rotate handle, zoom, camera views, undo, save image."
+                }
+              },
+              {
+                "label": {
+                  "de": "Lightkey vollständig",
+                  "en": "Complete Lightkey"
+                },
+                "text": {
+                  "de": "Bühnenzeichnung, Standardwerte und Lieblingsfarben werden übernommen.",
+                  "en": "Stage drawing, defaults and favourite colours are imported."
+                }
+              },
+              {
+                "label": {
+                  "de": "Verlauf und „Gedruckt von“",
+                  "en": "History and \"printed by\""
+                },
+                "text": {
+                  "de": "Durchsuchbarer Verlauf mit Person; jeder Ausdruck zeigt, wer gedruckt hat.",
+                  "en": "Searchable history with person; every printout shows who printed it."
+                }
+              },
+              {
+                "label": {
+                  "de": "Pipette",
+                  "en": "Eyedropper"
+                },
+                "text": {
+                  "de": "Farben direkt vom Bildschirm übernehmen.",
+                  "en": "Pick colours straight from the screen."
+                }
+              },
+              {
+                "label": {
+                  "de": "Neue Geräte",
+                  "en": "New fixtures"
+                },
+                "text": {
+                  "de": "Ape Labs, Botex LED X-Dimmer 3 Pro, LED- und Pixel-Streifen.",
+                  "en": "Ape Labs, Botex LED X-Dimmer 3 Pro, LED and pixel strips."
+                }
+              }
+            ],
+            "improved": [
+              {
+                "label": {
+                  "de": "Eingebaute KI",
+                  "en": "Built-in AI"
+                },
+                "text": {
+                  "de": "Stabiler (Prozessor-Ausweichbetrieb, Kürzen, Download-Wiederholung) und bessere Eingabe mit Enter, Verlauf und Bildern.",
+                  "en": "More robust (CPU fallback, trimming, download retries) and better input with Enter, history and images."
+                }
+              },
+              {
+                "label": {
+                  "de": "Sprache",
+                  "en": "Language"
+                },
+                "text": {
+                  "de": "Nur in den Einstellungen; Wechsel mit Neustart.",
+                  "en": "Only in Settings; switching restarts the app."
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
       "line": "0.22",
       "builds": [
         {

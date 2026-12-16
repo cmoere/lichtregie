@@ -1,6 +1,6 @@
 {
   "name": "lichtregie",
-  "version": "0.22.0",
+  "version": "0.23.0",
   "private": true,
   "productName": "Lichtregie",
   "main": "desktop.cjs",
@@ -104,7 +104,12 @@
     },
     "nsis": {
       "oneClick": false,
-      "allowToChangeInstallationDirectory": true
+      "allowToChangeInstallationDirectory": true,
+      "license": "build/windows/eula.txt"
+    },
+    "directories": {
+      "buildResources": "build"
     }
-  }
+  },
+  "license": "SEE LICENSE IN licenses/EULA-de.txt"
 }

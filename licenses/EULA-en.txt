@@ -1,0 +1,41 @@
+PGB Light (Lichtregie) – End User License Agreement
+
+Version: December 2026
+
+Please read this agreement before installing. By installing or using PGB Light you agree to it. If you do not agree, do not install or use the software.
+
+1. Subject
+PGB Light is software for controlling stage and room lighting (DMX), developed for the worship and event technology of Philippus Gemeinde Bielefeld. It is published by the owner of the GitHub account "cmoere" (the "Publisher").
+
+2. Licence
+2.1 You receive a simple, free of charge, perpetual and non-transferable right to install the software on your own devices and to use it for private, church, non-profit and commercial events.
+2.2 You may pass on the unmodified installation files free of charge, provided this agreement is included.
+2.3 You may not sell or rent out the software, remove copyright or licence notices, or distribute modified versions under the name "PGB Light" or "Lichtregie".
+2.4 All rights not expressly granted remain with the Publisher.
+
+3. Third-party components
+The software contains third-party components (e.g. Electron, three.js, Lucide, fixture data from the Open Fixture Library and QLC+, node-llama-cpp, the Qwen3 AI model). They are governed exclusively by their own licences (including MIT, ISC, Apache-2.0). The full list is available in the software under Settings → Licences and online at https://cmoere.github.io/lichtregie/lizenzen/. This agreement does not restrict any rights under those licences.
+
+4. Safety
+4.1 The software sends commands to real devices. Moving lights, fog and haze machines, strobes, lasers, pyrotechnics and switched channels can endanger people and property.
+4.2 You are responsible for ensuring that the set-up, connection, rigging (safety cables), power supply and operation of connected devices comply with applicable regulations and manufacturer instructions, and that a competent person is present during use.
+4.3 Fixture profiles, channel layouts, AI answers and suggestions may contain errors. Check them against the manufacturer's manual before use.
+4.4 Never rely on the software alone for safety-relevant tasks (e.g. emergency lighting, escape routes).
+
+5. Warranty and liability
+5.1 The software is provided free of charge. The Publisher is therefore liable only for intent and gross negligence (by analogy to sections 521 and 599 of the German Civil Code).
+5.2 This does not affect liability for injury to life, body or health, liability under the German Product Liability Act, or liability for fraudulently concealed defects.
+5.3 The Publisher does not warrant that the software is error-free, uninterrupted, or works with particular devices or interfaces. Back up your projects regularly.
+
+6. Data
+6.1 Projects, inventory and settings are stored locally on your computer.
+6.2 Data is only transmitted when you use an online feature yourself (e.g. the shared online workspace via Google Firebase, updates from GitHub, downloading the AI model). After the download, the built-in AI runs entirely on your computer.
+6.3 Online services of third parties are additionally subject to their own terms and privacy notices.
+
+7. Updates
+The software can check for new versions and download them after your confirmation or according to your settings. New versions are governed by the version of this agreement included with them.
+
+8. Final provisions
+8.1 German law applies, excluding the UN Convention on Contracts for the International Sale of Goods. Mandatory consumer protection rules of your country of residence remain unaffected.
+8.2 If any provision is invalid, the rest of the agreement remains in force.
+8.3 In case of conflict between the German and English versions, the German version prevails.

@@ -7,7 +7,7 @@ import {commandDefinitions,shortcutLabel} from "./commands.mjs";
 import {protocolTypes,protocolStates,protocolOutcomes,displayProtocolDay,protocolTargetName} from "./protocol-model.mjs";
 import {localize} from "./i18n.mjs";
 import {qrMatrix} from "./qr-code.mjs";
-import {normalizeRoom, objectKinds, objectMeters} from "./room-model.mjs";
+import {arcPoints, dimensionLabel, normalizeRoom, objectKinds, objectMeters} from "./room-model.mjs";
 
 const collator = new Intl.Collator("de", {numeric: true});
 const numberFormat = new Intl.NumberFormat("de", {maximumFractionDigits: 2});
@@ -236,13 +236,37 @@ function stageGraphic(document, fixtures, overlays, link, roomValue) {
   for (const overlay of overlays) {
     const m = objectMeters(overlay, room);
     const group = node("g", {transform:`translate(${x0 + m.cx * scale} ${y0 + m.cy * scale}) rotate(${m.rotation})`});
-    const dark = ["wall", "pillar", "door"].includes(overlay.kind);
-    group.append(node("rect", {x:-m.w * scale / 2, y:-m.d * scale / 2, width:m.w * scale, height:m.d * scale, rx:overlay.kind === "pillar" ? m.w * scale / 2 : 2,
-      fill:dark ? "#8b938a" : overlay.kind === "truss" ? "#ffffff" : "#dce4da", "fill-opacity":dark ? ".9" : ".6", stroke:"#6f7c70",
-      ...(overlay.kind === "truss" ? {"stroke-dasharray":"6 3"} : {})}));
-    const name = overlay.name || objectKinds[overlay.kind]?.label || overlayNames[overlay.kind] || "";
-    if (m.w * scale > 34 && m.d * scale > 16) group.append(node("text", {x:0, y:5, "text-anchor":"middle", fill:"#3d5140", "font-family":"sans-serif", "font-size":12},
-      name.slice(0, Math.floor(m.w * scale / 7))));
+    const info = objectKinds[overlay.kind] ?? objectKinds.box;
+    const W = m.w * scale;
+    const D = m.d * scale;
+    if (info.shape === "text") {
+      group.append(node("text", {x:0, y:m.size * scale * 0.35, "text-anchor":"middle", fill:overlay.color ?? "#172b19", "font-family":"sans-serif",
+        "font-weight":700, "font-size":Math.max(7, m.size * scale)}, overlay.text || ""));
+      graphic.append(group);
+      continue;
+    }
+    if (info.shape === "dimension") {
+      const stroke = overlay.color ?? "#8a5a00";
+      group.append(node("path", {d:`M${-W / 2} 0H${W / 2}M${-W / 2} -6v12M${W / 2} -6v12`, stroke, "stroke-width":1.5, fill:"none"}));
+      group.append(node("text", {x:0, y:-5, "text-anchor":"middle", fill:stroke, "font-family":"sans-serif", "font-size":12, "font-weight":700}, dimensionLabel(overlay, room)));
+      graphic.append(group);
+      continue;
+    }
+    if (info.shape === "line" || info.shape === "arc") {
+      const d = info.shape === "line" ? `M${-W / 2} 0H${W / 2}` : arcPoints(m).map(([x, y], index) => `${index ? "L" : "M"}${x * scale} ${y * scale}`).join("");
+      group.append(node("path", {d, stroke:overlay.color ?? "#6f7c70", "stroke-width":2, fill:"none", "stroke-linecap":"round"}));
+      graphic.append(group);
+      continue;
+    }
+    const dark = ["wall", "stone", "door", "desk", "speaker", "piano", "metal"].includes(info.material);
+    const round = ["cylinder", "font", "plant", "tree", "candle", "stand", "camera", "person"].includes(info.shape);
+    const fill = overlay.color ?? (dark ? "#8b938a" : info.material === "truss" ? "#ffffff" : info.material === "area" ? "#e3f1fb" : "#dce4da");
+    group.append(node(round ? "ellipse" : "rect", {...(round ? {cx:0, cy:0, rx:W / 2, ry:D / 2} : {x:-W / 2, y:-D / 2, width:W, height:D, rx:2}),
+      fill, "fill-opacity":dark || overlay.color ? ".9" : ".6", stroke:"#6f7c70",
+      ...(info.material === "truss" || info.material === "area" ? {"stroke-dasharray":"6 3"} : {})}));
+    const name = overlay.name || info.label || overlayNames[overlay.kind] || "";
+    if (W > 34 && D > 16) group.append(node("text", {x:0, y:5, "text-anchor":"middle", fill:"#3d5140", "font-family":"sans-serif", "font-size":12},
+      name.slice(0, Math.floor(W / 7))));
     graphic.append(group);
   }
   const markers = new Set();
@@ -510,6 +534,12 @@ export function createPrintSources(data, inventory, installation = "active", pro
       const selected = new Set(rows(log.records).filter(row=>row.type===type).map(row=>row.id));
       projectReports.set(id,report(label,icon,[section(id,"",eventColumns,records.filter(row=>selected.has(row.key)))]));
     }
+  }
+  // Verlauf: everything that happened on this computer, with person and time.
+  if (Array.isArray(data?.history)) {
+    projectReports.set("history",report("Verlauf","history",[section("history","Verlauf",
+      [column("time","Zeitpunkt"),column("who","Person"),column("area","Bereich"),column("type","Art"),column("entry","Eintrag")],
+      data.history.map(entry=>record(entry.id,{time:entry.time,who:entry.who,area:entry.area,type:entry.type,entry:entry.message})))]));
   }
   return new Map([...projectReports,...inventoryReports(inventory,installation)]);
 }

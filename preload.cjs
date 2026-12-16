@@ -8,6 +8,8 @@ contextBridge.exposeInMainWorld("lichtregie", {
   desktopSettings: change => ipcRenderer.invoke("pgb-light:desktop-settings",change),
   authorizeLocalWorkspace: () => ipcRenderer.invoke("pgb-light:local-workspace"),
   update: () => ipcRenderer.invoke("lichtregie:update"),
+  relaunch: () => ipcRenderer.invoke("pgb-light:relaunch"),
+  systemUserName: () => ipcRenderer.invoke("pgb-light:user-name"),
   updates: {
     status: () => ipcRenderer.invoke("pgb-light:updates", "status"),
     check: () => ipcRenderer.invoke("pgb-light:updates", "check"),
