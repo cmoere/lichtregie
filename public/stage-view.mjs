@@ -4,7 +4,7 @@
 // Plan coordinates are percent of the room: x from left to right, y from the back (altar/stage)
 // to the front (audience/entrance).
 import {fixtureTypeIconPaths} from "./fixture-type-icons.mjs";
-import {dimensionLabel, normalizeRoom, objectKinds, objectMeters, objectFromMeters} from "./room-model.mjs";
+import {arcPoints, dimensionLabel, normalizeRoom, objectKinds, objectMeters, objectFromMeters} from "./room-model.mjs";
 
 const svgNS = "http://www.w3.org/2000/svg";
 const floorTypes = new Set(["uplight", "fog", "hazer", "fazer", "low-fog"]);
@@ -168,6 +168,11 @@ function topView(host, controller) {
         for (const sign of [-1, 1]) add(group, "path", {d: `M${sign * W / 2} 0 l${-sign * 9} -4 v8 z`, class: "dimension-arrow"});
         add(group, "text", {x: 0, y: -6, class: "dimension-label"}, dimensionLabel(item, room));
         if (m.color) line.style.setProperty("stroke", m.color);
+      } else if (shape === "line" || shape === "arc") {
+        add(group, "rect", {x: -W / 2, y: -Math.max(D, 10) / 2, width: W, height: Math.max(D, 10), class: "hit"});
+        const d = shape === "line" ? `M${-W / 2} 0H${W / 2}` : arcPoints(m).map(([x, y], index) => `${index ? "L" : "M"}${x * scale} ${y * scale}`).join("");
+        const path = add(group, "path", {d, class: "drawing-line"});
+        if (m.color) path.style.setProperty("stroke", m.color);
       } else {
         const round = ["cylinder", "font", "plant", "tree", "candle", "stand", "camera", "person"].includes(shape);
         const body = add(group, round ? "ellipse" : "rect", round ? {cx: 0, cy: 0, rx: W / 2, ry: D / 2, class: "body"} :
@@ -195,7 +200,7 @@ function topView(host, controller) {
         else if (item.name && selected === key) add(group, "text", {x: 0, y: D / 2 + 14, class: "object-name"}, item.name);
       }
       if (selected === key && controller.editable) {
-        if (shape !== "text" && shape !== "dimension") {
+        if (!["text", "dimension", "line", "arc"].includes(shape)) {
           add(group, "text", {x: 0, y: -D / 2 - 6, class: "dimension"}, metres(m.w));
           add(group, "text", {x: W / 2 + 6, y: 4, class: "dimension start"}, metres(m.d));
         }
@@ -643,6 +648,19 @@ async function perspectiveView(host, controller) {
       case "text": {
         const sprite = textSprite(item.text || "Text", Math.max(0.15, m.size), m.color ?? "#ffffff");
         add(sprite, Math.max(m.z, 0) + Math.max(0.15, m.size) / 2 + 0.05);
+        break;
+      }
+      case "line": case "arc": {
+        const lineMaterial = new THREE.MeshBasicMaterial({color: new THREE.Color(m.color ?? "#c9d1db")});
+        const points = info.shape === "line" ? [[-m.w / 2, 0], [m.w / 2, 0]] : arcPoints(m, 12);
+        for (let index = 1; index < points.length; index++) {
+          const [ax, az] = points[index - 1];
+          const [bx, bz] = points[index];
+          const segment = add(box(Math.hypot(bx - ax, bz - az) + 0.02, 0.02, 0.06, lineMaterial), m.z + 0.02);
+          segment.position.x = (ax + bx) / 2;
+          segment.position.z = (az + bz) / 2;
+          segment.rotation.y = -Math.atan2(bz - az, bx - ax);
+        }
         break;
       }
       case "dimension": {

@@ -275,6 +275,9 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
     for (const [presetId, activation] of presets) nodeContributions({kind: "preset", id: presetId}, activation.started, at, 1, push([2, 0, 0, activation.order], 1, 1, 1));
     for (const [sequenceId, activation] of sequences) nodeContributions({kind: "sequence", id: sequenceId}, activation.started, at, 1, push([2, 0, 0, activation.order], 1, 1, 1));
     for (const [fixture, features] of overrides) layers.push({precedence: [3, 0, 0, features.order ?? 0], weight: 1, intensity: 1, speed: 1, fixtures: {[fixture]: features.data}, effects: []});
+    // Lightkey "Standardwerte": what every fixture shows where no cue or preset sets a value (e.g. home position, open shutter).
+    const base = lightkey.defaults ? lightkey.presets?.[lightkey.defaults] : null;
+    if (base?.fixtures) layers.push({precedence: [0, 0, 0, 0], weight: 1, intensity: 1, speed: 1, fixtures: base.fixtures, effects: []});
     layers.sort((a, b) => a.precedence[0] - b.precedence[0] || a.precedence[1] - b.precedence[1] || a.precedence[2] - b.precedence[2] || a.precedence[3] - b.precedence[3]);
 
     const fixtureIds = Object.keys(lightkey.fixtures ?? {});

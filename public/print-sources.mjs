@@ -7,7 +7,7 @@ import {commandDefinitions,shortcutLabel} from "./commands.mjs";
 import {protocolTypes,protocolStates,protocolOutcomes,displayProtocolDay,protocolTargetName} from "./protocol-model.mjs";
 import {localize} from "./i18n.mjs";
 import {qrMatrix} from "./qr-code.mjs";
-import {dimensionLabel, normalizeRoom, objectKinds, objectMeters} from "./room-model.mjs";
+import {arcPoints, dimensionLabel, normalizeRoom, objectKinds, objectMeters} from "./room-model.mjs";
 
 const collator = new Intl.Collator("de", {numeric: true});
 const numberFormat = new Intl.NumberFormat("de", {maximumFractionDigits: 2});
@@ -249,6 +249,12 @@ function stageGraphic(document, fixtures, overlays, link, roomValue) {
       const stroke = overlay.color ?? "#8a5a00";
       group.append(node("path", {d:`M${-W / 2} 0H${W / 2}M${-W / 2} -6v12M${W / 2} -6v12`, stroke, "stroke-width":1.5, fill:"none"}));
       group.append(node("text", {x:0, y:-5, "text-anchor":"middle", fill:stroke, "font-family":"sans-serif", "font-size":12, "font-weight":700}, dimensionLabel(overlay, room)));
+      graphic.append(group);
+      continue;
+    }
+    if (info.shape === "line" || info.shape === "arc") {
+      const d = info.shape === "line" ? `M${-W / 2} 0H${W / 2}` : arcPoints(m).map(([x, y], index) => `${index ? "L" : "M"}${x * scale} ${y * scale}`).join("");
+      group.append(node("path", {d, stroke:overlay.color ?? "#6f7c70", "stroke-width":2, fill:"none", "stroke-linecap":"round"}));
       graphic.append(group);
       continue;
     }

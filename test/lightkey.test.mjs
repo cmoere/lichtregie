@@ -39,7 +39,7 @@ test("liest binäre Property-Lists und NSKeyedArchiver", () => {
 test("übernimmt Geräte, Profile und Programmierung vollständig", () => {
   const result = load();
   assert.deepEqual(result.report.counts, {profiles: 3, fixtures: 4, universes: 1, presets: 7, sequences: 1, cues: 4, pages: 1,
-    bindings: 2, effects: 1, stagePositions: 4});
+    bindings: 2, effects: 1, stagePositions: 4, drawings: 0});
   assert.deepEqual(result.fixtures.map(fixture => [fixture.name, fixture.start, fixture.universe]), [["PAR L", 1, 1], ["PAR R", 6, 1], ["MH 1", 20, 1], ["Hazer", 40, 1]]);
   assert.doesNotThrow(() => assertSafeProfiles(result.fixtures), "Lichtregie-Sicherheitsprüfung akzeptiert die Profile");
   const mover = profileMode(result.fixtures[2]);
@@ -162,4 +162,15 @@ test("OSC-Adressen wie Lightkey", () => {
   };
   assert.deepEqual(parsePacket(encode("/output/master", ",f", .5)), [{address: "/output/master", args: [.5]}]);
   assert.deepEqual(parsePacket(encode("/system/shutdown", ",")), [], "nur Lightkey-Adressbereiche");
+});
+
+test("Lightkey-Bühnenzeichnung wird zu Raumobjekten (Texte, Linien, Bögen, Flächen, Bilder)", async () => {
+  const {readFileSync} = await import("node:fs");
+  const bytes = new Uint8Array(readFileSync(new URL("../public/vorlagen/PGB-Gottesdienst.lightkeyproj", import.meta.url)));
+  const result = importLightkeyProject(bytes, {fileName: "PGB-Gottesdienst.lightkeyproj"});
+  assert.equal(result.report.counts.drawings, 23);
+  assert.ok(result.overlays.some(item => item.kind === "text" && item.text === "Ambienten Leuchten"));
+  assert.equal(result.overlays.filter(item => item.kind === "line").length, 12);
+  assert.ok(result.overlays.every(item => item.a || (item.x >= 0 && item.x + item.width <= 100.001)));
+  assert.ok(result.fixtures.every(item => item.x >= 0 && item.x <= 100 && item.y >= 0 && item.y <= 100));
 });

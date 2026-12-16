@@ -73,6 +73,8 @@ export const objectKinds = Object.freeze({
   // Notes
   text: kind("Text", "notes", 3, 0.5, 0, 0.5, "text", "box"),
   dimension: kind("Maßlinie", "notes", 4, 0.2, 0, 0.01, "dimension", "box"),
+  line: kind("Linie", "notes", 4, 0.1, 0, 0.01, "line", "box"),
+  arc: kind("Bogen", "notes", 2, 2, 0, 0.01, "arc", "box"),
   area: kind("Bereich markieren", "notes", 3, 3, 0, 0.01, "flat", "area")
 });
 export const objectKindIds = Object.keys(objectKinds);
@@ -105,7 +107,8 @@ export function normalizeObject(item) {
     ...(finite(item.z, 0, 60) ? {z: round(item.z)} : {}), ...(finite(item.h, 0.01, 60) ? {h: round(item.h)} : {}),
     ...(finite(item.rotation, -360, 360) && item.rotation ? {rotation: Math.round(item.rotation) % 360} : {}),
     ...(text ? {text} : {}), ...(finite(item.size, 0.05, 5) ? {size: round(item.size)} : {}),
-    ...(color ? {color} : {}), ...(item.locked === true ? {locked: true} : {}), ...(item.hidden3d === true ? {hidden3d: true} : {})};
+    ...(color ? {color} : {}), ...(item.locked === true ? {locked: true} : {}), ...(item.hidden3d === true ? {hidden3d: true} : {}),
+    ...(item.kind === "arc" && finite(item.start, -720, 720) && finite(item.end, -720, 720) ? {start: Math.round(item.start), end: Math.round(item.end)} : {})};
 }
 
 /** Object in metres: centre (cx, cy), size (w, d), base height z, own height h, rotation. */
@@ -115,11 +118,12 @@ export function objectMeters(item, room) {
   const d = item.height / 100 * room.depth;
   return {kind: item.kind, name: item.name, w, d, cx: item.x / 100 * room.width + w / 2, cy: item.y / 100 * room.depth + d / 2,
     z: item.z ?? kind.z, h: item.h ?? kind.h ?? room.height, rotation: item.rotation ?? 0,
-    text: item.text ?? "", size: item.size ?? 0.4, color: item.color ?? null, locked: item.locked === true, hidden3d: item.hidden3d === true};
+    text: item.text ?? "", size: item.size ?? 0.4, color: item.color ?? null, locked: item.locked === true, hidden3d: item.hidden3d === true,
+    start: item.start ?? 0, end: item.end ?? 90};
 }
 
 /** Back to percent (clamped into the room). */
-export function objectFromMeters({kind, name, cx, cy, w, d, z, h, rotation, text, size, color, locked, hidden3d}, room) {
+export function objectFromMeters({kind, name, cx, cy, w, d, z, h, rotation, text, size, color, locked, hidden3d, start, end}, room) {
   const width = Math.min(100, Math.max(0.2, w / room.width * 100));
   const height = Math.min(100, Math.max(0.2, d / room.depth * 100));
   const x = Math.min(100 - width, Math.max(0, (cx - w / 2) / room.width * 100));
@@ -127,7 +131,7 @@ export function objectFromMeters({kind, name, cx, cy, w, d, z, h, rotation, text
   const defaults = objectKinds[kind] ?? objectKinds.box;
   return normalizeObject({kind, name: name ?? "", x: round(x, 0.001), y: round(y, 0.001), width: round(width, 0.001), height: round(height, 0.001),
     ...(Number.isFinite(z) && z !== defaults.z ? {z} : {}), ...(Number.isFinite(h) && h !== defaults.h ? {h} : {}), rotation: rotation || 0,
-    text, ...(Number.isFinite(size) && size !== 0.4 ? {size} : {}), color, locked, hidden3d});
+    text, ...(Number.isFinite(size) && size !== 0.4 ? {size} : {}), color, locked, hidden3d, start, end});
 }
 
 /** New object of a kind in the middle of the room (or at a point in metres). */
@@ -137,6 +141,16 @@ export function createObject(kind, room, at = null) {
   const d = Math.min(defaults.d, room.depth);
   return objectFromMeters({kind, name: kind === "text" ? "" : defaults.label, cx: at?.[0] ?? room.width / 2, cy: at?.[1] ?? room.depth / 2, w, d,
     ...(kind === "text" ? {text: "Text", size: 0.4} : {})}, room);
+}
+
+/** Points of an arc (Lightkey "Bogen") inside its box, in metres relative to the centre. */
+export function arcPoints(m, steps = 16) {
+  const from = m.start * Math.PI / 180;
+  const to = m.end * Math.PI / 180;
+  return Array.from({length: steps + 1}, (_, index) => {
+    const angle = from + (to - from) * index / steps;
+    return [Math.cos(angle) * m.w / 2, -Math.sin(angle) * m.d / 2];
+  });
 }
 
 /** Length shown on a dimension line (its width in metres). */

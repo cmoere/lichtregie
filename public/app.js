@@ -3074,6 +3074,20 @@ function applyLightkeyImport(result) {
   Object.assign(state.catalogue, catalogue);
   state.universes = universes;
   state.fixtures.push(...added);
+  // Lightkey stage drawing (texts, lines, arcs, areas, pictures) becomes part of the room plan.
+  if (Array.isArray(result.overlays) && result.overlays.length) {
+    const room=normalizeRoom(state.room);
+    const drawn=result.overlays.map(({textScale,a,b,...item})=>{
+      if (a && b) {
+        // Straight line between two points: length and angle in metres, so it stays straight in any room shape.
+        const ax=a.x/100*room.width, ay=a.y/100*room.depth, bx=b.x/100*room.width, by=b.y/100*room.depth;
+        return objectFromMeters({kind:"line",name:item.name,color:item.color,cx:(ax+bx)/2,cy:(ay+by)/2,w:Math.max(0.05,Math.hypot(bx-ax,by-ay)),d:0.1,
+          rotation:Math.round(Math.atan2(by-ay,bx-ax)*180/Math.PI)},room);
+      }
+      return normalizeObject({...item,...(textScale?{size:Math.min(5,Math.max(0.15,textScale/100*room.depth))}:{})});
+    }).filter(Boolean);
+    state.overlays=[...(state.overlays ?? []),...drawn].slice(0,300);
+  }
   for (const _ of added) {
     state.lights.push(newLight());
     draftLights.push(newLight());
