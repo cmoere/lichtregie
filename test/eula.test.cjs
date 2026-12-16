@@ -5,7 +5,7 @@ const path = require("node:path");
 const root = path.join(__dirname, "..");
 
 test("Lizenzdateien der Installer passen zur Lizenzvereinbarung", () => {
-  const windows = fs.readFileSync(path.join(root, "build", "license_windows.txt"), "utf8");
+  const windows = fs.readFileSync(path.join(root, "build", "windows", "eula.txt"), "utf8");
   assert.ok(windows.startsWith("﻿"), "Windows-Datei braucht das UTF-8-BOM");
   for (const language of ["de", "en"]) {
     const source = fs.readFileSync(path.join(root, "licenses", `EULA-${language}.txt`), "utf8");
