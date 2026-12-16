@@ -11,6 +11,7 @@ import {mountFixtureLibrary} from "./fixture-library.mjs";
 import {mountInventory} from "./inventory.mjs";
 import {attachActionIcon, attachFixtureIcon, attachIcon} from "./icons.mjs";
 import {installEyedroppers} from "./eyedropper.mjs";
+import {createAmbient} from "./ambient.mjs";
 import {mountHistory,recordHistory,historyEntries,formatHistoryTime,historyLevelName} from "./history.mjs";
 import {setUserName,userName} from "./print-stand.mjs";
 import {mountUpdateSettings} from "./update-settings.mjs";
@@ -109,6 +110,7 @@ let workspace;
 let remoteWorkspace;
 let musicWorkspace;
 let lightkeyWorkspace;
+let ambient;
 let safetyWorkspace;
 let streamDeck;
 let help;
@@ -216,7 +218,7 @@ function button(label, action) {
   element.addEventListener("click", action);
   return attachActionIcon(element, label);
 }
-const lockedProjectViews=new Set([...liveViews,"start","settings","outputs","notices"]);
+const lockedProjectViews=new Set([...liveViews,"start","settings","outputs","notices","ambient"]);
 function showView(next) {
   // Locked to live operation: only live views stay open.
   if (appLock?.mode==="live" && !liveViews.has(next)) next="live";
@@ -226,8 +228,8 @@ function showView(next) {
   if (view !== next) root.querySelector("main").scrollTop = 0;
   view = next;
   if (next !== "setup") setLayoutMode(false);
-  for (const page of ["start", "live", "setup", "patch", "outputs", "settings", "overview", "assistant", "notices", "incident", "events","cloud","projects","music","safety-guide","protocols","lightkey","streamdeck","help"]) {
-    field(page).hidden = page !== next;
+  for (const page of ["start", "live", "setup", "patch", "outputs", "settings", "overview", "assistant", "notices", "incident", "events","cloud","projects","music","safety-guide","protocols","lightkey","streamdeck","help","ambient-page"]) {
+    field(page).hidden = page !== (next==="ambient" ? "ambient-page" : next);
   }
   workspace?.selectPage(next);
   field("live-inspector").hidden = next !== "live";
@@ -243,6 +245,7 @@ function showView(next) {
   if (next === "projects") void remoteWorkspace?.refresh();
   if (next === "music") {musicWorkspace?.refresh();void refreshInventory();}
   if (next === "lightkey") {lightkeyWorkspace?.refresh();void refreshInventory();}
+  if (next === "ambient") ambient?.render();
   if (next === "overview") refreshInventory();
   if (next === "assistant") assistant.refresh();
   if (next === "notices") renderNotices();
@@ -2233,7 +2236,10 @@ async function transmit() {
     const lightkeyLights=!incidentFrames && !state.blackout && !musicLights ? lightkeyWorkspace?.liveLights(state.fixtures) : null;
     const lights=musicLights || (lightkeyLights ? state.lights.map((light,index)=>lightkeyLights[index] && musicOutputApproved(state.fixtures[index])
       ? {...light,effect:null,pixelEffect:undefined,values:lightkeyLights[index].values} : light) : null);
-    const frames = incidentFrames || outputUniverseLevels(lights?{...state,lights}:state,(now-liveClock)/1000,tester,mixer.mix);
+    // Ambient light from the slide colours of GottesdienstRegie (only on the chosen fixtures).
+    const ambientLights=!incidentFrames && !state.blackout ? ambient?.apply(lights ?? state.lights,state.fixtures,now) : null;
+    const shown=ambientLights ?? lights;
+    const frames = incidentFrames || outputUniverseLevels(shown?{...state,lights:shown}:state,(now-liveClock)/1000,tester,mixer.mix);
     const sent=await request("/outputs/frame", {id: current.id, frames});
     if (session === current) {
       current.lastSentAt = Date.now();
@@ -2897,6 +2903,7 @@ const nav = [
     mainItem("live","Live","play"),
     item("music","Musikshow","music",()=>showView("music")),
     item("lightkey","Lightkey","bulb",()=>showView("lightkey")),
+    item("ambient","Folienfarben","slides",()=>showView("ambient")),
     subItem("stage","Bühnenansicht","stage","setup","stage-hits"),
     mainItem("setup","Programmer","faders"),
     subItem("cues","Szenen und Cue-Liste","list","setup","cues"),
@@ -2960,7 +2967,8 @@ const simpleNav = [
     item("start","Startseite","home",()=>{showView("start");projectLibrary?.refresh();}),
     item("live","Live spielen","play",openPlay),
     item("build","Licht programmieren","bulb",openBuild),
-    subItem("stage","Bühne und Raum","stage","setup","stage-hits")
+    subItem("stage","Bühne und Raum","stage","setup","stage-hits"),
+    item("ambient","Folienfarben","slides",()=>showView("ambient"))
   ]],
   ["Geräte",[
     mainItem("patch","Meine Geräte","patch"),
@@ -3250,6 +3258,7 @@ appLock=mountAppLock({root,request,status,toolbar:root.querySelector(".pgb-toolb
     render();
   }});
 installEyedroppers(document);
+ambient=createAmbient({host:field("ambient"),request,getState:()=>state,status,record:message=>recordHistory(message,{level:"change",area:"Folienfarben"})});
 field("user-name").value=userName();
 field("user-name").addEventListener("change",event=>{
   setUserName(event.currentTarget.value);

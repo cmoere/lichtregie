@@ -6,6 +6,51 @@
   ],
   "versions": [
     {
+      "line": "0.25",
+      "builds": [
+        {
+          "version": "0.25.0",
+          "releaseDate": "2026-12-16",
+          "overview": {
+            "label": {
+              "de": "Folienfarben aus GottesdienstRegie",
+              "en": "Slide colours from GottesdienstRegie"
+            },
+            "text": {
+              "de": "Das Ambiente-Licht folgt den Folien von GottesdienstRegie – mit Vorschau auf das nächste Element, eigenen Farben und Mischfarben.",
+              "en": "Ambient light follows the slides of GottesdienstRegie – with a preview of the next element, own colours and two-colour mixes."
+            }
+          },
+          "sections": {
+            "new": [
+              {
+                "label": {
+                  "de": "Folienfarben",
+                  "en": "Slide colours"
+                },
+                "text": {
+                  "de": "Verbindung zu GottesdienstRegie im lokalen Netzwerk (HTTPS), Jetzt/Als Nächstes, eigene Farben pro Element, zwei Farben gemischt oder abwechselnd, Sofort-Farbe.",
+                  "en": "Link to GottesdienstRegie in the local network (HTTPS), now/next, own colours per element, two colours mixed or alternating, quick colour."
+                }
+              }
+            ],
+            "improved": [
+              {
+                "label": {
+                  "de": "Ambiente",
+                  "en": "Ambient"
+                },
+                "text": {
+                  "de": "Weiche Überblendung, Helligkeitsgrenze, warmes Weiß und kräftigere Farben.",
+                  "en": "Soft fades, level limit, warm white and stronger colours."
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
       "line": "0.24",
       "builds": [
         {
