@@ -22,6 +22,13 @@ function qlcProfile(item) {
       ranges: (channel.ranges ?? []).map(range => ({min: 0, ...range, sourceIds: ["qlc"]}))}))}))};
 }
 
+// Devices typed in from manufacturer manuals (Ape Labs, Botex …); each one names its manual as source.
+function extraProfile(item) {
+  const ids = item.sources.map(source => source.id);
+  return {...item, modes: item.modes.map(mode => ({...mode, channels: mode.channels.map((channel, index) => ({
+    id: `channel-${index + 1}`, number: index + 1, min: 0, max: 255, ...channel, sourceIds: ids}))}))};
+}
+
 self.addEventListener("message", async ({data}) => {
   try {
     const catalogue = await load(data.url);
@@ -43,6 +50,16 @@ self.addEventListener("message", async ({data}) => {
         }
         sources.push({source: qlc.source, license: qlc.license, url: qlc.url, date: qlc.date, count});
       } catch { /* The QLC+ part is optional. */ }
+    }
+    if (data.extraUrl) {
+      try {
+        const extra = await load(data.extraUrl);
+        let count = 0;
+        for (const item of extra.fixtures) {
+          try { profiles.push(importProfiles([extraProfile(item)])[0]); count++; } catch { /* skip */ }
+        }
+        sources.push({source: extra.source, license: extra.license, url: extra.url, date: extra.date, count});
+      } catch { /* optional */ }
     }
     self.postMessage({profiles, info: {source: catalogue.source, license: catalogue.license, url: catalogue.url,
       date: catalogue.date, commit: catalogue.commit, manufacturers: new Set(profiles.map(profile => profile.manufacturer)).size,

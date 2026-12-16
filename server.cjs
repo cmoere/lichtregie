@@ -47,6 +47,13 @@ const outputs = createOutputManager({euroliteUsb, assertOutputAllowed:(definitio
 let profileAi;
 let localAssistant;
 let builtinAi;
+// llama.cpp cannot open model files below paths with umlauts on Windows (e.g. C:\Users\Jürgen):
+// use the public folder there.
+function aiModelDirectory(base) {
+  const preferred = join(base, "ki-modelle");
+  if (process.platform !== "win32" || /^[\x20-\x7e]*$/.test(preferred)) return preferred;
+  return join(process.env.PUBLIC || "C:\\Users\\Public", "PGB Light", "ki-modelle");
+}
 let projectLibrary;
 let inventory;
 let incidentControl;
@@ -65,7 +72,7 @@ const scripts = ["show-model", "patch-model", "universe-output", "profile-model"
   "print-document", "print-stand", "print-center", "print-sources", "label-editor", "label-model", "monitor-window","firebase-workspace",
   "commands", "keyboard-settings", "programmer-command", "show-project", "remote-workspace", "show-merge",
   "music-model", "music-audio", "music-engine", "music-workspace", "timecode", "ltc-worklet", "i18n", "safety-guide", "safety-procedures",
-  "protocol-model", "protocol-workspace", "lucide-icons", "update-settings", "lightkey-archive", "lightkey-import", "lightkey-engine", "lightkey-workspace", "lightkey-control", "lightkey-effects", "lightkey-fixtures", "lightkey-palette", "lightkey-ui", "lightkey-controls", "streamdeck", "streamdeck-model", "streamdeck-hid", "help", "app-lock", "builtin-ai", "fixture-type-icons", "fixture-catalogue-worker", "manufacturers", "inspection-page", "inspection-controls", "protocol-photos", "scan-qr", "language-flags", "project-library", "demo-project", "stage-view", "room-model", "stage-share", "qr-code", "three", "print-stand"];
+  "protocol-model", "protocol-workspace", "lucide-icons", "update-settings", "lightkey-archive", "lightkey-import", "lightkey-engine", "lightkey-workspace", "lightkey-control", "lightkey-effects", "lightkey-fixtures", "lightkey-palette", "lightkey-ui", "lightkey-controls", "streamdeck", "streamdeck-model", "streamdeck-hid", "help", "app-lock", "builtin-ai", "fixture-type-icons", "fixture-catalogue-worker", "manufacturers", "inspection-page", "inspection-controls", "protocol-photos", "scan-qr", "language-flags", "project-library", "demo-project", "stage-view", "room-model", "stage-share", "qr-code", "three", "print-stand", "eyedropper"];
 const styles = ["fixture-library", "profile-ai", "patch-grid", "profile-controls", "inventory", "inventory-planning", "inventory-operations",
   "technical-table", "workspace", "local-assistant", "print-center", "label-editor", "monitor-window", "music-workspace","inspection","operator-design","lightkey","streamdeck","help","app-lock","builtin-ai","start-page","stage-view"];
 const publicFiles = new Map([
@@ -81,6 +88,7 @@ const publicFiles = new Map([
   ...styles.map(name => [`/${name}.css`, [`${name}.css`, "text/css; charset=utf-8"]]),
   ["/gemeinde.png", ["gemeinde.png", "image/png"]],
   ["/fixture-catalogue-qlc.json.gz", ["fixture-catalogue-qlc.json.gz", "application/gzip"]],
+  ["/fixture-catalogue-extra.json", ["fixture-catalogue-extra.json", "application/json; charset=utf-8"]],
   ["/vorlagen/gottesdienst.lightkeyproj", ["vorlagen/PGB-Gottesdienst.lightkeyproj", "application/octet-stream"]]
 ].map(([route, [file, type]]) => [
   route, {type, body: type.startsWith("text/")
@@ -366,7 +374,9 @@ async function startServer({inventoryPath = process.env.LICHTREGIE_INVENTORY_DB 
   inspectionPortal = createInspectionPortal({inventory,files:publicFiles,readJson:requestJson,respond:response,
     publicUrl:process.env.PGB_INSPECTION_PUBLIC_URL,cloud:{site:siteUrl,status:()=>firebaseWorkspace.cloudStatus()}});
   const knowledge=getLocalKnowledge(process.env.LICHTREGIE_KNOWLEDGE_FILE || inventoryPath+".knowledge.json");
-  builtinAi=createBuiltinAi({directory:process.env.PGB_LIGHT_AI_MODELS || join(dirname(inventoryPath),"ki-modelle")});
+  builtinAi=createBuiltinAi({directory:process.env.PGB_LIGHT_AI_MODELS || aiModelDirectory(dirname(inventoryPath)),
+    // In the desktop app use Chromium's network stack: it follows the system proxy settings.
+    ...(process.versions.electron ? {fetchImpl:(url,options)=>require("electron").net.fetch(url,options)} : {})});
   // Desktop app: fetch the AI model in the background on its own, nobody has to start it.
   if (aiAutoDownload && process.env.PGB_LIGHT_AI_AUTO !== "0") builtinAi.autoStart();
   profileAi=createProfileAi({builtinAi,isLive:()=>Boolean(openingOutputs || outputs.busy),retrieveKnowledge:scope=>knowledge.retrieve(scope)});

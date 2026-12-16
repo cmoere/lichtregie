@@ -157,3 +157,4 @@
   #lps .pgb-assistant-model { flex: 1 1 100%; }
   #lps .pgb-assistant-log { max-height: 330px; }
 }
+#lps .pgb-assistant-copy { justify-self: start; margin-top: 4px; padding: 2px 10px; font-size: 12px; }

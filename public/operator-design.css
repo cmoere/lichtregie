@@ -234,3 +234,8 @@ img, svg, a { -webkit-user-drag:none; }
 #lps .pgb-interface-chip[data-state=none] { border-color:color-mix(in srgb,var(--danger) 40%,var(--hairline)); }
 @keyframes pgb-pulse { from { opacity:.35; } to { opacity:1; } }
 @media (max-width:900px) { #lps button.pgb-interface-chip { max-width:180px; } }
+/* Pipette next to colour fields */
+#lps .pgb-eyedropper { display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px; min-height:28px; padding:0;
+  margin-left:4px; border-radius:7px; border:1px solid var(--hairline, #8884); background:var(--paper, #fff); color:var(--text, #222); vertical-align:middle; cursor:pointer; }
+#lps .pgb-eyedropper:hover { background:var(--hover, #8882); }
+#lps .pgb-eyedropper .lp-icon { width:16px; height:16px; }

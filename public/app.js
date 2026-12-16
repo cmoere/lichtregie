@@ -10,6 +10,7 @@ import {assertSafeProfiles, incidentFixturePatch,outputUniverseLevels,previewUni
 import {mountFixtureLibrary} from "./fixture-library.mjs";
 import {mountInventory} from "./inventory.mjs";
 import {attachActionIcon, attachFixtureIcon, attachIcon} from "./icons.mjs";
+import {installEyedroppers} from "./eyedropper.mjs";
 import {mountUpdateSettings} from "./update-settings.mjs";
 import {mountPatchGrid} from "./patch-grid.mjs";
 import {mountProfileControls, profileChannelHazard} from "./profile-controls.mjs";
@@ -35,7 +36,6 @@ import {mountProtocols} from "./protocol-workspace.mjs";
 import {mountStreamDeck} from "./streamdeck.mjs";
 import {mountHelp} from "./help.mjs";
 import {mountAppLock,liveViews,liveRoutes} from "./app-lock.mjs";
-import {createLanguageSwitch} from "./language-flags.mjs";
 import {mountProjectLibrary} from "./project-library.mjs";
 import {demoProject} from "./demo-project.mjs";
 import {createStageView,fixtureHeight} from "./stage-view.mjs";
@@ -3176,14 +3176,9 @@ appLock=mountAppLock({root,request,status,toolbar:root.querySelector(".pgb-toolb
     for (const dialog of root.querySelectorAll("dialog[open]")) if (mode!=="off") dialog.close();
     render();
   }});
+installEyedroppers(document);
 field("language").value=uiLanguage;
-// Flags in the window bar: one click switches between Deutsch and English.
-field("language-switch-host").replaceWith(createLanguageSwitch({current:uiLanguage,onSelect:language=>{
-  const select=field("language");
-  select.value=language;
-  select.dispatchEvent(new Event("change"));
-  if (select.value!==language) status(field("language-status").textContent || localize("Die Sprache kann gerade nicht gewechselt werden."),"warning");
-}}));
+// The language is changed only here in the settings; it takes effect after a restart.
 field("language").addEventListener("change",async event=>{
   const control=event.currentTarget;
   if (control.value===uiLanguage) return;
@@ -3192,9 +3187,18 @@ field("language").addEventListener("change",async event=>{
     field("language-status").textContent=localize("Beende die DMX-Ausgabe vor dem Sprachwechsel.");
     return;
   }
+  const next=control.value;
+  const english=next==="en";
+  const ok=window.confirm(english?"PGB Light restarts to change the language. Your project is saved first. Restart now?":
+    "PGB Light wird für den Sprachwechsel neu gestartet. Dein Projekt wird vorher gespeichert. Jetzt neu starten?");
+  if (!ok) { control.value=uiLanguage; return; }
   try {
     await remoteWorkspace.flush();
-    saveLanguage(control.value);
+    saveLanguage(next);
+    if (window.lichtregie?.relaunch) {
+      await window.pgbFlushShow?.();
+      if (await window.lichtregie.relaunch()) return;
+    }
     location.reload();
   } catch(error) {
     control.value=uiLanguage;

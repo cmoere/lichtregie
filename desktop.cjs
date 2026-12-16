@@ -250,6 +250,13 @@ async function openWindow() {
     } catch {grant(null);}
   });
   ipcMain.handle("pgb-light:system-audio",event=>isLocal(event)?systemAudio:null);
+  // Changing the language restarts the program (the language is only read at start-up).
+  ipcMain.handle("pgb-light:relaunch",event=>{
+    if (!isLocal(event) || quitting || smokeTest) return false;
+    app.relaunch();
+    setTimeout(()=>app.quit(),50);
+    return true;
+  });
   ipcMain.handle("pgb-light:desktop-settings",(event,change)=>{
     if (!isLocal(event) || quitting) return undefined;
     if (change == null) return desktopSettings.status();
@@ -687,6 +694,7 @@ async function openWindow() {
       window.webContents.once("did-finish-load",()=>{clearTimeout(timeout);resolve();});
     });
     await window.webContents.executeJavaScript(`(() => {
+      window.confirm=()=>true;
       const language=document.querySelector('[data-language]');
       language.value='en';
       language.dispatchEvent(new Event('change'));

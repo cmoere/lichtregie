@@ -295,7 +295,15 @@ const genericPatterns = [
   ["generic-moving-beam-16", "Moving Head Beam · 16 Kanäle", "moving-head-beam",
     ["color-wheel", "strobe", "dimmer", "gobo", "prism", "prism-rotation", "effect", "frost", "focus", "pan", "pan-fine", "tilt", "tilt-fine", "pan-tilt-speed", "automatic-motion", "reset"]],
   ["generic-scanner-6", "Scanner · 6 Kanäle", "scanner", ["pan", "tilt", "color-wheel", "gobo", "shutter", "dimmer"]],
-  ["generic-laser-7", "Laser · 7 Kanäle", "laser", ["mode-switch", "effect", "effect-speed", "rotation", "pan", "tilt", "color-macro"]]
+  ["generic-laser-7", "Laser · 7 Kanäle", "laser", ["mode-switch", "effect", "effect-speed", "rotation", "pan", "tilt", "color-macro"]],
+  // LED stripes behind a DMX decoder/dimmer: one channel per colour output.
+  ["generic-strip-1", "LED-Streifen einfarbig · DMX-Decoder 1 Kanal", "led-strip", ["dimmer"]],
+  ["generic-strip-cct", "LED-Streifen Tunable White · Warm- und Kaltweiß", "led-strip", ["warm-white", "cold-white"]],
+  ["generic-strip-rgb", "LED-Streifen RGB · DMX-Decoder 3 Kanäle", "led-strip", rgb],
+  ["generic-strip-rgbw", "LED-Streifen RGBW · DMX-Decoder 4 Kanäle", "led-strip", [...rgb, "white"]],
+  ["generic-strip-rgbcct", "LED-Streifen RGB+CCT · DMX-Decoder 5 Kanäle", "led-strip", [...rgb, "warm-white", "cold-white"]],
+  ["generic-strip-dimmer-rgb", "LED-Streifen RGB mit Master-Dimmer · 4 Kanäle", "led-strip", ["dimmer", ...rgb]],
+  ["generic-strip-dimmer-rgbw", "LED-Streifen RGBW mit Master-Dimmer · 5 Kanäle", "led-strip", ["dimmer", ...rgb, "white"]]
 ];
 const panTilt = genericMode("16-bit", "16 Bit · 4 Kanäle", ["pan", "pan-fine", "tilt", "tilt-fine"]);
 panTilt.channels[0].fine = 2;
@@ -304,12 +312,21 @@ const rgbPixels = Array.from({length: 4}, (_, i) => ({id: `pixel-${i + 1}`, name
 const rgbPixelMode = genericMode("standard", "RGB · 4 Pixel", rgbPixels.flatMap(() => rgb));
 rgbPixelMode.channels.forEach((channel, i) => { channel.pixel = rgbPixels[Math.floor(i / 3)].id; });
 
+// Pixel stripes (e.g. WS2811/WS2812 behind a DMX pixel controller): RGB per pixel, up to 170 pixels per universe.
+function pixelStrip(count) {
+  const pixels = Array.from({length: count}, (_, i) => ({id: `pixel-${i + 1}`, name: `Pixel ${i + 1}`, x: i + 1, y: 1}));
+  const mode = genericMode("standard", `RGB · ${count} Pixel · ${count * 3} Kanäle`, pixels.flatMap(() => rgb));
+  mode.channels.forEach((channel, i) => { channel.pixel = pixels[Math.floor(i / 3)].id; });
+  return {id: `generic-pixel-strip-${count}`, model: `Pixel-Streifen RGB · ${count} Pixel`, type: "led-strip", pixels, modes: [mode]};
+}
+
 export const genericProfiles = [
   ...genericPatterns.map(([id, model, type, functions]) => ({id, model, type,
     modes: [genericMode("standard", `${functions.length} ${functions.length === 1 ? "Kanal" : "Kanäle"}`, functions)]})),
   {id: "generic-pan-tilt", model: "Pan / Tilt", type: "moving-head", modes: [
     genericMode("8-bit", "8 Bit · 2 Kanäle", ["pan", "tilt"]), panTilt]},
-  {id: "generic-rgb-pixels", model: "RGB-Pixel · 4 Zellen", type: "pixel-bar", pixels: rgbPixels, modes: [rgbPixelMode]}
+  {id: "generic-rgb-pixels", model: "RGB-Pixel · 4 Zellen", type: "pixel-bar", pixels: rgbPixels, modes: [rgbPixelMode]},
+  ...[10, 30, 60, 170].map(count => pixelStrip(count))
 ].map(profile => normalizeProfile({...profile, description: genericDescription}));
 
 const importedTypes = {
