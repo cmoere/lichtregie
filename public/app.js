@@ -268,6 +268,10 @@ field("open-licenses")?.addEventListener("click",()=>{
   const url="https://cmoere.github.io/lichtregie/lizenzen/";
   if (window.lichtregie?.openSource) window.lichtregie.openSource(url); else window.open(url,"_blank","noopener");
 });
+field("open-eula")?.addEventListener("click",()=>{
+  const url="https://cmoere.github.io/lichtregie/lizenz/";
+  if (window.lichtregie?.openSource) window.lichtregie.openSource(url); else window.open(url,"_blank","noopener");
+});
 async function openOnline() {
   let organization="";
   try { organization=(await request("/firebase/plan",{action:"status"})).organization ?? ""; } catch {}

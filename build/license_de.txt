@@ -1,0 +1,41 @@
+﻿PGB Light (Lichtregie) – Lizenzvereinbarung für Endnutzer
+
+Stand: Dezember 2026
+
+Bitte lies diese Vereinbarung vor der Installation. Mit der Installation oder Nutzung von PGB Light stimmst du ihr zu. Wenn du nicht zustimmst, installiere und nutze die Software nicht.
+
+1. Gegenstand
+PGB Light ist eine Software zur Steuerung von Bühnen- und Raumlicht (DMX), entwickelt für die Gottesdienst- und Veranstaltungstechnik der Philippus Gemeinde Bielefeld. Herausgeber ist der Inhaber des GitHub-Kontos „cmoere“ (im Folgenden „Herausgeber“).
+
+2. Nutzungsrecht
+2.1 Du erhältst ein einfaches, unentgeltliches, zeitlich unbegrenztes und nicht übertragbares Recht, die Software auf deinen eigenen Geräten zu installieren und für private, kirchliche, gemeinnützige und gewerbliche Veranstaltungen zu nutzen.
+2.2 Du darfst die Installationsdateien unverändert und kostenlos weitergeben, wenn diese Vereinbarung beiliegt.
+2.3 Nicht erlaubt sind: die Software zu verkaufen oder gegen Entgelt zu vermieten, Urheber- und Lizenzhinweise zu entfernen, sowie veränderte Fassungen unter dem Namen „PGB Light“ oder „Lichtregie“ zu verbreiten.
+2.4 Alle Rechte, die nicht ausdrücklich eingeräumt sind, bleiben beim Herausgeber.
+
+3. Bestandteile anderer Hersteller
+Die Software enthält Komponenten Dritter (z. B. Electron, three.js, Lucide, Gerätedaten aus der Open Fixture Library und QLC+, node-llama-cpp, das KI-Modell Qwen3). Für diese gelten ausschließlich ihre eigenen Lizenzen (u. a. MIT, ISC, Apache-2.0). Die vollständige Liste steht in der Software unter Einstellungen → Lizenzen und online unter https://cmoere.github.io/lichtregie/lizenzen/. Diese Vereinbarung schränkt Rechte aus diesen Lizenzen nicht ein.
+
+4. Sicherheit
+4.1 Die Software sendet Steuerbefehle an echte Geräte. Bewegliche Scheinwerfer, Nebel- und Hazer-Geräte, Stroboskope, Laser, Pyrotechnik und Schaltkanäle können Menschen und Sachen gefährden.
+4.2 Du bist selbst dafür verantwortlich, dass Aufbau, Anschluss, Befestigung (Sicherungsseile), Stromversorgung und Betrieb der angeschlossenen Geräte den geltenden Vorschriften (z. B. DGUV, VStättVO, Herstellerangaben) entsprechen und dass bei der Nutzung eine fachkundige Person anwesend ist.
+4.3 Geräteprofile, Kanalbelegungen, KI-Antworten und Vorschläge der Software können Fehler enthalten. Prüfe sie vor dem Einsatz mit der Anleitung des Geräteherstellers.
+4.4 Verlasse dich bei sicherheitsrelevanten Aufgaben (z. B. Notbeleuchtung, Fluchtwege) niemals allein auf die Software.
+
+5. Gewährleistung und Haftung
+5.1 Die Software wird unentgeltlich überlassen. Der Herausgeber haftet daher nur für Vorsatz und grobe Fahrlässigkeit (§§ 521, 599 BGB entsprechend).
+5.2 Unberührt bleiben die Haftung für Schäden aus der Verletzung des Lebens, des Körpers oder der Gesundheit, die Haftung nach dem Produkthaftungsgesetz sowie die Haftung für arglistig verschwiegene Mängel.
+5.3 Der Herausgeber übernimmt keine Gewähr dafür, dass die Software fehlerfrei, ununterbrochen oder mit bestimmten Geräten und Schnittstellen funktioniert. Sichere deine Projekte regelmäßig.
+
+6. Daten
+6.1 Projekte, Inventar und Einstellungen werden lokal auf deinem Computer gespeichert.
+6.2 Daten werden nur übertragen, wenn du selbst eine Online-Funktion nutzt (z. B. gemeinsamer Online-Arbeitsbereich über Google Firebase, Updates von GitHub, Download des KI-Modells). Die eingebaute KI arbeitet nach dem Download vollständig auf deinem Computer.
+6.3 Für Online-Dienste Dritter gelten zusätzlich deren Bedingungen und Datenschutzhinweise.
+
+7. Updates
+Die Software kann nach neuen Versionen suchen und diese – nach deiner Bestätigung oder gemäß deinen Einstellungen – herunterladen. Für neue Versionen gilt die jeweils beiliegende Fassung dieser Vereinbarung.
+
+8. Schlussbestimmungen
+8.1 Es gilt das Recht der Bundesrepublik Deutschland unter Ausschluss des UN-Kaufrechts. Zwingende Verbraucherschutzvorschriften deines Wohnsitzstaates bleiben unberührt.
+8.2 Sollte eine Bestimmung unwirksam sein, bleibt der Rest der Vereinbarung wirksam.
+8.3 Bei Widersprüchen zwischen der deutschen und der englischen Fassung gilt die deutsche Fassung.

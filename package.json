@@ -104,7 +104,17 @@
     },
     "nsis": {
       "oneClick": false,
-      "allowToChangeInstallationDirectory": true
+      "allowToChangeInstallationDirectory": true,
+      "multiLanguageInstaller": true,
+      "installerLanguages": [
+        "de_DE",
+        "en_US"
+      ],
+      "language": "1031"
+    },
+    "directories": {
+      "buildResources": "build"
     }
-  }
+  },
+  "license": "SEE LICENSE IN licenses/EULA-de.txt"
 }
