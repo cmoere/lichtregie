@@ -4,27 +4,82 @@
 
 export const defaultRoom = Object.freeze({width: 12, depth: 8, height: 6});
 
-/** Object kinds with default size (m): w = width, d = depth, z = height above floor, h = own height. */
+/**
+ * Object kinds with default size (m): w = width, d = depth, z = height above floor, h = own height.
+ * shape decides how the 2D and 3D views draw it, group sorts the picker, material the 3D surface.
+ */
+const kind = (label, group, w, d, z, h, shape = "box", material = "box") => ({label, group, w, d, z, h, shape, material});
+export const objectGroups = Object.freeze({
+  building: "Gebäude", stage: "Bühne und Technik", church: "Kirche", furniture: "Möbel und Ausstattung", people: "Personen und Pflanzen",
+  notes: "Beschriftung und Maße"
+});
 export const objectKinds = Object.freeze({
-  stage: {label: "Podest / Bühne", w: 6, d: 3, z: 0, h: 0.6},
-  steps: {label: "Stufen", w: 4, d: 0.9, z: 0, h: 0.5},
-  truss: {label: "Traverse", w: 6, d: 0.3, z: 4.5, h: 0.3},
-  wall: {label: "Wand", w: 4, d: 0.25, z: 0, h: null},
-  pillar: {label: "Säule", w: 0.6, d: 0.6, z: 0, h: null},
-  balcony: {label: "Empore", w: 8, d: 3, z: 3, h: 0.3},
-  pews: {label: "Bankreihen", w: 4, d: 6, z: 0, h: 0.9},
-  altar: {label: "Altar", w: 2, d: 0.9, z: 0, h: 1},
-  lectern: {label: "Kanzel / Pult", w: 0.8, d: 0.6, z: 0, h: 1.2},
-  table: {label: "Tisch", w: 1.6, d: 0.8, z: 0, h: 0.75},
-  screen: {label: "Leinwand", w: 4, d: 0.1, z: 1.5, h: 2.25},
-  door: {label: "Tür", w: 1.2, d: 0.25, z: 0, h: 2.1},
-  window: {label: "Fenster", w: 1.5, d: 0.25, z: 1.2, h: 2},
-  box: {label: "Objekt", w: 1, d: 1, z: 0, h: 1}
+  // Building
+  wall: kind("Wand", "building", 4, 0.25, 0, null, "wall", "wall"),
+  pillar: kind("Säule", "building", 0.6, 0.6, 0, null, "cylinder", "stone"),
+  column: kind("Pfeiler (eckig)", "building", 0.6, 0.6, 0, null, "box", "stone"),
+  door: kind("Tür", "building", 1.2, 0.25, 0, 2.1, "box", "door"),
+  window: kind("Fenster", "building", 1.5, 0.25, 1.2, 2, "box", "window"),
+  balcony: kind("Empore", "building", 8, 3, 3, 0.3, "balcony", "stage"),
+  stairs: kind("Treppe", "building", 1.2, 3, 0, 1.5, "steps", "stage"),
+  ramp: kind("Rampe", "building", 1.2, 3, 0, 0.4, "ramp", "stage"),
+  railing: kind("Geländer", "building", 3, 0.08, 0, 1.0, "railing", "metal"),
+  beam: kind("Deckenbalken", "building", 8, 0.3, 5, 0.3, "box", "wood"),
+  niche: kind("Nische / Aussparung", "building", 2, 0.6, 0, 3, "flat", "outside"),
+  exit: kind("Notausgang", "building", 1.2, 0.25, 0, 2.1, "box", "exit"),
+  socket: kind("Stromanschluss", "building", 0.3, 0.2, 0.3, 0.15, "box", "socket"),
+  // Stage and technology
+  stage: kind("Podest / Bühne", "stage", 6, 3, 0, 0.6, "box", "stage"),
+  steps: kind("Stufen", "stage", 4, 0.9, 0, 0.5, "steps", "stage"),
+  truss: kind("Traverse", "stage", 6, 0.3, 4.5, 0.3, "truss", "truss"),
+  trusstower: kind("Traversenturm", "stage", 0.3, 0.3, 0, 4, "truss", "truss"),
+  pipe: kind("Hängezug / Stange", "stage", 6, 0.05, 5, 0.05, "cylinderX", "metal"),
+  stand: kind("Lichtstativ", "stage", 0.8, 0.8, 0, 3, "stand", "metal"),
+  screen: kind("Leinwand", "stage", 4, 0.1, 1.5, 2.25, "box", "screen"),
+  ledwall: kind("LED-Wand", "stage", 4, 0.15, 0.5, 2.5, "box", "ledwall"),
+  monitor: kind("Bildschirm / TV", "stage", 1.2, 0.08, 1.2, 0.7, "box", "ledwall"),
+  speaker: kind("Lautsprecher", "stage", 0.5, 0.45, 0, 0.8, "speaker", "speaker"),
+  sub: kind("Subwoofer", "stage", 0.7, 0.7, 0, 0.6, "speaker", "speaker"),
+  wedge: kind("Bühnenmonitor", "stage", 0.6, 0.45, 0, 0.35, "box", "speaker"),
+  foh: kind("Technikplatz / FOH", "stage", 2.4, 1, 0, 0.9, "box", "desk"),
+  camera: kind("Kamera", "stage", 0.6, 0.6, 0, 1.6, "camera", "metal"),
+  drums: kind("Schlagzeugpodest", "stage", 2.5, 2, 0, 0.4, "box", "stage"),
+  riser: kind("Chorpodest", "stage", 4, 1.5, 0, 0.6, "steps", "stage"),
+  curtain: kind("Vorhang", "stage", 6, 0.15, 0, 4, "curtain", "curtain"),
+  backdrop: kind("Hintergrund / Prospekt", "stage", 6, 0.05, 0, 4, "box", "curtain"),
+  hazer: kind("Nebel / Hazer", "stage", 0.5, 0.35, 0, 0.3, "box", "metal"),
+  // Church
+  altar: kind("Altar", "church", 2, 0.9, 0, 1, "box", "wood"),
+  lectern: kind("Kanzel / Pult", "church", 0.8, 0.6, 0, 1.2, "box", "wood"),
+  font: kind("Taufbecken", "church", 0.8, 0.8, 0, 1, "font", "stone"),
+  cross: kind("Kreuz", "church", 1.2, 0.15, 1, 2, "cross", "wood"),
+  organ: kind("Orgel", "church", 4, 2, 0, 5, "organ", "wood"),
+  candle: kind("Kerzenständer", "church", 0.3, 0.3, 0, 1.2, "candle", "metal"),
+  pews: kind("Bankreihen", "church", 4, 6, 0, 0.9, "pews", "wood"),
+  christmastree: kind("Weihnachtsbaum", "church", 1.6, 1.6, 0, 3, "tree", "tree"),
+  // Furniture
+  chairs: kind("Stuhlreihen", "furniture", 4, 4, 0, 0.85, "chairs", "chair"),
+  chair: kind("Stuhl", "furniture", 0.5, 0.5, 0, 0.85, "chairs", "chair"),
+  table: kind("Tisch", "furniture", 1.6, 0.8, 0, 0.75, "box", "wood"),
+  roundtable: kind("Runder Tisch", "furniture", 1.6, 1.6, 0, 0.75, "cylinder", "wood"),
+  counter: kind("Theke", "furniture", 3, 0.7, 0, 1.1, "box", "desk"),
+  piano: kind("Klavier / Flügel", "furniture", 1.5, 1.8, 0, 1, "box", "piano"),
+  cabinet: kind("Schrank / Regal", "furniture", 1.2, 0.5, 0, 2, "box", "wood"),
+  rug: kind("Teppich / Bodenfläche", "furniture", 3, 2, 0, 0.02, "flat", "rug"),
+  box: kind("Objekt", "furniture", 1, 1, 0, 1, "box", "box"),
+  // People and plants
+  person: kind("Person", "people", 0.5, 0.35, 0, 1.75, "person", "person"),
+  plant: kind("Pflanze", "people", 0.7, 0.7, 0, 1.2, "plant", "tree"),
+  // Notes
+  text: kind("Text", "notes", 3, 0.5, 0, 0.5, "text", "box"),
+  dimension: kind("Maßlinie", "notes", 4, 0.2, 0, 0.01, "dimension", "box"),
+  area: kind("Bereich markieren", "notes", 3, 3, 0, 0.01, "flat", "area")
 });
 export const objectKindIds = Object.keys(objectKinds);
 
 const finite = (value, min, max) => typeof value === "number" && Number.isFinite(value) && value >= min && value <= max;
 const round = (value, step = 0.01) => Math.round(value / step) * step;
+const hexColor = value => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value) ? value.toLowerCase() : null;
 
 export function normalizeRoom(value) {
   const room = {
@@ -44,9 +99,13 @@ export function normalizeRoom(value) {
 export function normalizeObject(item) {
   if (!item || !objectKindIds.includes(item.kind) || typeof item.name !== "string" ||
     ![item.x, item.y, item.width, item.height].every(value => finite(value, 0, 100))) return null;
+  const text = typeof item.text === "string" ? item.text.trim().slice(0, 200) : "";
+  const color = hexColor(item.color);
   return {kind: item.kind, name: item.name.trim().slice(0, 40), x: item.x, y: item.y, width: item.width, height: item.height,
     ...(finite(item.z, 0, 60) ? {z: round(item.z)} : {}), ...(finite(item.h, 0.01, 60) ? {h: round(item.h)} : {}),
-    ...(finite(item.rotation, -360, 360) && item.rotation ? {rotation: Math.round(item.rotation) % 360} : {})};
+    ...(finite(item.rotation, -360, 360) && item.rotation ? {rotation: Math.round(item.rotation) % 360} : {}),
+    ...(text ? {text} : {}), ...(finite(item.size, 0.05, 5) ? {size: round(item.size)} : {}),
+    ...(color ? {color} : {}), ...(item.locked === true ? {locked: true} : {}), ...(item.hidden3d === true ? {hidden3d: true} : {})};
 }
 
 /** Object in metres: centre (cx, cy), size (w, d), base height z, own height h, rotation. */
@@ -55,18 +114,20 @@ export function objectMeters(item, room) {
   const w = item.width / 100 * room.width;
   const d = item.height / 100 * room.depth;
   return {kind: item.kind, name: item.name, w, d, cx: item.x / 100 * room.width + w / 2, cy: item.y / 100 * room.depth + d / 2,
-    z: item.z ?? kind.z, h: item.h ?? kind.h ?? room.height, rotation: item.rotation ?? 0};
+    z: item.z ?? kind.z, h: item.h ?? kind.h ?? room.height, rotation: item.rotation ?? 0,
+    text: item.text ?? "", size: item.size ?? 0.4, color: item.color ?? null, locked: item.locked === true, hidden3d: item.hidden3d === true};
 }
 
 /** Back to percent (clamped into the room). */
-export function objectFromMeters({kind, name, cx, cy, w, d, z, h, rotation}, room) {
+export function objectFromMeters({kind, name, cx, cy, w, d, z, h, rotation, text, size, color, locked, hidden3d}, room) {
   const width = Math.min(100, Math.max(0.2, w / room.width * 100));
   const height = Math.min(100, Math.max(0.2, d / room.depth * 100));
   const x = Math.min(100 - width, Math.max(0, (cx - w / 2) / room.width * 100));
   const y = Math.min(100 - height, Math.max(0, (cy - d / 2) / room.depth * 100));
   const defaults = objectKinds[kind] ?? objectKinds.box;
   return normalizeObject({kind, name: name ?? "", x: round(x, 0.001), y: round(y, 0.001), width: round(width, 0.001), height: round(height, 0.001),
-    ...(Number.isFinite(z) && z !== defaults.z ? {z} : {}), ...(Number.isFinite(h) && h !== defaults.h ? {h} : {}), rotation: rotation || 0});
+    ...(Number.isFinite(z) && z !== defaults.z ? {z} : {}), ...(Number.isFinite(h) && h !== defaults.h ? {h} : {}), rotation: rotation || 0,
+    text, ...(Number.isFinite(size) && size !== 0.4 ? {size} : {}), color, locked, hidden3d});
 }
 
 /** New object of a kind in the middle of the room (or at a point in metres). */
@@ -74,7 +135,14 @@ export function createObject(kind, room, at = null) {
   const defaults = objectKinds[kind] ?? objectKinds.box;
   const w = Math.min(defaults.w, room.width);
   const d = Math.min(defaults.d, room.depth);
-  return objectFromMeters({kind, name: defaults.label, cx: at?.[0] ?? room.width / 2, cy: at?.[1] ?? room.depth / 2, w, d}, room);
+  return objectFromMeters({kind, name: kind === "text" ? "" : defaults.label, cx: at?.[0] ?? room.width / 2, cy: at?.[1] ?? room.depth / 2, w, d,
+    ...(kind === "text" ? {text: "Text", size: 0.4} : {})}, room);
+}
+
+/** Length shown on a dimension line (its width in metres). */
+export function dimensionLabel(item, room) {
+  const m = objectMeters(item, room);
+  return (item.text ? item.text + " · " : "") + `${(Math.round(m.w * 100) / 100).toLocaleString("de-DE")} m`;
 }
 
 /** Keeps every position in metres when the room size changes. */

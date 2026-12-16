@@ -44,22 +44,53 @@
 .pgb-stage-top .ruler.unit { text-anchor:start; font-weight:700; }
 .pgb-stage-top .plan-image { pointer-events:none; }
 .pgb-stage-top .object { cursor:move; }
-.pgb-stage-top .object rect:first-of-type { fill:#59606a; fill-opacity:.35; stroke:#8a939e; stroke-width:1.5; }
-.pgb-stage-top .object.truss rect:first-of-type { fill:#7b8591; fill-opacity:.35; stroke-dasharray:5 3; }
-.pgb-stage-top .object.wall rect:first-of-type { fill:#6b717b; fill-opacity:.95; stroke:#9aa1ab; }
-.pgb-stage-top .object.stage rect:first-of-type, .pgb-stage-top .object.steps rect:first-of-type { fill:#6a5a49; fill-opacity:.6; stroke:#9c8a74; }
-.pgb-stage-top .object.balcony rect:first-of-type { fill:#6a5a49; fill-opacity:.3; stroke:#9c8a74; stroke-dasharray:8 4; }
-.pgb-stage-top .object.pews rect:first-of-type, .pgb-stage-top .object.altar rect:first-of-type, .pgb-stage-top .object.lectern rect:first-of-type,
-.pgb-stage-top .object.table rect:first-of-type { fill:#7a5a3e; fill-opacity:.45; stroke:#a68161; }
-.pgb-stage-top .object.pillar rect:first-of-type { fill:#9a958f; fill-opacity:.9; stroke:#c2bdb6; }
-.pgb-stage-top .object.window rect:first-of-type { fill:#7fa6c9; fill-opacity:.7; stroke:#a9c8e3; }
-.pgb-stage-top .object.door rect:first-of-type { fill:#3a2e28; fill-opacity:.95; stroke:#b08d6e; }
-.pgb-stage-top .object.screen rect:first-of-type { fill:#e8e8e8; fill-opacity:.9; stroke:#fff; }
-.pgb-stage-top .object .detail { stroke:#c7a789; stroke-opacity:.45; stroke-width:1; }
-.pgb-stage-top .object.is-selected rect:first-of-type { stroke:#4fb3ff; stroke-width:2.5; stroke-dasharray:none; }
+.pgb-stage-top .object .body { fill:#59606a; fill-opacity:.35; stroke:#8a939e; stroke-width:1.5; }
+.pgb-stage-top .object.m-truss .body { fill:#7b8591; fill-opacity:.35; stroke-dasharray:5 3; }
+.pgb-stage-top .object.m-wall .body { fill:#6b717b; fill-opacity:.95; stroke:#9aa1ab; }
+.pgb-stage-top .object.m-stage .body { fill:#6a5a49; fill-opacity:.6; stroke:#9c8a74; }
+.pgb-stage-top .object.balcony .body { fill-opacity:.3; stroke-dasharray:8 4; }
+.pgb-stage-top .object.m-wood .body { fill:#7a5a3e; fill-opacity:.45; stroke:#a68161; }
+.pgb-stage-top .object.m-stone .body { fill:#9a958f; fill-opacity:.9; stroke:#c2bdb6; }
+.pgb-stage-top .object.m-window .body { fill:#7fa6c9; fill-opacity:.7; stroke:#a9c8e3; }
+.pgb-stage-top .object.m-door .body { fill:#3a2e28; fill-opacity:.95; stroke:#b08d6e; }
+.pgb-stage-top .object.m-screen .body { fill:#e8e8e8; fill-opacity:.9; stroke:#fff; }
+.pgb-stage-top .object.m-metal .body { fill:#30343a; fill-opacity:.8; stroke:#9aa3ad; }
+.pgb-stage-top .object.m-desk .body, .pgb-stage-top .object.m-speaker .body { fill:#1f2125; fill-opacity:.9; stroke:#6b717b; }
+.pgb-stage-top .object.m-ledwall .body { fill:#1c2a44; fill-opacity:.95; stroke:#4fb3ff; }
+.pgb-stage-top .object.m-curtain .body { fill:#7a2a32; fill-opacity:.7; stroke:#b4545e; }
+.pgb-stage-top .object.m-exit .body { fill:#1c7a3a; fill-opacity:.9; stroke:#4ed27c; }
+.pgb-stage-top .object.m-socket .body { fill:#d6a21e; fill-opacity:.9; stroke:#f2c94c; }
+.pgb-stage-top .object.m-chair .body { fill:#3d4a5c; fill-opacity:.55; stroke:#7d8da3; }
+.pgb-stage-top .object.m-piano .body { fill:#0c0c0d; fill-opacity:.9; stroke:#5d6068; }
+.pgb-stage-top .object.m-rug .body { fill:#6e2f2f; fill-opacity:.4; stroke:#9e5050; }
+.pgb-stage-top .object.m-area .body { fill:#4fb3ff; fill-opacity:.12; stroke:#4fb3ff; stroke-dasharray:6 4; }
+.pgb-stage-top .object.m-tree .body { fill:#2e6b3a; fill-opacity:.75; stroke:#58a868; }
+.pgb-stage-top .object.m-person .body { fill:#8d97a5; fill-opacity:.6; stroke:#c5ccd6; }
+.pgb-stage-top .object.m-outside .body { fill:#15171b; fill-opacity:.8; stroke:#454a53; stroke-dasharray:3 3; }
+.pgb-stage-top .object .detail { stroke:#c7a789; stroke-opacity:.45; stroke-width:1; fill:none; }
+.pgb-stage-top .object .detail.faint { stroke-opacity:.2; }
+.pgb-stage-top .object .detail.head { fill:#c5ccd6; fill-opacity:.6; stroke:none; }
+.pgb-stage-top .object.is-selected .body { stroke:#4fb3ff; stroke-width:2.5; stroke-dasharray:none; }
+.pgb-stage-top .object.is-locked { cursor:default; }
+.pgb-stage-top .object .hit { fill:transparent; stroke:none; }
+.pgb-stage-top .object.is-selected .hit { stroke:#4fb3ff; stroke-width:1.5; stroke-dasharray:4 3; }
+.pgb-stage-top .object-text { fill:#f2f4f7; font-family:system-ui, sans-serif; font-weight:700; text-anchor:middle; pointer-events:none; paint-order:stroke; stroke:#0b0d12; stroke-width:3; }
+.pgb-stage-top .dimension-line { stroke:#ffd166; stroke-width:1.5; }
+.pgb-stage-top .dimension-arrow { fill:#ffd166; }
+.pgb-stage-top .dimension-label { fill:#ffd166; font:700 12px system-ui, sans-serif; text-anchor:middle; paint-order:stroke; stroke:#0b0d12; stroke-width:3; pointer-events:none; }
+.pgb-stage-top .rotate-stem { stroke:#4fb3ff; stroke-width:1.2; }
+.pgb-stage-top .rotate-handle { fill:#0b0d12; stroke:#4fb3ff; stroke-width:2; cursor:grab; }
 .pgb-stage-top .object .handle { fill:#4fb3ff; stroke:#fff; stroke-width:1.5; cursor:nwse-resize; }
 .pgb-stage-top .object-name { fill:#d9dee4; font:600 11px system-ui, sans-serif; text-anchor:middle; pointer-events:none; }
 .pgb-stage-top .dimension { fill:#8fd0ff; font:700 12px system-ui, sans-serif; text-anchor:middle; paint-order:stroke; stroke:#0b0d12; stroke-width:3; }
 .pgb-stage-top .dimension.start { text-anchor:start; }
 .pgb-stage-top .fixture { cursor:move; }
 .pgb-stage-top .fixture.is-selected circle { stroke:#4fb3ff; stroke-width:3; }
+
+#lps .pgb-room-tools { display:inline-flex; gap:4px; align-items:center; flex-wrap:wrap; }
+#lps .pgb-icon-button { display:inline-flex; align-items:center; justify-content:center; width:30px; height:30px; padding:0; }
+#lps .pgb-icon-button .lp-icon { width:16px; height:16px; }
+#lps .pgb-room-check { display:flex; gap:6px; align-items:center; }
+#lps .pgb-room-align { flex-wrap:wrap; }
+#lps .pgb-room-align button { font-size:12px; padding:2px 8px; }
+#lps .pgb-room-tools [hidden] { display:none !important; }

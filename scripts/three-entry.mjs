@@ -2,4 +2,4 @@
 // npx esbuild scripts/three-entry.mjs --bundle --format=esm --minify --outfile=public/three.mjs
 export {WebGLRenderer, Scene, PerspectiveCamera, Color, Fog, Group, Mesh, BoxGeometry, CylinderGeometry, ConeGeometry, PlaneGeometry,
   CircleGeometry, SphereGeometry, MeshStandardMaterial, MeshBasicMaterial, AmbientLight, HemisphereLight, DirectionalLight, Vector3,
-  AdditiveBlending, DoubleSide, MathUtils, Raycaster, Vector2, EdgesGeometry, LineSegments, LineBasicMaterial, SRGBColorSpace, CanvasTexture} from "three";
+  AdditiveBlending, DoubleSide, MathUtils, Raycaster, Vector2, EdgesGeometry, LineSegments, LineBasicMaterial, SRGBColorSpace, CanvasTexture, Sprite, SpriteMaterial} from "three";

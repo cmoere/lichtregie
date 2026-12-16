@@ -4,7 +4,7 @@
 // Plan coordinates are percent of the room: x from left to right, y from the back (altar/stage)
 // to the front (audience/entrance).
 import {fixtureTypeIconPaths} from "./fixture-type-icons.mjs";
-import {normalizeRoom, objectKinds, objectMeters, objectFromMeters} from "./room-model.mjs";
+import {dimensionLabel, normalizeRoom, objectKinds, objectMeters, objectFromMeters} from "./room-model.mjs";
 
 const svgNS = "http://www.w3.org/2000/svg";
 const floorTypes = new Set(["uplight", "fog", "hazer", "fazer", "low-fog"]);
@@ -84,6 +84,35 @@ function topView(host, controller) {
   };
   let scale = 50;
   let drag = null;
+  // Zoom and pan (2D): factor and centre offset in SVG units; the base view shows the whole room.
+  let zoom = 1;
+  let pan = [0, 0];
+  let base = [0, 0, 1000, 600];
+  const applyView = () => {
+    const [x, y, w, h] = base;
+    const vw = w / zoom;
+    const vh = h / zoom;
+    svg.setAttribute("viewBox", `${x + w / 2 - vw / 2 + pan[0]} ${y + h / 2 - vh / 2 + pan[1]} ${vw} ${vh}`);
+  };
+  const zoomAt = (factor, point = null) => {
+    const next = Math.min(12, Math.max(0.5, zoom * factor));
+    if (point) {
+      const [x, y, w, h] = base;
+      const cx = x + w / 2 + pan[0];
+      const cy = y + h / 2 + pan[1];
+      const k = 1 - zoom / next;
+      pan = [pan[0] + (point[0] - cx) * k, pan[1] + (point[1] - cy) * k];
+    }
+    zoom = next;
+    if (zoom === 1 && !point) pan = [0, 0];
+    applyView();
+  };
+  const svgPoint = event => {
+    const matrix = svg.getScreenCTM()?.inverse();
+    if (!matrix) return null;
+    const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix);
+    return [point.x, point.y];
+  };
 
   const toPoint = event => {
     const matrix = svg.getScreenCTM()?.inverse();
@@ -98,7 +127,8 @@ function topView(host, controller) {
     const width = room.width * scale;
     const depth = room.depth * scale;
     const pad = 46;
-    svg.setAttribute("viewBox", `${-pad} ${-pad} ${width + 2 * pad} ${depth + 2 * pad}`);
+    base = [-pad, -pad, width + 2 * pad, depth + 2 * pad];
+    applyView();
     svg.replaceChildren();
     const defs = add(svg, "defs", {});
     add(svg, "rect", {x: 0, y: 0, width, height: depth, class: "floor"});
@@ -118,21 +148,64 @@ function topView(host, controller) {
     overlays.forEach((item, index) => {
       const m = objectMeters(item, room);
       const key = `o:${index}`;
-      const group = add(svg, "g", {class: `object ${item.kind}${selected === key ? " is-selected" : ""}`, "data-key": key,
+      const info = objectKinds[item.kind] ?? objectKinds.box;
+      const shape = info.shape;
+      const group = add(svg, "g", {class: `object ${item.kind} shape-${shape} m-${info.material}${selected === key ? " is-selected" : ""}${m.locked ? " is-locked" : ""}`, "data-key": key,
         transform: `translate(${m.cx * scale} ${m.cy * scale}) rotate(${m.rotation})`});
-      add(group, "title", {}, `${item.name || objectKinds[item.kind]?.label} · ${metres(m.w)} × ${metres(m.d)}${m.z ? ` · ${metres(m.z)} über Boden` : ""}`);
-      add(group, "rect", {x: -m.w * scale / 2, y: -m.d * scale / 2, width: m.w * scale, height: m.d * scale, rx: item.kind === "pillar" ? m.w * scale / 2 : 2});
-      if (item.kind === "pews") {
-        for (let row = 0.9; row < m.d - 0.2; row += 0.9) add(group, "line", {x1: -m.w * scale / 2 + 3, x2: m.w * scale / 2 - 3, y1: (-m.d / 2 + row) * scale, y2: (-m.d / 2 + row) * scale, class: "detail"});
+      add(group, "title", {}, `${item.name || item.text || info.label} · ${metres(m.w)} × ${metres(m.d)}${m.z ? ` · ${metres(m.z)} über Boden` : ""}${m.locked ? " · gesperrt" : ""}`);
+      const W = m.w * scale;
+      const D = m.d * scale;
+      if (shape === "text") {
+        // Text: a transparent hit area plus the words, sized in metres.
+        add(group, "rect", {x: -W / 2, y: -D / 2, width: W, height: D, class: "hit"});
+        const label = add(group, "text", {x: 0, y: m.size * scale * 0.35, class: "object-text"}, item.text || "Text");
+        label.style.setProperty("font-size", `${Math.max(6, m.size * scale)}px`);
+        if (m.color) label.style.setProperty("fill", m.color);
+      } else if (shape === "dimension") {
+        add(group, "rect", {x: -W / 2, y: -Math.max(D, 12) / 2, width: W, height: Math.max(D, 12), class: "hit"});
+        const line = add(group, "line", {x1: -W / 2, y1: 0, x2: W / 2, y2: 0, class: "dimension-line"});
+        for (const x of [-W / 2, W / 2]) add(group, "line", {x1: x, y1: -8, x2: x, y2: 8, class: "dimension-line"});
+        for (const sign of [-1, 1]) add(group, "path", {d: `M${sign * W / 2} 0 l${-sign * 9} -4 v8 z`, class: "dimension-arrow"});
+        add(group, "text", {x: 0, y: -6, class: "dimension-label"}, dimensionLabel(item, room));
+        if (m.color) line.style.setProperty("stroke", m.color);
+      } else {
+        const round = ["cylinder", "font", "plant", "tree", "candle", "stand", "camera", "person"].includes(shape);
+        const body = add(group, round ? "ellipse" : "rect", round ? {cx: 0, cy: 0, rx: W / 2, ry: D / 2, class: "body"} :
+          {x: -W / 2, y: -D / 2, width: W, height: D, rx: 2, class: "body"});
+        if (m.color) body.style.setProperty("fill", m.color);
+        if (shape === "pews" || shape === "chairs") {
+          const pitch = shape === "chairs" ? 0.9 : 0.9;
+          for (let row = pitch; row < m.d - 0.2; row += pitch) add(group, "line", {x1: -W / 2 + 3, x2: W / 2 - 3, y1: (-m.d / 2 + row) * scale, y2: (-m.d / 2 + row) * scale, class: "detail"});
+          if (shape === "chairs") for (let col = 0.55; col < m.w - 0.2; col += 0.55) add(group, "line", {x1: (-m.w / 2 + col) * scale, x2: (-m.w / 2 + col) * scale, y1: -D / 2 + 2, y2: D / 2 - 2, class: "detail faint"});
+        }
+        if (shape === "steps" || shape === "ramp") {
+          const count = shape === "ramp" ? 1 : Math.max(2, Math.round(m.h / 0.17));
+          for (let stepIndex = 1; stepIndex < Math.min(count, 16); stepIndex++) add(group, "line", {x1: -W / 2, x2: W / 2, y1: -D / 2 + D * stepIndex / count, y2: -D / 2 + D * stepIndex / count, class: "detail"});
+          add(group, "path", {d: `M0 ${D / 2 - 4} L0 ${-D / 2 + 6} M-5 ${-D / 2 + 12} L0 ${-D / 2 + 6} L5 ${-D / 2 + 12}`, class: "detail arrow"});
+        }
+        if (shape === "truss") {
+          add(group, "path", {d: `M${-W / 2} ${-D / 2} L${W / 2} ${D / 2} M${-W / 2} ${D / 2} L${W / 2} ${-D / 2}`, class: "detail faint"});
+        }
+        if (shape === "cross") {
+          add(group, "line", {x1: 0, y1: -D / 2, x2: 0, y2: D / 2, class: "detail"});
+        }
+        if (shape === "person") add(group, "circle", {r: Math.min(W, D) * 0.28, class: "detail head"});
+        if (shape === "curtain") for (let fold = 0.3; fold < m.w; fold += 0.3) add(group, "line", {x1: (-m.w / 2 + fold) * scale, x2: (-m.w / 2 + fold) * scale, y1: -D / 2, y2: D / 2, class: "detail faint"});
+        if (W > 40 && D > 14 && item.name) add(group, "text", {x: 0, y: 4, class: "object-name"}, item.name);
+        else if (item.name && selected === key) add(group, "text", {x: 0, y: D / 2 + 14, class: "object-name"}, item.name);
       }
-      if (item.kind === "steps") {
-        for (let stepIndex = 1; stepIndex < 3; stepIndex++) add(group, "line", {x1: -m.w * scale / 2, x2: m.w * scale / 2, y1: (-m.d / 2 + m.d * stepIndex / 3) * scale, y2: (-m.d / 2 + m.d * stepIndex / 3) * scale, class: "detail"});
-      }
-      if (m.w * scale > 40 && m.d * scale > 14 && item.name) add(group, "text", {x: 0, y: 4, class: "object-name"}, item.name);
       if (selected === key && controller.editable) {
-        add(group, "text", {x: 0, y: -m.d * scale / 2 - 6, class: "dimension"}, metres(m.w));
-        add(group, "text", {x: m.w * scale / 2 + 6, y: 4, class: "dimension start"}, metres(m.d));
-        add(group, "rect", {x: m.w * scale / 2 - 6, y: m.d * scale / 2 - 6, width: 12, height: 12, class: "handle", "data-handle": key});
+        if (shape !== "text" && shape !== "dimension") {
+          add(group, "text", {x: 0, y: -D / 2 - 6, class: "dimension"}, metres(m.w));
+          add(group, "text", {x: W / 2 + 6, y: 4, class: "dimension start"}, metres(m.d));
+        }
+        if (!m.locked) {
+          add(group, "rect", {x: W / 2 - 6, y: D / 2 - 6, width: 12, height: 12, class: "handle", "data-handle": key});
+          // Rotation handle above the object.
+          const top = -Math.max(D, 12) / 2 - 26;
+          add(group, "line", {x1: 0, y1: -Math.max(D, 12) / 2, x2: 0, y2: top + 7, class: "rotate-stem"});
+          add(group, "circle", {cx: 0, cy: top, r: 7, class: "rotate-handle", "data-rotate": key});
+        }
       }
     });
     const pools = add(svg, "g", {class: "pools"});
@@ -165,19 +238,40 @@ function topView(host, controller) {
   }
 
   svg.addEventListener("pointerdown", event => {
+    if (event.button === 1 || (event.button === 0 && (event.target === svg || !event.target.closest("[data-key]")))) {
+      // Empty space (or middle button): pan the view; a click without moving clears the selection.
+      drag = {pan: true, id: event.pointerId, start: svgPoint(event), screen: [event.clientX, event.clientY], original: [...pan], moved: false, button: event.button};
+      svg.setPointerCapture(event.pointerId);
+      return;
+    }
     if (!controller.editable || event.button !== 0) return;
     svg.focus({preventScroll: true});
+    const rotate = event.target.closest("[data-rotate]");
     const handle = event.target.closest("[data-handle]");
     const target = event.target.closest("[data-key]");
-    if (!target && !handle) { controller.select(null); return; }
-    const key = handle?.dataset.handle ?? target.dataset.key;
+    const key = rotate?.dataset.rotate ?? handle?.dataset.handle ?? target.dataset.key;
     controller.select(key);
-    drag = {key, start: toPoint(event), resize: Boolean(handle), id: event.pointerId, original: controller.itemMeters(key), moved: false};
+    const original = controller.itemMeters(key);
+    if (original.locked) return;
+    drag = {key, start: toPoint(event), resize: Boolean(handle), rotate: Boolean(rotate), id: event.pointerId, original, moved: false};
     svg.setPointerCapture(event.pointerId);
     event.preventDefault();
   });
   svg.addEventListener("pointermove", event => {
     if (drag?.id !== event.pointerId) return;
+    if (drag.pan) {
+      const point = svgPoint(event);
+      if (!point || !drag.start) return;
+      // Moving the view shifts the CTM, so compare in screen pixels converted with the current zoom.
+      const dx = event.clientX - drag.screen[0];
+      const dy = (event.clientY - drag.screen[1]);
+      if (!drag.moved && Math.hypot(dx, dy) < 4) return;
+      drag.moved = true;
+      const pixel = (base[2] / zoom) / (svg.clientWidth || 800);
+      pan = [drag.original[0] - dx * pixel, drag.original[1] - dy * pixel];
+      applyView();
+      return;
+    }
     const [x, y] = toPoint(event);
     const snap = value => event.altKey ? value : Math.round(value * 10) / 10;
     const dx = x - drag.start[0];
@@ -185,19 +279,41 @@ function topView(host, controller) {
     if (!drag.moved && Math.hypot(dx, dy) * scale < 3) return;
     drag.moved = true;
     const o = drag.original;
+    if (drag.rotate) {
+      let angle = Math.atan2(x - o.cx, -(y - o.cy)) * 180 / Math.PI;
+      angle = event.altKey ? Math.round(angle) : Math.round(angle / 15) * 15;
+      controller.preview(drag.key, {rotation: ((angle % 360) + 360) % 360});
+      return;
+    }
     controller.preview(drag.key, drag.resize
       ? {w: Math.max(0.1, snap(o.w + dx * 2)), d: Math.max(0.1, snap(o.d + dy * 2))}
       : {cx: snap(o.cx + dx), cy: snap(o.cy + dy)});
   });
   const finish = event => {
     if (drag?.id !== event.pointerId) return;
+    if (drag.pan) { if (!drag.moved && drag.button === 0) controller.select(null); drag = null; return; }
     if (drag.moved) controller.commit(drag.key);
     drag = null;
   };
   svg.addEventListener("pointerup", finish);
   svg.addEventListener("pointercancel", finish);
-  svg.addEventListener("keydown", event => controller.key(event));
-  return {render, resize() {}, destroy() { svg.remove(); }};
+  svg.addEventListener("wheel", event => {
+    event.preventDefault();
+    zoomAt(event.deltaY < 0 ? 1.15 : 1 / 1.15, svgPoint(event));
+  }, {passive: false});
+  svg.addEventListener("dblclick", event => { if (!event.target.closest("[data-key]")) { zoom = 1; pan = [0, 0]; applyView(); } });
+  svg.addEventListener("keydown", event => {
+    if ((event.key === "+" || event.key === "=") && !event.metaKey && !event.ctrlKey) { event.preventDefault(); zoomAt(1.25); return; }
+    if (event.key === "-" && !event.metaKey && !event.ctrlKey) { event.preventDefault(); zoomAt(0.8); return; }
+    if (event.key === "0" && !event.metaKey && !event.ctrlKey) { event.preventDefault(); zoom = 1; pan = [0, 0]; applyView(); return; }
+    controller.key(event);
+  });
+  return {render, resize() {}, destroy() { svg.remove(); },
+    view(action) {
+      if (action === "in") zoomAt(1.25);
+      else if (action === "out") zoomAt(0.8);
+      else { zoom = 1; pan = [0, 0]; applyView(); }
+    }};
 }
 
 /* ---------- 3D: perspective view ---------- */
@@ -257,6 +373,21 @@ async function perspectiveView(host, controller) {
     window: keep(new THREE.MeshStandardMaterial({color: 0x7fa6c9, roughness: 0.2, transparent: true, opacity: 0.45})),
     door: keep(new THREE.MeshStandardMaterial({color: 0x2b2320, roughness: 0.8})),
     box: keep(new THREE.MeshStandardMaterial({color: 0x5c6470, roughness: 0.8})),
+    metal: keep(new THREE.MeshStandardMaterial({color: 0x30343a, metalness: 0.7, roughness: 0.35})),
+    desk: keep(new THREE.MeshStandardMaterial({color: 0x2a2d33, roughness: 0.6})),
+    ledwall: keep(new THREE.MeshStandardMaterial({color: 0x111317, emissive: 0x1c2a44, roughness: 0.3})),
+    speaker: keep(new THREE.MeshStandardMaterial({color: 0x1a1b1e, roughness: 0.9})),
+    curtain: keep(new THREE.MeshStandardMaterial({color: 0x3a1418, roughness: 1, side: THREE.DoubleSide})),
+    exit: keep(new THREE.MeshStandardMaterial({color: 0x1c7a3a, emissive: 0x0d3d1c, roughness: 0.6})),
+    socket: keep(new THREE.MeshStandardMaterial({color: 0xd6a21e, roughness: 0.6})),
+    chair: keep(new THREE.MeshStandardMaterial({color: 0x3d4a5c, roughness: 0.8})),
+    piano: keep(new THREE.MeshStandardMaterial({color: 0x0c0c0d, roughness: 0.25, metalness: 0.1})),
+    rug: keep(new THREE.MeshStandardMaterial({color: 0x6e2f2f, roughness: 1})),
+    area: keep(new THREE.MeshBasicMaterial({color: 0x4fb3ff, transparent: true, opacity: 0.18, depthWrite: false})),
+    tree: keep(new THREE.MeshStandardMaterial({color: 0x2e6b3a, roughness: 0.9})),
+    trunk: keep(new THREE.MeshStandardMaterial({color: 0x4a3324, roughness: 0.9})),
+    person: keep(new THREE.MeshStandardMaterial({color: 0x8d97a5, roughness: 0.7})),
+    flame: keep(new THREE.MeshBasicMaterial({color: 0xffc86b})),
     selected: keep(new THREE.LineBasicMaterial({color: 0x4fb3ff})),
     outside: keep(new THREE.MeshStandardMaterial({color: 0x15171b, roughness: 1})),
     outline: keep(new THREE.LineBasicMaterial({color: 0x3c4450, transparent: true, opacity: 0.6}))
@@ -327,28 +458,70 @@ async function perspectiveView(host, controller) {
   }
 
   const box = (w, h, d, material) => new THREE.Mesh(new THREE.BoxGeometry(Math.max(0.02, w), Math.max(0.02, h), Math.max(0.02, d)), material);
+  // Text drawn into a texture, shown as a flat label (always readable from the camera).
+  function textSprite(text, height, color = "#ffffff") {
+    const canvas = document.createElement("canvas");
+    const context = canvas.getContext("2d");
+    const font = 64;
+    context.font = `600 ${font}px system-ui, sans-serif`;
+    const width = Math.max(8, Math.ceil(context.measureText(text).width) + 24);
+    canvas.width = width;
+    canvas.height = font + 24;
+    context.font = `600 ${font}px system-ui, sans-serif`;
+    context.fillStyle = "rgba(10,12,16,0.55)";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.fillStyle = color;
+    context.textBaseline = "middle";
+    context.fillText(text, 12, canvas.height / 2);
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({map: texture, depthTest: false, transparent: true}));
+    sprite.scale.set(height * canvas.width / canvas.height, height, 1);
+    sprite.renderOrder = 10;
+    sprite.material.addEventListener?.("dispose", () => texture.dispose());
+    return sprite;
+  }
+
   function objectMesh(item) {
     const m = objectMeters(item, room);
+    const info = objectKinds[item.kind] ?? objectKinds.box;
     const group = new THREE.Group();
     const add = (mesh, y) => { mesh.position.y = y; group.add(mesh); return mesh; };
-    switch (item.kind) {
+    let material = materials[info.material] ?? materials.box;
+    if (m.color) material = new THREE.MeshStandardMaterial({color: new THREE.Color(m.color), roughness: 0.8,
+      ...(info.material === "area" ? {transparent: true, opacity: 0.25, depthWrite: false} : {})});
+    const cylinder = (radius, height, mat = material, segments = 20) => new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, Math.max(0.01, height), segments), mat);
+    const top = m.z + m.h;
+    switch (info.shape) {
       case "truss": {
         const mesh = add(box(m.w, m.h, m.d, materials.truss), m.z + m.h / 2);
         mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry), materials.trussLine));
         break;
       }
-      case "wall": add(box(m.w, m.h, m.d, materials.wall), m.z + m.h / 2).userData.wall = true; break;
-      case "stage": add(box(m.w, m.h, m.d, materials.stage), m.z + m.h / 2); break;
-      case "steps":
-        for (let step = 0; step < 3; step++) {
-          const depth = m.d * (3 - step) / 3;
-          const mesh = add(box(m.w, m.h * (step + 1) / 3, depth, materials.stage), m.z + m.h * (step + 1) / 6);
+      case "wall": add(box(m.w, m.h, m.d, m.color ? material : materials.wall), m.z + m.h / 2).userData.wall = true; break;
+      case "steps": {
+        const count = Math.max(2, Math.min(16, Math.round(m.h / 0.17)));
+        for (let step = 0; step < count; step++) {
+          const depth = m.d * (count - step) / count;
+          const mesh = add(box(m.w, m.h * (step + 1) / count, depth, material), m.z + m.h * (step + 1) / count / 2);
           mesh.position.z = -m.d / 2 + depth / 2;
         }
         break;
-      case "pillar": add(new THREE.Mesh(new THREE.CylinderGeometry(Math.min(m.w, m.d) / 2, Math.min(m.w, m.d) / 2, m.h, 20), materials.stone), m.z + m.h / 2); break;
+      }
+      case "ramp": {
+        const length = Math.hypot(m.d, m.h);
+        const slab = add(box(m.w, 0.05, length, material), m.z + m.h / 2);
+        slab.rotation.x = Math.atan2(m.h, m.d);
+        break;
+      }
+      case "cylinder": add(cylinder(Math.min(m.w, m.d) / 2, m.h), m.z + m.h / 2).scale.set(m.w / Math.min(m.w, m.d), 1, m.d / Math.min(m.w, m.d)); break;
+      case "cylinderX": {
+        const pipe = add(cylinder(Math.max(0.025, m.d / 2), m.w, material, 10), m.z + m.h / 2);
+        pipe.rotation.z = Math.PI / 2;
+        break;
+      }
       case "balcony": {
-        add(box(m.w, m.h, m.d, materials.stage), m.z + m.h / 2);
+        add(box(m.w, m.h, m.d, material), m.z + m.h / 2);
         const rail = add(box(m.w, 1, 0.08, materials.wood), m.z + m.h + 0.5);
         rail.position.z = -m.d / 2;
         for (const side of [-1, 1]) {
@@ -357,19 +530,128 @@ async function perspectiveView(host, controller) {
         }
         break;
       }
+      case "railing": {
+        add(box(m.w, 0.05, Math.max(0.04, m.d), material), top);
+        add(box(m.w, 0.03, Math.max(0.03, m.d), material), m.z + m.h * 0.5);
+        for (let x = -m.w / 2; x <= m.w / 2 + 0.01; x += Math.max(0.5, m.w / Math.ceil(m.w / 1.2))) add(box(0.04, m.h, 0.04, material), m.z + m.h / 2).position.x = x;
+        break;
+      }
       case "pews":
         for (let row = 0.45; row < m.d - 0.2; row += 0.9) {
-          const seat = add(box(m.w, 0.45, 0.45, materials.wood), m.z + 0.225);
+          const seat = add(box(m.w, 0.45, 0.45, material), m.z + 0.225);
           seat.position.z = -m.d / 2 + row;
-          const back = add(box(m.w, Math.max(0.1, m.h - 0.45), 0.08, materials.wood), m.z + 0.45 + Math.max(0.1, m.h - 0.45) / 2);
+          const back = add(box(m.w, Math.max(0.1, m.h - 0.45), 0.08, material), m.z + 0.45 + Math.max(0.1, m.h - 0.45) / 2);
           back.position.z = -m.d / 2 + row + 0.22;
         }
         break;
-      case "altar": case "lectern": case "table": add(box(m.w, m.h, m.d, materials.wood), m.z + m.h / 2); break;
-      case "screen": add(box(m.w, m.h, Math.max(0.03, m.d), materials.screen), m.z + m.h / 2); break;
-      case "window": add(box(m.w, m.h, m.d, materials.window), m.z + m.h / 2); break;
-      case "door": add(box(m.w, m.h, m.d, materials.door), m.z + m.h / 2); break;
-      default: add(box(m.w, m.h, m.d, materials.box), m.z + m.h / 2);
+      case "chairs": {
+        const rows = Math.max(1, Math.floor(m.d / 0.9 + 0.01));
+        const cols = Math.max(1, Math.floor(m.w / 0.55 + 0.01));
+        const pitchX = m.w / cols;
+        const pitchZ = m.d / rows;
+        if (rows * cols > 400) { add(box(m.w, 0.45, m.d, material), m.z + 0.225); break; }
+        for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+          const x = -m.w / 2 + pitchX * (c + 0.5);
+          const z = -m.d / 2 + pitchZ * (r + 0.5);
+          const seat = add(box(0.45, 0.05, 0.42, material), m.z + 0.45);
+          seat.position.set(x, m.z + 0.45, z);
+          const back = add(box(0.45, Math.max(0.1, m.h - 0.45), 0.04, material), m.z + 0.45 + Math.max(0.1, m.h - 0.45) / 2);
+          back.position.set(x, back.position.y, z + 0.2);
+          for (const [lx, lz] of [[-0.2, -0.18], [0.2, -0.18], [-0.2, 0.18], [0.2, 0.18]]) {
+            const leg = add(box(0.03, 0.45, 0.03, materials.metal), m.z + 0.225);
+            leg.position.set(x + lx, leg.position.y, z + lz);
+          }
+        }
+        break;
+      }
+      case "speaker": {
+        const cabinet = add(box(m.w, m.h, m.d, material), m.z + m.h / 2);
+        const cone = new THREE.Mesh(new THREE.CircleGeometry(Math.min(m.w, m.h) * 0.32, 24), materials.metal);
+        cone.position.z = m.d / 2 + 0.005;
+        cabinet.add(cone);
+        break;
+      }
+      case "camera": {
+        add(cylinder(0.03, m.h - 0.25, materials.metal, 8), m.z + (m.h - 0.25) / 2);
+        add(box(0.25, 0.22, 0.4, materials.desk), m.z + m.h - 0.11);
+        break;
+      }
+      case "stand": {
+        add(cylinder(0.03, m.h, materials.metal, 8), m.z + m.h / 2);
+        add(box(Math.max(0.4, m.w), 0.04, 0.04, materials.metal), top);
+        for (let leg = 0; leg < 3; leg++) {
+          const foot = add(box(0.03, 0.03, Math.max(0.3, m.d / 2), materials.metal), m.z + 0.05);
+          foot.rotation.y = leg * Math.PI * 2 / 3;
+          foot.position.set(Math.sin(leg * Math.PI * 2 / 3) * m.d / 4, m.z + 0.05, Math.cos(leg * Math.PI * 2 / 3) * m.d / 4);
+        }
+        break;
+      }
+      case "curtain": {
+        const folds = Math.max(2, Math.round(m.w / 0.3));
+        for (let fold = 0; fold < folds; fold++) {
+          const panel = add(box(m.w / folds * 1.05, m.h, Math.max(0.02, m.d * 0.3), material), m.z + m.h / 2);
+          panel.position.x = -m.w / 2 + m.w / folds * (fold + 0.5);
+          panel.position.z = (fold % 2 ? 1 : -1) * m.d * 0.3;
+        }
+        break;
+      }
+      case "cross": {
+        add(box(Math.max(0.08, m.w * 0.14), m.h, Math.max(0.06, m.d), material), m.z + m.h / 2);
+        add(box(m.w, Math.max(0.08, m.w * 0.14), Math.max(0.06, m.d), material), m.z + m.h * 0.7);
+        break;
+      }
+      case "font": {
+        add(cylinder(Math.min(m.w, m.d) * 0.18, m.h * 0.8), m.z + m.h * 0.4);
+        add(cylinder(Math.min(m.w, m.d) / 2, m.h * 0.2), m.z + m.h * 0.9);
+        break;
+      }
+      case "candle": {
+        add(cylinder(0.04, m.h, materials.metal, 10), m.z + m.h / 2);
+        add(cylinder(0.035, 0.25, materials.screen, 10), top + 0.125);
+        add(new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), materials.flame), top + 0.28);
+        break;
+      }
+      case "organ": {
+        add(box(m.w, m.h * 0.45, m.d, material), m.z + m.h * 0.225);
+        const pipes = Math.max(3, Math.min(40, Math.round(m.w / 0.18)));
+        for (let pipe = 0; pipe < pipes; pipe++) {
+          const height = m.h * (0.35 + 0.55 * (1 - Math.abs(pipe - (pipes - 1) / 2) / ((pipes - 1) / 2 || 1)));
+          const mesh = add(cylinder(0.06, height, materials.screen, 10), m.z + m.h * 0.45 + height / 2);
+          mesh.position.x = -m.w / 2 + m.w / pipes * (pipe + 0.5);
+          mesh.position.z = m.d / 4;
+        }
+        break;
+      }
+      case "tree": {
+        add(cylinder(Math.min(m.w, m.d) * 0.06, m.h * 0.2, materials.trunk, 8), m.z + m.h * 0.1);
+        const cone = add(new THREE.Mesh(new THREE.ConeGeometry(Math.min(m.w, m.d) / 2, m.h * 0.82, 18), material), m.z + m.h * 0.2 + m.h * 0.41);
+        cone.castShadow = false;
+        break;
+      }
+      case "plant": {
+        add(cylinder(Math.min(m.w, m.d) * 0.22, m.h * 0.3, materials.trunk, 12), m.z + m.h * 0.15);
+        add(new THREE.Mesh(new THREE.SphereGeometry(Math.min(m.w, m.d) / 2, 16, 12), material), m.z + m.h * 0.3 + Math.min(m.w, m.d) / 2 * 0.9);
+        break;
+      }
+      case "person": {
+        const body = add(cylinder(Math.min(m.w, m.d) / 2, m.h * 0.82, material, 14), m.z + m.h * 0.41);
+        body.scale.x = m.w / Math.min(m.w, m.d);
+        add(new THREE.Mesh(new THREE.SphereGeometry(m.h * 0.09, 14, 10), material), m.z + m.h * 0.9);
+        break;
+      }
+      case "flat": add(box(m.w, Math.max(0.01, Math.min(m.h, 0.05)), m.d, material), m.z + 0.012); break;
+      case "text": {
+        const sprite = textSprite(item.text || "Text", Math.max(0.15, m.size), m.color ?? "#ffffff");
+        add(sprite, Math.max(m.z, 0) + Math.max(0.15, m.size) / 2 + 0.05);
+        break;
+      }
+      case "dimension": {
+        const line = add(box(m.w, 0.02, 0.03, new THREE.MeshBasicMaterial({color: new THREE.Color(m.color ?? "#ffd166")})), m.z + 0.03);
+        for (const x of [-m.w / 2, m.w / 2]) { const tick = add(box(0.03, 0.02, 0.3, line.material), m.z + 0.03); tick.position.x = x; }
+        add(textSprite(dimensionLabel(item, room), 0.3, m.color ?? "#ffd166"), m.z + 0.3);
+        break;
+      }
+      default: add(box(m.w, m.h, m.d, material), m.z + m.h / 2);
     }
     group.position.set(m.cx - room.width / 2, 0, m.cy - room.depth / 2);
     group.rotation.y = -m.rotation * Math.PI / 180;
@@ -383,6 +665,7 @@ async function perspectiveView(host, controller) {
     if (nextKey !== roomKey) { roomKey = nextKey; buildShell(); view = home(); }
     clear(dynamic);
     data.overlays.forEach((item, index) => {
+      if (item.hidden3d) return;
       const group = objectMesh(item);
       group.userData.key = `o:${index}`;
       if (data.selected === `o:${index}`) {
@@ -501,6 +784,13 @@ async function perspectiveView(host, controller) {
     request();
   }, {passive: false});
   canvas.addEventListener("dblclick", () => { view = home(); request(); });
+  const presets = {
+    home: () => home(),
+    front: () => ({yaw: 0, pitch: 0.18, distance: Math.max(room.width, room.height) * 1.25 + 3}),
+    top: () => ({yaw: 0, pitch: 1.5, distance: Math.max(room.width, room.depth) * 1.3 + 2}),
+    side: () => ({yaw: Math.PI / 2, pitch: 0.22, distance: Math.max(room.depth, room.height) * 1.3 + 3}),
+    back: () => ({yaw: Math.PI, pitch: 0.35, distance: Math.max(room.width, room.depth) * 1.2 + 3})
+  };
   canvas.addEventListener("keydown", event => controller.key(event));
   const observer = new ResizeObserver(resize);
   observer.observe(host);
@@ -508,6 +798,14 @@ async function perspectiveView(host, controller) {
   return {
     render,
     resize,
+    view(action) {
+      if (action === "in") view.distance = Math.max(3, view.distance * 0.8);
+      else if (action === "out") view.distance = Math.min(250, view.distance * 1.25);
+      else if (presets[action]) { view = presets[action](); target.set(0, action === "top" ? 0 : 1.4, 0); }
+      else view = home();
+      request();
+    },
+    snapshot() { draw(); return canvas.toDataURL("image/png"); },
     destroy() {
       observer.disconnect();
       cancelAnimationFrame(frame);
@@ -541,7 +839,7 @@ export function createStageView(host, {onError, editable = false, onSelect, onCh
       const item = last.overlays[index];
       const changed = objectFromMeters({...objectMeters(item, last.room), ...preview.values}, last.room);
       return {...last, overlays: last.overlays.map((entry, position) => position === index && changed ? {...changed, ...(entry.z !== undefined ? {z: entry.z} : {}),
-        ...(entry.h !== undefined ? {h: entry.h} : {})} : entry)};
+        ...(entry.h !== undefined ? {h: entry.h} : {}), rotation: changed.rotation} : entry)};
     }
     return {...last, fixtures: last.fixtures.map(item => item.id === id ? {...item,
       x: Math.min(100, Math.max(0, preview.values.cx / last.room.width * 100)), y: Math.min(100, Math.max(0, preview.values.cy / last.room.depth * 100))} : item)};
@@ -588,6 +886,8 @@ export function createStageView(host, {onError, editable = false, onSelect, onCh
       if (!preview) renderer?.render(last);
     },
     select(key) { last = {...last, selected: key}; renderer?.render(last); },
+    view(action) { renderer?.view?.(action); },
+    snapshot() { return renderer?.snapshot?.() ?? null; },
     get mode() { return mode; },
     get selected() { return last.selected; },
     destroy() { renderer?.destroy(); renderer = null; mode = null; }

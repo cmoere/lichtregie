@@ -148,7 +148,22 @@
           <button type="button" data-room-settings>Raum einrichten …</button>
           <span class="pgb-room-size" data-room-size></span>
           <label>Hinzufügen <select data-room-add aria-label="Objekt hinzufügen"></select></label>
-          <span class="lp-caption">Ziehen verschiebt · blaue Ecke ändert die Größe · Entf löscht · Pfeiltasten 10 cm · Alt ohne Raster</span>
+          <span class="pgb-room-tools">
+            <button type="button" class="pgb-icon-button" data-room-undo title="Rückgängig (Strg/Cmd+Z)" aria-label="Rückgängig" disabled></button>
+            <button type="button" class="pgb-icon-button" data-room-redo title="Wiederholen (Strg/Cmd+Umschalt+Z)" aria-label="Wiederholen" disabled></button>
+            <button type="button" class="pgb-icon-button" data-room-view="out" title="Verkleinern (−)" aria-label="Verkleinern"></button>
+            <button type="button" class="pgb-icon-button" data-room-view="in" title="Vergrößern (+)" aria-label="Vergrößern"></button>
+            <button type="button" class="pgb-icon-button" data-room-view="fit" title="Ganzen Raum zeigen (0)" aria-label="Ganzen Raum zeigen"></button>
+            <span class="pgb-segmented" data-room-cameras hidden role="group" aria-label="Kamera">
+              <button type="button" data-room-view="home" title="Übersicht">Übersicht</button>
+              <button type="button" data-room-view="front" title="Von vorne (Publikum)">Vorne</button>
+              <button type="button" data-room-view="side" title="Von der Seite">Seite</button>
+              <button type="button" data-room-view="top" title="Von oben">Oben</button>
+              <button type="button" data-room-view="back" title="Von der Bühne">Bühne</button>
+            </span>
+            <button type="button" class="pgb-icon-button" data-room-image title="Ansicht als Bild speichern" aria-label="Ansicht als Bild speichern"></button>
+          </span>
+          <span class="lp-caption">Ziehen verschiebt · blaue Ecke ändert die Größe · Kreis oben dreht (15°-Schritte) · leere Fläche ziehen bewegt die Ansicht · Mausrad zoomt · Entf löscht · Pfeiltasten 10 cm · Alt ohne Raster · Strg/Cmd+Z rückgängig</span>
         </div>
         <div class="pgb-room-editor">
           <div class="pgb-stage-view" data-stage-view></div>

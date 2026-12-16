@@ -11,7 +11,7 @@ export function stagePlanData({projectName, fixtures = [], overlays = [], room =
     v: 1, n: text(projectName, 60), s: Math.round(Number(stand) / 60000),
     ...(room ? {r: [room.width, room.depth, room.height].map(value => Math.round(value * 100) / 100)} : {}),
     o: overlays.slice(0, 120).map(item => [item.kind, round(item.x), round(item.y), round(item.width), round(item.height), text(item.name, 30),
-      item.z ?? null, item.h ?? null, item.rotation ?? 0]),
+      item.z ?? null, item.h ?? null, item.rotation ?? 0, ...(item.text || item.color || item.size ? [text(item.text ?? "", 60), item.color ?? null, item.size ?? null] : [])]),
     f: fixtures.slice(0, 400).map(item => {
       const short = text(item.number ?? item.shortName, 8);
       const type = item.definition?.type ?? item.type ?? "";
@@ -55,8 +55,9 @@ export async function readStageShare(hash) {
   return {
     projectName: data.n, stand: data.s * 60000,
     ...(Array.isArray(data.r) ? {room: {width: data.r[0], depth: data.r[1], height: data.r[2]}} : {}),
-    overlays: (data.o ?? []).map(([kind, x, y, width, height, name, z, h, rotation]) => ({kind, x, y, width, height, name,
-      ...(z !== null && z !== undefined ? {z} : {}), ...(h !== null && h !== undefined ? {h} : {}), ...(rotation ? {rotation} : {})})),
+    overlays: (data.o ?? []).map(([kind, x, y, width, height, name, z, h, rotation, label, color, size]) => ({kind, x, y, width, height, name,
+      ...(z !== null && z !== undefined ? {z} : {}), ...(h !== null && h !== undefined ? {h} : {}), ...(rotation ? {rotation} : {}),
+      ...(label ? {text: label} : {}), ...(color ? {color} : {}), ...(size ? {size} : {})})),
     fixtures: data.f.map(([name, short, x, y, rotation, type, universe, start, z, aim]) => ({name, short, x, y, rotation, type, universe, start,
       ...(z ? {z} : {}), ...(aim !== null && aim !== undefined ? {aim} : {})}))
   };
