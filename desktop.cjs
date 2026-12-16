@@ -279,6 +279,20 @@ async function openWindow() {
   });
   ipcMain.handle("pgb-light:system-audio",event=>isLocal(event)?systemAudio:null);
   // Changing the language restarts the program (the language is only read at start-up).
+  // Default for "Dein Name": the full name of the computer account (macOS/Windows), else the login name.
+  ipcMain.handle("pgb-light:user-name",async event=>{
+    if (!isLocal(event)) return "";
+    const os=require("node:os");
+    let login="";
+    try { login=os.userInfo().username; } catch {}
+    const run=(command,args)=>new Promise(resolve=>require("node:child_process").execFile(command,args,{timeout:3000,windowsHide:true},
+      (error,stdout)=>resolve(error?"":String(stdout).trim())));
+    let full="";
+    if (process.platform==="darwin" && login) full=await run("id",["-F",login]);
+    else if (process.platform==="win32") full=await run("powershell.exe",["-NoProfile","-Command",
+      "([adsi]\"WinNT://$env:USERDOMAIN/$env:USERNAME,user\").FullName"]);
+    return (full || login).slice(0,80);
+  });
   ipcMain.handle("pgb-light:relaunch",event=>{
     if (!isLocal(event) || quitting || smokeTest) return false;
     app.relaunch();

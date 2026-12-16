@@ -11,6 +11,8 @@ import {mountFixtureLibrary} from "./fixture-library.mjs";
 import {mountInventory} from "./inventory.mjs";
 import {attachActionIcon, attachFixtureIcon, attachIcon} from "./icons.mjs";
 import {installEyedroppers} from "./eyedropper.mjs";
+import {mountHistory,recordHistory,historyEntries,formatHistoryTime,historyLevelName} from "./history.mjs";
+import {setUserName,userName} from "./print-stand.mjs";
 import {mountUpdateSettings} from "./update-settings.mjs";
 import {mountPatchGrid} from "./patch-grid.mjs";
 import {mountProfileControls, profileChannelHazard} from "./profile-controls.mjs";
@@ -2033,8 +2035,12 @@ async function request(path, data, {signal} = {}) {
   if (!response.ok) throw Object.assign(Error(result.error || "Die lokale Verbindung ist fehlgeschlagen."),{status:response.status,paused:result.paused===true,canRequest:result.canRequest===true});
   return result;
 }
+const viewAreas={start:"Startseite",live:"Live",setup:"Szenen",patch:"Geräte",outputs:"DMX-Ausgabe",settings:"Einstellungen",
+  overview:"Übersicht",assistant:"KI",notices:"Verlauf",incident:"Notfall",events:"Veranstaltungen",cloud:"Online",projects:"Projekte",
+  music:"Musik",protocols:"Protokolle",lightkey:"Lightkey",streamdeck:"Stream Deck",help:"Hilfe"};
 function status(label, level = "info") {
   field("dmx-status").textContent = label;
+  try { recordHistory(label,{level,area:viewAreas[view] ?? "",project:state?.name ?? ""}); } catch {}
   if (notices[0]?.message !== label) {
     notices.unshift({message:label,level,time:Date.now()});
     notices.splice(80);
@@ -2442,7 +2448,7 @@ const inventory = mountInventory(field("inventory"), {
 const assistant = mountLocalAssistant(field("assistant-content"),{apiKey:dmxKey});
 const aiSettings = mountBuiltinAi(field("ai-settings"),{request:(path,body)=>request(path,body ?? {})});
 const printCenter = mountPrintCenter(field("print-center"), {
-  getData: ()=>({state,stagePlanLink,selection:[...selected].map(index=>state.fixtures[index]?.id).filter(Boolean),
+  getData: ()=>({state,stagePlanLink,history:historyForPrint(),selection:[...selected].map(index=>state.fixtures[index]?.id).filter(Boolean),
     project:projectTitle(),profiles:library.getProfiles(),installation:currentInstallation,installationTitle:installationTitle(),
     keyboard:keyboard && {profile:keyboard.active(),mac:isMac}}),
   getInventory: ()=>inventory.getSnapshot().catch(error=>{
@@ -2648,7 +2654,18 @@ function updateWorkspaceStatus() {
     frames:session?.lastFrames ?? {}});
 }
 workspaceMonitor?.addEventListener("message",event=>{if (event.data?.kind === "request") updateWorkspaceStatus();});
+let historyView=null;
+let historyPrintList=null;
+function historyForPrint() {
+  return (historyPrintList ?? historyEntries()).map(entry=>({id:entry.id,time:formatHistoryTime(entry.at),who:entry.who,area:entry.area,
+    type:historyLevelName(entry.level),message:entry.message+(entry.count>1?` (${entry.count}×)`:"")}));
+}
 function renderNotices() {
+  historyView ??= mountHistory(field("history"),{onNotice:message=>status(message),onPrint:list=>{
+    historyPrintList=list;
+    try { printCenter.open({report:"history"}); } finally { setTimeout(()=>{historyPrintList=null;},0); }
+  }});
+  historyView.refresh();
   const host = field("notices-list");
   host.replaceChildren(button("DMX-Interfaces öffnen",()=>field("hardware-usb").click()),
     ...(window.lichtregie?.openMonitor?[button("Ausgabemonitor öffnen",()=>window.lichtregie.openMonitor())]:[]));
@@ -2902,7 +2919,7 @@ const nav = [
     item("checks","Lichttechnik-Check","clipboard",()=>{showView("events");eventWorkspace.render("check");},{view:"events"}),
     item("handover","Dienstübergabe","handshake",()=>{showView("events");eventWorkspace.render("handover");},{view:"events"}),
     item("fault","Störungen","alert",()=>{showView("events");eventWorkspace.render("fault");},{view:"events"}),
-    item("diagnostics","Meldungen und Diagnose","bug",()=>showView("notices"))
+    item("diagnostics","Verlauf und Meldungen","history",()=>showView("notices"))
   ]],
   ["Sicherheit",[
     item("safety-guide","Sicherheitsleitfaden","shield",()=>openSafety()),
@@ -3181,6 +3198,14 @@ appLock=mountAppLock({root,request,status,toolbar:root.querySelector(".pgb-toolb
     render();
   }});
 installEyedroppers(document);
+field("user-name").value=userName();
+field("user-name").addEventListener("change",event=>{
+  setUserName(event.currentTarget.value);
+  status(userName()?`Name gespeichert: ${userName()}`:"Name entfernt.");
+});
+if (!userName() && window.lichtregie?.systemUserName) window.lichtregie.systemUserName().then(name=>{
+  if (name && !userName()) { setUserName(name); field("user-name").value=name; }
+}).catch(()=>{});
 field("language").value=uiLanguage;
 // The language is changed only here in the settings; it takes effect after a restart.
 field("language").addEventListener("change",async event=>{

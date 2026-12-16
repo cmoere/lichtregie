@@ -511,6 +511,12 @@ export function createPrintSources(data, inventory, installation = "active", pro
       projectReports.set(id,report(label,icon,[section(id,"",eventColumns,records.filter(row=>selected.has(row.key)))]));
     }
   }
+  // Verlauf: everything that happened on this computer, with person and time.
+  if (Array.isArray(data?.history)) {
+    projectReports.set("history",report("Verlauf","history",[section("history","Verlauf",
+      [column("time","Zeitpunkt"),column("who","Person"),column("area","Bereich"),column("type","Art"),column("entry","Eintrag")],
+      data.history.map(entry=>record(entry.id,{time:entry.time,who:entry.who,area:entry.area,type:entry.type,entry:entry.message})))]));
+  }
   return new Map([...projectReports,...inventoryReports(inventory,installation)]);
 }
 

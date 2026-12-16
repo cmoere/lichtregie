@@ -327,8 +327,11 @@
     <div data-assistant-content></div>
   </section>
   <section class="pgb-page" data-notices hidden aria-labelledby="pgb-notices-title">
-    <h2 id="pgb-notices-title">Meldungen und Diagnose</h2>
-    <div data-notices-list></div>
+    <h2 id="pgb-notices-title">Verlauf und Meldungen</h2>
+    <p class="lp-caption">Hier steht dauerhaft, was auf diesem Computer passiert ist – mit Zeitpunkt und Person (Name unter Einstellungen).</p>
+    <div class="pgb-history" data-history></div>
+    <details class="pgb-history-diagnostics"><summary>Diagnose seit dem Start</summary>
+    <div data-notices-list></div></details>
   </section>
   <section class="pgb-page" data-events hidden aria-labelledby="pgb-events-title">
     <h2 id="pgb-events-title">Veranstaltungen und Betrieb</h2>
@@ -361,7 +364,12 @@
   <section class="lp-settings" id="lp-settings" data-settings hidden aria-labelledby="lp-settings-heading">
     <h2 id="lp-settings-heading">Einstellungen</h2>
     <div class="lp-setting">
-      <label for="pgb-language">Sprache</label>
+      <label for="pgb-user-name">Dein Name</label>
+      <input id="pgb-user-name" data-user-name maxlength="80" autocomplete="name" placeholder="z. B. Max Mustermann">
+      <span class="lp-caption">Erscheint auf Ausdrucken („Gedruckt von …“) und im Verlauf.</span>
+    </div>
+    <div class="lp-setting">
+      <label for="pgb-language">Sprache <span class="lp-caption">(Neustart nötig)</span></label>
       <select id="pgb-language" data-language data-localized="native">
         <option value="de" lang="de">Deutsch</option>
         <option value="en" lang="en">English</option>

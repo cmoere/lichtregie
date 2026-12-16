@@ -239,3 +239,13 @@ img, svg, a { -webkit-user-drag:none; }
   margin-left:4px; border-radius:7px; border:1px solid var(--hairline, #8884); background:var(--paper, #fff); color:var(--text, #222); vertical-align:middle; cursor:pointer; }
 #lps .pgb-eyedropper:hover { background:var(--hover, #8882); }
 #lps .pgb-eyedropper .lp-icon { width:16px; height:16px; }
+/* Verlauf */
+#lps .pgb-history-bar { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:8px 0; }
+#lps .pgb-history-bar input[type=search] { flex:1 1 220px; }
+#lps .pgb-history-summary { color:var(--muted, #666); font-size:12px; margin:4px 0; }
+#lps .pgb-history-table { width:100%; border-collapse:collapse; font-size:13px; }
+#lps .pgb-history-table th, #lps .pgb-history-table td { text-align:left; padding:4px 8px; border-bottom:1px solid var(--hairline, #8883); vertical-align:top; }
+#lps .pgb-history-table td:first-child { white-space:nowrap; font-variant-numeric:tabular-nums; }
+#lps .pgb-history-table tr[data-level=error] td { color:var(--danger, #b00020); }
+#lps .pgb-history-table tr[data-level=warning] td:nth-child(4) { color:var(--warning, #9a6700); }
+#lps .pgb-history-diagnostics { margin-top:16px; }

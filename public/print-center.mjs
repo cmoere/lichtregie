@@ -1,3 +1,4 @@
+import {recordHistory} from "./history.mjs";
 import {attachIcon} from "./icons.mjs";
 import {createCalibrationLabel} from "./label-model.mjs";
 import {mountLabelEditor} from "./label-editor.mjs";
@@ -926,6 +927,8 @@ export function mountPrintCenter(container, {getData, getInventory, loadQr, getL
       (sourceId === "labels" ? labelTitle : calibrationTitle);
     isPrinting = true;
     validateRange();
+    recordHistory(`${callback === savePdf && savePdf ? "Als PDF gespeichert" : "Gedruckt"}: ${displayTitle} (${selected.length} ${selected.length === 1 ? "Seite" : "Seiten"})`,
+      {level: "print", area: "Drucken"});
     try {
       if (callback) {
         const response = await callback({html:printOutputHtml(result, selected), title:displayTitle, pageCount:selected.length,
