@@ -35,6 +35,12 @@ In der 2D- und 3D-Ansicht der Bühnenansicht lässt sich der ganze Raum maßstä
 4. Über **Hinzufügen** kommen weitere Objekte dazu: Podest, Stufen, Traverse, Wand, Säule, Empore, Bankreihen, Altar, Kanzel/Pult, Tisch, Leinwand, Tür, Fenster und freie Objekte. **Entf** löscht, **Strg/Cmd+D** dupliziert, Pfeiltasten verschieben um 10 cm (mit Umschalt 1 m).
 5. Scheinwerfer genauso ziehen. Für jeden Scheinwerfer lassen sich **Montagehöhe**, **Ausrichtung** und **Neigung** einstellen. Ohne eigene Höhe hängt ein Scheinwerfer automatisch an der Traverse über ihm (sonst auf 4,5 m); Uplights und Nebelgeräte stehen auf dem Boden bzw. auf dem Podest darunter.
 
+6. **Mehr als 50 Objektarten** in Gruppen: Gebäude (Wand, Säule, Pfeiler, Tür, Fenster, Notausgang, Empore, Treppe, Rampe, Geländer, Deckenbalken, Nische, Stromanschluss), Bühne und Technik (Podest, Stufen, Traverse, Traversenturm, Hängezug, Lichtstativ, Leinwand, LED-Wand, Bildschirm, Lautsprecher, Subwoofer, Bühnenmonitor, Technikplatz/FOH, Kamera, Schlagzeug- und Chorpodest, Vorhang, Prospekt, Nebel/Hazer), Kirche (Altar, Kanzel, Taufbecken, Kreuz, Orgel, Kerzenständer, Bankreihen, Weihnachtsbaum), Möbel (Stuhlreihen, Stuhl, Tisch, runder Tisch, Theke, Klavier, Schrank, Teppich), Personen und Pflanzen sowie **Text**, **Maßlinie**, **Linie**, **Bogen** und **Bereich markieren**.
+7. **Texte** und **Maßlinien**: Text eintragen und Schriftgröße in Metern wählen; die Maßlinie zeigt ihre Länge automatisch an (optional mit Beschriftung).
+8. **Farbe** jedes Objekts frei wählen (auch mit der Pipette vom Bildschirm), Objekte **sperren** (nicht mehr verschiebbar), **in 3D ausblenden**, **ausrichten** (mittig, an eine Wand) und **nach vorne/hinten** legen.
+9. In 2D dreht der **Kreis über dem Objekt** (15°-Schritte, mit Alt frei). **Mausrad** zoomt, **leere Fläche ziehen** verschiebt die Ansicht, **0** zeigt wieder den ganzen Raum. In 3D gibt es feste **Kameraansichten** (Übersicht, Vorne, Seite, Oben, Bühne).
+10. **Rückgängig/Wiederholen** (Strg/Cmd+Z, Strg/Cmd+Umschalt+Z) für alle Raumänderungen; **Ansicht als Bild speichern** (Kamera-Symbol) legt 2D als SVG, 3D als PNG ab.
+
 Ändert man später die Raumgröße, bleiben alle Positionen in Metern erhalten. In 3D werden Wände zur Kamera hin durchsichtig, damit man in den Raum sieht. Der gedruckte Bühnenplan ist jetzt maßstäblich mit Meterraster und Maßstabsbalken.
 
 ## Start- und Endszene, Priorität
@@ -45,7 +51,7 @@ In der 2D- und 3D-Ansicht der Bühnenansicht lässt sich der ganze Raum maßstä
 
 ## Ausdrucke: Stand und QR-Code
 
-- Jede gedruckte Seite trägt unten links **„Stand: TT.MM.JJJJ HH:MM“** (Zeitpunkt des Ausdrucks). Das gilt für das Druckzentrum, Tabellen, Prüfprotokolle und Inventaretiketten; die Anleitungen zeigen den Stand ihrer letzten Änderung.
+- Jede gedruckte Seite trägt unten links **„Stand: TT.MM.JJJJ HH:MM · Gedruckt von …“** (Zeitpunkt des Ausdrucks und wer gedruckt hat). Den Namen unter **Einstellungen → Dein Name** eintragen; am Computer wird anfangs der Name des Benutzerkontos vorgeschlagen. Das gilt für das Druckzentrum, Tabellen, Prüfprotokolle und Inventaretiketten; die Anleitungen zeigen den Stand ihrer letzten Änderung.
 - **Bühnenplan mit QR-Code:** Im Druckzentrum beim Dokument „Bühnenplan“ unter **Optionen** „QR-Code zum Online-Ansehen“ anhaken. Der QR-Code öffnet den Plan auf https://cmoere.github.io/lichtregie/buehnenplan/ – mit 2D- und 3D-Ansicht und Geräteliste. Der Plan steckt vollständig im QR-Code; er wird nicht hochgeladen und nirgends gespeichert.
 
 ## Arbeitsfläche
@@ -74,6 +80,18 @@ Die Vorschau vermisst die endgültigen Seiten, zeigt Miniaturen und unterstützt
 
 Der **Etiketteneditor** arbeitet mit Echtmaßen und bietet Vorlagen für Etiketten und Beschriftungsband. Geräte- und Kabeldaten, Text, Rahmen, Linien, Logo, QR und Code 128 lassen sich positionieren, skalieren und ausrichten. Etiketten können als PDF, SVG und PNG ausgegeben werden. Die lokale Stapelverarbeitung unterstützt bis zu 100 Etiketten je Auftrag. Etikettendrucker werden über den Betriebssystemtreiber bedient. Das Kalibrieretikett unter **Einstellungen → Hardware prüfen** nutzt eine 30-mm-Referenzlinie. Die Wahl der tatsächlichen Größe im Druckertreiber ist für die Kalibrierung erforderlich.
 
+## Verlauf
+
+Unter **Verlauf und Meldungen** steht dauerhaft, was auf diesem Computer passiert ist: gespeicherte Szenen, DMX-Ausgabe an/aus, Importe, Raumänderungen, Ausdrucke, Warnungen und Fehler – jeweils mit Zeitpunkt, Person und Bereich. Die Liste lässt sich durchsuchen, nach Art, Bereich und Datum filtern, als Tabelle (CSV) speichern und über das Druckzentrum drucken. Gespeichert werden die letzten 5.000 Einträge.
+
+## Farben vom Bildschirm
+
+Neben jedem Farbfeld und am Farbrad im Lightkey-Bereich sitzt ein **Pipetten-Symbol**. Ein Klick darauf, dann irgendwo auf dem Bildschirm klicken – die Farbe wird übernommen (Esc bricht ab).
+
+## Sprache
+
+Die Sprache (Deutsch/English) wird nur noch unter **Einstellungen → Sprache** gewechselt. PGB Light speichert das Projekt und startet danach neu.
+
 ## Eingebaute KI
 
 PGB Light bringt eine eigene KI mit. Sie läuft komplett auf diesem Computer: **kostenlos, ohne Konto, ohne Internet und ohne zusätzliche Installation**. Nur das Sprachmodell wird einmalig geladen.
@@ -91,6 +109,10 @@ Was die KI kann:
 
 PDF-Text und Texterkennung in Bildern laufen in PGB Light selbst; Zusatzprogramme wie `pdftotext` oder Tesseract sind nicht mehr nötig. Gescannte PDF-Seiten ohne Text am besten als Foto oder Screenshot hinzufügen.
 
+**Eingabe im KI-Assistenten:** **Enter** sendet, **Umschalt+Enter** macht eine neue Zeile, **↑/↓** holen frühere Fragen zurück, **Esc** bricht eine laufende Antwort ab. Bilder (z. B. Screenshots aus Handbüchern) können mit Strg/Cmd+V eingefügt oder hineingezogen werden. Unter jeder Antwort gibt es **Kopieren**.
+
+**Stabilität:** Startet die KI mit der Grafikkarte nicht, versucht PGB Light es automatisch nur mit dem Prozessor und kleinerem Speicher. Zu lange Texte und Verläufe werden gekürzt statt abzubrechen; nach einem Fehler startet die KI beim nächsten Mal frisch. Der Download versucht es bei Verbindungsabbrüchen selbst erneut und setzt fort; hängende Verbindungen werden nach 60 Sekunden neu aufgebaut.
+
 Hinweise: Empfohlen sind 8 GB Arbeitsspeicher. Auf Mac mit Apple-Chip ist die KI am schnellsten; auf älteren Windows-PCs kann eine Profilanalyse einige Minuten dauern. Während die DMX-Ausgabe läuft, pausiert die Profilanalyse, damit das Licht Vorrang hat. Das Modell lässt sich unter **Einstellungen → Eingebaute KI** wieder entfernen.
 
 Optional kann weiterhin ein eigenes [Ollama](https://docs.ollama.com/) mit beliebigen Modellen verwendet werden; es erscheint dann zusätzlich in der Modellauswahl.
@@ -98,6 +120,10 @@ Optional kann weiterhin ein eigenes [Ollama](https://docs.ollama.com/) mit belie
 ## Gerätebibliothek und Gerätetypen
 
 Die Bibliothek enthält neben eigenen Profilen den kompletten Gerätekatalog der [Open Fixture Library](https://open-fixture-library.org/) (MIT-Lizenz) und die Gerätedefinitionen von [QLC+](https://github.com/mcallegari/qlcplus) (Apache-2.0): zusammen rund 2.270 Geräte von etwa 220 Herstellern, dazu über 30 **allgemeine Vorlagen** für typische günstige Geräte (z. B. LED-PAR mit 6, 7, 8 oder 10 Kanälen, RGBWA+UV, Tunable White, Moving Head Wash/Spot/Beam, Scanner, Laser, Nebel und Hazer), darunter Robe, Martin, Chauvet, ADJ, Cameo, Eurolite, Stairville, Showtec, Briteq, Clay Paky, GLP, Ayrton, Elation, ETC und ARRI. Die Werte stammen aus der Community-Datenbank und müssen vor dem Einsatz mit dem Handbuch geprüft werden.
+
+**Ape Labs** (LightCan, ApeStick4, ApeLight mini/maxi, MobiLight4, ApeLight ART) ist mit den DMX-Modi aus den Herstelleranleitungen enthalten (4C RGBW, 8C RGBW 16 Bit, 3C Dimmer/Programm/Tempo). Die Akku-Leuchten werden kabellos über einen W-APE-Transceiver per DMX angesteuert; Gruppe, Adresse und Modus stellt man am Transceiver ein. Von **Botex** gibt es den LED X-Dimmer 3 Pro sowie Dimmerpacks und Stroboskop aus der QLC+-Bibliothek.
+
+**LED-Streifen:** Vorlagen für einfarbige, Tunable-White-, RGB-, RGBW- und RGB+CCT-Streifen hinter einem DMX-Decoder (mit und ohne Master-Dimmer) sowie Pixel-Streifen mit 10, 30, 60 und 170 RGB-Pixeln.
 
 Beim Erstellen oder Bearbeiten eines Profils wird der **Gerätetyp** über eine Auswahl mit Symbolen gewählt (bewegte Scheinwerfer, LED und Farbe, Theater und Halogen, Effekte und Atmosphäre, Steuerung und Strom, Sicherheit) – mit Suche, z. B. „Nebel“ oder „PAR“. Das Herstellerfeld schlägt bekannte Hersteller vor.
 
@@ -193,6 +219,10 @@ Der Bereich **Lightkey** arbeitet wie Lightkey auf dem Mac. **Lightkey-Projekt i
 - **Programmierung:** Presets, Preset-Gruppen (auch „nur eines aktiv“), Sequenzen, Cues mit Ein- und Ausblendzeit, Haltezeit, Priorität und Intensität.
 - **Live-Seiten:** Cue-Tasten, Fader, Frames mit Modifiern und Pfeilen, Textfelder und Cuelisten.
 - **Zuordnungen:** MIDI- und Tastaturzuordnungen.
+- **Bühnenzeichnung:** Texte, Linien, Bögen, Rechtecke und Bilder (z. B. Lautsprecher, Schlagzeug, Musiker) der Lightkey-Bühne werden zu Raumobjekten in 2D/3D und im gedruckten Bühnenplan. Die Geräte werden mit der Zeichnung zusammen über den Plan verteilt.
+- **Standardwerte und Lieblingsfarben:** Das Lightkey-Preset „Defaults“ gilt als unterste Ebene (was ein Gerät zeigt, wenn nichts anderes aktiv ist); die Lieblingsfarben erscheinen im Farbrad.
+
+Das mitgelieferte **Gottesdienst-Projekt** auf der Startseite ist schreibgeschützt. Mit **Kopie** bzw. **Bearbeitbare Kopie anlegen** entsteht eine Fassung, in der alles bearbeitet werden kann. **Neu erstellen** baut das geschützte Projekt nach einem Update neu aus der Lightkey-Datei auf (z. B. um die Bühnenzeichnung zu übernehmen); Kopien bleiben unverändert.
 
 Überschneiden sich die Lightkey-Adressen mit vorhandenen Geräten, legt PGB Light die neuen Geräte auf Wunsch in freie virtuelle Universen. Was PGB Light nicht vollständig nachbildet, steht im **Importbericht**.
 
