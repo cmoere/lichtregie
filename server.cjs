@@ -19,6 +19,7 @@ const {getLocalKnowledge} = require("./lib/local-knowledge.cjs");
 const {createInventoryApi} = require("./lib/inventory-api.cjs");
 const {createFirebaseWorkspace} = require("./lib/firebase-workspace.cjs");
 const {createSessionStore} = require("./lib/firebase-session-store.cjs");
+const {createRegieLink} = require("./lib/regie-link.cjs");
 const {createIncidentControl} = require("./lib/incident-control.cjs");
 const {createShowWorkspace} = require("./lib/show-workspace.cjs");
 const {createProjectLibrary} = require("./lib/project-library.cjs");
@@ -47,6 +48,7 @@ const outputs = createOutputManager({euroliteUsb, assertOutputAllowed:(definitio
 let profileAi;
 let localAssistant;
 let builtinAi;
+let regieLink;
 // llama.cpp cannot open model files below paths with umlauts on Windows (e.g. C:\Users\Jürgen):
 // use the public folder there.
 function aiModelDirectory(base) {
@@ -72,9 +74,9 @@ const scripts = ["show-model", "patch-model", "universe-output", "profile-model"
   "print-document", "print-stand", "print-center", "print-sources", "label-editor", "label-model", "monitor-window","firebase-workspace",
   "commands", "keyboard-settings", "programmer-command", "show-project", "remote-workspace", "show-merge",
   "music-model", "music-audio", "music-engine", "music-workspace", "timecode", "ltc-worklet", "i18n", "safety-guide", "safety-procedures",
-  "protocol-model", "protocol-workspace", "lucide-icons", "update-settings", "lightkey-archive", "lightkey-import", "lightkey-engine", "lightkey-workspace", "lightkey-control", "lightkey-effects", "lightkey-fixtures", "lightkey-palette", "lightkey-ui", "lightkey-controls", "streamdeck", "streamdeck-model", "streamdeck-hid", "help", "app-lock", "builtin-ai", "fixture-type-icons", "fixture-catalogue-worker", "manufacturers", "inspection-page", "inspection-controls", "protocol-photos", "scan-qr", "language-flags", "project-library", "demo-project", "stage-view", "room-model", "stage-share", "qr-code", "three", "print-stand", "eyedropper", "history"];
+  "protocol-model", "protocol-workspace", "lucide-icons", "update-settings", "lightkey-archive", "lightkey-import", "lightkey-engine", "lightkey-workspace", "lightkey-control", "lightkey-effects", "lightkey-fixtures", "lightkey-palette", "lightkey-ui", "lightkey-controls", "streamdeck", "streamdeck-model", "streamdeck-hid", "help", "app-lock", "builtin-ai", "fixture-type-icons", "fixture-catalogue-worker", "manufacturers", "inspection-page", "inspection-controls", "protocol-photos", "scan-qr", "language-flags", "project-library", "demo-project", "stage-view", "room-model", "stage-share", "qr-code", "three", "print-stand", "eyedropper", "history", "ambient", "ambient-colors"];
 const styles = ["fixture-library", "profile-ai", "patch-grid", "profile-controls", "inventory", "inventory-planning", "inventory-operations",
-  "technical-table", "workspace", "local-assistant", "print-center", "label-editor", "monitor-window", "music-workspace","inspection","operator-design","lightkey","streamdeck","help","app-lock","builtin-ai","start-page","stage-view"];
+  "technical-table", "workspace", "local-assistant", "print-center", "label-editor", "monitor-window", "music-workspace","inspection","operator-design","lightkey","streamdeck","help","app-lock","builtin-ai","start-page","stage-view","ambient"];
 const publicFiles = new Map([
   ["/", ["index.html", "text/html; charset=utf-8"]],
   ["/monitor", ["monitor-window.html", "text/html; charset=utf-8"]],
@@ -228,6 +230,20 @@ async function route(req, res) {
         return response(res, error.status || 400, {error: error.message});
       }
     }
+    // GottesdienstRegie (slide colours for the ambient light): read-only link in the local network.
+    if (req.method === "POST" && req.url === "/regie-link") {
+      const {action, address, index, revision} = await requestJson(req);
+      try {
+        if (action === "status") return response(res, 200, regieLink.status());
+        if (action === "connect") return response(res, 200, await regieLink.connect(address));
+        if (action === "disconnect") return response(res, 200, regieLink.disconnect());
+        if (action === "state") return response(res, 200, await regieLink.state());
+        if (action === "frame") return response(res, 200, await regieLink.frame({index, revision}));
+        return response(res, 400, {error: "Unbekannte Aktion."});
+      } catch (error) {
+        return response(res, error.status || 400, {error: error.message});
+      }
+    }
     if (req.method === "POST" && req.url === "/app-lock") {
       const {action, password, current, mode, onStart, username} = await requestJson(req);
       try {
@@ -368,6 +384,7 @@ async function startServer({inventoryPath = process.env.LICHTREGIE_INVENTORY_DB 
     isBusy:()=>probing || openingOutputs || outputs.busy});
   inventory = createInventoryApi(inventoryPath, inventoryEnvironment);
   appLock = createAppLock({file: inventoryPath + ".app-lock.json"});
+  regieLink = createRegieLink({file: inventoryPath + ".gottesdienstregie.json"});
   firebaseWorkspace.setInventory(inventory);
   if (secureStore) firebaseWorkspace.setSessionStore(createSessionStore({file:inventoryPath+(firebaseEmulator?".firebase-emulator-sessions.bin":".firebase-sessions.bin"),
     encrypt:secureStore.encrypt,decrypt:secureStore.decrypt,available:secureStore.available}));

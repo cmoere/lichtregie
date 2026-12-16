@@ -24,7 +24,7 @@ const map = {
   external:"ExternalLink", laser:"Crosshair", flash:"Flashlight", radiation:"Radiation", scan:"ScanEye",
   megaphone:"Megaphone", checklist:"ClipboardList", book:"BookOpen", listChecks:"ListChecks", arrowRight:"ArrowRight",
   more:"Ellipsis", info:"Info", chevron:"ChevronDown", gauge:"Gauge", streamdeck:"Grid2x2",
-  pipette:"Pipette", type:"Type", ruler:"Ruler", rotate:"RotateCw", zoomIn:"ZoomIn", zoomOut:"ZoomOut", camera:"Camera",
+  pipette:"Pipette", slides:"Presentation", type:"Type", ruler:"Ruler", rotate:"RotateCw", zoomIn:"ZoomIn", zoomOut:"ZoomOut", camera:"Camera",
   alignCenter:"AlignHorizontalJustifyCenter", layers:"Layers"
 };
 const icons = {};

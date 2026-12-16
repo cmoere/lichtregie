@@ -88,6 +88,31 @@ Die Vorschau vermisst die endgültigen Seiten, zeigt Miniaturen und unterstützt
 
 Der **Etiketteneditor** arbeitet mit Echtmaßen und bietet Vorlagen für Etiketten und Beschriftungsband. Geräte- und Kabeldaten, Text, Rahmen, Linien, Logo, QR und Code 128 lassen sich positionieren, skalieren und ausrichten. Etiketten können als PDF, SVG und PNG ausgegeben werden. Die lokale Stapelverarbeitung unterstützt bis zu 100 Etiketten je Auftrag. Etikettendrucker werden über den Betriebssystemtreiber bedient. Das Kalibrieretikett unter **Einstellungen → Hardware prüfen** nutzt eine 30-mm-Referenzlinie. Die Wahl der tatsächlichen Größe im Druckertreiber ist für die Kalibrierung erforderlich.
 
+## Folienfarben aus GottesdienstRegie
+
+Das Ambiente-Licht (z. B. Wandfluter) übernimmt die Hintergrundfarben der Folien, die GottesdienstRegie auf dem Windows-Rechner zeigt.
+
+**Einrichten (einmalig)**
+1. Mac (PGB Light) und Windows-Rechner (GottesdienstRegie) sind im selben Netzwerk.
+2. In GottesdienstRegie: **Einstellungen → Anzeige & Web-Steuerung → „+ Lichtoperator“**.
+3. In PGB Light: **Folienfarben → Verbinden** (Adresse `regie.local`, wird automatisch gefunden). Beim ersten Mal fragt der Mac, ob PGB Light auf das lokale Netzwerk zugreifen darf – mit „Erlauben“ bestätigen.
+4. Unter **Einstellungen** die Scheinwerfer für das Ambiente ankreuzen und **„Ambiente folgt den Folien“** einschalten.
+
+Die Verbindung läuft über HTTPS. PGB Light merkt sich beim ersten Verbinden den Zertifikats-Fingerabdruck von GottesdienstRegie (unten auf der Seite; er muss mit dem in GottesdienstRegie übereinstimmen) und spricht danach nur noch mit genau diesem Rechner. PGB Light liest nur – es steuert GottesdienstRegie nicht.
+
+**Jetzt und als Nächstes**
+- **Jetzt:** aktuelles Element (z. B. Lied) mit seiner Farbe.
+- **Als Nächstes:** das nächste Element mit der Farbe, die dann kommt – aus der Folienvorschau oder, wenn es noch weiter entfernt ist, die Farbe vom letzten Mal (Lieder kommen wieder).
+- Woher die Farbe kommt, steht darunter: aus der Folie, eigene Farbe, vom letzten Mal.
+
+**Selbst anpassen**
+- **Farbe anpassen** an einem Element: automatisch aus der Folie, **eigene Farbe** oder **kein Ambiente**. Eigene Farben gelten für dieses Element auch in späteren Gottesdiensten.
+- **Zwei Farben:** zweite Farbe dazunehmen und wählen: **Mischen** (alle Scheinwerfer zeigen die Mischfarbe) oder **Abwechselnd verteilen** (Farbe 1, 2, 1, 2 …). Hat eine Folie selbst zwei Hauptfarben, gilt dieselbe Wahl.
+- **Sofort-Farbe:** setzt sofort eine oder zwei Farben, bis „Zurück zu den Folien“ gedrückt wird.
+- Einstellungen: Überblendzeit, höchste Helligkeit, Weiß als warmes Weiß, blasse Farben kräftiger, Verhalten bei Folien ohne Farbe und im Vor-/Nachprogramm.
+
+Die Einstellungen und eigenen Farben gelten auf diesem Computer für alle Projekte, auch für das schreibgeschützte Gottesdienst-Projekt. Alle Änderungen stehen im Verlauf.
+
 ## Verlauf
 
 Unter **Verlauf und Meldungen** steht dauerhaft, was auf diesem Computer passiert ist: gespeicherte Szenen, DMX-Ausgabe an/aus, Importe, Raumänderungen, Ausdrucke, Warnungen und Fehler – jeweils mit Zeitpunkt, Person und Bereich. Die Liste lässt sich durchsuchen, nach Art, Bereich und Datum filtern, als Tabelle (CSV) speichern und über das Druckzentrum drucken. Gespeichert werden die letzten 5.000 Einträge.

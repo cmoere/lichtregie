@@ -5,8 +5,8 @@ import {attachIcon} from "./icons.mjs";
    "live": only live operation (Live, Lightkey, emergency, help, Stream Deck) stays open.
    "full": a lock screen covers everything until the password is entered. */
 
-export const liveViews = new Set(["live", "lightkey", "incident", "help", "safety-guide"]);
-export const liveRoutes = new Set(["live", "lightkey", "incident", "help", "safety-guide"]);
+export const liveViews = new Set(["live", "lightkey", "incident", "help", "safety-guide", "ambient"]);
+export const liveRoutes = new Set(["live", "lightkey", "incident", "help", "safety-guide", "ambient"]);
 
 export function mountAppLock({root, request, toolbar, settingsHost, onChange, status, onEmergency}) {
   let state = {configured: false, locked: false, mode: "live", onStart: false};

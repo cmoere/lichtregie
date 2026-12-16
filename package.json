@@ -1,6 +1,6 @@
 {
   "name": "lichtregie",
-  "version": "0.24.0",
+  "version": "0.25.0",
   "private": true,
   "productName": "Lichtregie",
   "main": "desktop.cjs",
@@ -92,7 +92,8 @@
       "extendInfo": {
         "NSMicrophoneUsageDescription": "PGB Light analysiert den ausgewählten Audioeingang lokal für die Musik-Lichtshow.",
         "NSCameraUsageDescription": "PGB Light verwendet die Kamera auf Anforderung zum Scannen von Inventar- und Prüf-QR-Codes.",
-        "NSAudioCaptureUsageDescription": "PGB Light analysiert den freigegebenen Systemton lokal für die Musik-Lichtshow."
+        "NSAudioCaptureUsageDescription": "PGB Light analysiert den freigegebenen Systemton lokal für die Musik-Lichtshow.",
+        "NSLocalNetworkUsageDescription": "PGB Light verbindet sich im lokalen Netzwerk mit DMX-Interfaces (Art-Net/sACN) und mit GottesdienstRegie, um Folienfarben für das Ambiente-Licht zu übernehmen."
       },
       "identity": "-",
       "notarize": false
