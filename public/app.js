@@ -2173,8 +2173,14 @@ function forgetSession() {
 async function startDmx() {
   if (busy || session) return;
   if (!workstation?.authorized || workstation.mode==="remote") {
-    showView("projects");
-    status(workstation?.mode==="remote" ? "Physische Ausgabe ist im Remote-Modus gesperrt." : "Registriere zuerst den Veranstaltungsarbeitsplatz lokal.","warning");
+    // Instead of sending people to a settings area: ask right here (the desktop app shows its own confirmation).
+    if (workstation?.remoteOnly || !window.lichtregie?.authorizeLocalWorkspace) {
+      status(workstation?.mode==="remote" ? "Im Vorbereitungsmodus wird kein echtes Licht angesteuert." : "Die DMX-Ausgabe ist nur in der Desktop-App möglich.","warning");
+      return;
+    }
+    remoteWorkspace?.leaveRemote();
+    status(workstation?.mode==="remote" ? "Bestätige den Wechsel zum normalen Betrieb, dann „DMX starten“ erneut drücken." :
+      "Bestätige einmalig, dass dieser Computer das Licht steuern darf, dann „DMX starten“ erneut drücken.","warning");
     return;
   }
   outputProblem = "";
@@ -2203,6 +2209,8 @@ async function startDmx() {
     }
     status("DMX-Ausgabe aktiv · " + destinations.length + (destinations.length === 1 ? " Universum" : " Universen"));
     transmission = setInterval(transmit, 40);
+    // Lightkey projects: "DMX starten" also sends the Lightkey cues (no second button needed).
+    if (usesLightkey()) lightkeyWorkspace.setLive(true);
     const startScene = state.cues.findIndex(cue => cue.startup);
     if (startScene >= 0 && !incidentFrames) setTimeout(() => { if (session) { state.blackout = false; playCue(startScene); renderDmx(); } }, 0);
   } catch (error) {
@@ -2942,6 +2950,33 @@ const nav = [
     mainItem("settings","Einstellungen","settings")
   ]]
 ];
+// Simple navigation: one entry per task, plain words. Whether light is played/built in the Lightkey area or
+// with the classic scenes depends on the project – the user just sees "Live spielen" and "Licht programmieren".
+const usesLightkey=()=>Boolean(lightkeyWorkspace?.inUse);
+const openPlay=()=>{ if (usesLightkey()) { showView("lightkey"); lightkeyWorkspace.showTab("live"); } else showView("live"); };
+const openBuild=()=>{ if (usesLightkey()) { showView("lightkey"); lightkeyWorkspace.showTab("palette"); } else showView("setup"); };
+const simpleNav = [
+  ["Licht",[
+    item("start","Startseite","home",()=>{showView("start");projectLibrary?.refresh();}),
+    item("live","Live spielen","play",openPlay),
+    item("build","Licht programmieren","bulb",openBuild),
+    subItem("stage","Bühne und Raum","stage","setup","stage-hits")
+  ]],
+  ["Geräte",[
+    mainItem("patch","Meine Geräte","patch"),
+    modal("add-fixture","Gerät hinzufügen","plus",()=>library.open({page:"add"})),
+    item("interfaces","DMX-Anschluss","plug",()=>showView("outputs"),{view:"outputs"}),
+    item("streamdeck","Stream Deck","streamdeck",()=>{showView("streamdeck");streamDeck?.refresh();})
+  ]],
+  ["Hilfe und mehr",[
+    item("help","Hilfe","book",()=>{showView("help");help?.refresh();}),
+    item("assistant","KI-Hilfe","bot",()=>showView("assistant")),
+    modal("print","Drucken","print",()=>printCenter.open()),
+    item("diagnostics","Verlauf","listChecks",()=>showView("notices")),
+    item("incident","Notfall","siren",()=>showView("incident")),
+    mainItem("settings","Einstellungen","settings")
+  ]]
+];
 const textEntry = "input,textarea,select,[contenteditable=true],[role=textbox]";
 const commands = createCommands({
   state:()=>({view, modal:Boolean(root.querySelector("dialog[open]")), learning:keyboard?.learning(),
@@ -2979,7 +3014,7 @@ const searchAreas = {
   live:["Szenen"],setup:["Geräte","Szenen","Presets"],patch:["Geräte","Universen","Geräteprofile"],outputs:["Universen"],
   overview:["Geräte","Szenen","Inventar"],events:["Wartung"],notices:["Wartung"],settings:["Befehle"]
 };
-workspace = mountWorkspace(root,{navigation:nav,
+workspace = mountWorkspace(root,{navigation:nav,simpleNavigation:simpleNav,
   allow:id=>appLock?.mode!=="live" || liveRoutes.has(id),
   actions:{
     undo:()=>commands.run("edit.undo","toolbar"),redo:()=>commands.run("edit.redo","toolbar"),
@@ -3099,6 +3134,7 @@ function applyLightkeyImport(result) {
   return new Set([...known, ...added.map(fixture => fixture.id)].filter(fixtureId => result.fixtures.some(fixture => fixture.id === fixtureId)));
 }
 lightkeyWorkspace=mountLightkeyWorkspace(field("lightkey-desk"),{
+  startOutput:()=>startDmx(),
   getState:()=>state,
   save:lightkey=>{state.lightkey=lightkey;persist();},
   applyImport:applyLightkeyImport,
@@ -3271,6 +3307,8 @@ remoteWorkspace=mountRemoteWorkspace(field("remote-workspace"),{
   onStatus:({workstation:next,current,saving,problem,description})=>{
     const changed=workstation?.mode!==next?.mode || workstation?.authorized!==next?.authorized;
     workstation=next;
+    field("mode-banner").hidden=next?.mode!=="remote";
+    field("mode-banner-leave").hidden=Boolean(next?.remoteOnly);
     field("workstation-status").textContent=description;
     field("simulation-controls").hidden=next?.mode!=="remote";
     if (next?.mode==="remote") {
@@ -3422,12 +3460,18 @@ document.addEventListener("keydown", event => {
   catch(error) {status(error.message,"error");}
 });
 // Sidebar: "Einfach" shows only what is needed to run the light, "Alle Bereiche" shows everything.
+// "Profi-Ansicht" (Settings): all areas instead of the simple, task-based menu.
 function setNavMode(mode) {
   root.dataset.navMode=mode;
-  for (const control of document.querySelectorAll("[data-nav-mode]")) control.setAttribute("aria-pressed",String(control.dataset.navMode===mode));
+  workspace.setSimple(mode!=="all");
+  if (field("pro-view")) field("pro-view").checked=mode==="all";
   try { localStorage.setItem("pgb-light-nav-mode",mode); } catch {}
 }
-for (const control of document.querySelectorAll("[data-nav-mode]")) control.addEventListener("click",()=>setNavMode(control.dataset.navMode));
+field("mode-banner-leave").addEventListener("click",()=>remoteWorkspace?.leaveRemote());
+field("pro-view")?.addEventListener("change",event=>{
+  setNavMode(event.currentTarget.checked?"all":"simple");
+  status(event.currentTarget.checked?"Profi-Ansicht eingeschaltet: alle Bereiche sichtbar.":"Einfache Ansicht eingeschaltet.");
+});
 try { setNavMode(localStorage.getItem("pgb-light-nav-mode")==="all" ? "all" : "simple"); } catch { setNavMode("simple"); }
 
 // Geräteplan views: flat plan (editable), 2D top view and 3D view with beams.
@@ -3910,7 +3954,7 @@ projectLibrary=mountProjectLibrary(field("start-content"),{
     if (!counts) throw Error("Die Lightkey-Vorlage konnte nicht übernommen werden.");
   },
   blocked:()=>session || busy ? localize("Beende zuerst die DMX-Ausgabe, dann kannst du das Projekt wechseln.") :
-    workstation?.mode==="remote" ? localize("Im Remote-Programmiermodus verwaltest du Projekte unter „Projekte und Arbeitsplätze“.") :
+    workstation?.mode==="remote" ? localize("Du bist im Vorbereitungsmodus. Klicke oben auf „Zurück zum normalen Betrieb“, dann kannst du hier Projekte wechseln.") :
     appLock?.locked ? localize("PGB Light ist gesperrt.") : "",
   openLive:()=>showView("live"),
   status

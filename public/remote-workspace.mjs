@@ -57,11 +57,11 @@ export function mountRemoteWorkspace(host,{request,localAuthorization,getProject
     const control=el("button",label);control.type="button";
     control.addEventListener("click",()=>perform(action));return control;
   };
-  const remote=button("Remote-Programmierung öffnen",async()=>{
+  const remote=button("Vorbereitungsmodus öffnen (ohne Licht)",async()=>{
     workstation=await send("remote");
     await loadActive();
   });
-  const local=button("Veranstaltungsarbeitsplatz anmelden",async()=>{
+  const local=button("Zurück zum normalen Betrieb",async()=>{
     await flush();
     const result=await localAuthorization?.();
     if (result) {workstation=result;current=null;activate(null,null);}
@@ -105,8 +105,8 @@ export function mountRemoteWorkspace(host,{request,localAuthorization,getProject
 
   function describe() {
     const remote=workstation?.mode==="remote";
-    const description=remote ? `Remote-Programmierung · ${current ? (saveError ? "Speicherung blockiert" : waiting || saving ? "Speicherung ausstehend" : `Lokal gespeichert · Revision ${current.revision}`) : "Kein Projekt geöffnet"}`
-      : workstation?.authorized ? "Veranstaltungsarbeitsplatz · registriert" : "Veranstaltungsarbeitsplatz";
+    const description=remote ? `Vorbereitungsmodus (ohne Licht) · ${current ? (saveError ? "Speicherung blockiert" : waiting || saving ? "Speicherung ausstehend" : `gespeichert · Stand ${current.revision}`) : "kein Projekt geöffnet"}`
+      : workstation?.authorized ? "Lichtpult-Betrieb" : "Lichtpult-Betrieb · noch nicht freigegeben";
     mode.textContent=workstation?.workstation ? `${description} · Arbeitsplatz ${workstation.workstation}` : description;
     onStatus({workstation,current,saving:Boolean(waiting || saving),problem:saveError,description});
     remoteButtonState(remote);
@@ -241,7 +241,10 @@ export function mountRemoteWorkspace(host,{request,localAuthorization,getProject
     workstation=await send("remote");
     activateRecord(await send("create",{project:validated}));describe();
   }
-  return {schedule,flush,exportCurrent,openProject,refresh:()=>perform(async()=>{}),async initialize(){
+  return {schedule,flush,exportCurrent,openProject,refresh:()=>perform(async()=>{}),
+    /** Back to normal operation on this computer (same as "Veranstaltungsarbeitsplatz anmelden"). */
+    leaveRemote(){ if (!workstation?.remoteOnly) local.click(); },
+    async initialize(){
     workstation=await send("status");await loadActive();describe();
   }};
 }

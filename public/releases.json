@@ -6,6 +6,61 @@
   ],
   "versions": [
     {
+      "line": "0.24",
+      "builds": [
+        {
+          "version": "0.24.0",
+          "releaseDate": "2026-12-16",
+          "overview": {
+            "label": {
+              "de": "Viel einfacher",
+              "en": "Much simpler"
+            },
+            "text": {
+              "de": "Einfaches Menü, ein Weg zum Licht, ein Knopf für DMX und verständliche Begriffe statt Arbeitsplatz-Modi.",
+              "en": "Simple menu, one way to light, one button for DMX and plain words instead of workstation modes."
+            }
+          },
+          "sections": {
+            "new": [
+              {
+                "label": {
+                  "de": "Einfaches Menü",
+                  "en": "Simple menu"
+                },
+                "text": {
+                  "de": "Nur noch Licht, Geräte und Hilfe; alles Weitere in der Profi-Ansicht.",
+                  "en": "Only light, fixtures and help; everything else in pro view."
+                }
+              },
+              {
+                "label": {
+                  "de": "Vorbereitungsmodus",
+                  "en": "Preparation mode"
+                },
+                "text": {
+                  "de": "Klarer Hinweis und ein Knopf zurück zum normalen Betrieb.",
+                  "en": "Clear notice and one button back to normal operation."
+                }
+              }
+            ],
+            "improved": [
+              {
+                "label": {
+                  "de": "Lichtpult",
+                  "en": "Lighting desk"
+                },
+                "text": {
+                  "de": "„Live spielen“ und „Licht programmieren“ öffnen automatisch das Richtige; ein Knopf für die DMX-Ausgabe.",
+                  "en": "“Play live” and “Program light” open the right place; one button for DMX output."
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
       "line": "0.23",
       "builds": [
         {
