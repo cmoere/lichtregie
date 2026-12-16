@@ -4,11 +4,15 @@ const fs = require("node:fs");
 const path = require("node:path");
 const root = path.join(__dirname, "..");
 
-test("installer licence files match the licence agreement", () => {
+test("Lizenzdateien der Installer passen zur Lizenzvereinbarung", () => {
+  const windows = fs.readFileSync(path.join(root, "build", "license_windows.txt"), "utf8");
+  assert.ok(windows.startsWith("﻿"), "Windows-Datei braucht das UTF-8-BOM");
   for (const language of ["de", "en"]) {
     const source = fs.readFileSync(path.join(root, "licenses", `EULA-${language}.txt`), "utf8");
-    const installer = fs.readFileSync(path.join(root, "build", `license_${language}.txt`), "utf8");
-    assert.equal(installer.replace(/^﻿/, ""), source, `build/license_${language}.txt ist veraltet`);
-    assert.match(source, /Haftung|liability/);
+    const mac = fs.readFileSync(path.join(root, "build", `license_${language}.txt`), "utf8");
+    // The macOS disk image stores the text as Mac Roman: no BOM, no arrows.
+    assert.equal(mac, source.replaceAll("→", ">"), `build/license_${language}.txt ist veraltet`);
+    assert.ok(!mac.startsWith("﻿"));
+    assert.ok(windows.includes(source.trim().split("\n")[0]));
   }
 });

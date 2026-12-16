@@ -1,4 +1,4 @@
-﻿PGB Light (Lichtregie) – End User License Agreement
+PGB Light (Lichtregie) – End User License Agreement
 
 Version: December 2026
 
@@ -14,7 +14,7 @@ PGB Light is software for controlling stage and room lighting (DMX), developed f
 2.4 All rights not expressly granted remain with the Publisher.
 
 3. Third-party components
-The software contains third-party components (e.g. Electron, three.js, Lucide, fixture data from the Open Fixture Library and QLC+, node-llama-cpp, the Qwen3 AI model). They are governed exclusively by their own licences (including MIT, ISC, Apache-2.0). The full list is available in the software under Settings → Licences and online at https://cmoere.github.io/lichtregie/lizenzen/. This agreement does not restrict any rights under those licences.
+The software contains third-party components (e.g. Electron, three.js, Lucide, fixture data from the Open Fixture Library and QLC+, node-llama-cpp, the Qwen3 AI model). They are governed exclusively by their own licences (including MIT, ISC, Apache-2.0). The full list is available in the software under Settings > Licences and online at https://cmoere.github.io/lichtregie/lizenzen/. This agreement does not restrict any rights under those licences.
 
 4. Safety
 4.1 The software sends commands to real devices. Moving lights, fog and haze machines, strobes, lasers, pyrotechnics and switched channels can endanger people and property.

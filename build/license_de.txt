@@ -1,4 +1,4 @@
-﻿PGB Light (Lichtregie) – Lizenzvereinbarung für Endnutzer
+PGB Light (Lichtregie) – Lizenzvereinbarung für Endnutzer
 
 Stand: Dezember 2026
 
@@ -14,7 +14,7 @@ PGB Light ist eine Software zur Steuerung von Bühnen- und Raumlicht (DMX), entw
 2.4 Alle Rechte, die nicht ausdrücklich eingeräumt sind, bleiben beim Herausgeber.
 
 3. Bestandteile anderer Hersteller
-Die Software enthält Komponenten Dritter (z. B. Electron, three.js, Lucide, Gerätedaten aus der Open Fixture Library und QLC+, node-llama-cpp, das KI-Modell Qwen3). Für diese gelten ausschließlich ihre eigenen Lizenzen (u. a. MIT, ISC, Apache-2.0). Die vollständige Liste steht in der Software unter Einstellungen → Lizenzen und online unter https://cmoere.github.io/lichtregie/lizenzen/. Diese Vereinbarung schränkt Rechte aus diesen Lizenzen nicht ein.
+Die Software enthält Komponenten Dritter (z. B. Electron, three.js, Lucide, Gerätedaten aus der Open Fixture Library und QLC+, node-llama-cpp, das KI-Modell Qwen3). Für diese gelten ausschließlich ihre eigenen Lizenzen (u. a. MIT, ISC, Apache-2.0). Die vollständige Liste steht in der Software unter Einstellungen > Lizenzen und online unter https://cmoere.github.io/lichtregie/lizenzen/. Diese Vereinbarung schränkt Rechte aus diesen Lizenzen nicht ein.
 
 4. Sicherheit
 4.1 Die Software sendet Steuerbefehle an echte Geräte. Bewegliche Scheinwerfer, Nebel- und Hazer-Geräte, Stroboskope, Laser, Pyrotechnik und Schaltkanäle können Menschen und Sachen gefährden.
