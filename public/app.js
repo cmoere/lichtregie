@@ -3084,7 +3084,9 @@ function applyLightkeyImport(result) {
         return objectFromMeters({kind:"line",name:item.name,color:item.color,cx:(ax+bx)/2,cy:(ay+by)/2,w:Math.max(0.05,Math.hypot(bx-ax,by-ay)),d:0.1,
           rotation:Math.round(Math.atan2(by-ay,bx-ax)*180/Math.PI)},room);
       }
-      return normalizeObject({...item,...(textScale?{size:Math.min(5,Math.max(0.15,textScale/100*room.depth))}:{})});
+      // Text size: as high as in Lightkey, but never wider than the original text box (avoids overlapping labels).
+      const fitWidth=item.text ? item.width/100*room.width/(Math.max(1,item.text.length)*0.55) : Infinity;
+      return normalizeObject({...item,...(textScale?{size:Math.min(5,Math.max(0.12,Math.min(textScale/100*room.depth,fitWidth)))}:{})});
     }).filter(Boolean);
     state.overlays=[...(state.overlays ?? []),...drawn].slice(0,300);
   }

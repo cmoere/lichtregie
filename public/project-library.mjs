@@ -132,6 +132,23 @@ export function mountProjectLibrary(host, {request, getProject, applyProject, em
     status("Gottesdienst-Projekt aus der Lightkey-Datei erstellt. Es ist schreibgeschützt – für Änderungen eine Kopie anlegen.");
   }
 
+  // Rebuilds the protected Gottesdienst project from the Lightkey file (e.g. after an update brought new import features).
+  async function rebuild(record) {
+    guard();
+    if (!confirm(`„${record.name}“ neu aus der Lightkey-Datei erstellen? Das schreibgeschützte Projekt wird ersetzt; bearbeitbare Kopien bleiben unverändert.`)) return;
+    await saveCurrent();
+    say("Gottesdienst-Projekt wird neu aus der Lightkey-Datei erstellt …");
+    applyProject({...emptyProject(), projectName: "Gottesdienst (Lightkey)"});
+    await buildService();
+    applyProject({...getProject(), projectName: "Gottesdienst (Lightkey)", locked: true});
+    const saved = await send("create", {name: "Gottesdienst (Lightkey)", kind: "template", locked: true, project: getProject()});
+    active = saved.id;
+    writeActive(active);
+    projects = await send("remove", {id: record.id});
+    say("");
+    status("Gottesdienst-Projekt neu aus der Lightkey-Datei erstellt (inklusive Bühnenzeichnung).");
+  }
+
   async function copy(id) {
     guard();
     await saveCurrent();
@@ -216,6 +233,7 @@ export function mountProjectLibrary(host, {request, getProject, applyProject, em
       if (record.id === active) actions.append(element("span", "Geöffnet", "pgb-start-open-label"));
       else actions.append(button("Öffnen", "arrowRight", () => open(record.id), "pgb-start-primary"));
       actions.append(button("Kopie", "copy", () => copy(record.id)));
+      if (record.kind === "template") actions.append(button("Neu erstellen", "refresh", () => rebuild(record)));
       if (!record.locked) actions.append(button("Umbenennen", "edit", () => rename(record)));
       if (record.id !== active) actions.append(button("Löschen", "trash", () => remove(record), "pgb-start-danger"));
       row.append(icon, text, actions);
