@@ -3,7 +3,7 @@
 const http = require("node:http");
 const crypto = require("node:crypto");
 const {SerialPort} = require("serialport");
-const {readFileSync} = require("node:fs");
+const {readFileSync,readdirSync} = require("node:fs");
 const {join,dirname} = require("node:path");
 const {mkdir} = require("node:fs/promises");
 const {homedir} = require("node:os");
@@ -81,6 +81,12 @@ const publicFiles = new Map([
   ["/", ["index.html", "text/html; charset=utf-8"]],
   ["/monitor", ["monitor-window.html", "text/html; charset=utf-8"]],
   ["/pruefung", ["inspection.html", "text/html; charset=utf-8"]],
+  ["/handbuch/", ["handbuch/index.html","text/html; charset=utf-8"]],
+  ["/handbuch/handbook.css", ["handbuch/handbook.css","text/css; charset=utf-8"]],
+  ...["handbook","handbook-page","help-content-de","help-content-en"].map(name=>
+    [`/handbuch/${name}.mjs`,[`handbuch/${name}.mjs`,"text/javascript; charset=utf-8"]]),
+  ...readdirSync(join(__dirname,"public","handbuch","help-media")).filter(name=>/^[a-z-]+\.webp$/.test(name))
+    .map(name=>[`/handbuch/help-media/${name}`,[`handbuch/help-media/${name}`,"image/webp"]]),
   ["/styles.css", ["styles.css", "text/css; charset=utf-8"]],
   ["/app.js", ["app.js", "text/javascript; charset=utf-8"]],
   ["/locale-en.json", ["locale-en.json", "application/json; charset=utf-8"]],
@@ -161,8 +167,9 @@ async function route(req, res) {
     response(res, 403, {error: "Diese App ist nur lokal aufrufbar."});
     return;
   }
-  if (req.method === "GET" && req.url !== "/pruefung" && publicFiles.has(req.url)) {
-    const {type, body} = publicFiles.get(req.url);
+  const filePath = req.url?.startsWith("/handbuch/?") ? "/handbuch/" : req.url;
+  if (req.method === "GET" && filePath !== "/pruefung" && publicFiles.has(filePath)) {
+    const {type, body} = publicFiles.get(filePath);
     return response(res, 200, body, type);
   }
   if (req.headers["x-lichtpult-key"] !== secret) {

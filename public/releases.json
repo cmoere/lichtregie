@@ -9,6 +9,46 @@
       "line": "0.25",
       "builds": [
         {
+          "version": "0.25.1",
+          "releaseDate": "2026-12-17",
+          "overview": {
+            "label": {
+              "de": "Bebildertes Handbuch",
+              "en": "Illustrated handbook"
+            },
+            "text": {
+              "de": "29 durchsuchbare Kapitel auf Deutsch und Englisch, in der App auch offline und auf der Website ohne Anmeldung.",
+              "en": "29 searchable chapters in German and English, available offline in the app and without signing in on the website."
+            }
+          },
+          "sections": {
+            "new": [
+              {
+                "label": {
+                  "de": "Hilfe zum Arbeitsbereich",
+                  "en": "Help for the current workspace"
+                },
+                "text": {
+                  "de": "F1 öffnet die Hilfe zum aktuellen Arbeitsbereich, sofern die Taste frei ist. 14 Abbildungen lassen sich vergrößern.",
+                  "en": "F1 opens help for the current workspace when the key is unassigned. You can enlarge all 14 screenshots."
+                }
+              }
+            ],
+            "improved": [
+              {
+                "label": {
+                  "de": "Hilfe im Prüfportal",
+                  "en": "Inspection portal help"
+                },
+                "text": {
+                  "de": "Im mobilen Prüfportal führt ein Link zur Anleitung für Prüfprotokolle und Fotos.",
+                  "en": "The mobile inspection portal links to instructions for inspection reports and photos."
+                }
+              }
+            ]
+          }
+        },
+        {
           "version": "0.25.0",
           "releaseDate": "2026-12-16",
           "overview": {

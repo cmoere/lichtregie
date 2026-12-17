@@ -1,5 +1,11 @@
 # PGB Light
 
+## Handbuch und Hilfe
+
+Unter **Hilfe → Handbuch** findest du die durchsuchbare Anleitung zu den Arbeitsbereichen. Sie ist in der App offline verfügbar und folgt der gewählten Sprache Deutsch oder Englisch. **F1** springt zum passenden Kapitel, wenn die Taste im Tastaturprofil frei ist. Bildschirmfotos lassen sich anklicken und vergrößern. Unter **Geführte Anleitungen** gibt es Aufgaben mit direkten Sprüngen und Statusprüfungen, etwa zum Verbinden eines Stream Decks.
+
+Das [bebilderte Handbuch auf der Website](https://cmoere.github.io/lichtregie/handbuch/) ist ohne Anmeldung verfügbar. Das mobile Prüfportal verlinkt auf das Kapitel zum Erfassen von Prüfprotokollen und Fotos.
+
 ## Startseite und Projekte
 
 Beim Start öffnet PGB Light die **Startseite** (oben in der Seitenleiste). Dort wechselst du zwischen allen Projekten auf diesem Rechner. Ein Projekt enthält Geräte, Patch, Szenen, Musikshow und den Lightkey-Bereich. Beim Wechsel wird das bisherige Projekt automatisch gespeichert.
@@ -13,7 +19,7 @@ In der Liste lassen sich Projekte öffnen, kopieren, umbenennen und löschen (da
 ## Übersichtlicher arbeiten
 
 - **Einfaches Menü:** Die Seitenleiste zeigt nur drei Gruppen:
-  - **Licht:** Startseite, **Live spielen**, **Licht programmieren**, Bühne und Raum
+  - **Licht:** Startseite, **Live spielen**, **Licht programmieren**, Bühne und Raum, Folienfarben
   - **Geräte:** Meine Geräte, Gerät hinzufügen, DMX-Anschluss, Stream Deck
   - **Hilfe und mehr:** Hilfe, KI-Hilfe, Drucken, Verlauf, Notfall, Einstellungen
 
@@ -31,7 +37,7 @@ In der **Bühnenansicht** gibt es oben drei Ansichten:
 - **2D:** Draufsicht auf die Bühne mit Gerätesymbolen und farbigen Lichtkegeln auf dem Boden.
 - **3D:** räumliche Ansicht mit Lichtstrahlen, Traversen, Wänden und Podesten. Ziehen dreht die Ansicht, Mausrad zoomt, Doppelklick setzt sie zurück.
 
-Läuft die DMX-Ausgabe, zeigen 2D und 3D das echte Licht. Ohne DMX-Ausgabe zeigen sie, was der Programmer gerade senden würde. Hängende Geräte werden auf etwa 4,5 m Höhe gezeichnet, Uplights und Nebelgeräte auf dem Boden; Moving Heads folgen Pan und Tilt.
+Bei laufender DMX-Ausgabe berechnen 2D und 3D die Darstellung aus den ausgegebenen Werten. Ohne DMX-Ausgabe verwenden sie den aktuellen Programmer. Hängende Geräte werden standardmäßig auf etwa 4,5 m Höhe gezeichnet, Uplights und Nebelgeräte auf dem Boden. Moving Heads folgen den Pan- und Tilt-Werten.
 
 ## Raum und Gebäude nachbilden (2D/3D bearbeiten)
 

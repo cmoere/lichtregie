@@ -1,5 +1,6 @@
-import {localize} from "./i18n.mjs";
+import {localize,uiLanguage} from "./i18n.mjs";
 import {attachIcon} from "./icons.mjs";
+import {mountHandbook} from "./handbuch/handbook.mjs";
 
 /* Help in PGB Light: step-by-step guides. Steps can carry a live check (done / not yet) and
    buttons that lead straight to the right place in the app. */
@@ -158,6 +159,27 @@ export function mountHelp(host, {navigate, checks = () => ({})}) {
     node.addEventListener("click", () => navigate(target));
     return attachIcon(node, icon);
   };
+  const tabs = el("div", "", "help-navigation");
+  tabs.setAttribute("role","group");
+  tabs.setAttribute("aria-label",localize("Hilfe"));
+  const overviewButton = el("button","Handbuch");
+  const guidesButton = el("button","Geführte Anleitungen");
+  overviewButton.type = guidesButton.type = "button";
+  tabs.append(overviewButton,guidesButton);
+  const bookHost = el("div");
+  const guideHost = el("div");
+  host.replaceChildren(tabs,bookHost,guideHost);
+  const handbook = mountHandbook(bookHost,{language:uiLanguage});
+
+  function showGuides(show) {
+    bookHost.hidden = show;
+    guideHost.hidden = !show;
+    overviewButton.setAttribute("aria-pressed",String(!show));
+    guidesButton.setAttribute("aria-pressed",String(show));
+    if (show) render();
+  }
+  overviewButton.addEventListener("click",()=>showGuides(false));
+  guidesButton.addEventListener("click",()=>showGuides(true));
 
   function render() {
     const topic = helpTopics.find(item => item.id === current) ?? helpTopics[0];
@@ -216,13 +238,13 @@ export function mountHelp(host, {navigate, checks = () => ({})}) {
       article.append(related);
     }
     layout.append(list, article);
-    host.replaceChildren(layout);
+    guideHost.replaceChildren(layout);
     updateChecks(state);
   }
 
   /** Updates the done/open marks without redrawing (open problem answers stay open). */
   function updateChecks(state = checks()) {
-    for (const li of host.querySelectorAll(".help-step[data-check]")) {
+    for (const li of guideHost.querySelectorAll(".help-step[data-check]")) {
       const done = state[li.dataset.check] === true;
       if (li.dataset.done === String(done)) continue;
       li.dataset.done = String(done);
@@ -235,10 +257,18 @@ export function mountHelp(host, {navigate, checks = () => ({})}) {
     }
   }
 
-  render();
+  showGuides(false);
   return {
-    refresh: render,
+    refresh: () => {if (!guideHost.hidden) render();},
     updateChecks: () => updateChecks(),
-    open(id) { if (helpTopics.some(item => item.id === id)) current = id; render(); }
+    open(id) {
+      if (helpTopics.some(item=>item.id===id)) {
+        current = id;
+        showGuides(true);
+      } else {
+        showGuides(false);
+        if (handbook.has(id)) handbook.open(id);
+      }
+    }
   };
 }

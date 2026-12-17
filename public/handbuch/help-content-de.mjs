@@ -1,0 +1,332 @@
+export default {
+  ui:{manual:"Handbuch",search:"Im Handbuch suchen",chapters:"Kapitel",contents:"Inhalt und Suche",enlarge:"Abbildung vergrößern",close:"Schließen",previous:"Zurück",
+    next:"Weiter",results:"{count} passende Kapitel",empty:"Keine Kapitel gefunden. Versuche es mit einem kürzeren Begriff."},
+  groups:{basis:"Einstieg und Arbeitsplatz",dmx:"Geräte und Lichtsteuerung",musik:"Musik und Timecode",
+    betrieb:"Inventar und Betrieb",werkzeuge:"Werkzeuge und Zusammenarbeit",sicherheit:"Sicherheit und Fehlersuche"},
+  chapters:[
+    {id:"start",group:"basis",title:"Erste Schritte",keywords:"Installation Einrichten Update Windows Mac Schnellstart",
+      summary:"Installiere PGB Light, lerne die Arbeitsbereiche kennen und bereite deine erste Szene vor.",
+      sections:[
+        ["Installieren und Projekt öffnen", "Wähle unter GitHub Releases den Installer für Windows x64, Mac mit Apple-Chip oder Mac mit Intel-Prozessor. Führe die EXE aus oder kopiere die App aus dem DMG in Programme. Nach dem Start zeigt die Startseite die verfügbaren Projekte. Wähle dein Projekt oder beginne mit einem Demo-Projekt."],
+        ["Die erste Szene vorbereiten", "Zum Ausprobieren kannst du im Vorbereitungsmodus arbeiten. Die Ausgabe aktivierst du erst am Veranstaltungsort.", "Öffne Geräte → Gerät hinzufügen. Wähle Profil und Gerätemodus.", "Kontrolliere unter Meine Geräte oder im Patch das Universum, die Startadresse und den tatsächlichen Modus am Gerät.", "Wähle Licht → Licht programmieren. Stelle einen Look ein und speichere eine benannte Szene oder einen Cue.", "Verbinde unter Geräte → DMX-Anschluss den vorgesehenen Ausgang. Prüfe ihn vor der Veranstaltung."],
+        ["Hilfe und Updates", "Öffne Hilfe und mehr → Hilfe. F1 öffnet die Hilfe zum aktuellen Arbeitsbereich, sofern das Tastaturprofil diese Taste frei lässt. Die Anwendung kann in den Einstellungen nach Updates suchen. Die Update-Historie zeigt, welche Funktionen sich geändert haben."]
+      ]},
+    {id:"arbeitsplatz",group:"basis",title:"Arbeitsfläche, Suche und Monitore",keywords:"Seitenleiste Inspector Fokus Zoom Vergrößern Lieblingsbereiche Übersicht",
+      summary:"Finde Werkzeuge, Geräte und Befehle und trenne Lichtsteuerung von Anzeige.",
+      sections:[
+        ["Einfaches Menü und Profi-Ansicht", "Die Navigation beginnt mit Licht, Geräte sowie Hilfe und mehr. Live spielen und Licht programmieren öffnen bei einem Lightkey-Projekt das Lichtpult. Für ein normales Projekt erscheinen Live-Ansicht und Programmer. Aktiviere Einstellungen → Profi-Ansicht, wenn du beispielsweise Inventar, Druckdaten, mehrere Cue-Listen, Cloud-Synchronisation oder einzelne Patch-Werkzeuge brauchst."],
+        ["Auswahl, Suche und Darstellung", "Die Lupe findet Befehle, Geräte und Bereiche. Rechts zeigt der Inspector die Eigenschaften der Auswahl. Ziehe die Trennleisten, um Bereiche zu vergrößern. Unter Einstellungen kannst du Sprache, Farbschema und Akzentfarbe wählen."],
+        ["Ausgabemonitor", "Öffne Ausgabemonitor öffnen im Werkzeugbereich der Profi-Ansicht und verschiebe das Fenster auf den zweiten Bildschirm. Kanalwerte siehst du im DMX-Monitor des Patches."]
+      ]},
+    {id:"desktop",group:"basis",title:"Desktop-Betrieb und Einstellungen",keywords:"PC Login Autostart Bildschirmschoner Wachhaltemodus Ruhezustand Sprache Updates",
+      summary:"Stelle Darstellung, Sprache, Bildschirm-Ruhezustand und den Start bei der Anmeldung ein.",
+      picture:["desktop","Einstellungen mit Desktop-Betrieb, Wachhaltemodus und Start bei Anmeldung."],
+      sections:[
+        ["Bildschirm wach halten","Aktiviere unter Einstellungen → Desktop-Betrieb den Wachhaltemodus. Er gilt bei laufender App auch mit minimiertem Fenster. Die Auswahl wird gespeichert. Erzwungene Sperren und separat eingerichtete Bildschirmschoner können je nach Systemeinstellung Vorrang haben."],
+        ["Autostart","PGB Light bei Anmeldung starten gilt für dein Benutzerkonto. Auf macOS kann eine Freigabe in den Systemeinstellungen nötig sein. In Windows findest du den Eintrag auch unter Einstellungen → Apps → Autostart. Nach der Anmeldung öffnet sich die App. Die Lichtausgabe startet erst per Bedienaktion."],
+        ["Aktualisieren und prüfen","Suche unter Einstellungen nach Updates. Wenn du Anschlüsse kontrollieren möchtest, öffne unter Hardware prüfen die DMX-Interface-Übersicht. Das Kalibrieretikett ist für einen Testausdruck mit passender Skalierung vorgesehen."]
+      ]},
+    {id:"projekte",group:"basis",title:"Projekte, Offline-Kopien und Sicherungen",keywords:"pgblight JSON Backup Wiederherstellen Duplizieren Verlauf Daten Arbeitsplatz",
+      summary:"Speichere Patch, Bühne, Szenen und Projektstände und bereite eine Kopie für den Veranstaltungsort vor.",
+      sections:[
+        ["Lokales Projekt sichern","Nutze Einstellungen → Projekt sichern und speichere die Datei an einem zweiten Ort. Sicherung öffnen liest sie wieder ein. Ob die Letzte automatische Sicherung angeboten wird, hängt davon ab, ob ein früherer Projektstand vorhanden ist. Eigene Profilbibliothek und Inventardaten haben eigene Sicherungsfunktionen."],
+        ["Offline-Projekte und Revisionen","Unter Projekte und Arbeitsplätze kannst du eine Show als Offline-Projekt öffnen, Revisionen ansehen, einen Bearbeitungsstand duplizieren oder ein Projekt archivieren. Eine .pgblight-Datei kann als neues Projekt oder als neue Revision desselben Projekts importiert werden. Geräte-IDs und mitgeführte Profilrevisionen machen die Datei am anderen Arbeitsplatz nachvollziehbar."],
+        ["Vor Ort übernehmen","Öffne eine gelieferte Datei zuerst als Offline-Projekt. Vergleiche Patch, Profile und Szenen. Übernimm sie am registrierten Veranstaltungsarbeitsplatz bewusst und prüfe vor dem Start der DMX-Ausgabe die tatsächlich angeschlossene Technik."]
+      ]},
+    {id:"profile",group:"dmx",title:"Gerätebibliothek und Profilbearbeitung",keywords:"Fixtures Import Export GDTF QLC+ OFL Hersteller Version Pixel Kanalwerte",
+      summary:"Wähle das passende Geräteprofil, importiere Definitionen, pflege eigene Modi und prüfe Kanalangaben.",
+      picture:["profile","Gerätebibliothek mit Profilfiltern, manueller Erstellung und Import."],
+      sections:[
+        ["Gerät auswählen","Öffne die Gerätebibliothek und suche nach Hersteller, Modell oder Typ. Öffne die Quelldokumente und vergleiche Gerätevariante, Firmware, DMX-Modus und Kanalanzahl. Favoriten und die zuletzt verwendeten Profile helfen bei wiederkehrenden Aufbauten."],
+        ["Profile importieren","Je nach Inhalt stehen Lichtregie-JSON, Open Fixture Library, QLC+ QXF und GDTF zur Verfügung. Lass die Datei prüfen. Ein Format kann Merkmale enthalten, die beim Import manuell abgeglichen werden müssen. Prüfe danach Kanalwerte, Fein-Kanäle und Pixelzuordnung anhand der Anleitung."],
+        ["Eigenes Profil und Revision","Gib Hersteller, Modell, Typ und je Modus die vollständige Kanalbelegung an. Erfasse Wertebereiche, Standard- und Blackout-Werte und bei Bedarf 16-Bit-Verknüpfungen. Beim Speichern entsteht eine Profilrevision. Vorhandene Geräte behalten den zugeordneten Stand, bis du bewusst wechselst. Der KI-Assistent kann aus Herstellerunterlagen einen prüfbaren Entwurf erzeugen."]
+      ]},
+    {id:"patch",group:"dmx",title:"Geräte patchen und Universen verwalten",keywords:"Startadresse 512 Kanal Modus Mehrfachauswahl Adresskonflikt Patch CSV",
+      summary:"Ordne Geräten eindeutige Startadressen zu und kontrolliere Reichweiten und Konflikte im DMX-Raster.",
+      picture:["patch","DMX-Patch mit Universum, Adressraster und Geräteübersicht."],
+      sections:[
+        ["Gerät hinzufügen und Adresse wählen","Jedes Universum umfasst bis zu 512 Kanäle. Die Startadresse plus Kanalzahl ergibt die belegte Strecke. Gleiche die Adresse und den Modus am Gerät ab, solange die Ausgabe sicher ausgeschaltet ist.",
+          "Wähle Gerät hinzufügen und den vorgesehenen Profilmodus.",
+          "Gib Anzahl und Zieluniversum an. Prüfe die vorgeschlagenen Adressen und Namen in der Vorschau.",
+          "Kontrolliere die belegten Kanäle in Raster und Tabelle. Bearbeite oder verschiebe Geräte bei Bedarf, solange die Ausgabe gestoppt ist."],
+        ["Konflikte und gemeinsame Adressen","Adresskonflikte werden hervorgehoben. Behebe ungewollte Überschneidungen, bevor du testest. Bewusst gemeinsam adressierte Geräte müssen einen vollständig identischen Adressbereich haben und entsprechend gekennzeichnet sein. Bei verschiedenen Werten für denselben Kanal entscheidet die Reihenfolge im Projekt."],
+        ["Gerätewechsel und Export","Die Geräte-ID bleibt beim Verschieben erhalten, damit Szenen und Presets weiter passen. Prüfe beim Wechsel des Modus oder der Profilrevision, welche Kanäle weiterhin zugeordnet werden. Exportiere den Patch als CSV, JSON oder über das Druckzentrum als PDF."]
+      ]},
+    {id:"ausgabe",group:"dmx",title:"DMX-Ausgabe und EUROLITE MK2",keywords:"USB FTDI seriell Interface Port Art-Net sACN Gerätetreiber Leitung Verbindung 250000 OLA",
+      summary:"Wähle eine passende Schnittstelle und kontrolliere den Signalweg vom Rechner bis zum Scheinwerfer.",
+      picture:["ausgabe","DMX-Ausgabeseite mit Methodenwahl, Universum und Anschlussprüfung."],
+      sections:[
+        ["USB-Interface zuordnen","Öffne Geräte → DMX-Anschluss. Für das EUROLITE USB-DMX512 PRO MK2 wählst du EUROLITE PRO. Auf macOS stehen je nach Gerät direkter USB-Zugriff über die Seriennummer oder der serielle FTDI-Port zur Verfügung. Windows verwendet den FTDI-VCP-Treiber.",
+          "Schließe bei belegtem Port andere Lichtprogramme und suche Anschlüsse neu.",
+          "Wähle das Patch-Universum und öffne Ausgabe bearbeiten. Gib Anschluss und Protokoll an und speichere.",
+          "Mit Interface prüfen öffnet und initialisiert PGB Light den Anschluss. Für den eigentlichen Lichttest starte danach die DMX-Ausgabe und kontrolliere an der Anlage."],
+        ["Art-Net und sACN","Ordne pro Universum einen Ausgang zu. Verwende die IPv4-Adresse des Nodes und die zugehörige Art-Net-Port-Adresse oder sACN-Universumsnummer. PGB Light sendet IPv4-Unicast. Der Versandstatus bestätigt die Übergabe an den Rechner oder das Interface. Den Empfang kontrollierst du am Node und am Gerät."],
+        ["Ausgabe und Monitor","DMX starten öffnet die konfigurierten Ausgänge. Die Show beginnt im Blackout, bis du Licht einschalten wählst. Im DMX-Monitor wählst du das Universum und siehst die zuletzt bestätigten Kanalwerte. Sind die Werte korrekt und der Scheinwerfer bleibt dunkel, prüfe Modus, Adressierung, Shutter und die physische Verbindung vor Ort."]
+      ]},
+    {id:"programmer",group:"dmx",title:"Bühnenansicht und Programmer",keywords:"Position Rotation Gruppe Pan Tilt Shutter Farbe Dimmer Geräte auswählen Entwurf Test",
+      summary:"Lege Geräte und Gruppen auf der Bühne an, bereite Werte im Programmer vor und prüfe ihre Wirkung.",
+      picture:["programmer","Programmer mit Bühnenansicht, Geräteauswahl und Bearbeitung einer Beispieldatei."],
+      sections:[
+        ["Bühnenansicht einrichten","Öffne die Bühnenansicht im Programmer. Mit dem Layoutmodus verschiebst und drehst du Geräte. Nutze Zoom sowie beschriftete Traversen, Wände und Flächen als Orientierung. Der Inspector zeigt Eigenschaften der Auswahl. Die Darstellung beruht auf Projektwerten und Ausgaberückmeldungen. Die Lichtwirkung kontrollierst du an der Anlage."],
+        ["Werte bearbeiten","Wähle ein oder mehrere Geräte. Die Regler stehen für die dokumentierten Funktionen ihres Profilmodus. Ändere zum Beispiel Helligkeit, Farbe und Position oder bearbeite einzelne Pixelgruppen. Im Entwurf bleiben die Werte zum Vorbereiten. Zum Übernehmen in die laufende Ausgabe wählst du Entwurf live ausgeben."],
+        ["Gerätefunktionen kontrollieren","Bei laufender Ausgabe kannst du ein ausgewähltes Profilgerät über Gerät testen einzeln prüfen. Stelle vor jeder Bewegung sicher, dass der Bereich frei ist. Wenn eine Funktion im Profil als geschützt gekennzeichnet ist, fragt PGB Light gezielt nach. Test beenden, Escape und Blackout verlassen den Testmodus."]
+      ]},
+    {
+      "id": "raum",
+      "group": "dmx",
+      "title": "Bühne und Raum in 2D und 3D",
+      "keywords": "Raumeditor Grundriss 2D 3D Kamera Export Maße Vorlage Gebäude Kirche Objekt",
+      "summary": "Richte den Raum in Metern ein und ergänze den Plan mit Grundriss, Objekten und Beschriftungen.",
+      "picture": [
+        "raum",
+        "2D-Raumansicht und Werkzeuge zum Einrichten der Bühne."
+      ],
+      "sections": [
+        [
+          "Raum einrichten",
+          "Öffne Licht → Bühne und Raum. Wähle Raum einrichten und eine Vorlage wie Kirche, Saal mit Bühne oder Leerer Raum. Gib Breite, Länge und Höhe in Metern an. Beim Ändern der Raumgröße bleiben bestehende Positionen in Metern erhalten."
+        ],
+        [
+          "Grundriss und Raumobjekte",
+          "Lade bei Bedarf PNG oder JPEG als Grundriss. Wähle Raumgröße und Seitenverhältnis so, dass der Plan zum Aufbau passt. Unter Bearbeiten platzierst du Objekte, Texte oder Maßlinien, stellst Größe und Drehung ein und sperrst fertig angeordnete Teile."
+        ],
+        [
+          "Ansicht und Druck",
+          "Zoom und Verschieben erleichtern das Arbeiten. In 3D kannst du feste Kameraperspektiven wählen. Speichere die Ansicht als Bild oder drucke den Bühnenplan mit Maßstabsbalken. Über den QR-Code des Bühnenplans kannst du eine freigegebene Ansicht am Handy öffnen."
+        ]
+      ]
+    },
+    {id:"szenen",group:"dmx",title:"Szenen, Cue-Listen, Presets und Effekte",keywords:"Cue GO Fade Fader Szenentaste Preset Bewegung Farbwechsel Pixel Makro",
+      summary:"Speichere Lichtstimmungen, verwende wiederkehrende Werte und plane die Reihenfolge einer Show.",
+      sections:[
+        ["Erste Szene speichern","Bereite im Programmer die Gerätewerte vor. Gib der Szene einen klaren Namen und eine Überblendzeit. Speichere sie und überprüfe, ob die gewünschte Szene in der Cue-Liste oder als Szenentaste angezeigt wird."],
+        ["Cue-Listen und Szenentasten","Ordne die Szenen in der vorgesehenen Reihenfolge oder verwende getrennte Cue-Listen für verschiedene Teile. In der Live-Ansicht zeigen die Tasten den aktuellen Zustand. Nutze die Vorschau zur Kontrolle eines gespeicherten Cue-Stands. Live-Befehle sind von der Vorbereitungsansicht getrennt."],
+        ["Presets und Effekte","Speichere häufig verwendete Helligkeiten, Farben, Positionen oder alle Werte als Preset. Setze Effekte wie Farbwechsel, Puls oder Pixel-Lauflicht nur auf passende Kanäle. Wähle bei Bewegungen einen begrenzten Bewegungsbereich und prüfe die Wirkung vor Publikum."]
+      ]},
+    {
+      "id": "lightkey",
+      "group": "dmx",
+      "title": "Lightkey-Import und Lichtpult",
+      "keywords": "lightkeyproj Importbericht Montage Position Pixels Presets OSC Startszene Endszene Priorität",
+      "summary": "Übernimm ein Lightkey-Projekt und prüfe Geräte, Presets und Live-Seiten vor dem Einsatz.",
+      "picture": [
+        "lightkey",
+        "Lichtpult mit den Arbeitsflächen für Looks, Geräte und Wiedergabe."
+      ],
+      "sections": [
+        [
+          "Importieren oder Vorlage öffnen",
+          "Öffne auf der Startseite Gottesdienst aus Lightkey oder importiere im Lichtpult über Mehr → Lightkey-Projekt importieren eine .lightkeyproj-Datei. Das Standardprojekt ist schreibgeschützt. Für Änderungen wählst du Bearbeitbare Kopie anlegen."
+        ],
+        [
+          "Importbericht und Patch prüfen",
+          "Öffne Mehr → Importbericht. Prüfe besonders überschneidende Adressen, Pixelreihenfolge und die Montage von Moving Heads. Importierte Spezialeffekte oder Segmente können eine Anpassung benötigen. Virtuelle Universen erlauben die Vorbereitung vor der Zuordnung zur Anlage."
+        ],
+        [
+          "Looks, Cues und Lichtausgabe",
+          "Unter Looks bearbeitest du Presets. Unter Geräte einstellen findest du Farbrad, Lieblingsfarben, Position und Pixel. Unter Spielen nutzt du Live-Seiten und Cues. Beim Starten der physischen Ausgabe gelten dieselben Geräteschutzregeln wie im normalen Projekt."
+        ]
+      ]
+    },
+    {id:"live",group:"dmx",title:"Live-Betrieb, Gruppen und Blackout",keywords:"Master Geschwindigkeit Tasten GO Pause Stop Übergang Flash Freigabe Lichtsteuerung",
+      summary:"Bediene die Bühne während der Veranstaltung und behalte Ausgabe, aktuelle Szene und nächsten Cue im Blick.",
+      sections:[
+        ["Vor dem Einlass","Prüfe den Patch, den Ausgang und die ausgewählten Szenen. Stell sicher, dass du weißt, wie du die laufende Show pausierst, die Intensität reduzierst oder zum vorgesehenen Grundlicht zurückkehrst."],
+        ["Szenen und Cues abspielen","Starte DMX am freigegebenen Arbeitsplatz. Öffne Live und rufe eine benannte Szene über ihre Taste auf. GO startet den nächsten Cue. Pause und Stop steuern den laufenden Übergang. Der Inspector zeigt die aktuelle Szene und die Ausgabe."],
+        ["Gruppen, Master und Blackout","Nutze Gruppen für Frontlicht, Hintergrund oder Saal. Der Grand Master beeinflusst dokumentierte Intensitäten. Blackout wirkt auf die dafür vorgesehenen Showkanäle. Sicherheits- und Rettungsbeleuchtung hat ihre eigene unabhängige Anlage. Der lokale Notfallmodus ist ein eigener, vorher eingerichteter Ablauf."],
+        ["Tastatur im Live-Betrieb","Schalte Live-Tasten erst bewusst am Bedienplatz frei. Kontrolliere das aktive Tastaturprofil vor der Veranstaltung. Zum Bearbeiten oder zur Dienstübergabe entwaffnest du die Live-Tasten."]
+      ]},
+    {id:"musik",group:"musik",title:"Musikshow, Audio und AutoShow",keywords:"Spotify Systemaudio Audio Mixer Pegel BPM Tap Tempo Party Musikdatei Mikrofon lokale Analyse",
+      summary:"Wähle eine Audioquelle, richte Beat-Erkennung ein und bereite eine stroboskopfreie Musikshow vor.",
+      picture:["musik","Musikshow mit Audio-Eingang, Tempo, Effektprofilen und Zeitachse."],
+      sections:[
+        ["Musik vom selben Rechner analysieren","Starte deinen Player und öffne die Musikshow. Wähle Systemaudio, wenn dein System es unterstützt. Windows und macOS ab 14.2 können dafür eine Freigabe anzeigen. Alternativ kannst du ein Audiointerface, einen Loopback-Eingang oder eine lokale Musikdatei verwenden.",
+          "Starte die Audioquelle und prüfe am Pegel, ob ein Signal ankommt.",
+          "Wähle ein Veranstaltungsprofil, passende Geräte und eine Farbpalette.",
+          "Kontrolliere Tempo, Helligkeitsgrenzen und Bewegungsbereiche in der Vorschau. Die physische Ausgabe wird separat gestartet."],
+        ["AutoShow und Bedienung","Nutze Beat-Sync, Tap Tempo oder eine unterstützte externe Tempoquelle. Passe Geschwindigkeit und Intensität im Musikbereich an. Mit Pause oder Freeze kannst du die Effekte anhalten. Freigaben und sichere Grundzustände bleiben wirksam. Sensible Spezialeffekte müssen bewusst lokal bedient werden."],
+        ["Wellenform und Musik-Zeitachse","Lade eine zulässige lokale Datei und berechne bei Bedarf die Wellenform. Platziere Szenen, Presets oder Effektmarken auf der Zeitachse. Teste den Ablauf in der Vorschau. Projektzeitmarken werden gespeichert, während Audiodateien lokal bleiben."]
+      ]},
+    {
+      "id": "ambient",
+      "group": "musik",
+      "title": "Folienfarben aus GottesdienstRegie",
+      "keywords": "regie.local Ambiente Lichtoperator jetzt als nächstes Sofort-Farbe zwei Farben Pipette Zertifikat HTTPS",
+      "summary": "Übernimm die Farben der aktuellen Präsentation für ausgewählte Ambiente-Scheinwerfer.",
+      "picture": [
+        "ambient",
+        "Folienfarben mit Verbindung, aktuellen Einstellungen und Auswahl der Scheinwerfer."
+      ],
+      "sections": [
+        [
+          "Die Rechner verbinden",
+          "PGB Light und GottesdienstRegie müssen im selben lokalen Netzwerk sein.",
+          "Öffne am Windows-Rechner in GottesdienstRegie Einstellungen → Anzeige & Web-Steuerung und aktiviere Lichtoperator.",
+          "Öffne in PGB Light Folienfarben. Verwende regie.local oder die in GottesdienstRegie angezeigte Adresse und wähle Verbinden.",
+          "Erlaube auf dem Mac gegebenenfalls den Zugriff auf das lokale Netzwerk. Gleiche den angezeigten Zertifikats-Fingerabdruck mit GottesdienstRegie ab, bevor du das Ambiente während einer Veranstaltung einsetzt."
+        ],
+        [
+          "Scheinwerfer und Farbverlauf auswählen",
+          "Öffne die Einstellungen auf der Folienfarben-Seite, wähle die vorgesehenen Ambiente-Scheinwerfer und aktiviere Ambiente folgt den Folien. Stelle die höchste Helligkeit und Überblendzeit ein. Prüfe vor Publikum zuerst die Zuordnung und den Grundzustand."
+        ],
+        [
+          "Jetzt, Als Nächstes und eigene Farben",
+          "Unter der Farbe steht ihre Quelle. Bei einer weiter entfernten Vorschau kann die Seite die zuletzt bekannte Farbe des Elements zeigen. Mit Farbe anpassen speicherst du einen eigenen Farbwert oder wählst Kein Ambiente. Zwei Farben werden gemischt oder abwechselnd auf die ausgewählten Scheinwerfer verteilt."
+        ],
+        [
+          "Einmalige Farbe und Störung",
+          "Sofort-Farbe gilt bis Zurück zu den Folien. Du kannst festlegen, was bei einer neutralen Folie und im Vor- oder Nachprogramm passiert. Prüfe bei einem Verbindungsabbruch Netzwerkfreigabe, Lichtoperator und die Adresse. Vergleiche nach einem Zertifikatswechsel den neuen Fingerabdruck am Regie-Rechner."
+        ]
+      ]
+    },
+    {id:"timecode",group:"musik",title:"Timecode und DJ-Synchronisation",keywords:"MIDI MTC LTC SMPTE OSC Link OS2L Offset Framerate Bridge 25 29.97 DF",
+      summary:"Synchronisiere Zeitmarken oder Tempo mit einer lokalen Audio- oder Controller-Quelle.",
+      sections:[
+        ["LTC und MIDI Timecode","Öffne in der Musik-Zeitachse die Timecode-Einstellungen. Wähle MIDI Timecode oder eine zulässige LTC-Audioquelle und stelle die passende Bildrate ein. Die Anzeige zeigt, wenn ein Signal erkannt wird. Prüfe Startversatz und Zeitsprünge zuerst anhand der Vorschau.",
+          "Vergleiche Bildrate und Startzeit mit dem Zuspieler.",
+          "Lasse die Quelle anlaufen und beobachte den Empfang in PGB Light.",
+          "Teste mindestens einen Sprung zu einer späteren Marke und den Wiederanlauf nach einem Signalverlust."],
+        ["Tempo und externe Controller","Tap Tempo und unterstützte MIDI- oder OSC-Steuerung sind unabhängig von der absoluten Zeitposition. Für Ableton Link und OS2L gibt es eine optionale lokale Bridge. Prüfe die Dokumentation zu deiner DJ-Software und verwende ausschließlich unterstützte Schnittstellen."],
+        ["Widersprüchliche Ausgabe vermeiden","Falls eine weitere Lichtsteuerung läuft, weise Geräte und Netzwerkausgänge so zu, dass sie nicht gleichzeitig von zwei Quellen gesteuert werden. Kontrolliere einen Wechsel zuerst ohne Publikum."]
+      ]},
+    {id:"inventar",group:"betrieb",title:"Inventar, QR-Codes und Zuordnungen",keywords:"Bestand Gerät Kabel Label Objekt Seriennummer Lager Standort Historie Foto",
+      summary:"Erfasse physische Geräte und Kabel und verknüpfe sie mit einer Showinstallation.",
+      picture:["inventar","Inventar und Infrastruktur mit Bestand, Zuordnung und Betriebsansichten."],
+      sections:[
+        ["Objekte erfassen","Öffne Inventar und lege Geräte, Kabel oder Lagerorte an. Nutze stabile Kennungen, Inventarnummern und bei Bedarf die Seriennummer. Bewahre historische Einträge für Organisation und Wartung auf. Über einen Objektnamen oder die Kennung kannst du den Eintrag später wieder finden."],
+        ["Gerät zuordnen oder austauschen","Patch-Zuordnung verbindet ein physisches Gerät mit einer Geräteposition im Projekt. Gleiche vorher Profil und realen Modus ab. Beim Austausch dokumentierst du, welches Objekt übernommen wurde. Prüfe anschließend das Gerät und seinen zugeordneten Patch."],
+        ["Etikett scannen","Öffne in der Software QR-Code scannen und wähle Kamera oder Bilddatei. Du kannst einen aufgedruckten Code auch eingeben. Ein dauerhaftes Inventaretikett führt zur Geräteinformation in der App. Für eine Handyprüfung erzeugst du separat einen befristeten Prüf-Link."]
+      ]},
+    {id:"infrastruktur",group:"betrieb",title:"Verkabelung und Anlagenplanung",keywords:"Kabel Stromkreis Schaltplan Stromversorgung Netzwerk IP VLAN Position Traverse",
+      summary:"Dokumentiere Kabelverbindungen, Positionen, Stromkreise und Netzwerkteilnehmer im Plan.",
+      sections:[
+        ["Verbindungen dokumentieren","Erfasse Geräteanschlüsse und Kabelenden im Inventar. Ordne Signalart und Verbindung zu. Kontrolliere die beiden Endpunkte und beschrifte das Kabel passend zum Plan."],
+        ["Anlagenplan","Platziere Objekte in der Planansicht und vergleiche Lage, Traversen und Kabelwege mit dem Aufbau. Nutze getrennte Planstände für Vorschläge und aktive Installation. Der Plan ist eine Dokumentation. Lasten und Aufbau müssen fachlich vor Ort geprüft werden."],
+        ["Strom und Lichttechnik-Netzwerk","Erfasse Stromkreise, zugeordnete Verbraucher und technische Angaben. Nutze die Stromübersicht für die Plausibilitätskontrolle. In der Netzwerkansicht dokumentierst du unter anderem IP-Zuordnungen und bei Bedarf VLANs. Prüfe bei Netzwerkausfall auch die tatsächliche Konfiguration am Switch und Node."]
+      ]},
+    {id:"wartung",group:"betrieb",title:"Wartung, Ausleihe, Beschaffung und Rollen",keywords:"Frist Wartungsdatum Prüftermin Rückgabe Ausleihe Budget Einkauf Inventar Anmeldung Zugriff SQLite",
+      summary:"Verfolge Geräteverfügbarkeit, Prüfungen, Ausleihen und Beschaffung mit den passenden Inventarrechten.",
+      sections:[
+        ["Wartung und Prüfungen","Unter Wartung und Prüfungen erfasst du Art, Befund, Person, Datum und nächsten Termin. Dokumentiere Mängel und den Zustand des Objekts. Gezielte Gerätesperren oder Freigaben werden mit den dafür vorgesehenen Aktionen und Rollen verwaltet."],
+        ["Ausleihe und Rückgabe","Vormerken, Ausgabe und Rückgabe sind getrennte Schritte. Wähle das Material und kontrolliere den Bestand bei der Ausgabe. Dokumentiere bei der Rückgabe Zustand und fehlende Teile, damit sie im Bestand auffallen."],
+        ["Beschaffung","Lege einen Bedarf an. Je nach Berechtigung erfasst du Kosten, Bestellung, Lieferung und Inventarisierung. Vergleiche geplante und tatsächliche Angaben."],
+        ["Konten und Sicherung","Unter Benutzer und Rechte verwaltest du persönliche Inventarkonten und Rollen. Lesezugriff erlaubt das Nachschlagen und Drucken. Bearbeitung, Wartung, Ausleihe und Beschaffung setzen die passenden Rollen voraus. In der Änderungshistorie siehst du die zuletzt protokollierten Vorgänge. Sichere die lokale SQLite-Inventardatenbank über die dafür vorgesehene Funktion."]
+      ]},
+    {id:"veranstaltungen",group:"betrieb",title:"Veranstaltung, Lichttechnik-Check und Dienstübergabe",keywords:"Einsatz Organisation Übergabe Ablauf Check Störungsbericht Mannschaft Ereignis",
+      summary:"Organisiere Veranstaltungen, halte die Prüfung vor dem Einlass fest und übergib den Betrieb nachvollziehbar.",
+      sections:[
+        ["Veranstaltung anlegen","Erfasse Veranstaltung, Datum, Ort und Zuständigkeit. Markiere bei Bedarf den aktuellen Termin. Nutze die Ansichten für Lichttechnik-Check, Dienstübergabe und Störungen, um Einträge für die gewählte Veranstaltung zu finden."],
+        ["Check vor Publikum","Prüfe nacheinander Pult und Projekt, Interfaces, Universen, die erste und letzte Szene und den vereinbarten Grundzustand. Dokumentiere Auffälligkeiten mit Befund, Zuständigkeit und Folgemaßnahme."],
+        ["Dienstübergabe und Nachbereitung","Übergebe aktuelle Szene und Ausgabezustand, offene Aufgaben und die nächste Aktion. Halte Störungen mit Zeitpunkt und beobachtetem Verhalten fest. Detaillierte Einzelbefunde und Fotos erfasst du unter Protokolle."]
+      ]},
+    {id:"protokolle",group:"betrieb",title:"Prüfprotokolle, Befunde und Fotos",keywords:"Geräteprüfung Ergebnis Mangel Folgemaßnahme Bericht Bild Anhänge Wartung",
+      summary:"Lege allgemeine oder gerätebezogene Protokolle an und speichere sie mit nachvollziehbaren Befunden.",
+      picture:["protokolle","Protokollablage mit Gerätefilter, QR-Funktion und Druckausgabe."],
+      sections:[
+        ["Protokoll erstellen","Öffne Inventar und Betrieb → Protokolle, wähle ein Gerät oder allgemeinen Bezug und starte ein neues Protokoll. Wähle Geräteprüfung, Wartung, Veranstaltung, Übergabe, Störung oder Allgemein. Ein Gerät kannst du auch über seine Geräteakte im Inspector oder Inventar öffnen.",
+          "Trage Datum, Titel, Person und bei Bedarf Ort und Veranstaltung ein.",
+          "Wähle je Prüfpunkt das Ergebnis. Halte bei einem Mangel fest, was beobachtet oder gemessen wurde und welche Folgemaßnahme vereinbart wurde.",
+          "Füge bis zu drei Fotos hinzu. Beschrifte Bilder mit Stelle und Blickrichtung. Speichere den Entwurf oder setze den Status auf Dokumentiert."],
+        ["Ergebnis richtig verwenden","Offen hält einen noch ausstehenden Punkt fest. Nicht geprüft kennzeichnet eine bewusst ausgelassene Prüfung. Nicht zutreffend gehört zu einem Punkt ohne Bezug zum Objekt. Dokumentiert bestätigt die Ablage des Eintrags. Eine Gerätesperre oder Freigabe erfolgt separat."],
+        ["Wiederfinden und drucken","Filtere nach Protokollart oder Objekt. Öffne einen Eintrag über den Titel. Die Druckvorschau enthält Befunde, Folgemaßnahmen, Fotos und ein Unterschriftsfeld. Wähle Drucken oder Als PDF speichern. Bei parallelen Änderungen kannst du die gespeicherte Revision neu öffnen oder deine Fassung als Kopie sichern."]
+      ]},
+    {id:"pruefportal",group:"betrieb",title:"Prüfportal am Handy und Prüf-Links",keywords:"Website Smartphone Kamera WLAN QR-Link Foto Hochladen Link abgelaufen Port 4398 HTTPS",
+      summary:"Erfasse Prüfungen am Handy und übertrage das Protokoll in die Geräteakte.",
+      picture:["pruefportal","Mobiles Formular mit Gerätebezug, Pflichtangaben und einem ausgefüllten Beispielbefund."],
+      sections:[
+        ["Prüf-Link und QR-Code erstellen", "Für das standardmäßige HTTPS-Prüfportal melde dich im Synchronisationszentrum mit Bearbeitungsrechten an. Aktiviere bei Bedarf unter Einstellungen die Profi-Ansicht, damit Protokolle und Synchronisationszentrum in der Navigation erscheinen.", "Öffne Protokolle, wähle das Gerät oder Allgemeine Protokolle und öffne Prüf-Link und QR-Code.", "Wähle die Protokollart. Scanne den erzeugten QR-Code mit der Smartphone-Kamera oder kopiere den Link.", "Der Link gilt zwei Stunden und ist für eine Einreichung vorgesehen. Für die Eingabe am Handy wird kein Inventarkonto benötigt."],
+        ["Formular ausfüllen und Fotos hinzufügen", "Kontrolliere den Gerätebezug oben auf der Seite. Fülle Name, Datum, Ergebnis und Befunde aus. Nutze Foto aufnehmen oder Fotodateien hinzufügen für bis zu drei Bilder. Eine Beschriftung mit Bauteil und Blickrichtung erleichtert die Zuordnung."],
+        ["Speichern, ID und PDF", "Wähle Protokoll speichern und warte auf die Protokoll-ID. Nach der Einreichung steht die Druckansicht am Handy zur Verfügung. Am Rechner findest du den Eintrag unter Protokolle. Dort kannst du ihn aus der Geräteakte öffnen oder als PDF speichern."],
+        ["Wenn das Portal hakt", "Ein ungültiger, abgelaufener oder widerrufener Link muss neu erstellt werden. Prüfe bei Verbindungsfehlern die Internetverbindung am Handy sowie die Anmeldung am PGB-Light-Rechner. Bleibe bei einer unterbrochenen Übertragung im geöffneten Tab. Bei einem eigenen HTTPS-Portal gelten dessen Netzwerkzugang und Adresse."]
+      ]},
+    {id:"drucken",group:"werkzeuge",title:"Druckzentrum, PDF und Etiketten",keywords:"Etiketteneditor Druckauftrag Vorschaubild DIN A4 Kalibrierung QR Code128",
+      summary:"Wähle Inhalt, Seitenformat und Vorlage aus und kontrolliere den Ausdruck vor der Ausgabe.",
+      picture:["druck","Druckzentrum mit DMX-Patch-Vorschau, Ausgabeumfang und PDF-Schaltfläche."],
+      sections:[
+        ["Bericht vorbereiten","Öffne das Druckzentrum oder die Druckvorschau direkt in Patch, Inventar oder Protokoll. Wähle die Berichtsdaten, Spalten und Auswahl. Stelle Papierformat, Ausrichtung, Ränder und Dokumentkopf ein. Blättere durch die Seitenvorschau und prüfe, ob Inhalte vollständig sichtbar sind."],
+        ["Drucken und PDF","Wähle alle Seiten, die aktuelle Seite oder einen Seitenbereich. In der Desktop-App speichert Als PDF speichern eine eigene Datei. Im Browser nutzt du die Druckfunktion des Systems. Bei Protokollen kannst du Fotos bei Bedarf im Druckzentrum abwählen."],
+        ["Etikett entwerfen und kalibrieren","Öffne den Etiketteneditor aus dem Inventar. Ziehe Kennungen, QR-Code, Barcode oder Text auf das gewählte Format. Teste zuerst den maßhaltigen Ausdruck. Miss die Referenzlinie des Kalibrieretiketts und scanne den gedruckten Code. Bei abweichenden Maßen kontrolliere die Skalierung und das im Drucker gewählte Medium."]
+      ]},
+    {id:"assistent",group:"werkzeuge",title:"Lokaler KI-Assistent und Profilanalyse",keywords:"Ollama KI PDF OCR Tesseract Modell Handbuch Quellen Profil Entwurf",
+      summary:"Lasse technische Unterlagen lokal auswerten und überprüfe KI-Vorschläge vor dem Einsatz.",
+      sections:[
+        ["Eingebaute KI vorbereiten", "PGB Light lädt das Sprachmodell in der Standardeinstellung automatisch. Unter Einstellungen → Eingebaute KI siehst du den Fortschritt und kannst den Download steuern. Nach dem Download verarbeitet die eingebaute KI Anfragen lokal. Ollama kann optional ebenfalls genutzt werden."],
+        ["Geräteprofil aus Herstellerunterlagen", "Öffne Gerätebibliothek → Mit KI erstellen. Füge die PDF-Datei, ein Foto oder einen Screenshot der DMX-Tabelle hinzu. Kontrolliere erkannte DMX-Modi, Kanalnummern, Wertebereiche und Belege. Korrigiere Mängel anhand der Anleitung, bevor du ein Profil an der Anlage einsetzt."],
+        ["Assistent und lokale Korrekturen", "Im KI-Assistenten kannst du mit passenden Dokumenten und Bildern Fragen stellen. PDF-Text und Texterkennung sind eingebaut. Bestätigte Korrekturen lassen sich im lokalen Wissen wiederverwenden. Während der DMX-Ausgabe pausiert die aufwendige Profilanalyse."]
+      ]},
+    {id:"cloud",group:"werkzeuge",title:"Remote-Programmierung, Freigaben und Sync",keywords:"Firebase Firestore Konflikt Synchronisation Draft Offline Anmeldung Freigabe Simulation",
+      summary:"Bearbeite die Show von zu Hause und übernimm geprüfte Versionen kontrolliert am Veranstaltungsort.",
+      sections:[
+        ["Remote-Arbeitsplatz","Melde dich im Synchronisationszentrum mit einem berechtigten Konto an und wähle Organisations- und Projekt-ID. Firestore muss für das Projekt eingerichtet sein. Alternativ importierst du eine .pgblight-Datei als Offline-Projekt. Am Remote-Arbeitsplatz bereitest du Szenen und Effekte vor und nutzt die simulierte Vorschau."],
+        ["Versionen und Konflikte","Synchronisiere den Entwurf bewusst oder lege ihn zur Freigabe vor. Die App bestätigt den Stand nach der Übertragung. Bei zeitgleichen Änderungen vergleiche die Revisionen und wähle bei Konflikten die gewünschten Fassungen. Offline gespeicherte Änderungen können nach Wiederverbindung nachgesendet werden."],
+        ["Übernahme am Veranstaltungsort","Ein berechtigtes Konto prüft und veröffentlicht eine Revision. Lade sie vor Ort herunter, vergleiche Geräte und Profilversionen und übernimm die Fassung am freigegebenen Arbeitsplatz. Starte die reale Ausgabe erst nach dem Check vor Ort."],
+        ["Gemeinsamer Szenenplan","Der gemeinsame Online-Szenenplan ist separat in Einstellungen erreichbar. Für Showrevisionen mit den aktuellen Projektprofilen nutze die vorgesehenen Projekt- und Sicherungsfunktionen."]
+      ]},
+    {id:"tastatur",group:"werkzeuge",title:"Tastaturprofile, Befehlszeile und Makros",keywords:"F1 Kommando SELECT AT PREVIEW CUE Hotkey Shortcut Controller MIDI Key",
+      summary:"Richte wiederholbare Tastaturbefehle ein und programmiere Gerätewerte gezielt.",
+      sections:[
+        ["Tastaturprofil einrichten","Öffne Einstellungen → Tastaturprofile. Wähle oder erstelle ein Profil und prüfe Zuordnungen, bevor du sie live aktivierst. Die Befehlsübersicht lässt sich über das Druckzentrum ausgeben. Öffne mit F1 das Handbuch des aktuellen Arbeitsbereichs."],
+        ["Programmer-Befehle","Benutze die Befehlszeile im Programmer für Auswahl und Entwurfswerte. SELECT mit der Geräte-ID wählt das Gerät aus. AT 42 setzt Helligkeit auf 42 Prozent. PREVIEW CUE 1 zeigt den gespeicherten ersten Cue zur Kontrolle."],
+        ["Makros und Freigabe","Speichere häufige Programmer-Aktionen als Makro. Prüfe die Ausgabe jedes Schritts in einem Entwurf und achte auf den aktuellen Arbeitsbereich. Für Live-Tasten ist eine bewusste Freigabe nötig. Sieh bei Änderungen vor der Veranstaltung nach, ob Auswahl, Tastaturprofil und Geräte passen."]
+      ]},
+    {
+      "id": "streamdeck",
+      "group": "werkzeuge",
+      "title": "Stream Deck und externe Tasten",
+      "keywords": "Elgato HID USB GO Master Sperre zwei Sekunden Tastenbelegung Seite",
+      "summary": "Verbinde das Elgato Stream Deck, belege Tasten und prüfe die Rückmeldungen vor dem Einsatz.",
+      "picture": ["streamdeck", "Stream-Deck-Arbeitsbereich mit Verbindung, Tastenbelegung und Gerätevorschau."],
+      "sections": [
+        [
+          "Verbinden",
+          "Beende die Elgato-Software und schließe das Stream Deck per USB an. Öffne Geräte → Stream Deck. In der App führt die geführte Anleitung Stream Deck verbinden mit Statusanzeigen durch die Einrichtung."
+        ],
+        [
+          "Belegen und testen",
+          "Lade einen Vorschlag oder wähle für jede Taste Aktion, Ziel, Beschriftung und Farbe. Die Belegung gehört zum Projekt. Gib die Bedienung vor Ort bewusst frei und teste Rückmeldungen für die aktive Szene und den nächsten Cue."
+        ],
+        [
+          "Bei Fehlern",
+          "Stecke das Gerät nach Beenden anderer Programme neu an. Prüfe USB, die Freigabe und den aktuellen DMX-Status. Bei Lightkey-Cues kontrolliere zusätzlich, ob die reale Ausgabe für das Lichtpult vorgesehen ist."
+        ]
+      ]
+    },
+    {id:"sicherheit",group:"sicherheit",title:"Sicherheitsleitfaden und lokaler Notfallmodus",keywords:"Notbeleuchtung Sperre Schutz Elektrik Hitze Nebel Stroboskop Fluchtweg Blackout Gefährdung",
+      summary:"Trenne Showsteuerung und unabhängige Sicherheitsanlage und dokumentiere die Verantwortlichkeiten.",
+      sections:[
+        ["Sicherheitsleitfaden in der App","Unter Sicherheit → Sicherheitsleitfaden findest du Hinweise zu Vorbereitung, Elektrik, Montage, Scheinwerfern, Bewegung, Nebel, intensiven Lichtwechseln und Betriebsstörungen. Kläre vor der Veranstaltung Rollen, Fluchtwege und den Umgang mit einem Ausfall. Herstelleranleitungen und örtliche Vorgaben gehören zur Prüfung."],
+        ["Unabhängige Sicherheitsbeleuchtung","Dokumentiere sie im eigenen Inventarbereich. Trenne Strom-, DMX- und Steuerpfade zuverlässig. Schütze die entsprechenden physischen Anschlüsse in der Konfiguration. Ein gewöhnlicher Show-Blackout betrifft die unabhängige Sicherheitsbeleuchtung nicht."],
+        ["Lokaler Zusatz-Notfallmodus","Richte den zusätzlichen Notfallplan nur vor Ort mit den vorgesehenen und fachlich freigegebenen Showgeräten ein. Prüfe den vereinbarten Zustand und die bewusste Rückkehr vor der Veranstaltung. Bei einer Störung gelten der örtliche Notfallplan und die Zuständigkeiten."]
+      ]},
+    {id:"stoerungen",group:"sicherheit",title:"Fehlersuche und technische Abnahme",keywords:"keine Ausgabe schwarzes Licht kein Ton USB Port Profil Fehler Backup Wiederanlauf",
+      summary:"Gehe bei einer Störung schrittweise vor und prüfe zuerst, an welcher Stelle der Ablauf unterbrochen ist.",
+      sections:[
+        ["Gerät bleibt dunkel", "Prüfe DMX-Status, Blackout, Grand Master, Gruppenwerte und Shutter. Vergleiche Universum und Adresse im DMX-Monitor mit dem Gerät. Wenn passende Werte gesendet werden, kontrolliere Node oder Interface, Kabel, Abschluss und realen Gerätemodus."],
+        ["Interface fehlt oder ist belegt", "Suche unter DMX-Anschluss nach Geräten. Prüfe Treiber, USB-Port und gegebenenfalls den FTDI-Port. Beende andere Anwendungen, die den Anschluss verwenden. Starte die Ausgabe nach einem Ausfall erst nach Kontrolle der Anlage."],
+        ["Kein Ton oder kein Timecode", "Kontrolliere Audioquelle, Berechtigung und Pegel. Prüfe bei Timecode die Quelle, Bildrate und den Offset. Nutze eine Vorschau mit bekanntem Eingang."],
+        ["Prüf-Link, Bild oder PDF schlägt fehl", "Beim öffentlichen Prüfportal prüfst du die Internetverbindung am Handy und die Anmeldung am Lichtrechner. Bei Bildproblemen versuche eine JPEG- oder PNG-Datei. Kontrolliere im Druckzentrum Seitenformat und Skalierung. Unter Verlauf und Meldungen findest du Vorgänge mit Zeitpunkt und Bereich."],
+        ["Abnahme vor der Veranstaltung", "Teste das echte Interface, die Ausgangsgeräte, eine kurze Cue-Folge und einen kontrollierten Stopp. Halte Ergebnis und offene Arbeiten in einem Prüfprotokoll fest."]
+      ]},
+    {
+      "id": "verlauf",
+      "group": "sicherheit",
+      "title": "Verlauf, Ausdrucke und Benutzername",
+      "keywords": "CSV drucken Ereignis Verlauf Zeitpunkt Zeitbereich Meldung Person Filter gedruckt von",
+      "summary": "Finde protokollierte Änderungen und Meldungen zur Nachbereitung von Veranstaltungen.",
+      "sections": [
+        [
+          "Verlauf öffnen",
+          "Wähle Hilfe und mehr → Verlauf. Filtere die Liste nach Art, Funktionsbereich oder Datum. Suche nach Namen, Gerät oder Vorgang. Einträge enthalten den Bereich, den Zeitpunkt und die erfasste Person."
+        ],
+        [
+          "Tabelle und Druck",
+          "Exportiere die Liste als CSV oder nutze das Druckzentrum. Unter Einstellungen lässt sich der Name für Einträge und die Angabe Gedruckt von hinterlegen."
+        ],
+        [
+          "Übergabe vorbereiten",
+          "Ergänze bei einer Störung den beobachteten Zustand, die letzte erfolgreiche Aktion und die vereinbarte Folgeaufgabe. Nutze für einen detaillierten Befund mit Foto ein Protokoll."
+        ]
+      ]
+    }
+  ]
+};

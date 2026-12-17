@@ -1,4 +1,9 @@
 /* Help: step-by-step guides */
+#lps .help-navigation { display:flex; flex-wrap:wrap; gap:var(--space-2); margin:0 0 var(--space-4); }
+#lps .help-navigation button[aria-pressed=true] { border-color:var(--accent-fill); background:var(--selection); font-weight:650; }
+#lps .pgb-handbook[hidden] { display:none; }
+#lps .pgb-handbook button.pgb-handbook-chapter { background:transparent; color:inherit; border-color:transparent; justify-content:flex-start; }
+#lps .pgb-handbook button.pgb-handbook-chapter:hover,#lps .pgb-handbook button.pgb-handbook-chapter[aria-current] { background:var(--selection); }
 #lps .help-layout { display:grid; grid-template-columns:minmax(200px,250px) minmax(0,820px); gap:var(--space-4); align-items:start; }
 #lps .help-topics { display:grid; gap:4px; position:sticky; top:0; }
 #lps .help-topics > button { justify-content:flex-start; text-align:left; border-color:transparent; background:transparent; min-height:36px; }

@@ -183,6 +183,7 @@ ${items.map(g => `        <div class="guide-card">
     body: `  <main>
     <h1>Anleitungen</h1>
     <p class="lead">Alle Anleitungen zum Lesen im Browser und als PDF zum Herunterladen oder Ausdrucken.</p>
+    <p><a class="button" href="../handbuch/">Bebildertes Handbuch durchsuchen</a></p>
     ${allPdf ? `<p><a class="button primary" href="${allPdf}" download>${icon("download")}Alle Anleitungen als ein PDF</a></p>` : ""}
 ${sections}
   </main>`

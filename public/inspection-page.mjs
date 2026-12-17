@@ -1,5 +1,5 @@
 import {addPrintStand} from "./print-stand.mjs";
-import {localize,startLocalization} from "./i18n.mjs";
+import {localize,startLocalization,uiLanguage} from "./i18n.mjs";
 import {protocolTypes,protocolChecks,protocolDay,protocolOutcomes,protocolTargetName} from "./protocol-model.mjs";
 import {mountProtocolPhotos} from "./protocol-photos.mjs";
 
@@ -145,6 +145,12 @@ function render({type,target,event:defaultEvent}) {
 
 export function runInspection({send:customTransport,token:customToken}={}) {
   startLocalization(document);
+  const help = document.querySelector("[data-inspection-help]");
+  if (help) {
+    const url = new URL(help.href);
+    url.searchParams.set("lang",uiLanguage);
+    help.href = url.href;
+  }
   root = document.querySelector("#inspection-form");
   status = document.querySelector("#inspection-status");
   if (customTransport) transport = customTransport;

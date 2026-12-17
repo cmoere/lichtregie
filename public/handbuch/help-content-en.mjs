@@ -1,0 +1,332 @@
+export default {
+  ui:{manual:"Handbook",search:"Search the handbook",chapters:"Chapters",contents:"Contents and search",enlarge:"Enlarge image",close:"Close",previous:"Previous",
+    next:"Next",results:"{count} matching chapters",empty:"No chapters found. Try a shorter search term."},
+  groups:{basis:"Getting started and workspace",dmx:"Fixtures and lighting control",musik:"Music and timecode",
+    betrieb:"Inventory and operations",werkzeuge:"Tools and collaboration",sicherheit:"Safety and troubleshooting"},
+  chapters:[
+    {id:"start",group:"basis",title:"Getting started",keywords:"install setup update Windows Mac quickstart first scene",
+      summary:"Install PGB Light, find your way around the workspace and prepare your first scene.",
+      sections:[
+        ["Install and open a project", "Choose the installer for Windows x64, an Apple silicon Mac or an Intel Mac in GitHub Releases. Run the EXE or copy the DMG app to Applications. Use the start page to select an existing project or start with a demo."],
+        ["Prepare your first scene", "Use preparation mode to learn the controls before connecting real lighting.", "Open Devices → Add fixture. Pick a profile and the mode configured on the fixture.", "Check the universe, address and occupied channels in My fixtures or Patch.", "Choose Program light, set a look, and save a named scene or cue.", "Configure the physical output under Devices → DMX connection. Rehearse on the actual equipment before the event."],
+        ["Help and updates", "Open Help and more → Help. F1 opens context-sensitive help when the keyboard profile leaves it available. Use Settings for update checks. The update history lists what changed."]
+      ]},
+    {id:"arbeitsplatz",group:"basis",title:"Workspace, search and monitors",keywords:"sidebar inspector zoom selection overview favourites",
+      summary:"Find tools, devices and commands and keep the output display on a separate screen.",
+      sections:[
+        ["Simple navigation and Pro view", "The simple menu groups Light, Devices, and Help and more. Play live and Program light open the lighting desk for Lightkey projects. For other projects they open Live and the Programmer. Enable Settings → Pro view to show Inventory, detailed patch functions, cloud tools and multiple cue lists."],
+        ["Search, selection and appearance", "Use the magnifying glass to look up devices, commands or workspaces. The Inspector changes with your selection. Drag the pane dividers for more room. Choose language, colour scheme and accent in Settings."],
+        ["Output monitor", "Open the output monitor from Tools in Pro view and move it to a second display if useful. Read individual channel values in the DMX monitor in Patch."]
+      ]},
+    {id:"desktop",group:"basis",title:"Desktop operation and settings",keywords:"login startup screen saver PC always awake sleep updates",
+      summary:"Choose the appearance, keep the display awake and open PGB Light when you sign in.",
+      picture:["desktop","Settings showing the desktop options in the German interface."],
+      sections:[
+        ["Keep screen awake","Enable the switch under Settings → Desktop operation. The request remains active while the app runs, including with the window minimised. PGB Light remembers the choice. A managed lock or a separately configured screen saver may still take precedence."],
+        ["Start at sign-in","This setting applies to your macOS or Windows account. On a Mac you may need to approve the app in System Settings. On Windows it also appears under Settings → Apps → Startup. Opening the app at login leaves DMX output under manual control."],
+        ["Updates and hardware checks","Check for updates in Settings. The DMX interface overview is available from the Hardware checks section. Use the calibration label for a test print at the intended scale."]
+      ]},
+    {id:"projekte",group:"basis",title:"Projects, offline copies and backups",keywords:"pgblight JSON restore backup snapshot duplicate revision",
+      summary:"Back up your show and prepare an offline copy for the venue or a second workstation.",
+      sections:[
+        ["Back up the active project","Open Settings → Back up project and keep the exported file in a second location. Use Open backup to restore a file. The last automatic backup is only available after a previous project state has been saved. The profile library and inventory have their own backup tools."],
+        ["Offline projects and revisions","Open Projects and workstations to view existing revisions, duplicate a working copy or archive a project. Import a .pgblight file as another project or as a revision of the same project. Device IDs and attached profile revisions travel with the project."],
+        ["Take a copy to the venue","Open the delivered file offline first. Review the patch, profiles and cues, then explicitly load it on the registered venue workstation. Verify the real setup before starting output."]
+      ]},
+    {id:"profile",group:"dmx",title:"Fixture library and profile editing",keywords:"fixtures GDTF QLC+ OFL import export mode pixels manufacturer ranges home values",
+      summary:"Choose the right profile, import definitions and verify each DMX mode against a reference.",
+      picture:["profile","Fixture library with manual creation, import and profile filters in the German interface."],
+      sections:[
+        ["Find a fixture","Search the library by manufacturer, model or type. Compare the device variant, firmware, DMX mode and channel count with the manufacturer documentation. Favourites and recent profiles help with repeat setups."],
+        ["Import a definition","Supported formats include Lichtregie JSON, Open Fixture Library, QLC+ QXF and selected GDTF profiles. Review the import findings and check the resulting ranges, fine channels and pixel assignments. Some format features require manual review."],
+        ["Create or revise a profile","Enter the manufacturer, model, fixture type and full channel assignment for each mode. Fill in value ranges, default and blackout values and coarse/fine mappings where relevant. Saving creates a revision. Existing fixtures keep their original revision until you choose to switch. The local assistant can prepare a draft from reference documents."]
+      ]},
+    {id:"patch",group:"dmx",title:"Patching fixtures and universes",keywords:"DMX address start 512 range conflict drag table CSV reservations",
+      summary:"Allocate channels, check collisions and keep track of the addresses used by your equipment.",
+      picture:["patch","DMX grid, selected universe and fixture overview in the German interface."],
+      sections:[
+        ["Select an address","Each universe has up to 512 channels. A fixture occupies a continuous range determined by its start address and mode.",
+          "Open Add fixture and select the profile mode, quantity and target universe.",
+          "Check the suggested addresses and names before applying the patch.",
+          "Compare the grid and fixture table with the actual address and mode on the fixture."],
+        ["Collisions and shared addresses","The grid highlights address conflicts. Correct accidental overlaps before testing. Deliberately shared addresses require an identical range and must be marked for each device. If a pair shares an address and requests conflicting values, the last fixture in project order supplies the value."],
+        ["Change and export","Stop output before editing the patch. Moving a fixture preserves its ID, so scenes and presets continue referring to it. When switching DMX modes or profile revisions, review which functions were carried over. Export the patch as CSV, JSON or PDF."]
+      ]},
+    {id:"ausgabe",group:"dmx",title:"DMX output and EUROLITE MK2",keywords:"USB FTDI serial interface port Art-Net sACN 250000 driver OLA node",
+      summary:"Select the correct interface and verify the signal from the computer through to the fixture.",
+      picture:["ausgabe","DMX output methods and interface controls in the German interface."],
+      sections:[
+        ["Set up USB output","Open Devices → DMX connection. Select EUROLITE PRO for an EUROLITE USB-DMX512 PRO MK2. macOS can use direct USB by serial number or an FTDI virtual serial port where available. On Windows use the FTDI VCP driver.",
+          "Make sure the port is free. Close any other lighting apps that are using the interface.",
+          "Select the intended universe, open its output settings, choose the port and protocol, then save.",
+          "Run the interface check. The check opens the port. Start DMX separately for a real lighting test at the venue."],
+        ["Art-Net and sACN","Enter the IPv4 address of the node and the matching Art-Net port address or sACN universe number. PGB Light sends IPv4 unicast. A confirmed transmission reports the handoff to the local interface or network stack. Check reception on the node or light."],
+        ["Monitor and troubleshoot","DMX starts in blackout until you choose Turn lights on. Use the DMX monitor to select a universe and inspect the last confirmed channel values. If the values look right but the light stays dark, check the device mode, address, shutter and physical cabling."]
+      ]},
+    {id:"programmer",group:"dmx",title:"Stage view and Programmer",keywords:"fixture position rotation pan tilt dimmer shutter levels draft group test",
+      summary:"Arrange the stage, prepare device values and rehearse the effect of changes.",
+      picture:["programmer","Example stage plan and Programmer selection in the German interface."],
+      sections:[
+        ["Arrange the stage","Open the stage view in the Programmer. Switch to layout mode to position and rotate fixtures. Use zoom and labelled trusses, walls and stage areas to orient the plan. The Inspector shows properties of the selection. Check the real lighting effect at the venue."],
+        ["Edit a draft","Select one or more fixtures. The controls come from their documented profile functions. Set intensity, colour or position and adjust pixel groups where supported. Values stay in the draft during preparation. Use the explicit live-output action to apply a draft to running output."],
+        ["Test one fixture","During active output, use the device test for a selected profile fixture. Check that the area is clear before any movement. PGB Light asks for confirmation before protected profile commands. Exit the test with End test, Escape or blackout."]
+      ]},
+    {
+      "id": "raum",
+      "group": "dmx",
+      "title": "Stage and room in 2D and 3D",
+      "keywords": "room editor stage plan 2d 3d template church floor plan pan zoom dimensions",
+      "summary": "Build a room to scale and annotate the floor plan with objects and measurements.",
+      "picture": [
+        "raum",
+        "2D room view and layout tools in the German interface."
+      ],
+      "sections": [
+        [
+          "Set up the room",
+          "Open Light → Stage and room, choose a room template, and set width, length and height in metres. Existing positions remain in metres when you change the room dimensions."
+        ],
+        [
+          "Floor plan and objects",
+          "Use a PNG or JPEG as the floor plan. Match its aspect ratio to the measured room. In edit mode, place and label objects, add dimension lines and lock completed elements."
+        ],
+        [
+          "View and print",
+          "Pan and zoom to review the plan. Choose a preset camera view in 3D. Save an image or print the stage plan with its scale. The stage plan QR code opens a shared view on a phone."
+        ]
+      ]
+    },
+    {id:"szenen",group:"dmx",title:"Scenes, cue lists, presets and effects",keywords:"fade transition save next cue GO tile playback presets pixels",
+      summary:"Save a lighting look, reuse common values and put show cues into sequence.",
+      sections:[
+        ["Save a scene","Prepare fixture values in the Programmer and enter a distinct name and fade time. Save, then verify that the expected scene appears in the cue list or on a scene button."],
+        ["Arrange the show","Order cues in a show sequence or keep separate lists for separate parts. The Live view shows active buttons and playback state. Preview a saved cue to check its stored values before using it in a live sequence."],
+        ["Presets and effects","Save common intensity, colour, position or full-value settings as presets. Use colour changes, pulses and pixel chases only with compatible channels. Constrain movement effects and rehearse them before opening to the audience."]
+      ]},
+    {
+      "id": "lightkey",
+      "group": "dmx",
+      "title": "Lightkey projects and the lighting desk",
+      "keywords": "lightkeyproj import mount priority playback startup shutdown cues pixels presets",
+      "summary": "Import a Lightkey project and review fixtures, presets and live pages before running it.",
+      "picture": [
+        "lightkey",
+        "Lighting desk and its playback controls in the German interface."
+      ],
+      "sections": [
+        [
+          "Open a project",
+          "On the start page, open the provided service project or use More → Import Lightkey project in the lighting desk. The provided project is read-only. Use an editable copy to change the patch or programming."
+        ],
+        [
+          "Review the import",
+          "Open the import report under More. Check address overlaps, pixel ordering and mounting orientation on moving fixtures. Imported specialist effects and segments can require adjustment. Use virtual universes for preparation."
+        ],
+        [
+          "Looks and playback",
+          "Use Looks for presets, the device controls for colour, position and pixels, and Play for live pages and cues. The normal device protections apply when enabling physical output."
+        ]
+      ]
+    },
+    {id:"live",group:"dmx",title:"Live operation, groups and blackout",keywords:"live cues grand master groups pause stop flash playback armed",
+      summary:"Operate a show with a clear view of current output, the active scene and the next cue.",
+      sections:[
+        ["Before admission","Check the patch, output and selected scenes. Make sure operators know how to pause a transition, reduce the lighting level or restore the agreed basic lighting."],
+        ["Play a sequence","Start DMX at the authorised workstation and open Live. Call a named scene from its button, or use GO for the next cue. Pause and Stop control the current transition. The Inspector shows the active scene and output state."],
+        ["Master and blackout","Use groups such as front light, background or house light. Grand Master acts on documented intensity functions. Blackout acts on the relevant show channels. Safety and escape lighting have their own independent controls. An additional emergency mode uses its own locally prepared action."],
+        ["Enable live keys deliberately","Arm live keys at the operator's desk after checking the active keyboard profile. Disarm them when editing or handing over."]
+      ]},
+    {id:"musik",group:"musik",title:"Music shows, audio and AutoShow",keywords:"Spotify system audio sound BPM beat tempo auto show microphone file loopback",
+      summary:"Select an audio source, check its signal and prepare a music-driven light show.",
+      picture:["musik","Music show with tempo and effect controls in the German interface."],
+      sections:[
+        ["Use music from the same computer","Start the media player and open Music show. On Windows or macOS 14.2 and newer you can request system audio. An audio interface, loopback input or a local audio file is another option.",
+          "Check the input meter before selecting the effects.",
+          "Choose an event profile, permitted fixture groups and a colour palette.",
+          "Rehearse tempo, intensity limits and movement bounds before enabling physical output."],
+        ["Tempo and live effects","Use beat sync, tap tempo or a supported external source. Adjust speed and intensity in the music workspace. Pause or Freeze lets you hold an effect. Use locally authorised controls for specialist effects and keep suitable fallbacks for signal loss."],
+        ["Waveform and timeline","Load a permitted local track and calculate its waveform if needed. Add scenes, presets or effect markers on the timeline and play a preview. The project saves programming markers. Audio files stay local."]
+      ]},
+    {
+      "id": "ambient",
+      "group": "musik",
+      "title": "Slide colours from GottesdienstRegie",
+      "keywords": "regie.local ambient light operator next current quick colour eyedropper fingerprint certificate slide two colors",
+      "summary": "Follow the presentation colours with selected ambient fixtures.",
+      "picture": [
+        "ambient",
+        "Slide colours and the local connection setup in the German interface."
+      ],
+      "sections": [
+        [
+          "Connect the computers",
+          "Run PGB Light and GottesdienstRegie on the same local network.",
+          "On the Windows computer, open Display and web control in GottesdienstRegie and enable the light operator connection.",
+          "In PGB Light, open Slide colours. Connect using regie.local or the address shown in GottesdienstRegie.",
+          "If macOS asks for local network permission, allow it. Compare the displayed certificate fingerprint with the one shown in GottesdienstRegie before using the connection at the venue."
+        ],
+        [
+          "Choose fixtures and fade limits",
+          "In the slide colour settings, select the intended ambient fixtures and enable following the slides. Set the maximum brightness and fade duration. Rehearse the assignment and default lighting state before the audience arrives."
+        ],
+        [
+          "Current and next colours",
+          "The source appears below the colour. If a slide preview is still several items away, the display may show the last known colour for that item. Use Adjust colour for a saved custom colour or to disable ambient light for one item. Two colours can blend or alternate across the selected fixtures."
+        ],
+        [
+          "Quick colour and connection faults",
+          "Quick colour stays active until you return to the slides. You can define behaviour for neutral slides and before or after the presentation. If the connection drops, check the address, light operator setting and network permission. After a certificate change, compare the new fingerprint with the presenter computer."
+        ]
+      ]
+    },
+    {id:"timecode",group:"musik",title:"Timecode and DJ synchronisation",keywords:"MIDI MTC LTC SMPTE OSC Ableton Link OS2L offset frame rate bridge",
+      summary:"Synchronise show markers or tempo with a supported local source.",
+      sections:[
+        ["LTC and MIDI Timecode","In the music timeline choose MIDI Timecode or a permitted LTC audio input. Set the frame rate and start offset to match the source. When the signal is present, check the receiving display.",
+          "Run the source at the expected start time.",
+          "Check a cue marker and a jump later in the timeline in preview.",
+          "Verify recovery after stopping and restarting the signal."],
+        ["Tempo and external controllers","Tap Tempo and supported MIDI or OSC controls are independent of absolute time. Ableton Link and OS2L use an optional local bridge. Follow the documentation for your DJ setup and choose an interface it supports."],
+        ["Avoid overlapping outputs","If another lighting desk is connected, coordinate the device and network assignments so there is a single intended controller for each output. Rehearse handover before the event."]
+      ]},
+    {id:"inventar",group:"betrieb",title:"Inventory, QR codes and fixture assignments",keywords:"asset physical equipment cable serial number history label scan",
+      summary:"Record real fixtures and cables and associate them with positions in a show.",
+      picture:["inventar","Inventory and infrastructure workspace in the German interface."],
+      sections:[
+        ["Add equipment","Open Inventory and create fixture, cable or location entries. Enter stable labels, asset numbers and serial numbers where relevant. Keep records for future maintenance and use a name or label to find them again."],
+        ["Link or replace a fixture","Patch assignment connects a physical asset to a position in the project. Verify the profile and mode on the real device. When swapping equipment, record the replacement and confirm the patch before bringing the position back into use."],
+        ["Read inventory labels","Open Scan QR code in the app and use a camera or a saved image. You can also enter the printed identifier. A permanent inventory label identifies the asset. A separate time-limited link lets someone submit an inspection from a phone."]
+      ]},
+    {id:"infrastruktur",group:"betrieb",title:"Cabling and infrastructure planning",keywords:"power circuit patch network IP VLAN truss connections cable plan",
+      summary:"Document cable paths, physical positions, power circuits and network endpoints.",
+      sections:[
+        ["Record connections","Create device ports and cable ends in the inventory. Attach the correct signal type and verify both endpoints. Label the cable to match its recorded route."],
+        ["Site plan","Place objects in the plan and compare their positions, trusses and cable runs with the site. Keep planned changes separate from the active installation. Have a qualified person check the actual installation and loads."],
+        ["Power and network","Record circuits and their loads, then review the power overview. The network view holds IP assignments and VLAN information as relevant. For a network fault also check the actual switch and node settings."]
+      ]},
+    {id:"wartung",group:"betrieb",title:"Maintenance, loans, procurement and access",keywords:"deadline service checkout return inventory user roles purchase approval backup",
+      summary:"Manage availability, checks and stock transactions using the appropriate inventory roles.",
+      sections:[
+        ["Checks and maintenance","In Maintenance and inspections record the kind of check, result, person and next due date. Document the asset's condition and any faults. Use the dedicated authorised action to block or release an asset where appropriate."],
+        ["Loans and returns","Plan, check out and return equipment as separate steps. Check the actual contents at issue. On return, record missing items and the condition of the equipment."],
+        ["Purchasing","Record a requirement. Depending on your role, add estimated costs, orders, deliveries and the resulting inventory entries. Compare estimates with actual figures."],
+        ["Accounts and backups","Use Users and permissions for personal inventory accounts. Read access allows viewing and printing. Editing, maintenance, loans and purchasing require the appropriate roles. Use Change history to review recent operations and back up the local SQLite inventory database through its backup command."]
+      ]},
+    {id:"veranstaltungen",group:"betrieb",title:"Events, lighting checks and handover",keywords:"event duty checks operations fault event history crew",
+      summary:"Prepare the event, record the pre-show checks and pass useful information to the next operator.",
+      sections:[
+        ["Set up the event","Record its name, date, place and responsible person. Mark the current event when appropriate. The event, check, handover and fault views help find records for that date."],
+        ["Pre-show checks","Check the project, interfaces, universes, first and last cues and the agreed basic lighting. Record findings with the person responsible and the next action."],
+        ["Handover and follow-up","Record the current scene and output state, open tasks and next action. Log faults with a time and what was observed. Use Records for detailed fixture checks and attachments."]
+      ]},
+    {id:"protokolle",group:"betrieb",title:"Inspection records, findings and photos",keywords:"report inspection maintenance fault record photo attachment follow-up date signature",
+      summary:"Record detailed checks and findings for an asset or the installation as a whole.",
+      picture:["protokolle","Records list with asset filter, QR functions and printing in the German interface."],
+      sections:[
+        ["Create a record","Open Inventory and operations → Records, choose an asset or general records, then start a new record. Select fixture inspection, maintenance, event, handover, fault or general. You can also open a device's records from the Inspector or inventory.",
+          "Enter the date, record title and name, plus the location or event if useful.",
+          "For each check, record the result and describe an observed or measured issue and the planned follow-up.",
+          "Attach up to three captioned photos and save a draft or mark the record as documented."],
+        ["Understand the result","An open check still needs attention. Not checked records a skipped check. Not applicable is for items unrelated to the equipment. Documented confirms that the record exists. Clearances and blocks are managed separately."],
+        ["Search, reopen and print","Filter by asset or record type and open the title. Print preview includes findings, actions, photos and a signature field. Print or save a PDF. If another person saved a revision first, reopen their revision or save your work as a separate copy."]
+      ]},
+    {id:"pruefportal",group:"betrieb",title:"Phone inspections and the inspection portal",keywords:"website QR scan smartphone mobile camera link expire photos wifi 4398 HTTPS",
+      summary:"Check equipment from a phone and send the completed record to the inventory.",
+      picture:["pruefportal","Mobile inspection form with a named fixture and an example finding in the German interface."],
+      sections:[
+        ["Create an inspection link", "For the standard HTTPS portal, sign in to the Sync centre with editing rights. Use Settings → Pro view if Records and the Sync centre are hidden.", "Open Records, select the device or general records, then open Inspection link and QR code.", "Choose a report type. Scan the displayed QR code with the phone's camera or copy its link.", "The link allows one submission and is valid for two hours. The person filling in the phone form can open it without an inventory account."],
+        ["Fill in the form and add pictures", "Check the device name first. Add your name, check results, findings and any follow-up. Take photos on supported phones or choose images from the gallery. Add captions that identify the exact part or position. The form accepts up to three photos."],
+        ["Save, find and print", "Tap Save record and wait for the record ID. The phone offers a print view after saving. On the computer, open the record from Records or its device page. Use the print centre to save a PDF."],
+        ["Troubleshoot the portal", "Request a fresh link if the old one has expired, been used or been revoked. Check the phone's internet access and the sign-in on the PGB Light computer. Leave a partially completed form open while restoring a lost connection. A separately configured private HTTPS portal uses its own network access and address."]
+      ]},
+    {id:"drucken",group:"werkzeuge",title:"Print centre, PDFs and labels",keywords:"print layout preview paper A4 scale label QR barcode calibration",
+      summary:"Select report content, set the format and review the preview before printing or exporting.",
+      picture:["druck","Print centre with preview, page scope and PDF controls in the German interface."],
+      sections:[
+        ["Prepare your report","Open the print centre or the Print preview action in a patch, record or inventory view. Choose the selection, columns, page size, orientation and margins. Review each page and make sure long findings and IDs are readable."],
+        ["Print or save a file","Choose all pages, the current page or a range. Use Save as PDF in the desktop app. Browsers rely on the system print dialog. For records you can choose whether to include the attached photos."],
+        ["Design and calibrate labels","Open the label editor from inventory, choose a size and add text, QR code, barcode or an asset field. Print the calibration label first. Measure its reference and scan the result. If the measurements differ, adjust the printer media setting or scaling."]
+      ]},
+    {id:"assistent",group:"werkzeuge",title:"Local AI assistant and profile analysis",keywords:"Ollama OCR PDF model manual sources draft Tesseract",
+      summary:"Analyse instructions locally and review generated profile data against its sources.",
+      sections:[
+        ["Prepare the built-in model", "By default, PGB Light downloads its language model automatically. Check progress or control the download in Settings → Built-in AI. Requests can run locally after the download. Ollama is an optional additional provider."],
+        ["Analyse a fixture manual", "Open Fixture Library → Create with AI. Add the PDF, image or screenshot of the DMX table. Check mode names, channel numbers, ranges and evidence from the original manual. Correct uncertain entries before using the profile on a real fixture."],
+        ["Use the assistant and save verified corrections", "The assistant accepts questions with suitable files and images. PDF text reading and OCR are built in. Confirmed corrections can be reused by the local knowledge feature. Profile analysis pauses during active DMX output."]
+      ]},
+    {id:"cloud",group:"werkzeuge",title:"Remote programming, approvals and sync",keywords:"Firebase Firestore draft conflict release cloud online offline remote login workspace",
+      summary:"Prepare a show away from the venue and apply a reviewed version at the right moment.",
+      sections:[
+        ["Remote setup","Sign in to the Sync centre with a permitted account and choose the organisation and project IDs. The project needs configured Firestore access. As an alternative, import a .pgblight file as an offline project. Use the remote preview to rehearse prepared scenes and cues."],
+        ["Sync and resolve edits","Sync a draft explicitly or submit it for approval. PGB Light reports synchronisation after receiving confirmation. Compare revised versions and choose the intended edits if both sides changed the same data. The local queue can retry when a connection returns."],
+        ["Load a reviewed version at the venue","An authorised reviewer approves a specific revision. Download it on the venue workstation, compare fixture identities and profiles, then accept the project intentionally. Check the site before starting output."],
+        ["Shared scene planner","The legacy shared scene planner has a separate entry under Settings. Use project revisions and the project backup tools to exchange modern shows with their profiles."]
+      ]},
+    {id:"tastatur",group:"werkzeuge",title:"Keyboard profiles, command line and macros",keywords:"F1 SELECT AT PREVIEW CUE shortcut controller MIDI command profile",
+      summary:"Choose repeatable shortcuts and use the Programmer command line to edit a draft.",
+      sections:[
+        ["Set up shortcuts","Open Settings → Keyboard profiles and choose or build a profile. Check assignments before using a profile live. The print centre can output a shortcut reference. F1 opens context-sensitive help when the keyboard profile leaves it available."],
+        ["Programmer commands","Use SELECT followed by the device ID to select it. AT 42 sets intensity to 42 percent in the draft. PREVIEW CUE 1 displays the saved values of the first cue for a check."],
+        ["Macros and live keys","Save regularly used Programmer actions as macros. Verify each step in a draft and note the active workspace. Live commands require intentional arming. Recheck selection, keyboard profile and device settings after changes."]
+      ]},
+    {
+      "id": "streamdeck",
+      "group": "werkzeuge",
+      "title": "Stream Deck and external buttons",
+      "keywords": "USB Elgato HID GO master buttons pages transport assignment armed",
+      "summary": "Connect an Elgato Stream Deck and rehearse the assigned actions and feedback.",
+      "picture": ["streamdeck", "Stream Deck workspace with connection settings, key assignments and device preview."],
+      "sections": [
+        [
+          "Connect over USB",
+          "Close the Elgato application and connect the Stream Deck. Open Devices → Stream Deck. The guided connection instructions in PGB Light show the relevant status indicators."
+        ],
+        [
+          "Configure and rehearse",
+          "Load suggested assignments or set each button's action, target, label and colour. The layout belongs to the project. Enable operation deliberately at the venue and check active and next scene feedback."
+        ],
+        [
+          "Recover a connection",
+          "Unplug and replug the deck after closing competing software. Check USB, arming and the current DMX state. For Lightkey cues, also check the output setting in the lighting desk."
+        ]
+      ]
+    },
+    {id:"sicherheit",group:"sicherheit",title:"Safety guide and local emergency mode",keywords:"emergency lighting blackout safety rigging power fire fog heat strobes risk exits",
+      summary:"Keep show control separate from the independent safety installation and agree how to handle incidents.",
+      sections:[
+        ["Find the safety guide","Open Safety → Safety guide for preparation, electricity, rigging, lights, movement, fog, intense light changes and fault response. Confirm responsibilities, escape routes and the site response plan before an event. Consult manufacturer instructions and local rules."],
+        ["Independent safety lighting","Use the separate inventory area to document safety and escape-route lighting. Maintain independent power, DMX and control paths and protect the relevant physical destinations in the configuration. Ordinary show blackout acts on show fixtures."],
+        ["Additional local emergency mode","Set up the additional local plan in advance with qualified authorisation for the intended show fixtures. Rehearse entering and leaving the agreed state at the site. Follow the venue emergency plan and the responsible personnel during an incident."]
+      ]},
+    {id:"stoerungen",group:"sicherheit",title:"Troubleshooting and pre-show checks",keywords:"no output no light black no audio USB not connected hardware fault error restore",
+      summary:"Trace a fault to the point at which the signal or workflow stops.",
+      sections:[
+        ["A fixture stays dark", "Check output, blackout, the Grand Master, group levels and shutter. Look up the universe and address in the DMX monitor. If values look right, check the interface or node, cabling, termination and fixture mode."],
+        ["Interface missing or busy", "Rescan devices in DMX connection and confirm the driver and USB or FTDI port. Close other software using the interface. Check the installation before restarting output after a disconnect."],
+        ["No sound or timecode", "Review the source, permissions and input meter. For timecode, also check frame rate and offset. Rehearse with a known-good signal before changing live assignments."],
+        ["Link, photo or PDF failed", "For the public inspection portal, check internet access on the phone and sign-in on the lighting computer. For a failed image, try a JPEG or PNG from the gallery. Review paper size and scale in print preview. Check History and notices for the time and area of the last recorded operation."],
+        ["Rehearse before the event", "Test the actual interface, fixtures, a short cue sequence and a controlled stop. Document equipment, findings and follow-up actions in a record."]
+      ]},
+    {
+      "id": "verlauf",
+      "group": "sicherheit",
+      "title": "History, print attribution and operator name",
+      "keywords": "history notices CSV print printed by user person filter timestamp log",
+      "summary": "Follow recent changes and find the information you need for handovers.",
+      "sections": [
+        [
+          "Review the history",
+          "Open Help and more → History. Filter by category, workspace or date. Search by an operator name, fixture or action. Entries show the time, responsible person and area."
+        ],
+        [
+          "Export and print",
+          "Export a table as CSV or use the print centre. Set your name in Settings for history entries and the printed-by field."
+        ],
+        [
+          "Record a useful handover",
+          "Write down what you observed, the last successful action and any agreed follow-up. Use a record with attachments when a finding needs a photo."
+        ]
+      ]
+    }
+  ]
+};

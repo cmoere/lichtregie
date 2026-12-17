@@ -3465,6 +3465,16 @@ document.addEventListener("keydown", event => {
   const shortcut=keyboardShortcut(event,isMac);
   if (!shortcut) return;
   const target=Object.entries(keyboard.active().bindings).find(([,keys])=>keys.includes(shortcut));
+  if (shortcut === "F1" && !target && !keyboard.learning() && !appLock?.locked && view !== "help" && !root.querySelector("dialog[open]")) {
+    const helpChapter = {start:"start",overview:"arbeitsplatz",live:"live",setup:"programmer",patch:"patch",outputs:"ausgabe",
+      lightkey:"lightkey",ambient:"ambient",music:"musik",protocols:"protokolle",events:"veranstaltungen",settings:"desktop",
+      projects:"projekte",cloud:"cloud",streamdeck:"streamdeck-connect",assistant:"assistent",notices:"stoerungen",
+      incident:"sicherheit","safety-guide":"sicherheit",stage:"raum",cues:"szenen",presets:"szenen",effects:"szenen"};
+    const activeRoute = field("workspace-nav").querySelector('[aria-current="page"]')?.dataset.route;
+    event.preventDefault();
+    openHelp(helpChapter[activeRoute] ?? helpChapter[view] ?? "start");
+    return;
+  }
   try { if (target && commands.run(target[0],"keyboard")) event.preventDefault(); }
   catch(error) {status(error.message,"error");}
 });

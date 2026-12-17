@@ -737,6 +737,33 @@ async function openWindow() {
       }
       throw Error('Die lokale WAV-Datei wurde nicht als Wellenform entschlüsselt.');
     })()`);
+    window.focus();
+    window.webContents.sendInputEvent({type:"keyDown",keyCode:"F1"});
+    window.webContents.sendInputEvent({type:"keyUp",keyCode:"F1"});
+    await window.webContents.executeJavaScript(`(async () => {
+      const help=document.querySelector('[data-help]');
+      const handbook=help.querySelector('.pgb-handbook');
+      for (let attempt=0;attempt<30 && help.hidden;attempt++) await new Promise(resolve=>setTimeout(resolve,35));
+      if (help.hidden || !handbook.querySelector('h3')?.textContent.includes('Musik')) {
+        throw Error('F1 öffnet das Kapitel zur Musikshow nicht.');
+      }
+      const search=handbook.querySelector('input[type=search]');
+      search.value='GottesdienstRegie';
+      search.dispatchEvent(new Event('input'));
+      const result=[...handbook.querySelectorAll('.pgb-handbook-results button')].find(button=>button.textContent.includes('Folienfarben'));
+      if (!result) throw Error('Die Handbuchsuche findet Folienfarben nicht.');
+      result.click();
+      await handbook.querySelector('article img').decode();
+      handbook.querySelector('.pgb-handbook-enlarge').click();
+      const image=handbook.querySelector('dialog[open]');
+      if (!image) throw Error('Die Abbildung lässt sich nicht vergrößern.');
+      image.querySelector('button').click();
+      const guided=[...help.querySelectorAll('.help-navigation button')].find(button=>button.textContent==='Geführte Anleitungen');
+      guided.click();
+      if (!handbook.hidden || !help.querySelector('.help-topics')?.textContent.includes('Stream Deck')) {
+        throw Error('Bestehende geführte Anleitungen fehlen.');
+      }
+    })()`);
     const languageLoad=new Promise((resolve,reject)=>{
       const timeout=setTimeout(()=>reject(Error("Der Wechsel auf die englische Oberfläche wurde nicht abgeschlossen.")),8000);
       window.webContents.once("did-finish-load",()=>{clearTimeout(timeout);resolve();});
@@ -755,6 +782,11 @@ async function openWindow() {
       }
       if (document.querySelector('[data-route="protocols"]')?.textContent!=='Records') {
         throw Error('Die englische Protokollnavigation fehlt.');
+      }
+      document.querySelector('[data-route="help"]').click();
+      if (document.querySelector('.pgb-handbook h3')?.textContent!=='Getting started' ||
+          document.querySelector('[data-help] input[type=search]')?.placeholder!=='Search the handbook') {
+        throw Error('Das englische Handbuch fehlt nach dem Sprachwechsel.');
       }
       safety.click();
       const guide=document.querySelector('[data-safety-guide-content]');

@@ -15,6 +15,7 @@ for (const page of ["", "pruefung", "szenenplan", "buehnenplan"]) {
   fs.copyFileSync(path.join(root, "site", page, "index.html"), path.join(out, page, "index.html"));
 }
 fs.mkdirSync(path.join(out, "assets"), {recursive: true});
+fs.cpSync(path.join(root,"public","handbuch"),path.join(out,"handbuch"),{recursive:true});
 fs.copyFileSync(path.join(root, "site", "site.css"), path.join(out, "assets", "site.css"));
 fs.copyFileSync(path.join(root, "public", "inspection.css"), path.join(out, "assets", "inspection.css"));
 fs.copyFileSync(path.join(root, "public", "stage-view.css"), path.join(out, "assets", "stage-view.css"));

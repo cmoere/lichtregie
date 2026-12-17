@@ -15,6 +15,7 @@ body { margin:0; }
 main { width:min(660px,100% - 32px); margin:0 auto; padding:24px 0 42px; }
 header { display:flex; align-items:center; gap:9px; font-size:.9rem; font-weight:650; }
 header img { width:27px; height:27px; }
+header [data-inspection-help] { margin-inline-start:auto; color:var(--accent); text-underline-offset:.2em; }
 h1 { font-size:1.55rem; margin:.6em 0; }
 h2 { font-size:1.15rem; }
 h3,h4 { font-size:1rem; margin:0; }
@@ -73,7 +74,7 @@ button:disabled { opacity:.62; cursor:default; }
 @media print {
   :root { color-scheme:light; background:white; color:black; }
   main { width:auto; padding:0; }
-  button, #inspection-status, .inspection-receipt p { display:none !important; }
+  button, [data-inspection-help], #inspection-status, .inspection-receipt p { display:none !important; }
   .inspection-check, .pgb-protocol-photo-list figure { break-inside:avoid; }
   .pgb-protocol-photo-list img { height:60mm; }
 }
