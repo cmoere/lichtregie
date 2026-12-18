@@ -26,7 +26,9 @@ function qlcProfile(item) {
 function extraProfile(item) {
   const ids = item.sources.map(source => source.id);
   return {...item, modes: item.modes.map(mode => ({...mode, channels: mode.channels.map((channel, index) => ({
-    id: `channel-${index + 1}`, number: index + 1, min: 0, max: 255, ...channel, sourceIds: ids}))}))};
+    id: `channel-${index + 1}`, number: index + 1, min: 0, max: 255, ...channel, sourceIds: ids,
+    ranges: (channel.ranges ?? []).map(range=>({...range,sourceIds:ids}))
+  }))}))};
 }
 
 self.addEventListener("message", async ({data}) => {

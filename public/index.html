@@ -150,7 +150,8 @@
         <div class="pgb-room-toolbar">
           <button type="button" data-room-settings>Raum einrichten …</button>
           <span class="pgb-room-size" data-room-size></span>
-          <label>Hinzufügen <select data-room-add aria-label="Objekt hinzufügen"></select></label>
+          <input type="search" data-room-object-search placeholder="Objekte suchen" aria-label="Bühnenobjekte suchen" aria-controls="pgb-room-add">
+          <label>Hinzufügen <select id="pgb-room-add" data-room-add aria-label="Objekt hinzufügen"></select></label>
           <span class="pgb-room-tools">
             <button type="button" class="pgb-icon-button" data-room-undo title="Rückgängig (Strg/Cmd+Z)" aria-label="Rückgängig" disabled></button>
             <button type="button" class="pgb-icon-button" data-room-redo title="Wiederholen (Strg/Cmd+Umschalt+Z)" aria-label="Wiederholen" disabled></button>
@@ -330,6 +331,35 @@
         <button type="button" data-dmx-assignment-probe disabled>Interface prüfen</button>
       </div>
       <p class="lp-caption" role="status" data-dmx-assignment-test></p>
+      <section class="lp-dmx-path" data-dmx-eurolite-path hidden aria-labelledby="lp-dmx-path-title">
+        <h4 id="lp-dmx-path-title">Signalweg in der Philippus Gemeinde</h4>
+        <ol class="lp-dmx-path-steps" role="list">
+          <li>
+            <strong data-dmx-path-icon="monitor">Gemeinde-Mac</strong>
+            <span>USB-Anschluss</span>
+          </li>
+          <li>
+            <strong data-dmx-path-icon="cable">USB-2.0-Verlängerung</strong>
+            <span>Sender → CAT-Kabel → Empfänger</span>
+          </li>
+          <li>
+            <strong data-dmx-path-icon="plug">EUROLITE MK2</strong>
+            <span>USB → DMX · 51860121</span>
+          </li>
+          <li>
+            <strong data-dmx-path-icon="lamp">Scheinwerfer</strong>
+            <span>3-polige DMX-Leitung</span>
+          </li>
+        </ol>
+        <p class="lp-caption" role="status" data-dmx-eurolite-scan></p>
+        <ul class="lp-hardware-list" data-dmx-eurolite-ports aria-label="Erkannte FTDI-Anschlüsse"></ul>
+        <details class="lp-dmx-path-help">
+          <summary>Fehlersuche am Mac</summary>
+          <p>Am Empfänger stehen PWR für Strom, LINK für die Verbindung der Verlängerung und ACT für Datenaktivität. Den DMX-Empfang prüfst du am Scheinwerfer.</p>
+          <p>Öffne am Mac „Systeminformationen → USB“ und suche nach dem FTDI-Gerät. Falls es fehlt, teste das MK2 mit einem kurzen USB-Kabel direkt am Mac. Erscheint es dort, prüfe Sender, CAT-Kabel und Empfänger.</p>
+          <p>Wenn der Mac das Gerät sieht, beende Lightkey und andere Lichtprogramme. Wähle „Hardware neu suchen“, ordne den erkannten Anschluss einem Universum zu und nutze „Interface prüfen“.</p>
+        </details>
+      </section>
     </section>
   </div>
   <details data-dmx-hardware>

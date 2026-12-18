@@ -23,8 +23,10 @@ export const deviceProfiles = {
   custom: {name: "Benutzerdefiniert", offsets: null}
 };
 
-export const effects = {pulse: "Pulsieren", color: "Farbwechsel", circle: "Kreisbewegung"};
-export const effectProperties = {pulse: "level", color: "color", circle: "position"};
+export const effects = {pulse:"Pulsieren", breathe:"Sanftes Atmen", wave:"Doppelwelle", color:"Farbwechsel",
+  goldblue:"Gold und Eisblau", circle:"Kreisbewegung", pendulum:"Seitliches Pendel", figureEight:"Achterbewegung"};
+export const effectProperties = {pulse:"level", breathe:"level", wave:"level", color:"color", goldblue:"color",
+  circle:"position", pendulum:"position", figureEight:"position"};
 const numericProperties = {level: 100, pan: 100, tilt: 100, zoom: 100, gobo: 255, shutter: 255};
 const discreteProperties = new Set(["gobo", "shutter"]);
 const fadeFunctions = new Set(["dimmer", "red", "green", "blue", "white", "warm-white", "cold-white",
@@ -32,7 +34,8 @@ const fadeFunctions = new Set(["dimmer", "red", "green", "blue", "white", "warm-
 const defaults = {level: 0, color: "#ffffff", pan: 50, tilt: 50, zoom: 0, gobo: 0, shutter: 0, effect: null};
 const rgb = hex => [1, 3, 5].map(offset => parseInt(hex.slice(offset, offset + 2), 16));
 const hexColor = channels => "#" + channels.map(value => Math.round(value).toString(16).padStart(2, "0")).join("");
-const effectColors = ["#ff6d74", "#ffbd50", "#6ddd6d", "#63e5ff", "#9574ff", "#f169be"];
+const effectColors = ["#ff6d74", "#ffbd50", "#6ddd6d", "#63e5ff", "#9574ff", "#f169be"].map(color=>rgb(color).map(value=>value/255));
+const goldBlueColors = [[1,.66,.23],[.28,.6,1]];
 export const validShowId = value => typeof value === "string" && /^[a-z\d][a-z\d_-]{0,79}$/i.test(value);
 export function macroCommands(text) {
   const steps=typeof text==="string" ? text.split(";").map(line=>line.trim()).filter(Boolean) : [];
@@ -231,24 +234,39 @@ export function supports(fixture, property) {
   return Boolean(shown[property]);
 }
 
-export function sampleLight(light, fixture, elapsed, index = 0) {
-  const effect = light.effect;
-  if (!effect || !supports(fixture, effectProperties[effect.kind])) return light;
-  const turn = elapsed * effect.bpm / 60 + index * 0.13;
-  const angle = turn * 2 * Math.PI;
-  const amount = effect.amount / 100;
-  if (effect.kind === "pulse") return {...light, level: light.level * (1 - amount * (1 - Math.sin(angle)) / 2)};
-  if (effect.kind === "color") {
-    const position = (turn % 1) * effectColors.length;
-    const stop = Math.floor(position);
-    const color = rgb(effectColors[stop]);
-    const next = rgb(effectColors[(stop + 1) % effectColors.length]);
-    const base = rgb(light.color);
-    return {...light, color: hexColor(base.map((value, channel) => value * (1 - amount) +
-      (color[channel] + (next[channel] - color[channel]) * (position - stop)) * amount))};
+export function sampleEffect(effect,cycle,colors = effectColors) {
+  const angle=cycle*2*Math.PI;
+  const amount=(effect?.amount ?? 0)/100;
+  let gain=1, color=null, movement=null;
+  switch (effect?.kind) {
+    case "pulse": gain=1-amount*(1-Math.sin(angle))/2; break;
+    case "breathe": gain=1-amount*(.2+.65*((1-Math.cos(angle/4))/2)**2); break;
+    case "wave": gain=1-amount*(.18*(1-Math.cos(angle))+.12*(1-Math.cos(2*angle))); break;
+    case "color": {
+      const step=(cycle-Math.floor(cycle))*colors.length;
+      const before=Math.floor(step);
+      color=colors[before].map((value,index)=>value+(colors[(before+1)%colors.length][index]-value)*(step-before));
+      break;
+    }
+    case "goldblue": {
+      const position=(1-Math.cos(angle/4))/2;
+      color=goldBlueColors[0].map((value,index)=>value+(goldBlueColors[1][index]-value)*position);
+      break;
+    }
+    case "circle": movement=[Math.cos(angle)*.35,Math.sin(angle)*.25]; break;
+    case "pendulum": movement=[Math.sin(angle/2)*.24,0]; break;
+    case "figureEight": movement=[Math.sin(angle/2)*.27,Math.sin(angle)*.14]; break;
   }
-  return {...light, pan: clamp(light.pan + Math.cos(angle) * amount * 35, 100),
-    tilt: clamp(light.tilt + Math.sin(angle) * amount * 25, 100)};
+  return {gain,color,movement,amount};
+}
+
+export function sampleLight(light, fixture, elapsed, index = 0) {
+  const effect=light.effect;
+  if (!effect || !supports(fixture,effectProperties[effect.kind])) return light;
+  const {gain,color,movement,amount}=sampleEffect(effect,elapsed*effect.bpm/60+index*.13);
+  if (color) return {...light,color:hexColor(rgb(light.color).map((value,index)=>value*(1-amount)+color[index]*255*amount))};
+  if (movement) return {...light,pan:clamp(light.pan+movement[0]*amount*100,100),tilt:clamp(light.tilt+movement[1]*amount*100,100)};
+  return {...light,level:light.level*gain};
 }
 
 export function interpolateLights(from, to, elapsed, fixtures = []) {

@@ -1,4 +1,4 @@
-import {uiLocale} from "./i18n.mjs";
+import {localize,uiLocale} from "./i18n.mjs";
 import {
   fixtureTypes, functionNames, genericProfiles, importProfiles, importQlc, normalizeProfile, validateProfile
 } from "./profile-model.mjs";
@@ -17,7 +17,7 @@ const backupFormat = "lichtregie-fixture-library";
 const sourceNames = {generic: "Standardprofil", reference: "Open Fixture Library", own: "Eigenes Profil", ai: "Mit KI erstellt", imported: "Importiert"};
 const sourceStatusNames = {
   undocumented: "Ohne Beleg", extracted: "Extrahiert", verified: "Geprüft",
-  ambiguous: "Mehrdeutig", conflicting: "Widersprüchlich", imported: "Importiert", manufacturer: "Herstellerunterlage",
+  ambiguous: "Mehrdeutig", conflicting: "Widersprüchlich", imported: "Importiert", manufacturer: "Herstellerunterlage", manual: "Herstellerunterlage",
   detected: "Automatisch erkannt", confirmed: "Manuell bestätigt", uncertain: "Unsichere Angabe"
 };
 const typeOptions = fixtureTypes.map(({id, name}) => [id, name]);
@@ -31,6 +31,7 @@ const functionName = id => functionNames[id] || id;
 const indexById = (list, id) => list.findIndex(item => item.id === id);
 const searchable = string => String(string || "").toLocaleLowerCase("de").normalize("NFD").replace(/\p{Diacritic}/gu, "");
 const labelChannels = count => `${count} ${count === 1 ? "Kanal" : "Kanäle"}`;
+const labelMode = mode => `${localize(mode.name)} · ${localize(labelChannels(mode.footprint))}`;
 const ownKind = kind => ["own", "ai", "imported"].includes(kind) ? kind : "imported";
 
 function el(tag, className = "", content) {
@@ -54,12 +55,20 @@ function group(className, ...children) {
 }
 
 function profileEvidence(profile, kind) {
-  const priority = ["conflicting", "ambiguous", "uncertain", "verified", "confirmed", "manufacturer", "extracted", "detected", "imported", "undocumented"];
+  const priority = ["conflicting", "ambiguous", "uncertain", "verified", "confirmed", "manufacturer", "manual", "extracted", "detected", "imported", "undocumented"];
   const status = priority.find(value => profile.sources.some(source => source.status === value));
   if (status) return sourceStatusNames[status];
   if (profile.manualUrl) return "Handbuch verlinkt";
   if (profile.websiteUrl) return "Produktseite verlinkt";
   return kind === "generic" ? sourceNames.generic : "Ohne Beleg";
+}
+
+function profileSource(profile,kind) {
+  if (kind==="reference") {
+    if (profile.sources.some(source=>source.status==="manual" || source.status==="manufacturer")) return "Herstellerunterlage";
+    if (profile.sources.some(source=>source.id==="qlc")) return "QLC+";
+  }
+  return sourceNames[kind];
 }
 
 function profileVisual(profile) {
@@ -338,7 +347,12 @@ export function mountFixtureLibrary(container, {
       for (const profile of data.profiles) if (!known.has(profile.id)) builtin.push({profile, kind: "reference"});
       catalogue = {state: "ready", info: data.info};
       manufacturerList();
-      if (libraryArgs && ["library", "pick"].includes(screen) && !document.activeElement?.matches?.("input[type=search]")) showLibrary(...libraryArgs);
+      if (libraryArgs && dialog.open && ["library", "pick"].includes(screen)) {
+        const search=content.querySelector(".fl-filters input[type=search]");
+        const caret=document.activeElement===search && search ? [search.selectionStart,search.selectionEnd] : null;
+        showLibrary(...libraryArgs);
+        if (caret) content.querySelector(".fl-filters input[type=search]")?.setSelectionRange(...caret);
+      }
     });
     worker.addEventListener("error", () => { catalogue.state = "error"; worker.terminate(); });
     worker.postMessage({url: new URL("./fixture-catalogue-data.json", import.meta.url).href,
@@ -526,7 +540,7 @@ export function mountFixtureLibrary(container, {
           return cell;
         }},
         {id: "modes", label: "DMX-Modi", width: 90, value: ({profile}) => profile.modes.length},
-        {id: "source", label: "Herkunft", width: 130, value: ({kind}) => sourceNames[kind]},
+        {id: "source", label: "Herkunft", width: 130, value: ({profile,kind}) => profileSource(profile,kind)},
         {id: "evidence", label: "Quellenstatus", width: 134, value: ({profile, kind}) => profileEvidence(profile, kind)},
         {id: "favorite", label: "Favorit", width: 78, filter: false, value: ({profile}) => Number(library.favorites.includes(profile.id)),
           render: ({profile}) => favoriteButton(profile)}
@@ -556,7 +570,7 @@ export function mountFixtureLibrary(container, {
     const brands = new Set(builtin.filter(entry => entry.kind === "reference").map(entry => entry.profile.manufacturer)).size;
     const devices = builtin.filter(entry => entry.kind === "reference").length;
     credit.textContent = catalogue.state === "loading" ? "Gerätekatalog wird geladen …" :
-      `Gerätekatalog: ${devices} Geräte von ${brands} Herstellern · Quellen: Open Fixture Library (MIT-Lizenz) und QLC+ Gerätebibliothek (Apache-2.0)${catalogue.info?.date ? `, Stand ${catalogue.info.date.split("-").reverse().join(".")}` : ""}. Werte vor dem Einsatz mit dem Handbuch prüfen.`;
+      `Gerätekatalog: ${devices} Geräte von ${brands} Herstellern · Quellen: Open Fixture Library (MIT-Lizenz), QLC+ Gerätebibliothek (Apache-2.0), Herstellerunterlagen${catalogue.info?.date ? `, Stand ${catalogue.info.date.split("-").reverse().join(".")}` : ""}. Werte vor dem Einsatz mit dem Handbuch prüfen.`;
     content.append(group("fl-actions", ...commands), group("fl-filters", search, typeFilter, manufacturerFilter, grouping),
       group("fl-library-toolbar", categories, views), split, credit);
     redraw();
@@ -565,7 +579,7 @@ export function mountFixtureLibrary(container, {
     function redraw() {
       const searchTerms = searchable(filters.search).trim().split(/\s+/).filter(Boolean);
       const eligible = latestEntries().filter(({profile, kind}) => {
-        const text = searchable([title(profile), typeName(profile.type), profile.description, sourceNames[kind]].join(" "));
+        const text = searchable([title(profile), typeName(profile.type), profile.description, profileSource(profile,kind)].join(" "));
         return (!filters.type || profile.type === filters.type)
           && (!filters.manufacturer || profile.manufacturer === filters.manufacturer)
           && (filters.list !== "favorites" || library.favorites.includes(profile.id))
@@ -634,7 +648,7 @@ export function mountFixtureLibrary(container, {
       copy.append(el("strong", "", title(profile)));
       if (kind) {
         const meta = el("small", "fl-profile-meta");
-        meta.append(fixtureTypeIcon(profile.type, "fl-type-icon is-small"), `${typeName(profile.type)} · ${sourceNames[kind]}`);
+        meta.append(fixtureTypeIcon(profile.type, "fl-type-icon is-small"), `${typeName(profile.type)} · ${profileSource(profile,kind)}`);
         copy.append(meta);
       }
       name.append(profileVisual(profile), copy);
@@ -680,7 +694,7 @@ export function mountFixtureLibrary(container, {
     const body = table.createTBody();
     for (const {profile, kind} of entries) {
       const row = body.insertRow();
-      const modes = profile.modes.map(mode => `${mode.name} · ${labelChannels(mode.footprint)}`).join("\n");
+      const modes = profile.modes.map(labelMode).join("\n");
       for (const value of [title(profile), typeName(profile.type), profile.revision, modes, profileEvidence(profile, kind)]) {
         row.insertCell().textContent = value;
       }
@@ -693,7 +707,7 @@ export function mountFixtureLibrary(container, {
 
   function renderDetail(target, {profile, kind}, forPatch, refresh) {
     const titleBlock = group("fl-detail-title", el("h3", "", title(profile)),
-      el("p", "fl-muted", `${typeName(profile.type)} · ${sourceNames[kind]}`),
+      el("p", "fl-muted", `${typeName(profile.type)} · ${profileSource(profile,kind)}`),
       el("p", "fl-evidence", profileEvidence(profile, kind)));
     const versionList = versions(profile.id);
     const versionPicker = input("Profilrevision", profile.revision, value => {
@@ -733,7 +747,7 @@ export function mountFixtureLibrary(container, {
     for (const mode of profile.modes) {
       const item = el("li");
       const details = el("details", "fl-mode-details");
-      details.append(el("summary", "", `${mode.name} · ${labelChannels(mode.footprint)}`));
+      details.append(el("summary", "", labelMode(mode)));
       details.addEventListener("toggle", () => {
         if (details.open && details.children.length === 1) details.append(modePreview(mode));
       });
@@ -796,7 +810,7 @@ export function mountFixtureLibrary(container, {
       const rangeCell = el("td");
       if (channel.ranges.length) {
         const ranges = el("ul", "fl-range-list");
-        for (const range of channel.ranges) ranges.append(el("li", "", `${range.min}–${range.max} · ${range.name}`));
+        for (const range of channel.ranges) ranges.append(el("li", "", `${range.min}–${range.max} · ${localize(range.name)}`));
         rangeCell.append(ranges);
       } else rangeCell.textContent = `${channel.min}–${channel.max}`;
       row.append(rangeCell);
@@ -1346,7 +1360,7 @@ export function mountFixtureLibrary(container, {
     const mode = input("DMX-Modus", patch.modeId, value => {
       patch.modeId = value;
       refresh();
-    }, {choices: profile.modes.map(mode => [mode.id, `${mode.name} · ${labelChannels(mode.footprint)}`])});
+    }, {choices: profile.modes.map(mode => [mode.id, labelMode(mode)])});
     const quantity = input("Anzahl", patch.count, value => {
       patch.count = value;
       refresh();

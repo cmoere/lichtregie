@@ -2,6 +2,8 @@
 // manufacturers' own manuals. Only channel layouts that the cited manual states are included.
 const fs = require("node:fs");
 const path = require("node:path");
+const chauvet = require("./chauvet-profiles.cjs");
+const multibrand = require("./multibrand-profiles.cjs");
 
 const ch = (name, fn, extra = {}) => ({name, function: fn, ...extra});
 const apeSource = {id: "apelabs", title: "Ape Labs – Bedienungsanleitung, Kapitel „DMX Modes/DMX Sheets“",
@@ -29,6 +31,49 @@ const apeDevices = [
 ].map(([id, model, type, modes, sources]) => ({id: `extra-apelabs-${id}`, manufacturer: "Ape Labs", model, type,
   description: apeNote, websiteUrl: "https://apelabs.com", sources, modes}));
 
+// Current product manuals distinguish warm white from neutral white and
+// document the pixel channel order separately for each footprint.
+const rgbWarmWhite = [["Rot","red"],["Grün","green"],["Blau","blue"],["Warmweiß","warm-white"]];
+const marvelColours = [...rgbWarmWhite,["Neutralweiß","white"],["Limettengrün","lime"]];
+const mode = (name, channels) => ({id:`${channels.length}ch`,name,channels});
+const colors = palette => palette.map(([name, fn])=>ch(name,fn));
+const fineColors = palette => palette.flatMap(([name, fn], index)=>[ch(name,fn,{fine:2*index+2}),ch(name+" fein","fine")]);
+const range = (min,max,name,fn) => ({min,max,name,function:fn});
+const apeEffect = mode("7 Kanäle · Ape Labs", [
+  ...colors(rgbWarmWhite), ch("Dimmer","dimmer"),
+  ch("Tempo / Stroboskop","strobe",{ranges:[range(0,0,"Aus","no-function"),range(1,255,"Langsam bis schnell","strobe")]}),
+  ch("Musikmodus","mode-switch",{ranges:[range(0,124,"Aus","no-function"),range(125,255,"Internes Mikrofon","mode-switch")]})
+]);
+const standard = mode("4 Kanäle · RGB + Warmweiß",colors(rgbWarmWhite));
+const fine = mode("8 Kanäle · RGB + Warmweiß (16 Bit)",fineColors(rgbWarmWhite));
+const pixelId = index => `pixel-${index+1}`;
+const pixelMode = (count,palette) => mode(`${count*palette.length} Kanäle · ${count} Pixel`,
+  Array.from({length:count},(_,index)=>colors(palette).map(channel=>({...channel,name:`Pixel ${index+1} · ${channel.name}`,pixel:pixelId(index)}))).flat());
+const vegasSymbols = ["Kein Symbol",..."1234567890ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜ","?","!",":)","Pfeil links","Pfeil rechts",
+  "Pfeil nach oben","Pfeil nach unten","Herz","Martiniglas","Musiknote","#","Dreieck","Quadrat","Quadrat invertiert",
+  "Raute","Raute gefüllt","Raute invertiert","Plus","Minus","Geteilt","Mal","Gleich","Schneeflocke","Schachbrett"];
+const vegasText = mode("8 Kanäle · Symbole", [...apeEffect.channels,ch("Symbol","effect",{ranges:[
+  ...vegasSymbols.map((name,value)=>range(value,value,name,value ? "effect" : "no-function")),
+  range(64,255,"67","effect")
+]})]);
+
+const currentApeDevices = [
+  ["apecoin","ApeCoin","uplight",0,[standard,fine,apeEffect]],
+  ["flood15","Flood 15","wash",0,[standard,fine,apeEffect]],
+  ["neon-tube","Neon Tube","led-tube",0,[standard,fine,apeEffect]],
+  ["stripe","Stripe","led-strip",0,[standard,fine,apeEffect]],
+  ["neon-tube-pix","Neon Tube PIX","led-tube",32,[standard,apeEffect,...[8,16,32].map(n=>pixelMode(n,rgbWarmWhite))]],
+  ["stripe-pix","Stripe PIX","led-strip",16,[standard,apeEffect,...[8,16].map(n=>pixelMode(n,rgbWarmWhite))]],
+  ["marvel","Marvel","wash",9,[mode("6 Kanäle · RGB, Warmweiß, Neutralweiß, Lime",colors(marvelColours)),
+    mode("12 Kanäle · Farbmischung (16 Bit)",fineColors(marvelColours)),apeEffect,pixelMode(9,rgbWarmWhite),pixelMode(9,marvelColours)]],
+  ["vegas","Vegas","matrix",25,[standard,apeEffect,vegasText,pixelMode(25,rgbWarmWhite)]]
+].map(([slug,model,type,count,modes])=>{
+  const manualUrl = `https://apelabs.com/en/manual/${slug}/dmx.html`;
+  return {id:`extra-apelabs-${slug}`,manufacturer:"Ape Labs",model,type,manualUrl,websiteUrl:"https://apelabs.com",
+    sources:[{id:"apelabs",title:`Ape Labs ${model} · DMX modes`,url:manualUrl,status:"manual"}],
+    ...(count ? {pixels:Array.from({length:count},(_,index)=>({id:pixelId(index),name:`Pixel ${index+1}`}))} : {}),modes};
+});
+
 const botex = [{
   id: "extra-botex-led-x-dimmer-3-pro", manufacturer: "Botex", model: "LED X-Dimmer 3 Pro", type: "led-strip",
   description: "DMX-Dimmer für LED-Streifen: je ein Kanal für Rot, Grün und Blau. Die Startadresse wird an den DIP-Schaltern eingestellt.",
@@ -37,7 +82,7 @@ const botex = [{
   modes: [{id: "3ch", name: "3 Kanäle · Rot, Grün, Blau", channels: [ch("Rot", "red"), ch("Grün", "green"), ch("Blau", "blue")]}]
 }];
 
-const fixtures = [...apeDevices, ...botex].map(item => ({...item, revision: 1,
+const fixtures = [...apeDevices, ...currentApeDevices, ...botex, ...chauvet, ...multibrand].map(item => ({...item, revision: 1,
   modes: item.modes.map(mode => ({...mode, footprint: mode.channels.length}))}));
 const out = {source: "Herstelleranleitungen", license: "Angaben der Hersteller", url: "https://cmoere.github.io/lichtregie/",
   date: new Date().toISOString().slice(0, 10), count: fixtures.length, fixtures};

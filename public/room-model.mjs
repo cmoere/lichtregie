@@ -1,3 +1,5 @@
+import {roomProps} from "./room-props.mjs";
+
 // Room model in metres: the size of the room and the objects in it (walls, platforms, trusses,
 // pillars, balcony, pews …). Positions are stored in percent of the room (as the flat plan does),
 // so every view and the printed plan stay in step; this module converts to and from metres.
@@ -10,7 +12,8 @@ export const defaultRoom = Object.freeze({width: 12, depth: 8, height: 6});
  */
 const kind = (label, group, w, d, z, h, shape = "box", material = "box") => ({label, group, w, d, z, h, shape, material});
 export const objectGroups = Object.freeze({
-  building: "Gebäude", stage: "Bühne und Technik", church: "Kirche", furniture: "Möbel und Ausstattung", people: "Personen und Pflanzen",
+  building: "Gebäude", stage: "Bühne und Technik", rigging: "Traversen, Strom und DMX", audio: "Ton und Instrumente",
+  event: "Veranstaltungsausstattung", church: "Kirche", furniture: "Möbel und Ausstattung", people: "Personen und Pflanzen",
   notes: "Beschriftung und Maße"
 });
 export const objectKinds = Object.freeze({
@@ -75,9 +78,22 @@ export const objectKinds = Object.freeze({
   dimension: kind("Maßlinie", "notes", 4, 0.2, 0, 0.01, "dimension", "box"),
   line: kind("Linie", "notes", 4, 0.1, 0, 0.01, "line", "box"),
   arc: kind("Bogen", "notes", 2, 2, 0, 0.01, "arc", "box"),
-  area: kind("Bereich markieren", "notes", 3, 3, 0, 0.01, "flat", "area")
+  area: kind("Bereich markieren", "notes", 3, 3, 0, 0.01, "flat", "area"),
+  ...roomProps
 });
 export const objectKindIds = Object.keys(objectKinds);
+
+export function searchRoomObjects(query, translate = text => text) {
+  const normalize = text => text.toLowerCase().normalize("NFD").replace(/\p{M}/gu,"").replaceAll("ß","ss");
+  const terms = normalize(query).trim().split(/\s+/u).filter(Boolean);
+  if (!terms.length) return objectKindIds;
+  return objectKindIds.filter(id => {
+    const {label,group,keywords} = objectKinds[id];
+    const category = objectGroups[group];
+    const text = normalize([id,label,translate(label),category,translate(category),keywords].join(" "));
+    return terms.every(term=>text.includes(term));
+  });
+}
 
 const finite = (value, min, max) => typeof value === "number" && Number.isFinite(value) && value >= min && value <= max;
 const round = (value, step = 0.01) => Math.round(value / step) * step;

@@ -167,3 +167,34 @@ test("Pixel und Gobos verwenden dokumentierte DMX-Funktionen, Reset und Strobe b
   assert.ok(frame[4]>=31 && frame[4]<=100,frame[4]);
   assert.equal(frame[5],15);
 });
+
+test("Neue Pixelmuster laufen symmetrisch oder hin und zurück und beachten die Helligkeitsgrenze",()=>{
+  const pixels=[{id:"l",name:"Links"},{id:"m",name:"Mitte"},{id:"r",name:"Rechts"}];
+  const definition=normalizeProfile({id:"three-dimmers",model:"Drei Dimmer",type:"led-bar",pixels,modes:[{
+    id:"main",name:"Drei Zonen",footprint:3,channels:pixels.map((pixel,index)=>({
+      id:"dim-"+pixel.id,number:index+1,name:pixel.name,function:"dimmer",pixel:pixel.id
+    }))
+  }]});
+  const fixture=bindDefinition({id:"fixture",name:"Drei Zonen",profile:"custom",start:1,universe:1,groups:["Saal"],
+    profileRef:{id:definition.id,revision:1,modeId:"main"}},definition);
+  const state={fixtures:[fixture],lights:[newLight()],universes:defaultUniverses(),master:100,blackout:false};
+  for (const pattern of ["bounce","center"]) {
+    const music=setup({palette:"aurora",pixelPattern:pattern,layers:[{id:"pixels",kind:"pixel",enabled:true,amount:100,division:8}]});
+    const profile=selectedMusicProfile(music);
+    const rig=prepareMusicRig(state,profile);
+    const engine=createMusicEngine();
+    const at=now=>engine.tick({now,state,music,profile,rig}).lights[0].values;
+    const first=at(0);
+    for(let i=1;i<8;i++) at(i/4);
+    const turnaround=at(2);
+    if (pattern==="center") {
+      assert.equal(first["dim-l"],first["dim-r"]);
+      assert.ok(first["dim-m"]>first["dim-l"]);
+      assert.ok(turnaround["dim-m"]<turnaround["dim-r"]);
+    } else {
+      assert.ok(first["dim-l"]>first["dim-r"]);
+      assert.ok(turnaround["dim-l"]<turnaround["dim-r"]);
+    }
+    assert.ok(Object.values(turnaround).every(value=>value<=Math.round(255*profile.brightness/100)));
+  }
+});

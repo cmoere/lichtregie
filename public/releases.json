@@ -9,6 +9,56 @@
       "line": "0.25",
       "builds": [
         {
+          "version": "0.25.2",
+          "releaseDate": "2026-12-18",
+          "overview": {
+            "label": {
+              "de": "EUROLITE-Signalweg und neue Geräteprofile",
+              "en": "EUROLITE signal path and new fixture profiles"
+            },
+            "text": {
+              "de": "Die DMX-Anschlussansicht zeigt die USB-Verlängerung, das EUROLITE MK2 und die erkannten FTDI-Anschlüsse.",
+              "en": "DMX connection settings show the USB extender, the EUROLITE MK2 and the FTDI ports detected by the computer."
+            }
+          },
+          "sections": {
+            "new": [
+              {
+                "label": {
+                  "de": "Gerätebibliothek",
+                  "en": "Fixture library"
+                },
+                "text": {
+                  "de": "28 zusätzliche Profile von Ape Labs, Chauvet DJ, Cameo, ADJ, Elation und Eurolite mit dokumentierten DMX-Modi.",
+                  "en": "28 more profiles from Ape Labs, Chauvet DJ, Cameo, ADJ, Elation and Eurolite, with documented DMX modes."
+                }
+              },
+              {
+                "label": {
+                  "de": "Bühnenplanung",
+                  "en": "Stage planning"
+                },
+                "text": {
+                  "de": "30 zusätzliche Objekte für den Bühnenplan in 2D und 3D.",
+                  "en": "30 more objects for the 2D and 3D stage plan."
+                }
+              }
+            ],
+            "improved": [
+              {
+                "label": {
+                  "de": "Licht- und Musikeffekte",
+                  "en": "Lighting and music effects"
+                },
+                "text": {
+                  "de": "Weitere Effektvorlagen, dreifarbige Verläufe und neue Pixelmuster für Musikshows.",
+                  "en": "More effect templates, three-colour gradients and new pixel patterns for music shows."
+                }
+              }
+            ]
+          }
+        },
+        {
           "version": "0.25.1",
           "releaseDate": "2026-12-17",
           "overview": {

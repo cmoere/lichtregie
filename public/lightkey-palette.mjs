@@ -1,6 +1,6 @@
 import {localize} from "./i18n.mjs";
 import {button, el, field, iconButton, read, uid} from "./lightkey-ui.mjs";
-import {curveNames, effectFeature, effectTemplates, fanModes, newEffect, normalizeEffect, pathTemplates} from "./lightkey-effects.mjs";
+import {curveNames, effectColorCount, effectFeature, effectTemplates, fanModes, newEffect, normalizeEffect, pathTemplates} from "./lightkey-effects.mjs";
 
 /* Preset Palette with editing like Lightkey: presets, groups and sequences can be renamed,
    reordered, moved, duplicated and deleted; sequences get a step editor; presets carry PGB
@@ -446,10 +446,12 @@ export function createPaletteEditor({getProgram, engine, persist, render, status
     control("Fächer-Verlauf", "select", "fanMode", {choices: fanModes});
     control("Blöcke", "number", "blocks", {min: 1, max: 64, step: 1}, value => Math.max(1, Math.trunc(value)));
     control("Richtung", "select", "direction", {choices: [["1", "Vorwärts"], ["-1", "Rückwärts"], ], display: String(effect.direction)}, value => Number(value));
-    if (["dimmer-chase", "dimmer-sparkle", "color-chase"].includes(effect.type)) rangeControl(effect.type === "dimmer-sparkle" ? "Dichte" : "Breite", "width", .02, 1, .01, pct);
+    if (["dimmer-chase", "dimmer-sparkle", "dimmer-scan", "color-chase", "color-soft-chase"].includes(effect.type)) {
+      rangeControl(effect.type === "dimmer-sparkle" ? "Dichte" : "Breite", "width", .02, 1, .01, pct);
+    }
     if (feature === "Intensity") rangeControl("Grundhelligkeit", "base", 0, 1, .01, pct);
     if (feature !== "PanTilt" && effect.fixtures.some(uuid => cellsOf(uuid) > 1)) control("Über einzelne Pixel laufen", "checkbox", "pixels");
-    if (["color-fade", "color-chase"].includes(effect.type)) {
+    if (effectColorCount(effect)) {
       effect.colors.forEach((color, index) => {
         const item = field(`Farbe ${index + 1}`, "color", color);
         item.input.addEventListener("input", () => { effect.colors[index] = item.input.value; apply(); });

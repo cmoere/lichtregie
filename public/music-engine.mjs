@@ -83,6 +83,8 @@ function movementFor(pattern,cycle,index,amount) {
     case "symmetric": sample=[x*sign,y*sign];break;
     case "offset": sample=[Math.cos(phase+index*.65),Math.sin(phase+index*.65)];break;
     case "wander": sample=[Math.sin(phase*.79+index)*.6+Math.sin(phase*1.17)*.4,Math.cos(phase*.63-index*.4)];break;
+    case "ellipse": sample=[x,y*.45];break;
+    case "diagonal": sample=[y,y*.55];break;
     default: sample=[x,y];
   }
   return sample.map(value=>clamp(.5+value*.5*amount));
@@ -115,6 +117,14 @@ function lightTraits(layers,profile,clock,energy,index,pixel,colorList,pattern) 
           const offset=profile.pixelPattern==="map"?pixel.x*.7+pixel.y*.4:pixel.order/pixel.count;
           color=paletteAt(colorList,cycle+(profile.pixelPattern==="rainbow"?offset*colorList.length:offset*2));
           if (profile.pixelPattern==="chase") gain*=1-.32*strength+.32*strength*(.5+.5*Math.cos((cycle-offset)*TAU));
+          if (profile.pixelPattern==="bounce" || profile.pixelPattern==="center") {
+            const position=pixel.count>1 ? pixel.order/(pixel.count-1) : .5;
+            const point=profile.pixelPattern==="center" ? Math.abs(position*2-1) : position;
+            const head=1-Math.abs(frac(cycle)*2-1);
+            const wave=1-ease(Math.abs(head-point)*2);
+            color=paletteAt(colorList,cycle+2*point);
+            gain*=1-.32*strength*(1-wave);
+          }
         }
         break;
       case "chase": gain*=1-.3*strength+.3*strength*(.5+.5*Math.cos((cycle-(pixel?.order ?? index)*.24)*TAU));break;

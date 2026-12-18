@@ -450,6 +450,15 @@ async function openWindow() {
       field('dmx-methods').querySelector('[data-method=eurolite]').click();
       expect(field('dmx-method-title').textContent === 'EUROLITE PRO' && field('dmx-configure').disabled &&
         field('dmx-method-status').textContent.includes('Ausgabe aus'), 'EUROLITE-Ansicht aktiviert ungefragt einen Ausgang');
+      const wiring = field('dmx-eurolite-path');
+      expect(!wiring.hidden && wiring.querySelectorAll('ol > li').length === 4 &&
+        wiring.textContent.includes('Sender → CAT-Kabel → Empfänger'), 'Signalweg des EUROLITE MK2 fehlt');
+      wiring.querySelector('summary').click();
+      expect(wiring.querySelector('details').open, 'Fehlersuche am Mac lässt sich nicht öffnen');
+      wiring.querySelector('summary').click();
+      field('dmx-methods').querySelector('[data-method=artnet]').click();
+      expect(wiring.hidden, 'Der USB-Signalweg wird bei Art-Net angezeigt');
+      field('dmx-methods').querySelector('[data-method=eurolite]').click();
       field('patch-tab').click();
       field('patch-grid').querySelector('[data-pg=universe]').click();
       const dialog = field('local-dialog');

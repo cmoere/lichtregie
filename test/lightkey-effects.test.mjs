@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
 import {createLightkeyEngine} from "../public/lightkey-engine.mjs";
-import {applyCurve, fanPhase, fanValues, newEffect, normalizeEffect, pathPoint} from "../public/lightkey-effects.mjs";
+import {applyCurve, applyPgbEffect, fanPhase, fanValues, newEffect, normalizeEffect, pathPoint} from "../public/lightkey-effects.mjs";
 import {cellMaps, mapFromMode} from "../public/lightkey-fixtures.mjs";
 
 const near = (actual, expected, message) => assert.ok(Math.abs(actual - expected) < 1e-6, `${message}: ${actual} ≠ ${expected}`);
@@ -140,4 +140,23 @@ test("Lightkey-Farbkanäle mit componentName (Red, CoolWhite, RedFine) und beamI
   assert.equal(bar.cells, 2);
   assert.deepEqual(bar.mode.channels.map(channel => [channel.function, channel.pixel]),
     [["red", "pixel-1"], ["green", "pixel-1"], ["blue", "pixel-1"], ["red", "pixel-2"], ["green", "pixel-2"], ["blue", "pixel-2"]]);
+});
+
+test("Dreifarbverlauf und Pendellauflicht bleiben als Effekt-Presets nutzbar",()=>{
+  const gradient=normalizeEffect(newEffect("color-gradient",["A"],{beatSync:false,speed:1,colors:["#ff0000","#00ff00","#0000ff"]}));
+  const scanner=normalizeEffect(newEffect("dimmer-scan",["BAR"],{beatSync:false,speed:1,width:.22}));
+  const engine=createLightkeyEngine(program({presets:{
+    G:{name:"Verlauf",fixtures:{},effects:[gradient]},P:{name:"Pendel",fixtures:{},effects:[scanner]}
+  }}),{now:()=>0});
+  engine.setPreset("G",true);
+  engine.setPreset("P",true);
+  assert.deepEqual(engine.preview(2/3).values.A.color,[0,0,1]);
+  near(engine.preview(0).values.BAR.cells[0].intensity,1,"Lauflicht startet am ersten Pixel");
+  near(engine.preview(.5).values.BAR.cells[3].intensity,1,"Wendepunkt am letzten Pixel");
+  near(engine.preview(.5).values.BAR.cells[0].intensity,0,"Startpixel am Wendepunkt dunkel");
+  assert.deepEqual(engine.preview(0).values.BAR.cells,engine.preview(1).values.BAR.cells);
+  const soft=newEffect("color-soft-chase",["A"],{beatSync:false,speed:1,width:.2,colors:["#ff0000","#0000ff"]});
+  assert.deepEqual(applyPgbEffect(soft,{}, {time:.5}).color,[0,0,1]);
+  assert.deepEqual(applyPgbEffect(soft,{}, {time:.25}).color,[1,0,0]);
+  assert.ok(applyPgbEffect({...soft,width:.8},{},{time:.25}).color[2]>0);
 });

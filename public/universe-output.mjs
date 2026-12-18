@@ -1,7 +1,7 @@
 import {profileChannelHazard} from "./profile-controls.mjs";
 import {bindDefinition, normalizeUniverse, profileKey, profileMode, validateRig} from "./patch-model.mjs";
 import {normalizeProfile} from "./profile-model.mjs";
-import {outputLevels} from "./show-model.mjs";
+import {outputLevels, sampleEffect} from "./show-model.mjs";
 
 const colorFunctions = new Set(["red", "green", "blue", "white", "warm-white", "cold-white", "cool-white", "amber", "uv", "lime", "cyan", "mint", "indigo"]);
 const palette = [[1, .12, .05], [1, .58, .08], [.1, .85, .12], [.12, .7, 1], [.28, .12, 1], [1, .12, .62]];
@@ -72,8 +72,7 @@ function fixtureValues(frame, fixture, light, master, blackout, elapsed, test) {
   const inactivePixels = new Set(chase?.steps.flatMap((step, index) => index === chaseIndex ? [] : step) ?? []);
   const effect = blackout || test ? null : light.effect;
   const cycle = effect ? elapsed * effect.bpm / 60 : 0;
-  const amount = (effect?.amount ?? 0) / 100;
-  const pulse = effect?.kind === "pulse" ? 1 - amount * (1 - Math.sin(cycle * Math.PI * 2)) / 2 : 1;
+  const {gain:effectGain,color,movement,amount} = sampleEffect(effect,cycle,palette);
   for (const channel of mode.channels) {
     if (coarse.has(channel.number)) continue;
     const fine = channel.fine == null ? null : mode.channels.find(candidate => candidate.number === channel.fine);
@@ -101,26 +100,22 @@ function fixtureValues(frame, fixture, light, master, blackout, elapsed, test) {
       const role = segment?.function || channel.function;
       const low = segment ? segment.min * (fine ? 256 : 1) : from;
       const high = segment ? segment.max * (fine ? 256 : 1) + (fine ? 255 : 0) : to;
-      if (effect?.kind === "circle" && ["pan", "tilt"].includes(role)) {
-        const offset = role === "pan" ? Math.cos(cycle * Math.PI * 2) * .35 : Math.sin(cycle * Math.PI * 2) * .25;
+      if (movement && ["pan", "tilt"].includes(role)) {
+        const offset = movement[role==="pan" ? 0 : 1];
         value = clamp(value + offset * amount * (high - low), low, high);
       }
       const primary = ["red", "green", "blue"].indexOf(role);
-      if (effect?.kind === "color" && primary >= 0) {
-        const step = (cycle % 1) * palette.length;
-        const before = Math.floor(step);
-        const a = palette[before][primary];
-        const b = palette[(before + 1) % palette.length][primary];
-        const target = low + (high - low) * (a + (b - a) * (step - before));
+      if (color && primary >= 0) {
+        const target = low + (high - low) * color[primary];
         value += (target - value) * amount;
       }
       const chaseGain = inactivePixels.has(channel.id) ? 1 - chase.amount / 100 : 1;
       if (role === "dimmer") {
-        const gain = blackout ? 0 : master / 100 * pulse * chaseGain;
+        const gain = blackout ? 0 : master / 100 * effectGain * chaseGain;
         value = scaleChannel(channel, value, max, gain, low, high);
       }
       if (colorFunctions.has(role)) {
-        const gain = dimmers.has(channel.pixel || "") || dimmers.has("") ? 1 : master / 100 * pulse;
+        const gain = dimmers.has(channel.pixel || "") || dimmers.has("") ? 1 : master / 100 * effectGain;
         value = scaleChannel(channel, value, max, blackout ? 0 : gain * chaseGain, low, high);
       }
     }

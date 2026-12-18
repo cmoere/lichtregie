@@ -42,7 +42,7 @@ import {mountAppLock,liveViews,liveRoutes} from "./app-lock.mjs";
 import {mountProjectLibrary} from "./project-library.mjs";
 import {demoProject} from "./demo-project.mjs";
 import {createStageView,fixtureHeight} from "./stage-view.mjs";
-import {objectKinds,objectKindIds,objectGroups,objectMeters,objectFromMeters,createObject,normalizeObject,normalizeRoom,resizeRoom,roomTemplates,buildRoomTemplate} from "./room-model.mjs";
+import {objectKinds,objectKindIds,objectGroups,objectMeters,objectFromMeters,createObject,normalizeObject,normalizeRoom,resizeRoom,roomTemplates,buildRoomTemplate,searchRoomObjects} from "./room-model.mjs";
 import {stageShareUrl} from "./stage-share.mjs";
 
 let updateSettings;
@@ -1722,11 +1722,11 @@ let portScan;
 let deviceScan;
 let directUsbSupported = false;
 let directUsbCandidates = [];
-let portScanComplete = false;
+let portScanComplete = null;
 let selectedOutputMethod = "";
 let outputProblem = "";
 const outputMethods = [
-  ["eurolite", "EUROLITE PRO", "plug", "Für das EUROLITE USB-DMX512 PRO MK2. Wähle auf dem Mac direktes USB oder einen erkannten seriellen FTDI-Anschluss."],
+  ["eurolite", "EUROLITE PRO", "plug", "Für das EUROLITE USB-DMX512 PRO Interface MK2 (Art.-Nr. 51860121). Wähle auf dem Mac direktes USB oder einen erkannten seriellen FTDI-Anschluss. Unter Windows wählst du den FTDI-COM-Anschluss."],
   ["serial", "Serielles USB-DMX Pro", "cable", "Für Interfaces mit USB-DMX-Pro-Geräteabfrage, etwa Enttec USB-DMX Pro."],
   ["artnet", "Art-Net", "node", "Unicast an die IPv4-Adresse und Port-Adresse des Art-Net-Nodes."],
   ["sacn", "sACN (E1.31)", "node", "Unicast an die IPv4-Adresse und Universumsnummer des sACN-Empfängers."]
@@ -1942,9 +1942,9 @@ function compatiblePort(port, profile) {
   return profile === "usb-dmx-pro" || (profile === "eurolite-mk2" && port.mk2Candidate);
 }
 function portLabel(port) {
-  if (port.direct) return `FTDI ${port.serialNumber} · ${port.location} · direktes USB`;
+  if (port.direct) return `FTDI ${port.serialNumber} · ${port.location} · ${localize("direktes USB")}`;
   const ids = port.vendorId && port.productId ? `${port.vendorId}:${port.productId}` : "";
-  return [port.path, port.name, ids, port.serialNumber, port.mk2Candidate ? "FTDI · MK2 möglich" : ""].filter(Boolean).join(" · ");
+  return [port.path, port.name, ids, port.serialNumber, port.mk2Candidate ? localize("FTDI · MK2 möglich") : ""].filter(Boolean).join(" · ");
 }
 function hardwareList(name, labels) {
   field(name).replaceChildren(...labels.map(label => {
@@ -1979,6 +1979,19 @@ function renderOutputStatus() {
   problem.hidden = !outputProblem;
   problem.textContent = outputProblem;
 }
+function renderEurolitePath() {
+  const panel = field("dmx-eurolite-path");
+  panel.hidden = selectedOutputMethod !== "eurolite";
+  if (panel.hidden) return;
+  const ports = usbPorts.filter(port => port.direct || port.mk2Candidate);
+  const status = portScan ? "USB-Anschlüsse werden gesucht …" :
+    portScanComplete === null ? "USB-Suche noch nicht gestartet." :
+    !portScanComplete ? "USB-Suche unvollständig. Details stehen unter „USB-Geräte und serielle Anschlüsse“." :
+    ports.length ? "Erkannte FTDI-Anschlüsse (mögliche MK2-Anschlüsse)" : "Kein passender FTDI-Anschluss erkannt.";
+  const note = field("dmx-eurolite-scan");
+  if (note.textContent !== localize(status)) note.textContent = localize(status);
+  hardwareList("dmx-eurolite-ports", ports.map(portLabel));
+}
 function renderOutputSettings() {
   const methods = field("dmx-methods");
   methods.replaceChildren(...outputMethods.map(([id,label,icon]) => {
@@ -1994,15 +2007,13 @@ function renderOutputSettings() {
   }));
   const method = outputMethods.find(([id]) => id === selectedOutputMethod);
   field("dmx-method-title").textContent = method?.[1] || "Ausgabemethoden";
-  let detail = method?.[3] || "Wähle eine Ausgabemethode, um Hardware, Universen und den Ausgabestatus zu prüfen.";
+  const detail = [method?.[3] || "Wähle eine Ausgabemethode, um Hardware, Universen und den Ausgabestatus zu prüfen."];
   if (selectedOutputMethod === "eurolite" && portScanComplete && !portScan) {
-    const serial = usbPorts.filter(port => !port.direct && port.mk2Candidate).length;
-    const direct = usbPorts.filter(port => port.direct).length;
-    detail += ` Erkannte Anschlüsse: ${serial} seriell${directUsbSupported ? `, ${direct} USB direkt` : ""}.`;
     const problem = directUsbCandidates.find(item => item.problem);
-    if (problem) detail += ` ${problem.problem}`;
+    if (problem) detail.push(problem.problem);
   }
-  field("dmx-method-info").textContent = detail;
+  field("dmx-method-info").textContent = detail.map(part => localize(part)).join(" ");
+  renderEurolitePath();
   hardwareList("dmx-assignments", state.universes.filter(item => outputMethod(item) && (!method || outputMethod(item) === method[0])).map(item => {
     const port = usbPorts.find(candidate => samePort(candidate.path,item.path ?? "") && (!item.identity || item.identity === candidate.identity));
     const online = session?.destinations.some(output => output.universe === item.id);
@@ -2093,8 +2104,8 @@ function refreshPorts() {
 }
 // Always visible in the bottom bar: is a DMX interface connected and ready?
 function interfaceName(port) {
-  if (port.direct) return "EUROLITE USB-DMX512 PRO (USB direkt)";
-  if (port.mk2Candidate) return "EUROLITE USB-DMX512 PRO MK2";
+  if (port.direct) return localize("FTDI-Anschluss (USB direkt, MK2-Kandidat)");
+  if (port.mk2Candidate) return localize("USB-DMX-Interface (FTDI, MK2-Kandidat)");
   if (String(port.vendorId).toLowerCase()==="0403") return "USB-DMX-Interface (FTDI)";
   return port.name ? `${port.name} (${port.path})` : port.path;
 }
@@ -2412,7 +2423,10 @@ field("dmx-assignment-probe").addEventListener("click", async () => {
   result.textContent = `${universe.name} · Interface wird geprüft …`;
   result.textContent = `${universe.name} · ${await probeInterface(universe)}`;
 });
-field("dmx-refresh").addEventListener("click", refreshInterfaces);
+field("dmx-refresh").addEventListener("click", () => {
+  void refreshInterfaces();
+  renderEurolitePath();
+});
 field("dmx-toggle").addEventListener("click", () => session ? stopDmx() : startDmx());
 let preferredUniverse = 1;
 const library = mountFixtureLibrary(field("fixture-library"), {
@@ -3409,6 +3423,7 @@ for (const [control, icon] of Object.entries({
   "hardware-usb":"plug", "hardware-print":"print", "stop-fade":"stop",
   "layout-cues":"patch", "empty-icon":"play", "empty-setup":"faders", "live-add-cue":"plus", "live-output-settings":"plug"
 })) attachIcon(field(control), icon);
+for (const label of root.querySelectorAll("[data-dmx-path-icon]")) attachIcon(label, label.dataset.dmxPathIcon);
 field("hardware-usb").addEventListener("click", () => showView("outputs"));
 field("live-output-settings").addEventListener("click", () => showView("outputs"));
 field("hardware-print").addEventListener("click", () => printCenter.open({report:"calibration"}));
@@ -3671,6 +3686,7 @@ function addRoomObject(kind) {
   const step=state.overlays.length%6;
   const item=createObject(kind,room,[room.width/2+(step-2.5)*Math.min(1,room.width/12),room.depth/2+(step%3-1)*Math.min(1,room.depth/12)]);
   if (!item) return;
+  if (item.name) item.name=localize(item.name);
   rememberRoom();
   state.overlays.push(item);
   recordHistory(`Raumobjekt hinzugefügt: ${objectKinds[kind].label}`,{level:"change",area:"Raum"});
@@ -3736,8 +3752,8 @@ function renderRoomInspector() {
     kind.disabled=Boolean(state.locked);
     for (const [group,label] of Object.entries(objectGroups)) {
       const optgroup=document.createElement("optgroup");
-      optgroup.label=label;
-      optgroup.append(...objectKindIds.filter(id=>objectKinds[id].group===group).map(id=>new Option(objectKinds[id].label,id,false,id===item.kind)));
+      optgroup.label=localize(label);
+      optgroup.append(...objectKindIds.filter(id=>objectKinds[id].group===group).map(id=>new Option(localize(objectKinds[id].label),id,false,id===item.kind)));
       kind.append(optgroup);
     }
     kind.addEventListener("change",()=>{rememberRoom();state.overlays[index]={...item,kind:kind.value};delete state.overlays[index].z;delete state.overlays[index].h;roomChanged();});
@@ -3807,13 +3823,22 @@ function renderRoomInspector() {
 }
 {
   const select=field("room-add");
-  select.append(new Option("Objekt wählen …",""));
-  for (const [group,label] of Object.entries(objectGroups)) {
-    const optgroup=document.createElement("optgroup");
-    optgroup.label=label;
-    optgroup.append(...objectKindIds.filter(id=>objectKinds[id].group===group).map(id=>new Option(objectKinds[id].label,id)));
-    select.append(optgroup);
+  const search=field("room-object-search");
+  function showRoomOptions() {
+    const matches=searchRoomObjects(search.value,localize);
+    select.replaceChildren(new Option(localize(matches.length ? "Objekt wählen …" : "Keine Objekte gefunden"),""));
+    select.disabled=!matches.length;
+    for (const [group,label] of Object.entries(objectGroups)) {
+      const items=matches.filter(id=>objectKinds[id].group===group);
+      if (!items.length) continue;
+      const optgroup=document.createElement("optgroup");
+      optgroup.label=localize(label);
+      optgroup.append(...items.map(id=>new Option(localize(objectKinds[id].label),id)));
+      select.append(optgroup);
+    }
   }
+  showRoomOptions();
+  search.addEventListener("input",showRoomOptions);
   select.addEventListener("change",()=>{ if (select.value) addRoomObject(select.value); select.value=""; });
 }
 async function compressPlanImage(file) {

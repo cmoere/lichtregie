@@ -28,6 +28,7 @@
 .pgb-stage-top .pools { mix-blend-mode:screen; }
 /* Room editor */
 #lps .pgb-room-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; }
+#lps .pgb-room-toolbar [data-room-object-search] { width:clamp(128px,16vw,190px); }
 #lps .pgb-room-size { font-size:12px; font-weight:600; color:var(--secondary); font-variant-numeric:tabular-nums; }
 #lps .pgb-room-editor { display:grid; grid-template-columns:minmax(0,1fr) 230px; gap:10px; align-items:start; }
 @media (max-width:1100px) { #lps .pgb-room-editor { grid-template-columns:1fr; } }
@@ -73,6 +74,12 @@
 .pgb-stage-top .object.is-selected .body { stroke:#4fb3ff; stroke-width:2.5; stroke-dasharray:none; }
 .pgb-stage-top .object.is-locked { cursor:default; }
 .pgb-stage-top .object .hit { fill:transparent; stroke:none; }
+.pgb-stage-top .object .prop-part { stroke:#9aa3ae; stroke-width:.8; fill:#646f7d; pointer-events:none; }
+.pgb-stage-top .object .prop-frame { fill:#a4aeb9; }
+.pgb-stage-top .object .prop-dark { fill:#26313f; }
+.pgb-stage-top .object .prop-face { fill:#e3eaf0; stroke:#647489; }
+.pgb-stage-top .object .prop-accent { fill:#e8bc5c; }
+.pgb-stage-top .object .prop-name { paint-order:stroke; stroke:#0b0d12; stroke-width:3; }
 .pgb-stage-top .object.is-selected .hit { stroke:#4fb3ff; stroke-width:1.5; stroke-dasharray:4 3; }
 .pgb-stage-top .object-text { fill:#f2f4f7; font-family:system-ui, sans-serif; font-weight:700; text-anchor:middle; pointer-events:none; paint-order:stroke; stroke:#0b0d12; stroke-width:3; }
 .pgb-stage-top .dimension-line { stroke:#ffd166; stroke-width:1.5; }

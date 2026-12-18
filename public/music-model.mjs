@@ -11,9 +11,11 @@ export const generators={
 };
 export const movementPatterns={
   circle:"Kreis",eight:"Acht",wave:"Welle",pendulum:"Pendel",mirrored:"Gespiegelt",
-  symmetric:"Symmetrisch",offset:"Versetzt",group:"Gemeinsam",wander:"Langsame Zufallsbewegung"
+  symmetric:"Symmetrisch",offset:"Versetzt",group:"Gemeinsam",wander:"Langsame Zufallsbewegung",
+  ellipse:"Ellipse",diagonal:"Diagonalpendel"
 };
-export const pixelPatterns={wave:"Farbwelle",rainbow:"Regenbogen",chase:"Lauflicht",map:"2D nach Geräteprofil"};
+export const pixelPatterns={wave:"Farbwelle",rainbow:"Regenbogen",chase:"Lauflicht",map:"2D nach Geräteprofil",
+  bounce:"Pendellauflicht",center:"Von innen nach außen"};
 export const palettes=Object.freeze({
   neon:["Neon",["#fd2eb3","#4dfd83","#8a52ff","#27dcff"]],rainbow:["Regenbogen",["#f73b38","#ffb035","#72f062","#37ccff","#8d57fe","#fb6aba"]],
   pastel:["Pastell",["#f5b5c8","#c9b9ff","#a5ded0","#f8daa1"]],warm:["Warmweiß",["#ffe0ae","#fff4df"]],
@@ -23,7 +25,11 @@ export const palettes=Object.freeze({
   ice:["Eis",["#498eec","#70e2ff","#effaff"]],sunset:["Sonnenuntergang",["#f99e47","#ee638b","#8555d4"]],
   ocean:["Ozean",["#214c9b","#098fb3","#4cd7ba"]],sharp:["Laser-Style",["#48ef77","#41decc","#395af4"]],
   disco:["Disco Classic",["#f24375","#444df6","#fbbc34","#37d7aa"]],cyber:["Cyberpunk",["#ff6c48","#d94bdf","#3edeff"]],
-  christmas:["Weihnachtsfarben",["#bc293f","#18845f","#f0bf74"]]
+  christmas:["Weihnachtsfarben",["#bc293f","#18845f","#f0bf74"]],
+  aurora:["Polarlicht",["#186c88","#34cfaa","#8d75e2","#314884"]],
+  copper:["Kupfer und Bernstein",["#9b482e","#d68045","#ffc77a","#fff0cb"]],
+  lavender:["Lavendel und Perlmutt",["#7b6cba","#c3a9ed","#e7dbea","#fff6e8"]],
+  teal:["Petrol und Koralle",["#1b6d77","#40afa5","#f07c74","#ffd0aa"]]
 });
 const eventProfiles=[
   ["party","Party","neon",78,75],["disco","Disco","disco",76,69],["dj","DJ","cyber",78,72],["club","Club","violet",72,72],

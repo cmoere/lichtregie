@@ -40,13 +40,18 @@ export function cellMaps(fixture, mode) {
 /** Map like the Lightkey importer builds, derived from a PGB Light profile mode. */
 export function mapFromMode(mode) {
   const map = {intensity: null, color: {}, pan: null, tilt: null, shutter: null, zoom: null, speed: null, custom: {}, other: {}};
+  const axis = (channel, fallback) => {
+    const degrees=Number.isFinite(channel.physicalMax) && Number.isFinite(channel.physicalMin) &&
+      /^(?:°|deg(?:rees?)?)$/i.test(channel.unit) ? Math.abs(channel.physicalMax-channel.physicalMin) : 0;
+    return {channel:channel.id,fine:null,range:degrees || Number(channel.range) || fallback};
+  };
   for (const channel of mode?.channels ?? []) {
     if (channel.pixel) continue;
     const role = channel.function;
     if (role === "dimmer" && !map.intensity) map.intensity = channel.id;
     else if (colorKeys.includes(role) && !map.color[role]) map.color[role] = channel.id;
-    else if (role === "pan" && !map.pan) map.pan = {channel: channel.id, fine: null, range: Number(channel.range) || 540};
-    else if (role === "tilt" && !map.tilt) map.tilt = {channel: channel.id, fine: null, range: Number(channel.range) || 270};
+    else if (role === "pan" && !map.pan) map.pan = axis(channel,540);
+    else if (role === "tilt" && !map.tilt) map.tilt = axis(channel,270);
     else if (role === "zoom" && !map.zoom) map.zoom = channel.id;
     else if (role === "pan-tilt-speed" && !map.speed) map.speed = channel.id;
     else if (role === "shutter" && !map.shutter) {

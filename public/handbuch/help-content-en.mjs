@@ -56,7 +56,8 @@ export default {
       summary:"Select the correct interface and verify the signal from the computer through to the fixture.",
       picture:["ausgabe","DMX output methods and interface controls in the German interface."],
       sections:[
-        ["Set up USB output","Open Devices → DMX connection. Select EUROLITE PRO for an EUROLITE USB-DMX512 PRO MK2. macOS can use direct USB by serial number or an FTDI virtual serial port where available. On Windows use the FTDI VCP driver.",
+        ["Set up USB output","Open Devices → DMX connection. Select EUROLITE PRO for the EUROLITE USB-DMX512 PRO Interface MK2 (item no. 51860121). The interface has one 3-pin DMX output for a universe of up to 512 channels. macOS can use direct USB by serial number or an FTDI virtual serial port where available. On Windows use the FTDI VCP driver.",
+          "EUROLITE PRO shows the signal path at Philippus Church. The Mac reaches the MK2 through a USB extender with a transmitter, CAT cable and receiver. The port scan lists the FTDI ports detected by the computer. Open “Troubleshoot on Mac” for steps to check the USB connection.",
           "Make sure the port is free. Close any other lighting apps that are using the interface.",
           "Select the intended universe, open its output settings, choose the port and protocol, then save.",
           "Run the interface check. The check opens the port. Start DMX separately for a real lighting test at the venue."],
@@ -88,7 +89,7 @@ export default {
         ],
         [
           "Floor plan and objects",
-          "Use a PNG or JPEG as the floor plan. Match its aspect ratio to the measured room. In edit mode, place and label objects, add dimension lines and lock completed elements."
+          "Use a PNG or JPEG as the floor plan and match its aspect ratio to the measured room. Switch to 2D or 3D and search for props such as cable ramps, trusses or speakers. Choose an object under Add, drag it into position and set its size, height and rotation in the inspector. LED bars and followspots from the object list are planning aids. Use Add fixture for patchable fixtures."
         ],
         [
           "View and print",
@@ -101,7 +102,7 @@ export default {
       sections:[
         ["Save a scene","Prepare fixture values in the Programmer and enter a distinct name and fade time. Save, then verify that the expected scene appears in the cue list or on a scene button."],
         ["Arrange the show","Order cues in a show sequence or keep separate lists for separate parts. The Live view shows active buttons and playback state. Preview a saved cue to check its stored values before using it in a live sequence."],
-        ["Presets and effects","Save common intensity, colour, position or full-value settings as presets. Use colour changes, pulses and pixel chases only with compatible channels. Constrain movement effects and rehearse them before opening to the audience."]
+        ["Presets and effects","Save common intensity, colour or position settings as presets. In the Programmer, select an effect such as Soft breathing, Double wave, Gold and ice blue, Horizontal sweep or Figure-eight movement. Set the tempo and strength, then save the scene. Check movement in the preview and during rehearsal."]
       ]},
     {
       "id": "lightkey",
@@ -124,7 +125,7 @@ export default {
         ],
         [
           "Looks and playback",
-          "Use Looks for presets, the device controls for colour, position and pixels, and Play for live pages and cues. The normal device protections apply when enabling physical output."
+          "Use Looks to edit presets. In the device controls, select the fixtures you want and choose Create effect. Three-colour gradient lets you choose three colours. Bouncing chase travels along the selected fixtures or pixels and back again. Open Play for live pages and cues. The normal device protections apply to physical output."
         ]
       ]
     },

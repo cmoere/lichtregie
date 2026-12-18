@@ -56,7 +56,8 @@ export default {
       summary:"Wähle eine passende Schnittstelle und kontrolliere den Signalweg vom Rechner bis zum Scheinwerfer.",
       picture:["ausgabe","DMX-Ausgabeseite mit Methodenwahl, Universum und Anschlussprüfung."],
       sections:[
-        ["USB-Interface zuordnen","Öffne Geräte → DMX-Anschluss. Für das EUROLITE USB-DMX512 PRO MK2 wählst du EUROLITE PRO. Auf macOS stehen je nach Gerät direkter USB-Zugriff über die Seriennummer oder der serielle FTDI-Port zur Verfügung. Windows verwendet den FTDI-VCP-Treiber.",
+        ["USB-Interface zuordnen","Öffne Geräte → DMX-Anschluss. Für das EUROLITE USB-DMX512 PRO Interface MK2 (Art.-Nr. 51860121) wählst du EUROLITE PRO. Das Interface hat einen 3-poligen DMX-Ausgang für ein Universum mit bis zu 512 Kanälen. Auf macOS stehen je nach Gerät direkter USB-Zugriff über die Seriennummer oder der serielle FTDI-Port zur Verfügung. Windows verwendet den FTDI-VCP-Treiber.",
+          "Der Signalweg der Philippus Gemeinde ist unter EUROLITE PRO abgebildet. Der Mac erreicht das MK2 über eine USB-Verlängerung mit Sender, CAT-Kabel und Empfänger. Die Anschlusssuche meldet separat, welche FTDI-Anschlüsse der Rechner erkennt. Unter „Fehlersuche am Mac“ findest du die Prüfung der USB-Strecke.",
           "Schließe bei belegtem Port andere Lichtprogramme und suche Anschlüsse neu.",
           "Wähle das Patch-Universum und öffne Ausgabe bearbeiten. Gib Anschluss und Protokoll an und speichere.",
           "Mit Interface prüfen öffnet und initialisiert PGB Light den Anschluss. Für den eigentlichen Lichttest starte danach die DMX-Ausgabe und kontrolliere an der Anlage."],
@@ -88,7 +89,7 @@ export default {
         ],
         [
           "Grundriss und Raumobjekte",
-          "Lade bei Bedarf PNG oder JPEG als Grundriss. Wähle Raumgröße und Seitenverhältnis so, dass der Plan zum Aufbau passt. Unter Bearbeiten platzierst du Objekte, Texte oder Maßlinien, stellst Größe und Drehung ein und sperrst fertig angeordnete Teile."
+          "Lade bei Bedarf PNG oder JPEG als Grundriss. Wähle Raumgröße und Seitenverhältnis so, dass der Plan zum Aufbau passt. Schalte auf 2D oder 3D und suche unter „Objekte suchen“ etwa nach Kabelbrücken, Traversen oder Lautsprechern. Wähle das passende Objekt unter „Hinzufügen“, ziehe es an seinen Platz und stelle rechts Größe, Höhe und Drehung ein. LED-Bars und Verfolger aus der Objektauswahl dienen der Planung. Patchbare Scheinwerfer legst du über „Gerät hinzufügen“ an."
         ],
         [
           "Ansicht und Druck",
@@ -101,7 +102,7 @@ export default {
       sections:[
         ["Erste Szene speichern","Bereite im Programmer die Gerätewerte vor. Gib der Szene einen klaren Namen und eine Überblendzeit. Speichere sie und überprüfe, ob die gewünschte Szene in der Cue-Liste oder als Szenentaste angezeigt wird."],
         ["Cue-Listen und Szenentasten","Ordne die Szenen in der vorgesehenen Reihenfolge oder verwende getrennte Cue-Listen für verschiedene Teile. In der Live-Ansicht zeigen die Tasten den aktuellen Zustand. Nutze die Vorschau zur Kontrolle eines gespeicherten Cue-Stands. Live-Befehle sind von der Vorbereitungsansicht getrennt."],
-        ["Presets und Effekte","Speichere häufig verwendete Helligkeiten, Farben, Positionen oder alle Werte als Preset. Setze Effekte wie Farbwechsel, Puls oder Pixel-Lauflicht nur auf passende Kanäle. Wähle bei Bewegungen einen begrenzten Bewegungsbereich und prüfe die Wirkung vor Publikum."]
+        ["Presets und Effekte","Speichere häufig verwendete Helligkeiten, Farben oder Positionen als Preset. Wähle im Programmer unter Effekt beispielsweise Sanftes Atmen, Doppelwelle, Gold und Eisblau, Seitliches Pendel oder Achterbewegung. Stelle Tempo und Stärke ein und speichere die Szene. Prüfe Bewegungen zuerst in der Vorschau und bei der Probe."]
       ]},
     {
       "id": "lightkey",
@@ -124,7 +125,7 @@ export default {
         ],
         [
           "Looks, Cues und Lichtausgabe",
-          "Unter Looks bearbeitest du Presets. Unter Geräte einstellen findest du Farbrad, Lieblingsfarben, Position und Pixel. Unter Spielen nutzt du Live-Seiten und Cues. Beim Starten der physischen Ausgabe gelten dieselben Geräteschutzregeln wie im normalen Projekt."
+          "Unter Looks bearbeitest du Presets. Wähle in Geräte einstellen die gewünschten Geräte und klicke auf Effekt erstellen. Beim Dreifarbverlauf stellst du drei Farben ein. Das Pendellauflicht fährt entlang der gewählten Geräte oder Pixel hin und zurück. Unter Spielen nutzt du Live-Seiten und Cues. Für physische Ausgabe gelten dieselben Geräteschutzregeln wie im normalen Projekt."
         ]
       ]
     },

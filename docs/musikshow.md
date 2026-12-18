@@ -35,6 +35,8 @@ Color, Move, Beam, Dimmer, Pixel, Chase, Beat, Ambient, weiche Lichtakzente und 
 
 Automatische Bewegung bleibt innerhalb der am Arbeitsplatz kalibrierten Grenzen. Unkalibrierte Achsen und gemeinsam adressierte Geräte werden für diese Funktionen ausgespart. Pixel-Farbwellen und Lauflichter verwenden die Segment-IDs des Geräteprofils. Beam-Effekte nutzen kontinuierliche Zoomkanäle und dokumentierte Gobo-Bereiche.
 
+Wähle für den Pixel-Generator **Pendellauflicht** oder **Von innen nach außen**. Für Move FX stehen **Ellipse** und **Diagonalpendel** zur Verfügung. Ergänzte Farbpaletten sind **Polarlicht**, **Kupfer und Bernstein**, **Lavendel und Perlmutt** sowie **Petrol und Koralle**.
+
 Die Musikshow verwendet ausschließlich weiche Lichtakzente. Ausgeschlossene Sondergeräte, Schutzanlagen und Rettungszeichen bleiben im vorhandenen Inventar- und Schutzpfad. Bei Signal- oder Tempoausfall blendet die Musikshow in die konfigurierte Grundhelligkeit und Startfarbe, hält Bewegung und Beam und übernimmt bei Rückkehr des Signals wieder die zuletzt gewählte Betriebsart. Ein Ausfall des DMX-Dienstes wird zusätzlich durch dessen bestehendes Abschaltverhalten abgefangen.
 
 Verwende für die automatisch gesteuerten Empfänger eine eindeutige Signalquelle. PGB Light nutzt seine vorhandene USB-, Art-Net- oder sACN-Sitzung und öffnet für AutoShow keinen weiteren DMX-Sender. Ob ein externer Controller unicast an denselben Node sendet, lässt sich vom PGB-Rechner aus nicht zuverlässig erkennen. Der gemeinsame Aufbau mit Wolfmix oder einem zweiten Pult muss deshalb am konkreten Node einschließlich Quellenwahl und Prioritäten geprüft werden.

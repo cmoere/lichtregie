@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {buildRoomTemplate, normalizeObject, objectMeters, objectFromMeters, resizeRoom, normalizeRoom} from "../public/room-model.mjs";
+import {buildRoomTemplate, createObject, normalizeObject, objectMeters, objectFromMeters, resizeRoom, normalizeRoom, searchRoomObjects} from "../public/room-model.mjs";
+import {roomProps, propFootprint} from "../public/room-props.mjs";
+import {localize} from "../public/i18n.mjs";
 import {restoreProject} from "../public/show-model.mjs";
 import {demoProject} from "../public/demo-project.mjs";
 import {fixtureHeight} from "../public/stage-view.mjs";
@@ -48,4 +50,22 @@ test("Scheinwerfer unter einer Traverse hängen an der Traverse", () => {
   const overlays = [{kind: "truss", name: "", x: 10, y: 48, width: 80, height: 4, z: 6}];
   assert.equal(fixtureHeight({x: 50, y: 50, type: "led-par"}, room, overlays), 5.75);
   assert.equal(fixtureHeight({x: 50, y: 50, type: "uplight"}, room, overlays), 0.25);
+});
+
+test("Neue Raumobjekte bleiben maßstäblich und lassen sich in beiden Sprachen finden", () => {
+  const project = demoProject();
+  const room = normalizeRoom({width:20,depth:16,height:7});
+  project.room = room;
+  project.overlays = Object.keys(roomProps).map(id => createObject(id,room));
+  const restored = restoreProject(project);
+  assert.deepEqual(restored.overlays, project.overlays);
+  for (const item of restored.overlays) {
+    const {w,d} = objectMeters(item,room);
+    const prop = roomProps[item.kind];
+    assert.ok(Math.abs(w-prop.w)<0.001 && Math.abs(d-prop.d)<0.001,item.kind);
+    assert.equal(propFootprint(prop.parts,w,d).length,prop.parts.length);
+  }
+  assert.deepEqual(searchRoomObjects("KABELSchutz"),["cableBridge"]);
+  assert.deepEqual(searchRoomObjects("truss corner",text=>localize(text,"en")),["trussCorner"]);
+  assert.deepEqual(searchRoomObjects("kein passender Begriff"),[]);
 });

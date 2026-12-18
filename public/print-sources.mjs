@@ -8,6 +8,7 @@ import {protocolTypes,protocolStates,protocolOutcomes,displayProtocolDay,protoco
 import {localize} from "./i18n.mjs";
 import {qrMatrix} from "./qr-code.mjs";
 import {arcPoints, dimensionLabel, normalizeRoom, objectKinds, objectMeters} from "./room-model.mjs";
+import {propFootprint} from "./room-props.mjs";
 
 const collator = new Intl.Collator("de", {numeric: true});
 const numberFormat = new Intl.NumberFormat("de", {maximumFractionDigits: 2});
@@ -261,12 +262,21 @@ function stageGraphic(document, fixtures, overlays, link, roomValue) {
     const dark = ["wall", "stone", "door", "desk", "speaker", "piano", "metal"].includes(info.material);
     const round = ["cylinder", "font", "plant", "tree", "candle", "stand", "camera", "person"].includes(info.shape);
     const fill = overlay.color ?? (dark ? "#8b938a" : info.material === "truss" ? "#ffffff" : info.material === "area" ? "#e3f1fb" : "#dce4da");
-    group.append(node(round ? "ellipse" : "rect", {...(round ? {cx:0, cy:0, rx:W / 2, ry:D / 2} : {x:-W / 2, y:-D / 2, width:W, height:D, rx:2}),
-      fill, "fill-opacity":dark || overlay.color ? ".9" : ".6", stroke:"#6f7c70",
-      ...(info.material === "truss" || info.material === "area" ? {"stroke-dasharray":"6 3"} : {})}));
     const name = overlay.name || info.label || overlayNames[overlay.kind] || "";
-    if (W > 34 && D > 16) group.append(node("text", {x:0, y:5, "text-anchor":"middle", fill:"#3d5140", "font-family":"sans-serif", "font-size":12},
-      name.slice(0, Math.floor(W / 7))));
+    if (info.shape === "prop") {
+      const tones = {frame:"#a4afaa",dark:"#4a574f",face:"#f4f6f1",accent:"#d3a53e"};
+      for (const {tag,attrs,tone} of propFootprint(info.parts,W,D)) {
+        group.append(node(tag,{...attrs,fill:tones[tone] ?? fill,stroke:"#4a574b","stroke-width":0.65}));
+      }
+      if (W > 18 && name) group.append(node("text",{x:0,y:D/2+10,"text-anchor":"middle",fill:"#172b19",
+        "font-family":"sans-serif","font-size":10},name));
+    } else {
+      group.append(node(round ? "ellipse" : "rect", {...(round ? {cx:0, cy:0, rx:W / 2, ry:D / 2} : {x:-W / 2, y:-D / 2, width:W, height:D, rx:2}),
+        fill, "fill-opacity":dark || overlay.color ? ".9" : ".6", stroke:"#6f7c70",
+        ...(info.material === "truss" || info.material === "area" ? {"stroke-dasharray":"6 3"} : {})}));
+      if (W > 34 && D > 16) group.append(node("text", {x:0, y:5, "text-anchor":"middle", fill:"#3d5140", "font-family":"sans-serif", "font-size":12},
+        name.slice(0, Math.floor(W / 7))));
+    }
     graphic.append(group);
   }
   const markers = new Set();

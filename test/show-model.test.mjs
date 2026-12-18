@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
 import {legacyFixtures, moveCue, newLight, normalizeFixture, outputLevels, profileChannels, restoreProject, sampleLight, supports, validatePatch} from "../public/show-model.mjs";
+import {bindDefinition, defaultUniverses} from "../public/patch-model.mjs";
+import {normalizeProfile} from "../public/profile-model.mjs";
+import {outputUniverseLevels} from "../public/universe-output.mjs";
 
 test("berechnet absolute DMX-Kanäle für die gewählte Profilreihenfolge", () => {
   assert.deepEqual(profileChannels("dimmer", 512), [512, null, null, null]);
@@ -53,4 +56,26 @@ test("berechnet Bewegung und legt beim Blackout nur die Lichtintensität still",
   const frame = outputLevels([fixture.channels], state, 0);
   assert.deepEqual(frame.slice(0, 6), [0, 0, 0, 0, 217, 128]);
   assert.equal(frame.length, 512);
+});
+
+test("Neue Programmer-Effekte bleiben in Szenen erhalten und arbeiten mit Profil- und Altpatch",()=>{
+  const legacy=normalizeFixture({id:"old",name:"Altpatch",profile:"dimmerRgb",channels:[1,2,3,4]});
+  const profile=normalizeProfile({id:"rgb-test",model:"RGB-Test",type:"rgb",modes:[{
+    id:"rgb",name:"RGBD",footprint:4,channels:["dimmer","red","green","blue"].map((fn,i)=>({id:fn,number:i+1,name:fn,function:fn}))
+  }]});
+  const modern=bindDefinition({id:"modern",name:"Profilpatch",profile:"custom",universe:1,start:1,
+    profileRef:{id:profile.id,revision:1,modeId:"rgb"}},profile);
+  for (const kind of ["breathe","wave","goldblue"]) {
+    const light={...newLight(),level:100,effect:{kind,bpm:60,amount:100},values:{dimmer:255,red:255,green:255,blue:255}};
+    const saved=restoreProject({version:2,fixtures:[modern],catalogue:{rgb:profile},active:0,master:100,blackout:false,
+      lights:[light],cues:[{name:"Effekt",fade:1,lights:[light]}]});
+    assert.equal(saved.cues[0].lights[0].effect.kind,kind);
+    const state={universes:defaultUniverses(),fixtures:[modern],lights:[light],master:100,blackout:false};
+    const first=outputUniverseLevels(state,0)[1].slice(0,4);
+    const next=outputUniverseLevels(state,1.9)[1].slice(0,4);
+    assert.notDeepEqual(first,next,kind);
+    assert.deepEqual(outputUniverseLevels({...state,blackout:true},1.9)[1].slice(0,4),[0,0,0,0]);
+    assert.notDeepEqual(outputLevels([legacy.channels],{...state,fixtures:[legacy]},0).slice(0,4),
+      outputLevels([legacy.channels],{...state,fixtures:[legacy]},1.9).slice(0,4),kind);
+  }
 });

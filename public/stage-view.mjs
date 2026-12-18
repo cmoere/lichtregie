@@ -5,6 +5,7 @@
 // to the front (audience/entrance).
 import {fixtureTypeIconPaths} from "./fixture-type-icons.mjs";
 import {arcPoints, dimensionLabel, normalizeRoom, objectKinds, objectMeters, objectFromMeters} from "./room-model.mjs";
+import {propFootprint, propFootprintPart} from "./room-props.mjs";
 
 const svgNS = "http://www.w3.org/2000/svg";
 const floorTypes = new Set(["uplight", "fog", "hazer", "fazer", "low-fog"]);
@@ -173,6 +174,15 @@ function topView(host, controller) {
         const d = shape === "line" ? `M${-W / 2} 0H${W / 2}` : arcPoints(m).map(([x, y], index) => `${index ? "L" : "M"}${x * scale} ${y * scale}`).join("");
         const path = add(group, "path", {d, class: "drawing-line"});
         if (m.color) path.style.setProperty("stroke", m.color);
+      } else if (shape === "prop") {
+        add(group, "rect", {x:-W/2,y:-D/2,width:W,height:D,class:"hit"});
+        for (const {tag,attrs,tone} of propFootprint(info.parts,W,D)) {
+          const part = add(group,tag,{...attrs,class:`prop-part prop-${tone}`});
+          if (tone === "body" && m.color) part.style.setProperty("fill",m.color);
+        }
+        if (item.name && (selected === key || W >= 48)) {
+          add(group,"text",{x:0,y:D/2+13,class:"object-name prop-name"},item.name);
+        }
       } else {
         const round = ["cylinder", "font", "plant", "tree", "candle", "stand", "camera", "person"].includes(shape);
         const body = add(group, round ? "ellipse" : "rect", round ? {cx: 0, cy: 0, rx: W / 2, ry: D / 2, class: "body"} :
@@ -498,6 +508,21 @@ async function perspectiveView(host, controller) {
     const cylinder = (radius, height, mat = material, segments = 20) => new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, Math.max(0.01, height), segments), mat);
     const top = m.z + m.h;
     switch (info.shape) {
+      case "prop": {
+        const tones = {frame:materials.body, dark:materials.speaker, face:materials.screen, accent:materials.socket};
+        for (const part of info.parts) {
+          const mat = tones[part.tone] ?? material;
+          const footprint = propFootprintPart(part,m.w,m.d);
+          const geometry = part.type === "cylinder" ? new THREE.CylinderGeometry(.5,.5,1,16)
+            : part.type === "sphere" ? new THREE.SphereGeometry(.5,12,8) : new THREE.BoxGeometry(1,1,1);
+          const mesh = add(new THREE.Mesh(geometry,mat),m.z+part.y*m.h);
+          mesh.scale.set(footprint.w,part.h*m.h,footprint.d);
+          mesh.position.x = footprint.x;
+          mesh.position.z = footprint.z;
+          mesh.rotation.y = -footprint.angle;
+        }
+        break;
+      }
       case "truss": {
         const mesh = add(box(m.w, m.h, m.d, materials.truss), m.z + m.h / 2);
         mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry), materials.trussLine));

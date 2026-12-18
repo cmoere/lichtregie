@@ -6,6 +6,8 @@ const TAU = Math.PI * 2;
 const clamp = (value, min = 0, max = 1) => Math.min(max, Math.max(min, value));
 const lerp = (a, b, t) => a + (b - a) * t;
 const frac = value => value - Math.floor(value);
+const smooth = value => { const t=clamp(value); return t*t*(3-2*t); };
+const hill = value => (1-Math.cos(value*TAU))/2;
 
 /** Fade curves for cues and sequence crossfades: progress 0..1 → level 0..1. */
 export const fadeCurves = Object.freeze({
@@ -24,13 +26,20 @@ export const effectTemplates = Object.freeze([
   {type: "dimmer-chase", feature: "Intensity", name: "Lauflicht", width: .3},
   {type: "dimmer-ramp", feature: "Intensity", name: "Rampe", width: .5},
   {type: "dimmer-sparkle", feature: "Intensity", name: "Funkeln", width: .2, speed: 2},
+  {type: "dimmer-breathe", feature: "Intensity", name: "Sanftes Atmen", speed:.125, fan:0},
+  {type: "dimmer-double", feature: "Intensity", name: "Doppelwelle", speed:.25},
+  {type: "dimmer-scan", feature: "Intensity", name: "Pendellauflicht", width:.35, speed:.25},
   {type: "color-rainbow", feature: "Color", name: "Regenbogen", speed: .25},
-  {type: "color-fade", feature: "Color", name: "Zwei Farben überblenden", speed: .25},
-  {type: "color-chase", feature: "Color", name: "Farblauf", width: .5},
+  {type: "color-fade", feature: "Color", name: "Zwei Farben überblenden", speed: .25, colorCount:2},
+  {type: "color-chase", feature: "Color", name: "Farblauf", width: .5, colorCount:2},
+  {type: "color-soft-chase", feature: "Color", name: "Weicher Farblauf", width:.35, speed:.25, colorCount:2},
+  {type: "color-gradient", feature: "Color", name: "Dreifarbverlauf", speed:.25, colorCount:3},
   {type: "position-circle", feature: "PanTilt", name: "Kreis", speed: .25},
   {type: "position-eight", feature: "PanTilt", name: "Acht", speed: .25},
   {type: "position-pan", feature: "PanTilt", name: "Schwenken", speed: .25},
   {type: "position-tilt", feature: "PanTilt", name: "Nicken", speed: .25},
+  {type: "position-ellipse", feature: "PanTilt", name: "Ellipse", speed:.125, size:.4},
+  {type: "position-diagonal", feature: "PanTilt", name: "Diagonalpendel", speed:.125, size:.4},
   {type: "position-path", feature: "PanTilt", name: "Eigene Bewegungsbahn", speed: .25}
 ]);
 const templateByType = new Map(effectTemplates.map(item => [item.type, item]));
@@ -41,6 +50,8 @@ export const pathTemplates = Object.freeze({
   triangle: {name: "Dreieck", points: [[0, -1], [1, 1], [-1, 1]]},
   diamond: {name: "Raute", points: [[0, -1], [1, 0], [0, 1], [-1, 0]]},
   zigzag: {name: "Zickzack", points: [[-1, -1], [-.5, 1], [0, -1], [.5, 1], [1, -1], [.5, 1], [0, -1], [-.5, 1]]},
+  arc: {name: "Bogenpendel", points: [[-.9,.2],[-.65,-.45],[0,-.7],[.65,-.45],[.9,.2],[.55,.28],[0,.32],[-.55,.28]]},
+  stadium: {name: "Abgerundetes Rechteck", points: [[-.65,-.65],[.65,-.65],[.95,-.3],[.95,.3],[.65,.65],[-.65,.65],[-.95,.3],[-.95,-.3]]},
   line: {name: "Linie", points: [[-1, 0], [1, 0]]}
 });
 
@@ -50,12 +61,24 @@ export function effectFeature(effect) {
   return templateByType.get(effect?.type)?.feature ?? "Intensity";
 }
 
+export function effectColorCount(effect) {
+  return templateByType.get(effect?.type)?.colorCount ?? 0;
+}
+
+function effectColors(effect) {
+  const defaults=effectColorCount(effect)===3 ? ["#ffaf56","#58daca","#6956fa"] : ["#ff0000","#0040ff"];
+  return defaults.map((fallback,index)=>{
+    const color=effect.colors?.[index];
+    return typeof color==="string" && /^#[0-9a-f]{6}$/i.test(color) ? color.toLowerCase() : fallback;
+  });
+}
+
 /** New effect with the template's defaults for the given fixtures (ordered). */
 export function newEffect(type, fixtures, extra = {}) {
   const template = templateByType.get(type) ?? effectTemplates[0];
   return {engine: "pgb", id: crypto.randomUUID().toUpperCase(), type: template.type, fixtures: [...fixtures],
-    speed: template.speed ?? 1, beatSync: true, size: 1, fan: 1, fanMode: "linear", blocks: 1, direction: 1,
-    width: template.width ?? .5, base: 0, pixels: true, colors: ["#ff0000", "#0040ff"],
+    speed: template.speed ?? 1, beatSync: true, size: template.size ?? 1, fan: template.fan ?? 1, fanMode: "linear", blocks: 1, direction: 1,
+    width: template.width ?? .5, base: 0, pixels: true, colors: effectColors(template),
     points: template.type === "position-path" ? pathTemplates.square.points.map(point => [...point]) : [], ...extra};
 }
 
@@ -63,14 +86,13 @@ export function newEffect(type, fixtures, extra = {}) {
 export function normalizeEffect(input) {
   if (input?.engine !== "pgb" || !templateByType.has(input.type)) return null;
   const number = (value, fallback, min, max) => Number.isFinite(Number(value)) ? clamp(Number(value), min, max) : fallback;
-  const color = value => /^#[0-9a-f]{6}$/i.test(value) ? value.toLowerCase() : "#ffffff";
   return {engine: "pgb", id: typeof input.id === "string" ? input.id : crypto.randomUUID().toUpperCase(), type: input.type,
     fixtures: Array.isArray(input.fixtures) ? input.fixtures.filter(item => typeof item === "string").slice(0, 512) : [],
     speed: number(input.speed, 1, .01, 20), beatSync: input.beatSync !== false, size: number(input.size, 1, 0, 1),
     fan: number(input.fan, 1, 0, 4), fanMode: fanModes.some(([key]) => key === input.fanMode) ? input.fanMode : "linear",
     blocks: Math.trunc(number(input.blocks, 1, 1, 64)), direction: Number(input.direction) < 0 ? -1 : 1,
     width: number(input.width, .5, .02, 1), base: number(input.base, 0, 0, 1), pixels: input.pixels !== false,
-    colors: Array.isArray(input.colors) && input.colors.length >= 2 ? input.colors.slice(0, 2).map(color) : ["#ff0000", "#0040ff"],
+    colors: effectColors(input),
     points: Array.isArray(input.points) ? input.points.filter(point => Array.isArray(point) && point.length === 2)
       .slice(0, 64).map(([x, y]) => [number(x, 0, -1, 1), number(y, 0, -1, 1)]) : []};
 }
@@ -123,6 +145,8 @@ export function movement(effect, c) {
     case "position-eight": return [Math.sin(c * TAU), Math.sin(c * TAU * 2) / 2];
     case "position-pan": return [Math.sin(c * TAU), 0];
     case "position-tilt": return [0, Math.sin(c * TAU)];
+    case "position-ellipse": return [Math.cos(c * TAU), Math.sin(c * TAU)*.45];
+    case "position-diagonal": { const x=Math.sin(c*TAU); return [x,x*.55]; }
     case "position-path": return pathPoint(effect.points?.length ? effect.points : pathTemplates.square.points, c);
     default: return [0, 0];
   }
@@ -135,7 +159,9 @@ export function dimmerWave(effect, c, cycleIndex, unit) {
     case "dimmer-chase": return c < width ? Math.sin(Math.PI * c / width) : 0;
     case "dimmer-ramp": return 1 - c;
     case "dimmer-sparkle": return hash(cycleIndex * 131 + unit * 17) < width ? 1 : 0;
-    default: return (1 - Math.cos(c * TAU)) / 2;
+    case "dimmer-breathe": return .23+.77*hill(c)**2;
+    case "dimmer-double": return .18+.51*hill(c)+.31*hill(2*c);
+    default: return hill(c);
   }
 }
 
@@ -151,14 +177,30 @@ export function applyPgbEffect(effect, segment, {time, bpm = 120, speed = 1, uni
   const feature = effectFeature(effect);
   if (feature === "Intensity") {
     const base = clamp(effect.base ?? 0);
-    const wave = base + (1 - base) * dimmerWave(effect, c, Math.floor(position * 4), unit);
+    let level=dimmerWave(effect,c,Math.floor(position*4),unit);
+    if (effect.type === "dimmer-scan" && units>1) {
+      const step=frac(time*rate);
+      const head=effect.direction<0 ? Math.abs(2*step-1) : 1-Math.abs(2*step-1);
+      const phase=Math.abs(fanPhase(effect,unit,units));
+      const ordered=frac(phase)*units/(units-1);
+      level=smooth(1-Math.abs(head-clamp(ordered))/clamp(effect.width ?? .35,.02,1));
+    }
+    const wave = base + (1 - base) * level;
     segment.intensity = (segment.intensity ?? 1) * (1 - size + size * wave);
   } else if (feature === "Color") {
-    const [first, second] = (effect.colors ?? ["#ff0000", "#0040ff"]).map(hex);
+    const colors=effectColors(effect).map(hex);
+    const [first, second] = colors;
     let color;
     if (effect.type === "color-rainbow") color = hsvColor(c);
     else if (effect.type === "color-chase") color = c < clamp(effect.width ?? .5, .02, 1) ? second : first;
-    else { const t = (1 - Math.cos(c * TAU)) / 2; color = first.map((value, index) => lerp(value, second[index], t)); }
+    else if (effect.type === "color-gradient") {
+      const step=c*colors.length;
+      const i=Math.floor(step);
+      color=colors[i].map((value,index)=>lerp(value,colors[(i+1)%colors.length][index],smooth(step-i)));
+    } else {
+      const t=effect.type==="color-soft-chase" ? smooth(1-Math.abs(2*c-1)/clamp(effect.width ?? .35,.02,1)) : hill(c);
+      color = first.map((value,index)=>lerp(value,second[index],t));
+    }
     const current = segment.color ?? [1, 1, 1];
     segment.color = color.map((value, index) => lerp(current[index], value, size));
   } else if (feature === "PanTilt") {
