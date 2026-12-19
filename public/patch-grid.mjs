@@ -229,6 +229,7 @@ export function mountPatchGrid(container, callbacks = {}) {
           <button type="button" data-pg="select-all">Gefilterte Geräte auswählen</button>
           <button type="button" data-pg="edit">Bearbeiten</button>
           <button type="button" data-pg="duplicate">Duplizieren</button>
+          <button type="button" data-pg="identify" title="Einen Scheinwerfer kurz gedimmt aufleuchten lassen">Lichtimpuls</button>
           <button type="button" data-pg="delete">Löschen</button>
         </div>
         <form class="pg-move">
@@ -551,6 +552,7 @@ export function mountPatchGrid(container, callbacks = {}) {
     field("select-all").disabled = !visibleDevices.length;
     field("print-visible").disabled = !visibleDevices.length;
     field("print-selected").disabled = !devices.length;
+    field("identify").disabled = devices.length !== 1;
     for (const action of ["edit", "duplicate", "delete"]) field(action).disabled = !devices.length || Boolean(state.locked);
     const canMove = !state.locked && movableSelection().length > 0;
     for (const element of moveForm.elements) element.disabled = !canMove;
@@ -882,6 +884,7 @@ export function mountPatchGrid(container, callbacks = {}) {
   field("undo").addEventListener("click", () => run("onUndo"));
   field("redo").addEventListener("click", () => run("onRedo"));
   field("edit").addEventListener("click", () => run("onEdit", [...selected]));
+  field("identify").addEventListener("click", () => run("onIdentify", [...selected]));
   field("duplicate").addEventListener("click", () => run("onDuplicate", [...selected]));
   field("delete").addEventListener("click", () => run("onDelete", [...selected]));
   moveForm.addEventListener("submit", event => {

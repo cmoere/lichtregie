@@ -6,6 +6,59 @@
   ],
   "versions": [
     {
+      "line": "0.26",
+      "builds": [
+        {
+          "version": "0.26.0",
+          "releaseDate": "2026-12-19",
+          "overview": {
+            "label": {
+              "de": "iPad-Steuerung und Raumlicht",
+              "en": "iPad controls and room lighting"
+            },
+            "text": {
+              "de": "Freigegebene Szenen und Fader im lokalen WLAN, Raumlicht-Varianten für Tageslicht und ein kurzer Lichtimpuls im Patch.",
+              "en": "Share scenes and faders over local Wi-Fi, adjust lighting for daylight and identify fixtures directly from the patch."
+            }
+          },
+          "sections": {
+            "new": [
+              {
+                "label": {"de": "iPad-Steuerung", "en": "iPad control"},
+                "text": {
+                  "de": "Wähle Szenen, Lightkey-Cue-Tasten und Fader aus und öffne die Touch-Oberfläche über einen zeitlich begrenzten QR-Code.",
+                  "en": "Select scenes, Lightkey cue buttons and faders and open the touch controls with a time-limited QR code."
+                }
+              },
+              {
+                "label": {"de": "Raumlicht und Lichtimpuls", "en": "Room lighting and fixture identification"},
+                "text": {
+                  "de": "Gruppen erhalten eigene Helligkeitsfaktoren für einen hellen oder dunklen Raum. Ein einzelner Scheinwerfer lässt sich im Patch kurz gedimmt hervorheben.",
+                  "en": "Set group brightness factors for bright and dark rooms. Bring up one fixture briefly from the patch at a limited level."
+                }
+              },
+              {
+                "label": {"de": "Startzeit und Signalweg", "en": "Start time and signal path"},
+                "text": {
+                  "de": "Die Statusleiste zeigt die Startabweichung aus GottesdienstRegie, sofern verfügbar. Der EUROLITE-Signalweg lässt sich als editierbare Objekte in den Bühnenplan einfügen.",
+                  "en": "The status bar shows GottesdienstRegie's start-time deviation when available. Add the EUROLITE signal path to the stage plan as editable objects."
+                }
+              }
+            ],
+            "improved": [
+              {
+                "label": {"de": "Lightkey-Import", "en": "Lightkey import"},
+                "text": {
+                  "de": "Der Patch berücksichtigt beim Import neu angelegte DMX-Universen und überprüft Adresskonflikte vor dem Speichern.",
+                  "en": "The patch validates new DMX universes and checks address conflicts before saving an import."
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
       "line": "0.25",
       "builds": [
         {

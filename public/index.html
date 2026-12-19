@@ -104,10 +104,12 @@
       <div><h2 id="lp-scenes-heading">Live-Steuerung</h2><p class="lp-caption" data-scene-count></p></div>
       <div class="pgb-toolset">
         <button type="button" data-live-keyboard aria-pressed="false" disabled>Live-Tasten freigeben</button>
+        <button type="button" data-show-touch>iPad-Steuerung</button>
         <button type="button" data-live-add-cue hidden>Neue Szene</button>
         <button type="button" data-layout-cues aria-pressed="false">Anordnen</button>
       </div>
     </header>
+    <section class="pgb-touch-panel" data-touch-panel hidden aria-label="iPad-Steuerung"></section>
     <div class="lp-live-scenes">
         <div class="lp-scene-grid" data-scene-grid></div>
         <div class="lp-empty" data-empty hidden>
@@ -121,6 +123,14 @@
       <h3 id="pgb-group-heading">Gruppenmaster</h3>
       <div data-group-faders></div>
     </section>
+    <div class="lp-field pgb-room-light">
+      <div class="pgb-segmented" role="group" aria-label="Raumlicht-Szenen">
+        <button type="button" data-room-light-mode="normal" aria-pressed="true">Normal</button>
+        <button type="button" data-room-light-mode="bright" aria-pressed="false">Heller Raum</button>
+        <button type="button" data-room-light-mode="dark" aria-pressed="false">Dunkler Raum</button>
+      </div>
+      <button type="button" data-room-light-settings>Tageslicht einstellen …</button>
+    </div>
     <div class="pgb-live-transport">
       <div class="pgb-next-cue"><span class="lp-caption">Nächste Szene</span><strong data-live-next>–</strong></div>
       <div class="lp-play" role="group" aria-label="Szenenablauf">
@@ -149,6 +159,7 @@
       <div class="pgb-stage-view-wrap" data-stage-view-wrap hidden>
         <div class="pgb-room-toolbar">
           <button type="button" data-room-settings>Raum einrichten …</button>
+          <button type="button" data-dmx-draw-route>EUROLITE-Signalweg einzeichnen</button>
           <span class="pgb-room-size" data-room-size></span>
           <input type="search" data-room-object-search placeholder="Objekte suchen" aria-label="Bühnenobjekte suchen" aria-controls="pgb-room-add">
           <label>Hinzufügen <select id="pgb-room-add" data-room-add aria-label="Objekt hinzufügen"></select></label>
@@ -353,6 +364,7 @@
         </ol>
         <p class="lp-caption" role="status" data-dmx-eurolite-scan></p>
         <ul class="lp-hardware-list" data-dmx-eurolite-ports aria-label="Erkannte FTDI-Anschlüsse"></ul>
+        <button type="button" data-dmx-route-to-plan>Im Bühnenplan einzeichnen</button>
         <details class="lp-dmx-path-help">
           <summary>Fehlersuche am Mac</summary>
           <p>Am Empfänger stehen PWR für Strom, LINK für die Verbindung der Verlängerung und ACT für Datenaktivität. Den DMX-Empfang prüfst du am Scheinwerfer.</p>
@@ -591,7 +603,7 @@
       </div>
     </div>
     <div class="pgb-status-bar">
-      <div class="pgb-status-leading"><span role="status" data-dmx-status>DMX-Ausgabe aus</span><span data-status-config></span><span data-workstation-status></span></div>
+      <div class="pgb-status-leading"><span role="status" data-dmx-status>DMX-Ausgabe aus</span><span data-status-config></span><span data-workstation-status></span><span data-regie-timing hidden></span></div>
       <div class="pgb-status-extra"><span data-cloud-status></span><span data-status-operations></span></div>
     </div>
   </footer>

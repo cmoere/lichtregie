@@ -2,6 +2,7 @@ import {profileChannelHazard} from "./profile-controls.mjs";
 import {bindDefinition, normalizeUniverse, profileKey, profileMode, validateRig} from "./patch-model.mjs";
 import {normalizeProfile} from "./profile-model.mjs";
 import {outputLevels, sampleEffect} from "./show-model.mjs";
+import {roomLightFactor} from "./room-light.mjs";
 
 const colorFunctions = new Set(["red", "green", "blue", "white", "warm-white", "cold-white", "cool-white", "amber", "uv", "lime", "cyan", "mint", "indigo"]);
 const palette = [[1, .12, .05], [1, .58, .08], [.1, .85, .12], [.12, .7, 1], [.28, .12, 1], [1, .12, .62]];
@@ -127,13 +128,13 @@ function fixtureValues(frame, fixture, light, master, blackout, elapsed, test) {
   }
 }
 
-function groupMasters(fixtures, master, mix) {
-  const solo = mix.solo;
+function groupMasters(fixtures, master, mix, roomLight) {
+  const solo = mix?.solo;
   const shared = new Map();
   const values = fixtures.map(fixture=>{
     const groups = fixture.groups || [];
-    const groupGain = groups.reduce((gain,group)=>Math.min(gain,mix.flash.has(group)?100:mix.levels.get(group) ?? 100),100);
-    const gain = solo.size && !groups.some(group=>solo.has(group)) ? 0 : master*groupGain/100;
+    const groupGain = groups.reduce((gain,group)=>Math.min(gain,mix?.flash.has(group)?100:mix?.levels.get(group) ?? 100),100);
+    const gain = solo?.size && !groups.some(group=>solo.has(group)) ? 0 : master*groupGain/100*roomLightFactor(groups, roomLight);
     if (fixture.shared) {
       const key = fixture.universe+":"+fixture.channels.join(",");
       shared.set(key,Math.min(shared.get(key) ?? 100,gain));
@@ -146,10 +147,40 @@ function groupMasters(fixtures, master, mix) {
   });
 }
 
-export function outputUniverseLevels(state, elapsed = 0, test = null, mix = null) {
+export function identifyDimmer(fixture) {
+  if (!fixture || fixture.shared) return null;
+  if (!fixture.profileRef) {
+    const address = fixture.channels[0];
+    return address && ["dimmer", "dimmerRgb"].includes(fixture.profile) ? {address, low:0, high:255} : null;
+  }
+  if (fixture.start === null) return null;
+  const mode = profileMode(fixture);
+  const channel = mode?.channels.find(item => item.function === "dimmer" && !item.pixel && !item.ranges.length && !profileChannelHazard(item));
+  if (!channel || /^(?:fog|hazer|fazer|low-fog|effect|strobe|relay-pack|switch-pack|laser|emergency-light|exit-light)$/.test(fixture.definition.type)) return null;
+  const fine = channel.fine && mode.channels.find(item => item.number === channel.fine && !item.ranges.length && !profileChannelHazard(item));
+  if (channel.fine && !fine) return null;
+  const address = fixture.start + channel.number - 1;
+  const top = fine ? 256 : 1;
+  return {address, ...(fine ? {fineAddress:fixture.start + fine.number - 1} : {}),
+    low:(channel.min ?? 0)*top, high:(channel.max ?? 255)*top + (fine ? 255 : 0), invert:channel.invert};
+}
+
+function identifyFrame(frame, fixture, master, strength) {
+  const channel = identifyDimmer(fixture);
+  if (!channel || strength <= 0 || master <= 0) return;
+  const {address, fineAddress, low, high, invert} = channel;
+  const scale = fineAddress ? 256 : 1;
+  const previous = frame[address-1]*scale + (fineAddress ? frame[fineAddress-1] : 0);
+  const target = invert ? high-(high-low)*master/500 : low+(high-low)*master/500;
+  const value = Math.round(previous + (target-previous)*clamp(strength,0,1));
+  frame[address-1] = Math.floor(value/scale);
+  if (fineAddress) frame[fineAddress-1] = value % scale;
+}
+
+export function outputUniverseLevels(state, elapsed = 0, test = null, mix = null, identify = null) {
   const frames = Object.fromEntries(state.universes.map(universe => [universe.id, Array(512).fill(0)]));
   const affected = state.blackout ? null : test;
-  const masters = mix && groupMasters(state.fixtures,state.master,mix);
+  const masters = (mix || state.roomLight?.active !== undefined) && groupMasters(state.fixtures,state.master,mix,state.roomLight);
   for (let index = 0; index < state.fixtures.length; index += 1) {
     const fixture = state.fixtures[index];
     const frame = frames[fixture.universe];
@@ -163,6 +194,7 @@ export function outputUniverseLevels(state, elapsed = 0, test = null, mix = null
     } else {
       outputLevels([fixture.channels], {...state, master, fixtures: [fixture], lights: [light]}, elapsed, [index], frame);
     }
+    if (!state.blackout && !affected && identify?.id === fixture.id) identifyFrame(frame, fixture, master, identify.strength);
   }
   return frames;
 }

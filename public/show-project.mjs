@@ -96,5 +96,6 @@ export function applyShowProgramming(installed,incoming) {
   return restoreProject({...installed,showId:incoming.showId,cueListId:incoming.cueListId,cueListName:incoming.cueListName,
     cueListRevision:incoming.cueListRevision,projectName:incoming.projectName,presets:incoming.presets,cues:incoming.cues.map(remap),
     cueLists:incoming.cueLists.map(list=>({...list,cues:list.cues.map(remap)})),macros:incoming.macros,
-    shortcutProfile:incoming.shortcutProfile,musicShow:incoming.musicShow,lights:installed.fixtures.map(newLight),active:-1,blackout:true});
+    shortcutProfile:incoming.shortcutProfile,musicShow:incoming.musicShow,roomLight:incoming.roomLight,
+    lights:installed.fixtures.map(newLight),active:-1,blackout:true});
 }

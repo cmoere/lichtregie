@@ -1,4 +1,5 @@
 import {normalizeObject, normalizeRoom} from "./room-model.mjs";
+import {normalizeRoomLight} from "./room-light.mjs";
 import {normalizeStreamDeck} from "./streamdeck-model.mjs";
 import {keyboardProfile} from "./commands.mjs";
 import {normalizeMusic} from "./music-model.mjs";
@@ -202,6 +203,7 @@ export function restoreProject(value, oldPatch) {
     ...(value.lightkey?.format===1 && typeof value.lightkey==="object" && !Array.isArray(value.lightkey) ? {lightkey:value.lightkey} : {}),
     ...(value.streamDeck?.version===1 ? {streamDeck:normalizeStreamDeck(value.streamDeck)} : {}),
     ...(value.room ? {room: normalizeRoom(value.room)} : {}),
+    ...(value.roomLight ? {roomLight: normalizeRoomLight(value.roomLight)} : {}),
     universes: [...new Map(universes.map(item => [item.id, item])).values()], catalogue, presets, overlays};
 }
 

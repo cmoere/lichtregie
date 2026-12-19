@@ -28,6 +28,7 @@ const {createLightkeyOsc} = require("./lib/lightkey-osc.cjs");
 const {createInspectionPortal} = require("./lib/inspection-portal.cjs");
 const {siteUrl} = require("./lib/firebase-workspace.cjs");
 const {createAppLock} = require("./lib/app-lock.cjs");
+const {createTouchControl} = require("./lib/touch-control.cjs");
 
 const host = "127.0.0.1";
 const portNumber = 4397;
@@ -62,6 +63,7 @@ let incidentControl;
 let activeOutput;
 let inspectionPortal;
 let appLock;
+let touchControl;
 const firebaseEmulator = process.env.PGB_FIREBASE_EMULATOR==="1";
 const firebaseWorkspace = createFirebaseWorkspace({emulator:firebaseEmulator,
   workstationId:()=>showWorkspace.status().workstation,
@@ -70,7 +72,7 @@ const firebaseWorkspace = createFirebaseWorkspace({emulator:firebaseEmulator,
   cacheRelease:(scope,entry)=>showWorkspace.cacheRelease(scope,entry)});
 const scripts = ["show-model", "patch-model", "universe-output", "profile-model", "fixture-library", "fixture-catalogue",
   "gdtf-import", "profile-ai", "patch-grid", "profile-controls", "inventory", "icons", "inventory-planning", "inventory-operations",
-  "technical-table", "workspace", "workspace-data", "live-groups", "stage-tools", "event-log", "brand-assets", "local-assistant",
+  "technical-table", "workspace", "workspace-data", "live-groups", "room-light", "touch-panel", "stage-tools", "event-log", "brand-assets", "local-assistant",
   "print-document", "print-stand", "print-center", "print-sources", "label-editor", "label-model", "monitor-window","firebase-workspace",
   "commands", "keyboard-settings", "programmer-command", "show-project", "remote-workspace", "show-merge",
   "music-model", "music-audio", "music-engine", "music-workspace", "timecode", "ltc-worklet", "i18n", "safety-guide", "safety-procedures",
@@ -177,6 +179,18 @@ async function route(req, res) {
     return;
   }
   try {
+    if (req.method === "POST" && req.url === "/touch-control") {
+      try {
+        const {action,body} = await requestJson(req,16384);
+        if (action === "status") return response(res,200,touchControl.status());
+        if (action === "stop") return response(res,200,await touchControl.stop());
+        if (action === "poll") return response(res,200,touchControl.poll(body));
+        if (action === "start") return response(res,200,await touchControl.start(body));
+        return response(res,400,{error:"Unbekannte Aktion der iPad-Steuerung."});
+      } catch (error) {
+        return response(res,error.status ?? 400,{error:error.message});
+      }
+    }
     if (req.url==="/music/osc" && req.method==="GET") return response(res,200,musicOsc.status());
     if (req.url==="/music/osc" && req.method==="POST") {
       const {action,port}=await requestJson(req);
@@ -391,6 +405,10 @@ async function startServer({inventoryPath = process.env.LICHTREGIE_INVENTORY_DB 
     isBusy:()=>probing || openingOutputs || outputs.busy});
   inventory = createInventoryApi(inventoryPath, inventoryEnvironment);
   appLock = createAppLock({file: inventoryPath + ".app-lock.json"});
+  touchControl = createTouchControl({readJson:requestJson,canControl(){
+    const workplace = showWorkspace.status();
+    return outputs.active && outputs.mode === "show" && workplace.mode === "local" && workplace.authorized && !appLock.status().locked && !shuttingDown;
+  }});
   regieLink = createRegieLink({file: inventoryPath + ".gottesdienstregie.json"});
   firebaseWorkspace.setInventory(inventory);
   if (secureStore) firebaseWorkspace.setSessionStore(createSessionStore({file:inventoryPath+(firebaseEmulator?".firebase-emulator-sessions.bin":".firebase-sessions.bin"),
@@ -441,7 +459,7 @@ async function stopServer() {
     server.close(error => error ? reject(error) : resolve());
     server.closeAllConnections();
   });
-  await Promise.all([closed, outputs.shutdown(), inspectionPortal?.stop(), inventory?.close(),firebaseWorkspace.close(),musicOsc.stop(),lightkeyOsc.stop()]);
+  await Promise.all([closed, outputs.shutdown(), inspectionPortal?.stop(), touchControl?.stop(), inventory?.close(),firebaseWorkspace.close(),musicOsc.stop(),lightkeyOsc.stop()]);
   showWorkspace?.close();
   projectLibrary?.close();
   projectLibrary=null;

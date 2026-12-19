@@ -1,0 +1,24 @@
+:root {
+  color-scheme: light dark;
+  --background: light-dark(#f2f2f7,#1c1c1e);
+  --surface: light-dark(#fff,#2c2c2e);
+  --text: light-dark(#1d1d1f,#f5f5f7);
+  --muted: light-dark(#52616c,#bdc5cb);
+  --accent: light-dark(#235d6b,#99d9e8);
+  --line: light-dark(#c8d0d5,#596169);
+  font: 16px/1.45 -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+}
+body { margin: 0; background: var(--background); color: var(--text); }
+main { max-width: 860px; padding: 18px; margin: auto; }
+header { border-bottom: 1px solid var(--line); }
+h1 { margin: 0; font-size: 24px; }
+h2 { font-size: 18px; margin: 18px 0 8px; }
+p { color: var(--muted); }
+[data-scenes] > div { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(150px,100%),1fr)); gap: 8px; }
+button, label { box-sizing: border-box; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: inherit; }
+button { font: inherit; min-height: 66px; padding: 8px; touch-action: manipulation; }
+button[aria-current="true"] { border-color: var(--accent); outline: 1px solid var(--accent); font-weight: 700; }
+button:disabled, input:disabled { opacity: .6; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+label { display: grid; grid-template-columns: 1fr auto; margin-block: 8px; gap: 4px; padding: 8px 12px; }
+input[type="range"] { grid-column: 1/-1; inline-size: 100%; min-height: 40px; margin: 0; accent-color: var(--accent); }

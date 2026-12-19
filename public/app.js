@@ -6,12 +6,14 @@ import {
 import {bindDefinition, cleanText, defaultUniverses, migrateLook, moveFixture, nextAddress, normalizeMovementLimits, normalizeUniverse,
   occupied, profileKey, profileMode, validateRig} from "./patch-model.mjs";
 import {normalizeProfile} from "./profile-model.mjs";
-import {assertSafeProfiles, incidentFixturePatch,outputUniverseLevels,previewUniverseLevels} from "./universe-output.mjs";
+import {assertSafeProfiles, identifyDimmer, incidentFixturePatch,outputUniverseLevels,previewUniverseLevels} from "./universe-output.mjs";
+import {normalizeRoomLight, roomLightModes} from "./room-light.mjs";
 import {mountFixtureLibrary} from "./fixture-library.mjs";
 import {mountInventory} from "./inventory.mjs";
 import {attachActionIcon, attachFixtureIcon, attachIcon} from "./icons.mjs";
 import {installEyedroppers} from "./eyedropper.mjs";
 import {createAmbient} from "./ambient.mjs";
+import {mountTouchPanel} from "./touch-panel.mjs";
 import {mountHistory,recordHistory,historyEntries,formatHistoryTime,historyLevelName} from "./history.mjs";
 import {setUserName,userName} from "./print-stand.mjs";
 import {mountUpdateSettings} from "./update-settings.mjs";
@@ -42,7 +44,7 @@ import {mountAppLock,liveViews,liveRoutes} from "./app-lock.mjs";
 import {mountProjectLibrary} from "./project-library.mjs";
 import {demoProject} from "./demo-project.mjs";
 import {createStageView,fixtureHeight} from "./stage-view.mjs";
-import {objectKinds,objectKindIds,objectGroups,objectMeters,objectFromMeters,createObject,normalizeObject,normalizeRoom,resizeRoom,roomTemplates,buildRoomTemplate,searchRoomObjects} from "./room-model.mjs";
+import {objectKinds,objectKindIds,objectGroups,objectMeters,objectFromMeters,createObject,interfaceRouteObjects,normalizeObject,normalizeRoom,resizeRoom,roomTemplates,buildRoomTemplate,searchRoomObjects} from "./room-model.mjs";
 import {stageShareUrl} from "./stage-share.mjs";
 
 let updateSettings;
@@ -105,6 +107,7 @@ let session = null;
 let transmission = null;
 let busy = false;
 let tester = null;
+let fixtureIdentification = null;
 let backupAt = 0;
 let workspace;
 let remoteWorkspace;
@@ -586,6 +589,11 @@ function renderTransport() {
   field("master").value = String(state.master);
   if (document.activeElement!==field("master-number")) field("master-number").value = String(Math.round(state.master));
   field("master-label").textContent = state.master + " %";
+  for (const control of root.querySelectorAll("[data-room-light-mode]")) {
+    control.setAttribute("aria-pressed", String(control.dataset.roomLightMode === (state.roomLight?.active ?? "normal")));
+    control.disabled = Boolean(incidentFrames || state.locked || !Object.keys(state.roomLight?.groups ?? {}).length);
+  }
+  field("room-light-settings").disabled = Boolean(incidentFrames || state.locked);
   field("black").dataset.active = String(state.blackout);
   field("black").textContent = state.blackout ? "Licht einschalten" : "Licht aus";
   attachIcon(field("black"), state.blackout ? "lamp" : "lampOff");
@@ -895,6 +903,36 @@ field("master-number").addEventListener("change",event=>{
   render();
   persist();
 });
+for (const control of root.querySelectorAll("[data-room-light-mode]")) {
+  control.addEventListener("click", () => {
+    if (control.disabled || state.locked || incidentFrames) return;
+    state.roomLight = normalizeRoomLight({...state.roomLight, active:control.dataset.roomLightMode});
+    renderTransport();
+    persist();
+  });
+}
+field("room-light-settings").addEventListener("click", () => {
+  if (state.locked || incidentFrames) return;
+  const groups = [...new Set(state.fixtures.flatMap(fixture=>fixture.groups))].sort((a,b)=>a.localeCompare(b,"de"));
+  if (!groups.length) return status("Lege im Patch zuerst eine Gerätegruppe an, etwa Uplighting.","warning");
+  const saved = normalizeRoomLight(state.roomLight);
+  const fields = groups.flatMap((group,index) => {
+    const defaults = /uplight|wandflut|ambiente/i.test(group) ? {bright:35,dark:65} : {bright:100,dark:100};
+    const values = Object.hasOwn(saved.groups,group) ? saved.groups[group] : defaults;
+    return Object.entries(values).map(([mode,value])=>[
+      `${mode}-${index}`, `${group} · ${localize(roomLightModes[mode])} (%)`,value,
+      {type:"number",min:0,max:100,step:1,required:true}
+    ]);
+  });
+  showForm("Tageslicht einstellen",fields,values=>{
+    if (state.locked || incidentFrames) return false;
+    state.roomLight = normalizeRoomLight({active:saved.active, groups:Object.fromEntries(groups.map((group,index)=>[
+      group,{bright:values["bright-"+index],dark:values["dark-"+index]}
+    ]))});
+    renderTransport();
+    persist();
+  });
+});
 field("stage-layout").addEventListener("click", () => setLayoutMode(!layoutMode));
 field("appearance").addEventListener("change", event => setAppearance(event.target.value));
 let desktopSettingsPending = false;
@@ -1039,6 +1077,7 @@ form.addEventListener("submit", event => {
 
 
 function finishTest() {
+  fixtureIdentification = null;
   if (!tester) return;
   clearTimeout(tester.commandTimer);
   tester = null;
@@ -1080,6 +1119,19 @@ function toggleTest() {
   tester = {id: fixture.id, light: cloneLight(state.lights[index]), raw: {}, allowed: new Set(), commandTimer: null};
   tester.light.pixelEffect = null;
   render();
+}
+
+function startFixtureIdentification(ids) {
+  const fixture = ids.length === 1 && state.fixtures.find(item => item.id === ids[0]);
+  if (!session || busy || incidentFrames || incidentMode !== "show" || state.blackout || tester) {
+    throw Error("Der Lichtimpuls ist nur bei freigegebener Showausgabe verfügbar.");
+  }
+  if (!fixture || !identifyDimmer(fixture) || !musicOutputApproved(fixture)) {
+    throw Error("Wähle einen einzelnen freigegebenen Scheinwerfer mit eindeutigem Dimmerkanal.");
+  }
+  if (fixtureIdentification && performance.now()-fixtureIdentification.started < 2200) return;
+  fixtureIdentification = {id:fixture.id, started:performance.now()};
+  status("Lichtimpuls · " + fixture.name);
 }
 
 function setRawTestValue() {
@@ -1345,8 +1397,8 @@ function patchedDevicesChanged() {
   if (view === "outputs") renderOutputSettings();
 }
 
-function checkFixturePatch(fixtures) {
-  validateRig(fixtures, state.universes);
+function checkFixturePatch(fixtures, universes = state.universes) {
+  validateRig(fixtures, universes);
   for (const fixture of fixtures) {
     if (!fixture.profileRef) validatePatch([fixture.channels], true);
   }
@@ -2250,7 +2302,9 @@ async function transmit() {
     // Ambient light from the slide colours of GottesdienstRegie (only on the chosen fixtures).
     const ambientLights=!incidentFrames && !state.blackout ? ambient?.apply(lights ?? state.lights,state.fixtures,now) : null;
     const shown=ambientLights ?? lights;
-    const frames = incidentFrames || outputUniverseLevels(shown?{...state,lights:shown}:state,(now-liveClock)/1000,tester,mixer.mix);
+    const age = fixtureIdentification ? now-fixtureIdentification.started : Infinity;
+    const pulse = age < 1400 ? {id:fixtureIdentification.id, strength:Math.min(1,age/300,(1400-age)/400)} : null;
+    const frames = incidentFrames || outputUniverseLevels(shown?{...state,lights:shown}:state,(now-liveClock)/1000,tester,mixer.mix,pulse);
     const sent=await request("/outputs/frame", {id: current.id, frames});
     if (session === current) {
       current.lastSentAt = Date.now();
@@ -2442,7 +2496,7 @@ const library = mountFixtureLibrary(field("fixture-library"), {
   openExternal: window.lichtregie?.openSource
 });
 const patchGrid = mountPatchGrid(field("patch-grid"), {
-  onMove: moveDevices, onEdit: editDevices, onDuplicate: duplicateDevices, onDelete: deleteDevices,
+  onMove: moveDevices, onEdit: editDevices, onIdentify:startFixtureIdentification, onDuplicate: duplicateDevices, onDelete: deleteDevices,
   openPrint: options => printCenter.open(options),
   onAdd: universe => { preferredUniverse = universe; library.open({page: "add"}); },
   onUniverse: configureUniverse,
@@ -3105,9 +3159,10 @@ function applyLightkeyImport(result) {
   const catalogue = Object.fromEntries(profiles.map(profile => [profileKey(profile.id, profile.revision), profile]));
   const universes = [...state.universes];
   for (const universe of result.universes) if (!universes.some(item => item.id === universe.id)) universes.push(normalizeUniverse(universe));
-  let added = incoming.map(fixture => bindDefinition(normalizeFixture(fixture), catalogue[profileKey(fixture.profileRef.id, 1)]));
+  const added = incoming.map(fixture => bindDefinition(normalizeFixture(fixture), catalogue[profileKey(fixture.profileRef.id, 1)]));
+  checkFixturePatch(added, universes);
   try {
-    checkFixturePatch([...state.fixtures, ...added]);
+    checkFixturePatch([...state.fixtures, ...added], universes);
   } catch (error) {
     if (!window.confirm(localize("Die Lightkey-Adressen überschneiden sich mit vorhandenen Geräten:") + "\n" + error.message + "\n\n" +
         localize("Die Lightkey-Geräte stattdessen in freie virtuelle Universen legen? Du kannst sie danach im Patch zuordnen."))) throw Error("Import abgebrochen.");
@@ -3124,7 +3179,7 @@ function applyLightkeyImport(result) {
       }
       fixture.universe = remap.get(fixture.universe);
     }
-    checkFixturePatch([...state.fixtures, ...added]);
+    checkFixturePatch([...state.fixtures, ...added], universes);
   }
   invalidatePatchHistory();
   stopFade();
@@ -3157,6 +3212,7 @@ function applyLightkeyImport(result) {
 }
 lightkeyWorkspace=mountLightkeyWorkspace(field("lightkey-desk"),{
   startOutput:()=>startDmx(),
+  openTouch:()=>{showView("live"); if (field("touch-panel").hidden) field("show-touch").click();},
   getState:()=>state,
   save:lightkey=>{state.lightkey=lightkey;persist();},
   applyImport:applyLightkeyImport,
@@ -3272,7 +3328,46 @@ appLock=mountAppLock({root,request,status,toolbar:root.querySelector(".pgb-toolb
     render();
   }});
 installEyedroppers(document);
-ambient=createAmbient({host:field("ambient"),request,getState:()=>state,status,record:message=>recordHistory(message,{level:"change",area:"Folienfarben"})});
+ambient=createAmbient({host:field("ambient"),request,getState:()=>state,status,
+  onTiming:timing=>{
+    const note = field("regie-timing");
+    note.hidden = !timing;
+    note.dataset.state = timing?.tone ?? "";
+    const value = timing ? "GottesdienstRegie · "+localize(timing.text) : "";
+    if (note.textContent !== value) note.textContent = value;
+    note.title = value;
+  },
+  record:message=>recordHistory(message,{level:"change",area:"Folienfarben"})});
+mountTouchPanel(field("show-touch"),field("touch-panel"),{
+  request,
+  snapshot:()=>{
+    const groups = [...new Set(state.fixtures.flatMap(fixture=>fixture.groups))].sort();
+    const lightkeyLive = lightkeyWorkspace.live;
+    const cues = lightkeyLive ? lightkeyWorkspace.touchCues() : state.cues.map(({id,name,revision},index)=>({id,name,revision,active:state.active===index}));
+    return {
+      session:session ? `${session.id}:${state.showId}:${lightkeyLive ? "lightkey" : state.cueListId}` : null,
+      ready:Boolean(session && !busy && !state.blackout && !tester && !incidentFrames && incidentMode==="show" &&
+        workstation?.mode==="local" && workstation.authorized && !appLock?.locked && !arrangingCues),
+      cues,
+      faders:[{id:"master",name:"Grand Master",value:Math.round(state.master)}, ...groups.slice(0,63).map(group=>({
+        id:"group:"+group,name:group,value:mixer.mix.levels.get(group) ?? 100
+      }))],
+      active:cues.filter(cue=>cue.active).map(cue=>cue.id)
+    };
+  },
+  apply:command=>{
+    if (command.kind==="cue") {
+      if (command.id.startsWith("lk:")) lightkeyWorkspace.playTouchCue(command.id);
+      else playCue(state.cues.findIndex(cue=>cue.id===command.id));
+    }
+    if (command.kind==="fader" && command.id==="master") {
+      state.master = command.value;
+      renderTransport();
+      persist();
+    } else if (command.kind==="fader") mixer.setLevel(command.id.slice(6),command.value);
+  },
+  onError:message=>status(message,"error")
+});
 field("user-name").value=userName();
 field("user-name").addEventListener("change",event=>{
   setUserName(event.currentTarget.value);
@@ -3693,6 +3788,20 @@ function addRoomObject(kind) {
   roomSelection=`o:${state.overlays.length-1}`;
   roomChanged();
 }
+function drawInterfaceRoute() {
+  if (state.locked) return status("Lege zuerst eine bearbeitbare Kopie des Projekts an.","warning");
+  const route = interfaceRouteObjects(normalizeRoom(state.room));
+  if (state.overlays.length + route.length > 300) return status("Für den Signalweg ist kein Platz für weitere Raumobjekte verfügbar.","warning");
+  rememberRoom();
+  roomSelection = `o:${state.overlays.length}`;
+  state.overlays.push(...route);
+  showView("setup");
+  setStageMode("2d");
+  roomChanged();
+  status("EUROLITE-Signalweg eingezeichnet. Positionen und Kabel kannst du im Plan bearbeiten.");
+}
+field("dmx-draw-route").addEventListener("click",drawInterfaceRoute);
+field("dmx-route-to-plan").addEventListener("click",drawInterfaceRoute);
 function duplicateRoomObject(index) {
   const room=normalizeRoom(state.room);
   const item=state.overlays[index];

@@ -36,7 +36,7 @@ function writeStore(key, value) {
   try { localStorage.setItem(key, JSON.stringify(value)); } catch {/* Storage full or blocked: state is not remembered. */}
 }
 
-export function mountLightkeyWorkspace(host, {getState, save, applyImport, profileMode, visible, dialog, status, liveAllowed, request, reservedKey = () => false, startOutput = null}) {
+export function mountLightkeyWorkspace(host, {getState, save, applyImport, profileMode, visible, dialog, status, liveAllowed, request, reservedKey = () => false, startOutput = null, openTouch}) {
   host.classList.add("lk-desk");
   let program = normalizeLightkey(getState().lightkey) ?? emptyProgram();
   const engine = createLightkeyEngine(program);
@@ -57,8 +57,9 @@ export function mountLightkeyWorkspace(host, {getState, save, applyImport, profi
   const section = host.closest(".pgb-lightkey");
   let ambientFrame = 0;
   let lastAmbient = "";
+  let touchRevision = 0;
 
-  const persist = () => { program.settings.bpm = engine.bpm; save(program); };
+  const persist = () => { touchRevision++; program.settings.bpm = engine.bpm; save(program); };
   const isLocked = () => lock.on;
   const cuesLocked = () => lock.on && lock.cues;
   const control = createLightkeyControl({engine, getProgram: () => program, selectPage: id => showPage(id), request, save: () => persist(), isLocked: cuesLocked});
@@ -167,6 +168,11 @@ export function mountLightkeyWorkspace(host, {getState, save, applyImport, profi
   menu.hidden = true;
   menu.setAttribute("role", "menu");
   for (const node of [importButton, reportButton, adoptButton, keysButton, settingsButton]) { node.setAttribute("role", "menuitem"); menu.append(node); }
+  if (openTouch) {
+    const tablet = button("iPad-Steuerung",()=>{closeMenu();openTouch();},"","monitor");
+    tablet.setAttribute("role","menuitem");
+    menu.append(tablet);
+  }
   const moreButton = button("Mehr", () => { menu.hidden ? openMenu() : closeMenu(); }, "lk-more", "more");
   moreButton.setAttribute("aria-haspopup", "menu");
   moreButton.setAttribute("aria-expanded", "false");
@@ -1134,6 +1140,7 @@ export function mountLightkeyWorkspace(host, {getState, save, applyImport, profi
     /** Switches on the "Beim Beenden aktivieren" cues; returns their longest fade (s), or -1 if there are none. */
     shutdown() { return engine.hasShutdown ? engine.shutdown() : -1; },
     reload(next) {
+      touchRevision++;
       program = normalizeLightkey(next) ?? emptyProgram();
       engine.setProgram(program);
       engine.setBpm(program.settings.bpm ?? 120);
@@ -1152,6 +1159,22 @@ export function mountLightkeyWorkspace(host, {getState, save, applyImport, profi
       return engine.lights(engine.output(), fixtures, profileMode);
     },
     stop() { live = false; render(); },
+    touchCues() {
+      if (!live || engine.blind || engine.frozen || editing || cuesLocked()) return [];
+      return program.pages.flatMap(page=>page.items.filter(item=>item.kind==="button" && item.behavior!=="flash")
+        .flatMap(item=>{
+          const cue = program.cues[item.cue];
+          return cue && !(cue.requiresUnlock && isLocked()) ? [{
+            id:"lk:"+item.id,name:cue.name,revision:touchRevision,active:engine.cueActive(item.cue),source:item.id,cue:item.cue
+          }] : [];
+        }));
+    },
+    playTouchCue(id) {
+      const item = this.touchCues().find(cue=>cue.id===id);
+      if (!item || !liveAllowed()) return;
+      engine.toggleCue(item.cue,{source:item.source});
+      if (visible()) render();
+    },
     /** PGB Light was locked or unlocked as a whole: lock this area too, restore it afterwards. */
     appLock(on) {
       // Remembered across restarts so unlocking the app also unlocks this area again.

@@ -9,6 +9,20 @@ import {attachIcon} from "./icons.mjs";
 
 const pollEvery = 1000;
 
+export function regieStartTiming(state, now = Date.now()) {
+  const timing = state?.serviceTiming;
+  if (!state?.onAir || !Number.isSafeInteger(timing?.plannedAtMs)) return null;
+  const started = timing.startedAtMs;
+  const delta = (started ?? state.serverNowMs ?? now) - timing.plannedAtMs;
+  if (started === undefined && delta < 0) return null;
+  const seconds = Math.floor(Math.abs(delta)/1000);
+  if (started === undefined && seconds <= 60) return {text:"Start steht an",tone:"idle"};
+  if (started !== undefined && seconds <= 60) return {text:"Pünktlich gestartet",tone:"ok"};
+  const difference = `${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,"0")}`;
+  if (started === undefined) return {text:`Start überfällig · ${difference}`,tone:"error"};
+  return delta > 0 ? {text:`Verspätet gestartet · ${difference}`,tone:"error"} : {text:`Früher gestartet · ${difference}`,tone:"idle"};
+}
+
 /** DMX values that show `hex` at `level` (0–100) on a profile fixture (dimmer, RGB/RGBW, shutter, pixels). */
 export function ambientValues(fixture, hex, level) {
   const mode = profileMode(fixture);
@@ -105,7 +119,7 @@ function saveSettings() {
   try { globalThis.localStorage?.setItem(storageKey, JSON.stringify(stored)); } catch { /* full or blocked: stays in memory */ }
 }
 
-export function createAmbient({host, request, getState, status = () => {}, record = () => {}}) {
+export function createAmbient({host, request, getState, status = () => {}, record = () => {}, onTiming = null}) {
   const settings = loadSettings;
   const persist = saveSettings;
   const live = {link: null, state: null, error: "", currentSlide: "", currentAuto: null, nextAuto: null, nextKey: "", revision: null,
@@ -116,6 +130,20 @@ export function createAmbient({host, request, getState, status = () => {}, recor
   let busy = false;
   let editing = null; // element key being edited
   let rendered = "";
+  let timing;
+  let timingBadge;
+
+  function updateTiming(state) {
+    timing = regieStartTiming(state);
+    renderTiming();
+    onTiming?.(timing);
+  }
+  function renderTiming() {
+    if (!timingBadge) return;
+    timingBadge.hidden = !timing;
+    timingBadge.textContent = timing?.text ?? "";
+    timingBadge.dataset.state = timing?.tone ?? "";
+  }
 
   async function refreshLink() {
     try { live.link = await request("/regie-link", {action: "status"}); }
@@ -137,10 +165,14 @@ export function createAmbient({host, request, getState, status = () => {}, recor
   async function poll() {
     if (busy || !live.link?.connected) return;
     busy = true;
+    let confirmed = false;
     try {
       const state = await request("/regie-link", {action: "state"});
       live.state = state;
       live.error = "";
+      confirmed = true;
+      updateTiming(state);
+      if (!settings().enabled && host.closest("[hidden]")) return;
       const slide = state.current?.id ?? "";
       if (state.onAir && slide && slide !== live.currentSlide) {
         live.currentSlide = slide;
@@ -165,6 +197,7 @@ export function createAmbient({host, request, getState, status = () => {}, recor
       } else if (next.index < 0) { live.nextAuto = null; live.nextKey = ""; }
     } catch (error) {
       live.error = error.message;
+      if (!confirmed) updateTiming(null);
     } finally {
       busy = false;
       render();
@@ -174,7 +207,7 @@ export function createAmbient({host, request, getState, status = () => {}, recor
   function start() {
     clearInterval(timer);
     if (stopped) return;
-    timer = setInterval(() => { if (settings().enabled || !host.closest("[hidden]")) void poll(); }, pollEvery);
+    timer = setInterval(() => { if (settings().enabled || !host.closest("[hidden]") || onTiming) void poll(); }, pollEvery);
   }
 
   /** What the ambient fixtures should show now: {colors, mix} or null (leave them alone) / [] (off). */
@@ -297,7 +330,8 @@ export function createAmbient({host, request, getState, status = () => {}, recor
     if (!host || host.closest("[hidden]")) return;
     const ambient = settings();
     const state = live.state;
-    const signature = JSON.stringify([live.link, live.error, state, live.currentAuto, live.nextAuto, ambient, live.nowColors, editing]);
+    const {serverNowMs, ...displayState} = state ?? {};
+    const signature = JSON.stringify([live.link, live.error, displayState, live.currentAuto, live.nextAuto, ambient, live.nowColors, editing]);
     if (signature === rendered) return;
     rendered = signature;
     const focused = document.activeElement && host.contains(document.activeElement);
@@ -321,7 +355,9 @@ export function createAmbient({host, request, getState, status = () => {}, recor
     chip.textContent = !connected ? "Nicht verbunden" : live.error ? "Keine Verbindung" : state?.onAir ? "GottesdienstRegie ist ON AIR" : "GottesdienstRegie verbunden · nicht ON AIR";
     head.append(toggle, chip);
 
-    const parts = [head];
+    timingBadge ??= element("p","","pgb-ambient-chip");
+    renderTiming();
+    const parts = [head,timingBadge];
     if (live.error) parts.push(element("p", live.error, "pgb-ambient-error"));
     if (!connected) {
       const connect = element("section", "", "pgb-ambient-connect");
@@ -444,6 +480,7 @@ export function createAmbient({host, request, getState, status = () => {}, recor
       footer.append(button("Trennen", async () => {
         live.link = await request("/regie-link", {action: "disconnect"});
         live.state = null;
+        updateTiming(null);
         record("Verbindung zu GottesdienstRegie getrennt");
         rendered = "";
         render(true);

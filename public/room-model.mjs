@@ -159,6 +159,23 @@ export function createObject(kind, room, at = null) {
     ...(kind === "text" ? {text: "Text", size: 0.4} : {})}, room);
 }
 
+export function interfaceRouteObjects(room) {
+  const y = room.depth*.77;
+  const nodes = [[.1,"Gemeinde-Mac"],[.28,"USB-Sender"],[.51,"USB-Empfänger"],[.71,"EUROLITE MK2"],[.9,"DMX-Strang"]];
+  const links = [["USB","#3c6f7b"],["CAT","#3c6f7b"],["USB","#3c6f7b"],["DMX","#8055af"]];
+  const w = room.width*.14;
+  const d = room.depth*.12;
+  const result = nodes.map(([fraction,name]) => objectFromMeters({kind:"box",name,cx:fraction*room.width,cy:y,w,d},room));
+  links.forEach(([text,color],index) => {
+    const [from] = nodes[index];
+    const [to] = nodes[index+1];
+    const cx = (from+to)/2*room.width;
+    result.push(objectFromMeters({kind:"line",name:text+"-Leitung",cx,cy:y,w:(to-from)*room.width-w,d:.06,color},room),
+      objectFromMeters({kind:"text",text,cx,cy:y-d*.72,w:(to-from)*room.width,d:d*.66,
+        size:Math.max(.16,Math.min(.4,room.depth*.04)),color},room));
+  });
+  return result.filter(Boolean);
+}
 /** Points of an arc (Lightkey "Bogen") inside its box, in metres relative to the centre. */
 export function arcPoints(m, steps = 16) {
   const from = m.start * Math.PI / 180;

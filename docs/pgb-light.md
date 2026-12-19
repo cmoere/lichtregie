@@ -82,6 +82,11 @@ PGB Light verwendet den vorhandenen Electron-Desktop, den lokalen DMX-Dienst und
 
 Unter **Anordnen** lassen sich Breite, Höhe, Farbe und Reihenfolge der Szenentasten unabhängig von der Cue-Reihenfolge ändern. Die Zuweisung einer Szene verweist auf eine der neun Szenentasten im aktiven Tastaturprofil. Freigegeben werden sie in der lokalen Live-Sitzung über **Live-Tasten freigeben**. Bei laufender Ausgabe kann eine Überblendung pausiert, fortgesetzt und auf dem aktuellen Stand beendet werden. Fader für benannte Gerätegruppen multiplizieren die Intensität mit dem Grand Master. Flash setzt den Gruppenmaster während des Haltens auf 100 Prozent. Solo senkt die Helligkeit außerhalb der gewählten Gruppen. Gemeinsam adressierte Geräte verwenden den niedrigsten beteiligten Master-Wert. [Tastaturprofile und Befehlszeile](v6-tastatur.md)
 
+- **iPad-Steuerung**. Starte die Showausgabe vor Ort und gib das Licht frei. Öffne **iPad-Steuerung** in Live oder beim Lightkey-Lichtpult unter **Mehr**, wähle die IP-Adresse für das gemeinsame WLAN und markiere die Szenen und Fader. Bei aktiver Lightkey-Ausgabe erscheinen die schaltbaren Lightkey-Cue-Tasten. Scanne den Freigabe-QR-Code auf dem iPad. Der Lichtrechner erzeugt dafür einen lokalen HTTPS-Endpunkt mit eigenem Zertifikat und zeigt dessen Fingerabdruck. Safari muss dieses Zertifikat für die Verbindung akzeptieren. **Freigabe beenden** widerruft den Link. Die Freigabe läuft auch mit Ende der Ausgabesitzung oder nach zwei Stunden ab.
+- **Heller Raum und Dunkler Raum**. Über **Tageslicht einstellen** legst du je Gerätegruppe zwei Werte fest, etwa 35 Prozent für Uplights bei Tageslicht und 65 Prozent für einen dunklen Saal. Die beiden Raumlicht-Szenen multiplizieren die Helligkeit der normalen Szenen über die gewählten Gruppen. **Normal** stellt den Faktor 100 Prozent wieder her.
+- **Lichtimpuls**. Wähle im Patch bei freigegebener Showausgabe einen Scheinwerfer mit eindeutigem Dimmerkanal und klicke auf **Lichtimpuls**. Die Helligkeit überblendet kurz zu einem Wert bis 20 Prozent und kehrt in die laufende Show zurück. Belegte gemeinsame Adressen sowie Stroboskop- und Spezialeffektgeräte sind für den Impuls ausgeschlossen.
+- **EUROLITE-Signalweg**. Über **Im Bühnenplan einzeichnen** in der DMX-Anschlussansicht oder **EUROLITE-Signalweg einzeichnen** in der 2D-/3D-Ansicht werden Geräte und Kabel als bearbeitbare Planobjekte eingefügt. Die Startpositionen sind schematisch gesetzt und lassen sich an die tatsächliche Installation anpassen.
+
 Der zusätzliche Notfallmodus kann einen lokal freigegebenen Plan für Veranstaltungsleuchten ausgeben. Die neutrale Übergangsszene und der Wiederanlauf verwenden die geprüfte Fassung. Daneben bleibt das manuelle Halten des zuletzt bestätigten Show-Signals verfügbar. Gekennzeichnete Sicherheitsbeleuchtungsprofile sind von der Showausgabe ausgeschlossen. [Ausgabeschutz und Notfallplan](ausgabeschutz.md)
 
 Für die Bühne stehen Zoom, verschiebbare Geräte, Fangraster, Rahmenauswahl, Ausrichtung, Verteilung und Drehung zur Verfügung. Die Farbanzeige leitet sich aus den gesendeten Werten ab. **Veranstaltungen** verwaltet Termine und aktive Veranstaltungen zusammen mit tatsächlich erfassten Technikchecks, Störungen und Dienstübergaben. Diese Protokolle werden in der Projektsicherung gespeichert und können im Druckzentrum ausgegeben werden.
@@ -97,6 +102,8 @@ Der **Etiketteneditor** arbeitet mit Echtmaßen und bietet Vorlagen für Etikett
 ## Folienfarben aus GottesdienstRegie
 
 Das Ambiente-Licht (z. B. Wandfluter) übernimmt die Hintergrundfarben der Folien, die GottesdienstRegie auf dem Windows-Rechner zeigt.
+
+Die Statusleiste und die Folienfarben-Ansicht zeigen den Vergleich von geplantem und tatsächlichem Start, sofern GottesdienstRegie diese Zeiten im Lichtoperator bereitstellt. Bis zu 60 Sekunden Abweichung gelten wie in GottesdienstRegie als pünktlich.
 
 **Einrichten (einmalig)**
 1. Mac (PGB Light) und Windows-Rechner (GottesdienstRegie) sind im selben Netzwerk.

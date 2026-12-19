@@ -3,6 +3,7 @@ import {attachIcon} from "./icons.mjs";
 export function mountGroupMixer(section, canMix) {
   const panel = section.querySelector("[data-group-faders]");
   const mix = {levels:new Map(),flash:new Set(),solo:new Set()};
+  const controls = new Map();
   function clearFlash() {
     mix.flash.clear();
     for (const button of panel.querySelectorAll("[data-flash]")) button.setAttribute("aria-pressed","false");
@@ -14,6 +15,7 @@ export function mountGroupMixer(section, canMix) {
     for (const key of mix.levels.keys()) if (!groups.includes(key)) mix.levels.delete(key);
     for (const key of mix.solo) if (!groups.includes(key)) mix.solo.delete(key);
     clearFlash();
+    controls.clear();
     panel.replaceChildren(...groups.map(group=>{
       const row = document.createElement("section");
       row.className = "pgb-group-control";
@@ -34,6 +36,7 @@ export function mountGroupMixer(section, canMix) {
         mix.levels.set(group,next);
         range.value = number.value = String(next);
       }
+      controls.set(group,set);
       range.addEventListener("input",()=>set(range.valueAsNumber));
       number.addEventListener("change",()=>set(number.valueAsNumber));
       const flash = document.createElement("button");
@@ -86,5 +89,5 @@ export function mountGroupMixer(section, canMix) {
     clearFlash();
     render([...panel.querySelectorAll("label")].map(label=>label.textContent));
   }
-  return {render,setEnabled,mix,reset};
+  return {render,setEnabled,mix,reset,setLevel:(group,value)=>controls.get(group)?.(value)};
 }
