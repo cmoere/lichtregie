@@ -71,6 +71,10 @@
     <span>Du bereitest die Show vor. Das echte Licht wird dabei nicht angesteuert – sicher zum Üben, z. B. zu Hause.</span>
     <button type="button" data-mode-banner-leave>Zurück zum normalen Betrieb</button>
   </div>
+  <div class="pgb-dmx-problem" data-dmx-problem-banner role="alert" hidden>
+    <strong>DMX-Ausgabefehler</strong>
+    <div data-dmx-problem-detail></div>
+  </div>
   <section class="pgb-page pgb-start" data-start hidden aria-labelledby="pgb-start-title">
     <h2 id="pgb-start-title">Startseite</h2>
     <div data-start-content></div>
@@ -334,7 +338,6 @@
       <p class="lp-caption" data-dmx-method-info></p>
       <p role="status" data-dmx-method-status></p>
       <p class="lp-caption" data-dmx-last-frame hidden></p>
-      <p role="alert" data-dmx-output-problem hidden></p>
       <ul class="lp-hardware-list" data-dmx-assignments aria-label="Zugeordnete Universen"></ul>
       <div class="lp-port">
         <label>Universum <select data-dmx-universe-target aria-label="Universum für die Ausgabe"></select></label>

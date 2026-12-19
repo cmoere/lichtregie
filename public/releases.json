@@ -9,6 +9,35 @@
       "line": "0.26",
       "builds": [
         {
+          "version": "0.26.1",
+          "releaseDate": "2026-12-19",
+          "overview": {
+            "label": {"de": "DMX-Start und Lightkey-Ausgabe", "en": "DMX startup and Lightkey output"},
+            "text": {
+              "de": "Der DMX-Start öffnet die Freigabe am Lichtrechner. Importierte Lightkey-Szenen bleiben beim Aufheben des Start-Blackouts für die Ausgabe bereit.",
+              "en": "Starting DMX opens the authorization prompt on the lighting computer. Imported Lightkey scenes stay ready for output when startup blackout is released."
+            }
+          },
+          "sections": {
+            "fixed": [
+              {
+                "label": {"de": "Sichtbare Startfehler", "en": "Visible startup errors"},
+                "text": {
+                  "de": "Fehlende Ausgangszuordnungen und blockierende Geräteprofile werden im Arbeitsbereich gemeldet. Profilfehler zeigen Gerätenamen und DMX-Adresse.",
+                  "en": "Missing output assignments and blocking fixture profiles are reported in the workspace. Profile errors show the fixture name and DMX address."
+                }
+              },
+              {
+                "label": {"de": "DMX-Universen", "en": "DMX universes"},
+                "text": {
+                  "de": "Die Ausgabe berechnet nur Frames für die aktiven physischen Universen und überspringt Geräte ohne DMX-Adresse.",
+                  "en": "Output calculates frames for the active physical universes and skips fixtures without a DMX address."
+                }
+              }
+            ]
+          }
+        },
+        {
           "version": "0.26.0",
           "releaseDate": "2026-12-19",
           "overview": {

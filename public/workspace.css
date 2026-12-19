@@ -289,6 +289,14 @@ body { padding: 0; background: var(--canvas); }
 #lps .pgb-output-dock .lp-mode[data-active=true] { color:var(--success); background:var(--success-surface); }
 #lps .pgb-output-dock .lp-mode[data-active=true]::before { background:var(--success); }
 #lps .pgb-output-dock [data-dmx-toggle] { min-width:104px; flex:none; font-weight:var(--weight-heavy); }
+#lps .pgb-dmx-problem {
+  margin:12px 16px 0; padding:10px 14px; border:1px solid var(--danger);
+  border-radius:var(--radius-panel); background:var(--danger-surface);
+}
+#lps .pgb-dmx-problem[hidden] { display:none; }
+#lps .pgb-dmx-problem [data-dmx-problem-detail] {
+  margin-top:4px; max-height:9em; overflow:auto; overflow-wrap:anywhere; white-space:pre-line;
+}
 #lps .pgb-status-bar { min-height:26px; padding-block:2px; color:var(--muted); }
 #lps .pgb-status-leading, #lps .pgb-status-extra { white-space:nowrap; overflow:hidden; }
 #lps .pgb-status-leading > span, #lps .pgb-status-extra > span { overflow:hidden; text-overflow:ellipsis; }

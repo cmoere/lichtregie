@@ -414,6 +414,9 @@ async function openWindow() {
       expect(!document.querySelector('canvas'), 'Bühnenanimation im Pult');
       expect(field('go').disabled && field('black').disabled && field('live-progress').hidden, 'Live-Steuerung ist ohne USB aktiv');
       expect(field('live-state').textContent === 'Ausgabe aus', 'Ausgabestatus ohne USB ist falsch');
+      for (let i=0;i<30 && field('dmx-toggle').disabled;i++) await new Promise(resolve=>setTimeout(resolve,100));
+      expect(!field('dmx-toggle').disabled && field('dmx-toggle').dataset.live === 'false',
+        'Der DMX-Start muss die erstmalige Freigabe am Lichtrechner anbieten');
       const key = document.querySelector('meta[name=lichtregie-session]').content;
       const inventory = async (action, body) => {
         const response = await fetch('/inventory', {

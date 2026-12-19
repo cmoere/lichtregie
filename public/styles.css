@@ -125,7 +125,6 @@
 #lps [data-dmx-methods] button[aria-pressed=true] { border-color: var(--accent); background: var(--selection); }
 #lps .lp-output-detail { border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; min-width: 0; }
 #lps .lp-output-detail h3 { margin: 0 0 4px; }
-#lps [data-dmx-output-problem] { color: var(--danger, var(--ink)); overflow-wrap: anywhere; }
 #lps .lp-dmx-path {
   container-type: inline-size;
   margin-block-start: var(--space-3);

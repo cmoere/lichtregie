@@ -1,4 +1,12 @@
 {
+  "DMX-Ausgabefehler": "DMX output error",
+  "DMX wird gestartet …": "Starting DMX …",
+  "DMX wird gestoppt …": "Stopping DMX …",
+  "Diesen Lichtrechner einmalig freigeben": "Authorize this lighting computer",
+  "Zum normalen Betrieb wechseln": "Switch to normal operation",
+  "Das zugeordnete DMX-Interface ist angeschlossen. Die Ausgabe startet im Blackout. Gib das Licht danach über „Licht einschalten“ frei.": "The assigned DMX interface is connected. Output starts in blackout. Select “Turn lights on” to resume lighting.",
+  "Die Anlagenfreigaben für Lightkey konnten nicht gelesen werden. Prüfe den Inventarzugriff und versuche es erneut.": "Fixture permissions for Lightkey could not be read. Check your inventory access and try again.",
+  "DMX aktiv · Blackout · Klicke auf „Licht einschalten“ und wähle eine Szene.": "DMX active · Blackout · Select “Turn lights on” and choose a scene.",
   "% Beat-Sicherheit": "% beat confidence",
   "(Auszug)": "(Excerpt)",
   "+ Universum": "+ Universe",

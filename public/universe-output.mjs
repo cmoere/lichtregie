@@ -177,14 +177,15 @@ function identifyFrame(frame, fixture, master, strength) {
   if (fineAddress) frame[fineAddress-1] = value % scale;
 }
 
-export function outputUniverseLevels(state, elapsed = 0, test = null, mix = null, identify = null) {
-  const frames = Object.fromEntries(state.universes.map(universe => [universe.id, Array(512).fill(0)]));
+export function outputUniverseLevels(state, elapsed = 0, test = null, mix = null, identify = null, universeIds = null) {
+  const frames = Object.fromEntries(state.universes.filter(universe => !universeIds || universeIds.has(universe.id))
+    .map(universe => [universe.id, Array(512).fill(0)]));
   const affected = state.blackout ? null : test;
   const masters = (mix || state.roomLight?.active !== undefined) && groupMasters(state.fixtures,state.master,mix,state.roomLight);
   for (let index = 0; index < state.fixtures.length; index += 1) {
     const fixture = state.fixtures[index];
     const frame = frames[fixture.universe];
-    if (!frame) continue;
+    if (!frame || (fixture.profileRef ? !Number.isInteger(fixture.start) : !fixture.channels.some(Number.isInteger))) continue;
     assertShowFixture(fixture);
     const inTest = affected?.id === fixture.id;
     const light = inTest ? affected.light : state.lights[index];

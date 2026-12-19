@@ -151,6 +151,20 @@ test("Lightkey-Daten bleiben im Projekt gespeichert", () => {
   assert.equal(project.lightkey.cues[ids.red].name, "Rot voll");
 });
 
+test("Physische Ausgabe bleibt auf den zugeordneten Universen und überspringt ungepatchte Profile", () => {
+  const {fixtures} = load();
+  const unsafeDefinition = normalizeProfile({id: "test-strobe", manufacturer: "Test", model: "Strobe", type: "strobe",
+    modes: [{id: "one", name: "1 Kanal", footprint: 1, channels: [{id: "strobe", number: 1, name: "Strobe", function: "strobe"}]}]});
+  const hazard = bindDefinition({id: "unassigned-output", name: "Strobe", universe: 2, start: 100,
+    channels: [], profileRef: {id: unsafeDefinition.id, revision: 1, modeId: "one"}}, unsafeDefinition);
+  const unpatched = bindDefinition({...hazard, id: "unpatched", universe: 1, start: null}, unsafeDefinition);
+  const all = [...fixtures, hazard, unpatched];
+  const state = {fixtures: all, lights: all.map(() => newLight()), master: 100, blackout: true,
+    universes: [{id: 1, kind: "artnet"}, {id: 2, kind: "virtual"}]};
+  assert.deepEqual(Object.keys(outputUniverseLevels(state, 0, null, null, null, new Set([1]))), ["1"]);
+  assert.throws(() => outputUniverseLevels(state), /sicheren Standardwert/);
+});
+
 test("OSC-Adressen wie Lightkey", () => {
   assert.ok(oscPattern("Rot_*").test("Rot_voll"));
   assert.ok(oscPattern("{Rot,Blau}_voll").test("Blau_voll"));
