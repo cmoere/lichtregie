@@ -3,7 +3,7 @@ import {
   interpolateLights, legacyFixtures, macroCommands, moveCue, newLight, normalizeCues, normalizeFixture,
   profileChannels, restoreProject, supports, validNumber, validatePatch
 } from "./show-model.mjs";
-import {bindDefinition, cleanText, defaultUniverses, migrateLook, moveFixture, nextAddress, normalizeMovementLimits, normalizeUniverse,
+import {assignedUsbPort, resolveUsbRoutes, bindDefinition, cleanText, defaultUniverses, migrateLook, moveFixture, nextAddress, normalizeMovementLimits, normalizeUniverse,
   occupied, profileKey, profileMode, validateRig} from "./patch-model.mjs";
 import {normalizeProfile} from "./profile-model.mjs";
 import {assertSafeProfiles, identifyDimmer, incidentFixturePatch,outputUniverseLevels,previewUniverseLevels} from "./universe-output.mjs";
@@ -1597,7 +1597,7 @@ function configureUniverse(universe, create = false, method = "") {
       if (!values.profile) throw Error("Wähle das Protokoll deines USB-DMX-Interfaces.");
       if (!compatiblePort(port, values.profile)) throw Error("Der ausgewählte Anschluss passt nicht zum Interface-Protokoll.");
       values.path = port.path;
-      if (state.universes.some(item => item.id !== universe.id && item.kind === "usb" && samePort(item.path, port.path))) {
+      if (state.universes.some(item => item.id !== universe.id && item.kind === "usb" && samePort(assignedUsbPort(item,usbPorts)?.path ?? item.path, port.path))) {
         throw Error("Dieser Anschluss ist bereits einem anderen Universum zugeordnet.");
       }
       values.identity = port.identity;
@@ -1623,7 +1623,7 @@ function configureUniverse(universe, create = false, method = "") {
   });
   inputs.profile.parentElement.after(feedback);
   function selectedPort() {
-    return usbPorts.find(port => samePort(port.path, chosenPath) && (!chosenIdentity || port.identity === chosenIdentity));
+    return assignedUsbPort({kind:"usb", profile:inputs.profile.value, path:chosenPath, identity:chosenIdentity}, usbPorts);
   }
   function visibleFields() {
     const usb = inputs.kind.value === "usb";
@@ -2067,7 +2067,7 @@ function renderOutputSettings() {
   field("dmx-method-info").textContent = detail.map(part => localize(part)).join(" ");
   renderEurolitePath();
   hardwareList("dmx-assignments", state.universes.filter(item => outputMethod(item) && (!method || outputMethod(item) === method[0])).map(item => {
-    const port = usbPorts.find(candidate => samePort(candidate.path,item.path ?? "") && (!item.identity || item.identity === candidate.identity));
+    const port = assignedUsbPort(item,usbPorts);
     const online = session?.destinations.some(output => output.universe === item.id);
     const target = item.kind === "usb" ? port ? portLabel(port) : item.path : `${item.host} · ${item.address}`;
     const status = online ? "Ausgabe läuft" : item.kind === "usb" && !port && !portScan && portScanComplete ? "Anschluss aktuell nicht erkannt" : "Zugeordnet";
@@ -2171,9 +2171,14 @@ function interfaceStatus() {
   const usbUniverses=state.universes.filter(item=>item.kind==="usb" && item.path);
   const network=state.universes.filter(item=>item.kind==="artnet" || item.kind==="sacn");
   const candidates=usbPorts.filter(port=>port.direct || port.vendorId);
-  const assigned=usbUniverses.map(item=>usbPorts.find(port=>samePort(port.path,item.path) && (!item.identity || item.identity===port.identity))).filter(Boolean);
+  const assigned=usbUniverses.map(item=>assignedUsbPort(item,usbPorts)).filter(Boolean);
   if (session) return {state:"running",text:assigned[0] ? `DMX läuft · ${interfaceName(assigned[0])}` : network.length ? "DMX läuft · Netzwerk" : "DMX läuft"};
   if (!portScanComplete && portScan) return {state:"checking",text:"Interface wird gesucht …"};
+  if (usbUniverses.length > 1) {
+    const complete = assigned.length === usbUniverses.length && new Set(assigned).size === assigned.length;
+    return {state:complete ? "ready" : "found", text:`USB-Interfaces: ${new Set(assigned).size} von ${usbUniverses.length} bereit`,
+      detail:complete ? "Alle zugeordneten USB-Interfaces sind angeschlossen." : "Prüfe fehlende oder doppelte Zuordnungen unter DMX-Ausgabe."};
+  }
   if (assigned.length) return {state:"ready",text:`Interface bereit · ${interfaceName(assigned[0])}`,
     detail:"Das zugeordnete DMX-Interface ist angeschlossen. Die Ausgabe startet im Blackout. Gib das Licht danach über „Licht einschalten“ frei."};
   if (usbUniverses.length && candidates.length) return {state:"found",text:`Interface erkannt · ${interfaceName(candidates[0])} · anderer Anschluss zugeordnet`,
@@ -2263,7 +2268,7 @@ async function startDmx() {
     checkFixturePatch(state.fixtures);
     const used = new Set(state.fixtures.filter(fixture => occupied(fixture).length).map(fixture => fixture.universe));
     if (!used.size) throw Error("Füge zuerst ein Gerät mit gültiger DMX-Adresse hinzu.");
-    const destinations = state.universes.filter(item => used.has(item.id) && item.kind !== "virtual")
+    let destinations = state.universes.filter(item => used.has(item.id) && item.kind !== "virtual")
       .map(({id, name, ...route}) => ({universe: id, ...route}));
     nextView = "outputs";
     if (!destinations.length) throw Error("Ordne einem gepatchten Universum einen physischen DMX-Ausgang zu.");
@@ -2285,6 +2290,10 @@ async function startDmx() {
       throw Error("Die Anlagenfreigaben für Lightkey konnten nicht gelesen werden. Prüfe den Inventarzugriff und versuche es erneut.");
     }
     nextView = "outputs";
+    if (destinations.some(route => route.kind === "usb" && route.identity)) {
+      await refreshPorts();
+      destinations = resolveUsbRoutes(destinations,usbPorts);
+    }
     status("DMX-Ausgänge werden geöffnet …");
     const lastFrames = outputUniverseLevels({...state, blackout:true},0,null,null,null,universeIds);
     const ready=await request("/outputs/start", {outputs:destinations,frames:lastFrames,safeFrames:lastFrames,fixturePatch:incidentFixturePatch(activeFixtures)});

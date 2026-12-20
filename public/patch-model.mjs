@@ -193,3 +193,36 @@ export function migrateLook(light, oldMode, newMode) {
   }
   return migrated;
 }
+
+// Resolve only for this scan. Keep saved paths intact for portable/read-only projects.
+export function assignedUsbPort(route, ports) {
+  if (route.kind !== "usb" || !route.path) return;
+  if (route.profile === "eurolite-direct") {
+    return ports.find(port => port.direct && port.path === route.path);
+  }
+  const serial = ports.filter(port => !port.direct);
+  if (!route.identity) {
+    return serial.find(port => /^com\d+$/i.test(route.path)
+      ? port.path.toUpperCase() === route.path.toUpperCase() : port.path === route.path);
+  }
+  const matches = serial.filter(port => port.identity === route.identity);
+  if (matches.length !== 1) return;
+  const port = matches[0];
+  if (route.profile === "eurolite-mk2" && !port.mk2Candidate) return;
+  if (port.path !== route.path && (route.identity.length >= 256 || !port.serialNumber ||
+      !port.vendorId || !port.productId)) return;
+  return port;
+}
+
+export function resolveUsbRoutes(routes, ports) {
+  const claimed = new Set();
+  return routes.map(route => {
+    if (route.kind !== "usb") return route;
+    const port = assignedUsbPort(route, ports);
+    if (!port) throw Error(`Universum ${route.universe}: USB-Interface fehlt oder ist nicht eindeutig. Prüfe die DMX-Ausgabe.`);
+    const key = /^com\d+$/i.test(port.path) ? port.path.toUpperCase() : port.path;
+    if (claimed.has(key)) throw Error(`USB-Anschluss ${port.path} ist mehrfach zugeordnet.`);
+    claimed.add(key);
+    return {...route, path:port.path};
+  });
+}

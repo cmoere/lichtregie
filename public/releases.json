@@ -9,6 +9,34 @@
       "line": "0.26",
       "builds": [
         {
+          "version": "0.26.2",
+          "releaseDate": "2026-12-20",
+          "overview": {
+            "label": {
+              "de": "USB-Interfaces wiedererkennen",
+              "en": "Reconnect USB interfaces"
+            },
+            "text": {
+              "de": "Bereits zugeordnete serielle DMX-Interfaces werden anhand ihrer eindeutigen Kennung auch an neuen Anschlüssen erkannt.",
+              "en": "Previously assigned serial DMX interfaces are recognized by their unique identifiers even when their ports change."
+            }
+          },
+          "sections": {
+            "fixed": [
+              {
+                "label": {
+                  "de": "Mehrere Interfaces",
+                  "en": "Multiple interfaces"
+                },
+                "text": {
+                  "de": "Die Statusleiste zeigt die Zahl der zugeordneten USB-Interfaces, die bereit sind. Mehrdeutige Kennungen verhindern die automatische Neuzuordnung.",
+                  "en": "The status bar shows how many assigned USB interfaces are ready. Ambiguous identifiers prevent automatic reassignment."
+                }
+              }
+            ]
+          }
+        },
+        {
           "version": "0.26.1",
           "releaseDate": "2026-12-19",
           "overview": {
