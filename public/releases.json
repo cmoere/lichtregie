@@ -9,6 +9,90 @@
       "line": "0.26",
       "builds": [
         {
+          "version": "0.26.8",
+          "releaseDate": "2026-12-23",
+          "overview": {
+            "label": {
+              "de": "Rückfragen unterbrechen das Licht nicht mehr",
+              "en": "Questions no longer interrupt the light"
+            },
+            "text": {
+              "de": "Blieb eine Rückfrage länger als etwa zweieinhalb Sekunden offen, brach die DMX-Ausgabe ab. Rückfragen erscheinen jetzt in der App, und die Ausgabe läuft währenddessen weiter.",
+              "en": "If a question stayed open for more than about two and a half seconds, DMX output was interrupted. Questions now appear inside the app while output keeps running."
+            }
+          },
+          "sections": {
+            "fixed": [
+              {
+                "label": {
+                  "de": "Start der Musikshow",
+                  "en": "Starting the music show"
+                },
+                "text": {
+                  "de": "„AutoShow vor Ort starten“ fragt jetzt mit „Abbrechen“ und „Starten“ nach. Vor dem Start prüft PGB Light DMX-Ausgabe, Musikquelle und Gerätefreigabe erneut.",
+                  "en": "“AutoShow” now asks with “Cancel” and “Start”. Before starting, PGB Light checks the DMX output, music source and approved devices again."
+                }
+              },
+              {
+                "label": {
+                  "de": "Rückfragen bei laufender Ausgabe",
+                  "en": "Questions while output is running"
+                },
+                "text": {
+                  "de": "Auch Gerätetest, „Signal halten“, Notfallmodus, „DMX stoppen“ und das Löschen von Szenen halten die Ausgabe nicht mehr an.",
+                  "en": "Device test, holding the signal, incident mode, stopping DMX and deleting scenes no longer pause the output either."
+                }
+              }
+            ],
+            "improved": [
+              {
+                "label": {
+                  "de": "Erneute Prüfung nach der Bestätigung",
+                  "en": "Checked again after confirmation"
+                },
+                "text": {
+                  "de": "Hat sich die Ausgabe während einer Rückfrage zu Gerätetest oder Notfallmodus geändert, führt PGB Light die Aktion nicht aus. Eine gedrückt gehaltene Taste bestätigt keine Rückfrage.",
+                  "en": "If the output changed while a device test or incident question was open, PGB Light does not carry out the action. A held key does not confirm a question."
+                }
+              }
+            ],
+            "known": [
+              {
+                "label": {
+                  "de": "Hardwaretest",
+                  "en": "Hardware testing"
+                },
+                "text": {
+                  "de": "Geprüft wurde mit simulierter DMX-Ausgabe. Der Praxistest mit EUROLITE MK2 und Scheinwerfern steht für diese Version noch aus.",
+                  "en": "Tested with simulated DMX output. On-site testing with the EUROLITE MK2 and fixtures is still pending for this version."
+                }
+              },
+              {
+                "label": {
+                  "de": "macOS-Freigabe für Systemton",
+                  "en": "macOS permission for system audio"
+                },
+                "text": {
+                  "de": "Nach dem Update kann macOS die Freigabe „Aufnahme von Bildschirm & Systemaudio“ erneut verlangen, auch wenn der Schalter eingeschaltet aussieht. Entferne Lichtregie dort aus der Liste und füge die App neu hinzu.",
+                  "en": "After the update, macOS may require the screen and system audio recording permission again even if the switch looks enabled. Remove Lichtregie from that list and add the app again."
+                }
+              }
+            ],
+            "practice": [
+              {
+                "label": {
+                  "de": "Vor der nächsten Veranstaltung",
+                  "en": "Before the next event"
+                },
+                "text": {
+                  "de": "Teste die Musikshow einmal mit Musik und angeschlossenen Scheinwerfern. Halte dabei den Bewegungsbereich frei.",
+                  "en": "Test the music show once with music and connected fixtures. Keep the movement area clear."
+                }
+              }
+            ]
+          }
+        },
+        {
           "version": "0.26.7",
           "releaseDate": "2026-12-23",
           "overview": {
