@@ -42,7 +42,7 @@ test("manual takeover and skip cancel pending login tests",async()=>{
 });
 
 import {loginRegistration,loginFlag} from "../lib/login-light-test.cjs";
-import {mkdtempSync,rmSync} from "node:fs";
+import {existsSync,mkdtempSync,readFileSync,rmSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 test("Mac registration is opt-in and reversible",t=>{
@@ -54,6 +54,21 @@ test("Mac registration is opt-in and reversible",t=>{
  assert.equal(setting.enabled(),true);
  setting.set(false);
  assert.equal(setting.enabled(),false);
+});
+test("Mac registration follows the app after it was moved",t=>{
+ const home=mkdtempSync(join(tmpdir(),"lichtregie-login-"));
+ t.after(()=>rmSync(home,{recursive:true,force:true}));
+ const at=folder=>loginRegistration({app:{isPackaged:true},platform:"darwin",executable:`${folder}/Lichtregie.app/Contents/MacOS/Lichtregie`,home});
+ const file=join(home,"Library","LaunchAgents","io.github.cmoere.lichtregie.login-test.plist");
+ const before=at("/Users/pult/Downloads"), after=at("/Applications");
+ before.set(true);
+ assert.equal(after.enabled(),false);
+ after.set(true);
+ assert.equal(after.enabled(),true);
+ assert.match(readFileSync(file,"utf8"),/<string>\/Applications\/Lichtregie\.app<\/string>/);
+ before.set(true);
+ after.set(false);
+ assert.equal(existsSync(file),false);
 });
 test("Windows login test is distinct from normal startup",()=>{
  const executable="C:\\Apps\\Lichtregie.exe";
