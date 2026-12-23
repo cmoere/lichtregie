@@ -9,6 +9,68 @@
       "line": "0.26",
       "builds": [
         {
+          "version": "0.26.7",
+          "releaseDate": "2026-12-23",
+          "overview": {
+            "label": {
+              "de": "Algam MW19x15Z freigegeben",
+              "en": "Algam MW19x15Z cleared for output"
+            },
+            "text": {
+              "de": "Der Moving Head MH1 (Algam MW19x15Z) blockiert die DMX-Ausgabe nicht mehr. Der fehlende Standardwert ist jetzt durch das Herstellerhandbuch belegt.",
+              "en": "The moving head MH1 (Algam MW19x15Z) no longer blocks DMX output. The missing default is now documented by the manufacturer's manual."
+            }
+          },
+          "sections": {
+            "fixed": [
+              {
+                "label": {
+                  "de": "Algam MW19x15Z im 15- und 23-Kanal-Modus",
+                  "en": "Algam MW19x15Z in 15- and 23-channel modes"
+                },
+                "text": {
+                  "de": "Am Reset-Kanal ist 0–249 laut Anleitung ohne Funktion. PGB Light sendet dort 0. Projekte mit dem unveränderten Lightkey-Profil werden beim Öffnen korrigiert. Stroboskop, Makros und Reset lösen bei gewöhnlicher Szenenwiedergabe weiterhin keine automatischen Schaltvorgänge aus.",
+                  "en": "According to the manual, values 0–249 on the reset channel have no function. PGB Light sends 0. Projects with the unmodified Lightkey profile are corrected when opened. Strobe, macros and reset remain guarded during normal scene playback."
+                }
+              }
+            ],
+            "known": [
+              {
+                "label": {
+                  "de": "Stairville B1–B3 und Fun Generation P21/P24",
+                  "en": "Stairville B1–B3 and Fun Generation P21/P24"
+                },
+                "text": {
+                  "de": "Diese Geräte blockieren die Ausgabe im Gemeindeprojekt weiterhin, bis bei gestoppter Ausgabe der 3-Kanal-Modus für die LED-Bars und der 4-Kanal-Modus für die SePARs am Gerät und im Patch eingestellt ist. Die Startadressen können gleich bleiben.",
+                  "en": "These fixtures still block output in the church project until the LED bars are set to 3-channel mode and the SePARs to 4-channel mode, both on the fixture and in the patch, with output stopped. Start addresses can stay the same."
+                }
+              },
+              {
+                "label": {
+                  "de": "Hardwaretest",
+                  "en": "Hardware testing"
+                },
+                "text": {
+                  "de": "Die Profilkorrektur ist in der Software geprüft. Der Praxistest am Scheinwerfer und am EUROLITE MK2 steht noch aus.",
+                  "en": "The profile correction was verified in software. The physical fixture and EUROLITE MK2 still need on-site testing."
+                }
+              }
+            ],
+            "practice": [
+              {
+                "label": {
+                  "de": "MH1 vor Ort prüfen",
+                  "en": "Check MH1 on site"
+                },
+                "text": {
+                  "de": "Vergleiche den am Gerät eingestellten Kanalmodus und die Startadresse mit dem Patch. Halte beim ersten DMX-Start den Bewegungsbereich frei.",
+                  "en": "Compare the channel mode and start address set on the fixture with the patch. Keep the movement area clear when starting DMX for the first time."
+                }
+              }
+            ]
+          }
+        },
+        {
           "version": "0.26.6",
           "releaseDate": "2026-12-23",
           "overview": {
