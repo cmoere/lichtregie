@@ -110,7 +110,10 @@
   </section>
   <section class="pgb-page pgb-lightkey" data-lightkey hidden aria-labelledby="pgb-lightkey-title">
     <h2 id="pgb-lightkey-title">Lichtpult</h2>
-    <div data-lightkey-desk></div>
+    <div class="pgb-imported-desk">
+      <div data-lightkey-desk></div>
+      <div data-imported-stage-slot></div>
+    </div>
   </section>
   <section class="pgb-page" data-projects hidden aria-labelledby="pgb-projects-title">
     <h2 id="pgb-projects-title">Projekte und Arbeitsplätze</h2>
@@ -122,20 +125,23 @@
   </section>
   <section class="lp-live" id="lp-live" data-live aria-labelledby="lp-scenes-heading">
     <header class="lp-live-heading">
-      <div><h2 id="lp-scenes-heading">Live-Steuerung</h2><p class="lp-caption" data-scene-count></p></div>
+      <div><h2 id="lp-scenes-heading">Szenen</h2><p class="lp-caption" data-scene-count></p></div>
       <div class="pgb-toolset">
         <button type="button" data-live-add-cue hidden>Neue Szene</button>
       </div>
     </header>
     <section class="pgb-touch-panel" data-touch-panel hidden aria-label="iPad-Steuerung"></section>
-    <div class="lp-live-scenes">
+    <div class="pgb-scene-desk">
+      <div class="lp-live-scenes">
         <div class="lp-scene-grid" data-scene-grid></div>
         <div class="lp-empty" data-empty hidden>
           <div class="pgb-empty-icon" data-empty-icon></div>
           <h3>Noch keine Szenen</h3>
-          <p>Erstelle eine Szene im Programmer, um sie hier abzurufen.</p>
+          <p data-empty-scene-note></p>
           <button type="button" data-empty-setup>Programmer öffnen</button>
         </div>
+      </div>
+      <div data-classic-stage-slot></div>
     </div>
     <details class="pgb-live-options">
       <summary>Weitere Live-Bedienung</summary>
@@ -299,6 +305,7 @@
         <output data-test-sent hidden aria-label="Gesendeter Testwert"></output>
       </div>
       <button class="lp-draft-output" type="button" data-draft-output disabled>Entwurf live ausgeben</button>
+      <div data-quick-scene-form></div>
     </section>
     <section class="lp-panel lp-cues" aria-label="Cue-Liste">
       <div class="lp-titlebar">
@@ -310,11 +317,13 @@
         <button type="button" data-cue-up disabled>Nach oben</button>
         <button type="button" data-cue-down disabled>Nach unten</button>
       </div>
-      <form class="lp-form">
-        <input name="cueName" aria-label="Szenenname" placeholder="Szenenname" maxlength="32" required>
-        <label>Überblendung <input name="fade" type="number" step="0.1" min="0" max="30" value="1.5" required aria-label="Überblendzeit in Sekunden"> s</label>
-        <button data-add>Szene speichern</button>
-      </form>
+      <div data-scene-form-slot>
+        <form class="lp-form">
+          <input name="cueName" aria-label="Szenenname" placeholder="Szenenname" maxlength="32" required>
+          <label>Überblendung <input name="fade" type="number" step="0.1" min="0" max="30" value="1.5" required aria-label="Überblendzeit in Sekunden"> s</label>
+          <button data-add>Szene speichern</button>
+        </form>
+      </div>
       <section class="lp-presets" aria-label="Presets">
         <div class="lp-titlebar"><h3>Presets</h3><button type="button" data-preset-add>Preset speichern</button></div>
         <ul data-presets></ul>
@@ -636,6 +645,10 @@
       <div data-inspector-content hidden></div>
     </aside>
   </div>
+  <details class="pgb-live-stage" data-live-stage open hidden>
+    <summary><span>Bühne</span><span class="lp-caption" data-live-stage-status>DMX aus</span></summary>
+    <div class="pgb-live-stage-plan" data-live-stage-plan aria-label="Gerätepositionen und gesendete DMX-Werte"></div>
+  </details>
   <div data-fixture-library></div>
   <div data-inventory></div>
   <div data-print-center></div>

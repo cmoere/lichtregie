@@ -37,7 +37,7 @@ function writeStore(key, value) {
   try { localStorage.setItem(key, JSON.stringify(value)); } catch {/* Storage full or blocked: state is not remembered. */}
 }
 
-export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowed, applyImport, profileMode, visible, dialog, status, liveAllowed, request, reservedKey = () => false, startOutput = null, openTouch}) {
+export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowed, applyImport, profileMode, visible, dialog, status, liveAllowed, request, reservedKey = () => false, startOutput = null, openTouch, onTabChange = () => {}}) {
   host.classList.add("lk-desk");
   let program = normalizeLightkey(getState().lightkey) ?? emptyProgram();
   const engine = createLightkeyEngine(program);
@@ -174,7 +174,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     tablet.setAttribute("role","menuitem");
     menu.append(tablet);
   }
-  const moreButton = button("Mehr", () => { menu.hidden ? openMenu() : closeMenu(); }, "lk-more", "more");
+  const moreButton = button("Optionen", () => { menu.hidden ? openMenu() : closeMenu(); }, "lk-more", "more");
   moreButton.setAttribute("aria-haspopup", "menu");
   moreButton.setAttribute("aria-expanded", "false");
   const moreWrap = el("div", "", "lk-more-wrap");
@@ -191,13 +191,14 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     return box;
   };
   const topRow = el("div", "", "lk-toolbar-row");
-  topRow.append(tabs, el("span", "", "lk-spacer"), masterControl, liveButton, lockButton, moreWrap);
+  topRow.append(tabs, lockButton, liveButton, moreWrap);
   const secondRow = el("div", "", "lk-toolbar-row");
   const tempo = el("span", "", "lk-tempo");
   tempo.append(beatDot, bpmLabel);
-  secondRow.append(group("Tempo", tempo, tapButton, halfButton, doubleButton, bpmButton), group("Vorschau", blindButton, cancelBlind, freezeButton));
+  secondRow.append(group("Tempo", tempo, tapButton, halfButton, doubleButton, bpmButton), group("Vorschau", blindButton, cancelBlind, freezeButton),
+    group("Lichtpult",masterControl));
   const advanced = el("details","","lk-advanced");
-  advanced.append(el("summary","Tempo und Vorschau"),secondRow);
+  advanced.append(el("summary","Tempo, Master und Vorschau"),secondRow);
   toolbar.append(topRow, advanced, fileInput);
   const body = el("div", "", "lk-body");
   const footer = el("p", "", "lk-status");
@@ -1063,6 +1064,8 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
   function render() {
     const locked = isLocked();
     if (locked && tab !== "live") tab = "live";
+    const tabChanged = host.dataset.tab !== tab;
+    host.dataset.tab = tab;
     for (const [key, node] of Object.entries(tabButtons)) {
       node.setAttribute("aria-selected", String(key === tab));
       node.disabled = locked && key !== "live";
@@ -1073,6 +1076,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     for (const node of [blindButton, cancelBlind, freezeButton, bpmButton, importButton, adoptButton]) node.disabled = locked;
     masterInput.disabled = cuesLocked();
     liveButton.setAttribute("aria-pressed", String(live));
+    liveButton.disabled = cuesLocked();
     liveButton.lastChild.textContent = localize(live ? "DMX-Ausgabe aktiv" : "Auf DMX ausgeben");
     lockButton.setAttribute("aria-pressed", String(locked));
     lockButton.lastChild.textContent = localize(locked ? "Gesperrt" : "Sperren");
@@ -1083,7 +1087,9 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     body.replaceChildren(tab === "live" ? livePage() : tab === "palette" ? palette.panel() : tab === "design" ? designPanel() : control.panel());
     footer.textContent = localize(engine.blind ? "Blind-Modus: Änderungen erscheinen nur in der Vorschau, die Bühne bleibt unverändert." :
       engine.frozen ? "Ausgabe eingefroren." : locked ? (lock.cues ? "Gesperrt: Bedienung und Bearbeitung sind gesperrt." : "Gesperrt: Cues lassen sich auslösen, Bearbeiten ist gesperrt.")
-        : live ? "Lightkey steuert die Geräte über die DMX-Ausgabe." : "Vorschau – die Lightkey-Cues werden erst mit „Auf DMX ausgeben“ gesendet.");
+        : live ? "" : "Vorschau · keine DMX-Ausgabe");
+    host.dataset.override = String(engine.blind || engine.frozen || cuesLocked());
+    if (tabChanged) onTabChange(tab);
   }
 
   function animate() {
@@ -1137,9 +1143,9 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     refresh: render,
     importBytes,
     /** True when the project contains Lightkey cues or live pages (then this area is the place to play and build light). */
-    get inUse() { return Boolean(program.cues?.length || program.pages?.some(page => page.buttons?.length || page.items?.length)); },
+    get inUse() { return Object.keys(program.cues).length > 0 || program.pages.some(page=>page.items?.length); },
     setLive(on) { if (on && !liveAllowed()) return; live = Boolean(on); render(); },
-    showTab(next) { if (["live", "palette", "design", "control"].includes(next) && !(locked && next !== "live")) { tab = next; render(); } },
+    showTab(next) { if (["live", "palette", "design", "control"].includes(next) && (!isLocked() || next === "live")) { tab = next; render(); } },
     /** Switches on the "Beim Beenden aktivieren" cues; returns their longest fade (s), or -1 if there are none. */
     shutdown() { return engine.hasShutdown ? engine.shutdown() : -1; },
     reload(next) {

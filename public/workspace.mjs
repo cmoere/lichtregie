@@ -48,7 +48,7 @@ function sectionRows(host, title, rows, expanded) {
   host.append(section);
 }
 
-export function mountWorkspace(root, {navigation: allNavigation, simpleNavigation = null, actions, find, getCommands, inspect, overview, allow = () => true}) {
+export function mountWorkspace(root, {navigation: allNavigation, simpleNavigation = null, simpleShortcuts = [], actions, find, getCommands, inspect, overview, allow = () => true}) {
   const field = name => root.querySelector("[data-" + name + "]");
   const workspace = root.querySelector(".pgb-workspace");
   const nav = field("workspace-nav");
@@ -79,7 +79,7 @@ export function mountWorkspace(root, {navigation: allNavigation, simpleNavigatio
     catch { /* The active workspace remains available. */ }
   }
   function applyPanes() {
-    const inspectorClosed = settings.inspector ?? (narrow.matches || !(simple?["setup","patch"]:["live","setup","patch"]).includes(visiblePage));
+    const inspectorClosed = settings.inspector ?? (simple || narrow.matches || !["live","setup","patch"].includes(visiblePage));
     nav.hidden = settings.navigationHidden;
     workspace.dataset.inspectorClosed = String(inspectorClosed);
     field("navigation-toggle").setAttribute("aria-expanded",String(!nav.hidden));
@@ -124,7 +124,7 @@ export function mountWorkspace(root, {navigation: allNavigation, simpleNavigatio
   }
 
   function navigate(id) {
-    const item = navItems.get(id);
+    const item = navigation.flatMap(([,items])=>items).find(entry=>entry.id===id) ?? navItems.get(id);
     if (!item || !allow(id)) return;
     if (settings.recent[0] !== id) {
       settings.recent = [id,...settings.recent.filter(entry=>entry !== id)].slice(0,6);
@@ -154,6 +154,7 @@ export function mountWorkspace(root, {navigation: allNavigation, simpleNavigatio
       button.setAttribute("aria-controls",item.control);
       button.setAttribute("aria-pressed",String((item.view || item.id) === (navItems.get(active)?.view || active)));
     }
+    if (!allow(item.id)) button.disabled = true;
     if ((dialogs.at(-1) || active) === item.id) button.setAttribute("aria-current","page");
     node.append(button);
     if (secondary || shortcut) return node;
@@ -184,7 +185,7 @@ export function mountWorkspace(root, {navigation: allNavigation, simpleNavigatio
   function renderNav() {
     const focusRoute = nav.contains(document.activeElement) ? document.activeElement?.dataset.route : null;
     const openTitle = nav.querySelector("details[open]")?.dataset.group;
-    const shortcuts = simple ? ["start","live"].filter(id=>navItems.has(id)) : [];
+    const shortcuts = simple ? simpleShortcuts.filter(id=>navItems.has(id)) : [];
     const groups = simple ? navigation : [
       ["Favoriten",settings.favorites.map(id=>navItems.get(id)).filter(Boolean),true],
       ...navigation,["Zuletzt verwendet",settings.recent.map(id=>navItems.get(id)).filter(Boolean),true]
@@ -409,16 +410,23 @@ export function mountWorkspace(root, {navigation: allNavigation, simpleNavigatio
       applyPanes();
       renderNav();
     },
-    selectPage(id) {
+    selectPage(id, route) {
       if (visiblePage !== id) {
         visiblePage = id;
         applyPanes();
       }
-      if (simple && id==="lightkey" && ["live","build"].includes(active)) return;
+      if (route && active!==route) {
+        active = route;
+        dialogs.length = 0;
+        renderNav();
+        return;
+      }
+      if (route) return;
       if (navItems.get(active)?.view === id || active === id) return;
       active = navItems.has(id) ? id : [...navItems.values()].find(item => item.view === id)?.id ?? id;
       renderNav();
     },
+    refreshNavigation:renderNav,
     setAccount(id) {
       const next = id || "lokal";
       if (account === next) return;

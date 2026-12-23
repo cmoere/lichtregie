@@ -77,6 +77,9 @@ window.lichtregie?.setLanguage?.(uiLanguage);
 if (window.lichtregie?.platform) root.dataset.desktop = window.lichtregie.platform;
 const isMac = window.lichtregie?.platform === "darwin" || (!window.lichtregie && /Mac/.test(navigator.platform));
 const field = name => root.querySelector("[data-" + name + "]");
+const liveStage = field("live-stage");
+let liveStageMarkers = [];
+let liveStagePaintedAt = 0;
 const form = root.querySelector(".lp-form");
 const nameInput = form.elements.cueName;
 const fadeInput = form.elements.fade;
@@ -230,11 +233,11 @@ function button(label, action) {
   return attachActionIcon(element, label);
 }
 const lockedProjectViews=new Set([...liveViews,"start","settings","outputs","notices","ambient"]);
-function showView(next) {
+function showView(next,{route,tab} = {}) {
   // Locked to live operation: only live views stay open.
-  if (appLock?.mode==="live" && !liveViews.has(next)) next="live";
+  if (appLock?.mode==="live" && !liveViews.has(next)) { next="live"; route=undefined; }
   // Write-protected project (e.g. Gottesdienst from Lightkey): play only, no editing views.
-  if (state?.locked && !lockedProjectViews.has(next)) next="live";
+  if (state?.locked && !lockedProjectViews.has(next)) { next="live"; route=undefined; }
   if (next !== "setup") finishTest();
   if (view !== next) root.querySelector("main").scrollTop = 0;
   view = next;
@@ -243,7 +246,7 @@ function showView(next) {
   for (const page of ["start", "live", "setup", "patch", "outputs", "settings", "overview", "assistant", "notices", "incident", "events","cloud","projects","music","safety-guide","protocols","lightkey","streamdeck","help","ambient-page"]) {
     field(page).hidden = page !== (next==="ambient" ? "ambient-page" : next);
   }
-  workspace?.selectPage(next);
+  workspace?.selectPage(next,route);
   field("live-inspector").hidden = next !== "live";
   field("inspector-content").hidden = next === "live";
   field("inspector-heading").textContent = next === "live" ? "Ablauf" : "Eigenschaften";
@@ -256,13 +259,18 @@ function showView(next) {
   }
   if (next === "projects") void remoteWorkspace?.refresh();
   if (next === "music") {musicWorkspace?.refresh();void refreshInventory();}
-  if (next === "lightkey") {lightkeyWorkspace?.refresh();void refreshInventory();}
+  if (next === "lightkey") {
+    if (tab) lightkeyWorkspace?.showTab(tab);
+    else lightkeyWorkspace?.refresh();
+    void refreshInventory();
+  }
   if (next === "ambient") ambient?.render();
   if (next === "overview") refreshInventory();
   if (next === "assistant") assistant.refresh();
   if (next === "notices") renderNotices();
   if (next === "incident") refreshIncidentStatus();
   if (next === "settings") { void refreshDesktopSettings(); void updateSettings?.refresh(); void loadWindowLayoutSettings(); }
+  updateLiveStage();
 }
 function openSafety(topics=[]) {
   showView("safety-guide");
@@ -458,10 +466,8 @@ function setLayoutMode(enabled) {
   field("stage-hits").classList.toggle("lp-stage-arranging", enabled);
   field("stage-tools").hidden = !enabled;
 }
-function renderRig() {
-  field("stage-hits").replaceChildren();
-  field("fixtures").replaceChildren();
-  for (const overlay of state.overlays) {
+function stageObjects() {
+  return state.overlays.map(overlay=>{
     const item = document.createElement("span");
     item.className = "lp-stage-object";
     item.dataset.kind = overlay.kind;
@@ -470,8 +476,12 @@ function renderRig() {
     item.style.width = overlay.width + "%";
     item.style.height = overlay.height + "%";
     item.textContent = overlay.name;
-    field("stage-hits").append(item);
-  }
+    return item;
+  });
+}
+function renderRig() {
+  field("stage-hits").replaceChildren(...stageObjects());
+  field("fixtures").replaceChildren();
   fixtureButtons = state.fixtures.map(fixtureControls);
   field("stage-layout").hidden = state.fixtures.length === 0;
   field("stage-hits").hidden = state.fixtures.length === 0 && state.overlays.length === 0;
@@ -487,6 +497,19 @@ function renderRig() {
     control.dataset.fixtureGroup = "custom:" + group;
     return control;
   }));
+  liveStageMarkers = state.fixtures.map(fixture=>{
+    const marker = document.createElement("span");
+    marker.className = "pgb-live-fixture";
+    const glyph = document.createElement("span");
+    attachFixtureIcon(glyph,fixture.definition?.type || fixture.profile);
+    const label = document.createElement("span");
+    label.textContent = fixture.shortName || fixture.number || fixture.name;
+    marker.title = fixture.name;
+    marker.append(glyph,label);
+    return marker;
+  });
+  field("live-stage-plan").replaceChildren(...stageObjects(),...liveStageMarkers);
+  updateLiveStage();
   renderStageOutput();
   renderPatchRows();
   renderSelection();
@@ -718,8 +741,12 @@ function renderCues() {
   field("scene-count").textContent = `${state.cueListName} · ${state.cues.length===1?"1 Szene":state.cues.length+" Szenen"}`;
   renderCueLists();
   renderMacros();
-  field("live-add-cue").hidden = !state.cues.length;
+  field("live-add-cue").hidden = !state.cues.length || state.locked === true;
   field("empty").hidden = state.cues.length > 0;
+  const hasFixtures = state.fixtures.length > 0;
+  field("empty-scene-note").textContent = hasFixtures ? "Geräte auswählen, Licht einstellen und als Szene speichern." :
+    "Füge zuerst deine Scheinwerfer im Patch hinzu.";
+  field("empty-setup").textContent = hasFixtures ? "Neue Szene" : "Patch öffnen";
   field("cues").replaceChildren(...state.cues.map((cue, index) => {
     const row = document.createElement("li");
     const edit = button("", () => editCue(cue));
@@ -1048,12 +1075,12 @@ if (window.lichtregie) {
 }
 setAppearance(savedAppearance());
 field("empty-setup").addEventListener("click", () => {
-  showView("setup");
-  if (state.fixtures.length) nameInput.focus();
-  else field("empty-patch").focus();
+  if (!state.fixtures.length) return showView("patch");
+  showView("setup",{route:"build"});
+  field("stage-hits").querySelector("button")?.focus({preventScroll:true});
 });
 field("live-add-cue").addEventListener("click", () => {
-  showView("setup");
+  showView("setup",{route:"build"});
   field("new-cue").click();
 });
 field("empty-patch").addEventListener("click", () => showView("patch"));
@@ -1404,6 +1431,29 @@ function applyPixelEffect(effect) {
 }
 
 var stageOutputs = new Map();
+function updateLiveStage() {
+  const slot = view === "live" ? field("classic-stage-slot") :
+    view === "lightkey" && field("lightkey-desk").dataset.tab === "live" ? field("imported-stage-slot") : null;
+  liveStage.hidden = root.dataset.navMode !== "simple" || !slot || !state.fixtures.length;
+  if (liveStage.hidden) return;
+  if (liveStage.parentElement !== slot) slot.append(liveStage);
+  liveStageMarkers.forEach((marker,index)=>placeMarker(marker,state.fixtures[index]));
+  renderStageOutput();
+}
+function paintLiveStage() {
+  if (liveStage.hidden || !liveStage.open) return;
+  const note = field("live-stage-status");
+  const text = localize(!session ? "DMX aus" : Object.keys(session.lastFrames).length ? "Gesendete DMX-Werte" : "DMX-Werte ausstehend");
+  if (note.textContent !== text) note.textContent = text;
+  liveStageMarkers.forEach((marker,index)=>{
+    const output = session && stageOutputs.get(state.fixtures[index].id);
+    const color = output?.color.some(Boolean) ? output.color : [248,224,172];
+    marker.style.setProperty("--live-fixture-color",`rgb(${color.join(",")})`);
+    marker.style.setProperty("--live-fixture-level",String(output?.level ?? 0));
+    marker.dataset.lit = String(Boolean(output?.level));
+  });
+}
+liveStage.addEventListener("toggle",()=>{ if (liveStage.open) paintLiveStage(); });
 function renderStageOutput() {
   stageOutputs.clear();
   fixtureButtons.forEach(({stageButton}, index) => {
@@ -1419,6 +1469,8 @@ function renderStageOutput() {
       if (mode) {
         const readings = mode.channels.map(channel => ({...channel, value: frame[fixture.start + channel.number - 2] ?? 0}));
         color = ["red", "green", "blue"].map(key => Math.max(0, ...readings.filter(channel => channel.function === key).map(channel => channel.value)));
+        const white = Math.max(0,...readings.filter(channel=>["white","warm-white","cold-white"].includes(channel.function)).map(channel=>channel.value));
+        if (white) color = color.map(value=>Math.min(255,value+white));
         const dimmers = readings.filter(channel => channel.function === "dimmer");
         level = dimmers.length ? Math.max(...dimmers.map(channel => channel.value)) : Math.max(...color, 0);
         const info = readings.filter(channel => ["pan","tilt","zoom","focus","gobo","shutter","relay","switch"].includes(channel.function));
@@ -1441,6 +1493,7 @@ function renderStageOutput() {
     stageButton.title = [fixture.name, fixture.location, simulated?`Simulation ${level}/255`:frame?`DMX ${level}/255`:"",
       previewSkipped.get(fixture.id),details].filter(Boolean).join(" · ");
   });
+  paintLiveStage();
   scheduleStageView();
   const test = state.fixtures.find(item => item.id === tester?.id);
   if (test) {
@@ -2608,7 +2661,10 @@ async function transmit() {
         else endDailyTest("interrupted",{baseline:true,reason:"Der DMX-Dienst hat innerhalb der Testzeit keine Testframes bestätigt."});
       }
       renderMonitor();
-      if (view === "setup") renderStageOutput();
+      if (view === "setup" || (!liveStage.hidden && liveStage.open && now-liveStagePaintedAt>=120)) {
+        liveStagePaintedAt = now;
+        renderStageOutput();
+      }
     }
   } catch (error) {
     if (session === current && !busy) {
@@ -3370,24 +3426,22 @@ const nav = [
     mainItem("settings","Einstellungen","settings")
   ]]
 ];
-// Simple navigation: one entry per task, plain words. Whether light is played/built in the Lightkey area or
-// with the classic scenes depends on the project – the user just sees "Live spielen" and "Licht programmieren".
 const usesLightkey=()=>Boolean(lightkeyWorkspace?.inUse);
-const openPlay=()=>{ if (usesLightkey()) { showView("lightkey"); lightkeyWorkspace.showTab("live"); } else showView("live"); };
-const openBuild=()=>{ if (usesLightkey()) { showView("lightkey"); lightkeyWorkspace.showTab("palette"); } else showView("setup"); };
+const openPlay=()=>usesLightkey() ? showView("lightkey",{route:"live",tab:"live"}) : showView("live",{route:"live"});
+const openBuild=()=>{
+  if (state.locked || appLock?.mode==="live") return openPlay();
+  if (usesLightkey()) showView("lightkey",{route:"build",tab:"design"});
+  else showView("setup",{route:"build"});
+};
 const simpleNav = [
-  ["Licht",[
-    item("start","Startseite","home",()=>{showView("start");projectLibrary?.refresh();}),
-    item("live","Live spielen","play",openPlay),
-    item("build","Licht programmieren","bulb",openBuild),
-    subItem("stage","Bühne und Raum","stage","setup","stage-hits")
-  ]],
-  ["Geräte",[
-    mainItem("patch","Meine Geräte","patch"),
+  ["Mehr",[
+    item("start","Projekte","projects",()=>{showView("start");projectLibrary?.refresh();}),
+    item("live","Live","play",openPlay),
+    item("build","Programmieren","faders",openBuild,{view:"setup"}),
+    mainItem("patch","Patch","patch"),
     modal("add-fixture","Gerät hinzufügen","plus",()=>library.open({page:"add"})),
-    item("interfaces","DMX-Anschluss","plug",()=>showView("outputs"),{view:"outputs"})
-  ]],
-  ["Hilfe und mehr",[
+    subItem("stage","Bühne und Raum","stage","setup","stage-hits"),
+    item("interfaces","DMX-Anschluss","plug",()=>showView("outputs"),{view:"outputs"}),
     item("help","Hilfe","book",()=>{showView("help");help?.refresh();}),
     item("incident","Notfall","siren",()=>showView("incident")),
     mainItem("settings","Einstellungen","settings")
@@ -3408,7 +3462,7 @@ const commands = createCommands({
     "edit.redo":()=>!session && !busy && redoPatch.length ? stepPatch(redoPatch,undoPatch) : false,
     "edit.duplicate":()=>!session && !busy && selected.size ? duplicateDevices([...selected].map(index=>state.fixtures[index].id)) : false,
     "edit.select-all":()=>{finishTest();selected=new Set(state.fixtures.map((_,index)=>index));renderSelection();},
-    "workspace.live":()=>showView("live"),"workspace.setup":()=>showView("setup"),"workspace.patch":()=>showView("patch"),
+    "workspace.live":openPlay,"workspace.setup":openBuild,"workspace.patch":()=>showView("patch"),
     "workspace.outputs":()=>showView("outputs"),"workspace.keyboard":()=>jump("settings","keyboard-settings"),
     "workspace.music":()=>showView("music"),
     "workspace.lightkey":()=>showView("lightkey"),
@@ -3430,8 +3484,9 @@ const searchAreas = {
   live:["Szenen"],setup:["Geräte","Szenen","Presets"],patch:["Geräte","Universen","Geräteprofile"],outputs:["Universen"],
   overview:["Geräte","Szenen","Inventar"],events:["Wartung"],notices:["Wartung"],settings:["Befehle"]
 };
-workspace = mountWorkspace(root,{navigation:nav,simpleNavigation:simpleNav,
-  allow:id=>appLock?.mode!=="live" || liveRoutes.has(id),
+workspace = mountWorkspace(root,{navigation:nav,simpleNavigation:simpleNav,simpleShortcuts:["start","live","build","patch"],
+  allow:id=>(appLock?.mode!=="live" || liveRoutes.has(id)) &&
+    (!state.locked || !["build","setup","stage","patch","add-fixture","cues","presets","effects"].includes(id)),
   actions:{
     undo:()=>commands.run("edit.undo","toolbar"),redo:()=>commands.run("edit.redo","toolbar"),
     print:()=>commands.run("print.preview","toolbar"),search:()=>commands.run("search.global","toolbar"),
@@ -3555,6 +3610,7 @@ function applyLightkeyImport(result) {
 }
 lightkeyWorkspace=mountLightkeyWorkspace(field("lightkey-desk"),{
   startOutput:()=>startDmx(),
+  onTabChange:updateLiveStage,
   openTouch:()=>{showView("live"); if (field("touch-panel").hidden) field("show-touch").click();},
   getState:()=>state,
   save:lightkey=>{state.lightkey=lightkey;persist();},
@@ -3666,6 +3722,7 @@ appLock=mountAppLock({root,request,status,toolbar:root.querySelector(".pgb-toolb
     if (lock.openSettings) {showView("settings");field("settings").querySelector(".pgb-lock-settings")?.scrollIntoView({block:"start"});return;}
     const mode=lock.locked ? lock.mode : "off";
     lightkeyWorkspace?.appLock(mode!=="off" || state.locked===true);
+    workspace.refreshNavigation();
     if (mode==="live" && !liveViews.has(view)) showView("live");
     for (const dialog of root.querySelectorAll("dialog[open]")) if (mode!=="off") dialog.close();
     render();
@@ -3934,11 +3991,12 @@ document.addEventListener("keydown", event => {
   try { if (target && commands.run(target[0],"keyboard")) event.preventDefault(); }
   catch(error) {status(error.message,"error");}
 });
-// Sidebar: "Einfach" shows only what is needed to run the light, "Alle Bereiche" shows everything.
-// "Profi-Ansicht" (Settings): all areas instead of the simple, task-based menu.
 function setNavMode(mode) {
   root.dataset.navMode=mode;
   workspace.setSimple(mode!=="all");
+  const cueFormSlot = field(mode==="all" ? "scene-form-slot" : "quick-scene-form");
+  if (form.parentElement!==cueFormSlot) cueFormSlot.append(form);
+  updateLiveStage();
   if (field("pro-view")) field("pro-view").checked=mode==="all";
   try { localStorage.setItem("pgb-light-nav-mode",mode); } catch {}
 }
@@ -4423,6 +4481,7 @@ function syncProjectLock() {
   const locked=state.locked===true;
   root.dataset.projectLocked=String(locked);
   lightkeyWorkspace?.appLock((appLock?.locked && appLock.mode!=="off") || locked);
+  workspace?.refreshNavigation();
   if (locked && !lockedProjectViews.has(view)) showView("live");
 }
 function projectSnapshot() {
@@ -4455,13 +4514,17 @@ projectLibrary=mountProjectLibrary(field("start-content"),{
   blocked:()=>session || busy ? localize("Beende zuerst die DMX-Ausgabe, dann kannst du das Projekt wechseln.") :
     workstation?.mode==="remote" ? localize("Du bist im Vorbereitungsmodus. Klicke oben auf „Zurück zum normalen Betrieb“, dann kannst du hier Projekte wechseln.") :
     appLock?.locked ? localize("PGB Light ist gesperrt.") : "",
-  openLive:()=>showView("live"),
+  openLive:openPlay,
+  openPatch:()=>showView("patch"),
   status
 });
 syncProjectLock();
 void projectLibrary.initialize().then(()=>{
   syncProjectLock();
-  if (view==="live" && appLock?.mode!=="live" && !session) showView("start");
+  if (view==="live" && appLock?.mode!=="live" && !session) {
+    if (state.cues.length || usesLightkey()) openPlay();
+    else showView("start");
+  }
   void syncLoginOption().then(()=>{
     window.lichtregie?.onLoginTest?.(requestLoginTest);
     void requestLoginTest();

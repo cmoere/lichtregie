@@ -28,22 +28,21 @@ function writeActive(id) {
  *  getProject() current project (plain object), applyProject(project) loads one,
  *  emptyProject(name), demoProject(), buildService() imports the Lightkey template into the
  *  current (empty) project, blocked() reason why switching is not possible right now ("" = ok),
- *  openLive() jumps to live operation, status(text, level).
+ *  openLive() jumps to live operation, openPatch() starts patching an empty show, status(text, level).
  */
-export function mountProjectLibrary(host, {request, getProject, applyProject, emptyProject, demoProject, buildService, blocked, openLive, status}) {
+export function mountProjectLibrary(host, {request, getProject, applyProject, emptyProject, demoProject, buildService, blocked, openLive, openPatch, status}) {
   const send = (action, body) => request("/project-library", {action, body});
   const dateFormat = new Intl.DateTimeFormat(uiLocale, {dateStyle: "medium", timeStyle: "short"});
   let active = readActive();
   let projects = [];
   let working = false;
 
-  const intro = element("p", "Wähle das Projekt für diesen Rechner. Jedes Projekt enthält Geräte, Patch, Szenen und den Lightkey-Bereich. Beim Wechsel wird das aktuelle Projekt automatisch gespeichert.", "pgb-start-intro");
   const message = element("p", "", "pgb-start-message");
   message.setAttribute("role", "status");
   const currentHost = element("section", "", "pgb-start-current");
   const createHost = element("section", "", "pgb-start-create");
   const listHost = element("section", "", "pgb-start-list");
-  host.replaceChildren(intro, message, currentHost, createHost, listHost);
+  host.replaceChildren(message, currentHost, listHost, createHost);
 
   const button = (label, icon, action, className = "") => {
     const node = element("button", label, className);
@@ -90,6 +89,7 @@ export function mountProjectLibrary(host, {request, getProject, applyProject, em
     active = record.id;
     writeActive(active);
     status(`Projekt „${record.name}“ geöffnet.`);
+    openLive();
   }
 
   async function createFrom(project, {name, kind = "project", locked = false}) {
@@ -105,6 +105,7 @@ export function mountProjectLibrary(host, {request, getProject, applyProject, em
     await saveCurrent();
     await createFrom(emptyProject(), {name: "Neues Projekt"});
     status("Neues leeres Projekt angelegt.");
+    openPatch();
   }
 
   async function createDemo() {
@@ -114,6 +115,7 @@ export function mountProjectLibrary(host, {request, getProject, applyProject, em
     await saveCurrent();
     await createFrom(demoProject(), {name: "Demo-Projekt", kind: "demo"});
     status("Demo-Projekt angelegt: 8 Geräte und 9 Szenen für einen Gottesdienst. Zum Ausprobieren in der Live-Ansicht.");
+    openLive();
   }
 
   async function createService() {
@@ -131,6 +133,7 @@ export function mountProjectLibrary(host, {request, getProject, applyProject, em
     writeActive(active);
     say("");
     status("Gottesdienst-Projekt aus der Lightkey-Datei erstellt. Es ist schreibgeschützt – für Änderungen eine Kopie anlegen.");
+    openLive();
   }
 
   // Rebuilds the protected Gottesdienst project from the Lightkey file (e.g. after an update brought new import features).
@@ -157,6 +160,7 @@ export function mountProjectLibrary(host, {request, getProject, applyProject, em
     const {locked, ...project} = record.project;
     await createFrom(project, {name: `${record.name} (Kopie)`.slice(0, 80)});
     status(`Bearbeitbare Kopie von „${record.name}“ angelegt und geöffnet.`);
+    openLive();
   }
 
   async function rename(record) {
