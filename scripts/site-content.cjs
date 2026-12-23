@@ -5,6 +5,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const {execFileSync} = require("node:child_process");
 const {marked} = require("marked");
+const {headings: releaseHeadings, releaseBuilds} = require("./release-notes.cjs");
 
 const repo = "cmoere/lichtregie";
 const repoUrl = `https://github.com/${repo}`;
@@ -222,6 +223,14 @@ const platformLabel = {windows: ["Windows", "Windows 10 und 11 (64 Bit)", "windo
 const megabytes = bytes => `${Math.round(bytes / 1048576)} MB`;
 const dateDe = iso => new Date(iso).toLocaleDateString("de-DE", {day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Berlin"});
 
+function releaseBuildHtml(build, language) {
+  const sections = Object.entries(build.sections).filter(([, entries]) => entries.length)
+    .map(([key, entries]) => `<h4>${escapeHtml(releaseHeadings[key][language])}</h4>
+      <ul>${entries.map(entry => `<li><strong>${escapeHtml(entry.label[language])}</strong>. ${escapeHtml(entry.text[language])}</li>`).join("")}</ul>`);
+  return `<h3>${escapeHtml(build.overview.label[language])}</h3>
+    <p>${escapeHtml(build.overview.text[language])}</p>${sections.join("\n")}`;
+}
+
 async function buildDownload({root, out}) {
   const dir = path.join(out, "download");
   fs.mkdirSync(dir, {recursive: true});
@@ -242,13 +251,16 @@ async function buildDownload({root, out}) {
   const assets = (latest?.assets || []).map(a => ({...a, platform: platformOf(a.name)})).filter(a => a.platform)
     .sort((a, b) => Object.keys(platformLabel).indexOf(a.platform) - Object.keys(platformLabel).indexOf(b.platform));
   const version = latest ? latest.tag_name.replace(/^v/, "") : null;
+  const builds = releaseBuilds(root);
+  const latestBuild = builds.find(build => build.version === version);
   const notesFile = version && path.join(root, "docs", "releases", `${version}.md`);
   const notesMd = notesFile && fs.existsSync(notesFile) ? fs.readFileSync(notesFile, "utf8") : latest?.body || "";
   // Public notes: features only – drop the admin checklist, checksum remark and repo link.
   const publicNotes = notesMd.replace(/^##\s+PGB Light[^\n]*\n/, "")
     .replace(/\*\*Wichtig[\s\S]*?(?=\n\n(?!\d+\.|\s))/, "")
     .split("\n").filter(line => !/^Die Prüfsummen|^\[Anleitung\]/.test(line.trim())).join("\n");
-  const notes = marked.parse(publicNotes, {gfm: true});
+  const notes = latestBuild ? both(releaseBuildHtml(latestBuild, "de"), releaseBuildHtml(latestBuild, "en"), "div") :
+    (publicNotes ? `<div data-localized>${marked.parse(publicNotes, {gfm: true})}</div>` : "");
 
   const buttons = assets.length ? assets.map(a => {
     const [label, hint, logo] = platformLabel[a.platform];
@@ -258,7 +270,10 @@ async function buildDownload({root, out}) {
   }).join("\n") : `        <p>Die Downloads konnten gerade nicht geladen werden. <a href="${repoUrl}/releases/latest">Zur Download-Seite auf GitHub</a></p>`;
 
   const sumRows = assets.filter(a => sums[a.name]).map(a => `<tr><td>${escapeHtml(a.name)}</td><td><code>${sums[a.name]}</code></td></tr>`).join("");
-  const older = releases.slice(1, 8).map(r => `<li><a href="${escapeHtml(r.html_url)}">Version ${escapeHtml(r.tag_name.replace(/^v/, ""))}</a> <span class="hint">· ${both(dateDe(r.published_at), dateEn(r.published_at))}</span></li>`).join("");
+  const firstPublished = builds.findIndex(build => build === latestBuild);
+  const older = firstPublished === -1 ? "" : builds.slice(firstPublished + 1).map(build => `<details class="pgb-release-archive">
+    <summary>PGB Light ${escapeHtml(build.version)} · ${both(dateDe(build.releaseDate), dateEn(build.releaseDate))}</summary>
+    ${both(releaseBuildHtml(build, "de"), releaseBuildHtml(build, "en"), "div")}</details>`).join("\n");
 
   fs.writeFileSync(path.join(dir, "index.html"), page({
     title: "PGB Light herunterladen", depth: 1, scripts: `\n  <script type="module" src="../assets/download.js"></script>`,
@@ -297,9 +312,9 @@ ${buttons}
       <p class="hint">Updates musst du danach nicht mehr hier holen: PGB Light sucht selbst nach neuen Versionen und lädt sie herunter (Einstellungen → Updates).</p>
     </section>
 
-    ${notesMd ? `<section class="card prose"><h2>Neu in Version ${escapeHtml(version)}</h2><p class="notice only-en" data-localized>The release notes are written in German.</p><div data-localized>${notes}</div></section>` : ""}
+    ${notes ? `<section class="card prose" id="versionshinweise"><h2>${both(`Versionshinweise zu ${escapeHtml(version)}`, `Release notes for ${escapeHtml(version)}`)}</h2>${notes}</section>` : ""}
     ${sumRows ? `<details class="card sums"><summary>Prüfsummen (SHA-256)</summary><p class="hint">Damit lässt sich prüfen, ob eine heruntergeladene Datei unverändert ist.</p><table>${sumRows}</table></details>` : ""}
-    ${older ? `<section class="card"><h2>Frühere Versionen</h2><ul class="older">${older}</ul><p><a href="${repoUrl}/releases">Alle Versionen auf GitHub</a></p></section>` : ""}
+    ${older ? `<section class="card prose" id="versionsverlauf"><h2>${both("Frühere Versionen", "Earlier releases")}</h2>${older}<p><a href="${repoUrl}/releases">${both("Alle Installer auf GitHub", "All installers on GitHub")}</a></p></section>` : ""}
   </main>`
   }));
   return {version, assets: assets.length};

@@ -7,7 +7,7 @@ import {importLightkeyProject} from "../public/lightkey-import.mjs";
 import {attachedGroups, createLightkeyEngine} from "../public/lightkey-engine.mjs";
 import {oscPattern} from "../public/lightkey-control.mjs";
 import {normalizeProfile} from "../public/profile-model.mjs";
-import {bindDefinition, profileMode} from "../public/patch-model.mjs";
+import {bindDefinition, profileMode, validateRig} from "../public/patch-model.mjs";
 import {assertSafeProfiles, outputUniverseLevels} from "../public/universe-output.mjs";
 import {newLight, restoreProject} from "../public/show-model.mjs";
 
@@ -187,4 +187,75 @@ test("Lightkey-Bühnenzeichnung wird zu Raumobjekten (Texte, Linien, Bögen, Fl�
   assert.equal(result.overlays.filter(item => item.kind === "line").length, 12);
   assert.ok(result.overlays.every(item => item.a || (item.x >= 0 && item.x + item.width <= 100.001)));
   assert.ok(result.fixtures.every(item => item.x >= 0 && item.x <= 100 && item.y >= 0 && item.y <= 100));
+});
+
+test("Gespeicherte LED Pots erhalten nur die belegten sicheren Bereiche aus dem Handbuch", () => {
+  const bytes = readFileSync(new URL("../public/vorlagen/PGB-Gottesdienst.lightkeyproj", import.meta.url));
+  const imported = importLightkeyProject(bytes);
+  const original = imported.profiles.find(profile => profile.id === "lightkey-fun-generation-led-pot-12x1w-rgbw-259322fe");
+  const fixtures = imported.fixtures.filter(fixture => fixture.profileRef.id === original.id && fixture.start !== null);
+  assert.ok(fixtures.some(fixture => fixture.name === "P6" && fixture.start === 8));
+  const lights = fixtures.map(() => ({...newLight(), values: {
+    "channel-1": 255, "channel-2": 127, "channel-6": 20, "channel-7": 255, "channel-8": 255
+  }}));
+  const show = restoreProject({version: 2, master: 100, blackout: false, active: -1, cues: [], fixtures, lights,
+    catalogue: {[original.id + ":1"]: original}, universes: imported.universes});
+  const first = show.fixtures.find(fixture => fixture.name === "P6");
+  const {channels} = profileMode(first);
+  assert.equal(first.profileRef.modeId, "mode-3");
+  assert.equal(channels[5].ranges.find(range => range.min === 0).function, "no-function");
+  assert.equal(channels[5].ranges.find(range => range.min === 17).function, "mode-switch");
+  assert.equal(channels[6].ranges.find(range => range.min === 16).function, "effect");
+  assert.ok(first.definition.sources.some(source => source.id === "thomann-led-pot-v6" && source.page === "34–36"));
+  assert.deepEqual(normalizeProfile(first.definition), first.definition);
+  assert.doesNotThrow(() => assertSafeProfiles(show.fixtures));
+  assert.deepEqual(outputUniverseLevels(show)[1].slice(7, 15), [255, 127, 0, 0, 0, 0, 0, 0]);
+  assert.deepEqual(outputUniverseLevels({...show, blackout: true})[1].slice(7, 15), Array(8).fill(0));
+  const other = normalizeProfile({...original, id: "other-led-pot"});
+  assert.throws(() => assertSafeProfiles([bindDefinition({...first}, other)]), /sicheren Standardwert/);
+});
+
+test("MH2 verwendet in beiden ZX-Modi den dokumentierten Reset-Ruhezustand", () => {
+  const project = importLightkeyProject(readFileSync(new URL("../public/vorlagen/PGB-Gottesdienst.lightkeyproj", import.meta.url)));
+  const original = project.profiles.find(profile => profile.model === "MW19x15ZX");
+  const profile = normalizeProfile(original);
+  const fixture = project.fixtures.find(item => item.name === "MH2");
+  for (const mode of profile.modes) {
+    const patched = bindDefinition({...fixture, profileRef: {...fixture.profileRef, modeId: mode.id}}, profile);
+    assert.doesNotThrow(() => assertSafeProfiles([patched]));
+    const speed = mode.footprint - 2;
+    const auto = mode.footprint - 3;
+    const look = {...newLight(), values: {
+      [`channel-${mode.footprint}`]: 255, [`channel-${auto}`]: 255, [`channel-${speed}`]: 80, "channel-6": 50, "channel-7": 99
+    }};
+    const frames = outputUniverseLevels({fixtures: [patched], lights: [look], universes: project.universes, master: 100, blackout: false});
+    const frame = frames[patched.universe].slice(patched.start - 1, patched.start - 1 + mode.footprint);
+    assert.deepEqual(frame.slice(-4), [0, 80, 0, 0]);
+    assert.deepEqual(frame.slice(5, 7), [0, 0]);
+  }
+  assert.deepEqual(normalizeProfile(profile), profile);
+  assert.ok(profile.sources.some(source => source.id === "algam-mw19x15zx-2026"));
+});
+
+test("Die Geräteprüfung im kompletten Universum lässt unbestätigte Kanäle weiterhin gesperrt", () => {
+  const project = importLightkeyProject(readFileSync(new URL("../public/vorlagen/PGB-Gottesdienst.lightkeyproj", import.meta.url)));
+  const profiles = new Map(project.profiles.map(profile => [profile.id, normalizeProfile(profile)]));
+  const active = project.fixtures.filter(fixture => fixture.universe === 1 && fixture.start !== null).map(fixture =>
+    bindDefinition(fixture, profiles.get(fixture.profileRef.id)));
+  const blocked = active.filter(fixture => {
+    try { assertSafeProfiles([fixture]); return false; }
+    catch { return true; }
+  });
+  assert.deepEqual(blocked.map(fixture => fixture.name).sort(), ["B1", "B2", "B3", "MH1", "P21", "P24"]);
+  const updated = active.map(fixture => {
+    if (!blocked.includes(fixture) || fixture.name === "MH1") return fixture;
+    const footprint = fixture.name.startsWith("B") ? 3 : 4;
+    const mode = fixture.definition.modes.find(candidate => candidate.footprint === footprint);
+    const alternate = bindDefinition({...fixture, profileRef: {...fixture.profileRef, modeId: mode.id}}, fixture.definition);
+    assert.equal(alternate.start, fixture.start);
+    return alternate;
+  });
+  assert.doesNotThrow(() => validateRig(updated, project.universes));
+  assert.doesNotThrow(() => assertSafeProfiles(updated.filter(fixture => fixture.name !== "MH1")));
+  assert.throws(() => assertSafeProfiles(updated), /MH1.*Gerätesteuerung/);
 });

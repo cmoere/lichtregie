@@ -224,12 +224,100 @@ export function validateProfile(input) {
   return issues;
 }
 
+const ledPotManual = {
+  id: "thomann-led-pot-v6",
+  title: "Fun Generation LED Pot 12×1W RGBW · Thomann V6",
+  url: "https://images.static-thomann.de/pics/atg/atgdata/document/manual/377666_512676_v6_en_online.pdf",
+  page: "34–36",
+  excerpt: "Kanal 6 bei 0: Blackout. Im Farbmakro-Modus ist Kanal 7 bei 0–15 Schwarz (RGBW jeweils 0).",
+  analyzedAt: "",
+  status: "manufacturer"
+};
+
+const algamZxManual = {
+  id: "algam-mw19x15zx-2026",
+  title: "Algam Lighting MW19x15ZX · Bedienungsanleitung",
+  url: "https://algam-akeneo-prod.s3.eu-west-3.amazonaws.com/public/products/5/2/c/2/52c2a4c04cc981d8e40a6d6839ab2a9b738cfd0a_MW19x15ZX___USERMANUAL___PRINT___5L___2026_03___for_production.pdf",
+  page: "22–24",
+  excerpt: "Auto Speed regelt das Tempo des Effekts auf Kanal 7. Auto Mode: 0–49 ohne Funktion, 50–199 Automatik, 200–255 Musiksteuerung. Reset: 0–249 ohne Funktion, 250–255 löst Reset aus.",
+  analyzedAt: "",
+  status: "manufacturer"
+};
+
+function isOriginalLightkeyProfile(profile, manufacturer, model, source) {
+  return profile.revision === 1 && profile.manufacturer === manufacturer && profile.model === model &&
+    profile.sources.some(item => item.id === "lightkey" && item.status === "imported") &&
+    !profile.sources.some(item => item.id === source.id);
+}
+
+// Correct the original Lightkey import while retaining its channel IDs and footprint.
+function repairImportedLedPot(profile) {
+  if (!isOriginalLightkeyProfile(profile, "Fun Generation", "LED Pot 12x1W RGBW", ledPotManual)) return;
+
+  const mode = profile.modes.find(candidate => candidate.id === "mode-3" && candidate.footprint === 8);
+  if (!mode || mode.channels.map(channel => channel.function).join(",") !== "dimmer,red,green,blue,white,mode-switch,effect,shutter") return;
+  const [selector, parameter] = mode.channels.slice(5, 7);
+  const blackout = selector.ranges.find(range => range.min === 0 && range.max === 0 &&
+    range.name === "Blackout" && range.function === "mode-switch");
+  const blackMacro = parameter.ranges.find(range => range.min === 0 && range.max === 15 &&
+    range.name === "Color 1" && range.function === "effect");
+  if (!blackout || !blackMacro || selector.default !== null || parameter.default !== 0 ||
+      selector.fine !== null || parameter.fine !== null) return;
+
+  // Channel 7 is used only when channel 6 selects a macro, a program or sound control.
+  // Even within the colour macro mode, the documented first colour on channel 7 is black.
+  Object.assign(blackout, {function: "no-function", sourceIds: [...blackout.sourceIds, ledPotManual.id]});
+  Object.assign(blackMacro, {name: "Schwarz", function: "no-function", sourceIds: [...blackMacro.sourceIds, ledPotManual.id]});
+  selector.default = 0;
+  profile.sources.push({...ledPotManual});
+  profile.manualUrl ||= ledPotManual.url;
+}
+
+function repairImportedAlgamZx(profile) {
+  if (!isOriginalLightkeyProfile(profile, "Algam Lighting", "MW19x15ZX", algamZxManual)) return;
+
+  let repaired = false;
+  for (const mode of profile.modes.filter(candidate => [16, 24].includes(candidate.footprint))) {
+    const auto = mode.channels.find(channel => channel.number === mode.footprint - 3);
+    const speed = mode.channels.find(channel => channel.number === mode.footprint - 2);
+    const reset = mode.channels.find(channel => channel.number === mode.footprint);
+    const [resetRange] = reset?.ranges ?? [];
+    const [idle, automatic, music] = auto?.ranges ?? [];
+    if (auto?.function !== "custom" || auto.name !== "Auto Mode" || auto.ranges.length !== 3 ||
+        idle.min !== 0 || idle.max !== 49 || idle.function !== "no-function" ||
+        automatic.min !== 50 || automatic.max !== 199 || automatic.name !== "Automatic Mode" || automatic.function !== "custom" ||
+        music.min !== 200 || music.max !== 255 || music.name !== "Music Mode" || music.function !== "custom" ||
+        speed?.function !== "effect-speed" || speed.name !== "Auto Speed" || speed.default !== 0 ||
+        speed.min !== 0 || speed.max !== 255 || speed.fine !== null || speed.ranges.length ||
+        reset?.function !== "control" || reset.default !== null || reset.min !== 0 || reset.max !== 255 ||
+        reset.fine !== null || reset.ranges.length !== 1 || resetRange.min !== 250 || resetRange.max !== 255 ||
+        resetRange.name !== "Reset" || resetRange.function !== "control") continue;
+
+    // An effect speed value is a parameter. The separate macro and auto-mode channels still decide whether an effect runs.
+    for (const range of [automatic, music]) {
+      range.function = "automatic-motion";
+      range.sourceIds = [...new Set([...range.sourceIds, algamZxManual.id])];
+    }
+    speed.ranges.push({min: 0, max: 255, name: "Programmtempo", description: "", function: "effect-speed",
+      sourceIds: [algamZxManual.id]});
+    reset.default = 0;
+    reset.ranges.unshift({min: 0, max: 249, name: "Keine Funktion", description: "", function: "no-function",
+      sourceIds: [algamZxManual.id]});
+    resetRange.sourceIds = [...new Set([...resetRange.sourceIds, algamZxManual.id])];
+    repaired = true;
+  }
+  if (repaired) {
+    profile.sources.push({...algamZxManual});
+    profile.manualUrl ||= algamZxManual.url;
+  }
+}
+
 export function normalizeProfile(input) {
   const issues = validateProfile(input);
   if (issues.length) throw Object.assign(new Error(issues.join("\n")), {issues});
   const nullable = value => optional(value) ? null : value;
   const references = values => [...new Set(values ?? [])];
-  return {
+  const normalized = {
     id: input.id, revision: nullable(input.revision) ?? 1, manufacturer: cleanText(input.manufacturer), model: cleanText(input.model),
     type: cleanText(input.type) || "custom", description: cleanText(input.description), deviceVersion: cleanText(input.deviceVersion),
     firmware: cleanText(input.firmware), manualUrl: cleanText(input.manualUrl), websiteUrl: cleanText(input.websiteUrl),
@@ -249,6 +337,9 @@ export function normalizeProfile(input) {
           function: cleanText(range.function) || cleanText(channel.function) || "custom", sourceIds: references(range.sourceIds)
         })).sort((a, b) => a.min - b.min)})).sort((a, b) => a.number - b.number)}))
   };
+  if (/^lightkey-algam-lighting-mw19x15zx-e427b3c7x*$/.test(normalized.id)) repairImportedAlgamZx(normalized);
+  if (/^lightkey-fun-generation-led-pot-12x1w-rgbw-259322fex*$/.test(normalized.id)) repairImportedLedPot(normalized);
+  return normalized;
 }
 
 const unsetChannel = number => ({id: `channel-${number}`, number, name: "Nicht belegt", function: "no-function"});

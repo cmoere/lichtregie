@@ -96,6 +96,12 @@ RDM erfordert einen bidirektionalen Treiber und ein kompatibles Interface. Für 
 
 `npm test` startet die Parser-, Patch-, Protokoll- und Ausgabetests. Mit `npm run desktop -- --smoke-test` lässt sich ein temporäres Desktop-Profil prüfen. Die erweiterte Programmierkette wurde lokal mit zwei tatsächlichen sACN-Streams über UDP-Loopback überprüft. Die Inventaretiketten verwenden die NPM-Abhängigkeit `qrcode`.
 
+### Versionshinweise
+
+Pflege jede neue Version in `public/releases.json` auf Deutsch und Englisch. Beschreibe die konkrete Änderung, den Ablauf für die Anwender und relevante Voraussetzungen oder Grenzen. Trage unter `practice` ein, was sich am Lichtpult oder in der Vorbereitung praktisch ändert. Nenne in Sicherheitshinweisen, welche Ausgaben gesperrt bleiben, wenn eine Funktion dies betrifft. Gib nur Prüfungen als bestanden an, die stattgefunden haben.
+
+`npm run release:notes` erzeugt die ausführlichen Markdown-Hinweise für die aktuelle Paketversion, die der Installer-Workflow für GitHub nutzt. Die App und die Downloadseite lesen dieselben Versionsdaten. Für die gesamte Historie ist `npm run release:notes -- --all` verfügbar.
+
 | Datei | Aufgabe |
 | --- | --- |
 | `public/profile-model.mjs`, `public/fixture-catalogue.mjs`, `public/gdtf-import.mjs` | Validierung, Gerätebibliothek, Formatimporte und mitgelieferte Herstellerdaten |

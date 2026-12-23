@@ -3,6 +3,15 @@ import {attachIcon} from "./icons.mjs";
 
 /* "Updates und Version" panel: same states, buttons and options as in GottesdienstRegie. */
 
+export function localizedReleaseNotes(value, language = uiLanguage) {
+  const source = String(value ?? "");
+  const german = /^## Ausführliche Versionshinweise\s*$/m.exec(source);
+  const english = /^## Detailed release notes\s*$/m.exec(source);
+  if (!german || !english || english.index <= german.index) return source;
+  return language === "en" ? source.slice(english.index + english[0].length).trim() :
+    source.slice(german.index + german[0].length, english.index).trim();
+}
+
 export function conciseReleaseSummary(value) {
   return String(value ?? "").split(/\r?\n/)
     .map(line => line.replace(/^\s*[-*•#>]+\s*/, "").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/[*_`]/g, "").trim())
@@ -78,14 +87,15 @@ export function mountUpdateSettings(root, api) {
       state.setAttribute("role", "status");
       for (const name of ["aria-valuenow", "aria-valuemin", "aria-valuemax"]) state.removeAttribute(name);
     }
-    const summary = status.state === "available" ? conciseReleaseSummary(status.releaseNotes) : "";
+    const body = localizedReleaseNotes(status.releaseNotes);
+    const summary = status.state === "available" ? conciseReleaseSummary(body) : "";
     brief.textContent = summary;
     brief.hidden = !summary;
     cancel.hidden = !progress;
     check.disabled = ["checking", "downloading"].includes(status.state);
     download.hidden = !["available", "cancelled"].includes(status.state);
     install.hidden = status.state !== "downloaded";
-    const releaseNotes = plainReleaseNotes(status.releaseNotes);
+    const releaseNotes = plainReleaseNotes(body);
     notes.hidden = !releaseNotes;
     notes.querySelector("p").textContent = releaseNotes;
   }
@@ -178,7 +188,8 @@ export function mountUpdateSettings(root, api) {
 }
 
 /* Update history like GottesdienstRegie: version lines, builds with overview and sections. */
-const categoryNames = {new: "Neu", improved: "Verbessert", fixed: "Behoben", security: "Sicherheit", known: "Noch offen / Hinweise"};
+const categoryNames = {new: "Neu", improved: "Verbessert", fixed: "Behoben", security: "Sicherheit",
+  known: "Noch offen / Hinweise", practice: "Bedienung und Einordnung"};
 
 export function releaseText(value, language = uiLanguage) {
   if (typeof value === "string") return value;
@@ -226,7 +237,7 @@ export function renderReleaseHistory(host, data, {current, language = uiLanguage
         section.append(make("h4", localize(categoryNames[key] ?? key)));
         for (const entry of entries) {
           const row = make("p");
-          row.append(make("b", releaseText(entry.label, language) + ": "), make("span", releaseText(entry.text, language)));
+          row.append(make("b", releaseText(entry.label, language) + ". "), make("span", releaseText(entry.text, language)));
           section.append(row);
         }
         buildNode.append(section);

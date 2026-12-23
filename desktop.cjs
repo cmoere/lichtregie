@@ -30,7 +30,7 @@ function localizedDialog(options) {
 const messageBox=(owner,options)=>dialog.showMessageBox(owner,localizedDialog(options));
 
 const smokeTest = process.argv.includes("--smoke-test");
-const licenseVersion = "2026-12";
+const licenseVersion = "2026-12-23";
 // The licence agreement is accepted in the installer; people who updated from an older version (or use the
 // mac app without the disk image) confirm it once at the first start of this version.
 async function acceptLicense() {
@@ -40,20 +40,32 @@ async function acceptLicense() {
   const file = path.join(app.getPath("userData"), "lizenzvereinbarung.json");
   try { if (JSON.parse(fs.readFileSync(file, "utf8")).version === licenseVersion) return; } catch {}
   const english = /^en/i.test(app.getLocale?.() ?? "");
-  const text = english ? "PGB Light is provided free of charge, without warranty (liability only for intent and gross negligence). You are responsible for the safe set-up and operation of connected lighting devices. Third-party components are governed by their own licences." :
-    "PGB Light wird kostenlos und ohne Gewährleistung überlassen (Haftung nur für Vorsatz und grobe Fahrlässigkeit). Für den sicheren Aufbau und Betrieb der angeschlossenen Lichtgeräte bist du selbst verantwortlich. Für Fremdkomponenten gelten deren eigene Lizenzen.";
+  const text = english ? "The agreement covers free use, safe operation, local data, sharing, third-party components and updates. You can read the complete version supplied with this installation." :
+    "Die Vereinbarung regelt die kostenlose Nutzung, den sicheren Betrieb, lokale Daten, Freigaben, Fremdkomponenten und Updates. Du kannst die vollständige Fassung dieser Installation lesen.";
   for (;;) {
     const {response} = await dialog.showMessageBox({type: "info", title: "PGB Light",
       message: english ? "Licence agreement" : "Lizenzvereinbarung",
       detail: text + (english ? "\n\nDo you accept the licence agreement?" : "\n\nStimmst du der Lizenzvereinbarung zu?"),
       buttons: english ? ["Accept", "Read in full", "Decline and quit"] : ["Zustimmen", "Vollständig lesen", "Ablehnen und beenden"],
-      defaultId: 0, cancelId: 2, noLink: true});
+      defaultId: 1, cancelId: 2, noLink: true});
     if (response === 0) {
       fs.mkdirSync(path.dirname(file), {recursive: true});
       fs.writeFileSync(file, JSON.stringify({version: licenseVersion, accepted: new Date().toISOString()}));
       return;
     }
-    if (response === 1) { await shell.openExternal("https://cmoere.github.io/lichtregie/lizenz/"); continue; }
+    if (response === 1) {
+      const language = english ? "en" : "de";
+      const textPath = join(app.getPath("userData"), `PGB-Light-EULA-${licenseVersion}-${language}.txt`);
+      try {
+        fs.mkdirSync(path.dirname(textPath), {recursive: true});
+        await writeFile(textPath, await readFile(join(__dirname, "licenses", `EULA-${language}.txt`)));
+        const failure = await shell.openPath(textPath);
+        if (failure) throw Error(failure);
+      } catch (error) {
+        dialog.showErrorBox(english ? "Could not open the licence text" : "Lizenztext konnte nicht geöffnet werden", error.message);
+      }
+      continue;
+    }
     app.exit(0);
     throw new Error("Lizenzvereinbarung abgelehnt.");
   }

@@ -1,6 +1,6 @@
 {
   "name": "lichtregie",
-  "version": "0.26.2",
+  "version": "0.26.3",
   "private": true,
   "productName": "Lichtregie",
   "main": "desktop.cjs",
@@ -12,7 +12,8 @@
     "test": "node --check desktop.cjs && node --check preload.cjs && node --check server.cjs && node --check public/app.js && node --check lib/inventory-store.cjs && node --check lib/inventory-api.cjs && node --test",
     "icons": "node scripts/build-icons.cjs",
     "streamdeck": "node scripts/build-streamdeck.cjs",
-    "site": "node scripts/build-site.cjs"
+    "site": "node scripts/build-site.cjs",
+    "release:notes": "node scripts/release-notes.cjs"
   },
   "engines": {
     "node": ">=22.16.0"

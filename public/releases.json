@@ -9,6 +9,110 @@
       "line": "0.26",
       "builds": [
         {
+          "version": "0.26.3",
+          "releaseDate": "2026-12-23",
+          "overview": {
+            "label": {
+              "de": "DMX-Profile, ausführliche Versionshinweise und Lizenzvereinbarung",
+              "en": "DMX profiles, detailed release notes and licence agreement"
+            },
+            "text": {
+              "de": "PGB Light ergänzt dokumentierte sichere Standardwerte für die importierten LED Pots und den Algam MW19x15ZX. Dazu kommen zweisprachige Erläuterungen zu jeder Version und eine erweiterte Lizenzvereinbarung.",
+              "en": "PGB Light adds documented safe defaults for imported LED Pots and the Algam MW19x15ZX, alongside bilingual explanations for each release and an expanded licence agreement."
+            }
+          },
+          "sections": {
+            "fixed": [
+              {
+                "label": {
+                  "de": "Fun Generation LED Pot 12×1W RGBW im 8-Kanal-Modus",
+                  "en": "Fun Generation LED Pot 12×1W RGBW in 8-channel mode"
+                },
+                "text": {
+                  "de": "Das Profil für P6–P12 erhält den dokumentierten Wert 0 am Moduskanal. Das schwarze Farbmakro ist ebenfalls mit der Herstellerquelle belegt. Adressen, Kanal-IDs, DMX-Modus und gespeicherte Szenen der betroffenen vorhandenen Importe bleiben erhalten.",
+                  "en": "The profile for P6–P12 gets the documented value of 0 on the mode channel. The black colour macro is also sourced to the manufacturer. Addresses, channel IDs, DMX mode and saved scenes for affected existing imports are preserved."
+                }
+              },
+              {
+                "label": {
+                  "de": "Algam MW19x15ZX im 16- und 24-Kanal-Modus",
+                  "en": "Algam MW19x15ZX in 16- and 24-channel modes"
+                },
+                "text": {
+                  "de": "Der Tempo-Kanal wird als Effektparameter behandelt. Am Reset-Kanal ist 0–249 laut Anleitung ohne Funktion. Automatik, Musikmodus, Stroboskop und Reset lösen bei gewöhnlicher Szenenwiedergabe weiterhin keine automatischen Schaltvorgänge aus.",
+                  "en": "The speed channel is treated as an effect parameter. According to the manual, values 0–249 on the reset channel have no effect. Automatic mode, music mode, strobe and reset remain guarded during normal scene playback."
+                }
+              }
+            ],
+            "improved": [
+              {
+                "label": {
+                  "de": "Versionen seit dem frühen Desktop-Stand",
+                  "en": "Release history since the early desktop build"
+                },
+                "text": {
+                  "de": "Ältere und aktuelle Versionen erläutern neben Änderungen auch Nutzung, Einordnung und bekannte Grenzen. Die Details stehen auf Deutsch und Englisch in der App, auf der Downloadseite und in den veröffentlichten GitHub-Versionshinweisen.",
+                  "en": "Earlier and current releases explain changes along with their practical use, context and known limits. The details are available in German and English in the app, on the download page and in the published GitHub release notes."
+                }
+              },
+              {
+                "label": {
+                  "de": "Lizenzvereinbarung am Arbeitsplatz",
+                  "en": "Licence agreement at the workstation"
+                },
+                "text": {
+                  "de": "Die neue Fassung erläutert Nutzungsrechte, sichere Bedienung, Projekt- und Inventardaten, Online-Freigaben, lokale KI, Updates und Bestandteile Dritter. Bei der erneuten Zustimmung öffnet Vollständig lesen den Text dieser Installation auch offline.",
+                  "en": "The new version explains usage rights, safe operation, project and inventory data, online sharing, local AI, updates and third-party components. When asked to accept the updated agreement, Read in full opens the terms shipped with this installation, including offline."
+                }
+              }
+            ],
+            "known": [
+              {
+                "label": {
+                  "de": "Stairville B1–B3 und Fun Generation P21/P24",
+                  "en": "Stairville B1–B3 and Fun Generation P21/P24"
+                },
+                "text": {
+                  "de": "Bei den bisherigen DMX-Modi im Gemeindeprojekt ist ein Dauerlichtwert am Strobokanal nicht dokumentiert. Bei gestoppter Ausgabe den 3-Kanal-Modus für die LED-Bars und den 4-Kanal-Modus für die SePARs jeweils am Gerät und im Patch einstellen. Die Startadressen können dabei gleich bleiben.",
+                  "en": "The currently patched modes in the church project have no documented steady-light value on the strobe channel. With output stopped, set the LED bars to 3-channel mode and the SePARs to 4-channel mode on both the fixture and the patch. Start addresses can remain the same."
+                }
+              },
+              {
+                "label": {
+                  "de": "Algam MW19x15Z und Hardwaretest",
+                  "en": "Algam MW19x15Z and hardware testing"
+                },
+                "text": {
+                  "de": "Für MH1 fehlt weiterhin ein sicher belegter Standardwert auf Kanal 23 im 23-Kanal-Modus. Der gepatchte Eintrag blockiert die Ausgabe. Die Profilkorrekturen sind in der Software geprüft. Der Praxistest an den Scheinwerfern und am EUROLITE MK2 steht noch aus.",
+                  "en": "MH1 still lacks a documented safe default for channel 23 in 23-channel mode. The patched fixture blocks output. The profile corrections were verified in software. The physical fixtures and EUROLITE MK2 still need on-site testing."
+                }
+              }
+            ],
+            "practice": [
+              {
+                "label": {
+                  "de": "Nach dem Update prüfen",
+                  "en": "Checking after updating"
+                },
+                "text": {
+                  "de": "Öffne das bisherige Projekt und kontrolliere zuerst DMX-Modus, Adressen und die Zuordnung des EUROLITE-Ausgangs. Prüfe gemeldete Geräte im Patch. Wenn Lightkey dasselbe Interface nutzt, beende dessen Ausgabe vor dem Test. Starte PGB Light bewusst und kontrolliere den ersten Lichtwechsel außerhalb einer Veranstaltung.",
+                  "en": "Open your existing project and first review DMX mode, addresses and the EUROLITE output assignment. Check reported fixtures in the patch. If Lightkey uses the same interface, stop its output before testing. Enable PGB Light output deliberately and check the first lighting transition outside an event."
+                }
+              },
+              {
+                "label": {
+                  "de": "Quellen und Installation",
+                  "en": "Sources and installation"
+                },
+                "text": {
+                  "de": "Die beiden korrigierten Geräteprofile verweisen auf die entsprechenden Seiten der Herstellerunterlagen. Auf GitHub stehen getrennte Installer für Apple-Chip, Intel-Mac und Windows mit Prüfsummen bereit. Plane das Update und die Bestätigung der Lizenzvereinbarung vor dem nächsten Live-Einsatz ein.",
+                  "en": "Both corrected fixture profiles reference the relevant pages of the manufacturer manuals. GitHub provides separate installers for Apple silicon, Intel Macs and Windows, with checksums. Allow time to update and review the licence agreement before your next live event."
+                }
+              }
+            ]
+          }
+        },
+        {
           "version": "0.26.2",
           "releaseDate": "2026-12-20",
           "overview": {
@@ -22,6 +126,28 @@
             }
           },
           "sections": {
+            "practice": [
+              {
+                "label": {
+                  "de": "Anschlusswechsel am Lichtpult",
+                  "en": "Changing ports at the console"
+                },
+                "text": {
+                  "de": "Wenn ein bereits zugeordnetes serielles Interface nach dem Umstecken unter einem anderen Portnamen erscheint, gleicht PGB Light dessen Gerätekennung mit der gespeicherten Zuordnung ab. Das funktioniert auch beim Vertauschen von zwei eindeutig erkannten Interfaces. Kontrolliere nach dem Umstecken den Status der USB-Ausgänge und starte die Ausgabe bewusst. Bei einer mehrdeutigen oder fehlenden Kennung wählst du den Anschluss unter DMX-Ausgabe erneut aus.",
+                  "en": "When an assigned serial interface comes back with a different port name after reconnecting, PGB Light compares its device identity with the saved assignment. This also covers two uniquely identified interfaces swapping ports. Check the USB output status after reconnecting, then start output deliberately. If identity is missing or ambiguous, select the port again in DMX Output."
+                }
+              },
+              {
+                "label": {
+                  "de": "Mehrere Universen kontrollieren",
+                  "en": "Checking multiple universes"
+                },
+                "text": {
+                  "de": "Die Statusleiste fasst die Zuordnungen zusammen. Prüfe bei mehreren USB-Ausgängen zusätzlich in der Detailansicht, welcher Anschluss zu welchem Universum gehört. Ein neues Interface erhält seine Zuordnung bei der Ersteinrichtung. Gespeicherte IDs, der Patch und ein vorhandener Notfallplan behalten ihre bisherigen Referenzen.",
+                  "en": "The status bar summarises the assignments. For several USB outputs, use the detail view to check which interface belongs to which universe. A new interface needs an initial assignment. Saved IDs, the patch and any existing emergency plan keep their established references."
+                }
+              }
+            ],
             "fixed": [
               {
                 "label": {
@@ -47,6 +173,28 @@
             }
           },
           "sections": {
+            "practice": [
+              {
+                "label": {
+                  "de": "Ablauf beim ersten DMX-Start",
+                  "en": "First-time DMX startup"
+                },
+                "text": {
+                  "de": "Der Knopf DMX starten führt auf einem noch nicht freigegebenen Lichtrechner zur lokalen Freigabe. Danach kannst du die Ausgabe bewusst starten. Eine normale Ausgabe beginnt dunkel, sofern keine Startszene konfiguriert ist. Importierte Lightkey-Szenen bleiben vorbereitet, wenn du den Blackout mit Licht einschalten aufhebst. So lässt sich zwischen einem laufenden Ausgang und sichtbarem Licht unterscheiden.",
+                  "en": "On an unauthorised lighting computer, Start DMX brings up local authorisation. You can then deliberately start the output. A normal output starts dark unless a startup scene is configured. Imported Lightkey scenes stay ready when you release blackout with Lights on. This distinguishes an active output from visible light."
+                }
+              },
+              {
+                "label": {
+                  "de": "Startfehler eingrenzen",
+                  "en": "Diagnosing startup errors"
+                },
+                "text": {
+                  "de": "Die Meldung im Arbeitsbereich benennt betroffene Geräte und DMX-Adressen. Kontrolliere zuerst, ob das gepatchte Universum einem physischen Ausgang zugeordnet ist. Ein ungepatchtes Gerät oder ein virtuelles Universum wird bei der physischen Ausgabe übersprungen. Für gepatchte Geräte mit ungeklärten Standardwerten bleibt die Prüfung aktiv.",
+                  "en": "The workspace message names affected fixtures and DMX addresses. First check whether the patched universe has a physical output assignment. Unpatched fixtures and virtual universes are skipped for physical output. Patched fixtures with unresolved default values still undergo validation."
+                }
+              }
+            ],
             "fixed": [
               {
                 "label": {"de": "Sichtbare Startfehler", "en": "Visible startup errors"},
@@ -79,6 +227,28 @@
             }
           },
           "sections": {
+            "practice": [
+              {
+                "label": {
+                  "de": "Touch-Steuerung vorbereiten",
+                  "en": "Preparing touch control"
+                },
+                "text": {
+                  "de": "Am Lichtrechner wählst du einzelne Szenentasten und Fader aus, die bei Proben auf dem Tablet verfügbar sein sollen. Öffne den erzeugten QR-Code auf dem iPad im gemeinsamen lokalen Netz. Die Freigabe ist zeitlich begrenzt und endet mit der Showausgabe. Kontrolliere vor der Weitergabe, welche Tasten auf der Touch-Oberfläche erscheinen.",
+                  "en": "At the console, select the scene buttons and faders you want available on a rehearsal tablet. Open the generated QR code on the iPad on the same local network. The share is time-limited and ends with show output. Check exactly which buttons are on the touch surface before sharing it."
+                }
+              },
+              {
+                "label": {
+                  "de": "Tageslicht, Regiezeit und DMX-Signalweg",
+                  "en": "Daylight, service timing and DMX signal path"
+                },
+                "text": {
+                  "de": "Lege beispielsweise für Wandfluter getrennte Helligkeitsfaktoren für einen hellen und einen dunklen Raum fest. Zur Orientierung im Patch kann ein Scheinwerfer mit eindeutigem Dimmer kurz gedimmt aufleuchten und anschließend zum vorherigen Wert zurückkehren. Die Anzeige zur Pünktlichkeit nutzt die von GottesdienstRegie gelieferten Zeiten. Im Bühnenplan lässt sich der EUROLITE-Signalweg für die tatsächliche Installation bearbeiten.",
+                  "en": "For example, set separate brightness factors for wall uplights in bright and dark rooms. To locate a fixture in the patch, a fixture with an identified dimmer can light up briefly at a limited level and then return to its previous value. The timing indicator uses the times supplied by GottesdienstRegie. Edit the EUROLITE signal path in the stage plan to reflect the actual installation."
+                }
+              }
+            ],
             "new": [
               {
                 "label": {"de": "iPad-Steuerung", "en": "iPad control"},
@@ -132,6 +302,28 @@
             }
           },
           "sections": {
+            "practice": [
+              {
+                "label": {
+                  "de": "Interface und Anschlussweg dokumentieren",
+                  "en": "Documenting interfaces and connections"
+                },
+                "text": {
+                  "de": "Die DMX-Anschlussansicht ordnet erkannte FTDI-Anschlüsse und den beschriebenen Weg über die USB-Verlängerung dem EUROLITE MK2 zu. Damit kannst du beim Umstecken den Anschluss am Rechner mit dem Aufbau im Plan abgleichen. Prüfe beim Patchen eines neuen Profils den konkreten Kanalmodus am Gerät und in dessen Handbuch.",
+                  "en": "The DMX connection view puts detected FTDI ports and the documented USB extension path in context with the EUROLITE MK2. After reconnecting, you can compare the port on the computer with the planned installation. When patching a new profile, check the exact channel mode on the fixture and against its manual."
+                }
+              },
+              {
+                "label": {
+                  "de": "Bühnenobjekte und Effekte kombinieren",
+                  "en": "Combining stage objects and effects"
+                },
+                "text": {
+                  "de": "Zubehör und Bühnenobjekte stehen als bearbeitbare Elemente in 2D und 3D bereit. Die zusätzlichen Geräteprofile erweitern die Auswahl für reale Anlagen. Musikshows erhalten weitere Vorlagen, darunter dreifarbige Übergänge und Pixelmuster. Probiere einen Effekt zunächst in einem vorbereiteten Look aus und kontrolliere ihn vor der Nutzung am Lichtpult.",
+                  "en": "Accessories and stage objects are editable elements in 2D and 3D. The additional fixture profiles broaden the range available for physical rigs. Music shows gain more templates, including three-colour transitions and pixel patterns. Try an effect in a prepared look first and check it at the console before use."
+                }
+              }
+            ],
             "new": [
               {
                 "label": {
@@ -182,6 +374,28 @@
             }
           },
           "sections": {
+            "practice": [
+              {
+                "label": {
+                  "de": "Hilfe zur laufenden Aufgabe finden",
+                  "en": "Finding help for the current task"
+                },
+                "text": {
+                  "de": "Die Hilfe umfasst 29 Kapitel für Einrichtung, Live-Betrieb, Patch, Inventar, Druck und weitere Bereiche. Suche nach einer Funktion oder öffne mit F1 das Kapitel zum aktuellen Bereich, wenn die Taste verfügbar ist. Abbildungen lassen sich vergrößern. Die mitgelieferten Inhalte bleiben in der Desktop-App auch ohne Internet lesbar.",
+                  "en": "Help includes 29 chapters covering setup, live operation, patching, inventory, printing and other areas. Search for a feature or press F1 to open the current area's chapter when the key is available. Illustrations can be enlarged. The bundled content remains available in the desktop app offline."
+                }
+              },
+              {
+                "label": {
+                  "de": "Anleitungen für Rechner und Handy",
+                  "en": "Guides on computers and phones"
+                },
+                "text": {
+                  "de": "Die deutsch- und englischsprachigen Anleitungen sind auch auf der öffentlichen Website erreichbar. Wer ein Prüfprotokoll am Handy ausfüllt, kann aus dem Formular direkt zur passenden Anleitung für Geräteangaben und Fotos wechseln. Das hilft bei der Übergabe an Personen, die die Desktop-App am Prüfplatz gerade nicht geöffnet haben.",
+                  "en": "German and English guides are also available on the public website. A person completing a phone inspection can open the relevant instructions for fixture details and photos directly from the form. This helps hand over the task to people who do not have the desktop application open at the inspection point."
+                }
+              }
+            ],
             "new": [
               {
                 "label": {
@@ -222,6 +436,28 @@
             }
           },
           "sections": {
+            "practice": [
+              {
+                "label": {
+                  "de": "Farben zur aktuellen und nächsten Folie",
+                  "en": "Colours for the current and next slide"
+                },
+                "text": {
+                  "de": "Verbinde PGB Light über das lokale Netzwerk mit GottesdienstRegie. In der Folienfarben-Ansicht siehst du die laufende Folie und das nächste Element. Bei Bedarf hinterlegst du für ein bestimmtes Element eigene Farben und prüfst den Vorschlag vor der Übernahme in die Beleuchtung.",
+                  "en": "Connect PGB Light to GottesdienstRegie over the local network. The slide colour view shows the current slide and the next item. When needed, assign custom colours to a particular item and review the result before using it for lighting."
+                }
+              },
+              {
+                "label": {
+                  "de": "Ambiente für die Anlage abstimmen",
+                  "en": "Tuning ambient light for the rig"
+                },
+                "text": {
+                  "de": "Für die ausgewählten Geräte kannst du zwei Farben mischen oder abwechselnd verwenden. Die Sofort-Farbe eignet sich für einen bewussten manuellen Wechsel. Stelle Helligkeitsgrenze, Weißton und Übergang so ein, dass die Folienfarben zum Bühnenlicht und zu den Sichtverhältnissen im Raum passen.",
+                  "en": "For selected fixtures, you can mix two colours or alternate between them. The immediate colour action allows a deliberate manual change. Set the brightness ceiling, white tone and transition to suit the stage lighting and visibility in the room."
+                }
+              }
+            ],
             "new": [
               {
                 "label": {
@@ -267,6 +503,28 @@
             }
           },
           "sections": {
+            "practice": [
+              {
+                "label": {
+                  "de": "Bedienung für den Veranstaltungsbetrieb",
+                  "en": "Controls during events"
+                },
+                "text": {
+                  "de": "Die einfache Navigation bündelt die wichtigsten Wege zu Licht, Geräten und Hilfe. Über die Profi-Ansicht öffnest du die weiteren Arbeitsbereiche. Live spielen führt zu den Szenentasten. Licht programmieren öffnet den zur Show passenden Bearbeitungsbereich.",
+                  "en": "Simple navigation brings the main routes to lighting, fixtures and help together. Use the professional view to access the remaining workspaces. Play live opens the scene controls, while Programme lighting opens the editor appropriate to the show."
+                }
+              },
+              {
+                "label": {
+                  "de": "Zwischen Vorbereitung und Ausgabe wechseln",
+                  "en": "Switching between preparation and output"
+                },
+                "text": {
+                  "de": "Im Vorbereitungsmodus macht ein Hinweis die aktuelle Betriebsart sichtbar. Der Rückweg zum lokalen Betrieb und der Knopf für DMX sind direkt auffindbar. Vor einer Probe kannst du deshalb überprüfen, ob du an einem Vorbereitungsrechner arbeitest oder am Lichtpult für die tatsächliche Ausgabe bereit bist.",
+                  "en": "In preparation mode, a banner identifies the current operating mode. The return to local operation and the DMX button are easy to find. Before rehearsing, you can check whether you are working on a preparation computer or ready for real output at the console."
+                }
+              }
+            ],
             "new": [
               {
                 "label": {
@@ -322,6 +580,28 @@
             }
           },
           "sections": {
+            "practice": [
+              {
+                "label": {
+                  "de": "Pläne, Farben und Nachweise bearbeiten",
+                  "en": "Editing plans, colours and records"
+                },
+                "text": {
+                  "de": "Der Raum-Editor unterstützt Texte, Maßlinien, Sperren, Ansichten und den Bildexport. Aus Lightkey übernommene Bühnenzeichnungen dienen als Grundlage für eine überarbeitete Planung. Die Pipette übernimmt Farben am Bildschirm. Verlauf und Druckvermerke helfen, Ausgaben und Bearbeitungen einer Person zuzuordnen.",
+                  "en": "The room editor supports text, dimensions, locking, camera views and image export. Imported Lightkey stage drawings provide a starting point for revising a plan. The eyedropper samples colours on screen. History and print attribution help trace edits and documents to a person."
+                }
+              },
+              {
+                "label": {
+                  "de": "Installation und lokale KI",
+                  "en": "Installation and local AI"
+                },
+                "text": {
+                  "de": "Die Lizenzvereinbarung ist in den Installationsablauf und den ersten Start eingebunden. Die lokale KI kann bei Bedarf den Prozessor verwenden und fehlgeschlagene Downloads erneut versuchen. Prüfe aus Dokumenten gewonnene Kanalwerte im Profil-Editor anhand der Originalunterlage. Der Sprachwechsel liegt ab dieser Fassung in den Einstellungen und wird nach einem Neustart wirksam.",
+                  "en": "The licence agreement is included in installation and first launch. Local AI can use a CPU fallback and retry failed model downloads. Check channel values extracted from a document against the original in the profile editor. Language selection moved to Settings and takes effect after a restart."
+                }
+              }
+            ],
             "new": [
               {
                 "label": {
@@ -427,6 +707,28 @@
             }
           },
           "sections": {
+            "practice": [
+              {
+                "label": {
+                  "de": "Vom Grundriss zum Bühnenplan",
+                  "en": "From floor plan to stage plan"
+                },
+                "text": {
+                  "de": "Nutze eine Kirchen-, Saal- oder Bühnenvorlage und trage Abmessungen sowie Höhen in Metern ein. Ein vorhandenes Grundrissbild kann als Orientierung dienen. Positioniere Wände, Stufen, Empore und Scheinwerfer in der Draufsicht und überprüfe die Anordnung in 3D. Beim Ausdruck hilft der Maßstabsbalken bei der Einordnung.",
+                  "en": "Start with a church, hall or stage template and enter dimensions and heights in metres. An existing floor plan image can serve as a reference. Position walls, steps, galleries and fixtures in the top view and check their arrangement in 3D. The printed scale bar helps interpret the dimensions."
+                }
+              },
+              {
+                "label": {
+                  "de": "Definierte Szenen beim Start und Ende",
+                  "en": "Defined start and end scenes"
+                },
+                "text": {
+                  "de": "Eine Startszene kann beim Beginn der DMX-Ausgabe für einen wiederholbaren Lichtzustand sorgen. Für das Beenden lassen sich Szenen oder Lightkey-Cues auswählen. Prüfe die Reihenfolge und die Wirkung bei ausgeschaltetem Publikumsbetrieb. Für typische Gerätetypen gibt es allgemeine Profile, deren Kanalbelegung mit dem konkreten Modell abgeglichen werden muss.",
+                  "en": "A startup scene can establish a repeatable lighting state when DMX output begins. Scenes or Lightkey cues can also be selected for shutdown. Check their sequence and effect outside public operation. Generic profiles provide a starting point for common fixture types and must be checked against the exact model."
+                }
+              }
+            ],
             "new": [
               {
                 "label": {
@@ -512,6 +814,28 @@
             }
           },
           "sections": {
+            "practice": [
+              {
+                "label": {
+                  "de": "Bühnenplan teilen und drucken",
+                  "en": "Sharing and printing the stage plan"
+                },
+                "text": {
+                  "de": "Nutze die Draufsicht für die Orientierung und die drehbare 3D-Ansicht für Blickrichtungen und räumliche Abstände. Ein QR-Code auf dem Bühnenplan öffnet eine Handyansicht mit den darin enthaltenen Plandaten. Ausdrucke geben das Datum und die Uhrzeit ihres Stands an. Prüfe vor dem Weitergeben, welche Projektdaten im Plan sichtbar werden.",
+                  "en": "Use the top view for orientation and the rotating 3D view to inspect angles and spatial relationships. A QR code on the plan opens a phone view using the plan data it contains. Printouts show their date and time. Check which project details are visible before sharing a plan."
+                }
+              },
+              {
+                "label": {
+                  "de": "Geräteprofile und Ausgangsstatus",
+                  "en": "Fixture profiles and output status"
+                },
+                "text": {
+                  "de": "Gerätedefinitionen aus QLC+ ergänzen die vorhandene Bibliothek. Suche nach Hersteller und Modell und kontrolliere die angebotenen Modi anhand des Geräts. Die Statusleiste zeigt, ob ein Interface erkannt und einem Ausgang zugeordnet ist. So kann beim Aufbau zwischen der Auswahl eines Profils und der Einrichtung des tatsächlichen Ausgangs unterschieden werden.",
+                  "en": "QLC+ fixture definitions extend the existing library. Search by manufacturer and model and compare the available modes with the fixture. The status bar shows whether an interface has been detected and assigned. This helps distinguish profile selection from setting up the physical output."
+                }
+              }
+            ],
             "new": [
               {
                 "label": {
@@ -607,6 +931,28 @@
             }
           },
           "sections": {
+            "practice": [
+              {
+                "label": {
+                  "de": "Ruhigere Statusleiste im lokalen Betrieb",
+                  "en": "Quieter status bar in local operation"
+                },
+                "text": {
+                  "de": "Bei einer rein lokalen Show erscheinen Hinweise zur Firebase-Anmeldung und Cloud-Registrierung nicht ständig. Dadurch bleiben die Informationen zum aktuellen Arbeitsbereich und zur lokalen Technik leichter lesbar. Wer synchronisiert, kann den Zustand weiterhin im dafür vorgesehenen Bereich prüfen.",
+                  "en": "A fully local show no longer continually displays Firebase sign-in and cloud registration notices. This keeps the current workspace and local technical status easier to read. Users who synchronise can still check the status in the relevant workspace."
+                }
+              },
+              {
+                "label": {
+                  "de": "Cloud-Hinweise richtig einordnen",
+                  "en": "Interpreting cloud notices"
+                },
+                "text": {
+                  "de": "Ein ausgeblendeter Cloud-Hinweis bestätigt keine Übertragung. Öffne für gemeinsame Entwürfe das Synchronisationszentrum und kontrolliere dort Anmeldung, Freigaben und ausstehende Aktionen. Am lokalen Projekt und seiner Ausgabe ändert die aufgeräumte Statusanzeige nichts.",
+                  "en": "A hidden cloud notice does not confirm a transfer. For shared drafts, open the synchronisation centre and check sign-in, permissions and pending actions there. The tidier status bar does not change the local project or its output."
+                }
+              }
+            ],
             "fixed": [
               {
                 "label": {
@@ -635,6 +981,28 @@
             }
           },
           "sections": {
+            "practice": [
+              {
+                "label": {
+                  "de": "Lokale Projekte verwalten",
+                  "en": "Managing local projects"
+                },
+                "text": {
+                  "de": "Die Startseite bietet Zugriff auf die Projekte auf dem Rechner und auf die Funktionen zum Anlegen, Kopieren und Umbenennen. Beim Wechsel wird der Arbeitsstand gespeichert. Zum Kennenlernen eignet sich das separate Demo-Projekt. Die mitgelieferte Gottesdienst-Show lässt sich für Änderungen in eine bearbeitbare Kopie übernehmen.",
+                  "en": "The start page provides access to projects on the computer and to commands for creating, copying and renaming them. The current state is saved when switching. Use the separate demo project to learn the application. Make an editable copy of the bundled service show before changing it."
+                }
+              },
+              {
+                "label": {
+                  "de": "Vorlagen, Lichtpult und Modellbezug",
+                  "en": "Templates, console and model download"
+                },
+                "text": {
+                  "de": "Die importierten Lightkey-Live-Seiten werden als Ganzes an das Fenster angepasst. Neue Gerätesymbole erleichtern die Auswahl im Patch. Wird das lokale KI-Modell im Hintergrund bezogen, kann der erste Download abhängig von Netz und Rechner Zeit benötigen. Die Bedienoberfläche ist auf Deutsch und Englisch verfügbar.",
+                  "en": "Imported Lightkey live pages are scaled as a whole to fit the window. New fixture icons help with selection in the patch. When the local AI model downloads in the background, the first download can take time depending on the connection and computer. The interface is available in German and English."
+                }
+              }
+            ],
             "new": [
               {
                 "label": {
@@ -730,6 +1098,28 @@
             }
           },
           "sections": {
+            "practice": [
+              {
+                "label": {
+                  "de": "Handbücher lokal auswerten",
+                  "en": "Analysing manuals locally"
+                },
+                "text": {
+                  "de": "Nach dem einmaligen Modell-Download können Assistent und Profilanalyse lokal arbeiten. Die integrierte Verarbeitung liest PDF-Text und erkennt Schrift in Bildern auf Deutsch oder Englisch. Wähle die DMX-Tabelle zum richtigen Gerätemodell und Modus und überprüfe die vorgeschlagenen Werte. Nicht belegte Bereiche gehören zur manuellen Kontrolle.",
+                  "en": "After the one-time model download, the assistant and profile analyser can operate locally. Built-in document processing reads PDF text and recognises text in German or English images. Choose the DMX table for the correct model and mode and verify the proposed values. Unsupported ranges require manual checking."
+                }
+              },
+              {
+                "label": {
+                  "de": "Bibliothek und Gerätekategorien",
+                  "en": "Library and fixture categories"
+                },
+                "text": {
+                  "de": "Die integrierte Open Fixture Library bietet Profile vieler Hersteller und die Gerätekategorien erhalten eigene Symbole. Nutze Hersteller, Modell und Gerätetyp, um passende Treffer zu finden. Die Verarbeitung längerer Dokumente beansprucht Arbeitsspeicher und Rechenzeit. Bei einem großen Handbuch kann die gezielte Auswahl der relevanten Seiten helfen.",
+                  "en": "The built-in Open Fixture Library supplies profiles from many manufacturers, and each fixture category has its own icon. Search by manufacturer, model and fixture type. Processing long documents uses memory and compute resources. Selecting the relevant pages can help when working with a large manual."
+                }
+              }
+            ],
             "new": [
               {
                 "label": {
@@ -818,6 +1208,28 @@
             }
           },
           "sections": {
+            "practice": [
+              {
+                "label": {
+                  "de": "Arbeitsplatz sperren",
+                  "en": "Locking the workstation"
+                },
+                "text": {
+                  "de": "Die App-Sperre kann im Live-Bereich oder für die gesamte Bedienung gelten. Lege fest, wann sie aktiviert wird, und prüfe vor einer Veranstaltung, wie der verantwortliche Bediener wieder Zugriff erhält. Das hilft besonders bei gemeinsam verwendeten Rechnern oder wenn der Platz kurz unbeaufsichtigt ist.",
+                  "en": "The app lock can apply to live controls or to the whole workspace. Decide when it is enabled and check before an event how the responsible operator will regain access. This helps on a shared workstation or when the console is briefly unattended."
+                }
+              },
+              {
+                "label": {
+                  "de": "Prüfportal und gemeinsamer Szenenplan",
+                  "en": "Inspection portal and shared scene plan"
+                },
+                "text": {
+                  "de": "Prüfprotokolle und der Online-Szenenplan erhalten öffentliche HTTPS-Adressen als Einstieg. Welche Daten oder Aktionen anschließend verfügbar sind, hängt von den erteilten Zugängen und den Firestore-Regeln ab. Prüfe nach deren Aktualisierung einen freigegebenen Link und die Übernahme eines Projekts mit mehr als 32 Geräten.",
+                  "en": "Inspection reports and the online scene plan gain public HTTPS entry pages. The data and actions available afterwards depend on the granted access and Firestore rules. After updating the rules, test a shared link and adoption of a project with more than 32 fixtures."
+                }
+              }
+            ],
             "new": [
               {
                 "label": {
@@ -906,6 +1318,28 @@
             }
           },
           "sections": {
+            "practice": [
+              {
+                "label": {
+                  "de": "Stream Deck einrichten und testen",
+                  "en": "Setting up and testing Stream Deck"
+                },
+                "text": {
+                  "de": "Beende die Elgato-Software vor der USB-Verbindung mit PGB Light. Wähle eine passende Belegung und teste Transport, Szenen und Regler nacheinander. Farben, Beschriftungen und Rückmeldungen am Display helfen während einer Probe, die aktive Szene und den nächsten GO-Schritt am Gerät zu erkennen.",
+                  "en": "Quit the Elgato software before letting PGB Light connect over USB. Choose a suitable mapping and test transport, scenes and faders in turn. Colours, labels and display feedback help identify the active scene and next GO step during rehearsal."
+                }
+              },
+              {
+                "label": {
+                  "de": "Freigaben und Notfalltaste",
+                  "en": "Authorisation and emergency key"
+                },
+                "text": {
+                  "de": "Die Tastenbelegung wird mit dem Projekt gespeichert. Die Notfalltaste hat eine Haltezeit und ruft je nach Einrichtung entweder den geprüften zusätzlichen Notfallplan auf oder hält das laufende DMX-Signal. Prüfe die gewählte Funktion mit dem verantwortlichen Bediener. Das Verlassen des Zustands geschieht am Lichtpult.",
+                  "en": "The mapping is saved with the project. The emergency key has a hold time and, depending on configuration, invokes the approved supplementary emergency plan or holds the current DMX signal. Check the selected action with the responsible operator. Leave that state at the console."
+                }
+              }
+            ],
             "new": [
               {
                 "label": {
@@ -994,6 +1428,28 @@
             }
           },
           "sections": {
+            "practice": [
+              {
+                "label": {
+                  "de": "Lichtfarben und Positionen gestalten",
+                  "en": "Designing colours and positions"
+                },
+                "text": {
+                  "de": "Im Lightkey-Bereich lassen sich Farben am Farbrad auswählen und als Favoriten speichern. Das Positionsfeld erleichtert die Programmierung von Pan und Tilt. Die grafisch dargestellten Lichtstrahlen dienen als Vorschau. Prüfe Bewegungsrichtungen und Grenzen mit den tatsächlichen Geräten, bevor du den Look live verwendest.",
+                  "en": "In the Lightkey workspace, choose colours on the wheel and store them as favourites. The position field helps programme pan and tilt. Drawn beams are a preview. Check movement directions and limits on the actual fixtures before using the look live."
+                }
+              },
+              {
+                "label": {
+                  "de": "Arbeitsbereiche und Sicherheitswissen finden",
+                  "en": "Finding workspaces and safety guidance"
+                },
+                "text": {
+                  "de": "Die Übersicht bündelt die Bereiche mit Direktlinks. Der gegliederte Sicherheitsleitfaden führt zu Störungen, Prüfungen, Sicherheitsbeleuchtung und Notfallfunktionen. Die überarbeitete Lightkey-Navigation hält Seiten und Werkzeuge zusammen und behebt den Fehler, bei dem der Bereich auf fremden Seiten sichtbar blieb.",
+                  "en": "The overview brings together the workspaces with direct links. The structured safety guide points to faults, inspections, emergency lighting and emergency functions. Revised Lightkey navigation keeps pages and tools together and fixes the workspace appearing on unrelated pages."
+                }
+              }
+            ],
             "new": [
               {
                 "label": {
@@ -1107,6 +1563,28 @@
             }
           },
           "sections": {
+            "practice": [
+              {
+                "label": {
+                  "de": "Effekte und Pixel für eine Szene programmieren",
+                  "en": "Programming effects and pixels for a scene"
+                },
+                "text": {
+                  "de": "Wähle im Effekt-Editor eine Vorlage und passe Tempo, Größe und Verteilung an. Bearbeite Presets und Sequenzen getrennt von den Bedienelementen für den Auftritt. Bei LED-Bars und anderen Mehrfachgeräten solltest du die Zuordnung der Segmente an der realen Anlage prüfen, bevor du Lauflichter oder Auffächerungen speicherst.",
+                  "en": "Choose an effect template and adjust tempo, size and spread. Edit presets and sequences independently of the controls used for a performance. For LED bars and other multi-cell fixtures, check segment mapping on the actual rig before saving chases or spread effects."
+                }
+              },
+              {
+                "label": {
+                  "de": "Live-Seiten und wiederhergestellte Werte",
+                  "en": "Live pages and restored values"
+                },
+                "text": {
+                  "de": "Zwei Live-Seiten können nebeneinander liegen. Prioritäten und Überblendkurven bestimmen, wie Cues zusammentreffen. Die Sperre kann einzelne Bedienhandlungen begrenzen. Nach einem Neustart können gespeicherte Cues, Masterwerte und Tempo wieder erscheinen. Kontrolliere deshalb den wiederhergestellten Zustand vor der Ausgabe.",
+                  "en": "Two live pages can sit side by side. Priorities and fade curves determine how cues combine. The lock can restrict specific actions. Saved cues, master values and tempo can reappear after a restart. Check the restored state before enabling output."
+                }
+              }
+            ],
             "new": [
               {
                 "label": {
@@ -1225,6 +1703,28 @@
             }
           },
           "sections": {
+            "practice": [
+              {
+                "label": {
+                  "de": "Versionen und Cloud-Rechte verfolgen",
+                  "en": "Tracking versions and cloud permissions"
+                },
+                "text": {
+                  "de": "Die Versionshistorie ist unter Updates und Version nach Versionslinien gegliedert. In der Synchronisation können berechtigte Personen neue Beitrittsanfragen behandeln und Rollen verwalten. Nach einem Neustart kann eine gespeicherte Sitzung die Verbindung wiederherstellen und neue Projektfreigaben abrufen.",
+                  "en": "The version history in Updates and Version is grouped by release line. In synchronisation, authorised users can handle join requests and manage roles. A stored session can reconnect after a restart and retrieve new project approvals."
+                }
+              },
+              {
+                "label": {
+                  "de": "Projekte und Inventar übertragen",
+                  "en": "Transferring projects and inventory"
+                },
+                "text": {
+                  "de": "Komprimierte Übertragung erleichtert die Synchronisation umfangreicher Projekte. Zusätzlich steht eine revisionierte Inventarsicherung einschließlich zugehöriger Protokolle und Fotos zur Verfügung. Beim Übernehmen einer Sicherung wird der lokale Bestand vorher gesichert. Prüfe die passende Revision und aktualisierte Firestore-Regeln vor der ersten Nutzung.",
+                  "en": "Compressed transfer helps synchronise large projects. Revisioned inventory backups include associated reports and photos. The local inventory is backed up before adopting a backup. Check the selected revision and updated Firestore rules before first use."
+                }
+              }
+            ],
             "new": [
               {
                 "label": {
@@ -1313,6 +1813,28 @@
             }
           },
           "sections": {
+            "practice": [
+              {
+                "label": {
+                  "de": "Eine Lightkey-Show übernehmen",
+                  "en": "Adopting a Lightkey show"
+                },
+                "text": {
+                  "de": "Importiere eine .lightkeyproj-Datei und prüfe den Bericht zu Geräten, Profilen, Bühnenpositionen und Live-Seiten. Vergleiche den Patch mit der realen Anlage, bevor du weiterprogrammierst. Presets, Sequenzen und Cues lassen sich anschließend über die zugehörigen Lightkey-Arbeitsbereiche im Projekt ansehen.",
+                  "en": "Import a .lightkeyproj file and review the report for fixtures, profiles, stage positions and live pages. Compare the patch with the real rig before programming further. Presets, sequences and cues can then be inspected in their Lightkey workspaces within the project."
+                }
+              },
+              {
+                "label": {
+                  "de": "Wiedergabe und externe Zuordnungen prüfen",
+                  "en": "Checking playback and external mappings"
+                },
+                "text": {
+                  "de": "Prioritäten, Ein- und Ausblendzeiten sowie Blind und Freeze steuern, wie mehrere Cues zusammenwirken. Beim Einsatz von MIDI, OSC oder Tastatur prüfe die Zuordnungen einzeln. Proprietäre Effekte stellen in dieser Fassung eine Annäherung dar. Bewegungen und Cuelisten verdienen nach dem Import einen eigenen Test.",
+                  "en": "Priorities, fade-in and fade-out timing, Blind and Freeze determine how cues combine. When using MIDI, OSC or the keyboard, check mappings individually. Proprietary effects are approximated in this version. Movement and cue lists should be tested separately after importing."
+                }
+              }
+            ],
             "new": [
               {
                 "label": {
@@ -1380,6 +1902,28 @@
             }
           },
           "sections": {
+            "practice": [
+              {
+                "label": {
+                  "de": "Update planen und verfolgen",
+                  "en": "Planning and tracking an update"
+                },
+                "text": {
+                  "de": "Die installierte Anwendung kann Updates suchen, den Download verfolgen und die Installation zum Beenden vormerken. Prüfe den gewählten Kanal und entscheide, wann ein Neustart möglich ist. Der Übergang von Version 0.12.0 öffnet noch den bisherigen Installer. Plane die Aktualisierung außerhalb einer laufenden Show.",
+                  "en": "The installed application can check for updates, track the download and schedule installation on quit. Check the selected channel and decide when a restart is possible. Upgrading from 0.12.0 still opens the previous installer. Schedule the update outside a running show."
+                }
+              },
+              {
+                "label": {
+                  "de": "Lichtpult und Navigation erkennen",
+                  "en": "Recognising the console and navigation"
+                },
+                "text": {
+                  "de": "Petrol-Akzent, Systemschrift und einheitliche Symbole werden in PGB Light und GottesdienstRegie aufeinander abgestimmt. Die Ausgabeschaltfläche hebt den aktiven DMX-Zustand farblich hervor. Die Textbeschriftung bleibt die Orientierung, wenn die Farbe allein im Arbeitsumfeld schlecht erkennbar ist.",
+                  "en": "The petrol accent, system font and consistent icons align PGB Light and GottesdienstRegie. The output button highlights active DMX output in colour. Its text remains a reference when colour alone is hard to distinguish in the working environment."
+                }
+              }
+            ],
             "new": [
               {
                 "label": {
@@ -1448,6 +1992,28 @@
             }
           },
           "sections": {
+            "practice": [
+              {
+                "label": {
+                  "de": "Start und Anzeige am Lichtrechner",
+                  "en": "Startup and display at the console"
+                },
+                "text": {
+                  "de": "In den Desktop-Einstellungen kann PGB Light bei der Anmeldung geöffnet und der Bildschirm während des Betriebs wach gehalten werden. Prüfe nach einer Neuanmeldung, ob die Einstellungen wie vorgesehen greifen. Das Starten der App und die Freigabe des DMX-Ausgangs sind getrennte Schritte.",
+                  "en": "Desktop settings can open PGB Light at sign-in and keep the display awake during operation. After signing in again, check that the settings work as intended. Opening the application and enabling DMX output are separate steps."
+                }
+              },
+              {
+                "label": {
+                  "de": "Prüfung per Smartphone erfassen",
+                  "en": "Recording an inspection on a phone"
+                },
+                "text": {
+                  "de": "Erzeuge den Prüf-Link für das betreffende Gerät und öffne ihn per QR-Code am Handy. Dokumentiere den Zustand mit den erforderlichen Angaben und bis zu drei Fotos. Zur Inventarsuche kann der Scanner Codes aus Kamera, Bilddatei oder Eingabe lesen. Kontrolliere das empfangene Protokoll vor Druck oder PDF-Ausgabe.",
+                  "en": "Generate the inspection link for the relevant fixture and open it on a phone via QR code. Record its condition with the required details and up to three photos. For inventory lookup, the scanner can read codes from the camera, image files or manual entry. Check the received report before printing or exporting to PDF."
+                }
+              }
+            ],
             "new": [
               {
                 "label": {
@@ -1514,6 +2080,28 @@
             }
           },
           "sections": {
+            "practice": [
+              {
+                "label": {
+                  "de": "Betriebsunterlagen und Offline-Projekte",
+                  "en": "Operating records and offline projects"
+                },
+                "text": {
+                  "de": "Prüfungen, Wartungen, Veranstaltungen, Übergaben und Störungen erhalten eigene Protokolle. Nutze Druck und Unterschriftsfeld für die Übergabe der Unterlagen. Eine Show im Format .pgblight kann unabhängig vom Lichtplatz vorbereitet und vor der Übernahme mit einer anderen Revision verglichen werden.",
+                  "en": "Inspections, maintenance, events, handovers and faults have their own reports. Use printing and the signature field to hand over records. A .pgblight show can be prepared away from the console and compared with another revision before adoption."
+                }
+              },
+              {
+                "label": {
+                  "de": "Musik, Zeitcode und Bedienung",
+                  "en": "Music, timecode and operation"
+                },
+                "text": {
+                  "de": "Die Musikshow analysiert Audio lokal und kann eine stroboskopfreie AutoShow nutzen. Für passende Zuspieler stehen Zeitcode- und Temposchnittstellen wie MIDI Timecode, SMPTE LTC, Ableton Link und OS2L bereit. Wähle vor einem Test die tatsächliche Quelle und kontrolliere den Ablauf mit der Anlage und dem verwendeten Programm.",
+                  "en": "Music shows analyse audio locally and can use a strobe-free AutoShow. Compatible sources can use timecode and tempo interfaces such as MIDI Timecode, SMPTE LTC, Ableton Link and OS2L. Select the actual source before testing and check the sequence against the rig and the software in use."
+                }
+              }
+            ],
             "new": [
               {
                 "label": {
@@ -1580,6 +2168,28 @@
             }
           },
           "sections": {
+            "practice": [
+              {
+                "label": {
+                  "de": "EUROLITE unter macOS zuordnen",
+                  "en": "Assigning EUROLITE on macOS"
+                },
+                "text": {
+                  "de": "Die Ausgabeansicht zeigt die erkannten seriellen Anschlüsse sowie die direkte USB-Option für das MK2. Wähle den zur tatsächlichen Einrichtung passenden Weg und ordne ihn dem betreffenden Universum zu. Die Anschlussprüfung kann den Zugriff kontrollieren, ohne DMX-Frames an Scheinwerfer zu senden.",
+                  "en": "Output settings list detected serial ports and the MK2 direct USB option. Select the route that suits the installation and assign it to the relevant universe. The connection check can verify access without sending DMX frames to fixtures."
+                }
+              },
+              {
+                "label": {
+                  "de": "Belegte Ports erkennen",
+                  "en": "Identifying ports in use"
+                },
+                "text": {
+                  "de": "Wenn ein anderer Prozess das Interface belegt, helfen die Hinweise am Anschluss bei der Eingrenzung. Beende gegebenenfalls das andere Lichtprogramm, suche erneut nach Hardware und überprüfe die aktuelle Zuordnung. Starte die Ausgabe erst, wenn der Anschluss zum vorgesehenen Universum passt.",
+                  "en": "If another process has the interface open, the port message helps diagnose it. Quit the other lighting application as needed, scan for hardware again and verify the current assignment. Start output only when the port belongs to the intended universe."
+                }
+              }
+            ],
             "new": [],
             "improved": [
               {
@@ -1611,6 +2221,28 @@
             }
           },
           "sections": {
+            "practice": [
+              {
+                "label": {
+                  "de": "Neue Universen gezielt verbinden",
+                  "en": "Connecting new universes deliberately"
+                },
+                "text": {
+                  "de": "Ein neues Universum erhält zunächst keinen physischen Ausgang. Wähle das erkannte Interface und bestätige die Zuordnung erst nach Abgleich von Anschluss und Seriennummer. So kann ein Patch vorbereitet werden, bevor er am vorgesehenen Arbeitsplatz an die Anlage gebunden wird.",
+                  "en": "New universes begin without a physical output. Select the detected interface and confirm the assignment after checking its port and serial number. This lets users prepare a patch before connecting it to the installation at the intended workstation."
+                }
+              },
+              {
+                "label": {
+                  "de": "Cloud-Zugriff überprüfen",
+                  "en": "Checking cloud access"
+                },
+                "text": {
+                  "de": "Die Cloud-Verwaltung stoppt, wenn Entwürfe öffentlich lesbar sind. Für gemeinsame Projekte müssen die dafür bestimmten Konten und Regeln eingerichtet sein. Der Hinweis betrifft die Cloud-Funktion. Die Arbeitsplatz- und Gerätezuordnung findet weiterhin im lokalen Projekt statt.",
+                  "en": "Cloud management stops when drafts are publicly readable. Set up the intended accounts and rules before using shared projects. The notice concerns cloud functionality. Workstation and fixture assignments are still managed in the local project."
+                }
+              }
+            ],
             "new": [],
             "improved": [
               {
@@ -1653,6 +2285,28 @@
             }
           },
           "sections": {
+            "practice": [
+              {
+                "label": {
+                  "de": "Arbeitsfläche vom Patch bis zur Live-Show",
+                  "en": "Workspace from patch to live show"
+                },
+                "text": {
+                  "de": "Der Inspector zeigt Geräteinformationen neben dem Arbeitsbereich. Suche, DMX-Monitor und unterschiedliche Darstellungsmodi unterstützen die Bedienung. Richte eine Szenenfläche mit Gruppenmastern und Überblendungen ein und kontrolliere während einer Probe, welche Aktionen sich für Flash oder Solo eignen.",
+                  "en": "The inspector displays fixture information alongside the workspace. Search, the DMX monitor and display modes aid operation. Set up a scene surface with group masters and fades, then use a rehearsal to check which actions are appropriate for Flash and Solo."
+                }
+              },
+              {
+                "label": {
+                  "de": "Inventar, Ausdrucke und Entwürfe",
+                  "en": "Inventory, printouts and drafts"
+                },
+                "text": {
+                  "de": "Plane Ausleihen, Prüfungen und Beschaffung über die zugehörigen Inventarbereiche. Druckvorschau, PDF-Ausgabe und der Etiketteneditor helfen bei der Vorbereitung physischer Unterlagen. Gemeinsame Projektentwürfe werden revisioniert. Vergleiche eine Freigabe mit dem lokalen Projekt, bevor du sie bei der Show einsetzt.",
+                  "en": "Plan loans, inspections and procurement in the relevant inventory areas. Print preview, PDF output and the label editor help prepare paperwork. Shared drafts are revisioned. Compare a release with the local project before using it in a show."
+                }
+              }
+            ],
             "new": [
               {
                 "label": {
@@ -1729,6 +2383,28 @@
             }
           },
           "sections": {
+            "practice": [
+              {
+                "label": {
+                  "de": "Modi, Adressen und Universen planen",
+                  "en": "Planning modes, addresses and universes"
+                },
+                "text": {
+                  "de": "In der Gerätebibliothek wählst du ein Profil und den zugehörigen DMX-Modus. Der Patch ordnet die Geräte zu Universen und Startadressen zu. Überprüfe bei mehreren Universen, ob alle Geräte dem vorgesehenen Signalweg zugeordnet sind und die Kanalzahl zum eingestellten Modus passt.",
+                  "en": "In the fixture library, select a profile and its DMX mode. The patch assigns fixtures to universes and start addresses. With multiple universes, check that each fixture follows the intended signal path and that the channel count matches its configured mode."
+                }
+              },
+              {
+                "label": {
+                  "de": "Technischen Bestand erfassen",
+                  "en": "Recording technical inventory"
+                },
+                "text": {
+                  "de": "Die lokale Datenbank bietet eine Grundlage, um vorhandene Geräte zusätzlich zum Patch zu dokumentieren. Eine Inventarnummer bleibt als organisatorische Kennung hilfreich, auch wenn ein Gerät eine andere DMX-Adresse erhält. Sichere Projekt- und Inventardaten mit Blick auf die konkrete Installation.",
+                  "en": "The local database provides a place to document equipment in addition to the patch. An inventory ID remains useful as an organisational reference even if a fixture's DMX address changes. Back up project and inventory data for the installation."
+                }
+              }
+            ],
             "new": [
               {
                 "label": {
@@ -1785,6 +2461,18 @@
             }
           },
           "sections": {
+            "practice": [
+              {
+                "label": {
+                  "de": "Direkte MK2-Ausgabe einrichten",
+                  "en": "Configuring direct MK2 output"
+                },
+                "text": {
+                  "de": "Diese Fassung ergänzt die serielle FTDI-Ausgabe für das EUROLITE USB-DMX512 PRO MK2. Beim Einrichten gehört der aktuelle Anschluss des Interfaces zum betreffenden Patch. Prüfe den tatsächlich erkannten Anschluss und nutze bei Testausgaben einen bekannten Scheinwerfer samt dokumentiertem Modus.",
+                  "en": "This version adds serial FTDI output for the EUROLITE USB-DMX512 PRO MK2. During setup, the detected interface port belongs to the corresponding patch. Check the actual port and use a known fixture with a documented mode when testing."
+                }
+              }
+            ],
             "new": [
               {
                 "label": {
@@ -1816,6 +2504,18 @@
             }
           },
           "sections": {
+            "practice": [
+              {
+                "label": {
+                  "de": "Monitor im passenden Betriebszustand",
+                  "en": "Monitoring in the appropriate state"
+                },
+                "text": {
+                  "de": "Die Kanalansicht ist an eine laufende Hardware-Ausgabe gekoppelt. Bei ausgeschalteter Ausgabe blendet sie die Kanalwerte aus. Startet die Verbindung, kann die Anzeige zur Orientierung beim Abgleich von Szene, Adresse und tatsächlicher Ausgabe verwendet werden. Die Reaktion an der Leuchte muss separat überprüft werden.",
+                  "en": "The channel display is tied to active hardware output and hides channel values while output is off. After the connection starts, it helps to compare the scene, address and outgoing values. The physical response at the fixture still needs to be checked separately."
+                }
+              }
+            ],
             "new": [],
             "improved": [],
             "fixed": [
@@ -1847,6 +2547,18 @@
             }
           },
           "sections": {
+            "practice": [
+              {
+                "label": {
+                  "de": "Erkannte Hardware für die Ausgabe verwenden",
+                  "en": "Using detected hardware for output"
+                },
+                "text": {
+                  "de": "Diese Ausgabeform arbeitet mit geprüften USB-DMX-Interfaces. Vor einem Test wählst du die erkannte Hardware und kontrollierst den Anschluss an der Installation. Ein vorbereiteter Lichtzustand kann erst über einen eingerichteten, gestarteten Ausgang an die wirklichen Geräte gesendet werden.",
+                  "en": "Output in this version uses verified USB-DMX interfaces. Select the detected hardware and check the connection to the installation before a test. A prepared lighting state can reach real fixtures once a configured output has started."
+                }
+              }
+            ],
             "new": [],
             "improved": [
               {
@@ -1883,6 +2595,18 @@
             }
           },
           "sections": {
+            "practice": [
+              {
+                "label": {
+                  "de": "Geräte räumlich anordnen",
+                  "en": "Positioning fixtures in space"
+                },
+                "text": {
+                  "de": "Platziere Scheinwerfer im Bühnenplan an den vorgesehenen Positionen und nutze die Anordnung zur Orientierung beim Programmieren. Die einzelnen Geräte können für einen Look separat bearbeitet werden. Vergleiche die Ansicht beim Aufbau mit den tatsächlichen Positionen und dem Patch.",
+                  "en": "Place fixtures in their planned positions in the stage view and use the layout as a reference when programming. Individual fixtures can be edited separately within a look. During setup, compare the view with the real positions and the patch."
+                }
+              }
+            ],
             "new": [
               {
                 "label": {
@@ -1919,6 +2643,18 @@
             }
           },
           "sections": {
+            "practice": [
+              {
+                "label": {
+                  "de": "Einen Look vom Patch bis zur Show vorbereiten",
+                  "en": "Preparing a look from patch to show"
+                },
+                "text": {
+                  "de": "Der Patch ist der Ort für Geräte und Adressen. Im Programmer stellst du einen Lichtzustand zusammen. Im separaten Live-Bereich bedienst du die für die Veranstaltung vorgesehenen Szenen. Die Unterteilung erleichtert die Übergabe zwischen der Person, die eine Show vorbereitet, und der Person am Lichtpult.",
+                  "en": "The patch is where fixtures and addresses are managed. In the programmer, you build a lighting state. The live workspace contains the scenes prepared for the event. This separation helps hand over a show between the person preparing it and the person at the console."
+                }
+              }
+            ],
             "new": [
               {
                 "label": {
@@ -1955,6 +2691,18 @@
             }
           },
           "sections": {
+            "practice": [
+              {
+                "label": {
+                  "de": "Oberfläche, Downloads und gemeinsamer Plan",
+                  "en": "Appearance, downloads and the shared plan"
+                },
+                "text": {
+                  "de": "Die Menüs sind auf Deutsch verfügbar und die Darstellung kann hell, dunkel oder an die Systemeinstellung angepasst werden. Bei der Updatesuche hilft eine Prüfsumme, die Integrität des Downloads zu überprüfen. Der Online-Szenenplan unterstützt die gemeinsame Vorbereitung ergänzend zur Arbeit am Lichtrechner.",
+                  "en": "Menus are available in German and the appearance can be light, dark or follow the system setting. Update checks use a checksum to help verify download integrity. The online scene plan supports shared preparation alongside work at the console."
+                }
+              }
+            ],
             "new": [
               {
                 "label": {
@@ -2001,6 +2749,18 @@
             }
           },
           "sections": {
+            "practice": [
+              {
+                "label": {
+                  "de": "Szenen für einen Gottesdienst ordnen",
+                  "en": "Organising scenes for a service"
+                },
+                "text": {
+                  "de": "Die Szenentasten sind auf das wiederholte Abrufen vorbereiteter Lichtstimmungen im Gottesdienst ausgerichtet. Verwende eindeutige Namen, damit bei Übergaben erkennbar bleibt, welche Taste zu welchem Teil des Ablaufs gehört. Das Gemeinde-Logo kennzeichnet die Oberfläche.",
+                  "en": "Scene buttons are designed to recall prepared lighting states throughout a service. Clear names help another operator identify the button for each part of the service during handover. The congregation logo identifies the interface."
+                }
+              }
+            ],
             "new": [
               {
                 "label": {
@@ -2037,6 +2797,18 @@
             }
           },
           "sections": {
+            "practice": [
+              {
+                "label": {
+                  "de": "Passendes Installationspaket auswählen",
+                  "en": "Choosing the correct installer"
+                },
+                "text": {
+                  "de": "Für macOS stehen getrennte DMG-Dateien für Apple-Chip und Intel zur Verfügung. Für Windows gibt es eine ausführbare Installationsdatei. Prüfe zuerst das Betriebssystem und beim Mac den Prozessor. Die Installationsdatei richtet die Desktop-Anwendung ein, mit der anschließend das Lichtprojekt verwaltet wird.",
+                  "en": "macOS uses separate DMG files for Apple silicon and Intel. Windows has an executable installer. First check your operating system and, on a Mac, its processor. The installer sets up the desktop application used to work with the lighting project."
+                }
+              }
+            ],
             "new": [
               {
                 "label": {
@@ -2073,6 +2845,18 @@
             }
           },
           "sections": {
+            "practice": [
+              {
+                "label": {
+                  "de": "Früher Stand der Desktop-Anwendung",
+                  "en": "Early desktop application"
+                },
+                "text": {
+                  "de": "Diese Fassung dokumentiert den frühen Desktop-Stand für macOS und Windows. Sie dient in der Versionshistorie als Ausgangspunkt vor den späteren getrennten Installationspaketen, den eigenen Arbeitsbereichen für Patch und Programmer und dem Ausbau der Gerätebibliothek. Die genannten späteren Arbeitsabläufe sind in ihren jeweiligen Versionshinweisen beschrieben.",
+                  "en": "This entry records the early desktop state for macOS and Windows. It provides a starting point in the history before the later separate installers, patch and programmer workspaces, and expanded fixture library. Those later workflows are described in their respective release notes."
+                }
+              }
+            ],
             "new": [],
             "improved": [],
             "fixed": [],

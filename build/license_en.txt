@@ -1,41 +1,74 @@
-PGB Light (Lichtregie) – End User License Agreement
+PGB Light (Lichtregie) – End User Licence Agreement
 
-Version: December 2026
+Effective date: 23 December 2026 · Version 2026-12-23
 
-Please read this agreement before installing. By installing or using PGB Light you agree to it. If you do not agree, do not install or use the software.
+Please read this agreement before installing PGB Light. By accepting it in the installer or on first launch, you agree to the terms for using PGB Light. If you decline, you can cancel the installation or exit the application.
 
-1. Subject
-PGB Light is software for controlling stage and room lighting (DMX), developed for the worship and event technology of Philippus Gemeinde Bielefeld. It is published by the owner of the GitHub account "cmoere" (the "Publisher").
+1. Software and publisher
+1.1 PGB Light is an application for stage and room lighting. Features include fixture and output setup, lighting show planning, live control, inventory, documentation and inspection reports.
+1.2 The application was developed for worship and event production at Philippus Gemeinde Bielefeld. The publisher of this version is the owner of the GitHub account “cmoere”. The public project is at https://github.com/cmoere/lichtregie.
+1.3 This agreement applies to the application and bundled documentation supplied by the publisher. Third-party components and connected services are subject to the terms described in sections 4 and 8.
 
-2. Licence
-2.1 You receive a simple, free of charge, perpetual and non-transferable right to install the software on your own devices and to use it for private, church, non-profit and commercial events.
-2.2 You may pass on the unmodified installation files free of charge, provided this agreement is included.
-2.3 You may not sell or rent out the software, remove copyright or licence notices, or distribute modified versions under the name "PGB Light" or "Lichtregie".
-2.4 All rights not expressly granted remain with the Publisher.
+2. Permitted use
+2.1 The publisher grants you a non-exclusive, free, perpetual and non-transferable right to install and use PGB Light on devices you own or devices made available to you with the owner's consent.
+2.2 You may use it for personal, church, charitable and commercial purposes. These include rehearsals, ticketed events, technical planning and show preparation at another workstation.
+2.3 You may retain and share your own project files, printed documents, reports and backups with authorised people within the scope of your rights. Project data can include material subject to others' rights, including images, music, plans and manufacturer's documents.
+2.4 A separate agreement with a hardware, network or service provider may be required to use its products or services. Using PGB Light does not create an agreement with those providers.
 
-3. Third-party components
-The software contains third-party components (e.g. Electron, three.js, Lucide, fixture data from the Open Fixture Library and QLC+, node-llama-cpp, the Qwen3 AI model). They are governed exclusively by their own licences (including MIT, ISC, Apache-2.0). The full list is available in the software under Settings > Licences and online at https://cmoere.github.io/lichtregie/lizenzen/. This agreement does not restrict any rights under those licences.
+3. Redistribution and rights in the software
+3.1 You may redistribute unchanged installers free of charge if this agreement and the bundled licence notices accompany them. The public download provides recipients with installers for the supported operating systems and their checksums.
+3.2 You may not sell or rent the software for payment, remove copyright or licence notices, or distribute modified versions under the name “PGB Light” or “Lichtregie”.
+3.3 Rights not granted by this agreement remain with the relevant rights holder. Statutory rights and rights under separate component licences remain unaffected.
+3.4 References to manufacturers, fixtures or formats describe features and compatibility. Their trademarks and product images are subject to their respective owners' rights.
 
-4. Safety
-4.1 The software sends commands to real devices. Moving lights, fog and haze machines, strobes, lasers, pyrotechnics and switched channels can endanger people and property.
-4.2 You are responsible for ensuring that the set-up, connection, rigging (safety cables), power supply and operation of connected devices comply with applicable regulations and manufacturer instructions, and that a competent person is present during use.
-4.3 Fixture profiles, channel layouts, AI answers and suggestions may contain errors. Check them against the manufacturer's manual before use.
-4.4 Never rely on the software alone for safety-relevant tasks (e.g. emergency lighting, escape routes).
+4. Third-party components and content
+4.1 PGB Light includes Electron, three.js, Lucide, fixture data from the Open Fixture Library and QLC+, and software for local document processing and AI. Enabling the model download obtains a separately licensed model.
+4.2 Those components have their own licences, such as MIT, ISC and Apache-2.0. Licence notices are available in the application and at https://cmoere.github.io/lichtregie/lizenzen/. This agreement does not limit rights granted by those licences.
+4.3 You must have the necessary rights to use imported show files, manuals, media or images. Before sharing a project, check whether those rights also cover redistribution of the included files and data.
 
-5. Warranty and liability
-5.1 The software is provided free of charge. The Publisher is therefore liable only for intent and gross negligence (by analogy to sections 521 and 599 of the German Civil Code).
-5.2 This does not affect liability for injury to life, body or health, liability under the German Product Liability Act, or liability for fraudulently concealed defects.
-5.3 The Publisher does not warrant that the software is error-free, uninterrupted, or works with particular devices or interfaces. Back up your projects regularly.
+5. Safe setup and operation
+5.1 DMX commands can act immediately on real equipment. Before a rehearsal or event, check power, mounting, safety attachments and cabling as well as the rules for transporting, installing and operating the equipment. Follow applicable law, accident prevention rules and manufacturer instructions.
+5.2 People in charge on site must be familiar with the installation and controls. A fixture can move at power-up or when a signal changes. Keep the range of movement and heat clearances unobstructed. Use special effects only with the required approval and qualified supervision.
+5.3 Consider the hazards of bright light, strobes, fog, heat, electrical loads and mechanical movement. Agree with the responsible person which equipment is approved for automated operation and how it can be stopped safely on site.
+5.4 Required emergency lighting, exit signs, fire protection and other safety equipment must work independently of show control. Blackout, output hold and the supplementary emergency mode are show control features. They do not replace dedicated safety equipment or a physical means of stopping the installation.
+5.5 After changes to the installation, profiles, scenes, output assignments or software, test the affected parts outside public operation. Establish in advance what fixtures do after a signal interruption, an interface shutdown or a restart.
 
-6. Data
-6.1 Projects, inventory and settings are stored locally on your computer.
-6.2 Data is only transmitted when you use an online feature yourself (e.g. the shared online workspace via Google Firebase, updates from GitHub, downloading the AI model). After the download, the built-in AI runs entirely on your computer.
-6.3 Online services of third parties are additionally subject to their own terms and privacy notices.
+6. Fixture profiles, imports and technical limits
+6.1 A fixture profile describes the DMX channels the application expects. Check the model, hardware version, DMX mode, addresses and documented values against the actual installation. A similar model name alone does not establish that the channel layout is compatible.
+6.2 Imported scenes and data can differ from the original application. In particular, check channel assignments, colours, intensity, movement, effects, groups and timing. Keep the original file until the transfer has been verified.
+6.3 Interface detection, the DMX monitor and stage preview show technical states or calculated values. Check the installation to see whether a fixture responds correctly. Lighting plans, calculations and renders do not substitute for measurements or inspection.
+6.4 Output may remain blocked if a fixture lacks a documented safe default or a connection is ambiguous. Check the manufacturer's documentation and the connection on site to establish the cause.
 
-7. Updates
-The software can check for new versions and download them after your confirmation or according to your settings. New versions are governed by the version of this agreement included with them.
+7. Local data, access and retention
+7.1 PGB Light can store projects, profiles, settings, inventory, inspection reports and other information on the computer running it. Exports, synchronisation data and backups can contain additional copies.
+7.2 Those responsible for the workstation decide who can access devices, projects and reports. Use appropriate operating system accounts, permissions and protected storage. Check recipients and visibility before exporting or sharing data.
+7.3 Reports can contain names, photographs, equipment IDs and other personal or operational information. The operator decides on lawful collection, notice to affected people, retention and deletion. An application-generated report documents the recorded activity. The responsible organisation determines whether an inspection satisfies technical and legal requirements.
+7.4 Back up important projects, profiles and inventory regularly using suitable storage. Verify that restoration works. Removing the application may leave project files, exports, cloud copies or backups in place.
 
-8. Final provisions
-8.1 German law applies, excluding the UN Convention on Contracts for the International Sale of Goods. Mandatory consumer protection rules of your country of residence remain unaffected.
-8.2 If any provision is invalid, the rest of the agreement remains in force.
-8.3 In case of conflict between the German and English versions, the German version prevails.
+8. Online services, sharing and local connections
+8.1 Depending on the feature selected, the application may connect to check for updates, download files or models, search documentation or synchronise. Settings for automatic updates and downloads can cause these actions to run in the background.
+8.2 Online synchronisation, web portals and connected services process the data needed for their functions. Third-party services are subject to their own terms and privacy notices. The operator must define which data, accounts and access permissions are allowed in the project.
+8.3 Treat sharing links and QR codes for inspections, stage plans, scenes or touch control as access credentials when they grant access. Check the scope, duration and permissions for each share. End sharing after use where the feature allows it.
+8.4 Synchronised drafts and approvals may differ from the active project at the console. Check the revision, profiles and patch before deliberately adopting it at the workstation. The availability of online services, downloads and external interfaces can change.
+
+9. Local AI and automated features
+9.1 The built-in AI model processes input locally once the model is available. If you explicitly use a search or retrieve a document, the application may connect to the relevant source. Use confidential or personal information only if authorised to do so.
+9.2 AI suggestions, optical character recognition and automatically derived profiles can be incomplete or incorrect. Check material facts against a primary source before adopting a profile or recommendation.
+9.3 Automated lighting shows, timecode and music control also require checked groups, settings and a responsible operator. Ensure you can control and stop these features and their output on site.
+
+10. Versions and updates
+10.1 The application can check for versions and download or offer them for installation according to your selected settings. Each version identifies the supported platforms and has its own published documentation.
+10.2 Read the release notes and check whether projects, drivers and connected equipment are ready for the planned use. An update can require a restart. Schedule installations and testing outside an ongoing event.
+10.3 The licence agreement supplied with a new version applies to that version. If acceptance of amended terms is requested, you can read the complete text before deciding.
+10.4 The publisher may provide new versions, documentation and corrections. Free distribution does not promise particular development dates, update intervals or support services. Mandatory statutory rights remain unaffected.
+
+11. Warranty and liability
+11.1 The software is supplied free of charge. To the extent permitted by law, the publisher is liable only for intent and gross negligence (sections 521 and 599 of the German Civil Code applied accordingly). Liability for injury to life, body or health, under product liability law and for fraudulently concealed defects remains unaffected.
+11.2 The publisher does not promise that the software is error-free, continuously available or suitable for a particular installation. Compatibility can depend on the operating system, driver, firmware, wiring, configuration and services in use.
+11.3 The people responsible for setup, operation and supervision remain responsible for the installation. This agreement does not limit statutory claims or mandatory protections.
+
+12. Ending use and final provisions
+12.1 You can stop using PGB Light and remove it at any time. Decide separately which records, backups and shares to retain or delete.
+12.2 The law of the Federal Republic of Germany applies, excluding the UN Convention on Contracts for the International Sale of Goods. Mandatory consumer protections in your country of habitual residence remain unaffected.
+12.3 If a provision is invalid, the rest of the agreement remains effective to the extent provided by applicable law. The statutory provisions apply in place of the invalid provision.
+12.4 If the German and English texts conflict, the German text prevails, subject to mandatory law.

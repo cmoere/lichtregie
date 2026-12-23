@@ -2140,6 +2140,16 @@ function renderDmx() {
   if (view === "patch") updatePatchGrid();
   if (view === "outputs") renderOutputSettings();
 }
+const documentedDmxModeHints = {
+  "Stairville:LED Bar 240/8 RGB": {
+    footprints: [5],
+    text: "Stairville LED Bar 240/8 RGB · Für Dauerlicht am Gerät und im Patch den 3-Kanal-Modus wählen."
+  },
+  "Fun Generation:SePAR Quad LED RGBW": {
+    footprints: [6, 8],
+    text: "Fun Generation SePAR Quad LED RGBW · Für Dauerlicht am Gerät und im Patch den 4-Kanal-Modus wählen."
+  }
+};
 function refreshPorts() {
   if (portScan) return portScan;
   const note = field("dmx-ports-status");
@@ -2275,16 +2285,22 @@ async function startDmx() {
     const universeIds = new Set(destinations.map(output => output.universe));
     const activeFixtures = state.fixtures.filter(fixture => universeIds.has(fixture.universe) && occupied(fixture).length);
     nextView = "patch";
+    const modeHints = new Set();
     const profileProblems = activeFixtures.flatMap(fixture => {
       try { assertSafeProfiles([fixture]); return []; }
       catch (error) {
         const address = occupied(fixture)[0];
         const model = fixture.definition?.model;
+        const hint = documentedDmxModeHints[`${fixture.definition?.manufacturer}:${model}`];
+        if (hint?.footprints.includes(profileMode(fixture)?.footprint)) modeHints.add(localize(hint.text));
         const location = `U${String(fixture.universe).padStart(2,"0")}:${String(address).padStart(3,"0")}`;
         return [`${location}${model ? " · " + model : ""} · ${localize(error.message)}`];
       }
     });
-    if (profileProblems.length) throw Error(profileProblems.join("\n"));
+    if (profileProblems.length) {
+      if (modeHints.size) profileProblems.push("", ...modeHints);
+      throw Error(profileProblems.join("\n"));
+    }
     if (usesLightkey() && !inventorySnapshot && !await refreshInventory()) {
       nextView = "outputs";
       throw Error("Die Anlagenfreigaben für Lightkey konnten nicht gelesen werden. Prüfe den Inventarzugriff und versuche es erneut.");

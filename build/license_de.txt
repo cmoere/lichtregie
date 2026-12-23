@@ -1,41 +1,74 @@
 PGB Light (Lichtregie) – Lizenzvereinbarung für Endnutzer
 
-Stand: Dezember 2026
+Stand: 23. Dezember 2026 · Fassung 2026-12-23
 
-Bitte lies diese Vereinbarung vor der Installation. Mit der Installation oder Nutzung von PGB Light stimmst du ihr zu. Wenn du nicht zustimmst, installiere und nutze die Software nicht.
+Bitte lies diese Vereinbarung vor der Installation. Mit der Zustimmung im Installationsprogramm oder beim ersten Start akzeptierst du die Bedingungen für die Nutzung von PGB Light. Wenn du nicht zustimmst, kannst du die Installation oder den Start abbrechen.
 
-1. Gegenstand
-PGB Light ist eine Software zur Steuerung von Bühnen- und Raumlicht (DMX), entwickelt für die Gottesdienst- und Veranstaltungstechnik der Philippus Gemeinde Bielefeld. Herausgeber ist der Inhaber des GitHub-Kontos „cmoere“ (im Folgenden „Herausgeber“).
+1. Software und Herausgeber
+1.1 PGB Light ist eine Anwendung für Bühnen- und Raumlicht. Sie umfasst unter anderem die Einrichtung von Geräten und Ausgängen, die Planung von Lichtshows, die Live-Bedienung sowie Funktionen für Inventar, Dokumentation und Prüfprotokolle.
+1.2 Die Anwendung wurde für die Gottesdienst- und Veranstaltungstechnik der Philippus Gemeinde Bielefeld entwickelt. Herausgeber dieser Fassung ist der Inhaber des GitHub-Kontos „cmoere“. Das öffentliche Projekt findet sich unter https://github.com/cmoere/lichtregie.
+1.3 Diese Vereinbarung gilt für die vom Herausgeber bereitgestellte Anwendung und deren mitgelieferte Dokumentation. Für Komponenten Dritter und verknüpfte Dienste gelten die in Abschnitt 4 und 8 beschriebenen Bedingungen.
 
-2. Nutzungsrecht
-2.1 Du erhältst ein einfaches, unentgeltliches, zeitlich unbegrenztes und nicht übertragbares Recht, die Software auf deinen eigenen Geräten zu installieren und für private, kirchliche, gemeinnützige und gewerbliche Veranstaltungen zu nutzen.
-2.2 Du darfst die Installationsdateien unverändert und kostenlos weitergeben, wenn diese Vereinbarung beiliegt.
-2.3 Nicht erlaubt sind: die Software zu verkaufen oder gegen Entgelt zu vermieten, Urheber- und Lizenzhinweise zu entfernen, sowie veränderte Fassungen unter dem Namen „PGB Light“ oder „Lichtregie“ zu verbreiten.
-2.4 Alle Rechte, die nicht ausdrücklich eingeräumt sind, bleiben beim Herausgeber.
+2. Erlaubte Nutzung
+2.1 Der Herausgeber räumt dir ein einfaches, unentgeltliches, zeitlich unbegrenztes und nicht übertragbares Recht ein, PGB Light auf eigenen oder mit Zustimmung des Eigentümers auf dir zur Verfügung gestellten Geräten zu installieren und zu nutzen.
+2.2 Die Nutzung ist für private, kirchliche, gemeinnützige und gewerbliche Zwecke erlaubt. Dazu zählen etwa Proben, Veranstaltungen mit Eintritt, technische Planung und die Vorbereitung einer Show an einem anderen Arbeitsplatz.
+2.3 Du darfst deine eigenen Projektdateien, Druckdokumente, Protokolle und Sicherungen aufbewahren und im Rahmen deiner Rechte mit berechtigten Personen teilen. Daten im Projekt können Rechte anderer Personen berühren, etwa bei Bildern, Musik, Plänen und eingefügten Herstellerunterlagen.
+2.4 Eine zusätzliche Vereinbarung mit einem Anbieter von Hardware, Netzwerkinfrastruktur oder Diensten kann erforderlich sein, wenn du dessen Leistungen nutzt. Die Nutzung von PGB Light begründet keinen Vertrag mit diesen Anbietern.
 
-3. Bestandteile anderer Hersteller
-Die Software enthält Komponenten Dritter (z. B. Electron, three.js, Lucide, Gerätedaten aus der Open Fixture Library und QLC+, node-llama-cpp, das KI-Modell Qwen3). Für diese gelten ausschließlich ihre eigenen Lizenzen (u. a. MIT, ISC, Apache-2.0). Die vollständige Liste steht in der Software unter Einstellungen > Lizenzen und online unter https://cmoere.github.io/lichtregie/lizenzen/. Diese Vereinbarung schränkt Rechte aus diesen Lizenzen nicht ein.
+3. Weitergabe und Rechte am Programm
+3.1 Unveränderte Installationsdateien darfst du kostenlos weitergeben, wenn diese Vereinbarung und die mitgelieferten Lizenzhinweise beigefügt sind. Der veröffentlichte Download ermöglicht den Empfängern, die zum Betriebssystem passende Datei und ihre Prüfsumme zu beziehen.
+3.2 Die Software darf nicht verkauft oder gegen Entgelt vermietet werden. Urheber- und Lizenzhinweise dürfen nicht entfernt werden. Veränderte Fassungen dürfen nicht unter dem Namen „PGB Light“ oder „Lichtregie“ verbreitet werden.
+3.3 Alle Rechte, die diese Vereinbarung nicht einräumt, verbleiben beim jeweiligen Rechteinhaber. Gesetzlich gewährte Rechte und Rechte an separat lizenzierten Bestandteilen bleiben unberührt.
+3.4 Die Nennung eines Herstellers, Geräts oder Dateiformats dient der Beschreibung von Funktionen und Kompatibilität. Markenbezeichnungen und Produktbilder unterliegen den Rechten ihrer jeweiligen Inhaber.
 
-4. Sicherheit
-4.1 Die Software sendet Steuerbefehle an echte Geräte. Bewegliche Scheinwerfer, Nebel- und Hazer-Geräte, Stroboskope, Laser, Pyrotechnik und Schaltkanäle können Menschen und Sachen gefährden.
-4.2 Du bist selbst dafür verantwortlich, dass Aufbau, Anschluss, Befestigung (Sicherungsseile), Stromversorgung und Betrieb der angeschlossenen Geräte den geltenden Vorschriften (z. B. DGUV, VStättVO, Herstellerangaben) entsprechen und dass bei der Nutzung eine fachkundige Person anwesend ist.
-4.3 Geräteprofile, Kanalbelegungen, KI-Antworten und Vorschläge der Software können Fehler enthalten. Prüfe sie vor dem Einsatz mit der Anleitung des Geräteherstellers.
-4.4 Verlasse dich bei sicherheitsrelevanten Aufgaben (z. B. Notbeleuchtung, Fluchtwege) niemals allein auf die Software.
+4. Bestandteile und Inhalte Dritter
+4.1 PGB Light enthält unter anderem Electron, three.js, Lucide, Gerätedaten aus der Open Fixture Library und QLC+ sowie Software zur lokalen Dokumentenverarbeitung und KI-Ausführung. Bei aktiviertem Modell-Download wird ein separat lizenziertes Modell bezogen.
+4.2 Für diese Bestandteile gelten ihre eigenen Lizenzen, etwa MIT, ISC oder Apache-2.0. Die Hinweise findest du in der Anwendung und unter https://cmoere.github.io/lichtregie/lizenzen/. Diese Vereinbarung beschränkt keine Rechte aus den jeweiligen Lizenzen.
+4.3 Für importierte Showdateien, Herstellerhandbücher, Medien oder Bilder musst du die für deine Nutzung erforderlichen Rechte besitzen. Prüfe vor dem Weitergeben eines Projekts, ob diese Rechte auch die Weitergabe der enthaltenen Dateien und Daten abdecken.
 
-5. Gewährleistung und Haftung
-5.1 Die Software wird unentgeltlich überlassen. Der Herausgeber haftet daher nur für Vorsatz und grobe Fahrlässigkeit (§§ 521, 599 BGB entsprechend).
-5.2 Unberührt bleiben die Haftung für Schäden aus der Verletzung des Lebens, des Körpers oder der Gesundheit, die Haftung nach dem Produkthaftungsgesetz sowie die Haftung für arglistig verschwiegene Mängel.
-5.3 Der Herausgeber übernimmt keine Gewähr dafür, dass die Software fehlerfrei, ununterbrochen oder mit bestimmten Geräten und Schnittstellen funktioniert. Sichere deine Projekte regelmäßig.
+5. Sichere Einrichtung und Bedienung
+5.1 DMX-Befehle können sofort auf reale Geräte wirken. Prüfe vor Beginn einer Probe oder Veranstaltung die Stromversorgung, Befestigung, Sicherung und Verkabelung sowie die Regeln für Transport, Aufstellung und Betrieb. Beachte die einschlägigen gesetzlichen Vorgaben, Unfallverhütungsvorschriften und Herstelleranweisungen.
+5.2 Verantwortliche vor Ort müssen die Anlage und die Bedienelemente kennen. Ein Scheinwerfer kann sich beim Einschalten oder bei Signalwechsel bewegen. Bei beweglichen Geräten müssen deren Bewegungsbereich und Wärmeabstände frei sein. Verwende Spezialeffekte nur nach der dafür erforderlichen Freigabe und unter fachkundiger Aufsicht.
+5.3 Berücksichtige die Gefahren von hellem Licht, Stroboskopen, Nebel, Hitze, elektrischen Verbrauchern und mechanischen Bewegungen. Halte mit der verantwortlichen Person fest, welche Anlagen für den automatischen Betrieb freigegeben sind und wie sie vor Ort sicher angehalten werden können.
+5.4 Die vorgeschriebene Sicherheitsbeleuchtung, Rettungszeichen, Brandschutz- und andere Sicherheitseinrichtungen müssen unabhängig von der Showsteuerung funktionieren. Blackout, Einfrieren der Ausgabe und ein zusätzlicher Notfallmodus sind Funktionen der Showsteuerung. Sie ersetzen weder eine geeignete Sicherheitsanlage noch eine physische Abschaltmöglichkeit.
+5.5 Prüfe nach Änderungen an Installation, Profilen, Szenen, Ausgangszuordnung oder Software zunächst den relevanten Teil der Anlage außerhalb des Publikumsbetriebs. Kläre vorab, wie sich Geräte bei unterbrochenem Signal, ausgeschaltetem Interface oder einem Neustart verhalten.
 
-6. Daten
-6.1 Projekte, Inventar und Einstellungen werden lokal auf deinem Computer gespeichert.
-6.2 Daten werden nur übertragen, wenn du selbst eine Online-Funktion nutzt (z. B. gemeinsamer Online-Arbeitsbereich über Google Firebase, Updates von GitHub, Download des KI-Modells). Die eingebaute KI arbeitet nach dem Download vollständig auf deinem Computer.
-6.3 Für Online-Dienste Dritter gelten zusätzlich deren Bedingungen und Datenschutzhinweise.
+6. Geräteprofile, Importe und technische Grenzen
+6.1 Geräteprofile beschreiben die vom Programm angenommenen DMX-Kanäle. Gleiche Modell, Geräteversion, DMX-Modus, Adressen und dokumentierte Wertebereiche mit der realen Anlage ab. Eine ähnliche Modellbezeichnung allein reicht als Nachweis für eine passende Kanalbelegung nicht aus.
+6.2 Importierte Szenen und Daten können Abweichungen zur Ursprungsanwendung enthalten. Prüfe insbesondere Kanalbelegung, Farben, Dimmer, Bewegung, Effekte, Gruppen und zeitliche Abläufe. Bewahre die Originaldatei auf, bis du die Übernahme geprüft hast.
+6.3 Die Erkennung eines Interfaces, der DMX-Monitor und eine Bühnenvorschau zeigen technische Zustände oder berechnete Werte. Ob eine Leuchte diese Werte korrekt umsetzt, lässt sich an der Installation prüfen. Lichtpläne, Berechnungen und Darstellungen ersetzen keine Messung oder Abnahme.
+6.4 Wenn ein Gerätedatensatz keinen dokumentierten sicheren Standardwert hat oder ein Anschluss mehrdeutig erkannt wird, kann die Ausgabe gesperrt bleiben. Kläre die Ursache anhand der Geräteunterlagen und der Verbindung vor Ort.
 
-7. Updates
-Die Software kann nach neuen Versionen suchen und diese – nach deiner Bestätigung oder gemäß deinen Einstellungen – herunterladen. Für neue Versionen gilt die jeweils beiliegende Fassung dieser Vereinbarung.
+7. Lokale Daten, Sicherheit und Aufbewahrung
+7.1 PGB Light kann Projekte, Profile, Einstellungen, Inventardaten, Prüfprotokolle und weitere Informationen auf dem jeweiligen Rechner speichern. Exporte, Synchronisationsdaten oder Sicherungen können zusätzliche Kopien enthalten.
+7.2 Verantwortliche für den Arbeitsplatz legen fest, wer Zugriff auf Geräte, Projekte und Protokolle erhält. Verwende geeignete Betriebssystemkonten, Zugriffsrechte und geschützte Speicherorte. Prüfe Empfänger und Sichtbarkeit, bevor du Daten exportierst oder freigibst.
+7.3 Protokolle können Namen, Fotos, Gerätekennungen und weitere personenbezogene oder betriebliche Angaben enthalten. Der Betreiber entscheidet über berechtigte Erfassung, Information betroffener Personen, Aufbewahrung und Löschung. Ein im Programm erstellter Bericht ist eine Dokumentation des erfassten Vorgangs. Ob eine Prüfung fachlich und rechtlich genügt, beurteilt die dafür verantwortliche Stelle.
+7.4 Sichere wichtige Projekte, Profile und Inventardaten regelmäßig auf einem geeigneten Medium. Prüfe, ob die Daten wiederhergestellt werden können. Beim Entfernen der App können Projekte, Exporte, Cloud-Kopien oder Sicherungen weiterhin vorhanden sein.
 
-8. Schlussbestimmungen
-8.1 Es gilt das Recht der Bundesrepublik Deutschland unter Ausschluss des UN-Kaufrechts. Zwingende Verbraucherschutzvorschriften deines Wohnsitzstaates bleiben unberührt.
-8.2 Sollte eine Bestimmung unwirksam sein, bleibt der Rest der Vereinbarung wirksam.
-8.3 Bei Widersprüchen zwischen der deutschen und der englischen Fassung gilt die deutsche Fassung.
+8. Online-Dienste, Freigaben und lokale Verbindungen
+8.1 Je nach gewählter Funktion kann die Anwendung Verbindungen für die Updateprüfung und Downloads, den Modellbezug, die Dokumentationssuche oder die Synchronisation herstellen. Die jeweiligen Einstellungen, etwa für automatische Updates und Downloads, können solche Vorgänge im Hintergrund auslösen.
+8.2 Bei Online-Synchronisation, Webportalen oder verknüpften Diensten werden die für die Funktion nötigen Daten verarbeitet. Für Dienste Dritter gelten deren Bedingungen und Datenschutzhinweise. Der Betreiber muss die erlaubten Daten, Zugänge und Freigaben seines Projekts festlegen.
+8.3 Behandle Freigabelinks und QR-Codes für Prüfungen, Bühnenpläne, Szenen oder die Touch-Steuerung als Zugangsdaten, wenn sie Zugriff ermöglichen. Beachte Reichweite, Dauer und Rechte der jeweiligen Freigabe. Beende offene Freigaben nach der Nutzung, soweit die Funktion dies vorsieht.
+8.4 Synchronisierte Entwürfe und Freigaben können von der aktiven Projektfassung am Lichtpult abweichen. Prüfe Revision, Geräteprofile und Patch vor der bewussten Übernahme am Arbeitsplatz. Die Verfügbarkeit von Online-Diensten, Downloads und externen Schnittstellen kann sich ändern.
+
+9. Lokale KI und automatische Funktionen
+9.1 Das integrierte KI-Modell verarbeitet Eingaben lokal, sobald das Modell verfügbar ist. Eine ausdrücklich verwendete Suche oder ein Dokumentenabruf kann eine Verbindung zur jeweiligen Quelle herstellen. Verwende vertrauliche oder personenbezogene Daten nur, wenn du dafür berechtigt bist.
+9.2 KI-Vorschläge, Texterkennung und automatisch abgeleitete Geräteprofile können unvollständig oder fehlerhaft sein. Gleiche die wesentlichen Angaben mit der Primärquelle ab, bevor du ein Profil oder eine Empfehlung übernimmst.
+9.3 Auch automatische Lichtshows, Zeitcode und Musiksteuerung benötigen vor dem Einsatz geprüfte Gerätegruppen, Einstellungen und einen verantwortlichen Bediener. Stelle sicher, dass du diese Funktionen und ihre Ausgabe vor Ort kontrollieren und anhalten kannst.
+
+10. Versionen und Aktualisierungen
+10.1 Die Anwendung kann nach neuen Versionen suchen und diese gemäß den gewählten Einstellungen herunterladen oder zur Installation anbieten. Jede Version nennt die dafür vorgesehenen Plattformen und enthält die dazu veröffentlichte Dokumentation.
+10.2 Lies die Versionshinweise und prüfe vor dem Wechsel, ob Projekte, Treiber und angeschlossene Geräte für den geplanten Einsatz bereit sind. Ein Update kann einen Neustart erfordern. Plane Installationen und Funktionstests außerhalb einer laufenden Veranstaltung ein.
+10.3 Für eine neue Fassung gilt die mit ihr bereitgestellte Lizenzvereinbarung. Wird für eine geänderte Fassung eine Zustimmung angezeigt, kannst du den Text vor der Entscheidung vollständig lesen.
+10.4 Der Herausgeber kann neue Versionen, Hinweise und Korrekturen veröffentlichen. Aus der unentgeltlichen Bereitstellung folgt keine Zusage bestimmter Entwicklungsfristen, Updateintervalle oder Supportleistungen. Zwingende gesetzliche Ansprüche bleiben unberührt.
+
+11. Gewährleistung und Haftung
+11.1 Die Software wird unentgeltlich überlassen. Soweit gesetzlich zulässig, haftet der Herausgeber nur für Vorsatz und grobe Fahrlässigkeit (§§ 521, 599 BGB entsprechend). Unberührt bleiben insbesondere die Haftung für Schäden aus der Verletzung des Lebens, des Körpers oder der Gesundheit, nach dem Produkthaftungsgesetz und für arglistig verschwiegene Mängel.
+11.2 Der Herausgeber verspricht keine Fehlerfreiheit, lückenlose Verfügbarkeit oder Eignung für eine bestimmte Installation. Kompatibilität hängt unter anderem von Betriebssystem, Treiber, Firmware, Verkabelung, Konfiguration und den genutzten Diensten ab.
+11.3 Die Verantwortung für Aufbau, Betrieb und Überwachung der Anlage verbleibt bei den dafür zuständigen Personen. Gesetzliche Ansprüche und zwingende Schutzvorschriften werden durch diese Vereinbarung nicht eingeschränkt.
+
+12. Nutzungsende und Schlussbestimmungen
+12.1 Du kannst die Nutzung jederzeit einstellen und das Programm vom Rechner entfernen. Prüfe getrennt, welche Daten, Sicherungen und Freigaben du weiter behalten oder löschen möchtest.
+12.2 Es gilt das Recht der Bundesrepublik Deutschland unter Ausschluss des UN-Kaufrechts. Zwingende Verbraucherschutzvorschriften deines gewöhnlichen Aufenthaltsstaats bleiben unberührt.
+12.3 Sollte eine Bestimmung unwirksam sein, bleibt die Vereinbarung im Übrigen wirksam, soweit das geltende Recht dies vorsieht. An die Stelle der unwirksamen Bestimmung treten die gesetzlichen Vorschriften.
+12.4 Bei Widersprüchen zwischen der deutschen und der englischen Fassung gilt die deutsche Fassung, soweit zwingendes Recht nichts anderes vorgibt.
