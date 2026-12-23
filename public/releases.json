@@ -9,6 +9,92 @@
       "line": "0.26",
       "builds": [
         {
+          "version": "0.26.9",
+          "releaseDate": "2026-12-23",
+          "overview": {
+            "label": {
+              "de": "Kompakter Arbeitsbereich für Bühne, Szenen und Patch",
+              "en": "Compact workspace for stage, scenes and patch"
+            },
+            "text": {
+              "de": "PGB Light öffnet vorbereitete Shows direkt im Live-Pult. Szenentasten und Bühnenplan teilen sich eine Arbeitsfläche. Vier direkte Zugänge führen zu Projekten, Live, Programmieren und Patch.",
+              "en": "PGB Light opens prepared shows directly in the live desk. Scene buttons and the stage plan share the workspace. Four direct entries open Projects, Live, Program and Patch."
+            }
+          },
+          "sections": {
+            "new": [
+              {
+                "label": {
+                  "de": "Bühnenplan neben den Szenentasten",
+                  "en": "Stage plan next to the scene buttons"
+                },
+                "text": {
+                  "de": "Auf breiten Fenstern zeigt die kompakte Live-Ansicht Szenentasten und den einklappbaren Bühnenplan nebeneinander. In schmalen Fenstern liegen beide Bereiche untereinander. Die Symbole zeigen die gespeicherten Positionen und bei aktiver Ausgabe die bestätigten DMX-Werte für Farbe und Helligkeit.",
+                  "en": "In wide windows, the compact live desk shows scene buttons next to a collapsible stage plan. In narrower windows, it stacks them. The symbols show stored positions, plus colour and intensity from acknowledged DMX values while output is running."
+                }
+              }
+            ],
+            "improved": [
+              {
+                "label": {
+                  "de": "Direkt in Live, Programmieren und Patch",
+                  "en": "Direct access to Live, Program and Patch"
+                },
+                "text": {
+                  "de": "Beim Start öffnet PGB Light vorhandene Shows mit Szenen auf der Live-Arbeitsfläche. Von dort aus führt Programmieren zu den Geräteeinstellungen und Patch zur Adresszuordnung. Ein neues leeres Projekt startet im Patch, damit du zuerst Geräte hinzufügen kannst.",
+                  "en": "On startup, PGB Light opens existing shows with scenes in the live workspace. Program opens fixture controls and Patch opens addressing. A new empty project starts in Patch so you can add fixtures first."
+                }
+              },
+              {
+                "label": {
+                  "de": "Szenen direkt beim Einstellen der Geräte speichern",
+                  "en": "Save scenes directly from the fixture controls"
+                },
+                "text": {
+                  "de": "In der einfachen Ansicht stehen Szenenname, Überblendzeit und Speichern bei den Geräteeinstellungen. Weitere Live-Funktionen findest du in den ausgeklappten Optionen. Die Profi-Ansicht bietet weiterhin die vollständige Navigation.",
+                  "en": "In the simple view, the scene name, fade time and save action sit with the fixture controls. Expand the options to reach more live tools. The professional view provides the full navigation."
+                }
+              }
+            ],
+            "fixed": [
+              {
+                "label": {
+                  "de": "Live- und Programmierzugang für importierte Lightkey-Projekte",
+                  "en": "Live and programming access for imported Lightkey projects"
+                },
+                "text": {
+                  "de": "Ein importiertes Projekt öffnet seine eigenen Cue-Tasten. Der Wechsel über Programmieren zeigt die passenden Geräteeinstellungen. Beim Zurückwechseln zu Live bleibt die Cue-Anordnung der importierten Live-Seite erhalten.",
+                  "en": "An imported project opens its own cue buttons. Program opens the matching fixture controls. Switching back to Live preserves the imported page's cue layout."
+                }
+              }
+            ],
+            "known": [
+              {
+                "label": {
+                  "de": "DMX-Anzeige und reale Scheinwerferreaktion",
+                  "en": "DMX display and physical fixture response"
+                },
+                "text": {
+                  "de": "Die Bühnenansicht zeigt Werte, deren Ausgabe der lokale DMX-Dienst bestätigt hat. Sie misst die Reaktion der Scheinwerfer nicht. Der Ablauf wurde mit sACN im lokalen Loopback geprüft.",
+                  "en": "The stage view shows values acknowledged by the local DMX service. It does not measure the fixtures' physical response. The workflow was tested using local sACN loopback."
+                }
+              }
+            ],
+            "practice": [
+              {
+                "label": {
+                  "de": "So öffnest du die passende Arbeitsfläche",
+                  "en": "Open the right workspace"
+                },
+                "text": {
+                  "de": "Wähle oben Live für Szenentasten und Bühne, Programmieren zum Einstellen der Geräte oder Patch für Ausgänge und Adressen. Unter Mehr findest du unter anderem den DMX-Anschluss und die Einstellungen. Klappe den Bühnenplan bei Bedarf ein, um mehr Platz für Szenentasten zu schaffen.",
+                  "en": "Use Live for scene buttons and the stage, Program for fixture controls, and Patch for outputs and addresses. More includes the DMX connection and settings. Collapse the stage plan whenever you need more space for scene buttons."
+                }
+              }
+            ]
+          }
+        },
+        {
           "version": "0.26.8",
           "releaseDate": "2026-12-23",
           "overview": {
