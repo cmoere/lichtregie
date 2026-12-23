@@ -34,9 +34,9 @@ const message = (text, error = false) => {
 };
 const editable = () => role === "admin" || role === "editor";
 
-function loginForm(error = "") {
+function loginForm(error = "", address = "") {
   const form = el("form", "", "card login");
-  const email = Object.assign(document.createElement("input"), {type: "email", required: true, autocomplete: "username"});
+  const email = Object.assign(document.createElement("input"), {type: "email", required: true, autocomplete: "username", value: address});
   const password = Object.assign(document.createElement("input"), {type: "password", required: true, autocomplete: "current-password"});
   const org = Object.assign(document.createElement("input"), {type: "text", required: true, value: organization, pattern: "[A-Za-z0-9_-]{1,80}"});
   const submit = el("button", "Anmelden", "primary");
@@ -50,7 +50,7 @@ function loginForm(error = "") {
     organization = org.value.trim();
     localStorage.setItem(orgKey, organization);
     try { await signInWithEmailAndPassword(auth, email.value, password.value); }
-    catch { main.replaceChildren(loginForm("Anmeldung fehlgeschlagen. Prüfe E-Mail und Passwort.")); }
+    catch { loginForm("Anmeldung fehlgeschlagen. Prüfe E-Mail und Passwort.", email.value); }
   });
   main.replaceChildren(form);
 }

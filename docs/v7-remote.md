@@ -54,6 +54,18 @@ Unter dem Spark-Tarif richtet Google für eine Firestore-Datenbank je Projekt ei
 
 V7 bezieht keine Projektrollen aus der Realtime Database. Lokal vorgemerkte Entwürfe der bisherigen Anbindung können beim ersten Firestore-Login als neue Entwürfe erscheinen. Bereits heruntergeladene alte Fassungen bleiben als Projektdatei verfügbar. Eine Firestore-Freigabe entsteht durch die neue Freigabeprüfung.
 
+### Stand der produktiven Datenbank
+
+Prüfung am 23.12.2026 ohne Anmeldung und nur lesend: Die Standarddatenbank ist eingerichtet, die Regeln ab 0.18.0 sind aktiv, und die Anmeldung mit E-Mail ist freigeschaltet. Projektdaten, Mitglieder und Szenenplan sind ohne Anmeldung gesperrt. Ein unbekannter Prüf-Link wird abgewiesen.
+
+Die Prüfung mit einem Mitgliedskonto steht noch aus: Anmeldung, Synchronisation, Freigabe, Inventar-Upload und Prüf-Link.
+
+PGB Light verwendet die Realtime Database nicht mehr. Ist sie im Projekt angelegt, sperre sie unter **Realtime Database → Regeln** vollständig:
+
+```json
+{"rules": {".read": false, ".write": false}}
+```
+
 ## Mitglieder in der App verwalten
 
 - Wer sich mit einem Firebase-Konto ohne Mitgliedschaft anmeldet, sieht **Zugang beantragen**. Die Anfrage enthält E-Mail, Name und eine kurze Nachricht.
@@ -85,4 +97,4 @@ Mitgliederverwaltung, Zugangsanfragen, Inventar-Cloud und komprimierte Projekte 
   ```
 
   Der Emulatorbetrieb der Desktop-App verwendet eine getrennte Datei `inventory.sqlite.shows-emulator.sqlite` und sperrt die physische DMX-Ausgabe.
-- Geteilte Anhänge und Dokumentdateien, 3D-Vorschau, freie Cue-Zeitsteuerung und organisationsweite Arbeitsplatzverwaltung sind noch offen. Das Speichern und Abrufen der Freigaben ist im Emulator geprüft. Die produktive Firebase-Inbetriebnahme und die Hardwareabnahme am EUROLITE MK2 in der Gemeinde stehen aus.
+- Geteilte Anhänge und Dokumentdateien, 3D-Vorschau, freie Cue-Zeitsteuerung und organisationsweite Arbeitsplatzverwaltung sind noch offen. Das Speichern und Abrufen der Freigaben ist im Emulator geprüft. Die Prüfung der produktiven Firebase-Datenbank mit einem Mitgliedskonto und die Hardwareabnahme am EUROLITE MK2 in der Gemeinde stehen aus.
