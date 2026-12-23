@@ -30,7 +30,7 @@ test("Versionen sind absteigend, gehören zur richtigen Linie und sind zweisprac
     for (const text of texts) assert.ok(text?.de && text?.en, `${build.version}: Text ohne Deutsch oder Englisch`);
     assert.ok(build.sections.practice?.length, `${build.version}: Bedienung und Einordnung fehlen`);
     for (const section of Object.keys(build.sections)) assert.ok(headings[section], `${build.version}: Überschrift für ${section} fehlt`);
-    const markdown = readFileSync(join(root, "docs", "releases", `${build.version}.md`), "utf8");
+    const markdown = readFileSync(join(root, "docs", "releases", `${build.version}.md`), "utf8").replace(/\r\n/g, "\n");
     assert.equal(withReleaseDetails(markdown, build), markdown, `${build.version}: npm run release:notes ausführen`);
   }
 });

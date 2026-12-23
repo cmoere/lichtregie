@@ -30,7 +30,7 @@ function markdown(build, language) {
 }
 
 function withReleaseDetails(original, build) {
-  const previous = original.split(detailStart)[0].trim();
+  const previous = original.replace(/\r\n/g, "\n").split(detailStart)[0].trim();
   const title = previous || `## PGB Light ${build.version}`;
   const detailed = ["## Ausführliche Versionshinweise", markdown(build, "de"),
     "## Detailed release notes", markdown(build, "en")].join("\n\n");
