@@ -23,6 +23,7 @@ const {createRegieLink} = require("./lib/regie-link.cjs");
 const {createIncidentControl} = require("./lib/incident-control.cjs");
 const {createShowWorkspace} = require("./lib/show-workspace.cjs");
 const {createProjectLibrary} = require("./lib/project-library.cjs");
+const {createDailyTestHistory} = require("./lib/daily-test-history.cjs");
 const {createMusicOsc} = require("./lib/music-osc.cjs");
 const {createLightkeyOsc} = require("./lib/lightkey-osc.cjs");
 const {createInspectionPortal} = require("./lib/inspection-portal.cjs");
@@ -58,6 +59,7 @@ function aiModelDirectory(base) {
   return join(process.env.PUBLIC || "C:\\Users\\Public", "PGB Light", "ki-modelle");
 }
 let projectLibrary;
+let dailyTestHistory;
 let inventory;
 let incidentControl;
 let activeOutput;
@@ -73,7 +75,8 @@ const firebaseWorkspace = createFirebaseWorkspace({emulator:firebaseEmulator,
 const scripts = ["show-model", "patch-model", "universe-output", "profile-model", "fixture-library", "fixture-catalogue",
   "gdtf-import", "profile-ai", "patch-grid", "profile-controls", "inventory", "icons", "inventory-planning", "inventory-operations",
   "technical-table", "workspace", "workspace-data", "live-groups", "room-light", "touch-panel", "stage-tools", "event-log", "brand-assets", "local-assistant",
-  "print-document", "print-stand", "print-center", "print-sources", "label-editor", "label-model", "monitor-window","firebase-workspace","daily-light-test",
+  "print-document", "print-stand", "print-center", "print-sources", "label-editor", "label-model", "monitor-window","firebase-workspace",
+  "daily-light-test","daily-test-history","daily-test-report",
   "commands", "keyboard-settings", "programmer-command", "show-project", "remote-workspace", "show-merge",
   "music-model", "music-audio", "music-engine", "music-workspace", "timecode", "ltc-worklet", "i18n", "safety-guide", "safety-procedures",
   "protocol-model", "protocol-workspace", "lucide-icons", "update-settings", "lightkey-archive", "lightkey-import", "lightkey-engine", "lightkey-workspace", "lightkey-control", "lightkey-effects", "lightkey-fixtures", "lightkey-palette", "lightkey-ui", "lightkey-controls", "streamdeck", "streamdeck-model", "streamdeck-hid", "help", "app-lock", "builtin-ai", "fixture-type-icons", "fixture-catalogue-worker", "manufacturers", "inspection-page", "inspection-controls", "protocol-photos", "scan-qr", "language-flags", "project-library", "demo-project", "stage-view", "room-model", "room-props", "stage-share", "qr-code", "three", "print-stand", "eyedropper", "history", "ambient", "ambient-colors"];
@@ -213,6 +216,10 @@ async function route(req, res) {
       } catch(error) {
         return response(res,error.status || 400,{error:error.message});
       }
+    }
+    if (req.method === "POST" && req.url === "/light-test-history") {
+      const {action,body} = await requestJson(req,512*1024);
+      return response(res,200,dailyTestHistory.run(action,body));
     }
     if (req.method === "POST" && req.url === "/show-workspace") {
       const {action,body}=await requestJson(req,5*1024*1024);
@@ -401,6 +408,7 @@ async function startServer({inventoryPath = process.env.LICHTREGIE_INVENTORY_DB 
   const {offlineShow}=await import("./public/show-project.mjs");
   const showsPath=inventoryPath+(firebaseEmulator?".shows-emulator.sqlite":".shows.sqlite");
   projectLibrary=createProjectLibrary(inventoryPath+(firebaseEmulator?".projects-emulator.sqlite":".projects.sqlite"));
+  dailyTestHistory=createDailyTestHistory(inventoryPath+".light-tests.sqlite");
   showWorkspace=createShowWorkspace(showsPath,{offlineShow,remoteOnly:remoteOnly || firebaseEmulator,
     isBusy:()=>probing || openingOutputs || outputs.busy});
   inventory = createInventoryApi(inventoryPath, inventoryEnvironment);
@@ -463,6 +471,7 @@ async function stopServer() {
   showWorkspace?.close();
   projectLibrary?.close();
   projectLibrary=null;
+  dailyTestHistory?.close();
 }
 
 function startupError(error) {

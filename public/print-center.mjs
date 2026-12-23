@@ -151,6 +151,7 @@ export function mountPrintCenter(container, {getData, getInventory, loadQr, getL
   const drafts = new Map();
   let data;
   let protocolData;
+  let dailyTestReport;
   let inventory;
   let inventoryLoading;
   let reports = new Map();
@@ -968,6 +969,11 @@ export function mountPrintCenter(container, {getData, getInventory, loadQr, getL
       drafts.delete(id);
     }
     if (protocolData) data = {...data,protocolData};
+    if (options.dailyTestReport) {
+      dailyTestReport = options.dailyTestReport;
+      drafts.delete(id);
+    }
+    if (dailyTestReport) data = {...data,dailyTestReport};
     if (options.profile) {
       data = {...data,profiles:[...Object.values(data.profiles ?? {}),options.profile]};
     }
@@ -1018,7 +1024,8 @@ export function mountPrintCenter(container, {getData, getInventory, loadQr, getL
         inventory = null;
         labelItems = [];
         protocolData = null;
-        if (sourceId === "protocol" || sourceId === "protocol-register") sourceId = "patch";
+        dailyTestReport = null;
+        if (["protocol","protocol-register","daily-test"].includes(sourceId)) sourceId = "patch";
         dialog.showModal();
       }
       return refresh(options);

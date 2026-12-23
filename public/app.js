@@ -47,6 +47,8 @@ import {createStageView,fixtureHeight} from "./stage-view.mjs";
 import {objectKinds,objectKindIds,objectGroups,objectMeters,objectFromMeters,createObject,interfaceRouteObjects,normalizeObject,normalizeRoom,resizeRoom,roomTemplates,buildRoomTemplate,searchRoomObjects} from "./room-model.mjs";
 import {stageShareUrl} from "./stage-share.mjs";
 import {dailyTestDuration,dailyTestFrames,dailyTestPhase,dailyTestPlan,localTestDay} from "./daily-light-test.mjs";
+import {collectTestFrame,dailyPhaseLabels,makeTestReport,testReportTitle} from "./daily-test-report.mjs";
+import {mountDailyTestHistory} from "./daily-test-history.mjs";
 
 let updateSettings;
 
@@ -85,7 +87,6 @@ const legacyPatchKey = "lichtpult-dmx-patch-v1";
 const appearanceKey = "lichtregie-appearance";
 const appearanceModes = new Set(["system", "light", "dark", "contrast", "night"]);
 const dailyTestKeys = {auto:"pgb-daily-light-test-auto", preview:"pgb-daily-light-preview", physical:"pgb-daily-light-output"};
-const dailyPhaseLabels = ["Rot","Grün","Blau","Weiß","Bewegung"];
 const dailyPreferences = {};
 const swatches = [
   ["Warmweiß", "#fff1c8"], ["Amber", "#ff914c"], ["Koralle", "#ff6d74"],
@@ -1091,7 +1092,7 @@ for (const [control, offset] of [["cue-up", -1], ["cue-down", 1]]) {
 field("black").addEventListener("click", () => {
   if (!session || busy || incidentFrames) return;
   if (dailyTestRun?.physical) {
-    endDailyTest(false);
+    endDailyTest("cancelled");
     return;
   }
   session.dailyReady = false;
@@ -1174,15 +1175,18 @@ function renderDailyTest() {
   field("daily-state").textContent = localize(dailyPhaseLabels[phase.phase])+" · "+Math.max(0,Math.ceil((dailyTestDuration-elapsed)/1000))+" s";
   field("daily-progress").value = elapsed / 1000;
 }
-function endDailyTest(completed) {
+const dailyHistory = mountDailyTestHistory(field, request, report=>printCenter.open({report:"daily-test",dailyTestReport:report}));
+function endDailyTest(outcome, options) {
   const run = dailyTestRun;
   if (!run) return;
   clearInterval(dailyTestTimer);
   dailyTestRun = dailyTestTimer = null;
-  const feedback = completed ? (run.physical?"Anlagentest beendet. Der Blackout ist wieder aktiv.":"Lichttest-Vorschau abgeschlossen.") : "Lichttest abgebrochen.";
-  field("daily-feedback").textContent = localize(feedback);
+  const report = makeTestReport(run,outcome,performance.now()-run.started,options);
+  const feedback = testReportTitle(report);
+  field("daily-feedback").textContent = feedback;
   renderDailyTest();
-  if (run.physical) status(feedback);
+  dailyHistory.add(report);
+  if (run.physical) status(feedback, outcome === "error" ? "error" : "info");
 }
 function beginDailyTest(physical, automatic = false) {
   if (dailyTestRun?.physical || (physical && !canRunDailyTest())) return false;
@@ -1190,20 +1194,32 @@ function beginDailyTest(physical, automatic = false) {
   if (automatic && (!dailyTestDue(kind) || (!physical && session))) return false;
   const preview = physical ? null : previewUniverseLevels({...state,blackout:true});
   const skipped = new Set(preview?.skipped.map(item=>item.id));
-  const plan = dailyTestPlan(state.fixtures,{physical,
-    allowed:physical ? musicOutputApproved : fixture=>!skipped.has(fixture.id)});
+  const plan = dailyTestPlan(state.fixtures,{physical,allowed:physical ?
+    fixture=>session.universeIds.has(fixture.universe) && musicOutputApproved(fixture) : fixture=>!skipped.has(fixture.id)});
   if (!plan.length) {
     if (!automatic) field("daily-feedback").textContent = localize("Für diesen Test ist kein geeignetes Gerät gepatcht.");
     return false;
   }
   if (physical) fixtureIdentification = null;
-  endDailyTest(false);
+  endDailyTest("interrupted",{reason:"Ein anderer Lichttest wurde gestartet."});
   const baseline = physical ? session.lastFrames : preview.frames;
-  dailyTestRun = {physical,plan,baseline,session,started:performance.now()};
+  const devices = plan.map(({id,universe,colors,axes})=>{
+    const fixture = state.fixtures.find(item=>item.id===id);
+    const planned = [...new Set([...colors,...axes].map(channel=>channel.role).filter(role=>role!=="dimmer"))];
+    return {id,universe,start:fixture.start,name:fixture.name,model:fixture.definition.model,planned,observed:new Set()};
+  });
+  const run = {id:crypto.randomUUID(),physical,automatic,plan,devices,baseline,session,started:performance.now(),
+    startedAt:Date.now(),project:projectTitle(),installation:installationTitle(),acknowledged:0,phases:new Set()};
+  dailyTestRun = run;
+  field("daily-result-banner").hidden = true;
   saveDailyPreference(kind,localTestDay());
   dailyTestTimer = setInterval(()=>{
-    if (performance.now()-dailyTestRun.started>=dailyTestDuration) endDailyTest(true);
-    else renderDailyTest();
+    const elapsed = performance.now()-run.started;
+    if (!physical) {
+      if (elapsed>=dailyTestDuration) return endDailyTest("complete");
+      collectTestFrame(run,dailyTestFrames(run.baseline,run.plan,elapsed,100),elapsed);
+    }
+    renderDailyTest();
   },125);
   field("daily-feedback").textContent = "";
   renderDailyTest();
@@ -1214,7 +1230,7 @@ field("daily-auto").checked = dailyPreference("auto")!=="off";
 field("daily-auto").addEventListener("change",event=>saveDailyPreference("auto",event.currentTarget.checked?"on":"off"));
 field("daily-preview").addEventListener("click",()=>beginDailyTest(false));
 field("daily-physical").addEventListener("click",()=>beginDailyTest(true));
-field("daily-stop").addEventListener("click",()=>endDailyTest(false));
+field("daily-stop").addEventListener("click",()=>endDailyTest("cancelled"));
 
 function renderTest() {
   const fixture = selected.size === 1 ? state.fixtures[[...selected][0]] : null;
@@ -2378,7 +2394,7 @@ function forgetSession() {
   clearInterval(transmission);
   transmission = null;
   session = null;
-  if (dailyTestRun?.physical) endDailyTest(false);
+  if (dailyTestRun?.physical) endDailyTest("interrupted",{reason:"Die DMX-Ausgabe wurde beendet."});
   musicWorkspace?.stop();lightkeyWorkspace?.stop();
   mixer.reset();
   clearIncident();
@@ -2492,15 +2508,19 @@ async function transmit() {
     const shown=ambientLights ?? lights;
     const age = fixtureIdentification ? now-fixtureIdentification.started : Infinity;
     const pulse = age < 1400 ? {id:fixtureIdentification.id, strength:Math.min(1,age/300,(1400-age)/400)} : null;
-    if (dailyTestRun?.physical && (!canRunDailyTest() || dailyTestRun.session !== current)) endDailyTest(false);
+    if (dailyTestRun?.physical && (!canRunDailyTest() || dailyTestRun.session !== current)) {
+      endDailyTest("interrupted",{reason:"Die Voraussetzungen für den Anlagentest sind nicht mehr erfüllt."});
+    }
     const run = dailyTestRun?.physical ? dailyTestRun : null;
-    const frames = incidentFrames || (run ? dailyTestFrames(run.baseline,run.plan,now-run.started,state.master) :
+    const elapsed = run && now-run.started;
+    const frames = incidentFrames || (run ? dailyTestFrames(run.baseline,run.plan,elapsed,state.master) :
       outputUniverseLevels(shown?{...state,lights:shown}:state,(now-liveClock)/1000,tester,mixer.mix,pulse,current.universeIds));
     const sent=await request("/outputs/frame", {id: current.id, frames});
     if (session === current) {
       current.lastSentAt = Date.now();
       renderOutputStatus();
       if (sent.mode && sent.mode!==incidentMode) {
+        if (dailyTestRun?.physical) endDailyTest("interrupted",{reason:"Der DMX-Dienst hat den Ausgabemodus gewechselt."});
         musicWorkspace?.stop();lightkeyWorkspace?.stop();
         stopFade();
         finishTest();
@@ -2513,12 +2533,18 @@ async function transmit() {
         return;
       }
       current.lastFrames = frames;
+      if (run && dailyTestRun===run) {
+        if (elapsed < dailyTestDuration) collectTestFrame(run,frames,elapsed);
+        else if (run.acknowledged) endDailyTest("complete",{baseline:true});
+        else endDailyTest("interrupted",{baseline:true,reason:"Der DMX-Dienst hat innerhalb der Testzeit keine Testframes bestätigt."});
+      }
       renderMonitor();
       if (view === "setup") renderStageOutput();
     }
   } catch (error) {
     if (session === current && !busy) {
       outputProblem = error.message;
+      if (dailyTestRun?.physical) endDailyTest("error",{reason:error.message.slice(0,2000)});
       forgetSession();
       renderDmx();
       status(error.message,"error");
@@ -2537,9 +2563,11 @@ async function stopDmx() {
   try {
     await request("/outputs/stop", {id:session.id,
       safeFrames:outputUniverseLevels({...state,blackout:true},0,null,null,null,session.universeIds)});
+    if (dailyTestRun?.physical) endDailyTest("interrupted",{baseline:true,reason:"Die DMX-Ausgabe wurde beendet."});
     status("DMX-Ausgabe aus");
   } catch (error) {
     outputProblem = error.message;
+    if (dailyTestRun?.physical) endDailyTest("error",{reason:error.message.slice(0,2000)});
     status(error.message,"error");
   } finally {
     forgetSession();
@@ -2628,7 +2656,7 @@ function holdSignal() {
   musicWorkspace?.stop();lightkeyWorkspace?.stop();
   stopFade();
   incidentFrames = structuredClone(dailyTestRun?.physical ? dailyTestRun.baseline : session.lastFrames);
-  if (dailyTestRun?.physical) endDailyTest(false);
+  if (dailyTestRun?.physical) endDailyTest("interrupted",{reason:"Die DMX-Ausgabe wurde gehalten."});
   root.dataset.incident = "true";
   status("DMX-Signal manuell gehalten","warning");
 }
@@ -3656,8 +3684,8 @@ remoteWorkspace=mountRemoteWorkspace(field("remote-workspace"),{
 // When PGB Light quits: switch on the end scene / the Lightkey cues marked "Beim Beenden aktivieren"
 // and keep sending for the fade (at most 1.5 s), then save.
 async function shutdownLight() {
+  if (dailyTestRun) endDailyTest("interrupted",{reason:"PGB Light wurde geschlossen."});
   if (!session || incidentFrames) return;
-  if (dailyTestRun?.physical) endDailyTest(false);
   let fade = -1;
   try { fade = lightkeyWorkspace?.shutdown() ?? -1; } catch {}
   const endScene = state.cues.findIndex(cue => cue.shutdown);
@@ -3672,7 +3700,7 @@ async function shutdownLight() {
 }
 Object.defineProperty(window,"pgbFlushShow",{value:async()=>{
   await shutdownLight().catch(()=>{});
-  return remoteWorkspace.flush();
+  await Promise.all([dailyHistory.flush(),remoteWorkspace.flush()]);
 }});
 void remoteWorkspace.initialize().catch(error=>status(error.message,"error"));
 field("preview-draft").addEventListener("click",()=>{stopSimulation();simulateDraft=true;renderPreview(draftLights);});

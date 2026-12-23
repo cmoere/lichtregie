@@ -9,6 +9,102 @@
       "line": "0.26",
       "builds": [
         {
+          "version": "0.26.4",
+          "releaseDate": "2026-12-23",
+          "overview": {
+            "label": {
+              "de": "Fensteranordnungen und täglicher Lichttest mit Bericht",
+              "en": "Window layouts and daily light test with report"
+            },
+            "text": {
+              "de": "Der tägliche RGBW- und Bewegungstest liefert einen ausdruckbaren Bericht. PGB Light merkt sich Fensteranordnungen und bündelt die Navigation in der oberen Menüleiste.",
+              "en": "The daily RGBW and movement test produces a printable report. PGB Light remembers window layouts and consolidates navigation in the top menu."
+            }
+          },
+          "sections": {
+            "new": [
+              {
+                "label": {
+                  "de": "60 Tage Lichttest-Historie",
+                  "en": "60-day light test history"
+                },
+                "text": {
+                  "de": "Nach Abschluss oder Abbruch zeigt PGB Light direkt ein Ergebnis an. Jeder Bericht enthält Projekt und Installation, Startzeit, Dauer, durchlaufene Phasen und die vorgesehenen sowie tatsächlich geänderten Testfunktionen je Gerät. Anlagentest und Vorschau sind getrennt gekennzeichnet. Die lokale Historie ist auch nach einem Neustart ohne Internet verfügbar.",
+                  "en": "After completion or cancellation, PGB Light displays the result immediately. Each report includes the project and installation, start time, duration, phases reached and the planned and changed test functions per fixture. Rig tests and previews are labelled separately. The local history remains available offline after restarting."
+                }
+              },
+              {
+                "label": {
+                  "de": "Druckvorschau, PDF und CSV",
+                  "en": "Print preview, PDF and CSV"
+                },
+                "text": {
+                  "de": "Berichte lassen sich direkt oder später über die Historie öffnen, drucken und als PDF speichern. Der CSV-Download enthält die Testdaten und die Gerätetabelle zur Weiterverarbeitung.",
+                  "en": "Open a report directly or later from the history to print it or save it as PDF. Download the test data and fixture table as CSV for further processing."
+                }
+              },
+              {
+                "label": {
+                  "de": "Persönliche Fensteranordnungen",
+                  "en": "Personal window layouts"
+                },
+                "text": {
+                  "de": "Die Positionen von Hauptfenster, Bühnenfenster und DMX-Monitor lassen sich als mehrere benannte Anordnungen lokal speichern und umschalten. Beim Neustart öffnet sich die zuletzt verwendete Anordnung. Fenster bleiben nach dem Abziehen eines Bildschirms erreichbar.",
+                  "en": "Save and switch between several named local layouts for the main window, stage window and DMX monitor. The last layout opens on startup. Windows remain accessible after disconnecting a display."
+                }
+              }
+            ],
+            "improved": [
+              {
+                "label": {
+                  "de": "Arbeitsbereich mit Menüleiste oben",
+                  "en": "Workspace with a top menu"
+                },
+                "text": {
+                  "de": "Die Navigation steht oben und ist in aufklappbare Bereiche gegliedert. In der kompakten Ansicht bleibt der zentrale Bereich für die Arbeit an Szenen, Bühne und Patch verfügbar. Weitere Werkzeuge lassen sich bei Bedarf über die Profi-Ansicht anzeigen.",
+                  "en": "Navigation is grouped into menus along the top. The compact view gives scenes, the stage and patch the main workspace. Enable the professional view to reveal additional tools."
+                }
+              }
+            ],
+            "security": [
+              {
+                "label": {
+                  "de": "Anlagentest und Vorschau",
+                  "en": "Rig test and preview"
+                },
+                "text": {
+                  "de": "Die tägliche Vorschau erzeugt keine physische Ausgabe. Der automatische Anlagentest beginnt beim ersten lokalen DMX-Start im Blackout, sofern der Arbeitsplatz freigegeben ist und keine Startszene Vorrang hat. Bewegungsachsen werden nur innerhalb der hinterlegten Grenzen angesteuert. Der Bericht zeigt, ob die Blackout-Ausgangswerte am Ende erneut übertragen wurden.",
+                  "en": "The daily preview produces no physical output. The automatic rig test starts on the first local DMX start in blackout, provided the workstation is authorised and no startup scene takes precedence. Movement is confined to the configured limits. The report shows whether blackout output values were sent again at the end."
+                }
+              }
+            ],
+            "known": [
+              {
+                "label": {
+                  "de": "Bestätigung der Ausgabe und Prüfung vor Ort",
+                  "en": "Output acknowledgement and on-site check"
+                },
+                "text": {
+                  "de": "Bestätigte Frames belegen die Übertragung durch den lokalen DMX-Dienst. Die tatsächliche Reaktion eines Scheinwerfers muss vor Ort geprüft werden. Der neue Ablauf wurde über sACN im lokalen Loopback geprüft. Ein Test am EUROLITE MK2 und an der Installation der Gemeinde steht aus.",
+                  "en": "Acknowledged frames record transmission by the local DMX service. The response of each fixture must be checked on site. The new workflow was tested using local sACN loopback. Testing on the EUROLITE MK2 and the church rig remains open."
+                }
+              }
+            ],
+            "practice": [
+              {
+                "label": {
+                  "de": "Testbericht wiederfinden",
+                  "en": "Find a test report"
+                },
+                "text": {
+                  "de": "Öffne Einstellungen → RGBW- und Bewegungstest → Lichttest-Historie. Wähle den Bericht nach Testzeitpunkt und Projekt aus. Nach 60 Tagen entfernt PGB Light den Eintrag aus der lokalen Historie. Bereits exportierte Dateien bleiben verfügbar.",
+                  "en": "Open Settings → RGBW and movement test → Light test history. Select the report by test time and project. PGB Light removes the entry from its local history after 60 days. Exported files remain available."
+                }
+              }
+            ]
+          }
+        },
+        {
           "version": "0.26.3",
           "releaseDate": "2026-12-23",
           "overview": {

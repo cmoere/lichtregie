@@ -82,6 +82,12 @@
     <progress data-daily-progress max="60" aria-label="Fortschritt des Lichttests"></progress>
     <button type="button" data-daily-stop>Test abbrechen</button>
   </div>
+  <div class="pgb-mode-banner" data-daily-result-banner hidden>
+    <strong data-daily-result-title></strong>
+    <span data-daily-result-text role="status"></span>
+    <button type="button" data-daily-report-open>Testbericht öffnen</button>
+    <button type="button" data-daily-report-dismiss>Ausblenden</button>
+  </div>
   <section class="pgb-page pgb-start" data-start hidden aria-labelledby="pgb-start-title">
     <h2 id="pgb-start-title">Startseite</h2>
     <div data-start-content></div>
@@ -468,6 +474,7 @@
       <div class="lp-field">
         <button type="button" data-daily-preview>Vorschau starten</button>
         <button type="button" data-daily-physical disabled>Anlagentest starten</button>
+        <button type="button" data-daily-history>Lichttest-Historie</button>
       </div>
       <p data-daily-feedback role="status"></p>
     </details>
@@ -628,6 +635,30 @@
   <div data-fixture-library></div>
   <div data-inventory></div>
   <div data-print-center></div>
+    <dialog class="pgb-light-test-history" data-daily-history-dialog aria-labelledby="daily-history-title">
+      <header class="lp-field">
+        <h3 id="daily-history-title">Lichttest-Historie</h3>
+        <button type="button" data-daily-history-close>Schließen</button>
+      </header>
+      <p class="lp-caption">Die Berichte bleiben 60 Tage auf diesem Computer.</p>
+      <label class="lp-field">Testbericht <select data-daily-history-list disabled></select></label>
+      <p data-daily-history-message role="status"></p>
+      <button type="button" data-daily-history-retry hidden>Erneut speichern</button>
+      <section data-daily-history-detail hidden>
+        <div class="lp-field">
+          <button type="button" data-daily-report-print>Druckvorschau und PDF</button>
+          <button type="button" data-daily-report-download>CSV herunterladen</button>
+        </div>
+        <dl data-daily-report-facts></dl>
+        <p data-daily-report-limitation></p>
+        <div class="pgb-light-test-devices">
+          <table>
+            <thead><tr><th>Gerät</th><th>DMX-Adresse</th><th>Modell</th><th>Vorgesehen</th><th>Geänderte Testwerte</th></tr></thead>
+            <tbody data-daily-report-devices></tbody>
+          </table>
+        </div>
+      </section>
+    </dialog>
   <dialog class="lp-local-dialog" data-local-dialog></dialog>
   <div data-search-host></div>
   <footer class="lp-output">

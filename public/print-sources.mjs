@@ -9,6 +9,7 @@ import {localize} from "./i18n.mjs";
 import {qrMatrix} from "./qr-code.mjs";
 import {arcPoints, dimensionLabel, normalizeRoom, objectKinds, objectMeters} from "./room-model.mjs";
 import {propFootprint} from "./room-props.mjs";
+import {testReportDevices,testReportFacts,testReportLimitation} from "./daily-test-report.mjs";
 
 const collator = new Intl.Collator("de", {numeric: true});
 const numberFormat = new Intl.NumberFormat("de", {maximumFractionDigits: 2});
@@ -518,6 +519,18 @@ export function createPrintSources(data, inventory, installation = "active", pro
   const state = data?.state ?? data ?? {};
   const projectReports = rigReports(state,data?.profiles,inventory,installation,profileId,data?.stagePlanLink ?? null);
   addProtocolReports(projectReports,data?.protocolData);
+  if (data?.dailyTestReport) {
+    const item = data.dailyTestReport;
+    projectReports.set("daily-test", report("RGBW- und Bewegungstest","history",[
+      section("result","Testbericht",[column("field","Merkmal"),column("text","Ergebnis")],
+        testReportFacts(item).map(([field,text],index)=>record(String(index),{field,text:literalProtocolText(text)}))),
+      section("devices","Geräte",[
+        column("name","Gerät"),column("address","DMX-Adresse",{technical:true}),column("model","Modell"),
+        column("planned","Vorgesehen"),column("observed","Geänderte Testwerte")
+      ],testReportDevices(item).map(({key,name,model,...values})=>record(key,{...values,name:literalProtocolText(name),model:literalProtocolText(model)})))
+    ],{fileName:"Lichttest",
+      printDefaults:{project:item.project, installation:item.installation, subtitle:testReportLimitation(item)}}));
+  }
   if (data?.keyboard?.profile) {
     const {profile,mac}=data.keyboard;
     const rows=commandDefinitions.map(item=>record(item.id,{

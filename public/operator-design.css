@@ -257,3 +257,21 @@ img, svg, a { -webkit-user-drag:none; }
 #lps .pgb-history-table tr[data-level=error] td { color:var(--danger, #b00020); }
 #lps .pgb-history-table tr[data-level=warning] td:nth-child(4) { color:var(--warning, #9a6700); }
 #lps .pgb-history-diagnostics { margin-top:16px; }
+
+#lps .pgb-light-test-history {
+  width:min(820px, 94vw); max-height:88dvh; overflow:auto;
+  padding:16px; border:1px solid var(--hairline); border-radius:var(--radius-control);
+  background:var(--panel); color:var(--text);
+}
+#lps .pgb-light-test-history header { justify-content:space-between; }
+#lps .pgb-light-test-history h3 { margin:0; }
+#lps .pgb-light-test-history select { min-width:0; max-width:100%; }
+#lps .pgb-light-test-history dl {
+  display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 2fr); gap:5px 12px; margin-block:14px;
+}
+#lps .pgb-light-test-history dd { margin:0; overflow-wrap:anywhere; }
+#lps .pgb-light-test-devices { overflow:auto; max-height:35dvh; }
+#lps .pgb-light-test-devices table { width:100%; border-collapse:collapse; text-align:left; font-size:12px; }
+#lps .pgb-light-test-devices :is(th,td) { padding:5px 7px; border-bottom:1px solid var(--hairline); }
+#lps .pgb-light-test-devices th { position:sticky; top:0; background:var(--panel); }
+#lps .pgb-light-test-devices td:nth-child(2) { white-space:nowrap; font-variant-numeric:tabular-nums; }
