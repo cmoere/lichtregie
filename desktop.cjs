@@ -30,6 +30,10 @@ function localizedDialog(options) {
 }
 const messageBox=(owner,options)=>dialog.showMessageBox(owner,localizedDialog(options));
 
+const {powerMonitor} = require("electron");
+const {loginFlag,loginRegistration}=require("./lib/login-light-test.cjs");
+let pendingLogin = process.argv.includes(loginFlag);
+let screenLocked = false;
 const smokeTest = process.argv.includes("--smoke-test");
 const licenseVersion = "2026-12-23";
 // The licence agreement is accepted in the installer; people who updated from an older version (or use the
@@ -357,6 +361,23 @@ async function openWindow() {
       grant(source?{video:source,audio:"loopback"}:null);
     } catch {grant(null);}
   });
+  const login=loginRegistration({app,platform:process.platform,executable:process.execPath,home:app.getPath("home")});
+  ipcMain.handle("pgb-light:login-option",(event,value)=>{
+    if(!isLocal(event) || quitting || smokeTest || !app.isPackaged) return null;
+    try {
+      if(value!==undefined) login.set(value);
+      return login.enabled();
+    } catch {return null;}
+  });
+  powerMonitor.on("lock-screen",()=>{screenLocked=true;});
+  powerMonitor.on("unlock-screen",()=>{screenLocked=false;});
+  ipcMain.handle("pgb-light:login-test",event=>{
+    if(!isLocal(event) || quitting || smokeTest || !pendingLogin) return false;
+    pendingLogin=false;
+    try {return login.enabled();} catch {return false;}
+  });
+  ipcMain.handle("pgb-light:unlocked",event=>isLocal(event) && !quitting && !smokeTest &&
+    !screenLocked && ["active","idle"].includes(powerMonitor.getSystemIdleState(60)));
   ipcMain.handle("pgb-light:system-audio",event=>isLocal(event)?systemAudio:null);
   // Changing the language restarts the program (the language is only read at start-up).
   // Default for "Dein Name": the full name of the computer account (macOS/Windows), else the login name.
@@ -375,7 +396,7 @@ async function openWindow() {
   });
   ipcMain.handle("pgb-light:relaunch",event=>{
     if (!isLocal(event) || quitting || smokeTest) return false;
-    app.relaunch();
+    app.relaunch({args:process.argv.slice(1).filter(arg=>arg!==loginFlag)});
     setTimeout(()=>app.quit(),50);
     return true;
   });
@@ -926,7 +947,12 @@ async function openWindow() {
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on("second-instance", () => {
+  app.on("second-instance", (_event,args) => {
+    if(args.includes(loginFlag)) {
+      pendingLogin = true;
+      if(window && !window.isDestroyed()) window.webContents.send("pgb-light:login-request");
+      return;
+    }
     if (!window || window.isDestroyed()) return;
     if (window.isMinimized()) window.restore();
     window.focus();

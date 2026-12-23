@@ -46,8 +46,9 @@ import {demoProject} from "./demo-project.mjs";
 import {createStageView,fixtureHeight} from "./stage-view.mjs";
 import {objectKinds,objectKindIds,objectGroups,objectMeters,objectFromMeters,createObject,interfaceRouteObjects,normalizeObject,normalizeRoom,resizeRoom,roomTemplates,buildRoomTemplate,searchRoomObjects} from "./room-model.mjs";
 import {stageShareUrl} from "./stage-share.mjs";
-import {dailyTestDuration,dailyTestFrames,dailyTestPhase,dailyTestPlan,localTestDay} from "./daily-light-test.mjs";
+import {dailyTestDuration,dailyTestFrames,dailyTestPhase,dailyTestPlan} from "./daily-light-test.mjs";
 import {collectTestFrame,dailyPhaseLabels,makeTestReport,testReportTitle} from "./daily-test-report.mjs";
+import {scheduleLoginTest} from "./login-light-test.mjs";
 import {mountDailyTestHistory} from "./daily-test-history.mjs";
 
 let updateSettings;
@@ -86,8 +87,7 @@ const legacyStorageKey = "lichtpult-simulator-v1";
 const legacyPatchKey = "lichtpult-dmx-patch-v1";
 const appearanceKey = "lichtregie-appearance";
 const appearanceModes = new Set(["system", "light", "dark", "contrast", "night"]);
-const dailyTestKeys = {auto:"pgb-daily-light-test-auto", preview:"pgb-daily-light-preview", physical:"pgb-daily-light-output"};
-const dailyPreferences = {};
+let loginEnabled=false;
 const swatches = [
   ["Warmweiß", "#fff1c8"], ["Amber", "#ff914c"], ["Koralle", "#ff6d74"],
   ["Pink", "#e464b9"], ["Violett", "#704fff"], ["Eisblau", "#59e5ff"]
@@ -1147,23 +1147,56 @@ function finishTest() {
   tester = null;
 }
 
-function dailyPreference(key) {
-  if (Object.hasOwn(dailyPreferences,key)) return dailyPreferences[key];
-  try { return localStorage.getItem(dailyTestKeys[key]); }
-  catch { return null; }
+let cancelLoginTest=null;
+function loginAllowed() {
+  return loginEnabled && !incidentFrames && incidentMode==="show" &&
+    workstation?.authorized && workstation.mode==="local" && !tester && !dailyTestRun;
 }
-function saveDailyPreference(key,value) {
-  dailyPreferences[key] = value;
-  try { localStorage.setItem(dailyTestKeys[key],value); }
-  catch { /* The daily test still works for the open session. */ }
+async function loginUnlocked(){
+  const lock=await request("/app-lock",{action:"status"});
+  return lock?.locked===false && await window.lichtregie.unlocked();
 }
+async function requestLoginTest(){
+  if(!await window.lichtregie?.takeLoginTest?.() || session || busy || dailyTestRun) return;
+  const project=state;
+  cancelLoginTest?.();
+  cancelLoginTest=scheduleLoginTest({
+    now:()=>performance.now(),
+    valid:()=>state===project && !session && !busy && !dailyTestRun && loginEnabled,
+    routes:()=>({routes:state.universes.filter(u=>state.fixtures.some(f=>f.universe===u.id && occupied(f).length)),appUnlocked:appLock?.locked===false && Boolean(loginAllowed())}),
+    scan:async()=>{await refreshPorts();return usbPorts;},
+    unlocked:loginUnlocked,
+    start:()=>startDmx(true),
+    display:seconds=>{
+      field("login-banner").hidden=seconds===null;
+      field("login-countdown").textContent=seconds ? localize("Automatischer DMX-Lichttest frühestens in")+" "+seconds+" s" :
+        localize("Lichttest wartet auf Entsperrung und zugeordnetes USB-DMX-Interface");
+    }
+  });
+}
+field("login-cancel").addEventListener("click",()=>cancelLoginTest?.());
+const loginOption=field("daily-auto");
+async function syncLoginOption(value){
+  loginOption.disabled=true;
+  const actual=await window.lichtregie?.loginTestOption?.(value).catch(()=>null);
+  if(typeof actual==="boolean") loginEnabled=actual;
+  else if(value!==undefined) field("daily-feedback").textContent=localize("Autostart konnte nicht geändert werden.");
+  loginOption.checked=loginEnabled;
+  loginOption.disabled=typeof actual!=="boolean" && value===undefined;
+  if(!loginEnabled) cancelLoginTest?.();
+}
+loginOption.addEventListener("change",()=>{
+  if(loginOption.checked && !window.confirm(localize("Bei jeder Anmeldung echtes Licht und Bewegung starten? Halte die Schwenkbereiche frei."))){
+    loginOption.checked=false;
+    return;
+  }
+  void syncLoginOption(loginOption.checked);
+});
 function canRunDailyTest() {
   return Boolean(session?.dailyReady && state.blackout && !busy && !incidentFrames && !tester &&
     incidentMode==="show" && workstation?.authorized && workstation.mode==="local" && !appLock?.locked && inventorySnapshot);
 }
-function dailyTestDue(kind) {
-  return dailyPreference("auto")!=="off" && dailyPreference(kind)!==localTestDay();
-}
+
 function renderDailyTest() {
   field("daily-banner").hidden = !dailyTestRun;
   field("daily-physical").disabled = !canRunDailyTest() || Boolean(dailyTestRun?.physical);
@@ -1185,13 +1218,17 @@ function endDailyTest(outcome, options) {
   const feedback = testReportTitle(report);
   field("daily-feedback").textContent = feedback;
   renderDailyTest();
+  if (run.automatic && run.physical && session===run.session && !busy && !incidentFrames && incidentMode==="show" &&
+      (outcome==="complete" || outcome==="cancelled" || appLock?.locked)) {
+    void stopDmx();
+  }
   dailyHistory.add(report);
   if (run.physical) status(feedback, outcome === "error" ? "error" : "info");
 }
 function beginDailyTest(physical, automatic = false) {
   if (dailyTestRun?.physical || (physical && !canRunDailyTest())) return false;
-  const kind = physical ? "physical" : "preview";
-  if (automatic && (!dailyTestDue(kind) || (!physical && session))) return false;
+
+  if (automatic && (!physical || !loginAllowed())) return false;
   const preview = physical ? null : previewUniverseLevels({...state,blackout:true});
   const skipped = new Set(preview?.skipped.map(item=>item.id));
   const plan = dailyTestPlan(state.fixtures,{physical,allowed:physical ?
@@ -1212,7 +1249,17 @@ function beginDailyTest(physical, automatic = false) {
     startedAt:Date.now(),project:projectTitle(),installation:installationTitle(),acknowledged:0,phases:new Set()};
   dailyTestRun = run;
   field("daily-result-banner").hidden = true;
-  saveDailyPreference(kind,localTestDay());
+
+  if (automatic) {
+    const monitor=async()=>{
+      if(dailyTestRun!==run) return;
+      const open=await window.lichtregie.unlocked().catch(()=>false);
+      if(dailyTestRun!==run) return;
+      if(!open) {void stopDmx();return;}
+      setTimeout(monitor,500);
+    };
+    void monitor();
+  }
   dailyTestTimer = setInterval(()=>{
     const elapsed = performance.now()-run.started;
     if (!physical) {
@@ -1226,8 +1273,6 @@ function beginDailyTest(physical, automatic = false) {
   if (physical) status("DMX aktiv · 60 Sekunden Anlagentest");
   return true;
 }
-field("daily-auto").checked = dailyPreference("auto")!=="off";
-field("daily-auto").addEventListener("change",event=>saveDailyPreference("auto",event.currentTarget.checked?"on":"off"));
 field("daily-preview").addEventListener("click",()=>beginDailyTest(false));
 field("daily-physical").addEventListener("click",()=>beginDailyTest(true));
 field("daily-stop").addEventListener("click",()=>endDailyTest("cancelled"));
@@ -2404,7 +2449,9 @@ function forgetSession() {
   stopFade();
   if (target) state.lights = target;
 }
-async function startDmx() {
+async function startDmx(loginTest=false) {
+  cancelLoginTest?.();
+  if(loginTest && (!loginAllowed() || appLock?.locked!==false)) return;
   if (busy || session) return;
   if (!workstation?.authorized || workstation.mode==="remote") {
     // Instead of sending people to a settings area: ask right here (the desktop app shows its own confirmation).
@@ -2428,6 +2475,9 @@ async function startDmx() {
     let destinations = state.universes.filter(item => used.has(item.id) && item.kind !== "virtual")
       .map(({id, name, ...route}) => ({universe: id, ...route}));
     nextView = "outputs";
+    if (loginTest) {
+      destinations=destinations.filter(route=>assignedUsbPort(route,usbPorts));
+    }
     if (!destinations.length) throw Error("Ordne einem gepatchten Universum einen physischen DMX-Ausgang zu.");
     const universeIds = new Set(destinations.map(output => output.universe));
     const activeFixtures = state.fixtures.filter(fixture => universeIds.has(fixture.universe) && occupied(fixture).length);
@@ -2448,7 +2498,7 @@ async function startDmx() {
       if (modeHints.size) profileProblems.push("", ...modeHints);
       throw Error(profileProblems.join("\n"));
     }
-    if (!inventorySnapshot && (usesLightkey() || dailyTestDue("physical"))) {
+    if (!inventorySnapshot && (usesLightkey() || loginTest)) {
       if (!await refreshInventory() && usesLightkey()) {
         nextView = "outputs";
         throw Error("Die Anlagenfreigaben für Lightkey konnten nicht gelesen werden. Prüfe den Inventarzugriff und versuche es erneut.");
@@ -2459,6 +2509,8 @@ async function startDmx() {
       await refreshPorts();
       destinations = resolveUsbRoutes(destinations,usbPorts);
     }
+    if(loginTest && (!inventorySnapshot || !await loginUnlocked() ||
+      appLock?.locked!==false || !loginAllowed())) return;
     status("DMX-Ausgänge werden geöffnet …");
     const lastFrames = outputUniverseLevels({...state, blackout:true},0,null,null,null,universeIds);
     const ready=await request("/outputs/start", {outputs:destinations,frames:lastFrames,safeFrames:lastFrames,fixturePatch:incidentFixturePatch(activeFixtures)});
@@ -2479,6 +2531,12 @@ async function startDmx() {
       const startScene = state.cues.findIndex(cue => cue.startup);
       if (incidentMode !== "show" || incidentFrames) {
         status("DMX aktiv · Freigegebener Übergangs- oder Notfallzustand");
+      } else if (loginTest) {
+        const owner=session;
+        const open=await window.lichtregie.unlocked().catch(()=>false);
+        if(session===owner && !busy && !incidentFrames && incidentMode==="show") {
+          if(!open || !loginAllowed() || !beginDailyTest(true,true)) await stopDmx();
+        }
       } else if (startScene >= 0) {
         session.dailyReady = false;
         state.blackout = false;
@@ -2486,7 +2544,7 @@ async function startDmx() {
         status("DMX aktiv · Startszene wird ausgegeben");
       } else {
         if (usesLightkey()) lightkeyWorkspace.setLive(true);
-        if (!beginDailyTest(true,true)) status("DMX aktiv · Blackout · Klicke auf „Licht einschalten“ und wähle eine Szene.");
+        status("DMX aktiv · Blackout · Klicke auf „Licht einschalten“ und wähle eine Szene.");
       }
     }
     renderDmx();
@@ -2510,6 +2568,7 @@ async function transmit() {
     const pulse = age < 1400 ? {id:fixtureIdentification.id, strength:Math.min(1,age/300,(1400-age)/400)} : null;
     if (dailyTestRun?.physical && (!canRunDailyTest() || dailyTestRun.session !== current)) {
       endDailyTest("interrupted",{reason:"Die Voraussetzungen für den Anlagentest sind nicht mehr erfüllt."});
+      if(busy || current!==session) return;
     }
     const run = dailyTestRun?.physical ? dailyTestRun : null;
     const elapsed = run && now-run.started;
@@ -4359,7 +4418,10 @@ syncProjectLock();
 void projectLibrary.initialize().then(()=>{
   syncProjectLock();
   if (view==="live" && appLock?.mode!=="live" && !session) showView("start");
-  beginDailyTest(false,true);
+  void syncLoginOption().then(()=>{
+    window.lichtregie?.onLoginTest?.(requestLoginTest);
+    void requestLoginTest();
+  });
 });
 renderRig();
 renderAddAddress();

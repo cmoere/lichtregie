@@ -4,6 +4,10 @@ const {contextBridge, ipcRenderer} = require("electron");
 
 contextBridge.exposeInMainWorld("lichtregie", {
   platform: process.platform,
+  loginTestOption:value=>ipcRenderer.invoke("pgb-light:login-option",value),
+  takeLoginTest:()=>ipcRenderer.invoke("pgb-light:login-test"),
+  onLoginTest:callback=>ipcRenderer.on("pgb-light:login-request",()=>callback()),
+  unlocked:()=>ipcRenderer.invoke("pgb-light:unlocked"),
   systemAudioCapture: () => ipcRenderer.invoke("pgb-light:system-audio"),
   desktopSettings: change => ipcRenderer.invoke("pgb-light:desktop-settings",change),
   authorizeLocalWorkspace: () => ipcRenderer.invoke("pgb-light:local-workspace"),

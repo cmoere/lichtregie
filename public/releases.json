@@ -9,6 +9,58 @@
       "line": "0.26",
       "builds": [
         {
+          "version": "0.26.5",
+          "releaseDate": "2026-12-23",
+          "overview": {
+            "label": {
+              "de": "Lichttest nach der Anmeldung",
+              "en": "Light test at sign-in"
+            },
+            "text": {
+              "de": "Auf Wunsch prüft PGB Light bei jeder Anmeldung die angeschlossenen USB-DMX-Geräte. Der Test startet frühestens nach 65 Sekunden.",
+              "en": "PGB Light can test connected USB DMX fixtures at every sign-in after a delay of at least 65 seconds."
+            }
+          },
+          "sections": {
+            "new": [
+              {
+                "label": {
+                  "de": "Echter Anlagentest",
+                  "en": "Physical rig test"
+                },
+                "text": {
+                  "de": "Der 60-Sekunden-Test prüft Farben und freigegebene Bewegungen. Danach beendet PGB Light die Testausgabe. Die Vorschau bleibt manuell verfügbar.",
+                  "en": "The 60-second test checks colours and approved movements, then stops the test output. Preview remains available manually."
+                }
+              }
+            ],
+            "security": [
+              {
+                "label": {
+                  "de": "Startbedingungen",
+                  "en": "Start conditions"
+                },
+                "text": {
+                  "de": "Rechner und App müssen entsperrt sein. Der Test wartet auf mindestens ein zugeordnetes USB-DMX-Interface. Halte die Bewegungsbereiche frei.",
+                  "en": "The computer and app must be unlocked. The test waits for at least one assigned USB DMX interface. Keep movement areas clear."
+                }
+              }
+            ],
+            "practice": [
+              {
+                "label": {
+                  "de": "Einrichten",
+                  "en": "Setup"
+                },
+                "text": {
+                  "de": "Aktiviere den Lichttest unter Einstellungen → RGBW- und Bewegungstest. Mit „Test überspringen“ oder einem manuellen DMX-Start entfällt der anstehende Test. Ein normaler App-Start löst keinen automatischen Test aus.",
+                  "en": "Enable the test in Settings under RGBW and movement test. Skip the pending test with “Skip test” or by starting DMX manually. Opening the app normally does not trigger a test."
+                }
+              }
+            ]
+          }
+        },
+        {
           "version": "0.26.4",
           "releaseDate": "2026-12-23",
           "overview": {

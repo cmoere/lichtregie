@@ -75,6 +75,10 @@
     <strong>DMX-Ausgabefehler</strong>
     <div data-dmx-problem-detail></div>
   </div>
+  <div class="pgb-mode-banner" data-login-banner hidden>
+    <strong data-login-countdown></strong>
+    <button type="button" data-login-cancel>Test überspringen</button>
+  </div>
   <div class="pgb-mode-banner pgb-daily-test" data-daily-banner hidden>
     <span class="pgb-test-swatch" data-daily-swatch aria-hidden="true"></span>
     <strong data-daily-title>RGBW- und Bewegungstest</strong>
@@ -469,8 +473,8 @@
     </details>
     <details class="pgb-setting-group" data-daily-panel>
       <summary>RGBW- und Bewegungstest</summary>
-      <label class="pgb-inline-check"><input type="checkbox" data-daily-auto checked> Täglichen Lichttest automatisch starten</label>
-      <p class="lp-caption">Beim Öffnen läuft die Vorschau. Beim ersten DMX-Start im Blackout startet der 60-Sekunden-Anlagentest. Eine konfigurierte Startszene hat Vorrang.</p>
+      <label class="pgb-inline-check"><input type="checkbox" data-daily-auto disabled> Lichttest bei jeder Anmeldung automatisch starten</label>
+      <p class="lp-caption">Frühestens nach 65 Sekunden, nur bei entsperrtem Rechner und entsperrter App mit zugeordnetem USB-Interface. Der Test bewegt freigegebene Geräte und schaltet DMX nach 60 Sekunden aus. Ein manueller DMX-Start überspringt den Test.</p>
       <div class="lp-field">
         <button type="button" data-daily-preview>Vorschau starten</button>
         <button type="button" data-daily-physical disabled>Anlagentest starten</button>

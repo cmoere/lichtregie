@@ -1,4 +1,11 @@
 {
+  "Lichttest bei jeder Anmeldung automatisch starten": "Run a light test at each sign-in",
+  "Frühestens nach 65 Sekunden, nur bei entsperrtem Rechner und entsperrter App mit zugeordnetem USB-Interface. Der Test bewegt freigegebene Geräte und schaltet DMX nach 60 Sekunden aus. Ein manueller DMX-Start überspringt den Test.": "Waits at least 65 seconds for an unlocked computer and app with an assigned USB interface. The test moves approved fixtures and stops DMX after 60 seconds. Starting DMX manually skips the test.",
+  "Test überspringen": "Skip test",
+  "Automatischer DMX-Lichttest frühestens in": "Automatic DMX light test in at least",
+  "Lichttest wartet auf Entsperrung und zugeordnetes USB-DMX-Interface": "Waiting for unlock and an assigned USB DMX interface",
+  "Bei jeder Anmeldung echtes Licht und Bewegung starten? Halte die Schwenkbereiche frei.": "Start physical lighting and movement at every sign-in? Keep all movement areas clear.",
+  "Autostart konnte nicht geändert werden.": "Could not change automatic startup.",
   "Anlagentest": "Rig test",
   "Lichttest-Vorschau": "Light test preview",
   "Testbericht öffnen": "Open test report",
