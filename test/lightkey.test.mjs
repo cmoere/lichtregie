@@ -237,6 +237,35 @@ test("MH2 verwendet in beiden ZX-Modi den dokumentierten Reset-Ruhezustand", () 
   assert.ok(profile.sources.some(source => source.id === "algam-mw19x15zx-2026"));
 });
 
+test("MH1 verwendet in beiden Modi den dokumentierten Reset-Ruhezustand", () => {
+  const project = importLightkeyProject(readFileSync(new URL("../public/vorlagen/PGB-Gottesdienst.lightkeyproj", import.meta.url)));
+  const original = project.profiles.find(profile => profile.model === "MW19x15Z");
+  const profile = normalizeProfile(original);
+  const fixture = project.fixtures.find(item => item.name === "MH1");
+  assert.deepEqual(profile.modes.map(mode => mode.footprint), [23, 15]);
+  for (const mode of profile.modes) {
+    const patched = bindDefinition({...fixture, profileRef: {...fixture.profileRef, modeId: mode.id}}, profile);
+    assert.doesNotThrow(() => assertSafeProfiles([patched]));
+    const last = mode.footprint;
+    for (const macro of [35, 150, 245]) {
+      const look = {...newLight(), values: {"channel-7": 200, "channel-8": 100,
+        [`channel-${last - 2}`]: macro, [`channel-${last - 1}`]: 80, [`channel-${last}`]: 255}};
+      const frame = outputUniverseLevels({fixtures: [patched], lights: [look], universes: project.universes, master: 100, blackout: false})[1]
+        .slice(patched.start - 1, patched.start - 1 + last);
+      assert.deepEqual(frame.slice(6, 8), [200, 0]);
+      assert.deepEqual(frame.slice(-3), [0, 80, 0]);
+    }
+  }
+  // A project saved with the old import is corrected when it is opened.
+  const show = restoreProject({version: 2, master: 100, blackout: false, active: -1, cues: [], fixtures: [fixture],
+    lights: [newLight()], catalogue: {[original.id + ":1"]: original}, universes: project.universes});
+  assert.doesNotThrow(() => assertSafeProfiles(show.fixtures));
+  assert.deepEqual(normalizeProfile(profile), profile);
+  assert.ok(profile.sources.some(source => source.id === "algam-mw19x15z"));
+  const other = normalizeProfile({...original, id: "other-mw19x15z"});
+  assert.throws(() => assertSafeProfiles([bindDefinition({...fixture}, other)]), /sicheren Standardwert/);
+});
+
 test("Die Geräteprüfung im kompletten Universum lässt unbestätigte Kanäle weiterhin gesperrt", () => {
   const project = importLightkeyProject(readFileSync(new URL("../public/vorlagen/PGB-Gottesdienst.lightkeyproj", import.meta.url)));
   const profiles = new Map(project.profiles.map(profile => [profile.id, normalizeProfile(profile)]));
@@ -246,9 +275,9 @@ test("Die Geräteprüfung im kompletten Universum lässt unbestätigte Kanäle w
     try { assertSafeProfiles([fixture]); return false; }
     catch { return true; }
   });
-  assert.deepEqual(blocked.map(fixture => fixture.name).sort(), ["B1", "B2", "B3", "MH1", "P21", "P24"]);
+  assert.deepEqual(blocked.map(fixture => fixture.name).sort(), ["B1", "B2", "B3", "P21", "P24"]);
   const updated = active.map(fixture => {
-    if (!blocked.includes(fixture) || fixture.name === "MH1") return fixture;
+    if (!blocked.includes(fixture)) return fixture;
     const footprint = fixture.name.startsWith("B") ? 3 : 4;
     const mode = fixture.definition.modes.find(candidate => candidate.footprint === footprint);
     const alternate = bindDefinition({...fixture, profileRef: {...fixture.profileRef, modeId: mode.id}}, fixture.definition);
@@ -256,6 +285,5 @@ test("Die Geräteprüfung im kompletten Universum lässt unbestätigte Kanäle w
     return alternate;
   });
   assert.doesNotThrow(() => validateRig(updated, project.universes));
-  assert.doesNotThrow(() => assertSafeProfiles(updated.filter(fixture => fixture.name !== "MH1")));
-  assert.throws(() => assertSafeProfiles(updated), /MH1.*Gerätesteuerung/);
+  assert.doesNotThrow(() => assertSafeProfiles(updated));
 });

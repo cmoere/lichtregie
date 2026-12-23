@@ -244,6 +244,16 @@ const algamZxManual = {
   status: "manufacturer"
 };
 
+const algamZManual = {
+  id: "algam-mw19x15z",
+  title: "Algam Lighting MW19x15Z · Bedienungsanleitung",
+  url: "https://algam-akeneo-prod.s3.eu-west-3.amazonaws.com/public/products/0/7/2/c/072cff7fe668429952fa4dc437cf2002934e0bd5_MW19X15Z_USER_MANUAL.pdf",
+  page: "PDF 7–8, 16–18",
+  excerpt: "Reset (Kanal 15 im 15-Kanal-Modus, Kanal 23 im 23-Kanal-Modus): 0–249 ohne Funktion, 250–255 löst Reset aus.",
+  analyzedAt: "",
+  status: "manufacturer"
+};
+
 function isOriginalLightkeyProfile(profile, manufacturer, model, source) {
   return profile.revision === 1 && profile.manufacturer === manufacturer && profile.model === model &&
     profile.sources.some(item => item.id === "lightkey" && item.status === "imported") &&
@@ -312,6 +322,29 @@ function repairImportedAlgamZx(profile) {
   }
 }
 
+// The import only names the reset range. The manual documents 0–249 as "No function" in both modes.
+function repairImportedAlgamZ(profile) {
+  if (!isOriginalLightkeyProfile(profile, "Algam Lighting", "MW19x15Z", algamZManual)) return;
+
+  let repaired = false;
+  for (const mode of profile.modes.filter(candidate => [15, 23].includes(candidate.footprint))) {
+    const reset = mode.channels.find(channel => channel.number === mode.footprint);
+    const [resetRange] = reset?.ranges ?? [];
+    if (reset?.function !== "control" || reset.default !== null || reset.min !== 0 || reset.max !== 255 ||
+        reset.fine !== null || reset.ranges.length !== 1 || resetRange.min !== 250 || resetRange.max !== 255 ||
+        resetRange.name !== "Reset" || resetRange.function !== "control") continue;
+    reset.default = 0;
+    reset.ranges.unshift({min: 0, max: 249, name: "Keine Funktion", description: "", function: "no-function",
+      sourceIds: [algamZManual.id]});
+    resetRange.sourceIds = [...new Set([...resetRange.sourceIds, algamZManual.id])];
+    repaired = true;
+  }
+  if (repaired) {
+    profile.sources.push({...algamZManual});
+    profile.manualUrl ||= algamZManual.url;
+  }
+}
+
 export function normalizeProfile(input) {
   const issues = validateProfile(input);
   if (issues.length) throw Object.assign(new Error(issues.join("\n")), {issues});
@@ -338,6 +371,7 @@ export function normalizeProfile(input) {
         })).sort((a, b) => a.min - b.min)})).sort((a, b) => a.number - b.number)}))
   };
   if (/^lightkey-algam-lighting-mw19x15zx-e427b3c7x*$/.test(normalized.id)) repairImportedAlgamZx(normalized);
+  if (/^lightkey-algam-lighting-mw19x15z-6ee7a67fx*$/.test(normalized.id)) repairImportedAlgamZ(normalized);
   if (/^lightkey-fun-generation-led-pot-12x1w-rgbw-259322fex*$/.test(normalized.id)) repairImportedLedPot(normalized);
   return normalized;
 }
