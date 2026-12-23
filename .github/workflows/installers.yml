@@ -65,7 +65,11 @@ jobs:
             wait "$pid" || status=$?
           fi
           grep -E "Smoke-Test|Error:|rror " smoke.log | grep -v "gl_display\|gl_initializer\|viz_main\|XPC error" || true
-          test "$status" -eq 0
+          if [ "$status" -ne 0 ]; then
+            echo "Smoke-Test beendet mit Status $status. Letzte Ausgaben:"
+            tail -n 60 smoke.log
+            exit 1
+          fi
           hdiutil verify dist/*.dmg
       - name: Check packaged Windows app
         if: runner.os == 'Windows'
