@@ -491,6 +491,8 @@ async function openWindow() {
       expect(!field('start').hidden && field('start-content').querySelectorAll('.pgb-start-tile').length === 3, 'Startseite mit Projektauswahl fehlt');
       // The simple menu is the default; the rest of this test uses the full menu ("Profi-Ansicht").
       expect(!document.querySelector('[data-route=protocols]') && document.querySelector('[data-route=build]'), 'Einfache Ansicht fehlt');
+      expect(field('workspace-nav').closest('.pgb-top') && !document.querySelector('.pgb-workspace nav[data-workspace-nav]'),
+        'Das Menü muss oberhalb der Arbeitsfläche liegen');
       const proView=document.querySelector('[data-pro-view]');
       if (!proView.checked) proView.click();
       expect(document.querySelector('[data-route=protocols]'), 'Profi-Ansicht zeigt nicht alle Bereiche');

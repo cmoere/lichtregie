@@ -11,12 +11,12 @@ export default {
         ["Prepare your first scene", "Use preparation mode to learn the controls before connecting real lighting.", "Open Devices → Add fixture. Pick a profile and the mode configured on the fixture.", "Check the universe, address and occupied channels in My fixtures or Patch.", "Choose Program light, set a look, and save a named scene or cue.", "Configure the physical output under Devices → DMX connection. Rehearse on the actual equipment before the event."],
         ["Help and updates", "Open Help and more → Help. F1 opens context-sensitive help when the keyboard profile leaves it available. Use Settings for update checks. The update history lists what changed."]
       ]},
-    {id:"arbeitsplatz",group:"basis",title:"Workspace, search and monitors",keywords:"sidebar inspector zoom selection overview favourites",
+    {id:"arbeitsplatz",group:"basis",title:"Workspace, search and monitors",keywords:"menu bar inspector zoom selection overview favourites",
       summary:"Find tools, devices and commands and keep the output display on a separate screen.",
       sections:[
-        ["Simple navigation and Pro view", "The simple menu groups Light, Devices, and Help and more. Play live and Program light open the lighting desk for Lightkey projects. For other projects they open Live and the Programmer. Enable Settings → Pro view to show Inventory, detailed patch functions, cloud tools and multiple cue lists."],
-        ["Search, selection and appearance", "Use the magnifying glass to look up devices, commands or workspaces. The Inspector changes with your selection. Drag the pane dividers for more room. Choose language, colour scheme and accent in Settings."],
-        ["Output monitor", "Open the output monitor from Tools in Pro view and move it to a second display if useful. Read individual channel values in the DMX monitor in Patch."]
+        ["Simple navigation and Pro view", "The top menu bar provides Start page and Play live, plus the Light, Devices, and Help and more groups. Play live and Program light open the lighting desk for Lightkey projects. For other projects they open Live and the Programmer. Enable Settings → Pro view to show the other workspaces."],
+        ["Search, selection and appearance", "Use the magnifying glass to look up devices, commands or workspaces. The Inspector changes with your selection. Drag its divider to make it wider. Choose language, colour scheme and accent in Settings."],
+        ["Arrange windows", "Open the stage window and output monitor from Settings → Window layouts. Move and resize the windows across your displays. Save the layout with a name so you can recall it later."]
       ]},
     {id:"desktop",group:"basis",title:"Desktop operation and settings",keywords:"login startup screen saver PC always awake sleep updates",
       summary:"Choose the appearance, keep the display awake and open PGB Light when you sign in.",

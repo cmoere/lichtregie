@@ -86,6 +86,7 @@ const appearanceKey = "lichtregie-appearance";
 const appearanceModes = new Set(["system", "light", "dark", "contrast", "night"]);
 const dailyTestKeys = {auto:"pgb-daily-light-test-auto", preview:"pgb-daily-light-preview", physical:"pgb-daily-light-output"};
 const dailyPhaseLabels = ["Rot","Grün","Blau","Weiß","Bewegung"];
+const dailyPreferences = {};
 const swatches = [
   ["Warmweiß", "#fff1c8"], ["Amber", "#ff914c"], ["Koralle", "#ff6d74"],
   ["Pink", "#e464b9"], ["Violett", "#704fff"], ["Eisblau", "#59e5ff"]
@@ -113,7 +114,6 @@ let tester = null;
 let fixtureIdentification = null;
 let dailyTestRun = null;
 let dailyTestTimer = null;
-let dailyOfferDismissed = false;
 let backupAt = 0;
 let workspace;
 let remoteWorkspace;
@@ -1147,10 +1147,12 @@ function finishTest() {
 }
 
 function dailyPreference(key) {
+  if (Object.hasOwn(dailyPreferences,key)) return dailyPreferences[key];
   try { return localStorage.getItem(dailyTestKeys[key]); }
   catch { return null; }
 }
 function saveDailyPreference(key,value) {
+  dailyPreferences[key] = value;
   try { localStorage.setItem(dailyTestKeys[key],value); }
   catch { /* The daily test still works for the open session. */ }
 }
@@ -1158,21 +1160,14 @@ function canRunDailyTest() {
   return Boolean(session?.dailyReady && state.blackout && !busy && !incidentFrames && !tester &&
     incidentMode==="show" && workstation?.authorized && workstation.mode==="local" && !appLock?.locked && inventorySnapshot);
 }
+function dailyTestDue(kind) {
+  return dailyPreference("auto")!=="off" && dailyPreference(kind)!==localTestDay();
+}
 function renderDailyTest() {
-  const elapsed = dailyTestRun ? performance.now()-dailyTestRun.started : 0;
-  const ready = canRunDailyTest() && !dailyTestRun?.physical;
-  const offer = ready && !dailyOfferDismissed && dailyPreference("auto")!=="off" &&
-    dailyPreference("physical")!==localTestDay() && dailyTestPlan(state.fixtures,{physical:true,allowed:musicOutputApproved}).length>0;
-  field("daily-banner").hidden = !dailyTestRun && !offer;
-  field("daily-physical").disabled = !ready;
-  field("daily-accept").hidden = !offer;
-  field("daily-progress").hidden = field("daily-swatch").hidden = !dailyTestRun;
-  field("daily-stop").textContent = localize(dailyTestRun?"Test abbrechen":"Später");
-  if (!dailyTestRun) {
-    field("daily-title").textContent = localize("Täglicher Lichttest");
-    field("daily-state").textContent = localize("Anlagentest bereit");
-    return;
-  }
+  field("daily-banner").hidden = !dailyTestRun;
+  field("daily-physical").disabled = !canRunDailyTest() || Boolean(dailyTestRun?.physical);
+  if (!dailyTestRun) return;
+  const elapsed = performance.now()-dailyTestRun.started;
   const phase = dailyTestPhase(elapsed);
   field("daily-swatch").style.backgroundColor = phase.color;
   field("daily-title").textContent = localize(dailyTestRun.physical?"Anlagentest · DMX aktiv":"Täglicher Lichttest · Vorschau");
@@ -1184,63 +1179,42 @@ function endDailyTest(completed) {
   if (!run) return;
   clearInterval(dailyTestTimer);
   dailyTestRun = dailyTestTimer = null;
-  if (run.physical) dailyOfferDismissed = true;
-  if (run.physical && completed) saveDailyPreference("physical",localTestDay());
   const feedback = completed ? (run.physical?"Anlagentest beendet. Der Blackout ist wieder aktiv.":"Lichttest-Vorschau abgeschlossen.") : "Lichttest abgebrochen.";
   field("daily-feedback").textContent = localize(feedback);
   renderDailyTest();
   if (run.physical) status(feedback);
 }
-function beginDailyTest(physical, automatic = false, confirmed = false) {
-  if (dailyTestRun?.physical) return;
-  if (physical && !canRunDailyTest()) return;
-  if (automatic && (dailyPreference("auto")==="off" || dailyPreference("preview")===localTestDay() || session)) return;
+function beginDailyTest(physical, automatic = false) {
+  if (dailyTestRun?.physical || (physical && !canRunDailyTest())) return false;
+  const kind = physical ? "physical" : "preview";
+  if (automatic && (!dailyTestDue(kind) || (!physical && session))) return false;
   const preview = physical ? null : previewUniverseLevels({...state,blackout:true});
   const skipped = new Set(preview?.skipped.map(item=>item.id));
   const plan = dailyTestPlan(state.fixtures,{physical,
     allowed:physical ? musicOutputApproved : fixture=>!skipped.has(fixture.id)});
   if (!plan.length) {
     if (!automatic) field("daily-feedback").textContent = localize("Für diesen Test ist kein geeignetes Gerät gepatcht.");
-    return;
-  }
-  if (physical && !confirmed) {
-    const already = dailyPreference("physical")===localTestDay();
-    const count = plan.filter(item=>item.axes.length).length;
-    showForm(already?"Anlagentest erneut starten":"60 Sekunden Anlagentest",[
-      ["consent","Bewegungsbereich ist frei. Ich beaufsichtige den Test am Lichtpult.",false,{type:"checkbox",required:true}]
-    ], values=>{
-      if (!values.consent || !canRunDailyTest()) throw Error("Der Anlagentest ist gerade nicht verfügbar.");
-      beginDailyTest(true,false,true);
-    }, ({actions})=>{
-      const note = document.createElement("p");
-      note.textContent = localize("[#1#] Geräte im Test, davon [#2#] mit geprüften Bewegungsgrenzen.")
-        .replace("[#1#]",String(plan.length)).replace("[#2#]",String(count));
-      actions.append(note);
-    });
-    return;
+    return false;
   }
   if (physical) fixtureIdentification = null;
   endDailyTest(false);
   const baseline = physical ? session.lastFrames : preview.frames;
   dailyTestRun = {physical,plan,baseline,session,started:performance.now()};
-  if (!physical) saveDailyPreference("preview",localTestDay());
+  saveDailyPreference(kind,localTestDay());
   dailyTestTimer = setInterval(()=>{
     if (performance.now()-dailyTestRun.started>=dailyTestDuration) endDailyTest(true);
     else renderDailyTest();
   },125);
   field("daily-feedback").textContent = "";
   renderDailyTest();
+  if (physical) status("DMX aktiv · 60 Sekunden Anlagentest");
+  return true;
 }
 field("daily-auto").checked = dailyPreference("auto")!=="off";
 field("daily-auto").addEventListener("change",event=>saveDailyPreference("auto",event.currentTarget.checked?"on":"off"));
 field("daily-preview").addEventListener("click",()=>beginDailyTest(false));
 field("daily-physical").addEventListener("click",()=>beginDailyTest(true));
-field("daily-accept").addEventListener("click",()=>beginDailyTest(true));
-field("daily-stop").addEventListener("click",()=>{
-  dailyOfferDismissed = true;
-  if (dailyTestRun) endDailyTest(false);
-  else renderDailyTest();
-});
+field("daily-stop").addEventListener("click",()=>endDailyTest(false));
 
 function renderTest() {
   const fixture = selected.size === 1 ? state.fixtures[[...selected][0]] : null;
@@ -2458,9 +2432,11 @@ async function startDmx() {
       if (modeHints.size) profileProblems.push("", ...modeHints);
       throw Error(profileProblems.join("\n"));
     }
-    if (usesLightkey() && !inventorySnapshot && !await refreshInventory()) {
-      nextView = "outputs";
-      throw Error("Die Anlagenfreigaben für Lightkey konnten nicht gelesen werden. Prüfe den Inventarzugriff und versuche es erneut.");
+    if (!inventorySnapshot && (usesLightkey() || dailyTestDue("physical"))) {
+      if (!await refreshInventory() && usesLightkey()) {
+        nextView = "outputs";
+        throw Error("Die Anlagenfreigaben für Lightkey konnten nicht gelesen werden. Prüfe den Inventarzugriff und versuche es erneut.");
+      }
     }
     nextView = "outputs";
     if (destinations.some(route => route.kind === "usb" && route.identity)) {
@@ -2494,7 +2470,7 @@ async function startDmx() {
         status("DMX aktiv · Startszene wird ausgegeben");
       } else {
         if (usesLightkey()) lightkeyWorkspace.setLive(true);
-        status("DMX aktiv · Blackout · Klicke auf „Licht einschalten“ und wähle eine Szene.");
+        if (!beginDailyTest(true,true)) status("DMX aktiv · Blackout · Klicke auf „Licht einschalten“ und wähle eine Szene.");
       }
     }
     renderDmx();

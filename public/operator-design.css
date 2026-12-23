@@ -16,7 +16,7 @@ img, svg, a { -webkit-user-drag:none; }
 #lps :is(button,[role=button],[role=tab],summary,label) { cursor:default; }
 #lps a[href] { cursor:pointer; }
 :focus:not(:focus-visible) { outline:none; }
-#lps :is(.pgb-windowbar,.pgb-sidebar nav,.pgb-output-dock,.pgb-status-bar) { -webkit-user-select:none; user-select:none; }
+#lps :is(.pgb-windowbar,.pgb-navigation,.pgb-output-dock,.pgb-status-bar) { -webkit-user-select:none; user-select:none; }
 #lps ::-webkit-scrollbar, body::-webkit-scrollbar { width:10px; height:10px; }
 #lps ::-webkit-scrollbar-thumb, body::-webkit-scrollbar-thumb {
   border:3px solid transparent; border-radius:999px; background:color-mix(in srgb,var(--text) 22%,transparent) padding-box;
@@ -49,11 +49,7 @@ img, svg, a { -webkit-user-drag:none; }
 #lps .pgb-windowbar .pgb-icon-button[aria-expanded=true] { color:var(--text); background:var(--selection); }
 #lps button.pgb-project { font-size:15px; font-weight:600; }
 
-/* Sidebar = order of service: small section labels, rounded selection rows. */
-#lps .pgb-sidebar, #lps .pgb-inspector, #lps .pgb-divider { background:var(--sidebar); }
-#lps .pgb-sidebar summary {
-  font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:.04em; color:var(--secondary); padding:10px 6px 4px;
-}
+#lps .pgb-inspector, #lps .pgb-divider { background:var(--sidebar); }
 #lps .pgb-nav-row button { min-height:30px; border-radius:7px; padding:4px 8px; color:var(--text); }
 #lps .pgb-nav-row button[aria-current=page] { background:var(--selection); color:var(--text); font-weight:600; }
 #lps .pgb-nav-row button[aria-current=page] svg { color:var(--accent); }

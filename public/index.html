@@ -36,8 +36,9 @@
 </head>
 <body>
 <div id="lps">
+  <div class="pgb-top">
   <header class="pgb-windowbar">
-    <button class="pgb-icon-button" type="button" data-sidebar-toggle aria-label="Seitenleiste ein- oder ausblenden" title="Seitenleiste ein- oder ausblenden"></button>
+    <button class="pgb-icon-button" type="button" data-navigation-toggle aria-controls="pgb-navigation" aria-label="Menüleiste ein- oder ausblenden" title="Menüleiste ein- oder ausblenden"></button>
     <div class="pgb-document">
       <div class="lp-brand">
         <img src="/gemeinde.png" width="25" height="25" alt="">
@@ -61,11 +62,9 @@
       <button class="pgb-icon-button" type="button" data-window-layouts-link hidden aria-label="Fensteranordnungen" title="Fensteranordnungen"></button>
     </div>
   </header>
+    <nav id="pgb-navigation" class="pgb-navigation" aria-label="Navigation" data-workspace-nav></nav>
+  </div>
   <div class="pgb-workspace">
-    <aside class="pgb-sidebar" aria-label="Navigation">
-      <nav data-workspace-nav></nav>
-    </aside>
-    <div class="pgb-divider" data-sidebar-divider role="separator" aria-label="Breite der Seitenleiste" aria-orientation="vertical" tabindex="0"></div>
     <main id="pgb-main" tabindex="-1">
   <div class="pgb-mode-banner" data-mode-banner role="status" hidden>
     <strong>Vorbereitungsmodus</strong>
@@ -81,7 +80,6 @@
     <strong data-daily-title>RGBW- und Bewegungstest</strong>
     <span data-daily-state></span>
     <progress data-daily-progress max="60" aria-label="Fortschritt des Lichttests"></progress>
-    <button type="button" data-daily-accept hidden>Anlagentest freigeben …</button>
     <button type="button" data-daily-stop>Test abbrechen</button>
   </div>
   <section class="pgb-page pgb-start" data-start hidden aria-labelledby="pgb-start-title">
@@ -465,11 +463,11 @@
     </details>
     <details class="pgb-setting-group" data-daily-panel>
       <summary>RGBW- und Bewegungstest</summary>
-      <label class="pgb-inline-check"><input type="checkbox" data-daily-auto checked> Täglich beim Öffnen als Vorschau starten</label>
-      <p class="lp-caption">Vier Farben und eine Bewegungsphase in 60 Sekunden. Für den Anlagentest DMX starten und die Bewegung vor Ort freigeben.</p>
+      <label class="pgb-inline-check"><input type="checkbox" data-daily-auto checked> Täglichen Lichttest automatisch starten</label>
+      <p class="lp-caption">Beim Öffnen läuft die Vorschau. Beim ersten DMX-Start im Blackout startet der 60-Sekunden-Anlagentest. Eine konfigurierte Startszene hat Vorrang.</p>
       <div class="lp-field">
         <button type="button" data-daily-preview>Vorschau starten</button>
-        <button type="button" data-daily-physical disabled>Anlagentest freigeben …</button>
+        <button type="button" data-daily-physical disabled>Anlagentest starten</button>
       </div>
       <p data-daily-feedback role="status"></p>
     </details>
@@ -615,7 +613,7 @@
     </main>
     <div class="pgb-divider" data-inspector-divider role="separator" aria-label="Breite der Eigenschaften" aria-orientation="vertical" tabindex="0"></div>
     <aside class="pgb-inspector" data-workspace-inspector aria-label="Eigenschaften">
-      <div class="pgb-inspector-title"><h2 data-inspector-heading>Ablauf</h2><button class="pgb-icon-button" type="button" data-inspector-close aria-label="Rechte Seitenleiste schließen" title="Rechte Seitenleiste schließen"></button></div>
+      <div class="pgb-inspector-title"><h2 data-inspector-heading>Ablauf</h2><button class="pgb-icon-button" type="button" data-inspector-close aria-label="Eigenschaftenbereich schließen" title="Eigenschaftenbereich schließen"></button></div>
       <section data-live-inspector class="pgb-live-inspector">
         <dl><div><dt>Aktive Szene</dt><dd data-live-current>–</dd></div></dl>
         <div class="pgb-output-detail">

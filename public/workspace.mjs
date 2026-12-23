@@ -62,53 +62,47 @@ export function mountWorkspace(root, {navigation: allNavigation, simpleNavigatio
   let account = "lokal";
   let settings = readSettings(account);
   let searchGeneration = 0;
-  const compact = matchMedia("(max-width:760px)");
   const narrow = matchMedia("(max-width:1020px)");
 
   function readSettings(id) {
     try {
       const stored = JSON.parse(localStorage.getItem(storagePrefix + id)) || {};
-      return {left:Number.isFinite(stored.left) ? clamp(stored.left,145,320) : null,
-        right:Number.isFinite(stored.right) ? clamp(stored.right,185,420) : null,
-        sidebar:typeof stored.sidebar === "boolean" ? stored.sidebar : null,
+      return {right:Number.isFinite(stored.right) ? clamp(stored.right,185,420) : null,
+        navigationHidden:stored.navigationHidden===true,
         inspector:typeof stored.inspector === "boolean" ? stored.inspector : null,
-        closed:Array.isArray(stored.closed)?stored.closed:[], favorites:Array.isArray(stored.favorites)?stored.favorites:[],
+        favorites:Array.isArray(stored.favorites)?stored.favorites:[],
         recent:Array.isArray(stored.recent)?stored.recent:[]};
-    } catch { return {left:null, right:null, sidebar:null, inspector:null,closed:[], favorites:[], recent:[]}; }
+    } catch { return {right:null,navigationHidden:false,inspector:null,favorites:[],recent:[]}; }
   }
   function save() {
     try { localStorage.setItem(storagePrefix + account,JSON.stringify(settings)); }
     catch { /* The active workspace remains available. */ }
   }
   function applyPanes() {
-    const sidebarClosed = settings.sidebar ?? compact.matches;
     const inspectorClosed = settings.inspector ?? (narrow.matches || !(simple?["setup","patch"]:["live","setup","patch"]).includes(visiblePage));
-    workspace.dataset.sidebarClosed = String(sidebarClosed);
+    nav.hidden = settings.navigationHidden;
     workspace.dataset.inspectorClosed = String(inspectorClosed);
-    field("sidebar-toggle").setAttribute("aria-expanded",String(!sidebarClosed));
+    field("navigation-toggle").setAttribute("aria-expanded",String(!nav.hidden));
     field("inspector-toggle").setAttribute("aria-expanded",String(!inspectorClosed));
-    for (const [key,property,limit] of [["left","--left-pane",.5],["right","--right-pane",.53]]) {
-      const value = settings[key];
-      if (value === null) workspace.style.removeProperty(property);
-      else workspace.style.setProperty(property,`min(${value}px, ${limit * 100}vw)`);
-    }
+    if (settings.right === null) workspace.style.removeProperty("--right-pane");
+    else workspace.style.setProperty("--right-pane",`min(${settings.right}px, 53vw)`);
   }
   function setPane(key, hide) {
     settings[key] = hide;
-    if (compact.matches && !hide) settings[key === "sidebar"?"inspector":"sidebar"] = true;
     applyPanes();
     save();
   }
-  function setupDivider(node, key, min, max, sign) {
+  function setupInspectorDivider(node) {
+    const min = 185;
+    const max = 420;
     node.setAttribute("aria-valuemin",String(min));
     node.setAttribute("aria-valuemax",String(max));
     function startWidth() {
-      const pane = key === "left" ? node.previousElementSibling : node.nextElementSibling;
-      return pane.clientWidth;
+      return node.nextElementSibling.clientWidth;
     }
     function update(value) {
-      settings[key] = clamp(value,min,max);
-      node.setAttribute("aria-valuenow",String(settings[key]));
+      settings.right = clamp(value,min,max);
+      node.setAttribute("aria-valuenow",String(settings.right));
       applyPanes();
     }
     let drag;
@@ -117,14 +111,14 @@ export function mountWorkspace(root, {navigation: allNavigation, simpleNavigatio
       drag={x:event.clientX,width:startWidth(),id:event.pointerId};
       node.setPointerCapture(event.pointerId);
     });
-    node.addEventListener("pointermove",event=>{if (drag?.id === event.pointerId) update(drag.width+(event.clientX-drag.x)*sign);});
+    node.addEventListener("pointermove",event=>{if (drag?.id === event.pointerId) update(drag.width-(event.clientX-drag.x));});
     node.addEventListener("lostpointercapture",()=>{drag=undefined; save();});
-    node.addEventListener("focus",()=>node.setAttribute("aria-valuenow",String(settings[key] ?? startWidth())));
+    node.addEventListener("focus",()=>node.setAttribute("aria-valuenow",String(settings.right ?? startWidth())));
     node.addEventListener("keydown",event=>{
       if (!["ArrowLeft","ArrowRight","Home","End"].includes(event.key)) return;
       event.preventDefault();
       const direction = event.key === "ArrowLeft" ? -1 : 1;
-      update(event.key === "Home" ? min : event.key === "End" ? max : startWidth() + direction * sign * 12);
+      update(event.key === "Home" ? min : event.key === "End" ? max : startWidth() - direction * 12);
       save();
     });
   }
@@ -136,7 +130,8 @@ export function mountWorkspace(root, {navigation: allNavigation, simpleNavigatio
       settings.recent = [id,...settings.recent.filter(entry=>entry !== id)].slice(0,6);
       save();
     }
-    if (compact.matches) setPane("sidebar",true);
+    const fromMenu = nav.contains(document.activeElement);
+    closeMenus();
     if (item.modal) {
       dialogs.splice(0,dialogs.length,id);
     } else {
@@ -145,8 +140,9 @@ export function mountWorkspace(root, {navigation: allNavigation, simpleNavigatio
     }
     item.open();
     renderNav();
+    if (fromMenu && !item.modal && !item.field && !root.querySelector("dialog[open]")) root.querySelector(".pgb-workspace > main").focus({preventScroll:true});
   }
-  function row(item, secondary = false) {
+  function row(item, secondary = false, shortcut = false) {
     const node = element("div","","pgb-nav-row");
     const button = control("",()=>navigate(item.id),item.icon);
     button.append(element("span",item.label));
@@ -160,7 +156,7 @@ export function mountWorkspace(root, {navigation: allNavigation, simpleNavigatio
     }
     if ((dialogs.at(-1) || active) === item.id) button.setAttribute("aria-current","page");
     node.append(button);
-    if (secondary) return node;
+    if (secondary || shortcut) return node;
     const favorite = settings.favorites.includes(item.id);
     const star = control("",()=>{
       settings.favorites = favorite ? settings.favorites.filter(id=>id!==item.id) : [...settings.favorites,item.id];
@@ -176,26 +172,58 @@ export function mountWorkspace(root, {navigation: allNavigation, simpleNavigatio
     node.append(star);
     return node;
   }
+  function closeMenus() {
+    for (const group of nav.querySelectorAll("details[open]")) group.open = false;
+  }
+  function fitPopup(group) {
+    const popup = group.querySelector(".pgb-nav-popup");
+    popup.style.removeProperty("--menu-offset");
+    const overflow = popup.getBoundingClientRect().right - (document.documentElement.clientWidth - 8);
+    if (overflow > 0) popup.style.setProperty("--menu-offset",`-${overflow}px`);
+  }
   function renderNav() {
     const focusRoute = nav.contains(document.activeElement) ? document.activeElement?.dataset.route : null;
+    const openTitle = nav.querySelector("details[open]")?.dataset.group;
+    const shortcuts = simple ? ["start","live"].filter(id=>navItems.has(id)) : [];
     const groups = simple ? navigation : [
       ["Favoriten",settings.favorites.map(id=>navItems.get(id)).filter(Boolean),true],
       ...navigation,["Zuletzt verwendet",settings.recent.map(id=>navItems.get(id)).filter(Boolean),true]
     ];
-    nav.replaceChildren(...groups.filter(([,items])=>items.length).map(([title,items,secondary])=>{
-      const group = element("details");
-      group.open = !settings.closed.includes(title);
-      group.append(element("summary",title),...items.map(item=>row(item,secondary?title:false)));
+    const direct = shortcuts.map(id=>row(navItems.get(id),false,true));
+    const menus = groups.map(([title,items,secondary])=>{
+      const entries = items.filter(item=>!shortcuts.includes(item.id));
+      if (!entries.length) return null;
+      const group = element("details","","pgb-nav-group");
+      group.dataset.group = title;
+      group.open = title === openTitle;
+      const summary = element("summary",title);
+      if (entries.some(item=>item.id===(dialogs.at(-1) || active))) summary.dataset.current="true";
+      const popup = element("div","","pgb-nav-popup");
+      popup.append(...entries.map(item=>row(item,secondary?title:false)));
+      group.append(summary,popup);
       group.addEventListener("toggle",()=>{
-        const closed = settings.closed.includes(title);
-        if (group.open === !closed || !group.isConnected) return;
-        settings.closed = group.open ? settings.closed.filter(value=>value!==title) : [...settings.closed,title];
-        save();
+        if (!group.open || !group.isConnected) return;
+        for (const other of nav.querySelectorAll("details[open]")) if (other!==group) other.open=false;
+        fitPopup(group);
       });
       return group;
-    }));
+    }).filter(Boolean);
+    nav.replaceChildren(...direct,...menus);
     if (focusRoute) nav.querySelector(`[data-route="${focusRoute}"]`)?.focus({preventScroll:true});
   }
+  document.addEventListener("pointerdown",event=>{if (!nav.contains(event.target)) closeMenus();});
+  nav.addEventListener("keydown",event=>{
+    const open = nav.querySelector("details[open]");
+    if (event.key!=="Escape" || !open) return;
+    event.preventDefault();
+    event.stopPropagation();
+    closeMenus();
+    open.querySelector("summary").focus();
+  });
+  window.addEventListener("resize",()=>{
+    const open = nav.querySelector("details[open]");
+    if (open) fitPopup(open);
+  });
 
   function updateInspector() {
     const data = inspect();
@@ -244,7 +272,7 @@ export function mountWorkspace(root, {navigation: allNavigation, simpleNavigatio
       quick.append(control(item.label,()=>navigate(key),item.icon));
     }
     host.replaceChildren(counters,quick);
-    // Every area of the app at a glance, grouped like the sidebar.
+    // Every area of the app at a glance, grouped like the top menu.
     const areas = element("div","","pgb-overview-areas");
     for (const [title,items] of navigation) {
       const card = element("section","","pgb-area-card");
@@ -353,7 +381,7 @@ export function mountWorkspace(root, {navigation: allNavigation, simpleNavigatio
   });
 
   for (const [name,icon,callback] of [
-    ["sidebar-toggle","sidebar",()=>setPane("sidebar",workspace.dataset.sidebarClosed!=="true")],
+    ["navigation-toggle","menu",()=>{closeMenus();setPane("navigationHidden",!nav.hidden);}],
     ["inspector-toggle","inspector",()=>setPane("inspector",workspace.dataset.inspectorClosed!=="true")],
     ["inspector-close","close",()=>{setPane("inspector",true);field("inspector-toggle").focus();}],
     ["workspace-search","find",actions.search],["workspace-add","plus",actions.add],
@@ -364,9 +392,7 @@ export function mountWorkspace(root, {navigation: allNavigation, simpleNavigatio
     const node = attachIcon(field(name),icon);
     node.addEventListener("click",callback);
   }
-  setupDivider(field("sidebar-divider"),"left",145,320,1);
-  setupDivider(field("inspector-divider"),"right",185,420,-1);
-  compact.addEventListener("change",applyPanes);
+  setupInspectorDivider(field("inspector-divider"));
   narrow.addEventListener("change",applyPanes);
   root.addEventListener("close",event=>{
     if (event.target === search || !dialogs.length) return;
@@ -388,6 +414,7 @@ export function mountWorkspace(root, {navigation: allNavigation, simpleNavigatio
         visiblePage = id;
         applyPanes();
       }
+      if (simple && id==="lightkey" && ["live","build"].includes(active)) return;
       if (navItems.get(active)?.view === id || active === id) return;
       active = navItems.has(id) ? id : [...navItems.values()].find(item => item.view === id)?.id ?? id;
       renderNav();

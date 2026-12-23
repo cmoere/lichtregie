@@ -8,7 +8,7 @@ Das [bebilderte Handbuch auf der Website](https://cmoere.github.io/lichtregie/ha
 
 ## Startseite und Projekte
 
-Beim Start öffnet PGB Light die **Startseite** (oben in der Seitenleiste). Dort wechselst du zwischen allen Projekten auf diesem Rechner. Ein Projekt enthält Geräte, Patch, Szenen, Musikshow und den Lightkey-Bereich. Beim Wechsel wird das bisherige Projekt automatisch gespeichert.
+Beim Start öffnet PGB Light die **Startseite**. Du erreichst sie über die Menüleiste oben und wechselst dort zwischen den Projekten auf diesem Rechner. Ein Projekt enthält Geräte, Patch, Szenen, Musikshow und den Lightkey-Bereich. Beim Wechsel wird das bisherige Projekt automatisch gespeichert.
 
 - **Leeres Projekt:** ohne Geräte und Szenen neu beginnen.
 - **Demo-Projekt:** 8 Geräte (Front, Bühnen-Wash, Kanzel, Altar) und 9 Szenen für einen Gottesdienst – zum Ausprobieren, auch ohne angeschlossene Technik.
@@ -18,10 +18,10 @@ In der Liste lassen sich Projekte öffnen, kopieren, umbenennen und löschen (da
 
 ## Übersichtlicher arbeiten
 
-- **Einfaches Menü:** Die Seitenleiste zeigt nur drei Gruppen:
-  - **Licht:** Startseite, **Live spielen**, **Licht programmieren**, Bühne und Raum, Folienfarben
-  - **Geräte:** Meine Geräte, Gerät hinzufügen, DMX-Anschluss, Stream Deck
-  - **Hilfe und mehr:** Hilfe, KI-Hilfe, Drucken, Verlauf, Notfall, Einstellungen
+- **Einfaches Menü.** Die Menüleiste oben öffnet **Startseite** und **Live spielen** direkt.
+  - **Licht** enthält **Licht programmieren** sowie **Bühne und Raum**.
+  - **Geräte** enthält **Meine Geräte**, **Gerät hinzufügen** und **DMX-Anschluss**.
+  - **Hilfe und mehr** enthält **Hilfe**, **Notfall** und **Einstellungen**.
 
   „Live spielen“ und „Licht programmieren“ öffnen automatisch das Richtige: Bei einem Lightkey-Projekt das **Lichtpult** (Reiter Spielen, Looks, Geräte einstellen, Tasten und MIDI), sonst die Szenen und den Programmer.
 - **Profi-Ansicht:** Unter **Einstellungen → Profi-Ansicht** einschalten. Dann erscheinen zusätzlich Inventar, Protokolle, Veranstaltungen, Infrastruktur, Cloud, Arbeitsplätze, Befehlszeile, Makros und mehrere Cue-Listen.
@@ -72,13 +72,15 @@ In der 2D- und 3D-Ansicht der Bühnenansicht lässt sich der ganze Raum maßstä
 
 PGB Light verwendet den vorhandenen Electron-Desktop, den lokalen DMX-Dienst und die bestehende Inventardatenbank. Projekt, Bibliothek und Inventar können lokal verwendet werden. Fenstersteuerungen, Druckdialog und Dateiauswahl kommen vom Betriebssystem. Die bestehenden Projektformate und Aufrufbefehle gelten weiter.
 
-- Die Seitenleiste gruppiert die vorhandenen Arbeitsbereiche. Sterne legen Favoriten an. Zuletzt verwendete Bereiche erscheinen darüber. Die Größen und Sichtbarkeit von Seitenleiste und Inspector bleiben im jeweiligen Rechnerprofil gespeichert. Persönliche Inventarkonten erhalten beim Anmelden ihren eigenen Satz an Einstellungen.
+- In der oberen Menüleiste kannst du Gruppen öffnen und mit Escape schließen. Die Profi-Ansicht zeigt zusätzlich Favoriten und die zuletzt geöffneten Bereiche. Die Breite des Inspectors und die Sichtbarkeit von Menüleiste und Inspector bleiben im jeweiligen Rechnerprofil gespeichert. Persönliche Inventarkonten erhalten beim Anmelden ihren eigenen Satz an Einstellungen.
 - Der Inspector zeigt Eigenschaften der im Programmer ausgewählten Geräte. Gemeinsam bearbeitbare Felder lassen sich auf mehrere Geräte anwenden. Hersteller, Modus, Kanalfunktionen, Inventarbezug, Kabel und Wartungsdaten werden aus dem gespeicherten Projekt oder der berechtigten Inventaransicht gelesen.
 - **Cmd/Strg+F** öffnet die Suche. Pfeiltasten und Enter öffnen das gewählte Ergebnis. Bei Szenen führt die Suche zum Bearbeiten. **Cmd/Strg+P** öffnet das Druckzentrum. Patch-Rückgängig und Wiederherstellen sind in Patch und Programmer verfügbar.
-- Unter **Einstellungen** stehen System, Hell, Dunkel, hoher Kontrast und Nacht sowie fünf Akzentfarben zur Verfügung. Am Desktop darf der Ausgabemonitor in einem eigenen Fenster auf einem zweiten Bildschirm stehen. Er zeigt die vom lokalen Dienst bestätigten Werte und den Status der Hauptarbeitsfläche.
+- Unter **Einstellungen** stehen System, Hell, Dunkel, hoher Kontrast und Nacht sowie fünf Akzentfarben zur Verfügung. Unter **Fensteranordnungen** öffnest du die Bühne und den Ausgabemonitor als eigene Fenster. Ordne sie an und speichere die Positionen unter einem Namen. Der Ausgabemonitor zeigt die vom lokalen Dienst bestätigten Werte.
 - **Herstellerlogos verwalten** akzeptiert PNG, SVG und WebP. Es speichert eine lokale PNG-Fassung je Variante sowie Herstellerquelle, Nutzungsfreigabe und Datum. Bei fehlenden Bildern zeigt die Bibliothek Herstellerkürzel. Gerätemerkmale und offizielle Logos werden ausschließlich aus vorhandenen Informationen angezeigt.
 
 ## Live und Betrieb
+
+Der tägliche Lichttest beginnt beim Öffnen mit einer Vorschau. Beim ersten DMX-Start im Blackout wechselt er automatisch auf die Anlage und läuft 60 Sekunden. Eine konfigurierte Startszene hat Vorrang. Bewegungen bleiben innerhalb der geprüften Grenzen im Patch. Mit **Test abbrechen** beendest du den Lauf. Unter **Einstellungen → RGBW- und Bewegungstest** lässt sich der automatische Start ausschalten.
 
 Unter **Anordnen** lassen sich Breite, Höhe, Farbe und Reihenfolge der Szenentasten unabhängig von der Cue-Reihenfolge ändern. Die Zuweisung einer Szene verweist auf eine der neun Szenentasten im aktiven Tastaturprofil. Freigegeben werden sie in der lokalen Live-Sitzung über **Live-Tasten freigeben**. Bei laufender Ausgabe kann eine Überblendung pausiert, fortgesetzt und auf dem aktuellen Stand beendet werden. Fader für benannte Gerätegruppen multiplizieren die Intensität mit dem Grand Master. Flash setzt den Gruppenmaster während des Haltens auf 100 Prozent. Solo senkt die Helligkeit außerhalb der gewählten Gruppen. Gemeinsam adressierte Geräte verwenden den niedrigsten beteiligten Master-Wert. [Tastaturprofile und Befehlszeile](v6-tastatur.md)
 

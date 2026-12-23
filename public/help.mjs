@@ -23,7 +23,7 @@ export const helpTopics = [
         text: "Das Stream Deck mit dem mitgelieferten Kabel anschließen – am besten direkt am Rechner, nicht über einen USB-Hub ohne eigenes Netzteil.",
         details: ["War das Gerät schon eingesteckt, kurz ausstecken und wieder einstecken, nachdem die Elgato-Software beendet ist."]},
       {title: "Stream-Deck-Seite öffnen", icon: "streamdeck", check: "connected",
-        text: "In der Seitenleiste unter „Werkzeuge“ auf „Stream Deck“ klicken. PGB Light verbindet sich von selbst: Oben erscheint ein grüner Punkt mit dem Modellnamen, die Tasten des Geräts werden neu gezeichnet.",
+        text: "In der oberen Menüleiste der Profi-Ansicht unter „Werkzeuge“ auf „Stream Deck“ klicken. PGB Light verbindet sich von selbst. Oben erscheinen Modellname und Verbindungsstatus.",
         details: ["Steht dort „Kein Stream Deck verbunden“, auf „Stream Deck verbinden“ klicken."],
         actions: [["Stream-Deck-Seite öffnen", "streamdeck", "streamdeck"]]},
       {title: "Tasten belegen", icon: "spark", check: "assigned",
@@ -134,7 +134,7 @@ export const helpTopics = [
     title: "Lightkey-Projekt übernehmen",
     intro: "PGB Light liest Projekte aus Lightkey (.lightkeyproj) und übernimmt Geräte, Presets, Sequenzen, Cues und Live-Seiten.",
     steps: [
-      {title: "Lightkey-Bereich öffnen", icon: "bulb", text: "In der Seitenleiste unter „Lichtsteuerung“ auf „Lightkey“ klicken.", actions: [["Lightkey öffnen", "lightkey", "bulb"]]},
+      {title: "Lightkey-Bereich öffnen", icon: "bulb", text: "In der oberen Menüleiste der Profi-Ansicht unter „Lichtsteuerung“ auf „Lightkey“ klicken.", actions: [["Lightkey öffnen", "lightkey", "bulb"]]},
       {title: "Projekt importieren", icon: "upload", text: "Oben rechts „Mehr → Lightkey-Projekt importieren“ wählen und die .lightkeyproj-Datei auswählen. Die Abfrage mit der Zahl der Geräte, Presets und Cues bestätigen."},
       {title: "Importbericht lesen", icon: "file", text: "Der Bericht zeigt, was übernommen, angenähert oder nur gespeichert wurde. Du findest ihn später unter „Mehr → Importbericht“."},
       {title: "Ausrichtung prüfen", icon: "move", text: "Moving Heads in der Design-Ansicht unter „Position → Fein einstellen → Montage“ auf stehend oder hängend stellen und an der Anlage prüfen."},

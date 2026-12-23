@@ -35,4 +35,4 @@
 #lps[data-app-lock=live] .pgb-nav-row:has(> button[data-route]):not(:has(> button:is([data-route=live],[data-route=lightkey],[data-route=incident],[data-route=help],[data-route=safety-guide]))) { display:none; }
 #lps[data-app-lock=live] :is(.pgb-toolset,[data-project-identity],[data-layout-cues],[data-live-add-cue],[data-workspace-search],[data-empty-setup],[data-live-output-settings]) { visibility:hidden; pointer-events:none; }
 #lps[data-app-lock=live] [data-workspace-nav] details:not(:has(.pgb-nav-row > button:is([data-route=live],[data-route=lightkey],[data-route=incident],[data-route=help],[data-route=safety-guide]))) { display:none; }
-#lps[data-app-lock=full] .pgb-workspace { visibility:hidden; }
+#lps[data-app-lock=full] :is(.pgb-workspace,.pgb-navigation) { visibility:hidden; }

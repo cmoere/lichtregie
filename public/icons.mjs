@@ -47,6 +47,7 @@ const paths = {
   purchase: "M2 4h3l3 12h11l3-9H6m3 13h.1m9 0h.1",
   bug: "M8 6l-2-3m10 3 2-3M7 11h10M4 9l3 3m13-3-3 3M4 16h3m13 0h-3M12 6a5 5 0 0 1 5 5v5a5 5 0 0 1-10 0v-5a5 5 0 0 1 5-5zm0 7v7",
   sidebar:"M3 5h18v14H3zM9 5v14m-4-10h2m-2 4h2", inspector:"M3 5h18v14H3zM15 5v14m2-10h2m-2 4h2",
+  menu:"M4 6h16M4 12h16M4 18h16",
   monitor:"M3 4h18v13H3zm9 13v4m-5 0h10", expand:"M10 4H4v6m10-6h6v6M4 14v6h6m10-6v6h-6",
   undo:"M10 6l-5 5 5 5M5 11h10a4 4 0 0 1 0 8", redo:"M14 6l5 5-5 5m5-5H9a4 4 0 0 0 0 8",
   star:"M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z",
