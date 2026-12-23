@@ -9,6 +9,46 @@
       "line": "0.26",
       "builds": [
         {
+          "version": "0.26.6",
+          "releaseDate": "2026-12-23",
+          "overview": {
+            "label": {
+              "de": "Lichttest nach der Anmeldung am Mac",
+              "en": "Light test at sign-in on Mac"
+            },
+            "text": {
+              "de": "Der Autostart des Lichttests lässt sich am Mac auch nach dem Verschieben der App wieder ein- und ausschalten.",
+              "en": "On Mac, the light test at sign-in can be turned on and off again after the app has been moved."
+            }
+          },
+          "sections": {
+            "fixed": [
+              {
+                "label": {
+                  "de": "Autostart nach dem Verschieben der App",
+                  "en": "Sign-in entry after moving the app"
+                },
+                "text": {
+                  "de": "Beim Einschalten ersetzt PGB Light einen Autostart-Eintrag, der noch auf den alten Speicherort zeigt. Beim Ausschalten wird der Eintrag immer entfernt. Zuvor ließ sich der Test nicht erneut einschalten, und der alte Eintrag blieb nach dem Ausschalten bestehen.",
+                  "en": "Turning the test on replaces a sign-in entry that still points to the previous location. Turning it off always removes the entry. Previously, the test could not be turned on again and the old entry remained after turning it off."
+                }
+              }
+            ],
+            "practice": [
+              {
+                "label": {
+                  "de": "Nach dem Verschieben",
+                  "en": "After moving the app"
+                },
+                "text": {
+                  "de": "Aktiviere den Lichttest unter Einstellungen → RGBW- und Bewegungstest einmal neu, wenn du die App am Mac verschoben hast. Halte die Bewegungsbereiche frei.",
+                  "en": "If you moved the app on your Mac, enable the test once more in Settings under RGBW and movement test. Keep movement areas clear."
+                }
+              }
+            ]
+          }
+        },
+        {
           "version": "0.26.5",
           "releaseDate": "2026-12-23",
           "overview": {
@@ -314,7 +354,10 @@
           "version": "0.26.1",
           "releaseDate": "2026-12-19",
           "overview": {
-            "label": {"de": "DMX-Start und Lightkey-Ausgabe", "en": "DMX startup and Lightkey output"},
+            "label": {
+              "de": "DMX-Start und Lightkey-Ausgabe",
+              "en": "DMX startup and Lightkey output"
+            },
             "text": {
               "de": "Der DMX-Start öffnet die Freigabe am Lichtrechner. Importierte Lightkey-Szenen bleiben beim Aufheben des Start-Blackouts für die Ausgabe bereit.",
               "en": "Starting DMX opens the authorization prompt on the lighting computer. Imported Lightkey scenes stay ready for output when startup blackout is released."
@@ -345,14 +388,20 @@
             ],
             "fixed": [
               {
-                "label": {"de": "Sichtbare Startfehler", "en": "Visible startup errors"},
+                "label": {
+                  "de": "Sichtbare Startfehler",
+                  "en": "Visible startup errors"
+                },
                 "text": {
                   "de": "Fehlende Ausgangszuordnungen und blockierende Geräteprofile werden im Arbeitsbereich gemeldet. Profilfehler zeigen Gerätenamen und DMX-Adresse.",
                   "en": "Missing output assignments and blocking fixture profiles are reported in the workspace. Profile errors show the fixture name and DMX address."
                 }
               },
               {
-                "label": {"de": "DMX-Universen", "en": "DMX universes"},
+                "label": {
+                  "de": "DMX-Universen",
+                  "en": "DMX universes"
+                },
                 "text": {
                   "de": "Die Ausgabe berechnet nur Frames für die aktiven physischen Universen und überspringt Geräte ohne DMX-Adresse.",
                   "en": "Output calculates frames for the active physical universes and skips fixtures without a DMX address."
@@ -399,21 +448,30 @@
             ],
             "new": [
               {
-                "label": {"de": "iPad-Steuerung", "en": "iPad control"},
+                "label": {
+                  "de": "iPad-Steuerung",
+                  "en": "iPad control"
+                },
                 "text": {
                   "de": "Wähle Szenen, Lightkey-Cue-Tasten und Fader aus und öffne die Touch-Oberfläche über einen zeitlich begrenzten QR-Code.",
                   "en": "Select scenes, Lightkey cue buttons and faders and open the touch controls with a time-limited QR code."
                 }
               },
               {
-                "label": {"de": "Raumlicht und Lichtimpuls", "en": "Room lighting and fixture identification"},
+                "label": {
+                  "de": "Raumlicht und Lichtimpuls",
+                  "en": "Room lighting and fixture identification"
+                },
                 "text": {
                   "de": "Gruppen erhalten eigene Helligkeitsfaktoren für einen hellen oder dunklen Raum. Ein einzelner Scheinwerfer lässt sich im Patch kurz gedimmt hervorheben.",
                   "en": "Set group brightness factors for bright and dark rooms. Bring up one fixture briefly from the patch at a limited level."
                 }
               },
               {
-                "label": {"de": "Startzeit und Signalweg", "en": "Start time and signal path"},
+                "label": {
+                  "de": "Startzeit und Signalweg",
+                  "en": "Start time and signal path"
+                },
                 "text": {
                   "de": "Die Statusleiste zeigt die Startabweichung aus GottesdienstRegie, sofern verfügbar. Der EUROLITE-Signalweg lässt sich als editierbare Objekte in den Bühnenplan einfügen.",
                   "en": "The status bar shows GottesdienstRegie's start-time deviation when available. Add the EUROLITE signal path to the stage plan as editable objects."
@@ -422,7 +480,10 @@
             ],
             "improved": [
               {
-                "label": {"de": "Lightkey-Import", "en": "Lightkey import"},
+                "label": {
+                  "de": "Lightkey-Import",
+                  "en": "Lightkey import"
+                },
                 "text": {
                   "de": "Der Patch berücksichtigt beim Import neu angelegte DMX-Universen und überprüft Adresskonflikte vor dem Speichern.",
                   "en": "The patch validates new DMX universes and checks address conflicts before saving an import."
