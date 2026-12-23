@@ -27,6 +27,7 @@ contextBridge.exposeInMainWorld("lichtregie", {
   printDocument: payload => ipcRenderer.invoke("pgb-light:print-document",payload),
   saveDocumentPdf: payload => ipcRenderer.invoke("pgb-light:save-document-pdf",payload),
   openMonitor: () => ipcRenderer.invoke("pgb-light:open-monitor"),
+  windowLayouts: command => ipcRenderer.invoke("pgb-light:window-layouts",command),
   setAppearance: value => ipcRenderer.send("lichtregie:appearance", value),
   setLanguage: value => ipcRenderer.send("pgb-light:language", value),
   onCommand: callback => { ipcRenderer.on("pgb-light:command", (_event, id) => callback(id)); },

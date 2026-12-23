@@ -17,3 +17,12 @@ select:focus-visible { outline:2px solid var(--focus); outline-offset:2px; }
 [data-frame] span[data-active=true] { background:var(--selection); }
 [data-cues] { margin:6px 0 0; padding-inline-start:25px; }
 [data-cues] li { padding:3px; }
+[hidden] { display:none !important; }
+.monitor-stage {
+  position:relative; min-height:280px; height:calc(100vh - 180px); overflow:hidden;
+  border:1px solid var(--hairline); border-radius:5px; background:var(--sidebar);
+}
+.monitor-fixture { position:absolute; transform:translate(-50%,-50%); display:grid; justify-items:center; gap:3px; }
+.monitor-fixture i { width:14px; height:14px; display:block; border:1px solid var(--secondary); border-radius:50%; background:var(--window); }
+.monitor-fixture i[data-direction]::before { content:""; position:absolute; width:2px; height:6px; left:5px; top:-5px; background:var(--text); }
+.monitor-fixture span { background:var(--paper); padding:0 3px; border-radius:3px; white-space:nowrap; font-size:11px; }

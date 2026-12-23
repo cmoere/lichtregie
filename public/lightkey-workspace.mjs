@@ -190,13 +190,14 @@ export function mountLightkeyWorkspace(host, {getState, save, applyImport, profi
     return box;
   };
   const topRow = el("div", "", "lk-toolbar-row");
-  topRow.append(tabs, el("span", "", "lk-spacer"), masterControl, liveButton);
+  topRow.append(tabs, el("span", "", "lk-spacer"), masterControl, liveButton, lockButton, moreWrap);
   const secondRow = el("div", "", "lk-toolbar-row");
   const tempo = el("span", "", "lk-tempo");
   tempo.append(beatDot, bpmLabel);
-  secondRow.append(group("Tempo", tempo, tapButton, halfButton, doubleButton, bpmButton), group("Vorschau", blindButton, cancelBlind, freezeButton),
-    el("span", "", "lk-spacer"), lockButton, moreWrap);
-  toolbar.append(topRow, secondRow, fileInput);
+  secondRow.append(group("Tempo", tempo, tapButton, halfButton, doubleButton, bpmButton), group("Vorschau", blindButton, cancelBlind, freezeButton));
+  const advanced = el("details","","lk-advanced");
+  advanced.append(el("summary","Tempo und Vorschau"),secondRow);
+  toolbar.append(topRow, advanced, fileInput);
   const body = el("div", "", "lk-body");
   const footer = el("p", "", "lk-status");
   footer.setAttribute("role", "status");

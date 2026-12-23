@@ -49,7 +49,7 @@
       </div>
     </div>
     <div class="pgb-toolbar" role="group" aria-label="Globale Symbolleiste">
-      <div class="pgb-toolset">
+      <div class="pgb-toolset" data-context-tools>
         <button class="pgb-icon-button" type="button" data-workspace-add aria-label="Gerät hinzufügen" title="Gerät hinzufügen"></button>
         <button class="pgb-icon-button" type="button" data-workspace-undo aria-label="Patch rückgängig" title="Patch rückgängig"></button>
         <button class="pgb-icon-button" type="button" data-workspace-redo aria-label="Patch wiederherstellen" title="Patch wiederherstellen"></button>
@@ -57,7 +57,8 @@
       </div>
       <button class="pgb-icon-button" type="button" data-workspace-search aria-label="Suchen" title="Suchen"></button>
       <button class="pgb-icon-button" type="button" data-inspector-toggle aria-label="Eigenschaften ein- oder ausblenden" title="Eigenschaften ein- oder ausblenden"></button>
-      <button class="pgb-icon-button" type="button" data-fullscreen aria-label="Vollbild" title="Vollbild"></button>
+      <button class="pgb-icon-button" type="button" data-fullscreen data-pro-only aria-label="Vollbild" title="Vollbild"></button>
+      <button class="pgb-icon-button" type="button" data-window-layouts-link hidden aria-label="Fensteranordnungen" title="Fensteranordnungen"></button>
     </div>
   </header>
   <div class="pgb-workspace">
@@ -74,6 +75,14 @@
   <div class="pgb-dmx-problem" data-dmx-problem-banner role="alert" hidden>
     <strong>DMX-Ausgabefehler</strong>
     <div data-dmx-problem-detail></div>
+  </div>
+  <div class="pgb-mode-banner pgb-daily-test" data-daily-banner hidden>
+    <span class="pgb-test-swatch" data-daily-swatch aria-hidden="true"></span>
+    <strong data-daily-title>RGBW- und Bewegungstest</strong>
+    <span data-daily-state></span>
+    <progress data-daily-progress max="60" aria-label="Fortschritt des Lichttests"></progress>
+    <button type="button" data-daily-accept hidden>Anlagentest freigeben …</button>
+    <button type="button" data-daily-stop>Test abbrechen</button>
   </div>
   <section class="pgb-page pgb-start" data-start hidden aria-labelledby="pgb-start-title">
     <h2 id="pgb-start-title">Startseite</h2>
@@ -107,10 +116,7 @@
     <header class="lp-live-heading">
       <div><h2 id="lp-scenes-heading">Live-Steuerung</h2><p class="lp-caption" data-scene-count></p></div>
       <div class="pgb-toolset">
-        <button type="button" data-live-keyboard aria-pressed="false" disabled>Live-Tasten freigeben</button>
-        <button type="button" data-show-touch>iPad-Steuerung</button>
         <button type="button" data-live-add-cue hidden>Neue Szene</button>
-        <button type="button" data-layout-cues aria-pressed="false">Anordnen</button>
       </div>
     </header>
     <section class="pgb-touch-panel" data-touch-panel hidden aria-label="iPad-Steuerung"></section>
@@ -123,6 +129,13 @@
           <button type="button" data-empty-setup>Programmer öffnen</button>
         </div>
     </div>
+    <details class="pgb-live-options">
+      <summary>Weitere Live-Bedienung</summary>
+      <div class="lp-field">
+        <button type="button" data-live-keyboard aria-pressed="false" disabled>Live-Tasten freigeben</button>
+        <button type="button" data-show-touch>iPad-Steuerung</button>
+        <button type="button" data-layout-cues aria-pressed="false">Anordnen</button>
+      </div>
     <section class="pgb-group-mix" data-group-mix hidden aria-labelledby="pgb-group-heading">
       <h3 id="pgb-group-heading">Gruppenmaster</h3>
       <div data-group-faders></div>
@@ -135,6 +148,7 @@
       </div>
       <button type="button" data-room-light-settings>Tageslicht einstellen …</button>
     </div>
+    </details>
     <div class="pgb-live-transport">
       <div class="pgb-next-cue"><span class="lp-caption">Nächste Szene</span><strong data-live-next>–</strong></div>
       <div class="lp-play" role="group" aria-label="Szenenablauf">
@@ -431,6 +445,34 @@
   </section>
   <section class="lp-settings" id="lp-settings" data-settings hidden aria-labelledby="lp-settings-heading">
     <h2 id="lp-settings-heading">Einstellungen</h2>
+    <details class="pgb-setting-group" data-window-layouts-panel hidden>
+      <summary>Fensteranordnungen</summary>
+      <p class="lp-caption">Ordne Hauptfenster, Bühne und Ausgabemonitor auf deinen Bildschirmen an. Beim Start öffnet sich die zuletzt verwendete Anordnung.</p>
+      <div class="lp-field">
+        <button type="button" data-layout-open-stage>Bühnenfenster öffnen</button>
+        <button type="button" data-layout-open-monitor>Ausgabemonitor öffnen</button>
+      </div>
+      <div class="lp-field">
+        <label>Anordnung <select data-layout-select></select></label>
+        <button type="button" data-layout-apply>Anwenden</button>
+        <button type="button" data-layout-remove>Löschen</button>
+      </div>
+      <form class="lp-field" data-layout-save>
+        <label>Name <input data-layout-name required maxlength="60" autocomplete="off"></label>
+        <button type="submit">Aktuelle Anordnung speichern</button>
+      </form>
+      <p data-layout-feedback role="status"></p>
+    </details>
+    <details class="pgb-setting-group" data-daily-panel>
+      <summary>RGBW- und Bewegungstest</summary>
+      <label class="pgb-inline-check"><input type="checkbox" data-daily-auto checked> Täglich beim Öffnen als Vorschau starten</label>
+      <p class="lp-caption">Vier Farben und eine Bewegungsphase in 60 Sekunden. Für den Anlagentest DMX starten und die Bewegung vor Ort freigeben.</p>
+      <div class="lp-field">
+        <button type="button" data-daily-preview>Vorschau starten</button>
+        <button type="button" data-daily-physical disabled>Anlagentest freigeben …</button>
+      </div>
+      <p data-daily-feedback role="status"></p>
+    </details>
     <div class="lp-setting">
       <label for="pgb-user-name">Dein Name</label>
       <input id="pgb-user-name" data-user-name maxlength="80" autocomplete="name" placeholder="z. B. Max Mustermann">
@@ -464,13 +506,13 @@
         <option value="orange">Orange</option><option value="cyan">Cyan</option>
       </select>
     </div>
-    <section class="pgb-ai-settings" aria-labelledby="pgb-ai-settings-title">
-      <h3 id="pgb-ai-settings-title">Eingebaute KI</h3>
+    <details class="pgb-ai-settings pgb-setting-group" aria-labelledby="pgb-ai-settings-title">
+      <summary id="pgb-ai-settings-title">Eingebaute KI</summary>
       <p class="pgb-ai-settings-hint">Hilft beim Erstellen von Geräteprofilen aus Handbüchern und beantwortet Fragen im Assistenten. Sie läuft komplett auf diesem Computer: kostenlos, ohne Konto und ohne Internet – nur das Modell wird einmalig geladen.</p>
       <div data-ai-settings></div>
-    </section>
-    <section class="pgb-update-settings" data-update-setting hidden aria-labelledby="pgb-update-title">
-      <h3 id="pgb-update-title">Updates und Version</h3>
+    </details>
+    <details class="pgb-update-settings pgb-setting-group" data-update-setting hidden aria-labelledby="pgb-update-title">
+      <summary id="pgb-update-title">Updates und Version</summary>
       <p>Installierte Version: <b data-update-version>–</b></p>
       <div class="pgb-version-details" data-update-details hidden>
         <h4>Versionsdetails</h4>
@@ -509,9 +551,9 @@
         <h4>Online-Versionshinweise</h4>
         <p></p>
       </div>
-    </section>
-    <section class="pgb-desktop-settings" data-desktop-settings hidden aria-labelledby="pgb-desktop-settings-title">
-      <h3 id="pgb-desktop-settings-title">Desktop-Betrieb</h3>
+    </details>
+    <details class="pgb-desktop-settings pgb-setting-group" data-desktop-settings hidden aria-labelledby="pgb-desktop-settings-title">
+      <summary id="pgb-desktop-settings-title">Desktop-Betrieb</summary>
       <div class="lp-setting pgb-desktop-option">
         <div>
           <label for="pgb-keep-awake">Bildschirm wach halten</label>
@@ -533,8 +575,10 @@
         </div>
       </div>
       <p class="pgb-desktop-settings-error" data-desktop-settings-error role="status"></p>
-    </section>
-    <section class="pgb-keyboard-settings" data-keyboard-settings aria-label="Tastaturprofile"></section>
+    </details>
+    <details class="pgb-setting-group"><summary>Tastaturprofile</summary>
+      <section class="pgb-keyboard-settings" data-keyboard-settings aria-label="Tastaturprofile"></section>
+    </details>
     <div class="lp-setting">
       <span>Geräte, Patch und Szenen</span>
       <button type="button" data-project-export>Projekt sichern</button>

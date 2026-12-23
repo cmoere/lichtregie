@@ -46,6 +46,7 @@ import {demoProject} from "./demo-project.mjs";
 import {createStageView,fixtureHeight} from "./stage-view.mjs";
 import {objectKinds,objectKindIds,objectGroups,objectMeters,objectFromMeters,createObject,interfaceRouteObjects,normalizeObject,normalizeRoom,resizeRoom,roomTemplates,buildRoomTemplate,searchRoomObjects} from "./room-model.mjs";
 import {stageShareUrl} from "./stage-share.mjs";
+import {dailyTestDuration,dailyTestFrames,dailyTestPhase,dailyTestPlan,localTestDay} from "./daily-light-test.mjs";
 
 let updateSettings;
 
@@ -83,6 +84,8 @@ const legacyStorageKey = "lichtpult-simulator-v1";
 const legacyPatchKey = "lichtpult-dmx-patch-v1";
 const appearanceKey = "lichtregie-appearance";
 const appearanceModes = new Set(["system", "light", "dark", "contrast", "night"]);
+const dailyTestKeys = {auto:"pgb-daily-light-test-auto", preview:"pgb-daily-light-preview", physical:"pgb-daily-light-output"};
+const dailyPhaseLabels = ["Rot","Grün","Blau","Weiß","Bewegung"];
 const swatches = [
   ["Warmweiß", "#fff1c8"], ["Amber", "#ff914c"], ["Koralle", "#ff6d74"],
   ["Pink", "#e464b9"], ["Violett", "#704fff"], ["Eisblau", "#59e5ff"]
@@ -108,6 +111,9 @@ let transmission = null;
 let busy = false;
 let tester = null;
 let fixtureIdentification = null;
+let dailyTestRun = null;
+let dailyTestTimer = null;
+let dailyOfferDismissed = false;
 let backupAt = 0;
 let workspace;
 let remoteWorkspace;
@@ -230,6 +236,7 @@ function showView(next) {
   if (next !== "setup") finishTest();
   if (view !== next) root.querySelector("main").scrollTop = 0;
   view = next;
+  root.dataset.page = next;
   if (next !== "setup") setLayoutMode(false);
   for (const page of ["start", "live", "setup", "patch", "outputs", "settings", "overview", "assistant", "notices", "incident", "events","cloud","projects","music","safety-guide","protocols","lightkey","streamdeck","help","ambient-page"]) {
     field(page).hidden = page !== (next==="ambient" ? "ambient-page" : next);
@@ -253,7 +260,7 @@ function showView(next) {
   if (next === "assistant") assistant.refresh();
   if (next === "notices") renderNotices();
   if (next === "incident") refreshIncidentStatus();
-  if (next === "settings") { void refreshDesktopSettings(); void updateSettings?.refresh(); }
+  if (next === "settings") { void refreshDesktopSettings(); void updateSettings?.refresh(); void loadWindowLayoutSettings(); }
 }
 function openSafety(topics=[]) {
   showView("safety-guide");
@@ -637,6 +644,7 @@ function renderTransport() {
   });
   workspace?.patchButtons(!session && !busy && (view==="patch" || view==="setup") && undoPatch.length>0,
     !session && !busy && (view==="patch" || view==="setup") && redoPatch.length>0);
+  renderDailyTest();
   updateWorkspaceStatus();
 }
 function render() {
@@ -962,6 +970,52 @@ async function refreshDesktopSettings(change) {
 field("stage-zoom").addEventListener("change",event=>{
   field("stage-hits").style.width = Number(event.target.value)*100 + "%";
 });
+const windowLayoutApi = window.lichtregie?.windowLayouts;
+async function loadWindowLayoutSettings(command) {
+  if (!windowLayoutApi) return;
+  try {
+    const result = await windowLayoutApi(command);
+    if (!result) return;
+    const select = field("layout-select");
+    const previous = select.value;
+    select.replaceChildren(new Option(localize("Anordnung auswählen"),""),...result.names.map(name=>new Option(name,name)));
+    select.value = result.names.includes(previous) && !command ? previous : result.active ?? "";
+    field("layout-apply").disabled = field("layout-remove").disabled = !select.value;
+    if (command?.action === "save") field("layout-feedback").textContent=localize("Fensteranordnung gespeichert.");
+    if (command?.action === "select") field("layout-feedback").textContent=localize("Fensteranordnung angewendet.");
+    if (command?.action === "remove") field("layout-feedback").textContent=localize("Fensteranordnung gelöscht.");
+  } catch (error) { field("layout-feedback").textContent=localize(error.message); }
+}
+function openWindowLayoutSettings() {
+  showView("settings");
+  field("window-layouts-panel").open=true;
+  field("window-layouts-panel").scrollIntoView({block:"start"});
+  field("window-layouts-panel").querySelector("summary").focus();
+}
+if (windowLayoutApi) {
+  field("window-layouts-panel").hidden=false;
+  field("window-layouts-link").hidden=false;
+  attachIcon(field("window-layouts-link"),"monitor");
+  field("window-layouts-link").addEventListener("click",openWindowLayoutSettings);
+  for (const kind of ["monitor","stage"]) field("layout-open-"+kind).addEventListener("click",()=>loadWindowLayoutSettings({action:"open",kind}));
+  field("layout-select").addEventListener("change",event=>{
+    field("layout-apply").disabled=field("layout-remove").disabled=!event.target.value;
+  });
+  field("layout-save").addEventListener("submit",event=>{
+    event.preventDefault();
+    const name=field("layout-name").value.trim();
+    if (!name) return;
+    const save = ()=>void loadWindowLayoutSettings({action:"save",name});
+    if ([...field("layout-select").options].some(option=>option.value===name)) {
+      showForm("Vorhandene Fensteranordnung überschreiben?",[],save);
+    } else save();
+  });
+  field("layout-apply").addEventListener("click",()=>loadWindowLayoutSettings({action:"select",name:field("layout-select").value}));
+  field("layout-remove").addEventListener("click",()=>{
+    const name=field("layout-select").value;
+    if (name) showForm("Gespeicherte Fensteranordnung löschen?",[],()=>void loadWindowLayoutSettings({action:"remove",name}));
+  });
+}
 field("online-import").addEventListener("click", importOnline);
 field("online-save").addEventListener("click", publishLocalScenes);
 field("layout-cues").addEventListener("click",()=>{
@@ -980,7 +1034,8 @@ if (window.lichtregie) {
   window.lichtregie.onAppearance(setAppearance);
   window.lichtregie.onSettings(section => {
     showView("settings");
-    if (section === "updates") { void updateSettings?.refresh(); updateSettings?.focus(); }
+    if (section === "updates") { field("update-setting").open=true; void updateSettings?.refresh(); updateSettings?.focus(); }
+    if (section === "window-layouts" && windowLayoutApi) openWindowLayoutSettings();
   });
   if (window.lichtregie.desktopSettings) {
     field("desktop-settings").hidden = false;
@@ -1035,6 +1090,11 @@ for (const [control, offset] of [["cue-up", -1], ["cue-down", 1]]) {
 }
 field("black").addEventListener("click", () => {
   if (!session || busy || incidentFrames) return;
+  if (dailyTestRun?.physical) {
+    endDailyTest(false);
+    return;
+  }
+  session.dailyReady = false;
   if (!state.blackout) {
     musicWorkspace?.stop();
     lightkeyWorkspace?.stop();
@@ -1085,6 +1145,102 @@ function finishTest() {
   clearTimeout(tester.commandTimer);
   tester = null;
 }
+
+function dailyPreference(key) {
+  try { return localStorage.getItem(dailyTestKeys[key]); }
+  catch { return null; }
+}
+function saveDailyPreference(key,value) {
+  try { localStorage.setItem(dailyTestKeys[key],value); }
+  catch { /* The daily test still works for the open session. */ }
+}
+function canRunDailyTest() {
+  return Boolean(session?.dailyReady && state.blackout && !busy && !incidentFrames && !tester &&
+    incidentMode==="show" && workstation?.authorized && workstation.mode==="local" && !appLock?.locked && inventorySnapshot);
+}
+function renderDailyTest() {
+  const elapsed = dailyTestRun ? performance.now()-dailyTestRun.started : 0;
+  const ready = canRunDailyTest() && !dailyTestRun?.physical;
+  const offer = ready && !dailyOfferDismissed && dailyPreference("auto")!=="off" &&
+    dailyPreference("physical")!==localTestDay() && dailyTestPlan(state.fixtures,{physical:true,allowed:musicOutputApproved}).length>0;
+  field("daily-banner").hidden = !dailyTestRun && !offer;
+  field("daily-physical").disabled = !ready;
+  field("daily-accept").hidden = !offer;
+  field("daily-progress").hidden = field("daily-swatch").hidden = !dailyTestRun;
+  field("daily-stop").textContent = localize(dailyTestRun?"Test abbrechen":"Später");
+  if (!dailyTestRun) {
+    field("daily-title").textContent = localize("Täglicher Lichttest");
+    field("daily-state").textContent = localize("Anlagentest bereit");
+    return;
+  }
+  const phase = dailyTestPhase(elapsed);
+  field("daily-swatch").style.backgroundColor = phase.color;
+  field("daily-title").textContent = localize(dailyTestRun.physical?"Anlagentest · DMX aktiv":"Täglicher Lichttest · Vorschau");
+  field("daily-state").textContent = localize(dailyPhaseLabels[phase.phase])+" · "+Math.max(0,Math.ceil((dailyTestDuration-elapsed)/1000))+" s";
+  field("daily-progress").value = elapsed / 1000;
+}
+function endDailyTest(completed) {
+  const run = dailyTestRun;
+  if (!run) return;
+  clearInterval(dailyTestTimer);
+  dailyTestRun = dailyTestTimer = null;
+  if (run.physical) dailyOfferDismissed = true;
+  if (run.physical && completed) saveDailyPreference("physical",localTestDay());
+  const feedback = completed ? (run.physical?"Anlagentest beendet. Der Blackout ist wieder aktiv.":"Lichttest-Vorschau abgeschlossen.") : "Lichttest abgebrochen.";
+  field("daily-feedback").textContent = localize(feedback);
+  renderDailyTest();
+  if (run.physical) status(feedback);
+}
+function beginDailyTest(physical, automatic = false, confirmed = false) {
+  if (dailyTestRun?.physical) return;
+  if (physical && !canRunDailyTest()) return;
+  if (automatic && (dailyPreference("auto")==="off" || dailyPreference("preview")===localTestDay() || session)) return;
+  const preview = physical ? null : previewUniverseLevels({...state,blackout:true});
+  const skipped = new Set(preview?.skipped.map(item=>item.id));
+  const plan = dailyTestPlan(state.fixtures,{physical,
+    allowed:physical ? musicOutputApproved : fixture=>!skipped.has(fixture.id)});
+  if (!plan.length) {
+    if (!automatic) field("daily-feedback").textContent = localize("Für diesen Test ist kein geeignetes Gerät gepatcht.");
+    return;
+  }
+  if (physical && !confirmed) {
+    const already = dailyPreference("physical")===localTestDay();
+    const count = plan.filter(item=>item.axes.length).length;
+    showForm(already?"Anlagentest erneut starten":"60 Sekunden Anlagentest",[
+      ["consent","Bewegungsbereich ist frei. Ich beaufsichtige den Test am Lichtpult.",false,{type:"checkbox",required:true}]
+    ], values=>{
+      if (!values.consent || !canRunDailyTest()) throw Error("Der Anlagentest ist gerade nicht verfügbar.");
+      beginDailyTest(true,false,true);
+    }, ({actions})=>{
+      const note = document.createElement("p");
+      note.textContent = localize("[#1#] Geräte im Test, davon [#2#] mit geprüften Bewegungsgrenzen.")
+        .replace("[#1#]",String(plan.length)).replace("[#2#]",String(count));
+      actions.append(note);
+    });
+    return;
+  }
+  if (physical) fixtureIdentification = null;
+  endDailyTest(false);
+  const baseline = physical ? session.lastFrames : preview.frames;
+  dailyTestRun = {physical,plan,baseline,session,started:performance.now()};
+  if (!physical) saveDailyPreference("preview",localTestDay());
+  dailyTestTimer = setInterval(()=>{
+    if (performance.now()-dailyTestRun.started>=dailyTestDuration) endDailyTest(true);
+    else renderDailyTest();
+  },125);
+  field("daily-feedback").textContent = "";
+  renderDailyTest();
+}
+field("daily-auto").checked = dailyPreference("auto")!=="off";
+field("daily-auto").addEventListener("change",event=>saveDailyPreference("auto",event.currentTarget.checked?"on":"off"));
+field("daily-preview").addEventListener("click",()=>beginDailyTest(false));
+field("daily-physical").addEventListener("click",()=>beginDailyTest(true));
+field("daily-accept").addEventListener("click",()=>beginDailyTest(true));
+field("daily-stop").addEventListener("click",()=>{
+  dailyOfferDismissed = true;
+  if (dailyTestRun) endDailyTest(false);
+  else renderDailyTest();
+});
 
 function renderTest() {
   const fixture = selected.size === 1 ? state.fixtures[[...selected][0]] : null;
@@ -2248,6 +2404,7 @@ function forgetSession() {
   clearInterval(transmission);
   transmission = null;
   session = null;
+  if (dailyTestRun?.physical) endDailyTest(false);
   musicWorkspace?.stop();lightkeyWorkspace?.stop();
   mixer.reset();
   clearIncident();
@@ -2314,7 +2471,7 @@ async function startDmx() {
     const lastFrames = outputUniverseLevels({...state, blackout:true},0,null,null,null,universeIds);
     const ready=await request("/outputs/start", {outputs:destinations,frames:lastFrames,safeFrames:lastFrames,fixturePatch:incidentFixturePatch(activeFixtures)});
     state.blackout = true;
-    session = {id:ready.id,destinations,universeIds,lastFrames:ready.frames || lastFrames,lastSentAt:Date.now(),sending:false};
+    session = {id:ready.id,destinations,universeIds,lastFrames:ready.frames || lastFrames,lastSentAt:Date.now(),sending:false,dailyReady:!ready.mode};
     if (ready.mode) {
       incidentPlanAvailable=true;
       applyApprovedOutput(ready);
@@ -2331,6 +2488,7 @@ async function startDmx() {
       if (incidentMode !== "show" || incidentFrames) {
         status("DMX aktiv · Freigegebener Übergangs- oder Notfallzustand");
       } else if (startScene >= 0) {
+        session.dailyReady = false;
         state.blackout = false;
         playCue(startScene);
         status("DMX aktiv · Startszene wird ausgegeben");
@@ -2358,7 +2516,10 @@ async function transmit() {
     const shown=ambientLights ?? lights;
     const age = fixtureIdentification ? now-fixtureIdentification.started : Infinity;
     const pulse = age < 1400 ? {id:fixtureIdentification.id, strength:Math.min(1,age/300,(1400-age)/400)} : null;
-    const frames = incidentFrames || outputUniverseLevels(shown?{...state,lights:shown}:state,(now-liveClock)/1000,tester,mixer.mix,pulse,current.universeIds);
+    if (dailyTestRun?.physical && (!canRunDailyTest() || dailyTestRun.session !== current)) endDailyTest(false);
+    const run = dailyTestRun?.physical ? dailyTestRun : null;
+    const frames = incidentFrames || (run ? dailyTestFrames(run.baseline,run.plan,now-run.started,state.master) :
+      outputUniverseLevels(shown?{...state,lights:shown}:state,(now-liveClock)/1000,tester,mixer.mix,pulse,current.universeIds));
     const sent=await request("/outputs/frame", {id: current.id, frames});
     if (session === current) {
       current.lastSentAt = Date.now();
@@ -2490,7 +2651,8 @@ field("incident-toggle").addEventListener("click",()=>{
 function holdSignal() {
   musicWorkspace?.stop();lightkeyWorkspace?.stop();
   stopFade();
-  incidentFrames = structuredClone(session.lastFrames);
+  incidentFrames = structuredClone(dailyTestRun?.physical ? dailyTestRun.baseline : session.lastFrames);
+  if (dailyTestRun?.physical) endDailyTest(false);
   root.dataset.incident = "true";
   status("DMX-Signal manuell gehalten","warning");
 }
@@ -2766,6 +2928,7 @@ function installationTitle() {
 function setInventoryContext(snapshot,installation = currentInstallation) {
   inventorySnapshot = snapshot;
   currentInstallation = installation;
+  renderDailyTest();
   workspace?.updateInspector();
   if (view === "overview") workspace?.updateOverview();
   updateWorkspaceStatus();
@@ -2790,7 +2953,32 @@ function updateWorkspaceStatus() {
     cues:state.cues.map((cue,index)=>({name:cue.name,active:Boolean(session) && state.active===index})),
     frames:session?.lastFrames ?? {}});
 }
-workspaceMonitor?.addEventListener("message",event=>{if (event.data?.kind === "request") updateWorkspaceStatus();});
+function sendStageSnapshot() {
+  const preview = dailyTestRun && !dailyTestRun.physical;
+  const frames = preview ? dailyTestFrames(dailyTestRun.baseline,dailyTestRun.plan,performance.now()-dailyTestRun.started,100) :
+    session?.lastFrames ?? {};
+  const positions = state.fixtures.map(fixture=>{
+    const frame = frames[fixture.universe];
+    const mode = profileMode(fixture);
+    const readings = key => mode && frame && Number.isInteger(fixture.start) ? mode.channels.filter(channel=>channel.function===key)
+      .map(channel=>frame?.[fixture.start+channel.number-2] ?? 0) : [];
+    const white = Math.max(0,...readings("white"),...readings("warm-white"),...readings("cold-white"));
+    const color = mode ? ["red","green","blue"].map(key=>Math.min(255,white+Math.max(0,...readings(key)))) :
+      fixture.channels.slice(1,4).map(address=>frame?.[address-1] ?? 0);
+    const dimmer = mode ? readings("dimmer") : fixture.channels[0] ? [frame?.[fixture.channels[0]-1] ?? 0] : [];
+    const level = Number.isInteger(fixture.start) || !mode ? (dimmer.length ? Math.max(...dimmer) : Math.max(0,...color)) : 0;
+    const result = Math.max(...color,0) ? color : [220,220,220];
+    return {name:fixture.shortName || fixture.name,x:clamp(0,fixture.x,100),y:clamp(0,fixture.y,100),
+      level,color:result.map(value=>Math.round(value*Math.max(.12,level/255))),
+      pan:readings("pan")[0],tilt:readings("tilt")[0]};
+  });
+  workspaceMonitor?.postMessage({kind:"stage-snapshot",project:projectTitle(),installation:installationTitle(),positions,
+    status:preview?"Täglicher Lichttest · Vorschau":session?"Letzte bestätigte DMX-Werte":"DMX-Ausgabe aus"});
+}
+workspaceMonitor?.addEventListener("message",event=>{
+  if (event.data?.kind === "request") updateWorkspaceStatus();
+  if (event.data?.kind === "stage-request") sendStageSnapshot();
+});
 let historyView=null;
 let historyPrintList=null;
 function historyForPrint() {
@@ -3090,20 +3278,15 @@ const simpleNav = [
     item("start","Startseite","home",()=>{showView("start");projectLibrary?.refresh();}),
     item("live","Live spielen","play",openPlay),
     item("build","Licht programmieren","bulb",openBuild),
-    subItem("stage","Bühne und Raum","stage","setup","stage-hits"),
-    item("ambient","Folienfarben","slides",()=>showView("ambient"))
+    subItem("stage","Bühne und Raum","stage","setup","stage-hits")
   ]],
   ["Geräte",[
     mainItem("patch","Meine Geräte","patch"),
     modal("add-fixture","Gerät hinzufügen","plus",()=>library.open({page:"add"})),
-    item("interfaces","DMX-Anschluss","plug",()=>showView("outputs"),{view:"outputs"}),
-    item("streamdeck","Stream Deck","streamdeck",()=>{showView("streamdeck");streamDeck?.refresh();})
+    item("interfaces","DMX-Anschluss","plug",()=>showView("outputs"),{view:"outputs"})
   ]],
   ["Hilfe und mehr",[
     item("help","Hilfe","book",()=>{showView("help");help?.refresh();}),
-    item("assistant","KI-Hilfe","bot",()=>showView("assistant")),
-    modal("print","Drucken","print",()=>printCenter.open()),
-    item("diagnostics","Verlauf","listChecks",()=>showView("notices")),
     item("incident","Notfall","siren",()=>showView("incident")),
     mainItem("settings","Einstellungen","settings")
   ]]
@@ -3498,6 +3681,7 @@ remoteWorkspace=mountRemoteWorkspace(field("remote-workspace"),{
 // and keep sending for the fade (at most 1.5 s), then save.
 async function shutdownLight() {
   if (!session || incidentFrames) return;
+  if (dailyTestRun?.physical) endDailyTest(false);
   let fade = -1;
   try { fade = lightkeyWorkspace?.shutdown() ?? -1; } catch {}
   const endScene = state.cues.findIndex(cue => cue.shutdown);
@@ -4171,6 +4355,7 @@ syncProjectLock();
 void projectLibrary.initialize().then(()=>{
   syncProjectLock();
   if (view==="live" && appLock?.mode!=="live" && !session) showView("start");
+  beginDailyTest(false,true);
 });
 renderRig();
 renderAddAddress();

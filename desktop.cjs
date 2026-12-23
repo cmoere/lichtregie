@@ -11,6 +11,7 @@ const {launchInstaller} = require("./lib/update-install.cjs");
 const {documentOutput} = require("./lib/document-output.cjs");
 const {systemAudioMode} = require("./lib/system-audio.cjs");
 const {createDesktopSettings} = require("./lib/desktop-settings.cjs");
+const {createWindowLayouts,visibleBounds} = require("./lib/window-layouts.cjs");
 
 const englishMenu=require("./public/locale-en.json");
 let nativeLanguage="de";
@@ -71,7 +72,16 @@ async function acceptLicense() {
   }
 }
 let window;
-let monitorWindow;
+const auxiliaryWindows = new Map();
+const previousAuxiliary = new Map();
+const windowDefaults = {
+  main: {width:1250,height:850,minWidth:430,minHeight:470},
+  monitor: {width:760,height:590,minWidth:390,minHeight:350},
+  stage: {width:820,height:620,minWidth:390,minHeight:350}
+};
+let windowLayouts;
+let closingWorkspace = false;
+let applyingWindowLayout = false;
 let starting;
 let closed = false;
 let quitting = false;
@@ -173,31 +183,75 @@ function setMenu() {
       {type: "separator"},
       {label: "Vergrößern", role: "zoomIn"}, {label: "Verkleinern", role: "zoomOut"},
       {label: "Originalgröße", role: "resetZoom"}, {label: "Vollbild", role: "togglefullscreen"}
+    ]},
+    {label:"Fenster",submenu:[
+      {label:"Fensteranordnungen …",click:()=>window?.webContents.send("lichtregie:open-settings","window-layouts")},
+      {label:"Ausgabemonitor öffnen",click:()=>openAuxiliary("monitor")?.catch(console.error)},
+      {label:"Bühnenfenster öffnen",click:()=>openAuxiliary("stage")?.catch(console.error)}
     ]}
   ])));
 }
-async function openMonitorWindow(url) {
-  if (monitorWindow && !monitorWindow.isDestroyed()) { monitorWindow.focus(); return; }
-  const file = join(smokeInventory || app.getPath("userData"),"pgb-light-monitor.json");
-  let bounds = {width:760,height:590};
-  try {
-    const saved = JSON.parse(await readFile(file,"utf8"));
-    if ([saved.x,saved.y,saved.width,saved.height].every(Number.isInteger) && screen.getAllDisplays().some(({workArea})=>
-      saved.x+80>=workArea.x && saved.x+80<workArea.x+workArea.width &&
-      saved.y+40>=workArea.y && saved.y+40<workArea.y+workArea.height)) {
-      bounds = {x:saved.x,y:saved.y,width:Math.max(390,saved.width),height:Math.max(350,saved.height)};
-    }
-  } catch { /* Start with the default window bounds. */ }
-  if (monitorWindow && !monitorWindow.isDestroyed()) { monitorWindow.focus(); return; }
-  const view = new BrowserWindow({...bounds,minWidth:390,minHeight:350,title:"Ausgabemonitor · PGB Light",show:!smokeTest,
+function windowBounds(view) { return {...view.getNormalBounds(),maximized:view.isMaximized()}; }
+function workspaceBounds() {
+  return Object.fromEntries([["main",window],...auxiliaryWindows].flatMap(([kind,view]) =>
+    view && !view.isDestroyed() ? [[kind,windowBounds(view)]] : []));
+}
+function rememberWindowLayout() {
+  if (!closingWorkspace && !applyingWindowLayout && windowLayouts) windowLayouts.remember(workspaceBounds());
+}
+function trackWindow(view) {
+  for (const event of ["resize","move","maximize","unmaximize"]) view.on(event,rememberWindowLayout);
+}
+function fitted(kind,saved) { return visibleBounds(saved,windowDefaults[kind],screen.getAllDisplays().map(display=>display.workArea)); }
+function placeWindow(view,kind,saved) {
+  if (view.isMaximized()) view.unmaximize();
+  view.setBounds(fitted(kind,saved));
+  if (saved?.maximized) view.maximize();
+}
+async function openAuxiliary(kind,saved,focus = true) {
+  if (!starting || quitting || !["monitor","stage"].includes(kind)) return;
+  const url = await starting;
+  if (quitting || closingWorkspace) return;
+  const existing = auxiliaryWindows.get(kind);
+  if (existing && !existing.isDestroyed()) {
+    if (saved) placeWindow(existing,kind,saved);
+    if (focus) existing.focus();
+    return;
+  }
+  const bounds = saved ?? previousAuxiliary.get(kind);
+  const title = kind === "stage" ? "Bühnenfenster" : "Ausgabemonitor";
+  const view = new BrowserWindow({...windowDefaults[kind],...fitted(kind,bounds),title:nativeText(title)+" · PGB Light",show:false,
     webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false,backgroundThrottling:false,
       ...(smokeTest?{partition:"lichtregie-smoke"}:{})}});
-  monitorWindow = view;
+  auxiliaryWindows.set(kind,view);
   view.webContents.setWindowOpenHandler(()=>({action:"deny"}));
   view.webContents.on("will-navigate",event=>event.preventDefault());
-  view.on("close",()=>{const current=view.getNormalBounds(); writeFile(file,JSON.stringify(current)).catch(()=>{});});
-  view.on("closed",()=>{if (monitorWindow===view) monitorWindow=null;});
-  await view.loadURL(url+"/monitor");
+  trackWindow(view);
+  view.on("close",()=>previousAuxiliary.set(kind,windowBounds(view)));
+  view.on("closed",()=>{if (auxiliaryWindows.get(kind)===view) auxiliaryWindows.delete(kind);rememberWindowLayout();});
+  try {
+    await view.loadURL(url+"/monitor"+(kind==="stage"?"?view=stage":""));
+    if (view.isDestroyed()) return;
+    if (bounds?.maximized) view.maximize();
+    if (!smokeTest) {
+      if (focus) view.show();
+      else view.showInactive();
+    }
+    rememberWindowLayout();
+  } catch (error) {
+    if (!view.isDestroyed()) view.destroy();
+    throw error;
+  }
+}
+async function applyWindowLayout(layout, {startup=false} = {}) {
+  applyingWindowLayout = true;
+  try {
+    if (!startup) placeWindow(window,"main",layout.main);
+    for (const kind of ["monitor","stage"]) {
+      if (layout[kind]) await openAuxiliary(kind,layout[kind],false);
+      else auxiliaryWindows.get(kind)?.close();
+    }
+  } finally { applyingWindowLayout = false; rememberWindowLayout(); }
 }
 
 async function openWindow() {
@@ -214,12 +268,13 @@ async function openWindow() {
     platform:process.platform,executable:process.execPath,allowLogin:!smokeTest});
   desktopSettings.start();
   setupUpdates(smokeInventory || app.getPath("userData"));
+  windowLayouts = createWindowLayouts(smokeInventory || app.getPath("userData"));
+  if (windowLayouts.previousMonitor) previousAuxiliary.set("monitor",windowLayouts.previousMonitor);
+  const startupLayout = windowLayouts.last;
 
   window = new BrowserWindow({
-    width: 1250,
-    height: 850,
-    minWidth: 430,
-    minHeight: 470,
+    ...windowDefaults.main,
+    ...fitted("main",startupLayout.main),
     show: false,
     title: "PGB Light",
     backgroundColor: nativeTheme.shouldUseDarkColors ? "#161b24" : "#edf1f6",
@@ -233,12 +288,25 @@ async function openWindow() {
       backgroundThrottling: false
     }
   });
-  if (!smokeTest) window.once("ready-to-show", () => { window?.show(); updates?.workspaceReady(); });
+  trackWindow(window);
+  if (!smokeTest) window.once("ready-to-show", () => {
+    if (startupLayout.main?.maximized) window.maximize();
+    window.show();
+    updates?.workspaceReady();
+    void applyWindowLayout(startupLayout,{startup:true}).catch(console.error);
+  });
   window.webContents.setWindowOpenHandler(() => ({action: "deny"}));
   let canClose=false;
   let closingWindow=false;
   window.on("close", event=>{
-    if (canClose || quitting) return;
+    if (canClose || quitting) {
+      if (!closingWorkspace) {
+        rememberWindowLayout();
+        try { windowLayouts.flush(); } catch (error) { console.error(error.message); }
+      }
+      closingWorkspace = true;
+      return;
+    }
     event.preventDefault();
     if (closingWindow) return;
     closingWindow=true;
@@ -250,7 +318,7 @@ async function openWindow() {
       dialog.showErrorBox(nativeText("Offline-Projekt konnte nicht gespeichert werden"),nativeText(error.message));
     });
   });
-  window.on("closed",()=>{if (monitorWindow && !monitorWindow.isDestroyed()) monitorWindow.close();});
+  window.on("closed",()=>{for(const auxiliary of auxiliaryWindows.values()) auxiliary.close();});
   window.webContents.on("will-navigate", (event, target) => {
     if (target !== `${url}/`) event.preventDefault();
   });
@@ -321,7 +389,7 @@ async function openWindow() {
     if (!isLocal(event) || !["de","en"].includes(value) || value===nativeLanguage) return;
     nativeLanguage=value;
     setMenu();
-    if (monitorWindow && !monitorWindow.isDestroyed()) monitorWindow.webContents.reload();
+    for (const auxiliary of auxiliaryWindows.values()) auxiliary.webContents.reload();
   });
   ipcMain.handle("lichtregie:update", event => isLocal(event) ? checkUpdates() : undefined);
   ipcMain.on("pgb-light:output-state", (event, active) => { if (isLocal(event)) outputActive = active === true; });
@@ -353,7 +421,15 @@ async function openWindow() {
     if (!["http:", "https:"].includes(target.protocol) || target.username || target.password) return;
     return shell.openExternal(target.href);
   });
-  ipcMain.handle("pgb-light:open-monitor",event=>isLocal(event)?openMonitorWindow(url):undefined);
+  ipcMain.handle("pgb-light:open-monitor",event=>isLocal(event)?openAuxiliary("monitor"):undefined);
+  ipcMain.handle("pgb-light:window-layouts",async (event,command)=>{
+    if (!isLocal(event) || quitting) return null;
+    if (command?.action==="open") await openAuxiliary(command.kind);
+    if (command?.action==="save") windowLayouts.save(command.name,workspaceBounds());
+    if (command?.action==="select") await applyWindowLayout(windowLayouts.select(command.name));
+    if (command?.action==="remove") windowLayouts.remove(command.name);
+    return windowLayouts.status();
+  });
   ipcMain.handle("pgb-light:print-document",(event,payload)=>isLocal(event)?documentOutput(window,url,payload,"print"):undefined);
   ipcMain.handle("pgb-light:save-document-pdf",(event,payload)=>isLocal(event)?documentOutput(window,url,payload,"pdf"):undefined);
   ipcMain.handle("lichtregie:print-patch", async event => {
@@ -656,8 +732,8 @@ async function openWindow() {
       const protocolPdf = await readFile(protocolPdfPath);
       if (protocolPdf.subarray(0,5).toString()!=="%PDF-") throw Error("Das Geräteprotokoll wurde nicht als PDF exportiert.");
     } finally { dialog.showSaveDialog = saveDialog; }
-    await openMonitorWindow(url);
-    const showedCue = await monitorWindow.webContents.executeJavaScript(`(async () => {
+    await openAuxiliary("monitor");
+    const showedCue = await auxiliaryWindows.get("monitor").webContents.executeJavaScript(`(async () => {
       for (let attempt=0;attempt<50;attempt++) {
         if (document.querySelector('[data-cues]').textContent.includes('Predigt')) return true;
         await new Promise(resolve=>setTimeout(resolve,40));
@@ -665,6 +741,14 @@ async function openWindow() {
       return false;
     })()`);
     if (!showedCue) throw Error("Der zweite Ausgabemonitor empfängt keine Projektdaten.");
+    await openAuxiliary("stage");
+    const savedWindows = workspaceBounds();
+    windowLayouts.save("Probe", savedWindows);
+    auxiliaryWindows.get("stage").close();
+    await applyWindowLayout(windowLayouts.select("Probe"));
+    if (!auxiliaryWindows.has("stage") || !auxiliaryWindows.has("monitor")) {
+      throw Error("Eine gespeicherte Anordnung stellt die Zusatzfenster nicht wieder her.");
+    }
     await window.webContents.executeJavaScript(`(async () => {
       const field = name => document.querySelector('[data-' + name + ']');
       const expect = (condition, message) => {if (!condition) throw Error(message);};
@@ -851,6 +935,11 @@ if (!app.requestSingleInstanceLock()) {
     event.preventDefault();
     if (quitting) return;
     quitting = true;
+    if (!closingWorkspace && windowLayouts) {
+      rememberWindowLayout();
+      try { windowLayouts.flush(); } catch (error) { console.error(error.message); }
+      closingWorkspace = true;
+    }
     desktopSettings?.stop();
     const deadline = setTimeout(() => app.exit(1), 2500);
     const save=window && !window.isDestroyed()

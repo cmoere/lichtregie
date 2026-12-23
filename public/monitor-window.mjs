@@ -1,10 +1,11 @@
-import {startLocalization} from "./i18n.mjs";
+import {localize,startLocalization} from "./i18n.mjs";
 startLocalization(document);
 
 const field = value => document.querySelector("[data-" + value + "]");
 const channel = new BroadcastChannel("pgb-light-monitor-v1");
+const stageView = new URLSearchParams(location.search).get("view") === "stage";
 const selector = field("universe");
-const cells = Array.from({length:512},(_,index)=>{
+const cells = Array.from({length:stageView ? 0 : 512},(_,index)=>{
   const cell = document.createElement("span");
   const name = document.createElement("small");
   const value = document.createElement("b");
@@ -16,6 +17,35 @@ let current;
 let last = 0;
 let lastCues = "";
 let lastUniverses = "";
+let stageKey = "";
+
+function drawStage(snapshot) {
+  field("project").textContent = snapshot.project + " · " + snapshot.installation;
+  field("connection").textContent = localize(snapshot.status);
+  const key = JSON.stringify(snapshot.positions);
+  if (key === stageKey) return;
+  stageKey = key;
+  field("stage-empty").hidden = snapshot.positions.length > 0;
+  field("stage-plan").hidden = snapshot.positions.length === 0;
+  field("stage-plan").replaceChildren(...snapshot.positions.map(fixture=>{
+    const marker = document.createElement("div");
+    marker.className = "monitor-fixture";
+    marker.style.left = fixture.x + "%";
+    marker.style.top = fixture.y + "%";
+    const icon = document.createElement("i");
+    if (fixture.level > 0) icon.style.backgroundColor = `rgb(${fixture.color.join(",")})`;
+    if (Number.isFinite(fixture.pan)) {
+      icon.dataset.direction = "true";
+      icon.style.transform = `rotate(${fixture.pan * 360 / 255}deg)`;
+      marker.title = [Number.isFinite(fixture.pan) ? "Pan " + fixture.pan : "",
+        Number.isFinite(fixture.tilt) ? "Tilt " + fixture.tilt : ""].filter(Boolean).join(" · ");
+    }
+    const name = document.createElement("span");
+    name.textContent = fixture.name;
+    marker.append(icon,name);
+    return marker;
+  }));
+}
 
 function drawFrame() {
   const match = current?.universes.find(item=>String(item.id)===selector.value);
@@ -53,19 +83,33 @@ function draw(snapshot) {
   }
   drawFrame();
 }
-field("frame").replaceChildren(...cells.map(({cell})=>cell));
+if (stageView) {
+  field("heading").textContent = localize("Bühnenfenster");
+  document.title = localize("Bühnenfenster") + " · PGB Light";
+  field("monitor-universes").hidden = true;
+  field("monitor-cues").hidden = true;
+  field("stage-window").hidden = false;
+} else field("frame").replaceChildren(...cells.map(({cell})=>cell));
 field("frame").hidden = true;
 selector.addEventListener("change",drawFrame);
 channel.addEventListener("message",event=>{
+  if (stageView) {
+    if (event.data?.kind === "stage-snapshot" && Array.isArray(event.data.positions)) {
+      last = Date.now();
+      drawStage(event.data);
+    }
+    return;
+  }
   if (event.data?.kind !== "snapshot" || !Array.isArray(event.data.universes) || !Array.isArray(event.data.cues)) return;
   last = Date.now();
   draw(event.data);
 });
 function request() {
-  channel.postMessage({kind:"request"});
+  channel.postMessage({kind:stageView?"stage-request":"request"});
   if (last && Date.now()-last > 3000) {
     field("connection").textContent = "Hauptarbeitsfläche nicht erreichbar";
     field("frame").hidden = true;
+    if (stageView) { field("stage-plan").hidden = true; stageKey = ""; }
   }
 }
 request();

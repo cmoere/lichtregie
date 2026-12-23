@@ -54,6 +54,7 @@ export function mountWorkspace(root, {navigation: allNavigation, simpleNavigatio
   const nav = field("workspace-nav");
   const inspector = field("inspector-content");
   let navigation = allNavigation;
+  let simple = false;
   const navItems = new Map([...allNavigation, ...(simpleNavigation ?? [])].flatMap(([,items])=>items).map(item=>[item.id,item]));
   const dialogs = [];
   let active = "live";
@@ -81,7 +82,7 @@ export function mountWorkspace(root, {navigation: allNavigation, simpleNavigatio
   }
   function applyPanes() {
     const sidebarClosed = settings.sidebar ?? compact.matches;
-    const inspectorClosed = settings.inspector ?? (narrow.matches || !["live","setup","patch"].includes(visiblePage));
+    const inspectorClosed = settings.inspector ?? (narrow.matches || !(simple?["setup","patch"]:["live","setup","patch"]).includes(visiblePage));
     workspace.dataset.sidebarClosed = String(sidebarClosed);
     workspace.dataset.inspectorClosed = String(inspectorClosed);
     field("sidebar-toggle").setAttribute("aria-expanded",String(!sidebarClosed));
@@ -177,7 +178,7 @@ export function mountWorkspace(root, {navigation: allNavigation, simpleNavigatio
   }
   function renderNav() {
     const focusRoute = nav.contains(document.activeElement) ? document.activeElement?.dataset.route : null;
-    const groups = [
+    const groups = simple ? navigation : [
       ["Favoriten",settings.favorites.map(id=>navItems.get(id)).filter(Boolean),true],
       ...navigation,["Zuletzt verwendet",settings.recent.map(id=>navItems.get(id)).filter(Boolean),true]
     ];
@@ -377,7 +378,9 @@ export function mountWorkspace(root, {navigation: allNavigation, simpleNavigatio
   return {navigate, openSearch, updateInspector, updateOverview,
     /** Simple (few, task-based entries) or full navigation ("Profi-Ansicht"). */
     setSimple(on) {
-      navigation = on && simpleNavigation ? simpleNavigation : allNavigation;
+      simple = Boolean(on && simpleNavigation);
+      navigation = simple ? simpleNavigation : allNavigation;
+      applyPanes();
       renderNav();
     },
     selectPage(id) {
