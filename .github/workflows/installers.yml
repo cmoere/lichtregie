@@ -20,16 +20,8 @@ jobs:
         include:
           - platform: mac
             arch: arm64
-            runner: macos-26
+            runner: macos-15
             extension: dmg
-          - platform: mac
-            arch: x64
-            runner: macos-15-intel
-            extension: dmg
-          - platform: windows
-            arch: x64
-            runner: windows-latest
-            extension: exe
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 25
     env:
