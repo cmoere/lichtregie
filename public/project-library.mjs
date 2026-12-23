@@ -1,5 +1,6 @@
 // Start page: switch between complete projects on this computer, create an empty project,
 // the demo project or the write-protected Gottesdienst project from the Lightkey template.
+import {ask} from "./ask-dialog.mjs";
 import {attachIcon} from "./icons.mjs";
 import {uiLocale} from "./i18n.mjs";
 
@@ -170,7 +171,7 @@ export function mountProjectLibrary(host, {request, getProject, applyProject, em
 
   async function remove(record) {
     if (record.id === active) throw Error("Das geöffnete Projekt kann nicht gelöscht werden. Öffne zuerst ein anderes.");
-    if (!confirm(`„${record.name}“ von diesem Rechner löschen? Das lässt sich nicht rückgängig machen.`)) return;
+    if (!await ask(`„${record.name}“ von diesem Rechner löschen? Das lässt sich nicht rückgängig machen.`)) return;
     projects = await send("remove", {id: record.id});
   }
 

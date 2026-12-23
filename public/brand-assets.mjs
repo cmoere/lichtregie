@@ -1,3 +1,4 @@
+import {ask} from "./ask-dialog.mjs";
 import {uiLocale} from "./i18n.mjs";
 const key = "pgb-light-brand-assets-v1";
 const variants = [["color","Farbversion"],["monochrome","Monochrom"],["light","Für helle Oberfläche"],["dark","Für dunkle Oberfläche"]];
@@ -94,8 +95,8 @@ export function editBrandAssets(container,makers,onChange) {
   }
   maker.addEventListener("change",showState);
   variant.addEventListener("change",showState);
-  remove.addEventListener("click",()=>{
-    if (!window.confirm("Diese Logovariante entfernen?")) return;
+  remove.addEventListener("click",async()=>{
+    if (!await ask("Diese Logovariante entfernen?")) return;
     try {
       const brand = read();
       delete brand[maker.value][variant.value];

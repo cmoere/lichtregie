@@ -1,3 +1,4 @@
+import {ask} from "./ask-dialog.mjs";
 import {uiLocale} from "./i18n.mjs";
 import {commandDefinitions,defaultKeyboardProfile,keyboardProfile,keyboardShortcut,shortcutLabel} from "./commands.mjs";
 
@@ -81,13 +82,13 @@ export function mountKeyboardSettings(host,{mac,onChange,onPrint,editName}) {
   toolbar.append(profileControl,action("Duplizieren",()=>{
     const current = active();
     insert({...current,name:`${current.name.slice(0,51)} – Kopie`});
-  }),action("Umbenennen",()=>editName(active().name,name=>update({...active(),name}))),action("Zurücksetzen",()=>{
-    if (window.confirm("Die Belegung dieses Profils auf die Standardwerte zurücksetzen?")) {
+  }),action("Umbenennen",()=>editName(active().name,name=>update({...active(),name}))),action("Zurücksetzen",async()=>{
+    if (await ask("Die Belegung dieses Profils auf die Standardwerte zurücksetzen?")) {
       update({...active(),bindings:defaultKeyboardProfile({liveKeys:active().id==="live"}).bindings});
     }
-  }),action("Profil löschen",()=>{
+  }),action("Profil löschen",async()=>{
     if (settings.profiles.length < 2) throw Error("Mindestens ein Tastaturprofil muss verfügbar bleiben.");
-    if (window.confirm(`Tastaturprofil „${active().name}“ löschen?`)) {
+    if (await ask(`Tastaturprofil „${active().name}“ löschen?`)) {
       const profiles=settings.profiles.filter(item=>item.id!==settings.active);
       save({active:profiles[0].id,profiles});
     }

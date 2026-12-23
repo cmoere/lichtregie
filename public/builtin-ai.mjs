@@ -1,5 +1,6 @@
 // Shared setup card for the built-in AI: shows whether the language model is on this
 // computer, downloads it on request (with progress, resumable) and can remove it again.
+import {ask} from "./ask-dialog.mjs";
 const route = "/ai/builtin/";
 
 function element(tag, className, text) {
@@ -92,8 +93,8 @@ export function mountBuiltinAi(container, {request, onChange, compact = false} =
   download.addEventListener("click", () => call("download"));
   cancel.addEventListener("click", () => call("cancel"));
   autoBox.addEventListener("change", () => call(autoBox.checked ? "auto-on" : "auto-off"));
-  remove.addEventListener("click", () => {
-    if (confirm("KI-Modell von diesem Computer entfernen? Es kann jederzeit erneut geladen werden.")) call("remove");
+  remove.addEventListener("click", async () => {
+    if (await ask("KI-Modell von diesem Computer entfernen? Es kann jederzeit erneut geladen werden.")) call("remove");
   });
   refresh();
   return {refresh, get state() { return state; }, dispose() { disposed = true; clearTimeout(timer); }};

@@ -1,3 +1,4 @@
+import {ask} from "./ask-dialog.mjs";
 import {uiLocale} from "./i18n.mjs";
 import {mountBuiltinAi} from "./builtin-ai.mjs";
 const base = "/local-assistant/";
@@ -884,10 +885,10 @@ export function mountLocalAssistant(container, {apiKey}) {
     return "Wissenssicherung exportiert.";
   }));
   elements["knowledge-import"].addEventListener("click", () => elements["knowledge-file"].click());
-  elements["knowledge-file"].addEventListener("change", event => {
+  elements["knowledge-file"].addEventListener("change", async event => {
     const file = event.target.files[0];
     event.target.value = "";
-    if (!file || !window.confirm("Diese Sicherung kann freigegebene Wissenseinträge und deren Historie wiederherstellen. Sicherung übernehmen?")) return;
+    if (!file || !await ask("Diese Sicherung kann freigegebene Wissenseinträge und deren Historie wiederherstellen. Sicherung übernehmen?")) return;
     changeKnowledge(elements["knowledge-import"], async () => {
       if (file.size > fileLimit) throw Error("Wähle eine Wissenssicherung bis 8 MB.");
       const backup = JSON.parse(await file.text());

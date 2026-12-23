@@ -1,3 +1,4 @@
+import {ask} from "./ask-dialog.mjs";
 import {importMusicAnalysis,normalizeMusic, selectedMusicProfile, eventNames, musicModes, musicTransports, musicSections, generators, palettes, musicPalette,
   movementPatterns,pixelPatterns,markersByKind,limit} from "./music-model.mjs";
 import {createMusicEngine,prepareMusicRig} from "./music-engine.mjs";
@@ -510,7 +511,8 @@ export function mountMusicWorkspace(host,{getState,save,canLive,beforeLive,appro
       const {analysis,markers}=importMusicAnalysis(JSON.parse(await file.text()));
       const kept=music.markers.filter(item=>item.source!=="model");
       if (kept.length+markers.length>400) throw Error("Die Analyse überschreitet die Kapazität der Zeitachse.");
-      if (!confirm("Modellvorschläge und ermittelte Beats importieren? Bestätigte Markierungen bleiben erhalten.")) return;
+      if (!await ask("Modellvorschläge und ermittelte Beats importieren? Bestätigte Markierungen bleiben erhalten.")) return;
+      if (live) throw Error("Stoppe die laufende Musikshow vor dem Import.");
       setMusic({...music,markers:[...kept,...markers],analysis});
       setText(problem,"");
     } catch (error) {tell(error);}
@@ -818,23 +820,37 @@ export function mountMusicWorkspace(host,{getState,save,canLive,beforeLive,appro
     updateStatus();
     return true;
   }
-  function startLive(confirmAction=true) {
-    if (!canLive() || live || config().mode==="manual") return false;
+  function readyForLive() {
     const configured=prepareMusicRig(getState(),config(),{approved});
     if (!configured.selected.length) throw Error("Für die physische Musikshow sind keine geeigneten Geräte und Ausgänge freigegeben.");
     const now=performance.now()/1000;
     if (audioModes.has(config().mode) && !signal.audible) throw Error("Verbinde zuerst eine laufende Musikquelle oder wähle Festes BPM.");
     if (["midi","osc","tap"].includes(config().mode) && !activeTempo(now)) throw Error("Es liegt noch kein gültiges Tempo für diese Betriebsart vor.");
     if (config().mode==="timeline" && timelineTime(now)===null) throw Error("Starte zuerst die ausgewählte Zeitquelle.");
-    if (confirmAction && !confirm(`Musikshow für ${configured.selected.length} freigegebene Geräte vor Ort starten?`)) return false;
-    if (!canLive()) return false;
+    return configured;
+  }
+  // A native confirm() would freeze this page, and with it the DMX frames it sends. The output watchdog then ends the session.
+  function startLive() {
+    if (!canLive() || live || config().mode==="manual") return false;
+    const ids=rigged=>rigged.selected.map(({fixture})=>fixture.id).join("\n");
+    const offered=readyForLive();
+    dialog(`Musikshow für ${offered.selected.length} freigegebene Geräte vor Ort starten?`,[],()=>{
+      if (live) return true;
+      if (!canLive() || config().mode==="manual") throw Error("Die DMX-Ausgabe ist nicht mehr für die Musikshow bereit.");
+      const configured=readyForLive();
+      if (ids(configured)!==ids(offered)) throw Error("Die Gerätefreigabe hat sich geändert. Starte die Musikshow erneut.");
+      goLive(configured);
+      return true;
+    },undefined,"Starten");
+    return true;
+  }
+  function goLive(configured) {
     stop();
     beforeLive();
     rig=configured;
     live=true;
     setText(problem,"");
     updateStatus();
-    return true;
   }
   function showStage(lights) {
     if (!lights) return;

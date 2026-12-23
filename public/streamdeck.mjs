@@ -1,3 +1,4 @@
+import {ask} from "./ask-dialog.mjs";
 import {localize} from "./i18n.mjs";
 import {attachIcon} from "./icons.mjs";
 import {lucideIcons} from "./lucide-icons.mjs";
@@ -395,16 +396,16 @@ export function mountStreamDeck(host, {getLayout, saveLayout, catalog, feedback,
       saveLayout(next);
       render();
     }, "edit"));
-    if (current.pages.length > 1) pagesBar.append(button("Seite löschen", () => {
-      if (!window.confirm(localize(`Stream-Deck-Seite „${current.pages[page].name}“ löschen?`))) return;
+    if (current.pages.length > 1) pagesBar.append(button("Seite löschen", async () => {
+      if (!await ask(localize(`Stream-Deck-Seite „${current.pages[page].name}“ löschen?`))) return;
       const next = layout();
       next.pages.splice(page, 1);
       saveLayout(next);
       page = 0;
       render();
     }, "trash"));
-    pagesBar.append(el("span", "", "sd-spacer"), button("Vorschlag laden", () => {
-      if (current.pages.some(item => Object.keys(item.keys).length) && !window.confirm(localize("Die aktuelle Belegung durch einen Vorschlag ersetzen?"))) return;
+    pagesBar.append(el("span", "", "sd-spacer"), button("Vorschlag laden", async () => {
+      if (current.pages.some(item => Object.keys(item.keys).length) && !await ask(localize("Die aktuelle Belegung durch einen Vorschlag ersetzen?"))) return;
       const data = catalog();
       saveLayout(defaultLayout({columns: shape.columns, rows: shape.rows, scenes: data.scenes.map(([id]) => id), lightkeyCues: data.lightkeyCues.map(([id]) => id)}));
       page = 0;

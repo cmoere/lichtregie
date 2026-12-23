@@ -1,3 +1,4 @@
+import {ask} from "./ask-dialog.mjs";
 import {localize, uiLanguage, uiLocale} from "./i18n.mjs";
 import {attachIcon} from "./icons.mjs";
 
@@ -122,9 +123,9 @@ export function mountUpdateSettings(root, api) {
   }
 
   for (const [key, input] of Object.entries(options)) {
-    input.addEventListener("change", () => {
+    input.addEventListener("change", async () => {
       if (key === "betaUpdates" && input.checked && !preferences.betaWarningAccepted &&
-        !window.confirm(localize("Beta-Versionen enthalten neue Funktionen früher, können aber noch Fehler oder unfertige Bereiche enthalten. Beta-Updates aktivieren?"))) {
+        !await ask(localize("Beta-Versionen enthalten neue Funktionen früher, können aber noch Fehler oder unfertige Bereiche enthalten. Beta-Updates aktivieren?"))) {
         input.checked = false;
         return;
       }

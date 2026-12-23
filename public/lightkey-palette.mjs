@@ -1,3 +1,4 @@
+import {ask} from "./ask-dialog.mjs";
 import {localize} from "./i18n.mjs";
 import {button, el, field, iconButton, read, uid} from "./lightkey-ui.mjs";
 import {curveNames, effectColorCount, effectFeature, effectTemplates, fanModes, newEffect, normalizeEffect, pathTemplates} from "./lightkey-effects.mjs";
@@ -282,9 +283,9 @@ export function createPaletteEditor({getProgram, engine, persist, render, status
     addRow.append(addType.wrap, add);
     effectList.append(addRow);
     const {cues, sequences} = usage("preset", id);
-    const actions = commonActions(id, "preset", () => {
+    const actions = commonActions(id, "preset", async () => {
       const text = cues || sequences ? `„${preset.name}“ wird in ${cues} Cues und ${sequences} Sequenzen verwendet und dort entfernt. Löschen?` : `„${preset.name}“ löschen?`;
-      if (!window.confirm(localize(text))) return;
+      if (!await ask(localize(text))) return;
       engine.setPreset(id, false);
       const found = locate(id);
       if (found) found.list.splice(found.index, 1);
@@ -346,9 +347,9 @@ export function createPaletteEditor({getProgram, engine, persist, render, status
     const autoreverse = make("Hin und zurück", "checkbox", sequence.autoreverse === true);
     const random = make("Zufällige Reihenfolge", "checkbox", sequence.random === true);
     const freeze = make("Am Ende stehen bleiben", "checkbox", sequence.freeze === true);
-    const actions = commonActions(id, "sequence", () => {
+    const actions = commonActions(id, "sequence", async () => {
       const {cues} = usage("sequence", id);
-      if (!window.confirm(localize(cues ? `„${sequence.name}“ wird in ${cues} Cues verwendet und dort entfernt. Löschen?` : `„${sequence.name}“ löschen?`))) return;
+      if (!await ask(localize(cues ? `„${sequence.name}“ wird in ${cues} Cues verwendet und dort entfernt. Löschen?` : `„${sequence.name}“ löschen?`))) return;
       engine.setSequence(id, false);
       const found = locate(id);
       if (found) found.list.splice(found.index, 1);

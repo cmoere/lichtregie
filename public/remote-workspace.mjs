@@ -1,3 +1,4 @@
+import {ask} from "./ask-dialog.mjs";
 import {uiLocale} from "./i18n.mjs";
 import {packShow} from "./show-project.mjs";
 
@@ -67,7 +68,7 @@ export function mountRemoteWorkspace(host,{request,localAuthorization,getProject
     if (result) {workstation=result;current=null;activate(null,null);}
   });
   const revoke=button("Arbeitsplatzregistrierung entfernen",async()=>{
-    if (confirm("Die lokale Freigabe zur DMX-Ausgabe auf diesem Rechner entfernen?")) workstation=await send("revoke");
+    if (await ask("Die lokale Freigabe zur DMX-Ausgabe auf diesem Rechner entfernen?")) workstation=await send("revoke");
   });
   const copy=button("Kopie dieser Show als Entwurf öffnen",async()=>{
     await flush();
@@ -85,7 +86,7 @@ export function mountRemoteWorkspace(host,{request,localAuthorization,getProject
       const project=packShow(JSON.parse(await chosen.text()));
       await flush();
       if (versionImport && current) {
-        if (!confirm("Den geöffneten Entwurf durch die importierte Fassung ersetzen? Der bisherige Stand wird gesichert.")) return;
+        if (!await ask("Den geöffneten Entwurf durch die importierte Fassung ersetzen? Der bisherige Stand wird gesichert.")) return;
         activateRecord(await send("import-version",{id:current.id,base:current.revision,project}));
         return;
       }
@@ -184,7 +185,7 @@ export function mountRemoteWorkspace(host,{request,localAuthorization,getProject
         row.append(button("Duplizieren",async()=>{await flush();activateRecord(await send("duplicate",{id:project.id}));}),
           button(project.archived?"Archivierung aufheben":"Archivieren",async()=>{
             await flush();
-            if (!project.archived && !confirm(`„${project.name}“ archivieren?`)) return;
+            if (!project.archived && !await ask(`„${project.name}“ archivieren?`)) return;
             workstation=await send("archive",{id:project.id,archived:!project.archived});
             if (current?.id===project.id && !project.archived) await loadActive();
           }));
@@ -228,7 +229,7 @@ export function mountRemoteWorkspace(host,{request,localAuthorization,getProject
           }
         }),
         button("Wiederherstellen",async()=>{
-          if (!confirm(`Revision ${item.revision} als neuen Arbeitsstand übernehmen?`)) return;
+          if (!await ask(`Revision ${item.revision} als neuen Arbeitsstand übernehmen?`)) return;
           await flush();
           activateRecord(await send("restore",{id:current.id,base:current.revision,revision:item.revision}));
         }));

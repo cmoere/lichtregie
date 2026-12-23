@@ -1,3 +1,4 @@
+import {ask, tell} from "./ask-dialog.mjs";
 import {
   channelNames, cueLimit, deviceProfiles, effectProperties, effects, emptyChannels, fixtureLimit,
   interpolateLights, legacyFixtures, macroCommands, moveCue, newLight, normalizeCues, normalizeFixture,
@@ -324,7 +325,7 @@ async function importOnline() {
     if (!approved) throw Error("Der Online-Plan ist ungültig.");
     const added = approved.fixtures.filter(fixture => !state.fixtures.some(local => local.id === fixture.id));
     if (state.fixtures.length + added.length > fixtureLimit) throw Error("Der Online-Plan enthält zu viele zusätzliche Geräte.");
-    if (!window.confirm(`${approved.cues.length} Online-Szenen übernehmen? Das ersetzt die lokale Szenenliste.`)) {
+    if (!await ask(`${approved.cues.length} Online-Szenen übernehmen? Das ersetzt die lokale Szenenliste.`)) {
       showOnlineResult("Übernahme abgebrochen.");
       return;
     }
@@ -360,7 +361,7 @@ async function publishLocalScenes() {
     if (current.revision !== 0 && current.revision !== onlineRevision) {
       throw Error("Übernimm zuerst den aktuellen Online-Plan, bevor du Änderungen online speicherst.");
     }
-    if (!window.confirm("Die lokale Szenenliste als gemeinsamen Online-Plan speichern?")) {
+    if (!await ask("Die lokale Szenenliste als gemeinsamen Online-Plan speichern?")) {
       showOnlineResult("Speichern abgebrochen.");
       return;
     }
@@ -662,11 +663,9 @@ function resetProgrammer() {
   fadeInput.value = "1.5";
   nameInput.setCustomValidity("");
 }
-function discardDraft() {
-  return !draftDirty || window.confirm("Ungespeicherte Programmer-Änderungen verwerfen?");
-}
-function editCue(cue) {
-  if (editingCue === cue || !discardDraft()) return;
+const discardQuestion = "Ungespeicherte Programmer-Änderungen verwerfen?";
+async function editCue(cue) {
+  if (editingCue === cue || (draftDirty && !await ask(discardQuestion)) || !state.cues.includes(cue)) return;
   editingCue = cue;
   draftLights = cloneLook(cue.lights);
   draftDirty = false;
@@ -732,8 +731,10 @@ function renderCues() {
       span.textContent = value;
       edit.append(span);
     }
-    const remove = attachIcon(button("", () => {
-      if (!window.confirm(`Szene „${cue.name}“ löschen?`)) return;
+    const remove = attachIcon(button("", async () => {
+      if (!await ask(`Szene „${cue.name}“ löschen?`)) return;
+      const index = state.cues.indexOf(cue);
+      if (index < 0) return;
       if (cue === editingCue) resetProgrammer();
       if (index === state.active) stopFade();
       invalidatePatchHistory();
@@ -1074,8 +1075,8 @@ field("draft-output").addEventListener("click", () => {
   render();
   persist();
 });
-field("new-cue").addEventListener("click", () => {
-  if (!discardDraft()) return;
+field("new-cue").addEventListener("click", async () => {
+  if (draftDirty && !await ask(discardQuestion)) return;
   resetProgrammer();
   render();
   nameInput.focus();
@@ -1185,8 +1186,8 @@ async function syncLoginOption(value){
   loginOption.disabled=typeof actual!=="boolean" && value===undefined;
   if(!loginEnabled) cancelLoginTest?.();
 }
-loginOption.addEventListener("change",()=>{
-  if(loginOption.checked && !window.confirm(localize("Bei jeder Anmeldung echtes Licht und Bewegung starten? Halte die Schwenkbereiche frei."))){
+loginOption.addEventListener("change",async()=>{
+  if(loginOption.checked && !await ask(localize("Bei jeder Anmeldung echtes Licht und Bewegung starten? Halte die Schwenkbereiche frei."))){
     loginOption.checked=false;
     return;
   }
@@ -1294,7 +1295,7 @@ function renderTest() {
   if (!tester) delete select.dataset.fixture;
 }
 
-function toggleTest() {
+async function toggleTest() {
   if (incidentFrames) return;
   if (tester) {
     finishTest();
@@ -1305,10 +1306,15 @@ function toggleTest() {
   const fixture = state.fixtures[index];
   if (!fixture || !profileMode(fixture) || !session?.destinations.some(output => output.universe === fixture.universe)) return;
   if (state.blackout) {
-    window.alert("Gib die Helligkeit über „Licht einschalten“ frei, bevor du dieses Gerät testest.");
+    void tell("Gib die Helligkeit über „Licht einschalten“ frei, bevor du dieses Gerät testest.");
     return;
   }
-  if (!window.confirm("Testausgabe auf „" + fixture.name + "“ starten? Stelle bei beweglichen Geräten sicher, dass der Bewegungsbereich frei ist.")) return;
+  const current = session;
+  if (!await ask("Testausgabe auf „" + fixture.name + "“ starten? Stelle bei beweglichen Geräten sicher, dass der Bewegungsbereich frei ist.", "Starten")) return;
+  if (session !== current || busy || tester || incidentFrames || state.blackout || state.fixtures[index] !== fixture) {
+    status("Der Gerätetest wurde nicht gestartet, weil sich die Ausgabe geändert hat.", "warning");
+    return;
+  }
   musicWorkspace?.stop();lightkeyWorkspace?.stop();
   tester = {id: fixture.id, light: cloneLight(state.lights[index]), raw: {}, allowed: new Set(), commandTimer: null};
   tester.light.pixelEffect = null;
@@ -1328,14 +1334,14 @@ function startFixtureIdentification(ids) {
   status("Lichtimpuls · " + fixture.name);
 }
 
-function setRawTestValue() {
+async function setRawTestValue() {
   const fixture = state.fixtures.find(item => item.id === tester?.id);
   if (!fixture) return;
   const mode = profileMode(fixture);
   const slot = mode.channels.find(channel => channel.number === Number(field("test-channel").value));
   const raw = field("test-value").valueAsNumber;
   if (!slot || !Number.isInteger(raw) || raw < 0 || raw > 255) {
-    window.alert("Der Testwert muss zwischen 0 und 255 liegen.");
+    void tell("Der Testwert muss zwischen 0 und 255 liegen.");
     return;
   }
   const coarse = mode.channels.find(channel => channel.fine === slot.number);
@@ -1345,11 +1351,12 @@ function setRawTestValue() {
   const value = coarse ? (existing & 0xff00) + raw : slot.fine ? raw * 256 + (existing & 255) : raw;
   const risk = profileChannelHazard(channel, value);
   if (risk === "undocumented") {
-    window.alert("Dieser Wert liegt außerhalb dokumentierter Funktionsbereiche.");
+    void tell("Dieser Wert liegt außerhalb dokumentierter Funktionsbereiche.");
     return;
   }
-  if (risk && !window.confirm("„" + channel.name + "“ kann einen Reset, Blitz oder eine automatische Bewegung auslösen. Diesen Wert kurz senden?")) return;
   const test = tester;
+  if (risk && !await ask("„" + channel.name + "“ kann einen Reset, Blitz oder eine automatische Bewegung auslösen. Diesen Wert kurz senden?")) return;
+  if (tester !== test) return;
   clearTimeout(test.commandTimer);
   test.allowed.clear();
   test.raw[channel.id] = value;
@@ -1499,11 +1506,13 @@ function applyPreset(preset) {
 
 function renderPresets() {
   field("preset-add").disabled = !selected.size || state.presets.length >= 64;
-  field("presets").replaceChildren(...state.presets.map((preset, index) => {
+  field("presets").replaceChildren(...state.presets.map(preset => {
     const row = document.createElement("li");
     const apply = button(preset.name, () => applyPreset(preset));
-    const remove = attachIcon(button("", () => {
-      if (!window.confirm("Preset „" + preset.name + "“ löschen?")) return;
+    const remove = attachIcon(button("", async () => {
+      if (!await ask("Preset „" + preset.name + "“ löschen?")) return;
+      const index = state.presets.indexOf(preset);
+      if (index < 0) return;
       invalidatePatchHistory();
       state.presets.splice(index, 1);
       persist();
@@ -1708,7 +1717,7 @@ function deleteDevices(ids) {
   return true;
 }
 
-function showForm(title, fields, submit, extra) {
+function showForm(title, fields, submit, extra, submitLabel = "") {
   const dialog = field("local-dialog");
   dialog.replaceChildren();
   const form = document.createElement("form");
@@ -1741,7 +1750,7 @@ function showForm(title, fields, submit, extra) {
   if (extra) extra({inputs, actions, dialog});
   actions.append(button("Abbrechen", () => dialog.close()));
   const save = document.createElement("button");
-  save.textContent = "Übernehmen";
+  save.textContent = submitLabel || "Übernehmen";
   actions.append(save);
   form.append(problem, actions);
   form.addEventListener("submit", event => {
@@ -1756,6 +1765,7 @@ function showForm(title, fields, submit, extra) {
   });
   dialog.append(form);
   if (!dialog.open) dialog.showModal();
+  if (submitLabel) save.focus();
   return inputs;
 }
 
@@ -2615,7 +2625,11 @@ async function transmit() {
 async function stopDmx() {
   if (!session || busy) return;
   if (incidentMode==="incident") return;
-  if (incidentMode==="show" && incidentFrames && !window.confirm("DMX beenden und das gehaltene Signal durch die Abschaltwerte der Showbeleuchtung ersetzen?")) return;
+  if (incidentMode==="show" && incidentFrames) {
+    const current=session;
+    if (!await ask("DMX beenden und das gehaltene Signal durch die Abschaltwerte der Showbeleuchtung ersetzen?")) return;
+    if (session!==current || busy || incidentMode!=="show") return;
+  }
   busy = true;
   outputProblem = "";
   renderDmx();
@@ -2674,9 +2688,10 @@ async function changeApprovedOutput(action) {
   if (!session || busy) return;
   const token=inventory.getToken();
   if (!token) return;
-  if (action==="release" && !window.confirm("Zusätzlichen Notfallmodus beenden und die geprüfte Übergangsszene ausgeben?")) return;
-  if (action==="resume" && !window.confirm("Übergangsszene beenden und die Showbedienung im Blackout freigeben?")) return;
-  const active=session;
+  const active=session,mode=incidentMode;
+  if (action==="release" && !await ask("Zusätzlichen Notfallmodus beenden und die geprüfte Übergangsszene ausgeben?")) return;
+  if (action==="resume" && !await ask("Übergangsszene beenden und die Showbedienung im Blackout freigeben?")) return;
+  if (session!==active || busy || incidentMode!==mode) return;
   busy=true;
   renderDmx();
   try {
@@ -2694,10 +2709,12 @@ async function changeApprovedOutput(action) {
 }
 field("additional-incident").addEventListener("click",()=>changeApprovedOutput(incidentMode==="incident"?"release":"activate"));
 field("resume-show").addEventListener("click",()=>changeApprovedOutput("resume"));
-field("incident-toggle").addEventListener("click",()=>{
+field("incident-toggle").addEventListener("click",async()=>{
   if (!session || busy) return;
   if (incidentFrames) {
-    if (!window.confirm("Notfallmodus beenden und die Bedienung der Showbeleuchtung wieder freigeben?")) return;
+    const held=incidentFrames;
+    if (!await ask("Notfallmodus beenden und die Bedienung der Showbeleuchtung wieder freigeben?")) return;
+    if (!session || busy || incidentFrames!==held) return;
     clearIncident();
     status("Live-Bedienung wieder freigegeben");
   } else {
@@ -2706,11 +2723,16 @@ field("incident-toggle").addEventListener("click",()=>{
       field("incident-state").textContent = "Beende zuerst den Gerätetest.";
       return;
     }
-    if (!window.confirm("Das zuletzt bestätigte DMX-Signal halten und Live-Befehle sperren?")) return;
+    if (!await confirmHold()) return;
     holdSignal();
   }
   render();
 });
+async function confirmHold() {
+  const current=session;
+  return await ask("Das zuletzt bestätigte DMX-Signal halten und Live-Befehle sperren?") &&
+    session===current && !busy && !incidentFrames;
+}
 function holdSignal() {
   musicWorkspace?.stop();lightkeyWorkspace?.stop();
   stopFade();
@@ -2785,7 +2807,7 @@ const patchGrid = mountPatchGrid(field("patch-grid"), {
 const profileControls = mountProfileControls(field("profile-controls"), {
   onChange: applyPhysicalControls, onPixelEffect: applyPixelEffect,
   onDangerous: () => {
-    window.alert("Verwende „Gerät testen“ und sende den dokumentierten Wert dort gezielt.");
+    void tell("Verwende „Gerät testen“ und sende den dokumentierten Wert dort gezielt.");
     return false;
   }
 });
@@ -2901,7 +2923,8 @@ function renderCueLists() {
 }
 function selectCueList(list) {
   editingPatch();
-  if (!discardDraft()) return false;
+  // The DMX output is off here, so a native question cannot interrupt it.
+  if (draftDirty && !window.confirm(discardQuestion)) return false;
   const previous={id:state.cueListId,revision:state.cueListRevision,name:state.cueListName,cues:state.cues};
   state.cueLists=[...state.cueLists.filter(item=>item.id!==list.id),previous];
   state.cueListId=list.id;
@@ -3176,8 +3199,8 @@ function renderMacros() {
       const feedback=field("macro-status");
       try {feedback.textContent=runMacro(macro);}
       catch(error) {feedback.textContent=error.message;}
-    }),button("Bearbeiten",()=>editMacro(macro)),button("Löschen",()=>{
-      if (!confirm("Makro „"+macro.name+"“ löschen?")) return;
+    }),button("Bearbeiten",()=>editMacro(macro)),button("Löschen",async()=>{
+      if (!await ask("Makro „"+macro.name+"“ löschen?")) return;
       state.macros=state.macros.filter(item=>item.id!==macro.id);
       persist();
       renderMacros();
@@ -3192,13 +3215,26 @@ field("copy-show-shortcuts").addEventListener("click",()=>{
   renderMacros();
   field("macro-status").textContent="Tastenprofil ins Projekt kopiert.";
 });
-field("load-show-shortcuts").addEventListener("click",()=>{
-  if (!state.shortcutProfile || !confirm("Tastenprofil aus dem Projekt lokal importieren?")) return;
+field("load-show-shortcuts").addEventListener("click",async()=>{
+  if (!state.shortcutProfile || !await ask("Tastenprofil aus dem Projekt lokal importieren?")) return;
   try {keyboard.importProfile(state.shortcutProfile);field("macro-status").textContent="Lokales Tastenprofil importiert.";}
   catch(error) {field("macro-status").textContent=error.message;}
 });
-function runProgrammerCommand(input) {
+function programmerReady() {
   if (view!=="setup" || incidentFrames || busy || tester) throw Error("Die Befehlszeile ist im aktuellen Zustand gesperrt.");
+}
+/** Runs at once without a question, otherwise after the confirmation. */
+function onceConfirmed(question,declined,run) {
+  if (!question) return run();
+  return ask(question).then(yes=>{
+    if (!yes) return declined;
+    programmerReady();
+    return run();
+  });
+}
+/** Returns the result text, or a promise for it if the command needs a confirmation. */
+function runProgrammerCommand(input) {
+  programmerReady();
   const command=parseProgrammerCommand(input);
   const preview=field("programmer-preview");
   preview.hidden=true;
@@ -3216,17 +3252,19 @@ function runProgrammerCommand(input) {
       return `Entwurf für ${fixtures.length} ${fixtures.length===1?"Gerät geändert":"Geräte geändert"}.`;
     }
     case "clear":
-      if (!discardDraft()) return "Entwurf beibehalten.";
-      resetProgrammer();
-      render();
-      return "Programmer-Entwurf zurückgesetzt.";
+      return onceConfirmed(draftDirty && discardQuestion,"Entwurf beibehalten.",()=>{
+        resetProgrammer();
+        render();
+        return "Programmer-Entwurf zurückgesetzt.";
+      });
     case "release": {
       const fixtures=editableProgrammerDevices();
-      if (!window.confirm(`Entwurfsänderungen für ${fixtures.length} ausgewählte Geräte verwerfen?`)) return "Entwurf beibehalten.";
-      for (const index of selected) draftLights[index]=cloneLight((editingCue?.lights || state.lights)[index]);
-      draftDirty=true;
-      render();
-      return "Entwurfswerte der Auswahl zurückgesetzt.";
+      return onceConfirmed(`Entwurfsänderungen für ${fixtures.length} ausgewählte Geräte verwerfen?`,"Entwurf beibehalten.",()=>{
+        for (const index of selected) draftLights[index]=cloneLight((editingCue?.lights || state.lights)[index]);
+        draftDirty=true;
+        render();
+        return "Entwurfswerte der Auswahl zurückgesetzt.";
+      });
     }
     case "store": {
       editableProgrammerDevices();
@@ -3234,14 +3272,15 @@ function runProgrammerCommand(input) {
       const matches=state.cues.filter(cue=>cue.name.localeCompare(command.name,"de",{sensitivity:"accent"})===0);
       if (matches.length>1) throw Error("Der Szenenname ist mehrdeutig. Wähle einen eindeutigen Namen.");
       const target=matches[0];
-      if (target && !window.confirm(`Entwurfswerte der Auswahl in „${target.name}“ übernehmen?`)) return "Speichern abgebrochen.";
-      const base=target?.lights || state.lights;
-      const values=base.map((value,index)=>selected.has(index)?draftLights[index]:value);
-      if (!saveProgrammerCue(command.name,fadeInput.valueAsNumber,values,target)) throw Error("Die Szene konnte nicht gespeichert werden.");
-      nameInput.value=editingCue.name;
-      draftLights=cloneLook(editingCue.lights);
-      render();
-      return `Szene „${command.name}“ gespeichert.`;
+      return onceConfirmed(target && `Entwurfswerte der Auswahl in „${target.name}“ übernehmen?`,"Speichern abgebrochen.",()=>{
+        const base=target?.lights || state.lights;
+        const values=base.map((value,index)=>selected.has(index)?draftLights[index]:value);
+        if (!saveProgrammerCue(command.name,fadeInput.valueAsNumber,values,target)) throw Error("Die Szene konnte nicht gespeichert werden.");
+        nameInput.value=editingCue.name;
+        draftLights=cloneLook(editingCue.lights);
+        render();
+        return `Szene „${command.name}“ gespeichert.`;
+      });
     }
     case "preview": {
       const cue=state.cues[command.number-1];
@@ -3451,8 +3490,11 @@ musicWorkspace=mountMusicWorkspace(field("music-desk"),{
   calcPreview:(lights,live)=>live?{frames:session?.lastFrames}:previewUniverseLevels({...state,lights,master:100,blackout:false})
 });
 musicWorkspace.reload(state.musicShow);
-function applyLightkeyImport(result) {
+function assertImportAllowed() {
   if (session || busy) throw Error("Beende zuerst die DMX-Ausgabe.");
+}
+function applyLightkeyImport(result) {
+  assertImportAllowed();
   const profiles = result.profiles.map(normalizeProfile);
   const known = new Set(state.fixtures.map(fixture => fixture.id));
   const incoming = result.fixtures.filter(fixture => !known.has(fixture.id));
@@ -3516,7 +3558,7 @@ lightkeyWorkspace=mountLightkeyWorkspace(field("lightkey-desk"),{
   openTouch:()=>{showView("live"); if (field("touch-panel").hidden) field("show-touch").click();},
   getState:()=>state,
   save:lightkey=>{state.lightkey=lightkey;persist();},
-  applyImport:applyLightkeyImport,
+  assertImportAllowed,applyImport:applyLightkeyImport,
   profileMode,
   visible:()=>view==="lightkey",
   dialog:showForm,
@@ -3614,10 +3656,10 @@ setInterval(()=>{
   request("/firebase/plan",{action:"status"}).then(value=>{cloudSignedIn=value.editor;}).catch(()=>{});
 },1000);
 appLock=mountAppLock({root,request,status,toolbar:root.querySelector(".pgb-toolbar"),settingsHost:field("settings"),
-  onEmergency:()=>{
+  onEmergency:async()=>{
     if (!session) {status("Ohne laufende DMX-Ausgabe gibt es kein Signal zum Halten.","warning");return;}
     if (incidentFrames) return;
-    if (!window.confirm("Das zuletzt bestätigte DMX-Signal halten und Live-Befehle sperren?")) return;
+    if (!await confirmHold()) return;
     holdSignal();render();
   },
   onChange:lock=>{
@@ -3784,11 +3826,12 @@ programmerEntry.title="Alt + Pfeiltaste ruft zuvor ausgeführte Befehle ab.";
 const commandHistory=[];
 let commandCursor=0;
 field("programmer-examples").replaceChildren(...programmerExamples.map(example=>new Option(example)));
-field("programmer-input").addEventListener("submit",event=>{
+field("programmer-input").addEventListener("submit",async event=>{
   event.preventDefault();
   if (!programmerEntry.value.trim()) return;
   try {
-    field("programmer-result").textContent=runProgrammerCommand(programmerEntry.value.trim());
+    const result=runProgrammerCommand(programmerEntry.value.trim());
+    field("programmer-result").textContent=result instanceof Promise ? await result : result;
     if (commandHistory.at(-1)!==programmerEntry.value) commandHistory.push(programmerEntry.value);
     if (commandHistory.length>32) commandHistory.shift();
     commandCursor=commandHistory.length;
@@ -3827,8 +3870,9 @@ field("hardware-print").addEventListener("click", () => printCenter.open({report
 field("stage-edit").addEventListener("click", () => { setStageMode("2d"); status("Raum und Bühnenobjekte bearbeitest du jetzt direkt in der 2D- oder 3D-Ansicht."); });
 field("test-device").addEventListener("click", toggleTest);
 field("test-apply").addEventListener("click", setRawTestValue);
-field("test-reset").addEventListener("click", () => {
-  if (!tester || !window.confirm("Die dokumentierten Standardwerte können Position und Lichtfarbe ändern. Werte senden?")) return;
+field("test-reset").addEventListener("click", async () => {
+  const test = tester;
+  if (!test || !await ask("Die dokumentierten Standardwerte können Position und Lichtfarbe ändern. Werte senden?") || tester !== test) return;
   clearTimeout(tester.commandTimer);
   tester.allowed.clear();
   tester.raw = {};

@@ -1,3 +1,4 @@
+import {ask} from "./ask-dialog.mjs";
 import {localize} from "./i18n.mjs";
 import {keyboardShortcut, shortcutLabel} from "./commands.mjs";
 import {createLightkeyEngine} from "./lightkey-engine.mjs";
@@ -36,7 +37,7 @@ function writeStore(key, value) {
   try { localStorage.setItem(key, JSON.stringify(value)); } catch {/* Storage full or blocked: state is not remembered. */}
 }
 
-export function mountLightkeyWorkspace(host, {getState, save, applyImport, profileMode, visible, dialog, status, liveAllowed, request, reservedKey = () => false, startOutput = null, openTouch}) {
+export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowed, applyImport, profileMode, visible, dialog, status, liveAllowed, request, reservedKey = () => false, startOutput = null, openTouch}) {
   host.classList.add("lk-desk");
   let program = normalizeLightkey(getState().lightkey) ?? emptyProgram();
   const engine = createLightkeyEngine(program);
@@ -155,10 +156,10 @@ export function mountLightkeyWorkspace(host, {getState, save, applyImport, profi
     live = !live;
     render();
   }, "lk-live-toggle", "plug");
-  const lockButton = button("Sperren", () => {
+  const lockButton = button("Sperren", async () => {
     if (appLocked) return status("PGB Light ist gesperrt. Entsperre zuerst über das Schloss oben rechts.", "warning");
     if (!lock.on) return setLock(true);
-    if (window.confirm(localize("Sperre aufheben? Danach lassen sich Seiten, Presets und Cues wieder bearbeiten."))) setLock(false);
+    if (await ask(localize("Sperre aufheben? Danach lassen sich Seiten, Presets und Cues wieder bearbeiten.")) && !appLocked) setLock(false);
   }, "lk-lock", "lock");
   const keysButton = button("Tastenkürzel", () => { closeMenu(); showShortcuts(); }, "", "keyboard");
   const settingsButton = button("Einstellungen", () => { closeMenu(); showSettings(); }, "", "settings");
@@ -214,6 +215,7 @@ export function mountLightkeyWorkspace(host, {getState, save, applyImport, profi
 
   /** Converts and applies a Lightkey project (bytes). ask=false skips the question (templates). */
   function importBytes(bytes, fileName, {ask = true, report = true} = {}) {
+    assertImportAllowed(); // Before the native question below: it would interrupt a running DMX output.
     const result = importLightkeyProject(bytes, {fileName, existingUniverses: getState().universes});
     lastReport = result.report;
     const {counts} = result.report;
@@ -497,8 +499,8 @@ export function mountLightkeyWorkspace(host, {getState, save, applyImport, profi
         modal.close();
         render();
       };
-      const remove = button("Seite löschen", () => {
-        if (!window.confirm(localize(`Live-Seite „${page.name}“ mit allen Tasten löschen? Cues, die nur hier liegen, werden ebenfalls entfernt.`))) return;
+      const remove = button("Seite löschen", async () => {
+        if (!await ask(localize(`Live-Seite „${page.name}“ mit allen Tasten löschen? Cues, die nur hier liegen, werden ebenfalls entfernt.`))) return;
         program.pages = program.pages.filter(item => item !== page);
         const used = new Set(program.pages.flatMap(item => item.items.map(entry => entry.cue).filter(Boolean)));
         for (const item of page.items) if (item.cue && !used.has(item.cue)) { engine.setCue(item.cue, false, {force: true}); delete program.cues[item.cue]; }

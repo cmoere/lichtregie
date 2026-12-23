@@ -1,3 +1,4 @@
+import {ask} from "./ask-dialog.mjs";
 import {assetTypes, constrainElement, createLabelLayout, inventoryLabelRows, labelFields, labelSizes, labelTemplates,
   labelTypes, labelUsesData, normalizeLayout, rasterDataUrl, renderLabel, resizeLayout} from "./label-model.mjs";
 
@@ -276,9 +277,9 @@ export function mountLabelEditor(container, {loadAssets, loadQr, onPrint, getLog
     updateTemplates(id);
     message(output,"Vorlage auf diesem Gerät gespeichert.");
   }
-  function deleteTemplate() {
+  async function deleteTemplate() {
     const selected = userTemplates.find(entry => entry.id === master.value);
-    if (!selected || !window.confirm(`Vorlage „${selected.name}“ löschen?`)) return;
+    if (!selected || !await ask(`Vorlage „${selected.name}“ löschen?`)) return;
     const next = userTemplates.filter(entry => entry.id !== selected.id);
     try { saveLocal(templateKey,next); }
     catch { message(output,"Die Vorlage konnte lokal nicht gelöscht werden.",true); return; }

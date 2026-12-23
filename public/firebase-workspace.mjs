@@ -1,3 +1,4 @@
+import {ask} from "./ask-dialog.mjs";
 import {uiLocale} from "./i18n.mjs";
 import {mergeShows} from "./show-merge.mjs";
 import {packShow} from "./show-project.mjs";
@@ -85,15 +86,16 @@ export function mountFirebaseWorkspace(host,{request,getProject,openDraft,onStat
   const stage=button("Entwurf synchronisieren",()=>enqueue(false));
   const ready=button("Zur Freigabe vorlegen",()=>enqueue(true));
   const approve=button("Geprüfte Revision freigeben",async()=>{
-    if (!confirm("Revision "+remoteDraft.revision+" unveränderlich freigeben? Die lokale Installation übernimmt sie erst nach einer Prüfung vor Ort.")) return;
-    const release=await send("approve",{revision:remoteDraft.revision});
+    const {revision}=remoteDraft;
+    if (!await ask("Revision "+revision+" unveränderlich freigeben? Die lokale Installation übernimmt sie erst nach einer Prüfung vor Ort.")) return;
+    const release=await send("approve",{revision});
     message.textContent="Revision "+release.revision+" wurde von Firebase als freigegeben bestätigt.";
     onReleases();
   });
   const retry=button("Übertragung erneut versuchen",async()=>{cooldown=0;await pump();});
   const releases=button("Freigaben herunterladen",downloadReleases);
   const cancel=button("Vormerkung entfernen",async()=>{
-    if (!confirm("Ausstehende Übertragung verwerfen? Das lokal gespeicherte Projekt bleibt erhalten.")) return;
+    if (!await ask("Ausstehende Übertragung verwerfen? Das lokal gespeicherte Projekt bleibt erhalten.")) return;
     await updateJournal({...journal,pending:null,conflict:null,blocked:false});
     renderConflicts();
   });
@@ -354,7 +356,7 @@ export function mountFirebaseWorkspace(host,{request,getProject,openDraft,onStat
       return;
     }
     const change=(level,member,role,extra={})=>command(async()=>{
-      if (!role && !confirm(`Rolle von ${member.email || member.uid} entfernen?`)) return;
+      if (!role && !await ask(`Rolle von ${member.email || member.uid} entfernen?`)) return;
       renderMembers(await send("set-role",{level,uid:member.uid,role:role || null,email:member.email,name:member.name,...extra}));
     });
     if (data.requests.length) {
@@ -401,14 +403,14 @@ export function mountFirebaseWorkspace(host,{request,getProject,openDraft,onStat
     inventoryView.append(element("p",state.revision ? `Cloud-Stand ${state.revision} · ${dateTime.format(state.editedAt)} · ${state.authorEmail || state.author} · ${state.counts?.assets ?? 0} Objekte · ${state.counts?.protocols ?? 0} Protokolle · ${state.description}` : "In Firebase liegt noch kein Inventarstand."));
     if (workspace?.inventoryWritable) {
       inventoryView.append(button("Lokales Inventar hochladen",async()=>{
-        if (!confirm("Das lokale Inventar mit allen Protokollen und Fotos als neuen Cloud-Stand hochladen?")) return;
+        if (!await ask("Das lokale Inventar mit allen Protokollen und Fotos als neuen Cloud-Stand hochladen?")) return;
         renderInventory(await send("inventory-upload",{base:state.revision,inventoryToken:getInventoryToken(),description:note.value.trim()}));
         message.textContent="Inventar hochgeladen.";
       }));
     }
     if (state.revision) {
       inventoryView.append(button("Cloud-Stand übernehmen",async()=>{
-        if (!confirm(`Cloud-Stand ${state.revision} übernehmen? Das lokale Inventar wird ersetzt; vorher legt PGB Light eine Sicherung an.`)) return;
+        if (!await ask(`Cloud-Stand ${state.revision} übernehmen? Das lokale Inventar wird ersetzt; vorher legt PGB Light eine Sicherung an.`)) return;
         const result=await send("inventory-download",{revision:state.revision,inventoryToken:getInventoryToken()});
         message.textContent=`Cloud-Stand ${result.revision} übernommen. Sicherung: ${result.backup}`;
         onInventoryReplaced();

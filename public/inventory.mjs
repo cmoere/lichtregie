@@ -1,3 +1,4 @@
+import {ask} from "./ask-dialog.mjs";
 import {addPrintStand} from "./print-stand.mjs";
 import {uiLocale} from "./i18n.mjs";
 import {attachActionIcon} from "./icons.mjs";
@@ -516,7 +517,7 @@ export function mountInventory(container, {request, getFixtures, onContext, onPr
       connections.map(row=>[assetName(stored(row.cable)),portName(ports.get(row.cable_a))+" → "+portName(ports.get(row.end_a)),
         portName(ports.get(row.cable_b))+" → "+portName(ports.get(row.end_b)),row.safetyIndependent ? "Durch Showsteuerung nicht steuerbar" :
           row.status==="planned" ? "Geplant" : "Manuell eingetragen",
-        can("disconnect",{installation}) ? button("Trennen",()=>{if (window.confirm("Diese dokumentierte Verbindung entfernen?")) write("disconnect",{installation,cable:row.cable});}) : ""])));
+        can("disconnect",{installation}) ? button("Trennen",async()=>{if (await ask("Diese dokumentierte Verbindung entfernen?")) write("disconnect",{installation,cable:row.cable});}) : ""])));
     else screen.append(element("p","Für diese Installation sind keine Kabelverbindungen dokumentiert."));
   }
 

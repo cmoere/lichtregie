@@ -1,3 +1,4 @@
+import {ask} from "./ask-dialog.mjs";
 import {localize} from "./i18n.mjs";
 import {attachIcon} from "./icons.mjs";
 
@@ -173,7 +174,7 @@ export function mountAppLock({root, request, toolbar, settingsHost, onChange, st
       remove.type = "button";
       remove.addEventListener("click", async () => {
         if (!current.control.value) { message.textContent = localize("Gib zum Entfernen das aktuelle Passwort ein."); current.control.focus(); return; }
-        if (!window.confirm(localize("Sperre und Passwort entfernen?"))) return;
+        if (!await ask(localize("Sperre und Passwort entfernen?"))) return;
         try { await apply(await call({action: "remove", current: current.control.value})); status(localize("Sperre entfernt.")); }
         catch (error) { message.textContent = error.message; }
       });

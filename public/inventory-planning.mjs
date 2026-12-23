@@ -1,3 +1,4 @@
+import {ask} from "./ask-dialog.mjs";
 import {uiLocale} from "./i18n.mjs";
 import {attachActionIcon} from "./icons.mjs";
 
@@ -282,8 +283,8 @@ function renderMap(context, content) {
       details.append(editor);
     }
     if (row.saved && canEdit) {
-      details.append(button("Gespeicherte Position entfernen", () => {
-        if (window.confirm("Diese Position aus dem Anlagenplan entfernen?")) save("plan-remove-position", {asset: id});
+      details.append(button("Gespeicherte Position entfernen", async () => {
+        if (await ask("Diese Position aus dem Anlagenplan entfernen?")) save("plan-remove-position", {asset: id});
       }));
     }
     if (related.length) {
@@ -475,8 +476,8 @@ function renderPower({snapshot, installation, assets, devices, canEdit, save}, c
     if (canEdit) {
       const actions = wrap("div", "ivp-actions", button("Bearbeiten", () => editCircuit(circuitEditor, save, circuit)));
       if (options.length) actions.append(button("Gerät zuordnen", () => editLoad(circuitEditor, save, circuit, options)));
-      if (!assigned.length) actions.append(button("Entfernen", () => {
-        if (window.confirm("Stromkreis „" + circuit.name + "“ entfernen?")) save("plan-remove-circuit", {id: circuit.id});
+      if (!assigned.length) actions.append(button("Entfernen", async () => {
+        if (await ask("Stromkreis „" + circuit.name + "“ entfernen?")) save("plan-remove-circuit", {id: circuit.id});
       }));
       header.append(actions);
     }
@@ -492,8 +493,8 @@ function renderPower({snapshot, installation, assets, devices, canEdit, save}, c
         if (canEdit) {
           const actions = wrap("div", "ivp-actions");
           if (asset && asset.status !== "archived") actions.append(button("Bearbeiten", () => editLoad(circuitEditor, save, circuit, [[load.asset, title]], load)));
-          actions.append(button("Lösen", () => {
-            if (window.confirm("Gerätezuordnung für „" + title + "“ lösen?")) save("plan-remove-load", {circuit: circuit.id, asset: load.asset});
+          actions.append(button("Lösen", async () => {
+            if (await ask("Gerätezuordnung für „" + title + "“ lösen?")) save("plan-remove-load", {circuit: circuit.id, asset: load.asset});
           }));
           row.push(actions);
         }
@@ -551,8 +552,8 @@ function renderNetwork({snapshot, installation, assets, devices, canEdit, save},
     if (canEdit) {
       const actions = wrap("div", "ivp-actions");
       if (asset && asset.status !== "archived") actions.append(button("Bearbeiten", () => editNetwork(editor, save, devices, snapshot.ports, entry)));
-      actions.append(button("Entfernen", () => {
-        if (window.confirm("Netzwerkeintrag für „" + name + "“ entfernen?")) save("plan-remove-network", {id: entry.id});
+      actions.append(button("Entfernen", async () => {
+        if (await ask("Netzwerkeintrag für „" + name + "“ entfernen?")) save("plan-remove-network", {id: entry.id});
       }));
       row.push(actions);
     }

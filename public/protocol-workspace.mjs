@@ -1,3 +1,4 @@
+import {ask} from "./ask-dialog.mjs";
 import {attachIcon} from "./icons.mjs";
 import {localize} from "./i18n.mjs";
 import {protocolTypes,protocolStates,protocolOutcomes,protocolChecks,protocolDay,displayProtocolDay,protocolTargetName} from "./protocol-model.mjs";
@@ -330,9 +331,9 @@ export function mountProtocols(host,{inventory, getContext, openPrint, signIn, p
       message("Ungespeicherte Änderungen.");
       updateActions();
     }
-    function leave() {
+    async function leave() {
       if (pending || preparingPhotos) return;
-      if (!dirty || window.confirm(localize("Ungespeicherte Änderungen am Protokoll verwerfen?"))) dialog.close();
+      if (!dirty || await ask(localize("Ungespeicherte Änderungen am Protokoll verwerfen?"))) dialog.close();
     }
 
     onlyValidTypes(saved?.type || kind.value);
