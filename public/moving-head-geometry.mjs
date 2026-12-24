@@ -31,7 +31,10 @@ export function normalizeMount(value) {
     ...(within(value.panRange, 1, 1080) ? {panRange: cents(value.panRange)} : {}),
     ...(within(value.tiltRange, 1, 720) ? {tiltRange: cents(value.tiltRange)} : {}),
     ...(value.invertPan === true ? {invertPan: true} : {}),
-    ...(value.invertTilt === true ? {invertTilt: true} : {})
+    ...(value.invertTilt === true ? {invertTilt: true} : {}),
+    // Drawing data the profile may not contain: beam angle in degrees, length of a bar in metres.
+    ...(within(value.beam, 1, 170) ? {beam: cents(value.beam)} : {}),
+    ...(within(value.length, 0.1, 10) ? {length: cents(value.length)} : {})
   };
   return Object.keys(mount).length ? mount : undefined;
 }

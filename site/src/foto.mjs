@@ -1,19 +1,16 @@
 /* Phone page https://cmoere.github.io/lichtregie/foto/ – takes one photo and hands it, encrypted
    with the secret from the QR code, to the PGB Light computer that shows the code. */
-import {doc, getDoc, serverTimestamp, setDoc} from "firebase/firestore/lite";
+import {doc, getDoc} from "firebase/firestore/lite";
 import {localize} from "../../public/i18n.mjs";
 import {photoKinds, photoToken, sealPhoto} from "../../public/photo-envelope.mjs";
 import {db, sha256} from "./firebase-web.mjs";
+import {offline, sendText} from "./relay-send.mjs";
 
-const partSize = 900000;
 const longSide = 2400;
 const token = location.hash.slice(1);
 const status = document.querySelector("#photo-status");
 const form = document.querySelector("#photo-form");
 const say = text => { status.textContent = localize(text); };
-const sleep = time => new Promise(resolve => setTimeout(resolve, time));
-const attemptId = () => [...crypto.getRandomValues(new Uint8Array(8))].map(byte => "abcdefghijklmnopqrstuvwxyz0123456789"[byte % 36]).join("");
-const offline = "Keine Verbindung. Prüfe die Internetverbindung des Handys und versuche es erneut.";
 // The secret stays in the address: phones may reload the page after the camera was open.
 
 /** Smaller JPEG without location or camera data; keeps small print readable. */
@@ -34,29 +31,7 @@ async function prepare(file) {
   throw Error("Das Foto ist zu groß. Bitte noch einmal aufnehmen.");
 }
 
-async function send(id, blob, onProgress) {
-  const head = doc(db, "pgbLightRelay", id);
-  const text = await sealPhoto(token, new Uint8Array(await blob.arrayBuffer()));
-  const parts = Math.ceil(text.length / partSize);
-  const attempt = attemptId();
-  const before = (await getDoc(head)).data()?.error ?? null;
-  for (let index = 0; index < parts; index++) {
-    onProgress(index, parts);
-    await setDoc(doc(db, "pgbLightRelay", id, "parts", `${attempt}-${index}`), {data: text.slice(index * partSize, (index + 1) * partSize)});
-  }
-  try { await setDoc(doc(db, "pgbLightRelay", id, "submission", "current"), {parts, attempt, sha256: await sha256(text), createdAt: serverTimestamp()}); }
-  // Denied: an earlier attempt already arrived and is waiting for the computer.
-  catch (error) { if (!/permission-denied/.test(error.code || "")) throw error; }
-  say("Gesendet. Warte auf den PC …");
-  for (let round = 0; round < 40; round++) {
-    await sleep(1500);
-    const next = (await getDoc(head)).data();
-    if (!next) throw Error("Der PC hat die Aufnahme beendet. Starte dort einen neuen QR-Code.");
-    if (next.receipt) return;
-    if (next.error && next.error !== before) throw Error(next.error);
-  }
-  throw Error("Der PC hat das Foto noch nicht abgeholt. Prüfe, ob PGB Light dort noch geöffnet und online ist.");
-}
+const send = async (id, blob, onProgress) => sendText(id, await sealPhoto(token, new Uint8Array(await blob.arrayBuffer())), {onProgress, onSent: () => say("Gesendet. Warte auf den PC …")});
 
 function picker(label, camera, onPick) {
   const wrap = document.createElement("label");

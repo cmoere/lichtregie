@@ -100,6 +100,18 @@ export default {
           "Wähle im Bearbeitungsmodus in 2D oder Vorne einen Moving Head und stelle rechts Montageart, Montagehöhe und Grundausrichtung ein. Fehlt der Pan- oder Tilt-Bereich im Geräteprofil, trage ihn aus der Anleitung ein. Lege mit „Zielpunkt hinzufügen“ zum Beispiel ein Rednerpult an. PGB Light zeigt je Gerät die berechneten Werte oder den Grund, warum der Punkt nicht erreichbar ist. „Als Positionspreset speichern“ legt die Werte im Programmer ab, ohne DMX zu senden. Prüfe die Richtung einmal an der Anlage und kehre Pan oder Tilt bei Bedarf um."
         ],
         [
+          "Mehrere Moving Heads gemeinsam ausrichten",
+          "Wähle im Bearbeitungsmodus mindestens zwei Moving Heads aus. Rechts stellst du ein, ob alle auf denselben Zielpunkt leuchten, ob eine Seite die andere spiegelt oder ob die Strahlen einen Fächer bilden. Beim Fächer bestimmst du die Breite und ob sich die Strahlen kreuzen. Der Plan zeigt die berechneten Linien und Lichtflächen. „Als Positionspreset speichern …“ legt nur Pan und Tilt ab, in Lightkey-Projekten unter „Looks (Presets)“. Nicht erreichbare Geräte werden genannt und nicht gespeichert. An die Scheinwerfer wird dabei nichts gesendet."
+        ],
+        [
+          "LED-Bars, PARs und Profilscheinwerfer",
+          "Leisten erscheinen in ihrer Länge, mit einem Feld für jedes Segment, das der eingestellte DMX-Modus einzeln steuert. PARs, Stufenlinsen- und Profilscheinwerfer zeigen ihre Lichtrichtung. Wählst du ein Gerät aus, siehst du seine berechnete Ausleuchtungsfläche in 2D, Vorne und 3D. Abstrahlwinkel und Länge kommen aus dem Geräteprofil. Steht dort „angenommen“, trage die Werte aus der Anleitung ein."
+        ],
+        [
+          "Plan im Browser bearbeiten",
+          "„Im Browser bearbeiten …“ zeigt einen QR-Code für Tablet, Handy oder einen anderen PC. Dort verschiebst du Geräte, Objekte und Zielpunkte, änderst Höhe, Montageart und Ausrichtung und sendest den Plan zurück. Am PC siehst du eine Liste der Änderungen und übernimmst oder verwirfst sie. Was du inzwischen am PC geändert hast, bleibt stehen. Neue Geräte, Szenen und DMX-Werte lassen sich im Browser nicht bearbeiten. Nötig sind Internet und am PC eine Anmeldung im Synchronisationszentrum als Administrator oder Bearbeitung. Der Link gilt 90 Minuten und für eine Übertragung."
+        ],
+        [
           "Ansicht und Druck",
           "Zoom und Verschieben erleichtern das Arbeiten. In 3D kannst du feste Kameraperspektiven wählen. Speichere die Ansicht als Bild oder drucke den Bühnenplan mit Maßstabsbalken. Über den QR-Code des Bühnenplans kannst du eine freigegebene Ansicht am Handy öffnen."
         ]
@@ -266,7 +278,8 @@ export default {
         ["Gerät per Foto prüfen", "Im Patch liest „Gerät per Foto prüfen …“ das Typenschild oder die DMX-Anzeige. Du siehst passende Geräteprofile und den Vergleich von Adresse und Kanalzahl mit dem Patch. Leuchtziffern werden oft falsch gelesen: Prüfe die Zahl und korrigiere sie im Feld. Am Patch ändert sich nichts von allein."],
         ["Projekt prüfen", "Im Patch sucht „Projekt prüfen“ nach fehlenden Adressen, doppelt belegten Kanälen, fehlenden Ausgängen, gesperrten Profilen und fehlenden Montageangaben. „Öffnen“ führt zur passenden Stelle. Die Prüfung arbeitet mit festen Regeln. Mit geladener KI lässt sich das Ergebnis zusätzlich erklären."],
         ["Szene beschreiben und Ablauf einlesen", "„Szene beschreiben …“ macht aus Worten wie „warm und ruhig für die Predigt“ einen Vorschlag für Helligkeit und Farbe je Gruppe. „Ablauf einlesen …“ macht aus Text, PDF oder Foto eine Szenenliste und schlägt vorhandene Szenen mit passendem Namen vor. Ohne geladene KI arbeiten beide mit Stichwörtern. Ändere die Werte im Fenster und übernimm sie dann. Position, Effekte, Strobe und Nebel bleiben unverändert, und nichts wird dadurch eingeschaltet. In Lightkey-Projekten entstehen Cues auf einer eigenen Seite; vorhandene Cues bleiben, wie sie sind."],
-        ["Grundriss aus Foto", "Im Geräteplan findest du unter „Plan bearbeiten“ den Knopf „Grundriss aus Foto …“. Fotografiere eine Zeichnung, zum Beispiel den Fluchtplan, ziehe die vier Punkte auf die Raumecken und trage Breite und Länge ein. PGB Light entzerrt den Plan und schlägt Wände und beschriftete Bereiche vor. Du wählst aus, was übernommen wird. „Rückgängig“ nimmt alles zurück. Ein Foto vom Saal selbst lässt sich nicht auswerten."]
+        ["Grundriss aus Foto", "Im Geräteplan findest du unter „Plan bearbeiten“ den Knopf „Grundriss aus Foto …“. Fotografiere eine Zeichnung, zum Beispiel den Fluchtplan, ziehe die vier Punkte auf die Raumecken und trage Breite und Länge ein. PGB Light entzerrt den Plan und schlägt Wände und beschriftete Bereiche vor. Du wählst aus, was übernommen wird. „Rückgängig“ nimmt alles zurück. Ein Foto vom Saal selbst lässt sich nicht auswerten."],
+        ["Leuchtziffern lesen", "Bei „Gerät per Foto prüfen …“ werden Leuchtziffern und LCD-Ziffern Strich für Strich gelesen. Im Foto siehst du den gefundenen Bereich. Fehlt die Adresse oder ist sie falsch, ziehe im Foto einen Rahmen um die Ziffern oder trage die Adresse ein. Ist ein Teil der Anzeige verdeckt, nennt PGB Light lieber keine Adresse. Während der DMX-Ausgabe werden keine Bilder ausgewertet."]
       ]},
     {id:"cloud",group:"werkzeuge",title:"Remote-Programmierung, Freigaben und Sync",keywords:"Firebase Firestore Konflikt Synchronisation Draft Offline Anmeldung Freigabe Simulation",
       summary:"Bearbeite die Show von zu Hause und übernimm geprüfte Versionen kontrolliert am Veranstaltungsort.",

@@ -1,0 +1,24 @@
+/* Tools of the online stage plan and the browser editor */
+.plan-tools { display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; margin:10px 0; }
+.plan-tools[hidden], .plan-work[hidden] { display:none; }
+.plan-group { display:flex; gap:4px; }
+.plan-tools button, .plan-inspector button { min-height:44px; }
+.plan-tools button[aria-pressed=true] { background:var(--accent); border-color:var(--accent); color:var(--accent-text); font-weight:600; }
+.plan-check { display:inline-flex; gap:6px; align-items:center; min-height:36px; }
+.plan-check { white-space:nowrap; }
+.plan-tools .plan-check input[type=checkbox] { flex:none; width:20px; min-height:20px; height:20px; padding:0; }
+.plan-tools select { min-height:40px; border-radius:8px; }
+.plan-layers { position:relative; }
+.plan-layers summary { padding:8px 12px; border:1px solid var(--line); border-radius:8px; background:var(--panel); cursor:pointer; }
+.plan-layers[open] > .plan-layer { display:flex; flex-wrap:wrap; gap:4px 14px; align-items:center; padding:4px 10px; background:var(--panel); border-inline:1px solid var(--line); }
+.plan-layer strong { flex:1 1 180px; }
+.plan-editor { max-width:1500px; }
+.plan-work { display:grid; grid-template-columns:minmax(0,1fr) 300px; gap:12px; align-items:start; }
+.plan-editor .pgb-stage-view { min-height:min(70vh,760px); touch-action:none; }
+.plan-inspector { display:grid; gap:8px; }
+.plan-inspector h2 { margin:0; overflow-wrap:anywhere; }
+.plan-inspector h3 { margin:6px 0 0; font-size:14px; }
+.plan-inspector label:not(.plan-check) { display:grid; grid-template-columns:1fr 110px; gap:8px; align-items:center; font-size:14px; }
+.plan-inspector select { width:100%; min-height:40px; grid-column:1 / -1; border-radius:8px; border:1px solid var(--line); background:var(--panel); color:var(--text); }
+.plan-buttons { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+@media (max-width:900px) { .plan-work { grid-template-columns:1fr; } }

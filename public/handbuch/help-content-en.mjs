@@ -100,6 +100,18 @@ export default {
           "In editing mode, select a moving head in 2D or Front and set mounting type, mounting height and basic orientation in the inspector. If the device profile has no pan or tilt range, enter it from the manual. Use Add aiming point for a lectern, for example. PGB Light shows the calculated values for each device or the reason why the point is out of reach. Save as position preset stores the values in the Programmer without sending DMX. Check the direction once on site and reverse pan or tilt if needed."
         ],
         [
+          "Aim several moving heads together",
+          "In edit mode, select at least two moving heads. On the right, choose whether all of them aim at the same point, one side mirrors the other, or the beams form a fan. For the fan you set the width and whether the beams cross. The plan shows the computed lines and lit areas. “Save as position preset …” stores only pan and tilt, in Lightkey projects under “Looks (presets)”. Fixtures that cannot reach the point are named and not saved. Nothing is sent to the fixtures."
+        ],
+        [
+          "LED bars, PARs and profile spots",
+          "Bars are drawn at their length, with one field for every segment the selected DMX mode controls individually. PARs, Fresnels and profile spots show their light direction. Select a fixture to see its computed lit area in 2D, Front and 3D. Beam angle and length come from the fixture profile. If they are marked as assumed, enter the values from the manual."
+        ],
+        [
+          "Edit the plan in the browser",
+          "“Edit in browser …” shows a QR code for a tablet, phone or another computer. There you move fixtures, objects and aiming points, change height, mounting type and orientation, and send the plan back. The computer shows a list of the changes, which you apply or discard. Anything you changed on the computer in the meantime stays as it is. New fixtures, scenes and DMX values cannot be edited in the browser. This needs an internet connection and, on the computer, a sign-in to the Sync centre as administrator or editor. The link is valid for 90 minutes and one transfer."
+        ],
+        [
           "View and print",
           "Pan and zoom to review the plan. Choose a preset camera view in 3D. Save an image or print the stage plan with its scale. The stage plan QR code opens a shared view on a phone."
         ]
@@ -266,7 +278,8 @@ export default {
         ["Check a fixture by photo", "In the patch, “Check fixture by photo …” reads the name plate or the DMX display. You see matching fixture profiles and a comparison of address and channel count with the patch. Segment digits are often misread: check the number and correct it in the field. The patch never changes by itself."],
         ["Check the project", "In the patch, “Check project” looks for missing addresses, channels used twice, missing outputs, blocked profiles and missing mounting details. “Open” takes you to the right place. The check uses fixed rules. If the AI has been downloaded, it can also explain the result."],
         ["Describe a scene and read an order of service", "“Describe a scene …” turns words such as “warm and calm for the sermon” into a suggestion for brightness and colour per group. “Read order of service …” turns text, a PDF or a photo into a scene list and suggests existing scenes with a matching name. Without the AI, both work with keywords. Change the values in the window and then apply them. Position, effects, strobe and fog stay unchanged, and nothing is switched on. In Lightkey projects the cues are created on a separate page; existing cues stay as they are."],
-        ["Floor plan from a photo", "In the equipment plan, “Edit plan” shows the “Floor plan from photo …” button. Photograph a drawing, for example the escape plan, drag the four points onto the corners of the room and enter width and length. PGB Light straightens the plan and suggests walls and labelled areas. You choose what is applied. “Undo” takes everything back. A photo of the hall itself cannot be evaluated."]
+        ["Floor plan from a photo", "In the equipment plan, “Edit plan” shows the “Floor plan from photo …” button. Photograph a drawing, for example the escape plan, drag the four points onto the corners of the room and enter width and length. PGB Light straightens the plan and suggests walls and labelled areas. You choose what is applied. “Undo” takes everything back. A photo of the hall itself cannot be evaluated."],
+        ["Read segment digits", "“Check fixture by photo …” reads LED and LCD digits segment by segment. The photo shows the area that was found. If the address is missing or wrong, drag a frame around the digits in the photo or enter the address. If part of the display is covered, PGB Light prefers to show no address. Images are not evaluated while DMX output is running."]
       ]},
     {id:"cloud",group:"werkzeuge",title:"Remote programming, approvals and sync",keywords:"Firebase Firestore draft conflict release cloud online offline remote login workspace",
       summary:"Prepare a show away from the venue and apply a reviewed version at the right moment.",

@@ -3,6 +3,7 @@
 import {localize, uiLanguage, uiLocale} from "./i18n.mjs";
 import {attachPhonePhoto} from "./phone-photo.mjs";
 import {compareDisplay, matchProfiles, readDisplay} from "./photo-match.mjs";
+import {readSegments} from "./segment-digits.mjs";
 import {describeRig, draftChanges, keywordDraft, normalizeDraft} from "./scene-draft.mjs";
 import {cleanItems, orderKindNames, parseOrder, planScenes} from "./service-order.mjs";
 import {boxAround, findLabels, findWalls, straighten} from "./floor-plan.mjs";
@@ -80,8 +81,8 @@ function imagePicker(kind, onFile, accept = "image/png,image/jpeg,image/webp") {
   return wrap;
 }
 
-/** options: request(path, body), aiReady() → Promise<boolean>. */
-export function createAiDialogs({request, aiReady}) {
+/** options: request(path, body), aiReady() → Promise<boolean>, assertIdle() throws while DMX is running (image analysis would delay the frames). */
+export function createAiDialogs({request, aiReady, assertIdle = () => {}}) {
   const recognise = async (canvas, words = false) => request("ocr", {data: await readBase64(await jpegOf(canvas)), words});
 
   /* ---------- Name plate and device display ---------- */
@@ -91,9 +92,27 @@ export function createAiDialogs({request, aiReady}) {
     body.append(el("p", "Fotografiere das Typenschild oder die DMX-Anzeige gerade und ohne Spiegelung. Die Schrift wird auf diesem Computer gelesen."));
     const results = el("div", "", "pgb-ai-results");
     body.append(imagePicker("nameplate", async file => {
-      const answer = await working(shell, "Schrift wird gelesen …", async () => recognise(await pictureOf(file), true));
-      if (answer) show(answer.text);
+      const answer = await working(shell, "Schrift wird gelesen …", async () => {
+        assertIdle();
+        const canvas = await pictureOf(file);
+        const {text} = await recognise(canvas, true);
+        return {text, canvas, digits: segmentsIn(canvas)};
+      });
+      if (answer) show(answer);
     }), results);
+    /** Glowing digits in a part of the picture (shares 0 … 1), read at a size that keeps thin segments. */
+    function segmentsIn(canvas, {x, y, w, h} = {x: 0, y: 0, w: 1, h: 1}) {
+      const [width, height] = [w * canvas.width, h * canvas.height];
+      const scale = Math.min(3, 900 / Math.max(width, height));
+      const part = document.createElement("canvas");
+      part.width = Math.max(1, Math.round(width * scale));
+      part.height = Math.max(1, Math.round(height * scale));
+      const context = part.getContext("2d", {willReadFrequently: true});
+      context.imageSmoothingQuality = "high";
+      context.drawImage(canvas, x * canvas.width, y * canvas.height, width, height, 0, 0, part.width, part.height);
+      const found = readSegments(context.getImageData(0, 0, part.width, part.height));
+      return found && {...found, box: {x: x + found.box.x / part.width * w, y: y + found.box.y / part.height * h, w: found.box.w / part.width * w, h: found.box.h / part.height * h}};
+    }
     actions.append(button("Schließen", close));
 
     const device = select(fixtures.map(fixture => [fixture.id, fixture.name, true]), selected ?? fixtures[0]?.id);
@@ -109,8 +128,40 @@ export function createAiDialogs({request, aiReady}) {
     };
     for (const control of [device, address, channels]) control.addEventListener("input", compare);
 
-    function show(text) {
+    /** The photo with the found digits; a frame drawn with the pointer limits the search to the display. */
+    function displayPicture(canvas, digits, onDigits) {
+      const holder = el("div", "", "pgb-ai-plan is-display");
+      const picture = Object.assign(new Image(), {src: canvas.toDataURL("image/jpeg", 0.8), alt: localize("Foto der Anzeige"), draggable: false});
+      const mark = el("i");
+      const place = box => { mark.hidden = !box; if (box) Object.assign(mark.style, {left: `${box.x * 100}%`, top: `${box.y * 100}%`, width: `${box.w * 100}%`, height: `${box.h * 100}%`}); };
+      place(digits?.box);
+      let start = null;
+      const at = event => { const area = picture.getBoundingClientRect(); return [Math.min(1, Math.max(0, (event.clientX - area.left) / area.width)), Math.min(1, Math.max(0, (event.clientY - area.top) / area.height))]; };
+      const frame = event => { const [x, y] = at(event); return {x: Math.min(x, start[0]), y: Math.min(y, start[1]), w: Math.abs(x - start[0]), h: Math.abs(y - start[1])}; };
+      holder.addEventListener("pointerdown", event => { start = at(event); holder.setPointerCapture(event.pointerId); event.preventDefault(); });
+      holder.addEventListener("pointermove", event => { if (start) place(frame(event)); });
+      holder.addEventListener("pointercancel", () => { start = null; place(digits?.box); });
+      holder.addEventListener("pointerup", event => {
+        if (!start) return;
+        const area = frame(event);
+        start = null;
+        if (area.w < 0.02 || area.h < 0.02) return place(digits?.box);
+        try { assertIdle(); } catch (error) { shell.status.textContent = error.message; return; }
+        const found = segmentsIn(canvas, area);
+        shell.status.textContent = found ? "" : "In diesem Rahmen wurden keine Leuchtziffern erkannt. Trage die Adresse von Hand ein.";
+        if (found) { digits = found; place(found.box); onDigits(found); }
+      });
+      holder.append(picture, mark);
+      return holder;
+    }
+
+    function show({text, canvas, digits}) {
       const reading = readDisplay(text);
+      // Printed labels are read as text, glowing digits segment by segment.
+      if (digits?.address) reading.address = digits.address;
+      const read = el("p", "", "lp-caption");
+      const tell = found => { read.textContent = found?.address ? `Leuchtziffern erkannt: ${found.text}` : "Ziehe einen Rahmen um die Ziffern, wenn die Adresse fehlt oder falsch ist."; };
+      tell(digits);
       address.value = reading.address ?? "";
       channels.value = reading.channels ?? "";
       const matches = matchProfiles(text, profiles());
@@ -131,7 +182,7 @@ export function createAiDialogs({request, aiReady}) {
       if (fixtures.length) {
         const row = el("div", "", "pgb-ai-row");
         row.append(labelled("Gerät", device), labelled("Adresse am Gerät", address), labelled("Kanäle (falls angezeigt)", channels));
-        display.append(row, comparison, el("p", "Leuchtziffern werden oft falsch gelesen. Prüfe die Zahl und korrigiere sie bei Bedarf.", "lp-caption"));
+        display.append(displayPicture(canvas, digits, found => { tell(found); if (found.address) { address.value = found.address; compare(); } }), read, row, comparison, el("p", "Leuchtziffern werden oft falsch gelesen. Prüfe die Zahl und korrigiere sie bei Bedarf.", "lp-caption"));
         compare();
       } else display.append(el("p", "Im Projekt ist noch kein Gerät gepatcht."));
       const raw = el("details");
@@ -368,6 +419,7 @@ export function createAiDialogs({request, aiReady}) {
     }
 
     async function analyse(canvas, points, size) {
+      assertIdle();
       await new Promise(resolve => setTimeout(resolve, 30));
       const long = 1100;
       const outWidth = Math.round(size.width >= size.depth ? long : long * size.width / size.depth);

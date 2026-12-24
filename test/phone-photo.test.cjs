@@ -82,3 +82,26 @@ test("nur echte JPEG-Bilder werden angenommen", async () => {
   const token = randomBytes(32).toString("base64url");
   await assert.rejects(async () => openPhoto(token, await sealPhoto(token, Buffer.from("<html>kein Bild</html>"))));
 });
+
+test("der Bühnenplan geht verschlüsselt in den Browser und bearbeitet zurück", async t => {
+  const {client, photos} = await setup(t);
+  const {openText, sealText} = await import("../public/photo-envelope.mjs");
+  const {editPlan, packPlan, planCopy, unpackPlan} = await import("../public/plan-edit.mjs");
+  const sent = planCopy({projectName: "Geheimer Name", room: {width: 10, depth: 10, height: 4}, fixtures: [{id: "a", name: "PAR", x: 10, y: 10, type: "led-par"}]});
+  const link = await photos.run("start-plan", {plan: await packPlan(sent)});
+  assert.match(link.url, /\/planen\/#[A-Za-z0-9_-]{43}$/);
+  const token = link.url.split("#")[1];
+  const id = createHash("sha256").update(token).digest("hex");
+  const head = client.store.get(`pgbLightRelay/${id}`);
+  assert.ok(head.open.length <= 20000 && !head.open.includes("Geheimer"));
+  const plan = await unpackPlan(await openText(token, JSON.parse(head.open).plan));
+  const text = await sealText(token, await packPlan(editPlan(plan, "f:a", {cx: 5})));
+  await client.write(`pgbLightRelay/${id}/parts/abc-0`, {data: text});
+  await client.write(`pgbLightRelay/${id}/submission/current`, {parts: 1, attempt: "abc", sha256: createHash("sha256").update(text).digest("hex")});
+  await new Promise(resolve => setTimeout(resolve, 1600));
+  const answer = await photos.run("status", {id: link.id});
+  assert.equal(answer.state, "done");
+  assert.equal((await unpackPlan(answer.plan)).fixtures[0].x, 50);
+  await assert.rejects(photos.run("start-plan", {plan: "x".repeat(20000)}), {status: 413});
+  await assert.rejects(photos.run("start-plan", {plan: "kaputt"}));
+});

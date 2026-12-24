@@ -1191,6 +1191,33 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
       else if (on) appLocked = appLocked || lock.byApp === true;
       else if (appLocked) { appLocked = false; lock.byApp = false; setLock(false, {quiet: true}); }
     },
+    /**
+     * Saves pan and tilt as a preset. entries: [{fixture (PGB fixture ID), position(info) → {pan, tilt} in radians}].
+     * A preset of the same name that only holds positions is updated; nothing is switched on.
+     */
+    savePositions(name, entries) {
+      if (isLocked()) throw Error(localize("Der Lightkey-Bereich ist gesperrt."));
+      const clean = name.trim().slice(0, 60);
+      if (!clean) throw Error("Gib einen Namen für das Preset ein.");
+      const fixtures = {};
+      for (const [uuid, info] of Object.entries(program.fixtures)) {
+        const entry = entries.find(item => item.fixture === info.fixture);
+        if (entry && info.map?.pan && info.map?.tilt) fixtures[uuid] = {features: ["PanTilt"], custom: {}, segments: [entry.position(info)]};
+      }
+      if (!Object.keys(fixtures).length) throw Error(localize("Die gewählten Geräte sind im Lightkey-Bereich noch nicht übernommen."));
+      const existing = Object.values(program.presets).find(preset => preset.name === clean && !preset.step && !(preset.effects ?? []).length &&
+        Object.values(preset.fixtures).every(item => item.features.length === 1 && item.features[0] === "PanTilt"));
+      if (existing) Object.assign(existing.fixtures, fixtures);
+      else {
+        const id = uid();
+        program.presets[id] = {name: clean, fixtures, effects: []};
+        program.palette.push({kind: "preset", id});
+      }
+      engine.setProgram(program);
+      persist();
+      render();
+      return {name: clean, count: Object.keys(fixtures).length};
+    },
     /** Existing cues as [{id, name}] for matching a service order. */
     cueNames() { return Object.entries(program.cues).map(([id, cue]) => ({id, name: cue.name})); },
     get locked() { return isLocked(); },
@@ -1220,6 +1247,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
           const presetId = uid();
           cueId = uid();
           program.presets[presetId] = look.preset;
+          program.palette.push({kind: "preset", id: presetId});
           program.cues[cueId] = {name: look.name, items: [{kind: "preset", id: presetId}], fadeIn: look.fade, fadeOut: look.fade, hold: -1, priority: 0, intensity: 1,
             curve: "linear", startup: false, shutdown: false, modifiers: {}};
         }

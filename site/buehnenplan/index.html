@@ -10,16 +10,14 @@
   <link rel="icon" href="../assets/gemeinde.png">
   <link rel="stylesheet" href="../assets/site.css">
   <link rel="stylesheet" href="../assets/stage-view.css">
+  <link rel="stylesheet" href="../assets/plan.css">
   <script type="module" src="../assets/buehnenplan.js"></script>
 </head>
 <body>
   <main class="plan-page stage-page">
     <header class="brand"><img src="../assets/gemeinde.png" alt="" width="32" height="32"><h1 id="title">Bühnenplan</h1></header>
     <p id="meta" class="hint" data-localized></p>
-    <div class="stage-modes" role="group" aria-label="Ansicht">
-      <button type="button" data-mode="2d" aria-pressed="true">2D</button>
-      <button type="button" data-mode="3d" aria-pressed="false">3D</button>
-    </div>
+    <div id="tools" class="plan-tools"></div>
     <div id="view" class="pgb-stage-view"></div>
     <p class="hint" id="help">3D: Ziehen zum Drehen, Mausrad oder zwei Finger zum Zoomen, Doppelklick setzt die Ansicht zurück.</p>
     <section class="card"><h2>Geräte</h2><div id="list"><p class="hint">Wird geladen …</p></div></section>

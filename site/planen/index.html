@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <title>PGB Light · Bühnenplan bearbeiten</title>
+  <script type="module" src="../assets/lang.js"></script>
+  <link rel="icon" href="../assets/gemeinde.png">
+  <link rel="stylesheet" href="../assets/site.css">
+  <link rel="stylesheet" href="../assets/stage-view.css">
+  <link rel="stylesheet" href="../assets/plan.css">
+  <script type="module" src="../assets/planen.js"></script>
+</head>
+<body>
+  <main class="plan-page stage-page plan-editor">
+    <header class="brand"><img src="../assets/gemeinde.png" alt="" width="32" height="32"><h1>Bühnenplan bearbeiten</h1></header>
+    <p id="status" role="status">Plan wird geladen …</p>
+    <div id="tools" class="plan-tools" hidden></div>
+    <div id="edit" class="plan-tools" hidden></div>
+    <div id="work" class="plan-work" hidden>
+      <div id="view" class="pgb-stage-view"></div>
+      <aside id="inspector" class="card plan-inspector"></aside>
+    </div>
+    <p class="hint" id="help" hidden>Hier änderst du nur den Plan. Szenen, Licht und DMX-Ausgabe bleiben unberührt. Die Änderungen gelten erst, wenn du sie am PC übernimmst.</p>
+  </main>
+</body>
+</html>

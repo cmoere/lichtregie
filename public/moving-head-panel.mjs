@@ -3,6 +3,8 @@
 import {isMovingHead, mountTypes} from "./moving-head-geometry.mjs";
 import {movementAxes, rangeSources} from "./moving-head-aim.mjs";
 import {localize, uiLocale} from "./i18n.mjs";
+import {fanLimit, groupAimModes} from "./group-aim.mjs";
+import {opticSources} from "./fixture-optics.mjs";
 
 const el = (tag, className = "", text = "") => {
   const node = document.createElement(tag);
@@ -102,4 +104,65 @@ export function targetSection({rows, chosen, locked, onChoose, onSave}) {
   save.addEventListener("click", onSave);
   refresh();
   return [...nodes, list, save, el("p", "lp-caption", "Berechnete Vorschau. Es wird nichts an die Scheinwerfer gesendet.")];
+}
+
+/** Aiming several selected heads together. choice: {mode, target, side, spread, crossed}. */
+export function groupAimSection({rows, targets, choice, locked, onChange, onSave, onAddTarget, numberField}) {
+  const nodes = [el("h4", "", "Moving Heads gemeinsam ausrichten")];
+  if (!targets.length) {
+    const add = el("button", "", "Zielpunkt hinzufügen");
+    add.type = "button";
+    add.disabled = locked;
+    add.addEventListener("click", onAddTarget);
+    return [...nodes, el("p", "lp-caption", "Lege zuerst einen Zielpunkt an, zum Beispiel das Rednerpult."), add];
+  }
+  const choose = (label, options, value, change) => {
+    const wrap = el("label", "pgb-room-field wide");
+    const select = document.createElement("select");
+    select.append(...options.map(([id, text]) => new Option(text, id, false, id === value)));
+    select.dataset.localized = "";
+    select.disabled = locked;
+    select.addEventListener("change", () => change(select.value));
+    wrap.append(el("span", "", label), select);
+    return wrap;
+  };
+  nodes.push(choose("Art", Object.entries(groupAimModes).map(([id, label]) => [id, localize(label)]), choice.mode, mode => onChange({mode})),
+    choose("Zielpunkt", targets.map(target => [target.id, target.name]), choice.target, target => onChange({target})));
+  if (choice.mode === "mirror") {
+    nodes.push(choose("Seite auf dem Zielpunkt", [["left", localize("Linke Seite")], ["right", localize("Rechte Seite")]], choice.side, side => onChange({side})),
+      el("p", "lp-caption", "Die andere Seite leuchtet spiegelbildlich zur Mitte der Auswahl. Ein Gerät in der Mitte leuchtet auf die Mitte."));
+  }
+  if (choice.mode === "fan") {
+    nodes.push(numberField("Breite des Fächers", choice.spread, {min: 0, max: fanLimit, step: 0.5}, value => onChange({spread: value === null ? 4 : Math.min(fanLimit, Math.max(0, value))})),
+      check("Strahlen kreuzen", choice.crossed, locked, crossed => onChange({crossed})));
+  }
+  const list = el("ul", "pgb-aim-list");
+  for (const {fixture, result} of rows) {
+    const item = el("li", result.ok ? "" : "is-unreachable");
+    const name = el("strong", "", fixture.name);
+    name.dataset.localized = "";
+    item.append(name, el("small", "", result.ok ? `Pan ${degrees(result.pan)}, Tilt ${degrees(result.tilt)}` : result.message));
+    list.append(item);
+  }
+  const reachable = rows.filter(({result}) => result.ok).length;
+  const save = el("button", "", "Als Positionspreset speichern …");
+  save.type = "button";
+  save.disabled = locked || !reachable;
+  save.addEventListener("click", onSave);
+  nodes.push(list);
+  if (reachable && reachable < rows.length) nodes.push(el("p", "lp-caption", `Gespeichert werden nur die ${reachable} erreichbaren Geräte.`));
+  return [...nodes, save, el("p", "lp-caption", "Berechnete Vorschau. Es wird nichts an die Scheinwerfer gesendet.")];
+}
+
+/** Beam angle and, for bars, the length. optics: fixtureOptics(). */
+export function opticsFields(fixture, optics, {drawnAngle, numberField, onMount}) {
+  const source = key => localize(opticSources[key]);
+  const angle = numberField("Abstrahlwinkel", fixture.mount?.beam, {min: 1, max: 170, step: 1, unit: "°", placeholder: String(optics.angle ?? drawnAngle)}, value => onMount({beam: value ?? undefined}));
+  const nodes = [angle];
+  const notes = [optics.zoom ? `Abstrahlwinkel ${degrees(optics.zoom[0])} bis ${degrees(optics.zoom[1])} ${source(optics.angleSource)}.` : `Abstrahlwinkel ${source(optics.angleSource)}.`];
+  if (optics.length) {
+    nodes.push(numberField("Länge", fixture.mount?.length, {min: 0.1, max: 10, step: 0.05, placeholder: optics.length.toLocaleString(uiLocale)}, value => onMount({length: value ?? undefined})));
+    notes.push(`Länge ${source(optics.lengthSource)}.`, optics.segments ? `${optics.segments} einzeln steuerbare Segmente im DMX-Modus.` : "Der DMX-Modus steuert die Leiste nur als Ganzes.");
+  }
+  return [...nodes, el("p", "lp-caption", notes.map(note => localize(note)).join(" "))];
 }

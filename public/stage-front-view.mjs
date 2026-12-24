@@ -3,12 +3,13 @@
 import {objectKinds, objectMeters} from "./room-model.mjs";
 import {fixtureTypeIconPaths} from "./fixture-type-icons.mjs";
 import {isMovingHead, isUpright} from "./moving-head-geometry.mjs";
+import {hull, isBar} from "./fixture-optics.mjs";
 
 const svgNS = "http://www.w3.org/2000/svg";
 const metres = value => `${(Math.round(value * 100) / 100).toLocaleString("de-DE")} m`;
 
-/** helpers: fixtureHeight and fixtureBeam from stage-view.mjs. */
-export function frontView(host, controller, {fixtureHeight, fixtureBeam}) {
+/** helpers: fixtureHeight, fixtureBeam, fixtureLight and barDirection from stage-view.mjs. */
+export function frontView(host, controller, {fixtureHeight, fixtureBeam, fixtureLight, barDirection}) {
   const svg = document.createElementNS(svgNS, "svg");
   svg.setAttribute("class", "pgb-stage-top pgb-stage-front");
   svg.setAttribute("role", "img");
@@ -37,7 +38,7 @@ export function frontView(host, controller, {fixtureHeight, fixtureBeam}) {
     return [point.x / scale, -point.y / scale];
   };
 
-  function render({room, fixtures, overlays, outputs, selected, targets = [], options = {}}) {
+  function render({room, fixtures, overlays, outputs, selected, targets = [], aims = [], options = {}}) {
     const chosen = new Set(controller.selection());
     const mark = key => (chosen.has(key) ? " is-selected" : "") + (controller.layer(key).locked ? " is-layer-locked" : "");
     scale = 1000 / Math.max(room.width, room.height * 1.6);
@@ -78,6 +79,21 @@ export function frontView(host, controller, {fixtureHeight, fixtureBeam}) {
       add(group, "text", {y: -15, class: "label", "data-localized": ""}, target.name);
     }
     const size = Math.max(13, Math.min(19, scale * 0.24));
+    // Light cone of the selected fixtures seen from the front (preview only).
+    if (options.lit !== false) {
+      const defs = add(svg, "defs", {});
+      const clip = add(defs, "clipPath", {id: "pgb-front-clip"});
+      add(clip, "rect", {x: 0, y: -height, width, height});
+      const layer = add(svg, "g", {"clip-path": "url(#pgb-front-clip)"});
+      for (const fixture of fixtures.filter(item => chosen.has(`f:${item.id}`) && !controller.layer(`f:${item.id}`).hidden).slice(0, 24)) {
+        const light = fixtureLight(fixture, outputs.get(fixture.id), room, overlays, aims);
+        if (!light?.area) continue;
+        const [x, up] = light.beam.origin;
+        const half = isBar(fixture.type) ? Math.abs(barDirection(fixture)[0]) * (fixture.length ?? 1) / 2 : 0;
+        const outline = hull([[x - half, up], [x + half, up], ...light.area.points.map(([right]) => [right, 0])]);
+        add(layer, "polygon", {points: outline.map(([right, top]) => `${((right + room.width / 2) * scale).toFixed(1)},${(-top * scale).toFixed(1)}`).join(" "), class: "lit-area"});
+      }
+    }
     for (const fixture of fixtures) {
       const key = `f:${fixture.id}`;
       if (controller.layer(key).hidden) continue;
@@ -96,10 +112,21 @@ export function frontView(host, controller, {fixtureHeight, fixtureBeam}) {
         if (Math.hypot(right, up) > 0.05) add(group, "line", {x1: 0, y1: 0, x2: right * size * 2.6, y2: -up * size * 2.6, class: "front-aim"});
       }
       if (fixture.mount?.type) add(group, "path", {d: upright ? `M${-size} ${size * 1.25}H${size}` : `M${-size} ${-size * 1.25}H${size}`, class: "front-base"});
-      add(group, "circle", {r: size});
+      const bar = isBar(fixture.type);
+      if (bar) {
+        const long = Math.max(12, Math.abs(barDirection(fixture)[0]) * (fixture.length ?? 1) * scale);
+        const count = Math.max(1, fixture.segments || 0);
+        add(group, "rect", {x: -long / 2, y: -5, width: long, height: 10, rx: 1.5, class: "fx-body fx-outline"});
+        for (let index = 0; index < count && long / count > 1.5; index++) {
+          const cell = output?.cells ? output.cells[index] : output?.level ? output.color : null;
+          const field = add(group, "rect", {x: -long / 2 + long / count * index, y: -3, width: Math.max(1, long / count - 1), height: 6, class: "fx-cell"});
+          if (cell?.some(value => value > 3)) field.style.setProperty("fill", `rgb(${cell.map(value => Math.round(value)).join(",")})`);
+        }
+      }
+      add(group, "circle", {r: size, ...(bar ? {class: "bar-center"} : {})});
       // The device icons show the side view; hanging devices are drawn upside down.
       const turned = fixture.mount?.type && !upright && isMovingHead(fixture.type) ? "rotate(180) " : "";
-      const icon = add(group, "g", {transform: `${turned}translate(${-size * 0.68} ${-size * 0.68}) scale(${size * 1.36 / 24})`, class: "icon"});
+      const icon = add(bar ? document.createElementNS(svgNS, "g") : group, "g", {transform: `${turned}translate(${-size * 0.68} ${-size * 0.68}) scale(${size * 1.36 / 24})`, class: "icon"});
       icon.innerHTML = fixtureTypeIconPaths[fixture.type] ?? fixtureTypeIconPaths["led-par"];
       add(group, "text", {y: upright ? size + 22 : size + 14, class: "label", "data-localized": ""}, fixture.short || fixture.name);
       if (options.addresses && fixture.address) add(group, "text", {y: (upright ? size + 22 : size + 14) + 12, class: "label address"}, fixture.address);

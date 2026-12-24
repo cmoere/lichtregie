@@ -43,3 +43,5 @@
 #lps .pgb-ai-plan i[hidden] { display:none; }
 #lps .pgb-ai-toolbar { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 8px; }
 #lps .pgb-ai-toolbar[hidden] { display:none; }
+#lps .pgb-ai-plan.is-display { cursor:crosshair; }
+#lps .pgb-ai-plan.is-display img { max-height:38vh; }

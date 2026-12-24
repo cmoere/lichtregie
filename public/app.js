@@ -13,6 +13,7 @@ import {mountFixtureLibrary} from "./fixture-library.mjs";
 import {attachPhonePhoto,configurePhonePhoto} from "./phone-photo.mjs";
 import {createAiDialogs} from "./ai-tools.mjs";
 import {checkProject} from "./project-check.mjs";
+import {createPlanBrowser} from "./plan-browser.mjs";
 import {mountInventory} from "./inventory.mjs";
 import {attachActionIcon, attachFixtureIcon, attachIcon} from "./icons.mjs";
 import {installEyedroppers} from "./eyedropper.mjs";
@@ -47,11 +48,13 @@ import {mountHelp} from "./help.mjs";
 import {mountAppLock,liveViews,liveRoutes} from "./app-lock.mjs";
 import {mountProjectLibrary} from "./project-library.mjs";
 import {demoProject} from "./demo-project.mjs";
-import {createStageView,fixtureHeight} from "./stage-view.mjs";
+import {beamAngles,createStageView,fixtureHeight} from "./stage-view.mjs";
 import {alignItems,alignModes,clampMove,distributeItems,gridSteps,layerOf,normalizePlanView,planLayers} from "./room-layout.mjs";
 import {isMovingHead,normalizeMount,targetLimit} from "./moving-head-geometry.mjs";
 import {aimFixture,headReading,movementAxes,savePositionPreset} from "./moving-head-aim.mjs";
-import {mountField,movingHeadSection,targetSection} from "./moving-head-panel.mjs";
+import {groupAimSection,mountField,movingHeadSection,opticsFields,targetSection} from "./moving-head-panel.mjs";
+import {groupPoints,lightkeyPosition} from "./group-aim.mjs";
+import {fixtureOptics,frameDetails} from "./fixture-optics.mjs";
 import {objectKinds,objectKindIds,objectGroups,objectMeters,objectFromMeters,createObject,interfaceRouteObjects,normalizeObject,normalizeRoom,resizeRoom,roomTemplates,buildRoomTemplate,searchRoomObjects} from "./room-model.mjs";
 import {stageShareUrl} from "./stage-share.mjs";
 import {dailyTestDuration,dailyTestFrames,dailyTestPhase,dailyTestPlan} from "./daily-light-test.mjs";
@@ -4020,7 +4023,8 @@ var stageViewFrame=0;
 var stageViewSignature="";
 function stageViewFixtures() {
   return state.fixtures.map(fixture=>({id:fixture.id,name:fixture.name,short:fixture.shortName || fixture.number || "",x:fixture.x,y:fixture.y,
-    rotation:fixture.rotation || 0,z:fixture.z,aim:fixture.aim,mount:fixture.mount,type:stageType(fixture),address:stageAddress(fixture)}));
+    rotation:fixture.rotation || 0,z:fixture.z,aim:fixture.aim,mount:fixture.mount,type:stageType(fixture),address:stageAddress(fixture),
+    ...(({angle,length,segments})=>({angle,length,segments}))(fixtureOptics(fixture,stageType(fixture)))}));
 }
 // The built-in profile key is "moving"; "movingHead" stays for older projects.
 function stageType(fixture) {
@@ -4034,8 +4038,10 @@ function stageAddress(fixture) {
 function withHeads(outputs,frameFor) {
   return new Map(state.fixtures.map(fixture=>{
     const output=outputs.get(fixture.id);
-    const head=output && headReading(fixture,frameFor(fixture));
-    return [fixture.id,head ? {...output,head} : output];
+    if (!output) return [fixture.id,output];
+    const frame=frameFor(fixture);
+    const head=headReading(fixture,frame);
+    return [fixture.id,{...output,...frameDetails(fixture,frame),...(head ? {head} : {})}];
   }).filter(([,output])=>output));
 }
 // Aiming points: planning only. Values reach the lights through a position preset in the programmer.
@@ -4053,6 +4059,20 @@ function aimRows(target) {
     const axes=movementAxes(fixture);
     return isMovingHead(stageType(fixture)) || (axes.pan && axes.tilt);
   }).map(fixture=>({fixture,result:aimResult(fixture,target)}));
+}
+// Several selected heads: every head gets its own point (one point, mirrored or as a fan).
+var groupAim={mode:"point",target:null,side:"left",spread:4,crossed:false};
+const canMove=fixture=>{const axes=movementAxes(fixture);return isMovingHead(stageType(fixture)) || Boolean(axes.pan && axes.tilt);};
+function groupAimRows() {
+  const heads=selectedKeys().length<2 ? [] : selectedKeys().map(key=>state.fixtures.find(fixture=>`f:${fixture.id}`===key)).filter(fixture=>fixture && canMove(fixture));
+  if (heads.length<2) return null;
+  const targets=state.aimTargets ?? [];
+  const target=targets.find(item=>item.id===groupAim.target) ?? targets[0];
+  if (!target) return {heads,target:null,rows:[]};
+  groupAim.target=target.id;
+  const room=normalizeRoom(state.room);
+  const points=groupPoints(heads.map(fixture=>({id:fixture.id,position:aimPosition(fixture)})),{...groupAim,target:[target.x/100*room.width,target.z,target.y/100*room.depth]});
+  return {heads,target,rows:heads.map(fixture=>({fixture,point:points.get(fixture.id),result:aimFixture(fixture,aimPosition(fixture),points.get(fixture.id))}))};
 }
 const selectedTarget=()=>state.aimTargets?.find(item=>`t:${item.id}`===roomSelection) ?? null;
 function stageViewOutputs() {
@@ -4099,7 +4119,10 @@ function scheduleStageView() {
     const {outputs,note}=stageViewOutputs();
     const targets=state.aimTargets ?? [];
     const target=selectedTarget();
-    const aims=target ? aimRows(target).map(({fixture,result})=>({fixture:fixture.id,target:target.id,ok:result.ok})) : [];
+    const group=planEditing ? groupAimRows() : null;
+    const aims=target ? aimRows(target).map(({fixture,result})=>({fixture:fixture.id,target:target.id,ok:result.ok})) :
+      (group?.rows ?? []).map(({fixture,point,result})=>({fixture:fixture.id,target:group.target.id,ok:result.ok,...(result.ok ? {head:{pan:result.pan,tilt:result.tilt}} : {}),
+        to:{x:point[0]/normalizeRoom(state.room).width*100,y:point[2]/normalizeRoom(state.room).depth*100}}));
     const options={addresses:field("aim-addresses").checked,grid:planView.grid,snap:planView.snap,layers:planView.layers,frame:planFrame,edit:planEditing};
     const selection=selectedKeys();
     const signature=JSON.stringify([fixtures,state.overlays,state.room,roomSelection,selection,[...outputs],targets,aims,options]);
@@ -4406,6 +4429,10 @@ function renderGroupInspector(host,title) {
     heading("Gleichmäßig verteilen"),grid(action("Links/rechts",()=>applyRoomMoves(distributeItems(items,"x")),items.length>2),
       action("Vorne/hinten",()=>applyRoomMoves(distributeItems(items,"y")),items.length>2)));
   if (items.length<3) nodes.push(caption("Zum Verteilen brauchst du mindestens drei Elemente."));
+  const group=groupAimRows();
+  if (group) nodes.push(...groupAimSection({rows:group.rows,targets:state.aimTargets ?? [],choice:groupAim,locked:Boolean(state.locked),numberField,
+    onChange:patch=>{groupAim={...groupAim,...patch};scheduleStageView();renderRoomInspector();},onAddTarget:addAimTarget,
+    onSave:()=>savePositions(group.target.name,()=>groupAimRows()?.rows.filter(({result})=>result.ok) ?? [])}));
   if (keys.some(key=>!key.startsWith("f:"))) nodes.push(action("Objekte löschen",removeSelection,true));
   host.replaceChildren(...nodes);
 }
@@ -4452,10 +4479,18 @@ function removeAimTarget(id) {
   status("Zielpunkt gelöscht. Gespeicherte Presets bleiben erhalten.");
 }
 function saveAimPreset(target) {
-  const ready=()=>aimRows(target).filter(({fixture,result})=>result.ok && aimChoice.fixtures.has(fixture.id));
-  showForm("Positionspreset speichern",[["name","Presetname",target.name,{required:true,maxLength:40}]],({name})=>{
+  savePositions(target.name,()=>aimRows(target).filter(({fixture,result})=>result.ok && aimChoice.fixtures.has(fixture.id)));
+}
+function savePositions(suggestion,ready) {
+  showForm("Positionspreset speichern",[["name","Presetname",suggestion,{required:true,maxLength:40}]],({name})=>{
     const rows=ready();
     if (state.locked) throw Error("Dieses Projekt ist schreibgeschützt.");
+    if (usesLightkey()) {
+      // Shows from Lightkey play their own presets, so the position is stored there.
+      const saved=lightkeyWorkspace.savePositions(name,rows.map(({fixture,result})=>({fixture:fixture.id,position:info=>lightkeyPosition(result,info)})));
+      status(`Positionspreset „${saved.name}“ mit ${saved.count} Gerät(en) unter „Looks (Presets)“ gespeichert. Die DMX-Ausgabe bleibt unverändert.`);
+      return;
+    }
     invalidatePatchHistory();
     const preset=savePositionPreset(state.presets,name,rows.map(({fixture,result})=>[fixture.id,result]));
     persist();
@@ -4608,6 +4643,7 @@ function renderRoomInspector() {
   hint.className="lp-caption";
   hint.textContent=mover ? "Grundausrichtung: 0° = zum Publikum, 90° = nach rechts im Plan. Montagehöhe = Drehpunkt des Kopfs über dem Boden." :
     "Neigung: 0° = senkrecht nach unten, 90° = waagrecht, 180° = nach oben. Moving Heads folgen im Betrieb Pan und Tilt.";
+  fields.push(...opticsFields(fixture,fixtureOptics(fixture,info.type),{drawnAngle:beamAngles[info.type] ?? 24,numberField,onMount:mount=>applyRoomChange(key,{mount})}));
   host.replaceChildren(title,...fields,hint,...movingHeadSection(fixture,{type:info.type,locked:Boolean(state.locked),head:stageViewOutputs().outputs.get(fixture.id)?.head,
     targets:(state.aimTargets ?? []).map(target=>({target,result:aimResult(fixture,target)})),numberField,
     onMount:mount=>applyRoomChange(key,{mount}),onSelect:next=>{roomSelection=next;stageView.select(next);scheduleStageView();renderRoomInspector();}}));
@@ -4757,6 +4793,8 @@ configurePhonePhoto({request:(action,body)=>localPost("/phone-photo",{action,bod
 }});
 const aiDialogs=createAiDialogs({
   request:(name,body)=>localPost(name==="document" ? "/local-assistant/document" : "/ai-tools/"+name,body,name==="ocr" || name==="document" ? 150000 : 600000),
+  // The page sends the DMX frames itself, so nothing here may keep it busy while the output is running.
+  assertIdle:()=>{ if (session || busy) throw Error("Während der DMX-Ausgabe werden keine Bilder ausgewertet. Beende zuerst die Ausgabe."); },
   aiReady:()=>localPost("/ai/builtin/status",{},5000).then(answer=>answer.installed===true,()=>false)
 });
 function draftAllowed() {
@@ -4835,6 +4873,30 @@ field("ai-device").addEventListener("click",()=>aiDialogs.openDevicePhoto({fixtu
   profiles:()=>library.getProfiles(),openProfile:profile=>library.open({page:"patch",profileId:profile.id,revision:profile.revision})}));
 field("ai-floorplan").addEventListener("click",()=>aiDialogs.openFloorPlan({room:normalizeRoom(state.room),hasWalls:state.overlays.some(item=>item.kind==="wall"),onApply:applyFloorPlan}));
 
+// Editing a copy of the plan on a tablet or another computer; only confirmed geometry comes back.
+const planBrowser=createPlanBrowser({request:(action,body)=>localPost("/phone-photo",{action,body},45000),notify:status,openCloud:()=>showView("cloud"),
+  getProject:()=>({projectName:projectTitle(),room:normalizeRoom(state.room),fixtures:stageViewFixtures(),overlays:state.overlays,targets:state.aimTargets ?? [],project:state}),
+  onWaiting:waiting=>{field("plan-browser").textContent=waiting ? "Browser-Bearbeitung läuft …" : "Im Browser bearbeiten …";},
+  apply:({fixtures,overlays,targets,count})=>{
+    if (state.locked) throw Error("Dieses Projekt ist schreibgeschützt.");
+    const next=new Map((state.aimTargets ?? []).map(target=>[target.id,target]));
+    for (const {id,to} of targets) next.set(id,to);
+    if (next.size>targetLimit) throw Error("Es sind bereits 32 Zielpunkte vorhanden.");
+    rememberRoom();
+    for (const {id,to} of fixtures) {
+      const fixture=state.fixtures.find(item=>item.id===id);
+      fixture.x=to.x;
+      fixture.y=to.y;
+      for (const key of ["z","aim","mount"]) if (to[key]===undefined) delete fixture[key]; else fixture[key]=to[key];
+      if (to.rotation) fixture.rotation=to.rotation; else delete fixture.rotation;
+    }
+    for (const {index,to} of overlays) state.overlays[index]=to;
+    if (next.size) state.aimTargets=[...next.values()];
+    roomChanged();
+    status(`${count} Änderungen aus dem Browser übernommen. Mit „Rückgängig“ nimmst du alles zurück.`);
+  }});
+field("plan-browser").addEventListener("click",()=>void planBrowser.open());
+
 // Link with the plan for the QR code on the printed stage plan (kept up to date in the background).
 var stagePlanLink=null;
 var stagePlanTimer;
@@ -4843,7 +4905,7 @@ function refreshStagePlanLink() {
   stagePlanTimer=setTimeout(async()=>{
     try { stagePlanLink=await stageShareUrl({projectName:projectTitle(),fixtures:stageViewFixtures().map((item,index)=>({...item,
       universe:state.fixtures[index].universe,start:state.fixtures[index].start ?? state.fixtures[index].channels?.find(Number.isInteger)})),
-      overlays:state.overlays,room:normalizeRoom(state.room)}); }
+      overlays:state.overlays,targets:state.aimTargets ?? [],room:normalizeRoom(state.room)}); }
     catch { stagePlanLink=null; }
   },400);
 }

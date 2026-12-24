@@ -7,6 +7,8 @@ import {fixtureTypeIconPaths} from "./fixture-type-icons.mjs";
 import {arcPoints, dimensionLabel, normalizeRoom, objectKinds, objectMeters, objectFromMeters} from "./room-model.mjs";
 import {headDirection, isMovingHead, isUpright} from "./moving-head-geometry.mjs";
 import {headKindNames, movingHeadSymbol} from "./moving-head-symbols.mjs";
+import {barSymbol, hasOwnSymbol, spotSymbol} from "./fixture-symbols.mjs";
+import {isBar, litArea} from "./fixture-optics.mjs";
 import {frontView} from "./stage-front-view.mjs";
 import {clampMove, itemsInside, layerOf, roundMove, snapMove} from "./room-layout.mjs";
 import {propFootprint, propFootprintPart} from "./room-props.mjs";
@@ -14,7 +16,7 @@ import {propFootprint, propFootprintPart} from "./room-props.mjs";
 const svgNS = "http://www.w3.org/2000/svg";
 const floorTypes = new Set(["uplight", "fog", "hazer", "fazer", "low-fog"]);
 const standHeights = {followspot: 1.6, "table-light": 0.8};
-const beamAngles = {"moving-head-beam": 5, "laser": 2, "moving-head-spot": 16, "profile-spot": 18, followspot: 8, "moving-head": 18,
+export const beamAngles = {"moving-head-beam": 5, "laser": 2, "moving-head-spot": 16, "profile-spot": 18, followspot: 8, "moving-head": 18,
   "moving-head-hybrid": 12, "moving-head-wash": 30, wash: 34, "led-par": 26, "halogen-par": 22, fresnel: 32, blinder: 60, strobe: 80,
   uplight: 40, panel: 70, "led-bar": 40, "pixel-bar": 40, matrix: 50, rgb: 26, rgbw: 26, rgbww: 26, halogen: 50};
 const noBeam = new Set(["fog", "hazer", "fazer", "low-fog", "dmx-channel", "dmx-interface", "dmx-splitter", "dmx-node", "power-distributor",
@@ -69,7 +71,19 @@ export function fixtureBeam(fixture, output = {}, room = normalizeRoom(), overla
   const origin = [x, height, z];
   const hit = dir[1] < -0.05 ? [x + dir[0] * height / -dir[1], 0, z + dir[2] * height / -dir[1]] : null;
   const reach = hit ? Math.hypot(hit[0] - x, height, hit[2] - z) : Math.max(2, room.height - height + 2);
-  return {origin, dir, hit, reach, angle: beamAngles[type] ?? 24, beam: !noBeam.has(type), type};
+  return {origin, dir, hit, reach, angle: output.angle ?? fixture.angle ?? beamAngles[type] ?? 24, beam: !noBeam.has(type), type};
+}
+
+/** Direction of a bar on the plan as [right, front]. */
+export const barDirection = fixture => {
+  const angle = (Number(fixture.rotation) || 0) * Math.PI / 180;
+  return [Math.cos(angle), -Math.sin(angle)];
+};
+/** Lit floor area of a fixture as shown in the previews; aims may hold a planned head position. */
+export function fixtureLight(fixture, output, room, overlays, aims = []) {
+  const head = aims.find(aim => aim.fixture === fixture.id)?.head;
+  const beam = fixtureBeam(fixture, head ? {...output, head} : output, room, overlays);
+  return beam.beam || isBar(beam.type) ? {beam, area: litArea(beam, isBar(beam.type) ? {length: fixture.length, along: barDirection(fixture)} : {})} : null;
 }
 
 const colorOf = output => {
@@ -260,13 +274,28 @@ function topView(host, controller) {
         ry: radius * (beam.hit ? Math.min(1.6, 1 / Math.max(0.4, -beam.dir[1])) : 1), fill: `url(#pgb-pool-${index})`});
     });
     const size = Math.max(14, Math.min(22, scale * 0.35));
+    // Lit area of the selected fixtures, computed from height, direction and beam angle (preview only).
+    if (options.lit !== false) {
+      const lit = fixtures.filter(fixture => chosen.has(`f:${fixture.id}`) && shown(`f:${fixture.id}`)).slice(0, 24);
+      if (lit.length) {
+        const clip = add(defs, "clipPath", {id: "pgb-room-clip"});
+        add(clip, "rect", {x: 0, y: 0, width, height: depth});
+        const layer = add(svg, "g", {"clip-path": "url(#pgb-room-clip)", class: "lit-areas"});
+        for (const fixture of lit) {
+          const area = fixtureLight(fixture, outputs.get(fixture.id), room, overlays, aims)?.area;
+          if (area) add(layer, "polygon", {points: area.points.map(([x, y]) => `${((x + room.width / 2) * scale).toFixed(1)},${((y + room.depth / 2) * scale).toFixed(1)}`).join(" "), class: "lit-area"});
+        }
+      }
+    }
     // Computed lines from the fixtures to the selected aiming point (preview, no output).
     for (const aim of aims) {
       if (!shown(`f:${aim.fixture}`) || !shown(`t:${aim.target}`)) continue;
       const fixture = fixtures.find(item => item.id === aim.fixture);
-      const target = targets.find(item => item.id === aim.target);
+      // Mirrored and fanned heads have their own point instead of the shared one.
+      const target = aim.to ?? targets.find(item => item.id === aim.target);
       if (fixture && target) add(svg, "line", {x1: fixture.x / 100 * width, y1: fixture.y / 100 * depth, x2: target.x / 100 * width,
         y2: target.y / 100 * depth, class: "aim-line" + (aim.ok ? "" : " is-unreachable")});
+      if (fixture && aim.to) add(svg, "circle", {cx: target.x / 100 * width, cy: target.y / 100 * depth, r: 4, class: "aim-point" + (aim.ok ? "" : " is-unreachable")});
     }
     for (const target of targets) {
       const key = `t:${target.id}`;
@@ -286,17 +315,26 @@ function topView(host, controller) {
         transform: `translate(${fixture.x / 100 * room.width * scale} ${fixture.y / 100 * room.depth * scale})`});
       add(group, "title", {}, `${[fixture.name, headKindNames[fixture.type], `${metres(fixtureHeight(fixture, room, overlays))} Höhe`, fixture.address].filter(Boolean).join(" · ")}`);
       // Moving heads carry more detail and get a larger symbol.
-      const radius = isMovingHead(fixture.type) ? size * 1.3 : size;
-      const ring = add(group, "circle", {r: radius});
-      if (output?.level) ring.style.setProperty("--glow", css(colorOf(output)));
+      const bar = isBar(fixture.type);
+      const radius = bar ? 9 : isMovingHead(fixture.type) ? size * 1.3 : size;
+      const ring = add(group, "circle", {r: radius, ...(bar ? {class: "bar-center"} : {})});
+      if (output?.level) group.style.setProperty("--glow", css(colorOf(output)));
       if (isMovingHead(fixture.type)) {
         const head = add(group, "g", {transform: `scale(${radius / 13})`, class: "moving-head"});
         head.innerHTML = movingHeadSymbol({...fixture, direction: output?.head ? fixtureBeam(fixture, output, room, overlays).dir : null});
       }
-      const icon = isMovingHead(fixture.type) ? null : add(group, "g", {transform: `rotate(${fixture.rotation || 0}) translate(${-size * 0.68} ${-size * 0.68}) scale(${size * 1.36 / 24})`, class: "icon"});
+      else if (hasOwnSymbol(fixture.type)) {
+        const direction = fixtureBeam(fixture, output, room, overlays).dir;
+        const symbol = add(group, "g", {...(bar ? {} : {transform: `scale(${radius / 13})`}), class: "fixture-symbol"});
+        symbol.innerHTML = bar ? barSymbol({length: (fixture.length ?? 1) * scale, segments: fixture.segments, cells: output?.cells, rotation: fixture.rotation || 0,
+          thickness: Math.max(9, Math.min(16, scale * 0.12)), color: output?.level ? colorOf(output).map(Math.round) : null, direction}) : spotSymbol({...fixture, direction});
+      }
+      const icon = isMovingHead(fixture.type) || hasOwnSymbol(fixture.type) ? null : add(group, "g", {transform: `rotate(${fixture.rotation || 0}) translate(${-size * 0.68} ${-size * 0.68}) scale(${size * 1.36 / 24})`, class: "icon"});
       if (icon) icon.innerHTML = fixtureTypeIconPaths[fixture.type] ?? fixtureTypeIconPaths["led-par"];
-      add(group, "text", {y: radius + 13, class: "label", "data-localized": ""}, fixture.short || fixture.name);
-      if (options.addresses && fixture.address) add(group, "text", {y: radius + 25, class: "label address"}, fixture.address);
+      // The name of a turned bar stands below its lower end.
+      const below = radius + (bar ? Math.abs(barDirection(fixture)[1]) * (fixture.length ?? 1) * scale / 2 : 0);
+      add(group, "text", {y: below + 13, class: "label", "data-localized": ""}, fixture.short || fixture.name);
+      if (options.addresses && fixture.address) add(group, "text", {y: below + 25, class: "label address"}, fixture.address);
     });
     for (const {axis, at} of data.guides ?? []) {
       add(svg, "line", axis === "x" ? {x1: at * scale, y1: 0, x2: at * scale, y2: depth, class: "guide"} : {x1: 0, y1: at * scale, x2: width, y2: at * scale, class: "guide"});
@@ -490,6 +528,7 @@ async function perspectiveView(host, controller) {
     person: keep(new THREE.MeshStandardMaterial({color: 0x8d97a5, roughness: 0.7})),
     flame: keep(new THREE.MeshBasicMaterial({color: 0xffc86b})),
     selected: keep(new THREE.LineBasicMaterial({color: 0x4fb3ff})),
+    litArea: keep(new THREE.LineBasicMaterial({color: 0xffd27a, depthTest: false})),
     outside: keep(new THREE.MeshStandardMaterial({color: 0x15171b, roughness: 1})),
     outline: keep(new THREE.LineBasicMaterial({color: 0x3c4450, transparent: true, opacity: 0.6}))
   };
@@ -813,15 +852,49 @@ async function perspectiveView(host, controller) {
       const group = new THREE.Group();
       if (!layer.locked) group.userData.key = `f:${fixture.id}`;
       group.position.set(...beam.origin);
-      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.36, 16), data.selected === `f:${fixture.id}` ? materials.bodySelected : materials.body);
+      const picked = data.selected === `f:${fixture.id}` || controller.selection().includes(`f:${fixture.id}`);
+      const material = picked ? materials.bodySelected : materials.body;
       const level = output?.level ?? 0;
       const color = new THREE.Color(...colorOf(output).map(value => value / 255));
-      const lens = new THREE.Mesh(new THREE.CircleGeometry(0.14, 20), new THREE.MeshBasicMaterial({color: level ? color : new THREE.Color(0x30343a)}));
-      lens.position.y = -0.181;
-      lens.rotation.x = Math.PI / 2;
-      body.add(lens);
       const aim = new THREE.Vector3(...beam.dir);
-      body.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), aim);
+      const bar = isBar(fixture.type);
+      let body;
+      if (bar) {
+        // Bars: true length, one light field per segment of the DMX mode.
+        const length = fixture.length ?? 1;
+        const count = Math.max(1, fixture.segments || 0);
+        body = new THREE.Mesh(new THREE.BoxGeometry(length, 0.1, 0.1), material);
+        for (let index = 0; index < count; index++) {
+          const cell = output?.cells ? output.cells[index] : level ? colorOf(output) : null;
+          const lit = cell?.some(value => value > 3);
+          const field = new THREE.Mesh(new THREE.PlaneGeometry(length / count * 0.88, 0.075), new THREE.MeshBasicMaterial({color: lit ? new THREE.Color(...cell.map(value => value / 255)) : new THREE.Color(0x30343a)}));
+          field.position.set(-length / 2 + length / count * (index + 0.5), -0.051, 0);
+          field.rotation.x = Math.PI / 2;
+          body.add(field);
+        }
+        const [right, front] = barDirection(fixture);
+        const along = new THREE.Vector3(right, 0, front);
+        const up = aim.clone().negate();
+        along.addScaledVector(up, -along.dot(up)).normalize();
+        body.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(along, up, new THREE.Vector3().crossVectors(along, up)));
+      } else {
+        const long = fixture.type === "profile-spot" || fixture.type === "followspot";
+        const height = long ? 0.62 : 0.36;
+        body = new THREE.Mesh(new THREE.CylinderGeometry(long ? 0.12 : 0.16, long ? 0.11 : 0.2, height, 16), material);
+        const lens = new THREE.Mesh(new THREE.CircleGeometry(long ? 0.09 : 0.14, 20), new THREE.MeshBasicMaterial({color: level ? color : new THREE.Color(0x30343a)}));
+        lens.position.y = -height / 2 - 0.001;
+        lens.rotation.x = Math.PI / 2;
+        body.add(lens);
+        body.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), aim);
+      }
+      // Selected fixtures show their lit area even when they are dark.
+      const area = picked && data.options?.lit !== false ? fixtureLight(fixture, output, room, data.overlays, data.aims)?.area : null;
+      if (area) {
+        const outline = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(area.points.map(([x, z]) => new THREE.Vector3(x, 0.03, z))), materials.litArea);
+        outline.renderOrder = 5;
+        outline.raycast = () => {};
+        dynamic.add(outline);
+      }
       group.add(body);
       if (beam.beam && level > 0.01) {
         const radius = Math.tan(beam.angle * Math.PI / 360) * beam.reach;
@@ -1071,7 +1144,7 @@ export function createStageView(host, {onError, editable = false, onSelect, onCh
     if (!next) return;
     try {
       renderer = next === "3d" ? await perspectiveView(host, controller)
-        : next === "front" ? frontView(host, controller, {fixtureHeight, fixtureBeam}) : topView(host, controller);
+        : next === "front" ? frontView(host, controller, {fixtureHeight, fixtureBeam, fixtureLight, barDirection}) : topView(host, controller);
       if (mode !== next) { renderer.destroy(); return; }
       renderer.render(last);
     } catch (error) {
