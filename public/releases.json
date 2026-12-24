@@ -6,6 +6,105 @@
   ],
   "versions": [
     {
+      "line": "0.27",
+      "builds": [
+        {
+          "version": "0.27.0",
+          "releaseDate": "2026-12-24",
+          "overview": {
+            "label": {
+              "de": "Moving Heads im Bühnenplan ausrichten",
+              "en": "Aim moving heads in the stage plan"
+            },
+            "text": {
+              "de": "Der Bühnenplan kennt jetzt Montageart, Montagehöhe und Grundausrichtung deiner Moving Heads. Lege Zielpunkte wie das Rednerpult an, lass Pan und Tilt berechnen und speichere die Werte als Positionspreset.",
+              "en": "The stage plan now knows the mounting type, mounting height and basic orientation of your moving heads. Add aiming points such as a lectern, let PGB Light calculate pan and tilt, and save the values as a position preset."
+            }
+          },
+          "sections": {
+            "new": [
+              {
+                "label": {
+                  "de": "Zielpunkte mit berechnetem Pan und Tilt",
+                  "en": "Aiming points with calculated pan and tilt"
+                },
+                "text": {
+                  "de": "„Zielpunkt hinzufügen“ setzt einen Punkt mit Namen und Höhe in den Plan. PGB Light berechnet für jeden Moving Head die passenden Werte aus Montage und Geräteprofil. Ist ein Punkt nicht erreichbar oder fehlt eine Angabe, steht der Grund dabei. Ausgewählte Geräte speicherst du gemeinsam als Positionspreset.",
+                  "en": "Add aiming point places a named point with a height in the plan. PGB Light calculates the values for each moving head from its mounting and device profile. If a point is out of reach or information is missing, the reason is shown. Save the selected devices together as a position preset."
+                }
+              },
+              {
+                "label": {
+                  "de": "Montageart und Bewegungsbereich je Gerät",
+                  "en": "Mounting type and movement range per device"
+                },
+                "text": {
+                  "de": "Wähle Boden, Stativ, Traverse oder Decke. Pan- und Tilt-Bereich kommen aus dem Geräteprofil oder lassen sich aus der Anleitung eintragen. Für Algam MW19x15Z und MW19x15ZX sind 540° und 270° aus den Herstelleranleitungen hinterlegt. Pan und Tilt lassen sich umkehren.",
+                  "en": "Choose floor, stand, truss or ceiling. Pan and tilt ranges come from the device profile or can be entered from the manual. For the Algam MW19x15Z and MW19x15ZX, 540° and 270° are included from the manufacturer’s manuals. Pan and tilt can be reversed."
+                }
+              },
+              {
+                "label": {
+                  "de": "Vorderansicht für Montagehöhen",
+                  "en": "Front view for mounting heights"
+                },
+                "text": {
+                  "de": "Die neue Ansicht „Vorne“ zeigt den Raum maßstäblich vom Publikum aus. Höhen von Scheinwerfern und Zielpunkten änderst du dort durch Ziehen oder rechts als Zahl.",
+                  "en": "The new Front view shows the room to scale from the audience. Change the heights of lights and aiming points by dragging them or by entering a number in the inspector."
+                }
+              }
+            ],
+            "improved": [
+              {
+                "label": {
+                  "de": "Unterscheidbare Symbole für Moving Heads",
+                  "en": "Distinct symbols for moving heads"
+                },
+                "text": {
+                  "de": "Spot, Wash, Beam und Hybrid haben im 2D-Plan eigene Symbole in einem einheitlichen Stil. Sie zeigen Montage und berechnete Kopfrichtung. DMX-Adressen blendest du bei Bedarf ein.",
+                  "en": "Spot, wash, beam and hybrid have their own symbols in a consistent style in the 2D plan. They show the mounting and the calculated head direction. DMX addresses can be shown when needed."
+                }
+              }
+            ],
+            "known": [
+              {
+                "label": {
+                  "de": "Schwenkrichtung an der Anlage prüfen",
+                  "en": "Check the movement direction on site"
+                },
+                "text": {
+                  "de": "Die Berechnung wurde ohne angeschlossene Scheinwerfer geprüft. Kontrolliere Pan- und Tilt-Richtung jedes Moving Heads einmal bei freiem Bewegungsraum, bevor du ein Positionspreset in einer Veranstaltung verwendest.",
+                  "en": "The calculation was tested without connected lights. Check the pan and tilt direction of each moving head once with clear space around it before you use a position preset at an event."
+                }
+              },
+              {
+                "label": {
+                  "de": "Bearbeiten im Plan sendet kein DMX",
+                  "en": "Editing the plan does not send DMX"
+                },
+                "text": {
+                  "de": "Montage, Zielpunkte und das Speichern eines Positionspresets ändern weder gespeicherte Szenen noch die laufende DMX-Ausgabe. Die Werte wirken erst, wenn du das Preset im Programmer anwendest und wie gewohnt ausgibst.",
+                  "en": "Mounting, aiming points and saving a position preset change neither stored scenes nor the running DMX output. The values only take effect when you apply the preset in the Programmer and output it as usual."
+                }
+              }
+            ],
+            "practice": [
+              {
+                "label": {
+                  "de": "So richtest du Moving Heads auf einen Punkt aus",
+                  "en": "Aim moving heads at a point"
+                },
+                "text": {
+                  "de": "Öffne Programmieren → Bühne und Raum → 2D. Wähle jeden Moving Head und trage Montageart, Höhe und Grundausrichtung ein. Setze den Zielpunkt, prüfe die berechneten Werte und wähle „Als Positionspreset speichern“. Wähle danach im Programmer die Geräte und wende das Preset an. Ältere Projekte öffnen unverändert, fehlende Montageangaben bleiben auf automatisch.",
+                  "en": "Open Program → Stage and room → 2D. Select each moving head and enter mounting type, height and basic orientation. Place the aiming point, check the calculated values and choose Save as position preset. Then select the devices in the Programmer and apply the preset. Older projects open unchanged, and missing mounting details stay on automatic."
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
       "line": "0.26",
       "builds": [
         {
