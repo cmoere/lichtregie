@@ -14,6 +14,8 @@ const {connectedUsbDevices} = require("./lib/usb-devices.cjs");
 const {createOutputManager,assertProtectedOutputs} = require("./lib/multi-output.cjs");
 const {createProfileAi} = require("./lib/profile-ai.cjs");
 const {createLocalAssistant} = require("./lib/local-assistant.cjs");
+const {createAiTools} = require("./lib/ai-tools.cjs");
+const {createPhonePhotos} = require("./lib/phone-photo.cjs");
 const {createBuiltinAi} = require("./lib/builtin-ai.cjs");
 const {getLocalKnowledge} = require("./lib/local-knowledge.cjs");
 const {createInventoryApi} = require("./lib/inventory-api.cjs");
@@ -49,6 +51,8 @@ const outputs = createOutputManager({euroliteUsb, assertOutputAllowed:(definitio
 }});
 let profileAi;
 let localAssistant;
+let aiTools;
+let phonePhotos;
 let builtinAi;
 let regieLink;
 // llama.cpp cannot open model files below paths with umlauts on Windows (e.g. C:\Users\Jürgen):
@@ -74,6 +78,7 @@ const firebaseWorkspace = createFirebaseWorkspace({emulator:firebaseEmulator,
   cacheRelease:(scope,entry)=>showWorkspace.cacheRelease(scope,entry)});
 const scripts = ["ask-dialog", "show-model", "patch-model", "universe-output", "profile-model", "fixture-library", "fixture-catalogue",
   "gdtf-import", "profile-ai", "patch-grid", "profile-controls", "inventory", "icons", "inventory-planning", "inventory-operations",
+  "phone-photo", "photo-envelope", "photo-match", "scene-draft", "service-order", "project-check", "floor-plan", "ai-tools",
   "room-layout", "moving-head-geometry", "moving-head-aim", "moving-head-symbols", "moving-head-panel", "stage-front-view",
   "technical-table", "workspace", "workspace-data", "live-groups", "room-light", "touch-panel", "stage-tools", "event-log", "brand-assets", "local-assistant",
   "print-document", "print-stand", "print-center", "print-sources", "label-editor", "label-model", "monitor-window","firebase-workspace",
@@ -81,7 +86,7 @@ const scripts = ["ask-dialog", "show-model", "patch-model", "universe-output", "
   "commands", "keyboard-settings", "programmer-command", "show-project", "remote-workspace", "show-merge",
   "music-model", "music-audio", "music-engine", "music-workspace", "timecode", "ltc-worklet", "i18n", "safety-guide", "safety-procedures",
   "protocol-model", "protocol-workspace", "lucide-icons", "update-settings", "lightkey-archive", "lightkey-import", "lightkey-engine", "lightkey-workspace", "lightkey-control", "lightkey-effects", "lightkey-fixtures", "lightkey-palette", "lightkey-ui", "lightkey-controls", "streamdeck", "streamdeck-model", "streamdeck-hid", "help", "app-lock", "builtin-ai", "fixture-type-icons", "fixture-catalogue-worker", "manufacturers", "inspection-page", "inspection-controls", "protocol-photos", "scan-qr", "language-flags", "project-library", "demo-project", "stage-view", "room-model", "room-props", "stage-share", "qr-code", "three", "print-stand", "eyedropper", "history", "ambient", "ambient-colors"];
-const styles = ["fixture-library", "profile-ai", "patch-grid", "profile-controls", "inventory", "inventory-planning", "inventory-operations",
+const styles = ["ai-tools", "fixture-library", "profile-ai", "patch-grid", "profile-controls", "inventory", "inventory-planning", "inventory-operations",
   "technical-table", "workspace", "local-assistant", "print-center", "label-editor", "monitor-window", "music-workspace","inspection","operator-design","lightkey","streamdeck","help","app-lock","builtin-ai","start-page","stage-view","ambient"];
 const publicFiles = new Map([
   ["/", ["index.html", "text/html; charset=utf-8"]],
@@ -321,6 +326,18 @@ async function route(req, res) {
     }
     if (builtinAi.matches(req)) return await builtinAi.handle(req, res, {response});
     if (profileAi.matches(req)) return await profileAi.handle(req, res, {response});
+    if (req.method === "POST" && req.url === "/phone-photo") {
+      try {
+        const {action, body} = await requestJson(req);
+        return response(res, 200, await phonePhotos.run(action, body));
+      } catch (error) {
+        return response(res, error.status || 400, {error: error.message, ...(error.signIn ? {signIn: true} : {})});
+      }
+    }
+    if (aiTools.matches(req)) {
+      if (openingOutputs || outputs.busy) return response(res, 409, {error: "Lokale Analyse pausiert während der DMX-Ausgabe."});
+      return await aiTools.handle(req, res, {response, requestJson});
+    }
     if (localAssistant.matches(req)) {
       if (req.method==="POST" && ["/local-assistant/chat","/local-assistant/document"].includes(req.url) &&
            (openingOutputs || outputs.busy)) {
@@ -431,6 +448,8 @@ async function startServer({inventoryPath = process.env.LICHTREGIE_INVENTORY_DB 
   // Desktop app: fetch the AI model in the background on its own, nobody has to start it.
   if (aiAutoDownload && process.env.PGB_LIGHT_AI_AUTO !== "0") builtinAi.autoStart();
   profileAi=createProfileAi({builtinAi,isLive:()=>Boolean(openingOutputs || outputs.busy),retrieveKnowledge:scope=>knowledge.retrieve(scope)});
+  aiTools=createAiTools({builtinAi});
+  phonePhotos=createPhonePhotos({relay:firebaseWorkspace.relay,cloudStatus:()=>firebaseWorkspace.cloudStatus()});
   localAssistant=createLocalAssistant({knowledge,builtinAi,async authorizeProfile(token){
     const access=await inventory.run("auth-status",null,token);
     if (!access.account || !["admin","editor"].includes(access.role)) {
@@ -464,6 +483,8 @@ async function startServer({inventoryPath = process.env.LICHTREGIE_INVENTORY_DB 
 
 async function stopServer() {
   shuttingDown = true;
+  // Open photo links are withdrawn while the cloud session still exists.
+  await Promise.race([phonePhotos?.close(), new Promise(resolve => setTimeout(resolve, 1500).unref())]);
   const closed = new Promise((resolve, reject) => {
     server.close(error => error ? reject(error) : resolve());
     server.closeAllConnections();

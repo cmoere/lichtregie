@@ -1,3 +1,4 @@
+import {attachPhonePhoto} from "./phone-photo.mjs";
 import {uiLocale} from "./i18n.mjs";
 import {validateProfile} from "./profile-model.mjs";
 import {mountBuiltinAi} from "./builtin-ai.mjs";
@@ -250,6 +251,7 @@ export function mountProfileAI(container, {request, onDraft, onClose, findProfil
   const fileHelp = element("p", "PDF, Bild oder UTF-8-Text", "profile-ai-help");
   sourceOptions.append(field("Quelltext oder DMX-Tabelle", text), field("Dateien", files), fileHelp,
     field("Quelllinks für die manuelle Recherche", urls), field("Weitere Gerätehinweise", notes));
+  attachPhonePhoto(files, {kind: "profile"});
   const privacy = element("p", "Die KI wertet die Unterlagen auf diesem Computer aus – nichts wird ins Internet gesendet. Text in Bildern und Fotos wird automatisch erkannt. Quelllinks dienen als Verweise.", "profile-ai-help");
   const actions = element("div", "", "profile-ai-actions");
   const start = button("Mit KI auswerten", "profile-ai-primary");

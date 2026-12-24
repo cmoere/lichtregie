@@ -1,3 +1,4 @@
+import {attachPhonePhoto} from "./phone-photo.mjs";
 import {ask} from "./ask-dialog.mjs";
 import {assetTypes, constrainElement, createLabelLayout, inventoryLabelRows, labelFields, labelSizes, labelTemplates,
   labelTypes, labelUsesData, normalizeLayout, rasterDataUrl, renderLabel, resizeLayout} from "./label-model.mjs";
@@ -243,6 +244,7 @@ export function mountLabelEditor(container, {loadAssets, loadQr, onPrint, getLog
   const logoStatus = element("p", "", "le-note");
   const logoTools = element("details", "", "le-logo-tools");
   logoTools.append(element("summary", "Organisationslogo"), logoFile, toolbar(upload,restore), logoStatus);
+  attachPhonePhoto(logoFile, {kind: "logo", after: upload});
   const objectPanel = panel("Elemente", toolbar(control("Elementtyp",layerType),add), layers, props, logoTools);
   const workspace = element("div", "", "le-workspace");
   workspace.append(sourcePanel,stage,objectPanel);

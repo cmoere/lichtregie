@@ -31,6 +31,7 @@
   <link rel="stylesheet" href="/start-page.css">
   <link rel="stylesheet" href="/ambient.css">
   <link rel="stylesheet" href="/stage-view.css">
+  <link rel="stylesheet" href="/ai-tools.css">
   <link rel="stylesheet" href="/operator-design.css">
   <script src="/app.js" type="module"></script>
 </head>
@@ -110,6 +111,10 @@
   </section>
   <section class="pgb-page pgb-lightkey" data-lightkey hidden aria-labelledby="pgb-lightkey-title">
     <h2 id="pgb-lightkey-title">Lichtpult</h2>
+    <div class="pgb-ai-toolbar" data-lightkey-ai hidden>
+      <button type="button" data-ai-scene-lightkey>Szene beschreiben …</button>
+      <button type="button" data-ai-order-lightkey>Ablauf einlesen …</button>
+    </div>
     <div class="pgb-imported-desk">
       <div data-lightkey-desk></div>
       <div data-imported-stage-slot></div>
@@ -219,6 +224,7 @@
           <input type="search" data-room-object-search placeholder="Objekte suchen" aria-label="Bühnenobjekte suchen" aria-controls="pgb-room-add">
           <label>Hinzufügen <select id="pgb-room-add" data-room-add aria-label="Objekt hinzufügen"></select></label>
           <button type="button" data-aim-add>Zielpunkt hinzufügen</button>
+          <button type="button" data-ai-floorplan>Grundriss aus Foto …</button>
           <button type="button" data-dmx-draw-route>EUROLITE-Signalweg einzeichnen</button>
           <label data-plan-2d>Raster <select data-plan-grid aria-label="Rasterweite"><option value="0.25">25 cm</option><option value="0.5">50 cm</option><option value="1">1 m</option><option value="2">2 m</option></select></label>
           <label class="pgb-room-check" data-plan-2d><input type="checkbox" data-plan-snap> Am Raster ausrichten</label>
@@ -319,11 +325,13 @@
       </div>
       <button class="lp-draft-output" type="button" data-draft-output disabled>Entwurf live ausgeben</button>
       <div data-quick-scene-form></div>
+      <button type="button" data-ai-scene>Szene beschreiben …</button>
     </section>
     <section class="lp-panel lp-cues" aria-label="Cue-Liste">
       <div class="lp-titlebar">
         <h2>Szenenfolge</h2>
         <button type="button" data-new-cue>Neue Szene</button>
+        <button type="button" data-ai-order>Ablauf einlesen …</button>
       </div>
       <ol class="lp-list" data-cues></ol>
       <div class="lp-order" aria-label="Szenenfolge sortieren">
@@ -345,6 +353,10 @@
   </div>
 <section class="lp-panel lp-dmx" id="lp-patch" data-patch hidden aria-labelledby="lp-patch-heading">
   <h2 id="lp-patch-heading">DMX-Patch</h2>
+  <div class="pgb-ai-toolbar">
+    <button type="button" data-ai-check>Projekt prüfen</button>
+    <button type="button" data-ai-device>Gerät per Foto prüfen …</button>
+  </div>
   <div data-patch-grid></div>
   <fieldset data-manual-patch aria-label="Manuelle Kanalzuordnung">
     <details>

@@ -1,6 +1,7 @@
 import {ask} from "./ask-dialog.mjs";
 import {uiLocale} from "./i18n.mjs";
 import {mountBuiltinAi} from "./builtin-ai.mjs";
+import {attachPhonePhoto} from "./phone-photo.mjs";
 const base = "/local-assistant/";
 const storageKey = "pgb-light-local-assistant-v1";
 const textLimit = 150_000;
@@ -266,6 +267,7 @@ export function mountLocalAssistant(container, {apiKey}) {
   const conversation = [];
   const questionInput = elements.form.elements.question;
   let modelDetails;
+  let phoneButton;
   let statusRequest;
   let activeRequest;
   let attachment;
@@ -318,6 +320,7 @@ export function mountLocalAssistant(container, {apiKey}) {
     elements.abort.hidden = !busy;
     elements.model.disabled = busy || Boolean(statusRequest) || !elements.model.options[0]?.value;
     elements["image-button"].disabled = !vision || busy || readingImage;
+    if (phoneButton) phoneButton.disabled = elements["image-button"].disabled;
     elements["image-remove"].hidden = !attachment;
     elements["image-remove"].disabled = busy || readingImage;
     elements["image-name"].textContent = attachment?.name ?? "";
@@ -587,6 +590,7 @@ export function mountLocalAssistant(container, {apiKey}) {
     questionInput.focus();
   });
   elements["image-button"].addEventListener("click", () => elements["image-file"].click());
+  phoneButton = attachPhonePhoto(elements["image-file"], {kind: "assistant", after: elements["image-button"]});
   elements["image-remove"].addEventListener("click", () => {
     attachment = undefined;
     updateChatControls();

@@ -1,3 +1,4 @@
+import {attachPhonePhoto} from "./phone-photo.mjs";
 import {recordHistory} from "./history.mjs";
 import {attachIcon} from "./icons.mjs";
 import {createCalibrationLabel} from "./label-model.mjs";
@@ -207,6 +208,8 @@ export function mountPrintCenter(container, {getData, getInventory, loadQr, getL
   dateInput.setAttribute("aria-label", "Eigenes Datum");
   dateInput.addEventListener("change", () => setSetting("date", dateInput.value));
   const logoInput = input("file", {accept:"image/png,image/jpeg,image/webp,image/gif", hidden:true});
+  const logoPick = button("Logo auswählen", () => logoInput.click(), "upload");
+  queueMicrotask(() => attachPhonePhoto(logoInput, {kind: "logo", after: logoPick}));
   logoInput.addEventListener("change", async () => {
     const targetDraft = draft;
     const file = logoInput.files[0];
@@ -225,7 +228,7 @@ export function mountPrintCenter(container, {getData, getInventory, loadQr, getL
     if (known) setSetting("logo",known);
   },"lamp");
   const branding = details("Titel und Seitenkopf", ...Object.values(titleControls).map(control => control.field), field("Datum", dateChoice), dateInput,
-    wrap("div", "pc-actions", button("Logo auswählen", () => logoInput.click(), "upload"), ...(getLogo?[projectLogo]:[]), logoClear, logoInput));
+    wrap("div", "pc-actions", logoPick, ...(getLogo?[projectLogo]:[]), logoClear, logoInput));
 
   const paperChoice = choice([], value => updatePaper(value));
   const orientationChoice = choice(selectOptions.orientation, value => setSetting("orientation", value));

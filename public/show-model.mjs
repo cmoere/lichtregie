@@ -57,6 +57,25 @@ export function newLight() {
   return {...defaults};
 }
 
+/** Applies basic values (level, colour, pan …) to a look, including the profile channels of the fixture. */
+export function changeLight(light, fixture, patch) {
+  Object.assign(light, patch);
+  for (const channel of profileMode(fixture)?.channels ?? []) {
+    if (channel.ranges.length || channel.pixel) continue;
+    const property = channel.function === "dimmer" ? "level" : channel.function;
+    const colorIndex = ["red", "green", "blue"].indexOf(channel.function);
+    const fraction = colorIndex >= 0 && patch.color ? parseInt(patch.color.slice(1 + colorIndex * 2, 3 + colorIndex * 2), 16) / 255
+      : Number.isFinite(patch[property]) ? patch[property] / (["gobo", "shutter"].includes(property) ? 255 : 100) : null;
+    if (fraction !== null) {
+      light.values ||= {};
+      const offset = (channel.min ?? 0) * (channel.fine ? 256 : 1);
+      const high = (channel.max ?? 255) * (channel.fine ? 256 : 1) + (channel.fine ? 255 : 0);
+      light.values[channel.id] = Math.round(offset + (high - offset) * fraction);
+    }
+  }
+  return light;
+}
+
 export function normalizeLight(light) {
   if (!light || !validNumber(light.level, 100) || typeof light.color !== "string" || !/^#[\da-f]{6}$/i.test(light.color)) return null;
   const clean = newLight();

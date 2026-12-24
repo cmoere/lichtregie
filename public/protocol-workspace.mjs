@@ -4,6 +4,7 @@ import {localize} from "./i18n.mjs";
 import {protocolTypes,protocolStates,protocolOutcomes,protocolChecks,protocolDay,displayProtocolDay,protocolTargetName} from "./protocol-model.mjs";
 import {mountInspectionControls} from "./inspection-controls.mjs";
 import {mountProtocolPhotos} from "./protocol-photos.mjs";
+import {attachPhonePhoto} from "./phone-photo.mjs";
 
 const el = (tag, text, className) => {
   const node = document.createElement(tag);
@@ -270,6 +271,8 @@ export function mountProtocols(host,{inventory, getContext, openPrint, signIn, p
     const addCheck = button("Prüfpunkt hinzufügen",()=>{appendCheck();change();},"plus");
     const photos = mountProtocolPhotos({initial:saved?.photos,editable,onChange:change,
       onBusy:busy=>{preparingPhotos=busy;updateActions();}});
+    const photoInput = editable && photos.element.querySelector("input[type=file]");
+    if (photoInput) attachPhonePhoto(photoInput,{kind:"protocol"});
     function onlyValidTypes(wanted) {
       const hasTarget = saved ? Boolean(saved.target) : Boolean(target.value);
       const available = hasTarget ? choices : choices.filter(([id])=>!["inspection","maintenance"].includes(id));

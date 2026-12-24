@@ -1191,6 +1191,47 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
       else if (on) appLocked = appLocked || lock.byApp === true;
       else if (appLocked) { appLocked = false; lock.byApp = false; setLock(false, {quiet: true}); }
     },
+    /** Existing cues as [{id, name}] for matching a service order. */
+    cueNames() { return Object.entries(program.cues).map(([id, cue]) => ({id, name: cue.name})); },
+    get locked() { return isLocked(); },
+    /**
+     * Adds a live page with one button per look. looks: [{name, fade, cue (existing cue ID or null),
+     * changes: [{fixtures: [fixture IDs], level, color}]}]. Nothing is switched on by this.
+     */
+    addLooks({page: pageName, looks}) {
+      if (isLocked()) throw Error(localize("Der Lightkey-Bereich ist gesperrt."));
+      const prepared = looks.map(look => {
+        if (look.cue && program.cues[look.cue]) return {...look, preset: null};
+        const fixtures = {};
+        for (const change of look.changes) for (const [uuid, info] of Object.entries(program.fixtures)) {
+          if (!change.fixtures.includes(info.fixture)) continue;
+          const colored = change.color && Object.keys(info.map?.color ?? {}).length > 0;
+          fixtures[uuid] = {features: colored ? ["Intensity", "Color"] : ["Intensity"], custom: {}, segments: [{intensity: change.level / 100,
+            ...(colored ? {color: [1, 3, 5].map(index => parseInt(change.color.slice(index, index + 2), 16) / 255)} : {})}]};
+        }
+        if (!Object.keys(fixtures).length) throw Error(localize("Die gewählten Geräte sind im Lightkey-Bereich noch nicht übernommen."));
+        return {...look, cue: null, preset: {name: look.name, fixtures, effects: []}};
+      });
+      let page = program.pages.find(item => item.name === pageName);
+      if (!page) program.pages.push(page = {id: uid(), name: pageName, fade: .3, priority: 0, items: []});
+      for (const look of prepared) {
+        let cueId = look.cue;
+        if (!cueId) {
+          const presetId = uid();
+          cueId = uid();
+          program.presets[presetId] = look.preset;
+          program.cues[cueId] = {name: look.name, items: [{kind: "preset", id: presetId}], fadeIn: look.fade, fadeOut: look.fade, hold: -1, priority: 0, intensity: 1,
+            curve: "linear", startup: false, shutdown: false, modifiers: {}};
+        }
+        page.items.push({kind: "button", id: `${page.id}-${uid().slice(0, 8)}`, cue: cueId, rect: freeSlot(page), color: null, behavior: "toggle"});
+      }
+      engine.setProgram(program);
+      persist();
+      tab = "live";
+      showPage(page.id);
+      render();
+      return prepared.filter(look => look.preset).length;
+    },
     /** Stream Deck: what can be put on keys. */
     catalog() {
       const used = new Map();

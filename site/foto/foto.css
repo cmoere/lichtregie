@@ -1,0 +1,9 @@
+#photo-form { display:grid; gap:14px; }
+#photo-form img { display:block; max-width:100%; max-height:60vh; margin:auto; border-radius:12px; }
+#photo-form button, #photo-form .photo-pick { display:flex; align-items:center; justify-content:center; min-height:54px; padding:10px 18px; border:1px solid #4b7f86;
+  border-radius:12px; background:transparent; color:inherit; font:600 17px system-ui, sans-serif; cursor:pointer; }
+#photo-form .primary { background:#2f6b73; color:#fff; }
+#photo-form button:disabled { opacity:.55; }
+#photo-form input[type=file] { position:absolute; width:1px; height:1px; opacity:0; }
+#photo-form .photo-pick:focus-within { outline:3px solid #4fb3ff; outline-offset:2px; }
+#photo-privacy { font-size:14px; opacity:.8; }

@@ -1,6 +1,6 @@
 import {ask, tell} from "./ask-dialog.mjs";
 import {
-  channelNames, cueLimit, deviceProfiles, effectProperties, effects, emptyChannels, fixtureLimit,
+  changeLight, channelNames, cueLimit, deviceProfiles, effectProperties, effects, emptyChannels, fixtureLimit,
   interpolateLights, legacyFixtures, macroCommands, moveCue, newLight, normalizeCues, normalizeFixture,
   profileChannels, restoreProject, supports, validNumber, validatePatch
 } from "./show-model.mjs";
@@ -10,6 +10,9 @@ import {normalizeProfile} from "./profile-model.mjs";
 import {assertSafeProfiles, identifyDimmer, incidentFixturePatch,outputUniverseLevels,previewUniverseLevels} from "./universe-output.mjs";
 import {normalizeRoomLight, roomLightModes} from "./room-light.mjs";
 import {mountFixtureLibrary} from "./fixture-library.mjs";
+import {attachPhonePhoto,configurePhonePhoto} from "./phone-photo.mjs";
+import {createAiDialogs} from "./ai-tools.mjs";
+import {checkProject} from "./project-check.mjs";
 import {mountInventory} from "./inventory.mjs";
 import {attachActionIcon, attachFixtureIcon, attachIcon} from "./icons.mjs";
 import {installEyedroppers} from "./eyedropper.mjs";
@@ -898,21 +901,7 @@ function pauseFade() {
 }
 function editLight(patch) {
   for (const index of selected) {
-    const light = draftLights[index];
-    Object.assign(light, patch);
-    for (const channel of profileMode(state.fixtures[index])?.channels ?? []) {
-      if (channel.ranges.length || channel.pixel) continue;
-      const property = channel.function === "dimmer" ? "level" : channel.function;
-      const colorIndex = ["red", "green", "blue"].indexOf(channel.function);
-      const fraction = colorIndex >= 0 && patch.color ? parseInt(patch.color.slice(1 + colorIndex * 2, 3 + colorIndex * 2), 16) / 255
-        : Number.isFinite(patch[property]) ? patch[property] / (["gobo", "shutter"].includes(property) ? 255 : 100) : null;
-      if (fraction !== null) {
-        light.values ||= {};
-        const offset = (channel.min ?? 0) * (channel.fine ? 256 : 1);
-        const high = (channel.max ?? 255) * (channel.fine ? 256 : 1) + (channel.fine ? 255 : 0);
-        light.values[channel.id] = Math.round(offset + (high - offset) * fraction);
-      }
-    }
+    changeLight(draftLights[index], state.fixtures[index], patch);
   }
   draftDirty = true;
   if (workstation?.mode==="remote") remoteWorkspace?.schedule();
@@ -1436,6 +1425,8 @@ function applyPixelEffect(effect) {
 
 var stageOutputs = new Map();
 function updateLiveStage() {
+  // Drafts belong to building the show, not to playing it.
+  field("lightkey-ai").hidden = !lightkeyWorkspace?.inUse || lightkeyWorkspace.locked || field("lightkey-desk").dataset.tab === "live";
   const slot = view === "live" ? field("classic-stage-slot") :
     view === "lightkey" && field("lightkey-desk").dataset.tab === "live" ? field("imported-stage-slot") : null;
   liveStage.hidden = root.dataset.navMode !== "simple" || !slot || !state.fixtures.length;
@@ -4700,7 +4691,9 @@ function openRoomSettings() {
     roomChanged();
     status(values.template==="keep" ? "Raumgröße geändert – alle Positionen bleiben in Metern erhalten." : `Raum aus der Vorlage „${roomTemplates[values.template]}“ erstellt. Jetzt Objekte verschieben und Scheinwerfer platzieren.`);
   },({actions})=>{
-    actions.prepend(button("Grundriss-Bild …",()=>file.click()),button("Grundriss entfernen",()=>{planImage=null;note.textContent="Grundriss wird beim Übernehmen entfernt.";}));
+    const pick=button("Grundriss-Bild …",()=>file.click());
+    queueMicrotask(()=>attachPhonePhoto(file,{kind:"plan",after:pick}));
+    actions.prepend(pick,button("Grundriss entfernen",()=>{planImage=null;note.textContent="Grundriss wird beim Übernehmen entfernt.";}));
   });
   form.template.form.insertBefore(note,form.template.form.querySelector("[role=alert]"));
   form.template.form.append(file);
@@ -4748,6 +4741,99 @@ field("room-image").addEventListener("click",async()=>{
     status("Ansicht als Bild gespeichert.");
   } catch (error) { status(error.message,"warning"); }
 });
+
+// Photos from the phone and drafts from photos and descriptions. All of it prepares suggestions;
+// scenes and the DMX output change only through the existing programmer and cue functions.
+async function localPost(path,data,timeout) {
+  const response=await fetch(path,{method:"POST",headers:{"X-Lichtpult-Key":dmxKey,"Content-Type":"application/json"},body:JSON.stringify(data),signal:AbortSignal.timeout(timeout)})
+    .catch(error=>{throw Error(error.name==="TimeoutError" ? "Die Auswertung hat zu lange gedauert. Versuche es mit weniger Text oder einem kleineren Bild." : "Die Verbindung zur lokalen App wurde unterbrochen.");});
+  const result=await response.json();
+  if (!response.ok) throw Object.assign(Error(result.error || "Die lokale Anfrage ist fehlgeschlagen."),{signIn:result.signIn===true,missingModel:result.missingModel===true});
+  return result;
+}
+configurePhonePhoto({request:(action,body)=>localPost("/phone-photo",{action,body},45000),openCloud:()=>{
+  for (const dialog of document.querySelectorAll("dialog[open]")) dialog.close();
+  showView("cloud");
+}});
+const aiDialogs=createAiDialogs({
+  request:(name,body)=>localPost(name==="document" ? "/local-assistant/document" : "/ai-tools/"+name,body,name==="ocr" || name==="document" ? 150000 : 600000),
+  aiReady:()=>localPost("/ai/builtin/status",{},5000).then(answer=>answer.installed===true,()=>false)
+});
+function draftAllowed() {
+  if (state.locked) throw Error("Dieses Projekt ist schreibgeschützt.");
+  if (incidentFrames || tester || busy) throw Error("Beende zuerst den Gerätetest oder den laufenden Vorgang.");
+}
+function applySceneDraft({name,fade,changes}) {
+  draftAllowed();
+  const keep=selected;
+  for (const {indexes,patch} of changes) { selected=new Set(indexes); editLight(patch); }
+  selected=keep;
+  renderSelection();
+  nameInput.value=name;
+  fadeInput.value=String(fade);
+  status(`Vorschlag „${name}“ steht im Programmer. Prüfe ihn und speichere ihn als Szene.`);
+}
+function applyOrderDraft({name,scenes}) {
+  draftAllowed();
+  if (state.cueLists.length>=31) throw Error("Dieses Projekt enthält bereits 32 Cue-Listen.");
+  const cues=scenes.slice(0,cueLimit).map(scene=>{
+    const existing=scene.cue===null ? null : state.cues[scene.cue];
+    if (existing) return {name:scene.name,fade:existing.fade,lights:cloneLook(existing.lights)};
+    const lights=state.fixtures.map(()=>newLight());
+    for (const {indexes,patch} of scene.changes) for (const index of indexes) changeLight(lights[index],state.fixtures[index],patch);
+    return {name:scene.name,fade:scene.fade,lights};
+  });
+  if (!selectCueList({id:crypto.randomUUID(),revision:1,name,cues})) throw Error("Die Liste wurde nicht angelegt, weil der Programmer noch ungespeicherte Werte enthält.");
+  status(`Cue-Liste „${name}“ mit ${cues.length} Szenen angelegt. Prüfe jede Szene vor dem Einsatz.`);
+}
+const lightkeyChanges=changes=>changes.map(({indexes,patch})=>({fixtures:indexes.map(index=>state.fixtures[index].id),...patch}));
+function openSceneDraft(lightkey=false) {
+  void aiDialogs.openScene({fixtures:state.fixtures,target:lightkey ? "Als Cue-Taste anlegen" : "In den Programmer übernehmen",onApply:draft=>{
+    if (!lightkey) return applySceneDraft(draft);
+    draftAllowed();
+    const page=localize("Entwürfe");
+    lightkeyWorkspace.addLooks({page,looks:[{name:draft.name,fade:draft.fade,cue:null,changes:lightkeyChanges(draft.changes)}]});
+    status(`Cue „${draft.name}“ auf der Seite „${page}“ angelegt. Er ist noch nicht eingeschaltet.`);
+  }});
+}
+function openOrderDraft(lightkey=false) {
+  const cues=lightkey ? lightkeyWorkspace.cueNames() : state.cues;
+  void aiDialogs.openOrder({fixtures:state.fixtures,cues,limit:cueLimit,onApply:({name,scenes})=>{
+    if (!lightkey) return applyOrderDraft({name,scenes});
+    draftAllowed();
+    const created=lightkeyWorkspace.addLooks({page:name,looks:scenes.map(scene=>({name:scene.name,fade:scene.fade,
+      cue:scene.cue===null ? null : cues[scene.cue].id,changes:lightkeyChanges(scene.changes)}))});
+    status(`Seite „${name}“ mit ${scenes.length} Tasten angelegt, davon ${created} neue Cues. Nichts davon ist eingeschaltet.`);
+  }});
+}
+function openCheckResult(action) {
+  if (action==="stage") { showView("setup"); setStageMode("2d"); return; }
+  showView({patch:"patch",outputs:"outputs"}[action] ?? "setup");
+}
+function applyFloorPlan({size,background,outerWalls,objects}) {
+  if (state.locked) throw Error("Dieses Projekt ist schreibgeschützt.");
+  const outer=outerWalls ? buildRoomTemplate("empty",{...normalizeRoom(state.room),...size}).objects : [];
+  if (state.overlays.length+outer.length+objects.length>300) throw Error("Im Raumplan ist kein Platz für so viele Objekte. Wähle weniger Treffer aus.");
+  rememberRoom();
+  resizeRoom(state,size);
+  const room=normalizeRoom(state.room);
+  const added=objects.map(item=>objectFromMeters(item,room)).filter(Boolean);
+  state.overlays.push(...outer,...added);
+  if (background.length<=2_000_000) state.room={...room,background:{src:background,opacity:0.35}};
+  roomSelection=null;
+  roomKeys=[];
+  setStageMode("2d");
+  roomChanged();
+  status(`Grundriss übernommen: ${outer.length+added.length} Objekte ergänzt. Mit „Rückgängig“ nimmst du alles zurück.`);
+}
+field("ai-scene").addEventListener("click",()=>openSceneDraft());
+field("ai-order").addEventListener("click",()=>openOrderDraft());
+field("ai-scene-lightkey").addEventListener("click",()=>openSceneDraft(true));
+field("ai-order-lightkey").addEventListener("click",()=>openOrderDraft(true));
+field("ai-check").addEventListener("click",()=>void aiDialogs.openCheck({findings:checkProject(state),open:openCheckResult}));
+field("ai-device").addEventListener("click",()=>aiDialogs.openDevicePhoto({fixtures:state.fixtures,selected:state.fixtures[[...selected][0]]?.id,
+  profiles:()=>library.getProfiles(),openProfile:profile=>library.open({page:"patch",profileId:profile.id,revision:profile.revision})}));
+field("ai-floorplan").addEventListener("click",()=>aiDialogs.openFloorPlan({room:normalizeRoom(state.room),hasWalls:state.overlays.some(item=>item.kind==="wall"),onApply:applyFloorPlan}));
 
 // Link with the plan for the QR code on the printed stage plan (kept up to date in the background).
 var stagePlanLink=null;
