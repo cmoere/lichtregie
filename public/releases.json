@@ -6,6 +6,127 @@
   ],
   "versions": [
     {
+      "line": "0.28",
+      "builds": [
+        {
+          "version": "0.28.0",
+          "releaseDate": "2026-12-24",
+          "overview": {
+            "label": {
+              "de": "Bühnenplan mit Raster, Ebenen und Mehrfachauswahl",
+              "en": "Stage plan with grid, layers and multiple selection"
+            },
+            "text": {
+              "de": "Der Raumplan hat jetzt einen eigenen Bearbeitungsmodus. Objekte rasten am Raster ein, mehrere Elemente lassen sich gemeinsam verschieben, ausrichten und verteilen, und Ebenen blendest du aus oder sperrst sie.",
+              "en": "The room plan now has its own editing mode. Objects snap to a grid, several items can be moved, aligned and distributed together, and layers can be hidden or locked."
+            }
+          },
+          "sections": {
+            "new": [
+              {
+                "label": {
+                  "de": "Raster und Hilfslinien",
+                  "en": "Grid and guides"
+                },
+                "text": {
+                  "de": "Wähle 25 cm, 50 cm, 1 m oder 2 m. Beim Verschieben in der 2D-Ansicht rasten Elemente ein und zeigen Hilfslinien zu anderen Objekten. Mit gedrückter Alt-Taste verschiebst du frei.",
+                  "en": "Choose 25 cm, 50 cm, 1 m or 2 m. When you move items in the 2D view, they snap to the grid and show guides to other objects. Hold Alt to move freely."
+                }
+              },
+              {
+                "label": {
+                  "de": "Mehrere Elemente gemeinsam bearbeiten",
+                  "en": "Edit several items together"
+                },
+                "text": {
+                  "de": "Shift+Klick, Shift+Ziehen oder „Rahmen ziehen“ wählt mehrere Elemente. Beim gemeinsamen Verschieben bleiben die Abstände erhalten. Ausrichten, gleichmäßiges Verteilen und Löschen sind jeweils ein Schritt für „Rückgängig“.",
+                  "en": "Shift+click, Shift+drag or Draw selection frame selects several items. Distances stay the same when you move them together. Aligning, distributing and deleting are one undo step each."
+                }
+              },
+              {
+                "label": {
+                  "de": "Ebenen",
+                  "en": "Layers"
+                },
+                "text": {
+                  "de": "Scheinwerfer, Zielpunkte, Gebäude, Bühne und Ausstattung, Traversen, Strom und DMX sowie Beschriftung und Maße lassen sich einzeln ausblenden oder sperren. Die Einstellung gilt für diesen Computer.",
+                  "en": "Lights, aiming points, building, stage and equipment, trusses, power and DMX, and labels and dimensions can each be hidden or locked. The setting applies to this computer."
+                }
+              },
+              {
+                "label": {
+                  "de": "Symbole für den DMX-Signalweg",
+                  "en": "Symbols for the DMX signal path"
+                },
+                "text": {
+                  "de": "Lichtrechner, USB-Extender-Sender, USB-Extender-Empfänger und USB-DMX-Interface stehen in der Objektauswahl. Der EUROLITE-Signalweg verwendet diese Symbole.",
+                  "en": "Lighting computer, USB extender sender, USB extender receiver and USB-DMX interface are available in the object list. The EUROLITE signal path uses these symbols."
+                }
+              }
+            ],
+            "improved": [
+              {
+                "label": {
+                  "de": "Plan zum Ansehen und Bearbeiten getrennt",
+                  "en": "Separate viewing and editing"
+                },
+                "text": {
+                  "de": "Der Plan öffnet ohne Werkzeuge und ist vor versehentlichem Verschieben geschützt. „Plan bearbeiten“ blendet Werkzeuge und Eigenschaften ein.",
+                  "en": "The plan opens without tools and is protected against accidental moves. Edit plan shows the tools and properties."
+                }
+              }
+            ],
+            "fixed": [
+              {
+                "label": {
+                  "de": "Rückgängig nach einem Projektwechsel",
+                  "en": "Undo after switching projects"
+                },
+                "text": {
+                  "de": "Nach dem Öffnen eines anderen Projekts konnte „Rückgängig“ den Raumplan des vorherigen Projekts zurückholen. Die Schritte werden jetzt beim Wechsel gelöscht.",
+                  "en": "After opening another project, Undo could bring back the room plan of the previous one. The steps are now cleared when you switch."
+                }
+              },
+              {
+                "label": {
+                  "de": "Unbekannte Planobjekte bleiben erhalten",
+                  "en": "Unknown plan objects are kept"
+                },
+                "text": {
+                  "de": "Symbole aus einer anderen Programmversion erscheinen als einfaches Objekt mit Namen, Lage und Größe, statt beim Laden zu entfallen.",
+                  "en": "Symbols from another version of the app appear as a plain object with name, position and size instead of being dropped when loading."
+                }
+              }
+            ],
+            "known": [
+              {
+                "label": {
+                  "de": "Planung ohne DMX-Ausgabe",
+                  "en": "Planning without DMX output"
+                },
+                "text": {
+                  "de": "Änderungen am Plan verändern weder gespeicherte Szenen noch die DMX-Ausgabe. Die Bedienung wurde ohne angeschlossene Scheinwerfer geprüft.",
+                  "en": "Changes to the plan alter neither stored scenes nor the DMX output. Operation was tested without connected lights."
+                }
+              }
+            ],
+            "practice": [
+              {
+                "label": {
+                  "de": "So bearbeitest du den Plan",
+                  "en": "How to edit the plan"
+                },
+                "text": {
+                  "de": "Öffne Programmieren → Bühne und Raum → 2D und wähle „Plan bearbeiten“. Stelle das Raster ein und sperre unter „Ebenen“ alles, was stehen bleiben soll, zum Beispiel Gebäude und Bühne. Wähle dann die Scheinwerfer aus und verschiebe oder verteile sie gemeinsam. Beende die Bearbeitung mit „Bearbeiten beenden“.",
+                  "en": "Open Program → Stage and room → 2D and choose Edit plan. Set the grid and use Layers to lock everything that should stay in place, such as building and stage. Then select the lights and move or distribute them together. Choose Finish editing when you are done."
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
       "line": "0.27",
       "builds": [
         {
