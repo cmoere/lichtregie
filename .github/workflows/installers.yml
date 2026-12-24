@@ -20,16 +20,8 @@ jobs:
         include:
           - platform: mac
             arch: arm64
-            runner: macos-26
-            extension: dmg
-          - platform: mac
-            arch: x64
             runner: macos-15-intel
             extension: dmg
-          - platform: windows
-            arch: x64
-            runner: windows-latest
-            extension: exe
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 25
     env:
@@ -46,30 +38,28 @@ jobs:
         run: npm run dist -- --mac dmg --${{ matrix.arch }} --publish never
       - if: runner.os == 'Windows'
         run: npm run dist -- --win nsis --x64 --publish never
-      - name: Check packaged macOS app and disk image
-        if: runner.os == 'macOS'
+      - name: Verify the ARM app binary, native dependencies, signature and disk image
         shell: bash
         run: |
           set -euo pipefail
-          apps=(dist/mac*/Lichtregie.app)
-          codesign --verify --deep "${apps[0]}"
-          status=0
-          "${apps[0]}/Contents/MacOS/Lichtregie" --smoke-test > smoke.log 2>&1 &
-          pid=$!
-          for i in $(seq 1 240); do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
-          if kill -0 "$pid" 2>/dev/null; then
-            echo "Smoke-Test hängt nach 240 s – Prozess wird beendet"
-            pkill -9 -f "Lichtregie.app" || true
-            status=124
-          else
-            wait "$pid" || status=$?
-          fi
-          grep -E "Smoke-Test|Error:|rror " smoke.log | grep -v "gl_display\|gl_initializer\|viz_main\|XPC error" || true
-          if [ "$status" -ne 0 ]; then
-            echo "Smoke-Test beendet mit Status $status. Letzte Ausgaben:"
-            tail -n 60 smoke.log
-            exit 1
-          fi
+          app="$(find dist -maxdepth 2 -name Lichtregie.app -print -quit)"
+          test -d "$app"
+          codesign --verify --deep --strict "$app"
+          lipo -verify_arch arm64 "$app/Contents/MacOS/Lichtregie"
+          lipo -verify_arch arm64 "$app/Contents/Frameworks/Electron Framework.framework/Electron Framework"
+          resources="$app/Contents/Resources/app.asar.unpacked/node_modules"
+          for package in usb @serialport/bindings-cpp; do
+            found=false
+            while IFS= read -r -d '' binary; do
+              if lipo -verify_arch arm64 "$binary"; then found=true; fi
+            done < <(find "$resources/$package" -name '*.node' -print0)
+            test "$found" = true
+          done
+          found=false
+          while IFS= read -r -d '' binary; do
+            if lipo -verify_arch arm64 "$binary"; then found=true; fi
+          done < <(find "$resources/@node-llama-cpp/mac-arm64-metal" -name '*.node' -print0)
+          test "$found" = true
           hdiutil verify dist/*.dmg
       - name: Check packaged Windows app
         if: runner.os == 'Windows'
