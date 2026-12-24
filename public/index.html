@@ -181,6 +181,7 @@
         <div class="pgb-segmented" role="group" aria-label="Ansicht des Geräteplans" data-stage-modes>
           <button type="button" data-stage-mode="plan" aria-pressed="true">Plan</button>
           <button type="button" data-stage-mode="2d" aria-pressed="false">2D</button>
+          <button type="button" data-stage-mode="front" aria-pressed="false">Vorne</button>
           <button type="button" data-stage-mode="3d" aria-pressed="false">3D</button>
         </div>
         <button type="button" data-stage-layout aria-pressed="false">Bühne anordnen</button>
@@ -195,6 +196,8 @@
           <span class="pgb-room-size" data-room-size></span>
           <input type="search" data-room-object-search placeholder="Objekte suchen" aria-label="Bühnenobjekte suchen" aria-controls="pgb-room-add">
           <label>Hinzufügen <select id="pgb-room-add" data-room-add aria-label="Objekt hinzufügen"></select></label>
+          <button type="button" data-aim-add>Zielpunkt hinzufügen</button>
+          <label class="pgb-room-check"><input type="checkbox" data-aim-addresses> DMX-Adressen</label>
           <span class="pgb-room-tools">
             <button type="button" class="pgb-icon-button" data-room-undo title="Rückgängig (Strg/Cmd+Z)" aria-label="Rückgängig" disabled></button>
             <button type="button" class="pgb-icon-button" data-room-redo title="Wiederholen (Strg/Cmd+Umschalt+Z)" aria-label="Wiederholen" disabled></button>

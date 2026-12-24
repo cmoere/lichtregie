@@ -34,7 +34,7 @@ export function mergeShows(base,local,remote,choices={}) {
         return result===undefined ? []:[[key,result]];
       }));
     }
-    if ([before,mine,theirs].every(Array.isArray) && ["cues","presets","cueLists","fixtures","macros","layers","markers"].includes(path.at(-1)) &&
+    if ([before,mine,theirs].every(Array.isArray) && ["cues","presets","cueLists","fixtures","macros","layers","markers","aimTargets"].includes(path.at(-1)) &&
         [before,mine,theirs].every(items=>items.every(item=>object(item) && typeof item.id==="string"))) {
       const baseOrder=ids(before),mineOrder=ids(mine),theirOrder=ids(theirs);
       const order=merge(baseOrder,mineOrder,theirOrder,[...path,"Reihenfolge"]);

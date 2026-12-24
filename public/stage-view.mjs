@@ -5,6 +5,9 @@
 // to the front (audience/entrance).
 import {fixtureTypeIconPaths} from "./fixture-type-icons.mjs";
 import {arcPoints, dimensionLabel, normalizeRoom, objectKinds, objectMeters, objectFromMeters} from "./room-model.mjs";
+import {headDirection, isMovingHead, isUpright} from "./moving-head-geometry.mjs";
+import {headKindNames, movingHeadSymbol} from "./moving-head-symbols.mjs";
+import {frontView} from "./stage-front-view.mjs";
 import {propFootprint, propFootprintPart} from "./room-props.mjs";
 
 const svgNS = "http://www.w3.org/2000/svg";
@@ -29,10 +32,12 @@ export function fixtureHeight(fixture, room = normalizeRoom(), overlays = []) {
     return Math.abs(px - m.cx) <= m.w / 2 + 0.25 && Math.abs(py - m.cy) <= m.d / 2 + 0.25 ? m : null;
   };
   const type = fixture.type || "";
-  if (floorTypes.has(type) || standHeights[type]) {
+  const upright = isUpright(fixture.mount);
+  if (fixture.mount?.type ? upright : floorTypes.has(type) || standHeights[type]) {
     const platform = overlays.filter(item => item.kind === "stage" || item.kind === "balcony").map(inside).filter(Boolean)
       .reduce((top, m) => Math.max(top, m.z + m.h), 0);
-    return platform + (floorTypes.has(type) ? 0.25 : standHeights[type]);
+    if (fixture.mount?.type === "stand") return platform + (standHeights[type] ?? 1.6);
+    return platform + (floorTypes.has(type) ? 0.25 : standHeights[type] ?? 0.35);
   }
   const truss = overlays.filter(item => item.kind === "truss").map(inside).find(Boolean);
   return truss ? truss.z - 0.25 : Math.min(4.5, room.height - 0.5);
@@ -43,7 +48,7 @@ export function fixtureBeam(fixture, output = {}, room = normalizeRoom(), overla
   const type = fixture.type || "";
   const [x, z] = toWorld(room, fixture.x ?? 50, fixture.y ?? 50);
   const height = fixtureHeight(fixture, room, overlays);
-  const floor = floorTypes.has(type);
+  const floor = floorTypes.has(type) || (fixture.mount?.type === "floor" && !isMovingHead(type));
   const rotation = (Number(fixture.rotation) || 0) * Math.PI / 180;
   // Default aim: hanging fixtures tilt 35° (or their own "Neigung") towards the audience, floor fixtures light up the back.
   let tilt = Number.isFinite(fixture.aim) ? fixture.aim : floor ? 160 : 35;
@@ -53,6 +58,11 @@ export function fixtureBeam(fixture, output = {}, room = normalizeRoom(), overla
   const t = tilt * Math.PI / 180;
   const dir = [Math.sin(t) * Math.sin(pan), -Math.cos(t), Math.sin(t) * Math.cos(pan)];
   if (floor && !Number.isFinite(output.tilt) && !Number.isFinite(fixture.aim)) { dir[0] = Math.sin(pan) * 0.15; dir[1] = 1; dir[2] = -0.35 * Math.cos(pan); }
+  // Moving heads: the head position read from the DMX values, or the default aim for their mounting.
+  if (output.head) dir.splice(0, 3, ...headDirection({...output.head, rotation: fixture.rotation || 0, upright: isUpright(fixture.mount)}));
+  else if (isMovingHead(type) && isUpright(fixture.mount) && !Number.isFinite(output.tilt)) {
+    dir.splice(0, 3, ...headDirection({tilt: 35, rotation: fixture.rotation || 0, upright: true}));
+  }
   const length = Math.hypot(...dir);
   dir.forEach((value, index) => { dir[index] = value / length; });
   const origin = [x, height, z];
@@ -123,7 +133,7 @@ function topView(host, controller) {
   };
 
   function render(data) {
-    const {room, fixtures, overlays, outputs, selected} = data;
+    const {room, fixtures, overlays, outputs, selected, targets = [], aims = [], options = {}} = data;
     scale = 1000 / Math.max(room.width, room.depth * 0.6);
     const width = room.width * scale;
     const depth = room.depth * scale;
@@ -238,17 +248,40 @@ function topView(host, controller) {
         ry: radius * (beam.hit ? Math.min(1.6, 1 / Math.max(0.4, -beam.dir[1])) : 1), fill: `url(#pgb-pool-${index})`});
     });
     const size = Math.max(14, Math.min(22, scale * 0.35));
+    // Computed lines from the fixtures to the selected aiming point (preview, no output).
+    for (const aim of aims) {
+      const fixture = fixtures.find(item => item.id === aim.fixture);
+      const target = targets.find(item => item.id === aim.target);
+      if (fixture && target) add(svg, "line", {x1: fixture.x / 100 * width, y1: fixture.y / 100 * depth, x2: target.x / 100 * width,
+        y2: target.y / 100 * depth, class: "aim-line" + (aim.ok ? "" : " is-unreachable")});
+    }
+    for (const target of targets) {
+      const key = `t:${target.id}`;
+      const group = add(svg, "g", {class: "aim-target" + (selected === key ? " is-selected" : ""), "data-key": key,
+        transform: `translate(${target.x / 100 * width} ${target.y / 100 * depth})`});
+      add(group, "title", {}, `${target.name} · ${metres(target.z)} Höhe`);
+      add(group, "circle", {r: 10});
+      add(group, "path", {d: "M-15 0H15M0 -15V15"});
+      add(group, "text", {y: -19, class: "label", "data-localized": ""}, target.name);
+    }
     fixtures.forEach(fixture => {
       const output = outputs.get(fixture.id);
       const key = `f:${fixture.id}`;
       const group = add(svg, "g", {class: "fixture" + (output?.level ? " is-on" : "") + (selected === key ? " is-selected" : ""), "data-key": key,
         transform: `translate(${fixture.x / 100 * room.width * scale} ${fixture.y / 100 * room.depth * scale})`});
-      add(group, "title", {}, `${fixture.name} · ${metres(fixtureHeight(fixture, room, overlays))} Höhe`);
-      const ring = add(group, "circle", {r: size});
+      add(group, "title", {}, `${[fixture.name, headKindNames[fixture.type], `${metres(fixtureHeight(fixture, room, overlays))} Höhe`, fixture.address].filter(Boolean).join(" · ")}`);
+      // Moving heads carry more detail and get a larger symbol.
+      const radius = isMovingHead(fixture.type) ? size * 1.3 : size;
+      const ring = add(group, "circle", {r: radius});
       if (output?.level) ring.style.setProperty("--glow", css(colorOf(output)));
-      const icon = add(group, "g", {transform: `rotate(${fixture.rotation || 0}) translate(${-size * 0.68} ${-size * 0.68}) scale(${size * 1.36 / 24})`, class: "icon"});
-      icon.innerHTML = fixtureTypeIconPaths[fixture.type] ?? fixtureTypeIconPaths["led-par"];
-      add(group, "text", {y: size + 13, class: "label"}, fixture.short || fixture.name);
+      if (isMovingHead(fixture.type)) {
+        const head = add(group, "g", {transform: `scale(${radius / 13})`, class: "moving-head"});
+        head.innerHTML = movingHeadSymbol({...fixture, direction: output?.head ? fixtureBeam(fixture, output, room, overlays).dir : null});
+      }
+      const icon = isMovingHead(fixture.type) ? null : add(group, "g", {transform: `rotate(${fixture.rotation || 0}) translate(${-size * 0.68} ${-size * 0.68}) scale(${size * 1.36 / 24})`, class: "icon"});
+      if (icon) icon.innerHTML = fixtureTypeIconPaths[fixture.type] ?? fixtureTypeIconPaths["led-par"];
+      add(group, "text", {y: radius + 13, class: "label", "data-localized": ""}, fixture.short || fixture.name);
+      if (options.addresses && fixture.address) add(group, "text", {y: radius + 25, class: "label address"}, fixture.address);
     });
   }
 
@@ -757,6 +790,14 @@ async function perspectiveView(host, controller) {
       }
       dynamic.add(group);
     }
+    for (const target of data.targets ?? []) {
+      const key = `t:${target.id}`;
+      const mark = new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 12), new THREE.MeshBasicMaterial({color: data.selected === key ? 0x4fb3ff : 0xffb347}));
+      mark.userData.key = key;
+      const [x, z] = toWorld(room, target.x, target.y);
+      mark.position.set(x, target.z, z);
+      dynamic.add(mark);
+    }
     request();
   }
 
@@ -862,14 +903,14 @@ async function perspectiveView(host, controller) {
 }
 
 /**
- * host: container. setMode("2d" | "3d" | null). update({room, fixtures, overlays, outputs, selected}).
+ * host: container. setMode("2d" | "front" | "3d" | null). update({room, fixtures, overlays, outputs, targets, aims, options, selected}).
  * With editable: true objects and fixtures can be selected and dragged; onSelect(key) and
- * onChange(key, metres) report it (key "o:<index>" for objects, "f:<fixture id>" for fixtures).
+ * onChange(key, metres) report it (key "o:<index>" for objects, "f:<fixture id>" for fixtures, "t:<target id>" for aiming points).
  */
 export function createStageView(host, {onError, editable = false, onSelect, onChange, onKey} = {}) {
   let mode = null;
   let renderer = null;
-  let last = {room: normalizeRoom(), fixtures: [], overlays: [], outputs: new Map(), selected: null};
+  let last = {room: normalizeRoom(), fixtures: [], overlays: [], outputs: new Map(), targets: [], aims: [], options: {}, selected: null};
   let preview = null;
   let pending = Promise.resolve();
 
@@ -884,16 +925,20 @@ export function createStageView(host, {onError, editable = false, onSelect, onCh
       return {...last, overlays: last.overlays.map((entry, position) => position === index && changed ? {...changed, ...(entry.z !== undefined ? {z: entry.z} : {}),
         ...(entry.h !== undefined ? {h: entry.h} : {}), rotation: changed.rotation} : entry)};
     }
-    return {...last, fixtures: last.fixtures.map(item => item.id === id ? {...item,
-      x: Math.min(100, Math.max(0, preview.values.cx / last.room.width * 100)), y: Math.min(100, Math.max(0, preview.values.cy / last.room.depth * 100))} : item)};
+    const {cx, cy, z} = preview.values;
+    const list = type === "t" ? "targets" : "fixtures";
+    return {...last, [list]: last[list].map(item => item.id === id ? {...item,
+      ...(cx === undefined ? {} : {x: Math.min(100, Math.max(0, cx / last.room.width * 100))}),
+      ...(cy === undefined ? {} : {y: Math.min(100, Math.max(0, cy / last.room.depth * 100))}), ...(z === undefined ? {} : {z})} : item)};
   };
   const controller = {
     editable,
     select(key) { if (last.selected !== key) { last = {...last, selected: key}; renderer?.render(last); onSelect?.(key); } },
     itemMeters(key) {
       if (key.startsWith("o:")) return objectMeters(last.overlays[Number(key.slice(2))], last.room);
-      const fixture = last.fixtures.find(item => `f:${item.id}` === key);
-      return {cx: fixture.x / 100 * last.room.width, cy: fixture.y / 100 * last.room.depth};
+      const target = key.startsWith("t:") && last.targets.find(item => `t:${item.id}` === key);
+      const fixture = target || last.fixtures.find(item => `f:${item.id}` === key);
+      return {cx: fixture.x / 100 * last.room.width, cy: fixture.y / 100 * last.room.depth, z: target ? target.z : fixtureHeight(fixture, last.room, last.overlays)};
     },
     preview(key, values) { preview = {key, values: {...(preview?.key === key ? preview.values : {}), ...values}}; renderer?.render(merged()); },
     commit(key) {
@@ -913,7 +958,8 @@ export function createStageView(host, {onError, editable = false, onSelect, onCh
     host.replaceChildren();
     if (!next) return;
     try {
-      renderer = next === "3d" ? await perspectiveView(host, controller) : topView(host, controller);
+      renderer = next === "3d" ? await perspectiveView(host, controller)
+        : next === "front" ? frontView(host, controller, {fixtureHeight, fixtureBeam}) : topView(host, controller);
       if (mode !== next) { renderer.destroy(); return; }
       renderer.render(last);
     } catch (error) {
@@ -925,7 +971,7 @@ export function createStageView(host, {onError, editable = false, onSelect, onCh
     setMode(next) { pending = pending.then(() => setMode(next)); return pending; },
     update(data) {
       last = {room: normalizeRoom(data.room), fixtures: data.fixtures ?? [], overlays: data.overlays ?? [], outputs: data.outputs ?? new Map(),
-        selected: data.selected === undefined ? last.selected : data.selected};
+        targets: data.targets ?? [], aims: data.aims ?? [], options: data.options ?? {}, selected: data.selected === undefined ? last.selected : data.selected};
       if (!preview) renderer?.render(last);
     },
     select(key) { last = {...last, selected: key}; renderer?.render(last); },

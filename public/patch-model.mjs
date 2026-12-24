@@ -1,3 +1,5 @@
+import {normalizeMount} from "./moving-head-geometry.mjs";
+
 export const universeLimit = 64;
 export const channelLimit = 512;
 
@@ -44,13 +46,16 @@ export function normalizeFixtureDetails(fixture) {
     ? {id: ref.id, revision: ref.revision, modeId: ref.modeId} : null;
   const start = Number.isInteger(fixture.start) && fixture.start >= 1 && fixture.start <= channelLimit ? fixture.start : null;
   const movementLimits = normalizeMovementLimits(fixture.movementLimits);
+  const mount = normalizeMount(fixture.mount);
   const installedAsset=typeof fixture.installedAsset==="string" && ID.test(fixture.installedAsset) ? fixture.installedAsset : null;
   return {profileRef, start, universe: universeNumber(fixture.universe) ? fixture.universe : 1,
     shortName: text("shortName", 20), number, groups, location: text("location", 80), notes: text("notes", 240),
     rotation, shared: fixture.shared === true,...(installedAsset?{installedAsset}:{}),...(movementLimits?{movementLimits}:{}),
     // Mounting height in metres and tilt of the beam from straight down (degrees) for the 2D/3D room view.
     ...(Number.isFinite(fixture.z) && fixture.z > 0 && fixture.z <= 60 ? {z: Math.round(fixture.z * 100) / 100} : {}),
-    ...(Number.isFinite(fixture.aim) && fixture.aim >= 0 && fixture.aim <= 180 ? {aim: Math.round(fixture.aim)} : {})};
+    ...(Number.isFinite(fixture.aim) && fixture.aim >= 0 && fixture.aim <= 180 ? {aim: Math.round(fixture.aim)} : {}),
+    // Mounting (floor, truss …) and confirmed movement ranges; absent in older projects.
+    ...(mount ? {mount} : {})};
 }
 
 export function defaultUniverses() {

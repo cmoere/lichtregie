@@ -45,6 +45,9 @@ import {mountAppLock,liveViews,liveRoutes} from "./app-lock.mjs";
 import {mountProjectLibrary} from "./project-library.mjs";
 import {demoProject} from "./demo-project.mjs";
 import {createStageView,fixtureHeight} from "./stage-view.mjs";
+import {isMovingHead,normalizeMount,targetLimit} from "./moving-head-geometry.mjs";
+import {aimFixture,headReading,movementAxes,savePositionPreset} from "./moving-head-aim.mjs";
+import {mountField,movingHeadSection,targetSection} from "./moving-head-panel.mjs";
 import {objectKinds,objectKindIds,objectGroups,objectMeters,objectFromMeters,createObject,interfaceRouteObjects,normalizeObject,normalizeRoom,resizeRoom,roomTemplates,buildRoomTemplate,searchRoomObjects} from "./room-model.mjs";
 import {stageShareUrl} from "./stage-share.mjs";
 import {dailyTestDuration,dailyTestFrames,dailyTestPhase,dailyTestPlan} from "./daily-light-test.mjs";
@@ -4010,7 +4013,7 @@ try { setNavMode(localStorage.getItem("pgb-light-nav-mode")==="all" ? "all" : "s
 // Geräteplan views: flat plan (editable), 2D top view and 3D view with beams.
 const legacyTypes={dimmer:"halogen",dimmerRgb:"led-par",rgb:"led-par",rgbw:"led-par",movingHead:"moving-head"};
 var stageView=createStageView(field("stage-view"),{editable:true,
-  onSelect:key=>{roomSelection=key;renderRoomInspector();},
+  onSelect:key=>{roomSelection=key;scheduleStageView();renderRoomInspector();},
   onChange:(key,values)=>applyRoomChange(key,values),
   onKey:(event,key)=>roomKey(event,key)});
 var roomSelection=null;
@@ -4019,11 +4022,46 @@ var stageViewFrame=0;
 var stageViewSignature="";
 function stageViewFixtures() {
   return state.fixtures.map(fixture=>({id:fixture.id,name:fixture.name,short:fixture.shortName || fixture.number || "",x:fixture.x,y:fixture.y,
-    rotation:fixture.rotation || 0,z:fixture.z,aim:fixture.aim,type:fixture.definition?.type || legacyTypes[fixture.profile] || "led-par"}));
+    rotation:fixture.rotation || 0,z:fixture.z,aim:fixture.aim,mount:fixture.mount,type:stageType(fixture),address:stageAddress(fixture)}));
 }
+// The built-in profile key is "moving"; "movingHead" stays for older projects.
+function stageType(fixture) {
+  return fixture.definition?.type || (fixture.profile==="moving" && !fixture.profileRef ? "moving-head" : legacyTypes[fixture.profile]) || "led-par";
+}
+function stageAddress(fixture) {
+  const start=fixture.start ?? fixture.channels?.find(Number.isInteger);
+  return Number.isInteger(start) ? `U${fixture.universe}.${start}` : "";
+}
+// Adds the head position in degrees (16 bit) for every moving head to the output of the plan views.
+function withHeads(outputs,frameFor) {
+  return new Map(state.fixtures.map(fixture=>{
+    const output=outputs.get(fixture.id);
+    const head=output && headReading(fixture,frameFor(fixture));
+    return [fixture.id,head ? {...output,head} : output];
+  }).filter(([,output])=>output));
+}
+// Aiming points: planning only. Values reach the lights through a position preset in the programmer.
+var aimChoice={target:null,fixtures:new Set()};
+function aimPosition(fixture) {
+  const room=normalizeRoom(state.room);
+  return [fixture.x/100*room.width,fixtureHeight({...fixture,type:stageType(fixture)},room,state.overlays),fixture.y/100*room.depth];
+}
+function aimResult(fixture,target) {
+  const room=normalizeRoom(state.room);
+  return aimFixture(fixture,aimPosition(fixture),[target.x/100*room.width,target.z,target.y/100*room.depth]);
+}
+function aimRows(target) {
+  return state.fixtures.filter(fixture=>{
+    const axes=movementAxes(fixture);
+    return isMovingHead(stageType(fixture)) || (axes.pan && axes.tilt);
+  }).map(fixture=>({fixture,result:aimResult(fixture,target)}));
+}
+const selectedTarget=()=>state.aimTargets?.find(item=>`t:${item.id}`===roomSelection) ?? null;
 function stageViewOutputs() {
   const live=[...stageOutputs.values()].some(item=>item.live);
-  if (live) return {outputs:stageOutputs,note:"Zeigt die laufende DMX-Ausgabe."};
+  if (live) return {outputs:withHeads(stageOutputs,fixture=>workstation?.mode==="remote" && !previewSkipped.has(fixture.id) ?
+    previewFrames?.[fixture.universe] : session?.destinations.some(output=>output.universe===fixture.universe) ? session.lastFrames[fixture.universe] : null),
+  note:"Zeigt die laufende DMX-Ausgabe."};
   // Without DMX output: show what the programmer / current scene would send.
   try {
     const {frames}=previewUniverseLevels({...state,lights:draftLights,master:state.master,blackout:false},0);
@@ -4049,23 +4087,27 @@ function stageViewOutputs() {
       }
       outputs.set(fixture.id,{color,level:level/255,pan,tilt});
     });
-    return {outputs,note:"Vorschau aus dem Programmer – DMX-Ausgabe ist aus."};
+    return {outputs:withHeads(outputs,fixture=>frames[fixture.universe]),note:"Vorschau aus dem Programmer – DMX-Ausgabe ist aus."};
   } catch {
     return {outputs:new Map(),note:"Keine Vorschau möglich. Starte die DMX-Ausgabe, um die Lichtstimmung zu sehen."};
   }
 }
 function scheduleStageView() {
-  if (!stageView || (stageMode!=="2d" && stageMode!=="3d") || stageViewFrame) return;
+  if (!stageView || stageMode==="plan" || stageViewFrame) return;
   stageViewFrame=requestAnimationFrame(()=>{
     stageViewFrame=0;
     if (stageMode==="plan" || field("setup").hidden) return;
     const fixtures=stageViewFixtures();
     const {outputs,note}=stageViewOutputs();
-    const signature=JSON.stringify([fixtures,state.overlays,state.room,roomSelection,[...outputs]]);
+    const targets=state.aimTargets ?? [];
+    const target=selectedTarget();
+    const aims=target ? aimRows(target).map(({fixture,result})=>({fixture:fixture.id,target:target.id,ok:result.ok})) : [];
+    const options={addresses:field("aim-addresses").checked};
+    const signature=JSON.stringify([fixtures,state.overlays,state.room,roomSelection,[...outputs],targets,aims,options]);
     if (field("stage-view-note").textContent!==note) field("stage-view-note").textContent=note;
     if (signature===stageViewSignature) return;
     stageViewSignature=signature;
-    stageView.update({room:state.room,fixtures,overlays:state.overlays,outputs,selected:roomSelection});
+    stageView.update({room:state.room,fixtures,overlays:state.overlays,outputs,targets,aims,options,selected:roomSelection});
     renderRoomInspector();
   });
 }
@@ -4084,7 +4126,7 @@ function setStageMode(mode) {
   try { localStorage.setItem("pgb-light-stage-mode",mode); } catch {}
 }
 for (const control of document.querySelectorAll("[data-stage-mode]")) control.addEventListener("click",()=>setStageMode(control.dataset.stageMode));
-try { const saved=localStorage.getItem("pgb-light-stage-mode"); if (saved==="2d" || saved==="3d") setStageMode(saved); } catch {}
+try { const saved=localStorage.getItem("pgb-light-stage-mode"); if (["2d","front","3d"].includes(saved)) setStageMode(saved); } catch {}
 
 // Room editor: realistic room in metres (size, walls, platforms, trusses, pews …) edited in 2D and 3D.
 const roomEditable=()=>!state.locked && workstation?.mode!=="remote" ? true : workstation?.mode==="remote";
@@ -4093,7 +4135,7 @@ const fmt=value=>Math.round(value*100)/100;
 const roomUndo=[];
 const roomRedo=[];
 function roomSnapshot() {
-  return JSON.stringify({room:state.room,overlays:state.overlays,fixtures:state.fixtures.map(item=>({id:item.id,x:item.x,y:item.y,z:item.z,aim:item.aim,rotation:item.rotation}))});
+  return JSON.stringify({room:state.room,overlays:state.overlays,aimTargets:state.aimTargets,fixtures:state.fixtures.map(item=>({id:item.id,x:item.x,y:item.y,z:item.z,aim:item.aim,rotation:item.rotation,mount:item.mount}))});
 }
 function rememberRoom() {
   const snapshot=roomSnapshot();
@@ -4106,13 +4148,15 @@ function restoreRoom(snapshot) {
   const data=JSON.parse(snapshot);
   state.room=data.room;
   state.overlays=data.overlays;
+  if (data.aimTargets?.length) state.aimTargets=data.aimTargets; else delete state.aimTargets;
   for (const saved of data.fixtures) {
     const fixture=state.fixtures.find(item=>item.id===saved.id);
     if (!fixture) continue;
     fixture.x=saved.x; fixture.y=saved.y;
-    for (const key of ["z","aim","rotation"]) if (saved[key]===undefined) delete fixture[key]; else fixture[key]=saved[key];
+    for (const key of ["z","aim","rotation","mount"]) if (saved[key]===undefined) delete fixture[key]; else fixture[key]=saved[key];
   }
   if (roomSelection?.startsWith("o:") && !state.overlays[Number(roomSelection.slice(2))]) roomSelection=null;
+  if (roomSelection?.startsWith("t:") && !selectedTarget()) roomSelection=null;
   stageViewSignature="";
   patchedDevicesChanged();
   scheduleStageView();
@@ -4149,9 +4193,21 @@ function applyRoomChange(key,values) {
     if (changed) state.overlays[index]={...changed,...(item.z!==undefined?{z:item.z}:{}),...(item.h!==undefined?{h:item.h}:{}),...(values.z!==undefined?{z:values.z}:{}),...(values.h!==undefined?{h:values.h}:{})};
     if (values.z===null) delete state.overlays[index].z;
     if (values.h===null) delete state.overlays[index].h;
+  } else if (key.startsWith("t:")) {
+    const target=state.aimTargets?.find(item=>`t:${item.id}`===key);
+    if (!target) return;
+    const percent=(value,size)=>Math.round(Math.min(100,Math.max(0,value/size*100))*1000)/1000;
+    if (Number.isFinite(values.cx)) target.x=percent(values.cx,room.width);
+    if (Number.isFinite(values.cy)) target.y=percent(values.cy,room.depth);
+    if (Number.isFinite(values.z)) target.z=Math.round(Math.min(60,Math.max(0,values.z))*100)/100;
+    if (values.name) target.name=values.name;
   } else {
     const fixture=state.fixtures.find(item=>`f:${item.id}`===key);
     if (!fixture) return;
+    if (values.mount) {
+      const mount=normalizeMount({...fixture.mount,...values.mount});
+      if (mount) fixture.mount=mount; else delete fixture.mount;
+    }
     if (values.cx!==undefined) fixture.x=Math.round(Math.min(100,Math.max(0,values.cx/room.width*100))*1000)/1000;
     if (values.cy!==undefined) fixture.y=Math.round(Math.min(100,Math.max(0,values.cy/room.depth*100))*1000)/1000;
     for (const field of ["z","aim","rotation"]) if (values[field]!==undefined) {
@@ -4166,6 +4222,7 @@ function roomKey(event,key) {
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase()==="y") { event.preventDefault(); undoRoom(true); return; }
   if (!key) return;
   if (event.key==="Escape") { roomSelection=null; stageView.select(null); renderRoomInspector(); return; }
+  if ((event.key==="Delete" || event.key==="Backspace") && key.startsWith("t:")) { event.preventDefault(); removeAimTarget(key.slice(2)); return; }
   if ((event.key==="Delete" || event.key==="Backspace") && key.startsWith("o:")) { event.preventDefault(); removeRoomObject(Number(key.slice(2))); return; }
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase()==="d" && key.startsWith("o:")) { event.preventDefault(); duplicateRoomObject(Number(key.slice(2))); return; }
   const moves={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
@@ -4174,7 +4231,13 @@ function roomKey(event,key) {
   const step=event.shiftKey ? 1 : 0.1;
   const room=normalizeRoom(state.room);
   const current=key.startsWith("o:") ? objectMeters(state.overlays[Number(key.slice(2))],room)
-    : (fixture=>({cx:fixture.x/100*room.width,cy:fixture.y/100*room.depth}))(state.fixtures.find(item=>`f:${item.id}`===key));
+    : (fixture=>({cx:fixture.x/100*room.width,cy:fixture.y/100*room.depth}))(state.aimTargets?.find(item=>`t:${item.id}`===key) ?? state.fixtures.find(item=>`f:${item.id}`===key));
+  if (stageMode==="front" && moves[event.key][1]) {
+    if (key.startsWith("o:")) return;
+    const height=key.startsWith("t:") ? selectedTarget().z : aimPosition(state.fixtures.find(item=>`f:${item.id}`===key))[1];
+    applyRoomChange(key,{z:Math.max(.05,fmt(height-moves[event.key][1]*step))});
+    return;
+  }
   applyRoomChange(key,{cx:fmt(current.cx+moves[event.key][0]*step),cy:fmt(current.cy+moves[event.key][1]*step)});
 }
 function addRoomObject(kind) {
@@ -4225,6 +4288,63 @@ function removeRoomObject(index) {
   roomSelection=null;
   roomChanged();
 }
+function addAimTarget() {
+  if (state.locked) return status("Dieses Projekt ist schreibgeschützt.","warning");
+  if ((state.aimTargets?.length ?? 0)>=targetLimit) return status("Es sind bereits 32 Zielpunkte vorhanden.","warning");
+  const room=normalizeRoom(state.room);
+  const chosen=roomSelection?.startsWith("o:") ? state.overlays[Number(roomSelection.slice(2))] : null;
+  const stage=state.overlays.find(item=>item.kind==="stage");
+  const names=new Set((state.aimTargets ?? []).map(item=>item.name));
+  const base=chosen || stage ? objectMeters(chosen || stage,room) : null;
+  // A lectern or altar stands on the platform: aim at a person standing there, 1.6 m above its base.
+  const ground=!base ? 0 : base.kind==="stage" ? base.z+base.h : base.z;
+  const suggestion=chosen ? chosen.name || localize(objectKinds[chosen.kind].label) : localize("Bühnenmitte");
+  showForm("Zielpunkt hinzufügen",[
+    ["name","Name",names.has(suggestion) ? "" : suggestion,{required:true,maxLength:40,placeholder:localize("z. B. Rednerpult")}],
+    ["z","Höhe über Boden (m)",fmt(Math.min(room.height,ground+1.6)),{type:"number",min:0,max:60,step:.05,required:true}]
+  ],({name,z})=>{
+    const clean=cleanText(name,40);
+    if (!clean) throw Error("Gib einen Namen für den Zielpunkt ein.");
+    if (names.has(clean)) throw Error("Einen Zielpunkt mit diesem Namen gibt es schon.");
+    rememberRoom();
+    const target={id:crypto.randomUUID(),name:clean,x:fmt((base?.cx ?? room.width/2)/room.width*100),y:fmt((base?.cy ?? room.depth/2)/room.depth*100),z};
+    state.aimTargets=[...(state.aimTargets ?? []),target];
+    roomSelection=`t:${target.id}`;
+    roomChanged();
+  });
+}
+function removeAimTarget(id) {
+  if (state.locked) return;
+  rememberRoom();
+  state.aimTargets=state.aimTargets.filter(item=>item.id!==id);
+  if (!state.aimTargets.length) delete state.aimTargets;
+  roomSelection=null;
+  roomChanged();
+  status("Zielpunkt gelöscht. Gespeicherte Presets bleiben erhalten.");
+}
+function saveAimPreset(target) {
+  const ready=()=>aimRows(target).filter(({fixture,result})=>result.ok && aimChoice.fixtures.has(fixture.id));
+  showForm("Positionspreset speichern",[["name","Presetname",target.name,{required:true,maxLength:40}]],({name})=>{
+    const rows=ready();
+    if (state.locked) throw Error("Dieses Projekt ist schreibgeschützt.");
+    invalidatePatchHistory();
+    const preset=savePositionPreset(state.presets,name,rows.map(({fixture,result})=>[fixture.id,result]));
+    persist();
+    renderPresets();
+    status(`Positionspreset „${preset.name}“ mit ${rows.length} Gerät(en) gespeichert. Die DMX-Ausgabe bleibt unverändert.`);
+  },({dialog})=>{
+    const note=document.createElement("p");
+    note.className="lp-caption";
+    note.textContent=`Geräte: ${ready().map(({fixture})=>fixture.name).join(", ")}. Ein Positionspreset mit gleichem Namen wird aktualisiert, andere Geräte darin bleiben erhalten.`;
+    queueMicrotask(()=>dialog.querySelector("form label")?.after(note));
+  });
+}
+field("aim-add").addEventListener("click",addAimTarget);
+field("aim-addresses").checked=(()=>{try{return localStorage.getItem("pgb-light-plan-addresses")==="1";}catch{return false;}})();
+field("aim-addresses").addEventListener("change",event=>{
+  try { localStorage.setItem("pgb-light-plan-addresses",event.currentTarget.checked ? "1" : "0"); } catch {}
+  scheduleStageView();
+});
 function numberField(label,value,{min=-1000,max=1000,step=0.1,unit="m",placeholder=""}={},onChange) {
   const wrap=document.createElement("label");
   wrap.className="pgb-room-field";
@@ -4318,21 +4438,49 @@ function renderRoomInspector() {
     host.replaceChildren(title,...fields,align,actions);
     return;
   }
+  if (key.startsWith("t:")) {
+    const target=selectedTarget();
+    if (!target) { roomSelection=null; return renderRoomInspector(); }
+    title.textContent=target.name;
+    title.dataset.localized="";
+    const name=document.createElement("input");
+    Object.assign(name,{type:"text",maxLength:40,value:target.name,disabled:Boolean(state.locked)});
+    name.addEventListener("change",()=>applyRoomChange(key,{name:cleanText(name.value,40)}));
+    const nameField=document.createElement("label");
+    nameField.className="pgb-room-field wide";
+    nameField.append(Object.assign(document.createElement("span"),{textContent:"Name"}),name);
+    const rows=aimRows(target);
+    if (aimChoice.target!==target.id) aimChoice={target:target.id,fixtures:new Set(rows.map(({fixture})=>fixture.id))};
+    host.replaceChildren(title,nameField,
+      numberField("Von links",target.x/100*room.width,{min:0,max:room.width},value=>applyRoomChange(key,{cx:value})),
+      numberField("Von hinten",target.y/100*room.depth,{min:0,max:room.depth},value=>applyRoomChange(key,{cy:value})),
+      numberField("Höhe über Boden",target.z,{min:0,max:60},value=>applyRoomChange(key,{z:value})),
+      ...targetSection({rows,chosen:aimChoice.fixtures,locked:Boolean(state.locked),onSave:()=>saveAimPreset(target),
+        onChoose:(id,on)=>{ if (on) aimChoice.fixtures.add(id); else aimChoice.fixtures.delete(id); }}),
+      ...(state.locked ? [] : [button("Zielpunkt löschen",()=>removeAimTarget(target.id))]));
+    return;
+  }
   const fixture=state.fixtures.find(item=>`f:${item.id}`===key);
   if (!fixture) { roomSelection=null; return renderRoomInspector(); }
   title.textContent=fixture.name;
+  title.dataset.localized="";
   const info=stageViewFixtures().find(item=>item.id===fixture.id);
   const auto=fixtureHeight({...info,z:undefined},room,state.overlays);
+  const mover=isMovingHead(info.type);
   fields.push(
     numberField("Von links",fixture.x/100*room.width,{min:0,max:room.width},value=>value!==null&&applyRoomChange(key,{cx:value})),
     numberField("Von hinten",fixture.y/100*room.depth,{min:0,max:room.depth},value=>value!==null&&applyRoomChange(key,{cy:value})),
     numberField("Montagehöhe",fixture.z,{min:0,max:60,placeholder:`automatisch ${fmt(auto)}`},value=>applyRoomChange(key,{z:value})),
-    numberField("Ausrichtung",fixture.rotation || 0,{min:0,max:359,step:5,unit:"°"},value=>applyRoomChange(key,{rotation:value===null?0:((Math.round(value)%360)+360)%360})),
-    numberField("Neigung",fixture.aim,{min:0,max:180,step:5,unit:"°",placeholder:"automatisch"},value=>applyRoomChange(key,{aim:value})));
+    mountField(fixture,{locked:Boolean(state.locked),onMount:mount=>applyRoomChange(key,{mount})}),
+    numberField(mover ? "Grundausrichtung" : "Ausrichtung",fixture.rotation || 0,{min:0,max:359,step:5,unit:"°"},value=>applyRoomChange(key,{rotation:value===null?0:((Math.round(value)%360)+360)%360})));
+  if (!mover) fields.push(numberField("Neigung",fixture.aim,{min:0,max:180,step:5,unit:"°",placeholder:"automatisch"},value=>applyRoomChange(key,{aim:value})));
   const hint=document.createElement("p");
   hint.className="lp-caption";
-  hint.textContent="Neigung: 0° = senkrecht nach unten, 90° = waagrecht, 180° = nach oben. Moving Heads folgen im Betrieb Pan und Tilt.";
-  host.replaceChildren(title,...fields,hint);
+  hint.textContent=mover ? "Grundausrichtung: 0° = zum Publikum, 90° = nach rechts im Plan. Montagehöhe = Drehpunkt des Kopfs über dem Boden." :
+    "Neigung: 0° = senkrecht nach unten, 90° = waagrecht, 180° = nach oben. Moving Heads folgen im Betrieb Pan und Tilt.";
+  host.replaceChildren(title,...fields,hint,...movingHeadSection(fixture,{type:info.type,locked:Boolean(state.locked),head:stageViewOutputs().outputs.get(fixture.id)?.head,
+    targets:(state.aimTargets ?? []).map(target=>({target,result:aimResult(fixture,target)})),numberField,
+    onMount:mount=>applyRoomChange(key,{mount}),onSelect:next=>{roomSelection=next;stageView.select(next);scheduleStageView();renderRoomInspector();}}));
 }
 {
   const select=field("room-add");

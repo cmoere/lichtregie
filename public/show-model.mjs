@@ -1,4 +1,5 @@
 import {normalizeObject, normalizeRoom} from "./room-model.mjs";
+import {normalizeTargets} from "./moving-head-geometry.mjs";
 import {normalizeRoomLight} from "./room-light.mjs";
 import {normalizeStreamDeck} from "./streamdeck-model.mjs";
 import {keyboardProfile} from "./commands.mjs";
@@ -165,6 +166,7 @@ export function restoreProject(value, oldPatch) {
     return [{name: preset.name.trim().slice(0, 40), kind: preset.kind, lights: looks,...identity(preset)}];
   });
   const overlays = (Array.isArray(value.overlays) ? value.overlays : []).slice(0, 300).map(normalizeObject).filter(Boolean);
+  const aimTargets = normalizeTargets(value.aimTargets);
   const projectName = typeof value.projectName === "string" ? value.projectName.trim().slice(0,80) : "";
   const activeList=validShowId(value.cueListId) ? {cueListId:value.cueListId,
     cueListName:typeof value.cueListName==="string" && value.cueListName.trim().slice(0,60) || "Hauptliste",
@@ -203,6 +205,7 @@ export function restoreProject(value, oldPatch) {
     ...(value.lightkey?.format===1 && typeof value.lightkey==="object" && !Array.isArray(value.lightkey) ? {lightkey:value.lightkey} : {}),
     ...(value.streamDeck?.version===1 ? {streamDeck:normalizeStreamDeck(value.streamDeck)} : {}),
     ...(value.room ? {room: normalizeRoom(value.room)} : {}),
+    ...(aimTargets.length ? {aimTargets} : {}),
     ...(value.roomLight ? {roomLight: normalizeRoomLight(value.roomLight)} : {}),
     universes: [...new Map(universes.map(item => [item.id, item])).values()], catalogue, presets, overlays};
 }

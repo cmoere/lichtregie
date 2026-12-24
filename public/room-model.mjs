@@ -199,7 +199,7 @@ export function resizeRoom(state, next) {
   const sx = before.width / after.width;
   const sy = before.depth / after.depth;
   const clamp = value => Math.min(100, Math.max(0, value));
-  for (const fixture of state.fixtures ?? []) {
+  for (const fixture of [...(state.fixtures ?? []), ...(state.aimTargets ?? [])]) {
     fixture.x = round(clamp(fixture.x * sx), 0.001);
     fixture.y = round(clamp(fixture.y * sy), 0.001);
   }

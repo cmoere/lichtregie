@@ -92,6 +92,10 @@ export default {
           "Lade bei Bedarf PNG oder JPEG als Grundriss. Wähle Raumgröße und Seitenverhältnis so, dass der Plan zum Aufbau passt. Schalte auf 2D oder 3D und suche unter „Objekte suchen“ etwa nach Kabelbrücken, Traversen oder Lautsprechern. Wähle das passende Objekt unter „Hinzufügen“, ziehe es an seinen Platz und stelle rechts Größe, Höhe und Drehung ein. LED-Bars und Verfolger aus der Objektauswahl dienen der Planung. Patchbare Scheinwerfer legst du über „Gerät hinzufügen“ an."
         ],
         [
+          "Moving Heads und Zielpunkte",
+          "Wähle in 2D oder Vorne einen Moving Head und stelle rechts Montageart, Montagehöhe und Grundausrichtung ein. Fehlt der Pan- oder Tilt-Bereich im Geräteprofil, trage ihn aus der Anleitung ein. Lege mit „Zielpunkt hinzufügen“ zum Beispiel ein Rednerpult an. PGB Light zeigt je Gerät die berechneten Werte oder den Grund, warum der Punkt nicht erreichbar ist. „Als Positionspreset speichern“ legt die Werte im Programmer ab, ohne DMX zu senden. Prüfe die Richtung einmal an der Anlage und kehre Pan oder Tilt bei Bedarf um."
+        ],
+        [
           "Ansicht und Druck",
           "Zoom und Verschieben erleichtern das Arbeiten. In 3D kannst du feste Kameraperspektiven wählen. Speichere die Ansicht als Bild oder drucke den Bühnenplan mit Maßstabsbalken. Über den QR-Code des Bühnenplans kannst du eine freigegebene Ansicht am Handy öffnen."
         ]
