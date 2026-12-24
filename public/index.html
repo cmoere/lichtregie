@@ -189,14 +189,14 @@
         <label class="pgb-stage-zoom">Zoom <select data-stage-zoom aria-label="Bühnenzoom"><option value="1">100 %</option><option value="1.25">125 %</option><option value="1.5">150 %</option><option value="2">200 %</option></select></label>
       </div>
       <div class="pgb-stage-scroll"><div class="lp-stage lp-stage-hits" data-stage-hits aria-label="Bühnenpositionen der Geräte aus berechneten Ausgabewerten"></div></div>
-      <div class="pgb-stage-view-wrap" data-stage-view-wrap hidden>
+      <div class="pgb-stage-view-wrap is-viewing" data-stage-view-wrap hidden>
         <div class="pgb-room-toolbar">
-          <button type="button" data-room-settings>Raum einrichten …</button>
-          <button type="button" data-dmx-draw-route>EUROLITE-Signalweg einzeichnen</button>
+          <button type="button" data-plan-edit aria-pressed="false">Plan bearbeiten</button>
           <span class="pgb-room-size" data-room-size></span>
-          <input type="search" data-room-object-search placeholder="Objekte suchen" aria-label="Bühnenobjekte suchen" aria-controls="pgb-room-add">
-          <label>Hinzufügen <select id="pgb-room-add" data-room-add aria-label="Objekt hinzufügen"></select></label>
-          <button type="button" data-aim-add>Zielpunkt hinzufügen</button>
+          <details class="pgb-plan-layers" data-plan-layers>
+            <summary>Ebenen</summary>
+            <div data-plan-layer-list></div>
+          </details>
           <label class="pgb-room-check"><input type="checkbox" data-aim-addresses> DMX-Adressen</label>
           <span class="pgb-room-tools">
             <button type="button" class="pgb-icon-button" data-room-undo title="Rückgängig (Strg/Cmd+Z)" aria-label="Rückgängig" disabled></button>
@@ -213,10 +213,20 @@
             </span>
             <button type="button" class="pgb-icon-button" data-room-image title="Ansicht als Bild speichern" aria-label="Ansicht als Bild speichern"></button>
           </span>
-          <span class="lp-caption">Ziehen verschiebt · blaue Ecke ändert die Größe · Kreis oben dreht (15°-Schritte) · leere Fläche ziehen bewegt die Ansicht · Mausrad zoomt · Entf löscht · Pfeiltasten 10 cm · Alt ohne Raster · Strg/Cmd+Z rückgängig</span>
+        </div>
+        <div class="pgb-room-toolbar pgb-plan-tools" data-plan-tools hidden>
+          <button type="button" data-room-settings>Raum einrichten …</button>
+          <input type="search" data-room-object-search placeholder="Objekte suchen" aria-label="Bühnenobjekte suchen" aria-controls="pgb-room-add">
+          <label>Hinzufügen <select id="pgb-room-add" data-room-add aria-label="Objekt hinzufügen"></select></label>
+          <button type="button" data-aim-add>Zielpunkt hinzufügen</button>
+          <button type="button" data-dmx-draw-route>EUROLITE-Signalweg einzeichnen</button>
+          <label data-plan-2d>Raster <select data-plan-grid aria-label="Rasterweite"><option value="0.25">25 cm</option><option value="0.5">50 cm</option><option value="1">1 m</option><option value="2">2 m</option></select></label>
+          <label class="pgb-room-check" data-plan-2d><input type="checkbox" data-plan-snap> Am Raster ausrichten</label>
+          <button type="button" data-plan-2d data-plan-frame aria-pressed="false">Rahmen ziehen</button>
+          <span class="lp-caption" data-plan-2d>Shift+Klick oder Rahmen wählt mehrere aus · Alt verschiebt frei ohne Raster · leere Fläche ziehen bewegt die Ansicht · Mausrad zoomt · Pfeiltasten 10 cm · Entf löscht Objekte · Strg/Cmd+Z rückgängig</span>
         </div>
         <div class="pgb-room-editor">
-          <div class="pgb-stage-view" data-stage-view></div>
+          <div class="pgb-stage-view is-viewing" data-stage-view></div>
           <aside class="pgb-room-inspector" data-room-inspector aria-label="Ausgewähltes Objekt"></aside>
         </div>
         <p class="lp-caption" data-stage-view-note role="status"></p>

@@ -165,7 +165,9 @@ export function restoreProject(value, oldPatch) {
     }));
     return [{name: preset.name.trim().slice(0, 40), kind: preset.kind, lights: looks,...identity(preset)}];
   });
-  const overlays = (Array.isArray(value.overlays) ? value.overlays : []).slice(0, 300).map(normalizeObject).filter(Boolean);
+  const overlays = (Array.isArray(value.overlays) ? value.overlays : []).slice(0, 300)
+    // Symbols of a newer version stay in the plan as a plain object with their name, place and size.
+    .map(item => normalizeObject(item) ?? normalizeObject({...item, kind: "box"})).filter(Boolean);
   const aimTargets = normalizeTargets(value.aimTargets);
   const projectName = typeof value.projectName === "string" ? value.projectName.trim().slice(0,80) : "";
   const activeList=validShowId(value.cueListId) ? {cueListId:value.cueListId,

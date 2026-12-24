@@ -161,11 +161,12 @@ export function createObject(kind, room, at = null) {
 
 export function interfaceRouteObjects(room) {
   const y = room.depth*.77;
-  const nodes = [[.1,"Gemeinde-Mac"],[.28,"USB-Sender"],[.51,"USB-Empfänger"],[.71,"EUROLITE MK2"],[.9,"DMX-Strang"]];
+  const nodes = [[.1,"Gemeinde-Mac","lightComputer"],[.28,"USB-Sender","usbExtenderSender"],[.51,"USB-Empfänger","usbExtenderReceiver"],
+    [.71,"EUROLITE MK2","usbDmxInterface"],[.9,"DMX-Strang","dmxSplitter"]];
   const links = [["USB","#3c6f7b"],["CAT","#3c6f7b"],["USB","#3c6f7b"],["DMX","#8055af"]];
   const w = room.width*.14;
   const d = room.depth*.12;
-  const result = nodes.map(([fraction,name]) => objectFromMeters({kind:"box",name,cx:fraction*room.width,cy:y,w,d},room));
+  const result = nodes.map(([fraction,name,kind]) => objectFromMeters({kind,name,cx:fraction*room.width,cy:y,w,d},room));
   links.forEach(([text,color],index) => {
     const [from] = nodes[index];
     const [to] = nodes[index+1];

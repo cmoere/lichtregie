@@ -92,8 +92,12 @@ export default {
           "Use a PNG or JPEG as the floor plan and match its aspect ratio to the measured room. Switch to 2D or 3D and search for props such as cable ramps, trusses or speakers. Choose an object under Add, drag it into position and set its size, height and rotation in the inspector. LED bars and followspots from the object list are planning aids. Use Add fixture for patchable fixtures."
         ],
         [
+          "Edit the plan",
+          "The plan opens for viewing only. Edit plan shows the tools and properties. Choose a grid of 25 cm, 50 cm, 1 m or 2 m. Objects snap to it and show guides to other objects. Hold Alt to move freely. Shift+click, Shift+drag or Draw selection frame selects several items, which you can move, align and distribute together. Use Layers to hide or lock parts of the plan. These view settings apply to this computer only. Scenes and DMX values do not change."
+        ],
+        [
           "Moving heads and aiming points",
-          "Select a moving head in 2D or Front and set mounting type, mounting height and basic orientation in the inspector. If the device profile has no pan or tilt range, enter it from the manual. Use Add aiming point for a lectern, for example. PGB Light shows the calculated values for each device or the reason why the point is out of reach. Save as position preset stores the values in the Programmer without sending DMX. Check the direction once on site and reverse pan or tilt if needed."
+          "In editing mode, select a moving head in 2D or Front and set mounting type, mounting height and basic orientation in the inspector. If the device profile has no pan or tilt range, enter it from the manual. Use Add aiming point for a lectern, for example. PGB Light shows the calculated values for each device or the reason why the point is out of reach. Save as position preset stores the values in the Programmer without sending DMX. Check the direction once on site and reverse pan or tilt if needed."
         ],
         [
           "View and print",

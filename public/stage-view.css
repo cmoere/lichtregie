@@ -137,3 +137,24 @@
 #lps .pgb-aim-list label { display:flex; gap:6px; align-items:center; font-weight:600; }
 #lps .pgb-aim-list small { color:var(--secondary); }
 #lps .pgb-aim-list .is-unreachable small { color:var(--danger, #c0392b); }
+/* Plan editor: grid, guides, selection frame and layers */
+.pgb-stage-top .grid.fine { stroke:#23272d; }
+.pgb-stage-top .grid.coarse { stroke:#48505c; }
+.pgb-stage-top .guide { stroke:#ff5fa2; stroke-width:1.4; pointer-events:none; }
+.pgb-stage-top .frame { fill:#4fb3ff1f; stroke:#4fb3ff; stroke-width:1.2; stroke-dasharray:5 3; pointer-events:none; }
+.pgb-stage-top .is-layer-locked { cursor:default; }
+.pgb-stage-view.is-viewing .object, .pgb-stage-view.is-viewing .fixture, .pgb-stage-view.is-viewing .aim-target { cursor:default; }
+.pgb-stage-view.is-framing .pgb-stage-top { cursor:crosshair; }
+#lps .pgb-plan-tools[hidden], #lps .pgb-plan-tools [hidden] { display:none; }
+#lps .pgb-stage-view-wrap.is-viewing .pgb-room-editor { grid-template-columns:minmax(0,1fr); }
+#lps .pgb-stage-view-wrap.is-viewing .pgb-room-inspector { display:none; }
+#lps .pgb-plan-layers { position:relative; }
+#lps .pgb-plan-layers summary { min-height:30px; padding:4px 10px; border:1px solid var(--hairline); border-radius:8px; cursor:pointer; font-weight:600; font-size:12px; }
+#lps .pgb-plan-layers > div { position:absolute; z-index:5; top:calc(100% + 4px); left:0; display:grid; gap:6px; width:max-content; padding:10px 12px;
+  border:1px solid var(--hairline); border-radius:10px; background:var(--paper); box-shadow:0 6px 20px #0003; }
+#lps .pgb-plan-layer { display:grid; grid-template-columns:minmax(170px,1fr) auto auto; gap:14px; align-items:center; font-size:12px; }
+#lps .pgb-plan-layer label { display:inline-flex; gap:5px; align-items:center; }
+#lps .pgb-align-grid { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+#lps .pgb-align-grid button { font-size:12px; padding:4px 6px; }
+#lps .pgb-room-field.wide > input:not([type=checkbox]):not([type=color]), #lps .pgb-room-field.wide > select { width:100%; min-width:0; box-sizing:border-box; }
+#lps .pgb-room-inspector > * { min-width:0; }

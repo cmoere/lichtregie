@@ -92,8 +92,12 @@ export default {
           "Lade bei Bedarf PNG oder JPEG als Grundriss. Wähle Raumgröße und Seitenverhältnis so, dass der Plan zum Aufbau passt. Schalte auf 2D oder 3D und suche unter „Objekte suchen“ etwa nach Kabelbrücken, Traversen oder Lautsprechern. Wähle das passende Objekt unter „Hinzufügen“, ziehe es an seinen Platz und stelle rechts Größe, Höhe und Drehung ein. LED-Bars und Verfolger aus der Objektauswahl dienen der Planung. Patchbare Scheinwerfer legst du über „Gerät hinzufügen“ an."
         ],
         [
+          "Plan bearbeiten",
+          "Der Plan ist zunächst nur zum Ansehen. Mit „Plan bearbeiten“ schaltest du Werkzeuge und Eigenschaften ein. Wähle ein Raster von 25 cm, 50 cm, 1 m oder 2 m. Objekte rasten dort ein und zeigen Hilfslinien zu anderen Objekten, mit gedrückter Alt-Taste verschiebst du frei. Shift+Klick, Shift+Ziehen oder „Rahmen ziehen“ wählt mehrere Elemente. Sie lassen sich gemeinsam verschieben, ausrichten und gleichmäßig verteilen. Unter „Ebenen“ blendest du Bereiche aus oder sperrst sie. Diese Ansicht gilt nur für diesen Computer. Szenen und DMX-Werte ändern sich dadurch nicht."
+        ],
+        [
           "Moving Heads und Zielpunkte",
-          "Wähle in 2D oder Vorne einen Moving Head und stelle rechts Montageart, Montagehöhe und Grundausrichtung ein. Fehlt der Pan- oder Tilt-Bereich im Geräteprofil, trage ihn aus der Anleitung ein. Lege mit „Zielpunkt hinzufügen“ zum Beispiel ein Rednerpult an. PGB Light zeigt je Gerät die berechneten Werte oder den Grund, warum der Punkt nicht erreichbar ist. „Als Positionspreset speichern“ legt die Werte im Programmer ab, ohne DMX zu senden. Prüfe die Richtung einmal an der Anlage und kehre Pan oder Tilt bei Bedarf um."
+          "Wähle im Bearbeitungsmodus in 2D oder Vorne einen Moving Head und stelle rechts Montageart, Montagehöhe und Grundausrichtung ein. Fehlt der Pan- oder Tilt-Bereich im Geräteprofil, trage ihn aus der Anleitung ein. Lege mit „Zielpunkt hinzufügen“ zum Beispiel ein Rednerpult an. PGB Light zeigt je Gerät die berechneten Werte oder den Grund, warum der Punkt nicht erreichbar ist. „Als Positionspreset speichern“ legt die Werte im Programmer ab, ohne DMX zu senden. Prüfe die Richtung einmal an der Anlage und kehre Pan oder Tilt bei Bedarf um."
         ],
         [
           "Ansicht und Druck",

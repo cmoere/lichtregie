@@ -45,6 +45,7 @@ import {mountAppLock,liveViews,liveRoutes} from "./app-lock.mjs";
 import {mountProjectLibrary} from "./project-library.mjs";
 import {demoProject} from "./demo-project.mjs";
 import {createStageView,fixtureHeight} from "./stage-view.mjs";
+import {alignItems,alignModes,clampMove,distributeItems,gridSteps,layerOf,normalizePlanView,planLayers} from "./room-layout.mjs";
 import {isMovingHead,normalizeMount,targetLimit} from "./moving-head-geometry.mjs";
 import {aimFixture,headReading,movementAxes,savePositionPreset} from "./moving-head-aim.mjs";
 import {mountField,movingHeadSection,targetSection} from "./moving-head-panel.mjs";
@@ -1623,6 +1624,7 @@ function invalidatePatchHistory() {
 }
 
 function reloadProject(project,save=true) {
+  queueMicrotask(resetPlanEditor);
   liveKeyboardArmed = false;
   stopSimulation();
   stopFade();
@@ -3927,7 +3929,7 @@ for (const label of root.querySelectorAll("[data-dmx-path-icon]")) attachIcon(la
 field("hardware-usb").addEventListener("click", () => showView("outputs"));
 field("live-output-settings").addEventListener("click", () => showView("outputs"));
 field("hardware-print").addEventListener("click", () => printCenter.open({report:"calibration"}));
-field("stage-edit").addEventListener("click", () => { setStageMode("2d"); status("Raum und Bühnenobjekte bearbeitest du jetzt direkt in der 2D- oder 3D-Ansicht."); });
+field("stage-edit").addEventListener("click", () => { setStageMode("2d"); setPlanEditing(true); status("Raum und Bühnenobjekte bearbeitest du jetzt direkt in der 2D- oder 3D-Ansicht."); });
 field("test-device").addEventListener("click", toggleTest);
 field("test-apply").addEventListener("click", setRawTestValue);
 field("test-reset").addEventListener("click", async () => {
@@ -4012,11 +4014,16 @@ try { setNavMode(localStorage.getItem("pgb-light-nav-mode")==="all" ? "all" : "s
 
 // Geräteplan views: flat plan (editable), 2D top view and 3D view with beams.
 const legacyTypes={dimmer:"halogen",dimmerRgb:"led-par",rgb:"led-par",rgbw:"led-par",movingHead:"moving-head"};
-var stageView=createStageView(field("stage-view"),{editable:true,
-  onSelect:key=>{roomSelection=key;scheduleStageView();renderRoomInspector();},
+var planEditing=false;
+var stageView=createStageView(field("stage-view"),{editable:()=>planEditing,
+  onSelect:(key,keys)=>{roomSelection=key;roomKeys=keys;scheduleStageView();renderRoomInspector();},
   onChange:(key,values)=>applyRoomChange(key,values),
+  onMove:moves=>applyRoomMoves(moves),
   onKey:(event,key)=>roomKey(event,key)});
 var roomSelection=null;
+// All selected plan items; only used while it contains the primary selection above.
+var roomKeys=[];
+const selectedKeys=()=>roomKeys.length>1 && roomKeys.includes(roomSelection) ? roomKeys : roomSelection ? [roomSelection] : [];
 var stageMode="plan";
 var stageViewFrame=0;
 var stageViewSignature="";
@@ -4102,12 +4109,13 @@ function scheduleStageView() {
     const targets=state.aimTargets ?? [];
     const target=selectedTarget();
     const aims=target ? aimRows(target).map(({fixture,result})=>({fixture:fixture.id,target:target.id,ok:result.ok})) : [];
-    const options={addresses:field("aim-addresses").checked};
-    const signature=JSON.stringify([fixtures,state.overlays,state.room,roomSelection,[...outputs],targets,aims,options]);
+    const options={addresses:field("aim-addresses").checked,grid:planView.grid,snap:planView.snap,layers:planView.layers,frame:planFrame,edit:planEditing};
+    const selection=selectedKeys();
+    const signature=JSON.stringify([fixtures,state.overlays,state.room,roomSelection,selection,[...outputs],targets,aims,options]);
     if (field("stage-view-note").textContent!==note) field("stage-view-note").textContent=note;
     if (signature===stageViewSignature) return;
     stageViewSignature=signature;
-    stageView.update({room:state.room,fixtures,overlays:state.overlays,outputs,targets,aims,options,selected:roomSelection});
+    stageView.update({room:state.room,fixtures,overlays:state.overlays,outputs,targets,aims,options,selected:roomSelection,selection:selection.length>1 ? selection : []});
     renderRoomInspector();
   });
 }
@@ -4122,18 +4130,86 @@ function setStageMode(mode) {
   field("stage-zoom").disabled=!plan;
   stageViewSignature="";
   if (field("room-cameras")) field("room-cameras").hidden=mode!=="3d";
+  for (const node of document.querySelectorAll("[data-plan-2d]")) node.hidden=mode!=="2d";
   void stageView.setMode(plan ? null : mode).then(scheduleStageView);
   try { localStorage.setItem("pgb-light-stage-mode",mode); } catch {}
 }
 for (const control of document.querySelectorAll("[data-stage-mode]")) control.addEventListener("click",()=>setStageMode(control.dataset.stageMode));
 try { const saved=localStorage.getItem("pgb-light-stage-mode"); if (["2d","front","3d"].includes(saved)) setStageMode(saved); } catch {}
 
+// Plan editor: view settings of this computer (grid, snapping, layers) and the editing mode.
+const planViewKey="pgb-light-plan-view";
+var planView=normalizePlanView((()=>{try{return JSON.parse(localStorage.getItem(planViewKey));}catch{return null;}})());
+var planFrame=false;
+function savePlanView() {
+  try { localStorage.setItem(planViewKey,JSON.stringify(planView)); } catch {}
+  scheduleStageView();
+}
+function setPlanEditing(editing) {
+  if (editing && state.locked) return status("Dieses Projekt ist schreibgeschützt.","warning");
+  planEditing=editing;
+  if (!editing) { roomSelection=null; setPlanFrame(false); }
+  field("plan-edit").setAttribute("aria-pressed",String(editing));
+  field("plan-edit").textContent=editing ? "Bearbeiten beenden" : "Plan bearbeiten";
+  field("plan-tools").hidden=!editing;
+  field("stage-view-wrap").classList.toggle("is-viewing",!editing);
+  field("stage-view").classList.toggle("is-viewing",!editing);
+  stageViewSignature="";
+  scheduleStageView();
+  renderRoomInspector();
+}
+function setPlanFrame(active) {
+  planFrame=active;
+  field("plan-frame").setAttribute("aria-pressed",String(active));
+  field("stage-view").classList.toggle("is-framing",active);
+  scheduleStageView();
+}
+function renderPlanLayers() {
+  field("plan-layer-list").replaceChildren(...planLayers.map(({id,label})=>{
+    const row=document.createElement("div");
+    row.className="pgb-plan-layer";
+    row.append(Object.assign(document.createElement("strong"),{textContent:label}));
+    for (const [key,text,invert] of [["hidden","Sichtbar",true],["locked","Gesperrt",false]]) {
+      const wrap=document.createElement("label");
+      const box=Object.assign(document.createElement("input"),{type:"checkbox",checked:Boolean(planView.layers[id]?.[key])!==invert});
+      box.setAttribute("aria-label",`${localize(label)}: ${localize(text)}`);
+      box.addEventListener("change",()=>{
+        planView=normalizePlanView({...planView,layers:{...planView.layers,[id]:{...planView.layers[id],[key]:box.checked!==invert}}});
+        // Hidden and locked items cannot stay selected.
+        const keys=selectedKeys().filter(item=>{const layer=planView.layers[layerOf(item,state.overlays)];return !layer?.hidden && !layer?.locked;});
+        roomSelection=keys.at(-1) ?? null;
+        roomKeys=keys;
+        savePlanView();
+        renderRoomInspector();
+      });
+      wrap.append(box,document.createTextNode(text));
+      row.append(wrap);
+    }
+    return row;
+  }));
+}
+renderPlanLayers();
+field("plan-grid").value=String(planView.grid);
+field("plan-snap").checked=planView.snap;
+field("plan-grid").addEventListener("change",event=>{planView=normalizePlanView({...planView,grid:gridSteps.find(step=>String(step)===event.currentTarget.value)});savePlanView();});
+field("plan-snap").addEventListener("change",event=>{planView=normalizePlanView({...planView,snap:event.currentTarget.checked});savePlanView();});
+field("plan-frame").addEventListener("click",()=>setPlanFrame(!planFrame));
+field("plan-edit").addEventListener("click",()=>setPlanEditing(!planEditing));
 // Room editor: realistic room in metres (size, walls, platforms, trusses, pews …) edited in 2D and 3D.
 const roomEditable=()=>!state.locked && workstation?.mode!=="remote" ? true : workstation?.mode==="remote";
 const fmt=value=>Math.round(value*100)/100;
 // Undo/redo for the room editor (room size, objects, fixture positions).
-const roomUndo=[];
-const roomRedo=[];
+var roomUndo=[];
+var roomRedo=[];
+/** A different project is open: selection and undo steps of the previous plan no longer apply. */
+function resetPlanEditor() {
+  if (!roomUndo) return;
+  roomUndo.length=0;
+  roomRedo.length=0;
+  roomKeys=[];
+  setPlanEditing(false);
+  updateRoomUndo();
+}
 function roomSnapshot() {
   return JSON.stringify({room:state.room,overlays:state.overlays,aimTargets:state.aimTargets,fixtures:state.fixtures.map(item=>({id:item.id,x:item.x,y:item.y,z:item.z,aim:item.aim,rotation:item.rotation,mount:item.mount}))});
 }
@@ -4146,6 +4222,8 @@ function rememberRoom() {
 }
 function restoreRoom(snapshot) {
   const data=JSON.parse(snapshot);
+  // Object keys are positions in the list; after adding or deleting they would point elsewhere.
+  if (data.overlays.length!==state.overlays.length) { roomKeys=[]; if (roomSelection?.startsWith("o:")) roomSelection=null; }
   state.room=data.room;
   state.overlays=data.overlays;
   if (data.aimTargets?.length) state.aimTargets=data.aimTargets; else delete state.aimTargets;
@@ -4184,6 +4262,22 @@ function roomChanged() {
 function applyRoomChange(key,values) {
   if (state.locked) { status("Dieses Projekt ist schreibgeschützt.","warning"); stageViewSignature=""; scheduleStageView(); return; }
   rememberRoom();
+  changeRoomItem(key,values);
+  roomChanged();
+}
+/** Moves several items as one undo step. moves: [{key, cx, cy}] in metres. */
+function applyRoomMoves(moves) {
+  if (!moves.length) return;
+  if (state.locked) { status("Dieses Projekt ist schreibgeschützt.","warning"); stageViewSignature=""; scheduleStageView(); return; }
+  rememberRoom();
+  for (const {key,...values} of moves) changeRoomItem(key,values);
+  roomChanged();
+}
+/** Position data of the selected items that may be moved. */
+function movableItems() {
+  return selectedKeys().map(key=>({...stageView.itemMeters(key),key})).filter(item=>!item.locked);
+}
+function changeRoomItem(key,values) {
   const room=normalizeRoom(state.room);
   if (key.startsWith("o:")) {
     const index=Number(key.slice(2));
@@ -4214,13 +4308,15 @@ function applyRoomChange(key,values) {
       if (values[field]===null || !Number.isFinite(values[field])) delete fixture[field]; else fixture[field]=values[field];
     }
   }
-  roomChanged();
 }
 function roomKey(event,key) {
-  if (state.locked || event.target.closest("input,select,textarea")) return;
+  if (state.locked || !planEditing || event.target.closest("input,select,textarea")) return;
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase()==="a") { event.preventDefault(); stageView.selectAll(); return; }
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase()==="z") { event.preventDefault(); undoRoom(event.shiftKey); return; }
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase()==="y") { event.preventDefault(); undoRoom(true); return; }
   if (!key) return;
+  const keys=selectedKeys();
+  if (keys.length>1 && ["Delete","Backspace"].includes(event.key)) { event.preventDefault(); removeSelection(); return; }
   if (event.key==="Escape") { roomSelection=null; stageView.select(null); renderRoomInspector(); return; }
   if ((event.key==="Delete" || event.key==="Backspace") && key.startsWith("t:")) { event.preventDefault(); removeAimTarget(key.slice(2)); return; }
   if ((event.key==="Delete" || event.key==="Backspace") && key.startsWith("o:")) { event.preventDefault(); removeRoomObject(Number(key.slice(2))); return; }
@@ -4229,6 +4325,12 @@ function roomKey(event,key) {
   if (!moves[event.key]) return;
   event.preventDefault();
   const step=event.shiftKey ? 1 : 0.1;
+  if (keys.length>1 && stageMode!=="front") {
+    const items=movableItems();
+    const [dx,dy]=clampMove(items,moves[event.key][0]*step,moves[event.key][1]*step,normalizeRoom(state.room));
+    applyRoomMoves(items.map(item=>({key:item.key,cx:item.cx+dx,cy:item.cy+dy})));
+    return;
+  }
   const room=normalizeRoom(state.room);
   const current=key.startsWith("o:") ? objectMeters(state.overlays[Number(key.slice(2))],room)
     : (fixture=>({cx:fixture.x/100*room.width,cy:fixture.y/100*room.depth}))(state.aimTargets?.find(item=>`t:${item.id}`===key) ?? state.fixtures.find(item=>`f:${item.id}`===key));
@@ -4243,6 +4345,7 @@ function roomKey(event,key) {
 function addRoomObject(kind) {
   if (state.locked) return status("Dieses Projekt ist schreibgeschützt.","warning");
   if (state.overlays.length>=300) return status("Es sind bereits 300 Raumobjekte vorhanden.","warning");
+  if (!planEditing) setPlanEditing(true);
   const room=normalizeRoom(state.room);
   // New objects are placed slightly apart so they do not hide each other.
   const step=state.overlays.length%6;
@@ -4264,6 +4367,9 @@ function drawInterfaceRoute() {
   state.overlays.push(...route);
   showView("setup");
   setStageMode("2d");
+  setPlanEditing(true);
+  roomSelection = `o:${state.overlays.length - route.length}`;
+  roomKeys = route.map((_,index)=>`o:${state.overlays.length - route.length + index}`);
   roomChanged();
   status("EUROLITE-Signalweg eingezeichnet. Positionen und Kabel kannst du im Plan bearbeiten.");
 }
@@ -4279,6 +4385,38 @@ function duplicateRoomObject(index) {
   state.overlays.push({...copy,...(item.z!==undefined?{z:item.z}:{}),...(item.h!==undefined?{h:item.h}:{})});
   roomSelection=`o:${state.overlays.length-1}`;
   roomChanged();
+}
+function removeSelection() {
+  const keys=selectedKeys();
+  const items=keys.filter(key=>key.startsWith("o:") && !state.overlays[Number(key.slice(2))]?.locked).map(key=>Number(key.slice(2)));
+  const targets=keys.filter(key=>key.startsWith("t:")).map(key=>key.slice(2));
+  if (!items.length && !targets.length) return status("Scheinwerfer und gesperrte Objekte werden hier nicht gelöscht. Geräte entfernst du im Patch.","warning");
+  rememberRoom();
+  state.overlays=state.overlays.filter((_,index)=>!items.includes(index));
+  if (targets.length) state.aimTargets=state.aimTargets.filter(item=>!targets.includes(item.id));
+  if (!state.aimTargets?.length) delete state.aimTargets;
+  roomSelection=null;
+  roomKeys=[];
+  recordHistory(`Raumobjekte gelöscht: ${items.length+targets.length}`,{level:"change",area:"Raum"});
+  roomChanged();
+  status(`${items.length+targets.length} Elemente gelöscht. Scheinwerfer bleiben im Patch erhalten.`);
+}
+function renderGroupInspector(host,title) {
+  const keys=selectedKeys();
+  const items=movableItems();
+  title.textContent=`${keys.length} Elemente ausgewählt`;
+  const caption=text=>Object.assign(document.createElement("p"),{className:"lp-caption",textContent:text});
+  const heading=text=>Object.assign(document.createElement("h4"),{textContent:text});
+  const grid=(...buttons)=>{const wrap=document.createElement("div");wrap.className="pgb-align-grid";wrap.append(...buttons);return wrap;};
+  const action=(label,run,enabled)=>{const control=button(label,run);control.disabled=!enabled || Boolean(state.locked);return control;};
+  const nodes=[title];
+  if (items.length<keys.length) nodes.push(caption("Gesperrte Objekte bleiben beim Verschieben und Ausrichten stehen."));
+  nodes.push(heading("Ausrichten"),grid(...Object.entries(alignModes).map(([mode,label])=>action(label,()=>applyRoomMoves(alignItems(items,mode)),items.length>1))),
+    heading("Gleichmäßig verteilen"),grid(action("Links/rechts",()=>applyRoomMoves(distributeItems(items,"x")),items.length>2),
+      action("Vorne/hinten",()=>applyRoomMoves(distributeItems(items,"y")),items.length>2)));
+  if (items.length<3) nodes.push(caption("Zum Verteilen brauchst du mindestens drei Elemente."));
+  if (keys.some(key=>!key.startsWith("f:"))) nodes.push(action("Objekte löschen",removeSelection,true));
+  host.replaceChildren(...nodes);
 }
 function removeRoomObject(index) {
   if (state.overlays[index]?.locked) return status("Das Objekt ist gesperrt. Entsperre es zuerst im Bereich rechts.","warning");
@@ -4374,6 +4512,7 @@ function renderRoomInspector() {
     host.replaceChildren(title,hint);
     return;
   }
+  if (selectedKeys().length>1) return renderGroupInspector(host,title);
   const fields=[];
   if (key.startsWith("o:")) {
     const index=Number(key.slice(2));

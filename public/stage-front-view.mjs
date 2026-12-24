@@ -38,6 +38,8 @@ export function frontView(host, controller, {fixtureHeight, fixtureBeam}) {
   };
 
   function render({room, fixtures, overlays, outputs, selected, targets = [], options = {}}) {
+    const chosen = new Set(controller.selection());
+    const mark = key => (chosen.has(key) ? " is-selected" : "") + (controller.layer(key).locked ? " is-layer-locked" : "");
     scale = 1000 / Math.max(room.width, room.height * 1.6);
     const width = room.width * scale;
     const height = room.height * scale;
@@ -58,7 +60,8 @@ export function frontView(host, controller, {fixtureHeight, fixtureBeam}) {
         const angle = m.rotation * Math.PI / 180;
         const w = (Math.abs(m.w * Math.cos(angle)) + Math.abs(m.d * Math.sin(angle))) * scale;
         const key = `o:${index}`;
-        const group = add(svg, "g", {class: `object ${item.kind} m-${info.material}${selected === key ? " is-selected" : ""}`, "data-key": key,
+        if (controller.layer(key).hidden) return;
+        const group = add(svg, "g", {class: `object ${item.kind} m-${info.material}${mark(key)}`, "data-key": key,
           transform: `translate(${m.cx * scale} ${-m.z * scale})`});
         add(group, "title", {}, `${item.name || info.label} · ${metres(m.z)}–${metres(m.z + m.h)}`);
         add(group, "rect", {x: -w / 2, y: -m.h * scale, width: w, height: Math.max(2, m.h * scale), class: "body"});
@@ -66,7 +69,8 @@ export function frontView(host, controller, {fixtureHeight, fixtureBeam}) {
       });
     for (const target of targets) {
       const key = `t:${target.id}`;
-      const group = add(svg, "g", {class: "aim-target" + (selected === key ? " is-selected" : ""), "data-key": key,
+      if (controller.layer(key).hidden) continue;
+      const group = add(svg, "g", {class: "aim-target" + mark(key), "data-key": key,
         transform: `translate(${target.x / 100 * width} ${-target.z * scale})`});
       add(group, "title", {}, `${target.name} · ${metres(target.z)} Höhe`);
       add(group, "circle", {r: 8});
@@ -76,9 +80,10 @@ export function frontView(host, controller, {fixtureHeight, fixtureBeam}) {
     const size = Math.max(13, Math.min(19, scale * 0.24));
     for (const fixture of fixtures) {
       const key = `f:${fixture.id}`;
+      if (controller.layer(key).hidden) continue;
       const output = outputs.get(fixture.id);
       const h = fixtureHeight(fixture, room, overlays);
-      const group = add(svg, "g", {class: "fixture" + (output?.level ? " is-on" : "") + (selected === key ? " is-selected" : ""), "data-key": key,
+      const group = add(svg, "g", {class: "fixture" + (output?.level ? " is-on" : "") + mark(key), "data-key": key,
         transform: `translate(${fixture.x / 100 * width} ${-h * scale})`});
       add(group, "title", {}, `${fixture.name} · ${metres(h)} Höhe`);
       const upright = isUpright(fixture.mount);
@@ -102,10 +107,11 @@ export function frontView(host, controller, {fixtureHeight, fixtureBeam}) {
   }
 
   svg.addEventListener("pointerdown", event => {
-    if (event.button !== 0) return;
-    const key = event.target.closest("[data-key]")?.dataset.key ?? null;
+    if (event.button !== 0 || !controller.editable) return;
+    const key = event.target.closest(".is-layer-locked") ? null : event.target.closest("[data-key]")?.dataset.key ?? null;
+    if (key && event.shiftKey) { controller.toggle(key); return; }
     controller.select(key);
-    if (!key || key.startsWith("o:") || !controller.editable) return;
+    if (!key || key.startsWith("o:")) return;
     svg.focus({preventScroll: true});
     drag = {key, id: event.pointerId, start: toPoint(event), original: controller.itemMeters(key), moved: false};
     svg.setPointerCapture(event.pointerId);

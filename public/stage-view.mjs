@@ -8,6 +8,7 @@ import {arcPoints, dimensionLabel, normalizeRoom, objectKinds, objectMeters, obj
 import {headDirection, isMovingHead, isUpright} from "./moving-head-geometry.mjs";
 import {headKindNames, movingHeadSymbol} from "./moving-head-symbols.mjs";
 import {frontView} from "./stage-front-view.mjs";
+import {clampMove, itemsInside, layerOf, roundMove, snapMove} from "./room-layout.mjs";
 import {propFootprint, propFootprintPart} from "./room-props.mjs";
 
 const svgNS = "http://www.w3.org/2000/svg";
@@ -134,6 +135,10 @@ function topView(host, controller) {
 
   function render(data) {
     const {room, fixtures, overlays, outputs, selected, targets = [], aims = [], options = {}} = data;
+    const chosen = new Set(controller.selection());
+    const single = chosen.size < 2 && controller.editable;
+    const shown = key => !controller.layer(key).hidden;
+    const layerClass = key => (chosen.has(key) ? " is-selected" : "") + (controller.layer(key).locked ? " is-layer-locked" : "");
     scale = 1000 / Math.max(room.width, room.depth * 0.6);
     const width = room.width * scale;
     const depth = room.depth * scale;
@@ -150,6 +155,12 @@ function topView(host, controller) {
     // Grid every metre, stronger every 5 m, rulers with metre labels.
     for (let m = 1; m < room.width; m++) add(svg, "line", {x1: m * scale, y1: 0, x2: m * scale, y2: depth, class: m % 5 ? "grid" : "grid major"});
     for (let m = 1; m < room.depth; m++) add(svg, "line", {x1: 0, y1: m * scale, x2: width, y2: m * scale, class: m % 5 ? "grid" : "grid major"});
+    // Finer or coarser grid of the plan editor.
+    const grid = controller.editable && options.grid;
+    if (grid && grid !== 1 && grid * scale >= 5) {
+      for (let m = grid; m < room.width; m += grid) if (grid > 1 || m % 1) add(svg, "line", {x1: m * scale, y1: 0, x2: m * scale, y2: depth, class: "grid " + (grid < 1 ? "fine" : "coarse")});
+      for (let m = grid; m < room.depth; m += grid) if (grid > 1 || m % 1) add(svg, "line", {x1: 0, y1: m * scale, x2: width, y2: m * scale, class: "grid " + (grid < 1 ? "fine" : "coarse")});
+    }
     const step = room.width > 30 ? 5 : room.width > 14 ? 2 : 1;
     for (let m = 0; m <= room.width + 0.001; m += step) add(svg, "text", {x: m * scale, y: -10, class: "ruler"}, `${m}`);
     for (let m = 0; m <= room.depth + 0.001; m += step) add(svg, "text", {x: -10, y: m * scale + 4, class: "ruler side"}, `${m}`);
@@ -159,9 +170,10 @@ function topView(host, controller) {
     overlays.forEach((item, index) => {
       const m = objectMeters(item, room);
       const key = `o:${index}`;
+      if (!shown(key)) return;
       const info = objectKinds[item.kind] ?? objectKinds.box;
       const shape = info.shape;
-      const group = add(svg, "g", {class: `object ${item.kind} shape-${shape} m-${info.material}${selected === key ? " is-selected" : ""}${m.locked ? " is-locked" : ""}`, "data-key": key,
+      const group = add(svg, "g", {class: `object ${item.kind} shape-${shape} m-${info.material}${layerClass(key)}${m.locked ? " is-locked" : ""}`, "data-key": key,
         transform: `translate(${m.cx * scale} ${m.cy * scale}) rotate(${m.rotation})`});
       add(group, "title", {}, `${item.name || item.text || info.label} · ${metres(m.w)} × ${metres(m.d)}${m.z ? ` · ${metres(m.z)} über Boden` : ""}${m.locked ? " · gesperrt" : ""}`);
       const W = m.w * scale;
@@ -219,7 +231,7 @@ function topView(host, controller) {
         if (W > 40 && D > 14 && item.name) add(group, "text", {x: 0, y: 4, class: "object-name"}, item.name);
         else if (item.name && selected === key) add(group, "text", {x: 0, y: D / 2 + 14, class: "object-name"}, item.name);
       }
-      if (selected === key && controller.editable) {
+      if (selected === key && single) {
         if (!["text", "dimension", "line", "arc"].includes(shape)) {
           add(group, "text", {x: 0, y: -D / 2 - 6, class: "dimension"}, metres(m.w));
           add(group, "text", {x: W / 2 + 6, y: 4, class: "dimension start"}, metres(m.d));
@@ -237,7 +249,7 @@ function topView(host, controller) {
     fixtures.forEach((fixture, index) => {
       const output = outputs.get(fixture.id);
       const beam = fixtureBeam(fixture, output, room, overlays);
-      if (!beam.beam || !output?.level) return;
+      if (!beam.beam || !output?.level || !shown(`f:${fixture.id}`)) return;
       const rgb = colorOf(output);
       const gradient = add(defs, "radialGradient", {id: `pgb-pool-${index}`});
       add(gradient, "stop", {offset: "0", "stop-color": css(rgb), "stop-opacity": Math.min(0.95, 0.35 + output.level * 0.6)});
@@ -250,6 +262,7 @@ function topView(host, controller) {
     const size = Math.max(14, Math.min(22, scale * 0.35));
     // Computed lines from the fixtures to the selected aiming point (preview, no output).
     for (const aim of aims) {
+      if (!shown(`f:${aim.fixture}`) || !shown(`t:${aim.target}`)) continue;
       const fixture = fixtures.find(item => item.id === aim.fixture);
       const target = targets.find(item => item.id === aim.target);
       if (fixture && target) add(svg, "line", {x1: fixture.x / 100 * width, y1: fixture.y / 100 * depth, x2: target.x / 100 * width,
@@ -257,7 +270,8 @@ function topView(host, controller) {
     }
     for (const target of targets) {
       const key = `t:${target.id}`;
-      const group = add(svg, "g", {class: "aim-target" + (selected === key ? " is-selected" : ""), "data-key": key,
+      if (!shown(key)) continue;
+      const group = add(svg, "g", {class: "aim-target" + layerClass(key), "data-key": key,
         transform: `translate(${target.x / 100 * width} ${target.y / 100 * depth})`});
       add(group, "title", {}, `${target.name} · ${metres(target.z)} Höhe`);
       add(group, "circle", {r: 10});
@@ -267,7 +281,8 @@ function topView(host, controller) {
     fixtures.forEach(fixture => {
       const output = outputs.get(fixture.id);
       const key = `f:${fixture.id}`;
-      const group = add(svg, "g", {class: "fixture" + (output?.level ? " is-on" : "") + (selected === key ? " is-selected" : ""), "data-key": key,
+      if (!shown(key)) return;
+      const group = add(svg, "g", {class: "fixture" + (output?.level ? " is-on" : "") + layerClass(key), "data-key": key,
         transform: `translate(${fixture.x / 100 * room.width * scale} ${fixture.y / 100 * room.depth * scale})`});
       add(group, "title", {}, `${[fixture.name, headKindNames[fixture.type], `${metres(fixtureHeight(fixture, room, overlays))} Höhe`, fixture.address].filter(Boolean).join(" · ")}`);
       // Moving heads carry more detail and get a larger symbol.
@@ -283,10 +298,29 @@ function topView(host, controller) {
       add(group, "text", {y: radius + 13, class: "label", "data-localized": ""}, fixture.short || fixture.name);
       if (options.addresses && fixture.address) add(group, "text", {y: radius + 25, class: "label address"}, fixture.address);
     });
+    for (const {axis, at} of data.guides ?? []) {
+      add(svg, "line", axis === "x" ? {x1: at * scale, y1: 0, x2: at * scale, y2: depth, class: "guide"} : {x1: 0, y1: at * scale, x2: width, y2: at * scale, class: "guide"});
+    }
+    if (drag?.frame) {
+      const [x1, y1] = drag.start;
+      const [x2, y2] = drag.end;
+      add(svg, "rect", {x: Math.min(x1, x2) * scale, y: Math.min(y1, y2) * scale, width: Math.abs(x2 - x1) * scale, height: Math.abs(y2 - y1) * scale, class: "frame"});
+    }
   }
 
   svg.addEventListener("pointerdown", event => {
-    if (event.button === 1 || (event.button === 0 && (event.target === svg || !event.target.closest("[data-key]")))) {
+    const empty = event.target === svg || !event.target.closest("[data-key]") || Boolean(event.target.closest(".is-layer-locked"));
+    // Shift or the frame tool: draw a selection frame, also across large objects such as pews.
+    // Without dragging, it is a click on the item below.
+    if (event.button === 0 && controller.editable && (event.shiftKey || controller.options().frame)) {
+      svg.focus({preventScroll: true});
+      const start = toPoint(event);
+      drag = {frame: true, add: event.shiftKey, key: empty ? null : event.target.closest("[data-key]").dataset.key, id: event.pointerId, start, end: start, moved: false};
+      svg.setPointerCapture(event.pointerId);
+      event.preventDefault();
+      return;
+    }
+    if (event.button === 1 || (event.button === 0 && (empty || !controller.editable))) {
       // Empty space (or middle button): pan the view; a click without moving clears the selection.
       drag = {pan: true, id: event.pointerId, start: svgPoint(event), screen: [event.clientX, event.clientY], original: [...pan], moved: false, button: event.button};
       svg.setPointerCapture(event.pointerId);
@@ -298,10 +332,13 @@ function topView(host, controller) {
     const handle = event.target.closest("[data-handle]");
     const target = event.target.closest("[data-key]");
     const key = rotate?.dataset.rotate ?? handle?.dataset.handle ?? target.dataset.key;
-    controller.select(key);
+    // Dragging one item of a selection moves the whole selection.
+    const together = !rotate && !handle && controller.selection().length > 1 && controller.selection().includes(key);
+    if (!together) controller.select(key);
     const original = controller.itemMeters(key);
     if (original.locked) return;
-    drag = {key, start: toPoint(event), resize: Boolean(handle), rotate: Boolean(rotate), id: event.pointerId, original, moved: false};
+    drag = {key, together, start: toPoint(event), resize: Boolean(handle), rotate: Boolean(rotate), id: event.pointerId, original, moved: false,
+      move: rotate || handle ? null : controller.beginMove(key)};
     svg.setPointerCapture(event.pointerId);
     event.preventDefault();
   });
@@ -320,6 +357,12 @@ function topView(host, controller) {
       applyView();
       return;
     }
+    if (drag.frame) {
+      drag.end = toPoint(event);
+      drag.moved ||= Math.hypot(drag.end[0] - drag.start[0], drag.end[1] - drag.start[1]) * scale >= 4;
+      controller.redraw();
+      return;
+    }
     const [x, y] = toPoint(event);
     const snap = value => event.altKey ? value : Math.round(value * 10) / 10;
     const dx = x - drag.start[0];
@@ -333,15 +376,25 @@ function topView(host, controller) {
       controller.preview(drag.key, {rotation: ((angle % 360) + 360) % 360});
       return;
     }
-    controller.preview(drag.key, drag.resize
-      ? {w: Math.max(0.1, snap(o.w + dx * 2)), d: Math.max(0.1, snap(o.d + dy * 2))}
-      : {cx: snap(o.cx + dx), cy: snap(o.cy + dy)});
+    if (drag.resize) controller.preview(drag.key, {w: Math.max(0.1, snap(o.w + dx * 2)), d: Math.max(0.1, snap(o.d + dy * 2))});
+    // The tolerance of the alignment guides is constant on screen.
+    else controller.moveBy(drag.move, dx, dy, {free: event.altKey, tolerance: 7 * (base[2] / zoom) / (svg.clientWidth || 800) / scale});
   });
   const finish = event => {
     if (drag?.id !== event.pointerId) return;
     if (drag.pan) { if (!drag.moved && drag.button === 0) controller.select(null); drag = null; return; }
-    if (drag.moved) controller.commit(drag.key);
+    const done = drag;
     drag = null;
+    if (done.frame) {
+      if (event.type === "pointercancel") controller.redraw();
+      else if (!done.moved && done.key) (done.add ? controller.toggle : controller.select)(done.key);
+      else controller.selectFrame(done.moved ? [done.start, done.end] : null, done.add);
+      return;
+    }
+    if (!done.moved) { if (done.together) controller.select(done.key); return; }
+    if (event.type === "pointercancel") controller.cancel();
+    else if (done.move) controller.commitMove();
+    else controller.commit(done.key);
   };
   svg.addEventListener("pointerup", finish);
   svg.addEventListener("pointercancel", finish);
@@ -741,9 +794,9 @@ async function perspectiveView(host, controller) {
     if (nextKey !== roomKey) { roomKey = nextKey; buildShell(); view = home(); }
     clear(dynamic);
     data.overlays.forEach((item, index) => {
-      if (item.hidden3d) return;
+      if (item.hidden3d || controller.layer(`o:${index}`).hidden) return;
       const group = objectMesh(item);
-      group.userData.key = `o:${index}`;
+      if (!controller.layer(`o:${index}`).locked) group.userData.key = `o:${index}`;
       if (data.selected === `o:${index}`) {
         const m = objectMeters(item, room);
         const outline = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(m.w + 0.08, Math.max(0.1, m.h) + 0.08, m.d + 0.08)), materials.selected);
@@ -753,10 +806,12 @@ async function perspectiveView(host, controller) {
       dynamic.add(group);
     });
     for (const fixture of data.fixtures) {
+      const layer = controller.layer(`f:${fixture.id}`);
+      if (layer.hidden) continue;
       const output = data.outputs.get(fixture.id);
       const beam = fixtureBeam(fixture, output, room, data.overlays);
       const group = new THREE.Group();
-      group.userData.key = `f:${fixture.id}`;
+      if (!layer.locked) group.userData.key = `f:${fixture.id}`;
       group.position.set(...beam.origin);
       const body = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.36, 16), data.selected === `f:${fixture.id}` ? materials.bodySelected : materials.body);
       const level = output?.level ?? 0;
@@ -792,8 +847,9 @@ async function perspectiveView(host, controller) {
     }
     for (const target of data.targets ?? []) {
       const key = `t:${target.id}`;
+      if (controller.layer(key).hidden) continue;
       const mark = new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 12), new THREE.MeshBasicMaterial({color: data.selected === key ? 0x4fb3ff : 0xffb347}));
-      mark.userData.key = key;
+      if (!controller.layer(key).locked) mark.userData.key = key;
       const [x, z] = toWorld(room, target.x, target.y);
       mark.position.set(x, target.z, z);
       dynamic.add(mark);
@@ -828,6 +884,7 @@ async function perspectiveView(host, controller) {
     const key = raycaster.intersectObjects(dynamic.children, true).map(item => keyOf(item.object)).find(Boolean);
     if (!key) return;
     controller.select(key);
+    if (controller.itemMeters(key).locked) return;
     const start = floorPoint(event, 0);
     if (start) drag = {key, start, original: controller.itemMeters(key), moved: false, id: event.pointerId};
   });
@@ -904,42 +961,72 @@ async function perspectiveView(host, controller) {
 
 /**
  * host: container. setMode("2d" | "front" | "3d" | null). update({room, fixtures, overlays, outputs, targets, aims, options, selected}).
- * With editable: true objects and fixtures can be selected and dragged; onSelect(key) and
- * onChange(key, metres) report it (key "o:<index>" for objects, "f:<fixture id>" for fixtures, "t:<target id>" for aiming points).
+ * With editable: true (or a function that returns true) objects and fixtures can be selected and
+ * dragged; onSelect(key, keys), onChange(key, metres) and onMove([{key, cx, cy}]) report it (key "o:<index>" for objects, "f:<fixture id>" for fixtures, "t:<target id>" for aiming points).
  */
-export function createStageView(host, {onError, editable = false, onSelect, onChange, onKey} = {}) {
+export function createStageView(host, {onError, editable = false, onSelect, onChange, onMove, onKey} = {}) {
   let mode = null;
   let renderer = null;
   let last = {room: normalizeRoom(), fixtures: [], overlays: [], outputs: new Map(), targets: [], aims: [], options: {}, selected: null};
   let preview = null;
   let pending = Promise.resolve();
 
-  const merged = () => {
-    if (!preview) return last;
-    const type = preview.key.slice(0, 1);
-    const id = preview.key.slice(2);
+  const applyValues = (data, key, values) => {
+    const type = key.slice(0, 1);
+    const id = key.slice(2);
     if (type === "o") {
       const index = Number(id);
-      const item = last.overlays[index];
-      const changed = objectFromMeters({...objectMeters(item, last.room), ...preview.values}, last.room);
-      return {...last, overlays: last.overlays.map((entry, position) => position === index && changed ? {...changed, ...(entry.z !== undefined ? {z: entry.z} : {}),
+      const changed = objectFromMeters({...objectMeters(data.overlays[index], data.room), ...values}, data.room);
+      return {...data, overlays: data.overlays.map((entry, position) => position === index && changed ? {...changed, ...(entry.z !== undefined ? {z: entry.z} : {}),
         ...(entry.h !== undefined ? {h: entry.h} : {}), rotation: changed.rotation} : entry)};
     }
-    const {cx, cy, z} = preview.values;
+    const {cx, cy, z} = values;
     const list = type === "t" ? "targets" : "fixtures";
-    return {...last, [list]: last[list].map(item => item.id === id ? {...item,
-      ...(cx === undefined ? {} : {x: Math.min(100, Math.max(0, cx / last.room.width * 100))}),
-      ...(cy === undefined ? {} : {y: Math.min(100, Math.max(0, cy / last.room.depth * 100))}), ...(z === undefined ? {} : {z})} : item)};
+    return {...data, [list]: data[list].map(item => item.id === id ? {...item,
+      ...(cx === undefined ? {} : {x: Math.min(100, Math.max(0, cx / data.room.width * 100))}),
+      ...(cy === undefined ? {} : {y: Math.min(100, Math.max(0, cy / data.room.depth * 100))}), ...(z === undefined ? {} : {z})} : item)};
   };
+  const merged = () => !preview ? last : preview.moves
+    ? {...preview.moves.reduce((data, {key, ...values}) => applyValues(data, key, values), last), guides: preview.guides}
+    : applyValues(last, preview.key, preview.values);
+  const selection = () => last.selection?.includes(last.selected) ? last.selection : last.selected ? [last.selected] : [];
+  const layer = key => last.options.layers?.[layerOf(key, last.overlays)] ?? {};
+  const reachable = key => !layer(key).hidden && !layer(key).locked;
+  const itemMeters = key => {
+    if (key.startsWith("o:")) return objectMeters(last.overlays[Number(key.slice(2))], last.room);
+    const target = key.startsWith("t:") && last.targets.find(item => `t:${item.id}` === key);
+    const fixture = target || last.fixtures.find(item => `f:${item.id}` === key);
+    return {cx: fixture.x / 100 * last.room.width, cy: fixture.y / 100 * last.room.depth, z: target ? target.z : fixtureHeight(fixture, last.room, last.overlays)};
+  };
+  const allKeys = () => [...last.overlays.map((_, index) => `o:${index}`), ...last.targets.map(item => `t:${item.id}`), ...last.fixtures.map(item => `f:${item.id}`)];
+  const withKey = key => ({...itemMeters(key), key});
+  function setSelection(keys, primary = keys.at(-1) ?? null) {
+    const before = selection();
+    if (primary === last.selected && keys.length === before.length && keys.every(key => before.includes(key))) return;
+    last = {...last, selected: primary, selection: keys.length > 1 ? keys : []};
+    renderer?.render(last);
+    onSelect?.(primary, keys);
+  }
   const controller = {
-    editable,
-    select(key) { if (last.selected !== key) { last = {...last, selected: key}; renderer?.render(last); onSelect?.(key); } },
-    itemMeters(key) {
-      if (key.startsWith("o:")) return objectMeters(last.overlays[Number(key.slice(2))], last.room);
-      const target = key.startsWith("t:") && last.targets.find(item => `t:${item.id}` === key);
-      const fixture = target || last.fixtures.find(item => `f:${item.id}` === key);
-      return {cx: fixture.x / 100 * last.room.width, cy: fixture.y / 100 * last.room.depth, z: target ? target.z : fixtureHeight(fixture, last.room, last.overlays)};
+    get editable() { return typeof editable === "function" ? editable() : editable; },
+    options: () => last.options,
+    layer,
+    selection,
+    select(key) { setSelection(key ? [key] : []); },
+    toggle(key) {
+      const keys = selection();
+      setSelection(keys.includes(key) ? keys.filter(item => item !== key) : [...keys, key]);
     },
+    /** Everything completely inside the frame; corners in metres, null for a click without a frame. */
+    selectFrame(corners, add) {
+      const found = corners ? itemsInside(allKeys().filter(reachable).map(withKey).filter(item => !item.locked), ...corners).map(item => item.key) : [];
+      const keys = add ? [...new Set([...selection(), ...found])] : found;
+      setSelection(keys);
+      renderer?.render(last);
+    },
+    selectAll() { setSelection(allKeys().filter(key => reachable(key) && !itemMeters(key).locked)); },
+    redraw() { renderer?.render(merged()); },
+    itemMeters,
     preview(key, values) { preview = {key, values: {...(preview?.key === key ? preview.values : {}), ...values}}; renderer?.render(merged()); },
     commit(key) {
       if (!preview || preview.key !== key) return;
@@ -948,6 +1035,31 @@ export function createStageView(host, {onError, editable = false, onSelect, onCh
       preview = null;
       onChange?.(key, values);
     },
+    /** Starts moving the selection that contains key; locked objects stay where they are. */
+    beginMove(key) {
+      const keys = [key, ...selection().filter(item => item !== key)].filter(reachable);
+      const items = keys.map(withKey).filter(item => !item.locked);
+      const moving = new Set(items.map(item => item.key));
+      // Text and lines would only add noise as alignment partners.
+      const others = allKeys().filter(item => !moving.has(item) && !layer(item).hidden && layerOf(item, last.overlays) !== "notes").map(withKey);
+      return {items, others};
+    },
+    moveBy({items, others}, dx, dy, {free = false, tolerance = 0.1} = {}) {
+      const {grid, snap} = last.options;
+      const result = free || snap === false ? {guides: []} : snapMove({items, others, dx, dy, grid, tolerance, room: last.room});
+      const [x, y] = free || snap === false ? clampMove(items, dx, dy, last.room) : [result.dx, result.dy];
+      preview = {moves: items.map(item => roundMove({key: item.key, cx: item.cx + x, cy: item.cy + y})), guides: result.guides};
+      renderer?.render(merged());
+    },
+    commitMove() {
+      if (!preview?.moves) return;
+      const {moves} = preview;
+      preview = null;
+      last = moves.reduce((data, {key, ...values}) => applyValues(data, key, values), last);
+      renderer?.render(last);
+      onMove?.(moves);
+    },
+    cancel() { preview = null; renderer?.render(last); },
     key(event) { onKey?.(event, last.selected); }
   };
   async function setMode(next) {
@@ -971,10 +1083,13 @@ export function createStageView(host, {onError, editable = false, onSelect, onCh
     setMode(next) { pending = pending.then(() => setMode(next)); return pending; },
     update(data) {
       last = {room: normalizeRoom(data.room), fixtures: data.fixtures ?? [], overlays: data.overlays ?? [], outputs: data.outputs ?? new Map(),
-        targets: data.targets ?? [], aims: data.aims ?? [], options: data.options ?? {}, selected: data.selected === undefined ? last.selected : data.selected};
+        targets: data.targets ?? [], aims: data.aims ?? [], options: data.options ?? {}, selected: data.selected === undefined ? last.selected : data.selected,
+        selection: data.selection ?? (data.selected === undefined ? last.selection : [])};
       if (!preview) renderer?.render(last);
     },
-    select(key) { last = {...last, selected: key}; renderer?.render(last); },
+    select(key, keys = []) { last = {...last, selected: key, selection: keys}; renderer?.render(last); },
+    selectAll() { controller.selectAll(); },
+    itemMeters,
     view(action) { renderer?.view?.(action); },
     snapshot() { return renderer?.snapshot?.() ?? null; },
     get mode() { return mode; },

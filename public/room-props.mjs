@@ -91,6 +91,19 @@ export const roomProps = Object.freeze({
   powerDistro: prop("Mobiler Stromverteiler", "rigging", .48, .4, 0, .6, "desk", enclosure(4), "CEE Strom"),
   dmxSplitter: prop("DMX-Splitter", "rigging", .32, .22, .04, .065, "metal", enclosure(6), "Verteiler Signal"),
   dmxNode: prop("DMX-Netzwerkknoten", "rigging", .23, .16, .04, .06, "desk", enclosure(3), "Node Art-Net sACN"),
+  lightComputer: prop("Lichtrechner", "rigging", .45, .38, .75, .32, "desk", [
+    box(1,.07,.62,0,.035,.17,"frame"), box(.86,.02,.36,0,.08,.12,"dark"), box(1,.9,.07,0,.52,-.18,"dark"),
+    box(.9,.78,.02,0,.53,-.14,"face"), box(.24,.02,.14,0,.08,.4,"accent")
+  ], "Computer Mac PC Laptop Steuerung"),
+  usbExtenderSender: prop("USB-Extender (Sender)", "rigging", .14, .1, .04, .04, "metal", [
+    box(1,1,1,0,.5,0), box(.24,.6,.12,-.3,.5,.46,"face"), box(.3,.6,.12,.25,.5,-.46,"accent"), box(.1,.06,.3,0,1,0,"dark")
+  ], "USB CAT Verlängerung Transmitter TX"),
+  usbExtenderReceiver: prop("USB-Extender (Empfänger)", "rigging", .14, .1, .04, .04, "metal", [
+    box(1,1,1,0,.5,0), box(.3,.6,.12,-.25,.5,-.46,"accent"), box(.16,.6,.12,.12,.5,.46,"face"), box(.16,.6,.12,.36,.5,.46,"face")
+  ], "USB CAT Verlängerung Receiver RX"),
+  usbDmxInterface: prop("USB-DMX-Interface", "rigging", .16, .11, .04, .045, "desk", [
+    box(1,1,1,0,.5,0), box(.2,.6,.12,-.32,.5,.46,"face"), cylinder(.32,.12,.42,.2,1,-.05,"dark"), box(.08,.06,.1,-.3,1,-.2,"accent")
+  ], "EUROLITE DMX512 Interface Adapter"),
   cableBridge: prop("Kabelbrücke", "rigging", 1, .55, 0, .065, "socket", [
     box(1,.4,1,0,.2,0,"dark"), box(.97,.6,.54,0,.7,0),
     box(.98,.1,.11,0,.44,-.38,"frame"), box(.98,.1,.11,0,.44,.38,"frame")
