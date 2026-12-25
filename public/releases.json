@@ -6,6 +6,197 @@
   ],
   "versions": [
     {
+      "line": "0.33",
+      "builds": [
+        {
+          "version": "0.33.0",
+          "releaseDate": "2026-12-26",
+          "overview": {
+            "label": {
+              "de": "Bühne bauen, Effekte zeichnen",
+              "en": "Build the stage, draw effects"
+            },
+            "text": {
+              "de": "Du baust die Bühne direkt in der Vorschau, zeichnest Effekte in einem eigenen Editor und steuerst Cuelisten genauer. Projekte, Geräte, Szenen und Werte bleiben erhalten.",
+              "en": "Build the stage right in the preview, draw effects in their own editor and control cue lists more precisely. Projects, fixtures, scenes and values are kept."
+            }
+          },
+          "sections": {
+            "new": [
+              {
+                "label": {
+                  "de": "Bühne in der Vorschau aufbauen",
+                  "en": "Build the stage in the preview"
+                },
+                "text": {
+                  "de": "Unter „Bühne bearbeiten“ ziehst du Traversen, Formen, Personen, Instrumente, Technik, eigene Bilder und Texte auf die Bühne. Alles lässt sich drehen, vergrößern, verformen und ausrichten. Das ändert nur die Vorschau.",
+                  "en": "Under “Edit stage” you drag trusses, shapes, people, instruments, equipment, your own pictures and texts onto the stage. Everything can be rotated, resized, bent and aligned. This only changes the preview."
+                }
+              },
+              {
+                "label": {
+                  "de": "Gerätesymbol und Geräteoptionen",
+                  "en": "Fixture symbol and fixture options"
+                },
+                "text": {
+                  "de": "Form, Größe und Abstrahlwinkel wählst du je Gerät. Die Geräteoptionen begrenzen den Dimmer, versetzen Pan und Tilt oder nehmen ein Gerät vom Master aus. Sie ändern das echte Licht.",
+                  "en": "Choose shape, size and beam angle for each fixture. The fixture options limit the dimmer, offset pan and tilt or exclude a fixture from the master. They change the real light."
+                }
+              },
+              {
+                "label": {
+                  "de": "Effekt-Editor",
+                  "en": "Effect editor"
+                },
+                "text": {
+                  "de": "Kurven, Farbfolgen und Bewegungsbahnen zeichnest du mit der Maus. Eine Linie zeigt, wo der Effekt gerade ist. Dazu gibt es viele neue Vorlagen und eine einstellbare Reihenfolge der Geräte.",
+                  "en": "Draw curves, colour sequences and movement paths with the mouse. A line shows where the effect is right now. There are many new templates and an adjustable order of the fixtures."
+                }
+              },
+              {
+                "label": {
+                  "de": "Cuelisten von Hand überblenden",
+                  "en": "Crossfade cue lists by hand"
+                },
+                "text": {
+                  "de": "Mit einem Regler blendest du zum nächsten Cue. Cues lassen sich überspringen, und ein Klick auf die Zeit ändert sie direkt in der Liste.",
+                  "en": "A slider fades to the next cue. Cues can be skipped, and a click on the time changes it right in the list."
+                }
+              },
+              {
+                "label": {
+                  "de": "Regler und eigene Fade-Kurven je Taste",
+                  "en": "Controls and own fade curves per button"
+                },
+                "text": {
+                  "de": "Tempo, Fade, Dimmer und weitere Regler erscheinen auf Wunsch direkt auf einer Taste. Ein- und Ausblenden können eigene, gezeichnete Kurven haben.",
+                  "en": "Tempo, fade, dimmer and further controls can appear right on a button. Fading in and out can have their own drawn curves."
+                }
+              },
+              {
+                "label": {
+                  "de": "Einstellungen zwischen Geräten kopieren",
+                  "en": "Copy settings between fixtures"
+                },
+                "text": {
+                  "de": "Strg/Cmd+C und V übertragen Farbe, Position, Dimmer und mehr auf andere Geräte, auch auf andere Modelle.",
+                  "en": "Ctrl/Cmd+C and V transfer colour, position, dimmer and more to other fixtures, even other models."
+                }
+              },
+              {
+                "label": {
+                  "de": "DMX-Pult, Joystick und Geräte-Lager",
+                  "en": "DMX console, joystick and fixture storage"
+                },
+                "text": {
+                  "de": "Ein Lichtpult im Netzwerk (Art-Net, sACN) kann Cues auslösen, ein USB-Joystick dreht Moving Heads. Geräte, die du nicht brauchst, legst du ins Lager; sie bleiben dunkel.",
+                  "en": "A lighting console in the network (Art-Net, sACN) can trigger cues, a USB joystick turns moving heads. Put fixtures you do not need into storage; they stay dark."
+                }
+              }
+            ],
+            "improved": [
+              {
+                "label": {
+                  "de": "Neue Zeichnungen und Symbole",
+                  "en": "New drawings and symbols"
+                },
+                "text": {
+                  "de": "Geräte, Personen, Traversen, Gobos, Prismen und die Symbole der Werkzeugleiste sind neu gezeichnet. Beim Moving Head zeigt ein Pfeil die Richtung.",
+                  "en": "Fixtures, people, trusses, gobos, prisms and the toolbar symbols have been redrawn. An arrow shows the direction of moving heads."
+                }
+              },
+              {
+                "label": {
+                  "de": "Design-Spalten",
+                  "en": "Design columns"
+                },
+                "text": {
+                  "de": "Mehr Spalten passen nebeneinander. Ein Klick auf den Namen öffnet ein Menü mit Relativ, Effekt, Zurücknehmen, Verschieben und Ausblenden.",
+                  "en": "More columns fit side by side. A click on the name opens a menu with relative, effect, take back, move and hide."
+                }
+              },
+              {
+                "label": {
+                  "de": "Effekte starten mit ihrem Cue",
+                  "en": "Effects start with their cue"
+                },
+                "text": {
+                  "de": "Ein Effekt beginnt von vorn, wenn sein Cue startet. Im Takt laufende Effekte folgen dem Beat. Ein geändertes Tempo erzeugt keine Sprünge mehr.",
+                  "en": "An effect starts from the beginning when its cue starts. Effects in time follow the beat. Changing the speed no longer causes jumps."
+                }
+              },
+              {
+                "label": {
+                  "de": "Live-Seiten schneller bearbeiten",
+                  "en": "Edit Live pages faster"
+                },
+                "text": {
+                  "de": "F2 benennt Tasten direkt um, Hilfslinien helfen beim Anordnen, und mehrere Tasten lassen sich gemeinsam einstellen.",
+                  "en": "F2 renames buttons in place, guide lines help with arranging, and several buttons can be set together."
+                }
+              }
+            ],
+            "fixed": [
+              {
+                "label": {
+                  "de": "Effekte aus Lightkey-Projekten",
+                  "en": "Effects from Lightkey projects"
+                },
+                "text": {
+                  "de": "Übernommene Effekte spielen jetzt mit den Farben, Zeiten, Kurven und Bahnen aus dem Projekt. Vorher lief zum Beispiel bei einem blauen Effekt ein Regenbogen. Das gilt auch für schon importierte Projekte.",
+                  "en": "Imported effects now play with the colours, times, curves and paths of the project. Before, a blue effect could show a rainbow, for example. This also applies to projects already imported."
+                }
+              },
+              {
+                "label": {
+                  "de": "Falsches Rechtsklick-Menü",
+                  "en": "Wrong right-click menu"
+                },
+                "text": {
+                  "de": "Ein Rechtsklick auf eine freie Stelle einer importierten Live-Seite öffnete das Menü für Textfelder, mit „Löschen“ darin.",
+                  "en": "A right-click on free space of an imported Live page opened the menu for text fields, including “Delete”."
+                }
+              }
+            ],
+            "known": [
+              {
+                "label": {
+                  "de": "Reihenfolge übernommener Effekte",
+                  "en": "Order of imported effects"
+                },
+                "text": {
+                  "de": "Bei Effekten aus Lightkey kann die Reihenfolge der Geräte abweichen. Prüfe sie einmal und ändere sie bei Bedarf unter „Reihenfolge“.",
+                  "en": "The order of the fixtures can differ for effects from Lightkey. Check it once and change it under “Order” if needed."
+                }
+              },
+              {
+                "label": {
+                  "de": "Noch nicht an echter Technik geprüft",
+                  "en": "Not yet tested on real equipment"
+                },
+                "text": {
+                  "de": "Die DMX-Werte wurden mit simulierter Ausgabe verglichen, nicht an echten Scheinwerfern.",
+                  "en": "The DMX values were compared with a simulated output, not on real fixtures."
+                }
+              }
+            ],
+            "practice": [
+              {
+                "label": {
+                  "de": "Vor dem nächsten Einsatz",
+                  "en": "Before the next event"
+                },
+                "text": {
+                  "de": "Öffne dein Projekt und schalte die wichtigsten Cues und Effekte einmal am echten Licht durch.",
+                  "en": "Open your project and switch through the most important cues and effects once with the real light."
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
       "line": "0.32",
       "builds": [
         {
