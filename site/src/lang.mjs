@@ -10,9 +10,11 @@ if (!document.documentElement.dataset.languageReady) {
 
 function mount() {
   if (document.querySelector(".pgb-language-switch")) return;
-  const host = document.querySelector(".topnav, header.brand, main > header");
+  // Pages in the local network have no menu; there the switch stands next to the heading.
+  const tools = document.querySelector(".site-menu-tools");
+  const host = tools ?? document.querySelector("header.brand, main > header");
   if (!host) return;
-  host.append(createLanguageSwitch({current: uiLanguage, onSelect: language => {
+  host[tools ? "prepend" : "append"](createLanguageSwitch({current: uiLanguage, onSelect: language => {
     saveLanguage(language);
     location.reload();
   }}));

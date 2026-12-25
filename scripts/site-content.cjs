@@ -5,6 +5,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const {execFileSync} = require("node:child_process");
 const {marked} = require("marked");
+const {withMenu} = require("./site-menu.cjs");
 const {headings: releaseHeadings, releaseBuilds} = require("./release-notes.cjs");
 
 const repo = "cmoere/lichtregie";
@@ -36,9 +37,9 @@ const escapeHtml = value => String(value).replace(/[&<>"']/g, c => ({"&": "&amp;
 const slugOf = name => name.replace(/\.md$/, "").replace(/\./g, "-");
 const fileTitle = title => title.replace(/[^\p{L}\p{N} _.-]+/gu, " ").replace(/\s+/g, " ").trim().replace(/ /g, "-");
 
-function page({title, depth, body, scripts = "", bodyClass = ""}) {
-  const up = "../".repeat(depth);
-  return `<!doctype html>
+function page({title, path, body, scripts = "", bodyClass = ""}) {
+  const up = "../".repeat(path.split("/").length);
+  return withMenu(`<!doctype html>
 <html lang="de">
 <head>
   <meta charset="utf-8">
@@ -50,14 +51,10 @@ function page({title, depth, body, scripts = "", bodyClass = ""}) {
   <script type="module" src="${up}assets/lang.js"></script>${scripts}
 </head>
 <body${bodyClass ? ` class="${bodyClass}"` : ""}>
-  <nav class="topnav">
-    <a class="home-link" href="${up}"><img src="${up}assets/gemeinde.png" alt="" width="28" height="28"><b>PGB Light</b></a>
-    <a href="${up}download/">Download</a><a href="${up}anleitungen/">Anleitungen</a><a href="${up}szenenplan/">Szenenplan</a><a href="${up}lizenzen/">Lizenzen</a><a href="${up}lizenz/">Lizenzvereinbarung</a>
-  </nav>
 ${body}
 </body>
 </html>
-`;
+`, path);
 }
 
 function renderGuide(markdown, known) {
@@ -138,7 +135,7 @@ function buildGuides({root, out}) {
     }
     const lang = slug.endsWith("-en") ? "en" : "de";
     fs.writeFileSync(path.join(dir, "index.html"), page({
-      title: `${title} · PGB Light`, depth: 2, bodyClass: "guide-page",
+      title: `${title} · PGB Light`, path: `anleitungen/${slug}`, bodyClass: "guide-page",
       body: `  <main class="guide">
     <p class="crumbs"><a href="../">Anleitungen</a> · ${escapeHtml(group)}</p>
     <div class="guide-actions">
@@ -180,7 +177,7 @@ ${items.map(g => `        <div class="guide-card">
     </section>`;
   }).join("\n");
   fs.writeFileSync(path.join(out, "anleitungen", "index.html"), page({
-    title: "Anleitungen · PGB Light", depth: 1,
+    title: "Anleitungen · PGB Light", path: "anleitungen",
     body: `  <main>
     <h1>Anleitungen</h1>
     <p class="lead">Alle Anleitungen zum Lesen im Browser und als PDF zum Herunterladen oder Ausdrucken.</p>
@@ -276,7 +273,7 @@ async function buildDownload({root, out}) {
     ${both(releaseBuildHtml(build, "de"), releaseBuildHtml(build, "en"), "div")}</details>`).join("\n");
 
   fs.writeFileSync(path.join(dir, "index.html"), page({
-    title: "PGB Light herunterladen", depth: 1, scripts: `\n  <script type="module" src="../assets/download.js"></script>`,
+    title: "PGB Light herunterladen", path: "download", scripts: `\n  <script type="module" src="../assets/download.js"></script>`,
     body: `  <main class="download" data-version="${escapeHtml(version || "")}">
     <h1>PGB Light herunterladen</h1>
     ${latest ? `<p class="lead" data-localized>${both(`Aktuelle Version <b class="dl-version">${escapeHtml(version)}</b> vom ${dateDe(latest.published_at)}. Kostenlos, ohne Anmeldung.`,
@@ -346,7 +343,7 @@ function buildLicenses({root, out}) {
   const licenseLink = license => license === "Apache-2.0" ? `<a href="apache-2.0.txt">Apache-2.0</a>` :
     license === "MIT" ? `<a href="https://opensource.org/license/mit">MIT</a>` : escapeHtml(license || "siehe Projekt");
   const rows = list => list.map(([name, what, license, url]) => `<tr><td><a href="${escapeHtml(url)}">${escapeHtml(name)}</a></td><td>${escapeHtml(what)}</td><td>${licenseLink(license)}</td></tr>`).join("\n");
-  fs.writeFileSync(path.join(dir, "index.html"), page({title: "Lizenzen · PGB Light", depth: 1, body: `  <main class="guide">
+  fs.writeFileSync(path.join(dir, "index.html"), page({title: "Lizenzen · PGB Light", path: "lizenzen", body: `  <main class="guide">
     <h1>Lizenzen</h1>
     <p class="lead">PGB Light enthält Daten und Programmteile anderer freier Projekte. Hier steht, was woher kommt und unter welcher Lizenz es steht. Die Bedingungen für PGB Light selbst stehen in der <a href="../lizenz/">Lizenzvereinbarung</a>.</p>
     <section class="card"><h2>Gerätedaten, 3D, QR-Codes und KI</h2>
@@ -383,7 +380,7 @@ function buildEula({root, out}) {
   const de = render(fs.readFileSync(path.join(root, "licenses", "EULA-de.txt"), "utf8"));
   const en = render(fs.readFileSync(path.join(root, "licenses", "EULA-en.txt"), "utf8"));
   for (const language of ["de", "en"]) fs.copyFileSync(path.join(root, "licenses", `EULA-${language}.txt`), path.join(dir, `lizenzvereinbarung-${language}.txt`));
-  fs.writeFileSync(path.join(dir, "index.html"), page({title: "Lizenzvereinbarung · PGB Light", depth: 1, body: `  <main class="guide">
+  fs.writeFileSync(path.join(dir, "index.html"), page({title: "Lizenzvereinbarung · PGB Light", path: "lizenz", body: `  <main class="guide">
     <h1>Lizenzvereinbarung</h1>
     <p class="lead">Dieser Vereinbarung stimmst du bei der Installation von PGB Light zu. <span lang="en">You accept this agreement when installing PGB Light.</span></p>
     <p><a class="button" href="lizenzvereinbarung-de.txt">${icon("file")}Deutsch (Text)</a> <a class="button" href="lizenzvereinbarung-en.txt">${icon("file")}English (text)</a> <a class="button" href="#en">English version ↓</a></p>

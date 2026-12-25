@@ -42,3 +42,8 @@ async function relay(token, action, form) {
 }
 
 runInspection({send: (action, token, form) => relay(token, action, form)});
+
+// Leaving by the menu asks first when something was entered and not sent yet.
+let entered = false;
+document.querySelector("#inspection-form").addEventListener("input", () => { entered = true; });
+addEventListener("beforeunload", event => { if (entered && !document.querySelector(".inspection-receipt")) event.preventDefault(); });

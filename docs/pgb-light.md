@@ -218,7 +218,7 @@ Alternativ lässt sich ein eigener HTTPS-Reverse-Proxy mit eigener Domain nutzen
 
 ## Webseiten und Adressen
 
-Alle Webseiten laufen über HTTPS und ohne IP-Adressen:
+Alle Webseiten laufen über HTTPS und ohne IP-Adressen. Das Menü oben bleibt beim Scrollen sichtbar und führt von jeder Seite zu den anderen; am Handy öffnet es sich über „Menü“:
 
 | Seite | Adresse |
 | --- | --- |
