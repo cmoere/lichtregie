@@ -29,6 +29,7 @@ const {createProjectLibrary} = require("./lib/project-library.cjs");
 const {createDailyTestHistory} = require("./lib/daily-test-history.cjs");
 const {createMusicOsc} = require("./lib/music-osc.cjs");
 const {createLightkeyOsc} = require("./lib/lightkey-osc.cjs");
+const {createDmxInput} = require("./lib/dmx-input.cjs");
 const {createInspectionPortal} = require("./lib/inspection-portal.cjs");
 const {siteUrl} = require("./lib/firebase-workspace.cjs");
 const {createAppLock} = require("./lib/app-lock.cjs");
@@ -45,6 +46,7 @@ let usbScan;
 const euroliteUsb = createEuroliteUsb();
 const musicOsc = createMusicOsc();
 const lightkeyOsc = createLightkeyOsc();
+const dmxInput = createDmxInput();
 let showWorkspace;
 const outputs = createOutputManager({euroliteUsb, assertOutputAllowed:(definitions,context,platform)=>{
   showWorkspace.assertPhysical();
@@ -86,7 +88,7 @@ const scripts = ["ask-dialog", "show-model", "patch-model", "universe-output", "
   "login-light-test","daily-light-test","daily-test-history","daily-test-report",
   "commands", "keyboard-settings", "programmer-command", "show-project", "remote-workspace", "show-merge",
   "music-model", "music-audio", "music-engine", "music-workspace", "timecode", "ltc-worklet", "i18n", "safety-guide", "safety-procedures",
-  "protocol-model", "protocol-workspace", "lucide-icons", "update-settings", "lightkey-archive", "lightkey-import", "lightkey-engine", "lightkey-workspace", "desk-convert", "desk-edit", "documented-ranges", "auto-output", "page-windows", "desk-inspector", "desk-geometry", "desk-stage", "desk-figures", "desk-dials", "desk-design", "desk-live", "desk-tiles", "desk-effects", "lightkey-control", "lightkey-effects", "lightkey-fixtures", "lightkey-palette", "lightkey-ui", "lightkey-controls", "streamdeck", "streamdeck-model", "streamdeck-hid", "help", "app-lock", "builtin-ai", "fixture-type-icons", "fixture-catalogue-worker", "manufacturers", "inspection-page", "inspection-controls", "protocol-photos", "scan-qr", "language-flags", "project-library", "demo-project", "stage-view", "room-model", "room-props", "stage-share", "qr-code", "three", "print-stand", "eyedropper", "history", "ambient", "ambient-colors"];
+  "protocol-model", "protocol-workspace", "lucide-icons", "update-settings", "lightkey-archive", "lightkey-import", "lightkey-engine", "lightkey-workspace", "desk-convert", "desk-edit", "documented-ranges", "auto-output", "page-windows", "desk-inspector", "desk-geometry", "desk-stage", "desk-figures", "desk-dials", "desk-design", "desk-live", "desk-tiles", "desk-effects", "desk-curves", "desk-inputs", "effect-curves", "lightkey-native", "lightkey-control", "lightkey-effects", "lightkey-fixtures", "lightkey-palette", "lightkey-ui", "lightkey-controls", "streamdeck", "streamdeck-model", "streamdeck-hid", "help", "app-lock", "builtin-ai", "fixture-type-icons", "fixture-catalogue-worker", "manufacturers", "inspection-page", "inspection-controls", "protocol-photos", "scan-qr", "language-flags", "project-library", "demo-project", "stage-view", "room-model", "room-props", "stage-share", "qr-code", "three", "print-stand", "eyedropper", "history", "ambient", "ambient-colors"];
 const styles = ["ai-tools", "fixture-library", "profile-ai", "patch-grid", "profile-controls", "inventory", "inventory-planning", "inventory-operations",
   "technical-table", "workspace", "local-assistant", "print-center", "label-editor", "monitor-window", "music-workspace","inspection","operator-design","controls","desk","streamdeck","help","app-lock","builtin-ai","start-page","stage-view","ambient"];
 const publicFiles = new Map([
@@ -208,6 +210,15 @@ async function route(req, res) {
       else if (action==="stop") await musicOsc.stop();
       else return response(res,400,{error:"Unbekannte OSC-Aktion."});
       return response(res,200,musicOsc.status());
+    }
+    if (req.url==="/dmx-input" && req.method==="POST") {
+      try {
+        const {action,protocols,sacn,since}=await requestJson(req);
+        if (action==="start") return response(res,200,await dmxInput.start({protocols,sacn}));
+        if (action==="stop") return response(res,200,await dmxInput.stop());
+        if (action==="poll") return response(res,200,dmxInput.poll(since));
+        return response(res,400,{error:"Unbekannte Aktion des DMX-Eingangs."});
+      } catch (error) { return response(res,400,{error:error.message}); }
     }
     if (req.url==="/lightkey/osc" && req.method==="POST") {
       const {action,port,network}=await requestJson(req);
@@ -491,7 +502,7 @@ async function stopServer() {
     server.close(error => error ? reject(error) : resolve());
     server.closeAllConnections();
   });
-  await Promise.all([closed, outputs.shutdown(), inspectionPortal?.stop(), touchControl?.stop(), inventory?.close(),firebaseWorkspace.close(),musicOsc.stop(),lightkeyOsc.stop()]);
+  await Promise.all([closed, outputs.shutdown(), inspectionPortal?.stop(), touchControl?.stop(), inventory?.close(),firebaseWorkspace.close(),musicOsc.stop(),lightkeyOsc.stop(),dmxInput.stop()]);
   showWorkspace?.close();
   projectLibrary?.close();
   projectLibrary=null;

@@ -1,4 +1,4 @@
-import {uiLocale} from "./i18n.mjs";
+import {localize, uiLocale} from "./i18n.mjs";
 import {attachIcon, attachFixtureIcon} from "./icons.mjs";
 
 const storagePrefix = "pgb-light-workspace-v1:";
@@ -169,7 +169,7 @@ export function mountWorkspace(root, {navigation: allNavigation, simpleNavigatio
     star.classList.add("pgb-icon-button","pgb-favorite");
     star.dataset.favorite = item.id;
     star.setAttribute("aria-pressed",String(favorite));
-    star.title = (favorite?"Aus Favoriten entfernen: ":"Zu Favoriten hinzufügen: ")+item.label;
+    star.title = localize(favorite?"Aus Favoriten entfernen:":"Zu Favoriten hinzufügen:")+" "+localize(item.label);
     star.setAttribute("aria-label",star.title);
     node.append(star);
     return node;

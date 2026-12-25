@@ -348,6 +348,7 @@ export function createDesign({engine, getProgram, selection, cellsOf, modeOf, st
     get active() { return active; },
     /** Can one of the chosen fixtures do this (for the effect chooser)? */
     able: feature => able(feature).length > 0,
+    targets: feature => able(feature),
     get names() { return parts.map(part => part.name); },
     /** Wheel over the preview. */
     scroll(kind, delta) {

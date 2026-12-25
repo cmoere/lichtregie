@@ -1,6 +1,6 @@
 import {el} from "./lightkey-ui.mjs";
 import {localize} from "./i18n.mjs";
-import {elementsIn, snapToNeighbours} from "./desk-edit.mjs";
+import {elementsIn, guideLines, snapToNeighbours} from "./desk-edit.mjs";
 
 /* Parts of the lighting desk window: the divider below the preview, labels that fit into their
    buttons, and moving live elements with the mouse. */
@@ -77,9 +77,22 @@ export function movedItems(items, id, {dx, dy, resize = false, chosen = []}) {
   return new Map(group.map(entry => [entry.id, {...entry.rect, x: entry.rect.x + move[0], y: entry.rect.y + move[1]}]));
 }
 
+// The page is drawn anew after a click, so a double click is recognised here.
+let lastClick = {};
 /** Lets the elements of a live page be moved and resized while editing. */
-export function makeMovable(canvas, items, {zoom, chosen = () => new Set(), onSelect, onArea = () => {}, onDone}) {
-  let drag = null, area = null;
+export function makeMovable(canvas, items, {zoom, chosen = () => new Set(), onSelect, onArea = () => {}, onDone, onRename = () => {}}) {
+  let drag = null, area = null, guides = [];
+  /** Thin lines where the moved elements stand exactly in line with others. */
+  const guide = rects => {
+    for (const node of guides.splice(0)) node.remove();
+    if (!rects) return;
+    const list = items(), kinds = new Map(list.map(item => [item.id, item.kind]));
+    for (const {axis, at, from, to} of guideLines([...rects].filter(([id]) => kinds.get(id) !== "frame").map(([, rect]) => rect), list.filter(item => item.rect && item.kind !== "frame" && !rects.has(item.id)).map(item => item.rect))) {
+      const node = canvas.appendChild(el("i", "", "lk-guide")), thin = `${1.5 / zoom()}px`;
+      Object.assign(node.style, axis === "x" ? {left: `${at}px`, top: `${from}px`, width: thin, height: `${to - from}px`} : {left: `${from}px`, top: `${at}px`, width: `${to - from}px`, height: thin});
+      guides.push(node);
+    }
+  };
   const nodeOf = id => canvas.querySelector(`:scope > [data-item="${CSS.escape(id)}"]`);
   const show = rects => { for (const [id, rect] of rects) { const node = nodeOf(id); if (node) Object.assign(node.style, {left: `${rect.x}px`, top: `${rect.y}px`, width: `${rect.width}px`, height: `${rect.height}px`}); } };
   const more = event => event.shiftKey || event.metaKey || event.ctrlKey;
@@ -111,6 +124,7 @@ export function makeMovable(canvas, items, {zoom, chosen = () => new Set(), onSe
     if (!drag.rects && Math.hypot(dx, dy) < 4) return;
     drag.rects = movedItems(items(), drag.item, {dx: dx / zoom(), dy: dy / zoom(), resize: drag.resize, chosen: [...chosen()]});
     show(drag.rects);
+    guide(drag.rects);
   });
   const finish = event => {
     if (area?.id === event.pointerId) {
@@ -124,9 +138,11 @@ export function makeMovable(canvas, items, {zoom, chosen = () => new Set(), onSe
     if (drag?.id !== event.pointerId) return;
     const {rects, item, resize} = drag;
     drag = null;
+    guide(null);
     if (event.type === "pointercancel") { if (rects) onDone(null); }
     else if (rects) onDone(rects, resize);
-    else onSelect(item, more(event));
+    else if (!more(event) && lastClick.item === item && event.timeStamp - lastClick.at < 450) { lastClick = {}; onRename(item); }
+    else { lastClick = more(event) ? {} : {item, at: event.timeStamp}; onSelect(item, more(event)); }
   };
   canvas.addEventListener("pointerup", finish);
   canvas.addEventListener("pointercancel", finish);

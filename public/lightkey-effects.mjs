@@ -2,6 +2,9 @@
    pixels, beat sync, movement paths and fade curves. Effects are plain data inside presets
    ({engine: "pgb", type, fixtures, ...}) so they travel with the show file. */
 
+import {copyCurve, curveTemplates, curveValue, normalizeCurve, pathAt, pathKinds, pathPoint, pathTemplates, stepAt} from "./effect-curves.mjs";
+
+export {pathPoint, pathTemplates};
 const TAU = Math.PI * 2;
 const clamp = (value, min = 0, max = 1) => Math.min(max, Math.max(min, value));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -43,6 +46,11 @@ export const effectTemplates = Object.freeze([
   {type: "color-meteor", feature: "Color", name: "Farb-Meteor", width:.5, speed:.25, colorCount:2, step:true},
   {type: "color-rain", feature: "Color", name: "Farbregen", width:.4, speed:.5, colorCount:2},
   {type: "color-fire", feature: "Color", name: "Feuerfarben", speed:.5, fan:0, colorCount:2, palette:["#ff2a00","#ffb03a"]},
+  {type: "color-steps", feature: "Color", name: "Farbfolge", speed:.125, smooth:1, offset:.1},
+  {type: "dimmer-curve", feature: "Intensity", name: "Eigene Dimmer-Kurve", speed:.25, curve:"sine"},
+  {type: "zoom-curve", feature: "Zoom", name: "Eigene Zoom-Kurve", speed:.25, curve:"sine"},
+  {type: "white-curve", feature: "Color", name: "Eigene Weiß-Kurve", speed:.125, curve:"sine"},
+  {type: "position-curve", feature: "PanTilt", name: "Eigene Kurven für Pan und Tilt", speed:.125, size:.5, curve:"sine", curve2:"waves"},
   {type: "zoom-wave", feature: "Zoom", name: "Zoom-Welle", speed:.25, fan:0, size:.5},
   {type: "white-wave", feature: "Color", name: "Weißanteil-Welle", speed:.125, fan:0, size:.6},
   {type: "position-circle", feature: "PanTilt", name: "Kreis", speed: .25},
@@ -53,18 +61,31 @@ export const effectTemplates = Object.freeze([
   {type: "position-diagonal", feature: "PanTilt", name: "Diagonalpendel", speed:.125, size:.4},
   {type: "position-path", feature: "PanTilt", name: "Eigene Bewegungsbahn", speed: .25}
 ]);
+const curved = (type, key, name, extra = {}) => ({key: `${type}:${key}`, type, name, extra: {curve: curveTemplates[key], ...extra}});
+const steps = (key, name, samples, extra = {}) => ({key: `color-steps:${key}`, type: "color-steps", name, extra: {samples, ...extra}});
+/** Ready-made settings of the drawn effects: curves, colour lists and movement paths. */
+export const effectLooks = Object.freeze([
+  curved("dimmer-curve", "up", "Anschwellen und aus"), curved("dimmer-curve", "down", "An und abklingen"), curved("dimmer-curve", "square", "Ein und aus"),
+  curved("dimmer-curve", "pulse", "Kurzer Puls"), curved("dimmer-curve", "gap", "Kurze Lücke"), curved("dimmer-curve", "double", "Doppelpuls"),
+  curved("dimmer-curve", "trapeze", "Trapez"), curved("dimmer-curve", "soft", "Weiches Trapez"), curved("dimmer-curve", "bump", "Welle mit Pause"),
+  curved("dimmer-curve", "attack", "Schnell an, langsam aus"), curved("dimmer-curve", "swell", "Langsam an, schnell aus"),
+  curved("dimmer-curve", "heart", "Herzschlag", {fan: 0, speed: .5}), curved("dimmer-curve", "stairs", "Treppe"), curved("dimmer-curve", "waves", "Zwei Wellen"),
+  curved("dimmer-curve", "lightning", "Gewitter", {fanMode: "random", speed: .125}), {key: "dimmer-curve:middle", type: "dimmer-curve", name: "Welle aus der Mitte", extra: {curve: curveTemplates.sine, fanMode: "mirror"}},
+  steps("ocean", "Ozean", ["#0a3cff", "#0a8cff", "#12d6e0", "#0a8cff"]), steps("sunset", "Sonnenuntergang", ["#ff3a1c", "#ff7a1c", "#ffb84a", "#ff5a6a"]),
+  steps("forest", "Wald", ["#0c8a2a", "#5ac83a", "#c8e04a", "#1c9a5a"]), steps("ice", "Eis", ["#e6f6ff", "#8cd8ff", "#3a9aff", "#8cd8ff"]),
+  steps("campfire", "Lagerfeuer", ["#ff2a00", "#ff7a14", "#ffb03a", "#ff5a0a"], {speed: .25}), steps("pastel", "Pastell", ["#ffb8c8", "#ffe0b0", "#c8f0c0", "#b8d8ff", "#e0c8ff"]),
+  steps("aurora", "Nordlicht", ["#0ad68a", "#12c8c8", "#6a4aff", "#12c8c8"]), steps("blossom", "Blüten", ["#ff4a9a", "#ffa0c8", "#ffffff", "#ffa0c8"]),
+  steps("gold", "Gold", ["#ffb030", "#ffd88a", "#ff9a1c", "#ffd88a"]), steps("night", "Blaue Nacht", ["#0a14c8", "#3a1cff", "#0a50ff"]),
+  steps("spectrum", "Regenbogen in Stufen", ["#ff0000", "#ffa000", "#ffff00", "#00ff00", "#00c8ff", "#0040ff", "#c000ff"], {smooth: 0}),
+  steps("redwhite", "Rot und Weiß", ["#ff0000", "#ffffff"], {smooth: .2, offset: .5}), steps("bluewhite", "Blau und Weiß", ["#0040ff", "#ffffff"], {smooth: .2, offset: .5}),
+  steps("warmcold", "Warm und kalt", ["#ffc88a", "#d8ecff"], {offset: .5}),
+  ...["square", "triangle", "diamond", "zigzag", "arc", "stadium", "line", "flower", "star", "spiral", "bow", "cross", "audience", "search", "jumps"].map(key => ({key: `position-path:${key}`, type: "position-path", name: pathTemplates[key].name,
+    extra: {points: pathTemplates[key].points.map(point => [...point]), pathKind: pathTemplates[key].kind ?? "even", speed: .125, size: .5}})),
+  curved("zoom-curve", "pulse", "Zoom-Puls"), curved("zoom-curve", "heart", "Zoom-Herzschlag", {fan: 0}), curved("zoom-curve", "stairs", "Zoom-Treppe"), curved("zoom-curve", "attack", "Zoom schnell auf, langsam zu")
+]);
+/** Everything the chooser shows: the basic effects, then the ready-made settings. */
+export const effectChoices = Object.freeze([...effectTemplates.map(item => ({key: item.type, type: item.type, name: item.name, extra: {}})), ...effectLooks]);
 const templateByType = new Map(effectTemplates.map(item => [item.type, item]));
-
-/** Ready-made movement paths (points in -1..1, x = pan, y = tilt), closed loops. */
-export const pathTemplates = Object.freeze({
-  square: {name: "Quadrat", points: [[-1, -1], [1, -1], [1, 1], [-1, 1]]},
-  triangle: {name: "Dreieck", points: [[0, -1], [1, 1], [-1, 1]]},
-  diamond: {name: "Raute", points: [[0, -1], [1, 0], [0, 1], [-1, 0]]},
-  zigzag: {name: "Zickzack", points: [[-1, -1], [-.5, 1], [0, -1], [.5, 1], [1, -1], [.5, 1], [0, -1], [-.5, 1]]},
-  arc: {name: "Bogenpendel", points: [[-.9,.2],[-.65,-.45],[0,-.7],[.65,-.45],[.9,.2],[.55,.28],[0,.32],[-.55,.28]]},
-  stadium: {name: "Abgerundetes Rechteck", points: [[-.65,-.65],[.65,-.65],[.95,-.3],[.95,.3],[.65,.65],[-.65,.65],[-.95,.3],[-.95,-.3]]},
-  line: {name: "Linie", points: [[-1, 0], [1, 0]]}
-});
 
 export const fanModes = [["linear", "Gleichmäßig"], ["mirror", "Von der Mitte"], ["random", "Zufällig"]];
 
@@ -74,6 +95,28 @@ export function effectFeature(effect) {
 
 export function effectColorCount(effect) {
   return templateByType.get(effect?.type)?.colorCount ?? 0;
+}
+
+const sampleColors = ["#3a7bff", "#22d3c8", "#7a4dff"];
+const colorList = (list, fallback) => { const good = (Array.isArray(list) ? list : []).filter(color => typeof color === "string" && /^#[0-9a-f]{6}$/i.test(color)).slice(0, 32).map(color => color.toLowerCase()); return good.length ? good : [...fallback]; };
+/** Does the effect follow a drawn curve? position-curve has a second one for tilt. */
+export const hasCurve = effect => templateByType.get(effect?.type)?.curve !== undefined;
+/** Fields only some effects have: offset per fixture, colour list, curves, kind of path, values that replace instead of change. */
+function special(effect, template) {
+  const number = (value, min, max) => Number.isFinite(value) ? clamp(value, min, max) : null, offset = number(effect.offset, -8, 8), extra = {};
+  if (offset !== null) extra.offset = offset;
+  if (template.type === "color-steps") {
+    extra.samples = colorList(effect.samples, sampleColors);
+    extra.smooth = number(effect.smooth, 0, 1) ?? 1;
+    if (Array.isArray(effect.whites) && effect.whites.some(value => value > 0)) extra.whites = extra.samples.map((_, index) => number(effect.whites[index], 0, 1) ?? 0);
+  }
+  if (template.curve) extra.curve = normalizeCurve(effect.curve) ?? copyCurve(curveTemplates[template.curve]);
+  if (template.curve2) extra.curve2 = normalizeCurve(effect.curve2) ?? copyCurve(curveTemplates[template.curve2]);
+  if (template.type === "position-path" && pathKinds.some(([key]) => key === effect.pathKind) && effect.pathKind !== "even") extra.pathKind = effect.pathKind;
+  if (effect.absolute === true) extra.absolute = true;
+  if (Array.isArray(effect.ranks) && effect.ranks.length === effect.fixtures?.length && effect.ranks.every(rank => Number.isInteger(rank) && rank >= 0 && rank < 4096)) extra.ranks = [...effect.ranks];
+  if (effect.native && typeof effect.native === "object") extra.native = effect.native;
+  return extra;
 }
 
 function effectColors(effect) {
@@ -87,11 +130,16 @@ function effectColors(effect) {
 /** New effect with the template's defaults for the given fixtures (ordered). */
 export function newEffect(type, fixtures, extra = {}) {
   const template = templateByType.get(type) ?? effectTemplates[0];
-  return {engine: "pgb", id: crypto.randomUUID().toUpperCase(), type: template.type, fixtures: [...fixtures],
+  const effect = {engine: "pgb", id: crypto.randomUUID().toUpperCase(), type: template.type, fixtures: [...fixtures],
     speed: template.speed ?? 1, beatSync: true, size: template.size ?? 1, fan: template.fan ?? 1, fanMode: "linear", blocks: 1, direction: 1,
     width: template.width ?? .5, base: 0, pixels: true, colors: effectColors(template),
     mirrorPan: false, mirrorTilt: false,
-    points: template.type === "position-path" ? pathTemplates.square.points.map(point => [...point]) : [], ...extra};
+    points: template.type === "position-path" ? pathTemplates.square.points.map(point => [...point]) : [], offset: template.offset, smooth: template.smooth, ...extra};
+  if (effect.offset === undefined) delete effect.offset;
+  if (effect.smooth === undefined) delete effect.smooth;
+  if (effect.pathKind === "even") delete effect.pathKind;
+  if (!effect.absolute) delete effect.absolute;
+  return Object.assign(effect, special(effect, template));
 }
 
 /** Cleans an effect from a file or the editor; returns null if it is not a PGB effect. */
@@ -106,7 +154,7 @@ export function normalizeEffect(input) {
     width: number(input.width, .5, .02, 1), base: number(input.base, 0, 0, 1), pixels: input.pixels !== false,
     colors: effectColors(input), ...(input.mirrorPan === true ? {mirrorPan: true} : {}), ...(input.mirrorTilt === true ? {mirrorTilt: true} : {}),
     points: Array.isArray(input.points) ? input.points.filter(point => Array.isArray(point) && point.length === 2)
-      .slice(0, 64).map(([x, y]) => [number(x, 0, -1, 1), number(y, 0, -1, 1)]) : []};
+      .slice(0, 64).map(([x, y]) => [number(x, 0, -1, 1), number(y, 0, -1, 1)]) : [], ...special(input, templateByType.get(input.type))};
 }
 
 function hash(value) {
@@ -122,6 +170,11 @@ export function fanPhase(effect, index, count) {
   const local = index % size;
   const span = Math.min(size, count);
   let position;
+  // A fixed offset per fixture instead of one round spread over all of them.
+  if (Number.isFinite(effect.offset)) {
+    const step = effect.fanMode === "mirror" ? Math.abs(local - (span - 1) / 2) : effect.fanMode === "random" ? Math.floor(hash(local + 1) * span) : local;
+    return step * effect.offset * (effect.direction < 0 ? -1 : 1);
+  }
   if (effect.fanMode === "mirror") position = span > 1 ? Math.abs(local - (span - 1) / 2) / span : 0;
   else if (effect.fanMode === "random") position = hash(local + 1);
   else position = local / span;
@@ -144,21 +197,6 @@ function hsvColor(hue) {
   return [[1, x, 0], [x, 1, 0], [0, 1, x], [0, x, 1], [x, 0, 1], [1, 0, x]][Math.min(5, Math.floor(h))];
 }
 
-/** Point on a closed Catmull-Rom path through `points` at position t (0..1). */
-export function pathPoint(points, t) {
-  if (!points?.length) return [0, 0];
-  if (points.length === 1) return points[0];
-  const count = points.length;
-  const scaled = frac(t) * count;
-  const index = Math.floor(scaled);
-  const local = scaled - index;
-  const p = offset => points[(index + offset + count) % count];
-  const [p0, p1, p2, p3] = [p(-1), p(0), p(1), p(2)];
-  const t2 = local * local, t3 = t2 * local;
-  return [0, 1].map(axis => .5 * (2 * p1[axis] + (-p0[axis] + p2[axis]) * local +
-    (2 * p0[axis] - 5 * p1[axis] + 4 * p2[axis] - p3[axis]) * t2 + (-p0[axis] + 3 * p1[axis] - 3 * p2[axis] + p3[axis]) * t3));
-}
-
 /** Movement offset (-1..1, -1..1) for position effects at cycle position c. */
 export function movement(effect, c) {
   switch (effect.type) {
@@ -168,7 +206,8 @@ export function movement(effect, c) {
     case "position-tilt": return [0, Math.sin(c * TAU)];
     case "position-ellipse": return [Math.cos(c * TAU), Math.sin(c * TAU)*.45];
     case "position-diagonal": { const x=Math.sin(c*TAU); return [x,x*.55]; }
-    case "position-path": return pathPoint(effect.points?.length ? effect.points : pathTemplates.square.points, c);
+    case "position-path": return pathAt(effect.points?.length ? effect.points : pathTemplates.square.points, c, effect.pathKind);
+    case "position-curve": return [curveValue(effect.curve, c) * 2 - 1, curveValue(effect.curve2, c) * 2 - 1];
     default: return [0, 0];
   }
 }
@@ -177,6 +216,7 @@ export function movement(effect, c) {
 export function dimmerWave(effect, c, cycleIndex, unit) {
   const width = clamp(effect.width ?? .5, .02, 1);
   switch (effect.type) {
+    case "dimmer-curve": return curveValue(effect.curve, c);
     case "dimmer-chase": return c < width ? Math.sin(Math.PI * c / width) : 0;
     case "dimmer-ramp": return 1 - c;
     case "dimmer-sparkle": return hash(cycleIndex * 131 + unit * 17) < width ? 1 : 0;
@@ -209,11 +249,15 @@ export function patternLevel(effect, {c, position, unit, index, count}) {
 }
 const isPattern = type => /-(fill|meteor|snakes|rain|fire)$/.test(type);
 
+/** Angles of an absolute path: ±1 is ±270° pan and ±135° tilt around the middle. */
+export const absolutePan = Math.PI * 1.5, absoluteTilt = Math.PI * .75;
 /**
  * Applies a PGB effect to one segment (fixture or pixel) in place.
  * time in seconds, bpm for beat sync, speed = cue/frame speed modifier.
+ * An absolute effect replaces the value (gain = brightness of the cue); overlay: it lies on top of another effect
+ * of the same preset, then values add up and colours blend like light.
  */
-export function applyPgbEffect(effect, segment, {time, bpm = 120, speed = 1, unit = 0, units = 1, tiltZero = Math.PI / 2}) {
+export function applyPgbEffect(effect, segment, {time, bpm = 120, speed = 1, unit = 0, units = 1, tiltZero = Math.PI / 2, gain = 1, overlay = false}) {
   const rate = (effect.beatSync ? (effect.speed ?? 1) * bpm / 60 : (effect.speed ?? 1)) * speed;
   const position = time * rate - fanPhase(effect, unit, units);
   const c = frac(position);
@@ -233,11 +277,18 @@ export function applyPgbEffect(effect, segment, {time, bpm = 120, speed = 1, uni
       level=smooth(1-Math.abs(head-clamp(ordered))/clamp(effect.width ?? .35,.02,1));
     }
     const wave = base + (1 - base) * level;
-    segment.intensity = (segment.intensity ?? 1) * (1 - size + size * wave);
+    if (effect.absolute) segment.intensity = clamp((overlay ? segment.intensity ?? 0 : 0) + wave * size * gain);
+    else segment.intensity = (segment.intensity ?? 1) * (1 - size + size * wave);
   } else if (feature === "Zoom") {
-    segment.zoom = clamp((segment.zoom ?? .5) + (hill(c) - .5) * size);
-  } else if (effect.type === "white-wave") {
-    segment.white = clamp((segment.white ?? 0) + (1 - (segment.white ?? 0)) * hill(c) * size);
+    const level = effect.type === "zoom-curve" ? curveValue(effect.curve, c) : hill(c);
+    segment.zoom = effect.absolute ? clamp((overlay ? segment.zoom ?? 0 : 0) + level * size) : clamp((segment.zoom ?? .5) + (level - .5) * size);
+  } else if (effect.type === "white-wave" || effect.type === "white-curve") {
+    segment.white = clamp((segment.white ?? 0) + (1 - (segment.white ?? 0)) * (effect.type === "white-curve" ? curveValue(effect.curve, c) : hill(c)) * size);
+  } else if (effect.type === "color-steps") {
+    const {from, to, weight} = stepAt(effect.samples.length, c, effect.smooth), a = hex(effect.samples[from]), b = hex(effect.samples[to]);
+    const color = a.map((value, index) => lerp(value, b[index], weight)), current = segment.color ?? [1, 1, 1];
+    segment.color = overlay && effect.absolute ? color.map((value, index) => 1 - (1 - current[index]) * (1 - value * size)) : color.map((value, index) => lerp(current[index], value, size));
+    if (effect.absolute || effect.whites) segment.white = lerp(segment.white ?? 0, lerp(effect.whites?.[from] ?? 0, effect.whites?.[to] ?? 0, weight), size);
   } else if (feature === "Color") {
     const colors=effectColors(effect).map(hex);
     const [first, second] = colors;
@@ -259,6 +310,7 @@ export function applyPgbEffect(effect, segment, {time, bpm = 120, speed = 1, uni
     // Mirrored: the second half of the row moves the other way round.
     const far = units > 1 && unit >= units / 2;
     const x = effect.mirrorPan && far ? -ownX : ownX, y = effect.mirrorTilt && far ? -ownY : ownY;
+    if (effect.absolute) { segment.pan = x * absolutePan; segment.tilt = Math.PI / 2 + y * absoluteTilt; return segment; }
     segment.pan = (segment.pan ?? 0) + x * size * Math.PI / 2;
     segment.tilt = (segment.tilt ?? tiltZero) + y * size * Math.PI / 4;
   }

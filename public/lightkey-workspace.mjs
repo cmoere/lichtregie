@@ -1,7 +1,9 @@
 import {ask} from "./ask-dialog.mjs";
+import {readNativeEffects} from "./lightkey-native.mjs";
 import {localize} from "./i18n.mjs";
 import {keyboardShortcut, shortcutLabel} from "./commands.mjs";
 import {createLightkeyEngine} from "./lightkey-engine.mjs";
+import {effectFeature} from "./lightkey-effects.mjs";
 import {importLightkeyProject, readStage} from "./lightkey-import.mjs";
 import {createLightkeyControl} from "./lightkey-control.mjs";
 import {createPaletteEditor} from "./lightkey-palette.mjs";
@@ -17,7 +19,7 @@ import {openEffectChooser} from "./desk-effects.mjs";
 import {createLivePage} from "./desk-live.mjs";
 import {levelBar} from "./desk-dials.mjs";
 import {stageTint} from "./desk-geometry.mjs";
-import {addElement, arrangeElements, capturePreset, copyElements, createHistory, cueColor, exportPresets, importPresets, joinFrame, moveToPage, pasteElements, removeElements, unusedPresets, updateFrames} from "./desk-edit.mjs";
+import {sameSize, addElement, arrangeElements, capturePreset, copyElements, createHistory, cueColor, exportPresets, importPresets, joinFrame, moveToPage, pasteElements, removeElements, unusedPresets, updateFrames} from "./desk-edit.mjs";
 import {createInspector, elementNames, openContextMenu} from "./desk-inspector.mjs";
 
 /* Lighting desk in one window: the preview with the real light on top, below it Design (properties of the
@@ -37,6 +39,8 @@ export function normalizeLightkey(value) {
   const program = {...emptyProgram(), ...value};
   for (const key of ["fixtures", "presets", "sequences", "cues", "raw", "settings", "stage"]) if (!program[key] || typeof program[key] !== "object" || Array.isArray(program[key])) program[key] = emptyProgram()[key];
   for (const key of ["palette", "pages", "bindings"]) if (!Array.isArray(program[key])) program[key] = [];
+  // Lightkey's own effects of older imports become real ones; their original data stays inside.
+  readNativeEffects(program);
   return program;
 }
 
@@ -121,7 +125,18 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
   let historyTimer = 0;
   const isLocked = () => lock.on;
   const cuesLocked = () => lock.on && lock.cues;
-  const control = createLightkeyControl({engine, getProgram: () => program, selectPage: id => showPage(id), request, save: () => persist(), isLocked: cuesLocked});
+  const control = createLightkeyControl({engine, getProgram: () => program, selectPage: id => showPage(id), request, save: () => persist(), isLocked: cuesLocked,
+    canTurn: () => tab === "design" && !isLocked() && [...selection].some(uuid => program.fixtures[uuid]?.map?.pan && program.fixtures[uuid]?.map?.tilt),
+    /** Joystick: every chosen head turns from where it is, within its own range. */
+    turnHeads({pan, tilt}) {
+      const {values} = engine.preview();
+      for (const uuid of selection) {
+        const map = program.fixtures[uuid]?.map;
+        if (!map?.pan || !map?.tilt) continue;
+        const most = [(map.pan.range || 540) / 360 * Math.PI, (map.tilt.range || 270) / 360 * Math.PI], home = program.fixtures[uuid].tiltZero ?? Math.PI / 2, now = values[uuid] ?? {};
+        engine.override(uuid, "PanTilt", {pan: Math.min(most[0], Math.max(-most[0], (now.pan ?? 0) + pan)), tilt: Math.min(home + most[1], Math.max(home - most[1], (now.tilt ?? home) + tilt))});
+      }
+    }});
 
   // Fixtures: names, stage positions and pixel counts
   const lichtregieFixture = uuid => getState().fixtures.find(item => item.id === program.fixtures[uuid]?.fixture);
@@ -203,11 +218,12 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     ["Auf die Auswahl zoomen", () => stage.zoomToSelection(), {disabled: !selection.size}],
     ["Position einstellen", () => stage.openPosition([...selection].find(uuid => stage.items.find(item => item.uuid === uuid)?.moving)), {disabled: ![...selection].some(uuid => stage.items.find(item => item.uuid === uuid)?.moving)}],
     checked(stage.highlight, "In der Vorschau hervorheben", () => stage.setHighlight(!stage.highlight)), null,
+    ["Ins Lager legen", needSelection(list => toStorage(list)), {icon: "box", disabled: !selection.size}], [program.storage?.length ? `${localize("Lager öffnen")} (${program.storage.length}) …` : "Lager ist leer", () => openStorage(), {disabled: !program.storage?.length, own: Boolean(program.storage?.length)}], null,
     ["Einstellungen der Auswahl löschen", needSelection(list => { for (const uuid of list) engine.clearOverrides(uuid); render(); }), {icon: "broom", disabled: !selection.size}]
   ];
   const fixtureButton = dropdown("Geräte", "movingSpot", fixtureMenu);
   const effectButton = iconButton("Effekt für die gewählten Geräte", "effect", () => openEffectChooser(root, effectButton, {count: selection.size, able: feature => design.able(feature),
-    choose: type => { if (palette.createEffect(type, [...selection])) render(); }}), "dk-tool dk-drop");
+    choose: (type, look) => { const able = design.targets(effectFeature({type})); if (palette.createEffect(type, able.length ? able : [...selection], look)) render(); }}), "dk-tool dk-drop");
   effectButton.setAttribute("aria-haspopup", "dialog");
   const stageButton = button("Bühne bearbeiten", () => stage.setEditing(!stage.editing), "dk-tool dk-text");
   stageButton.title = localize("Geräte in der Vorschau verschieben und die Richtung ihres Lichts einstellen");
@@ -225,7 +241,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     checked(desk.tint, "Fenster in der Farbe des Lichts", () => { desk.tint = !desk.tint; saveDesk(); lastAmbient = ""; render(); }),
     checked(desk.compact, "Live: leere Flächen ausblenden", () => { desk.compact = !desk.compact; saveDesk(); pageKey = ""; render(); }), null,
     ...(program.pages.length > 1 ? [1, 2, 3].slice(0, Math.max(program.pages.length, 2)).map(count => checked(panes.length === count, ["Eine Live-Seite", "Zwei Seiten nebeneinander", "Drei Seiten nebeneinander"][count - 1], () => splitTo(count))) : []), null,
-    ["Tasten und MIDI", () => { tab = "control"; render(); }, {icon: "keyboard"}], extras ? ["Gruppen und iPad", () => { tab = "extras"; render(); }, {icon: "faders"}] : false,
+    ["Tasten, MIDI, DMX und Joystick", () => { tab = "control"; render(); }, {icon: "keyboard"}], extras ? ["Gruppen und iPad", () => { tab = "extras"; render(); }, {icon: "faders"}] : false,
     ...menuNodes.map(node => node.hidden ? false : [node.textContent.trim(), () => node.click(), {icon: "sparkles", own: true}]), null,
     ["Lightkey-Projekt importieren", () => fileInput.click(), {icon: "upload"}], ["Nur das Bühnenbild aus einem Lightkey-Projekt …", () => stageInput.click(), {icon: "map"}],
     program.stage?.items ? ["Vorschau wieder nach dem Raumplan anordnen", () => forgetStage(), {icon: "refresh"}] : false,
@@ -254,6 +270,41 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     onPlace: (items, moved) => { ownStage(); for (const uuid of moved) { const item = items.get(uuid); program.stage.items[uuid] = {...program.stage.items[uuid], x: Math.round(item.x * 100) / 100, y: Math.round(item.y * 100) / 100}; } persist(); render(); },
     onHome: (uuids, home) => { ownStage(); for (const uuid of uuids) program.stage.items[uuid] = {...program.stage.items[uuid], home: Math.round(home * 1000) / 1000}; persist(); render(); },
     onEditing: on => { stageButton.setAttribute("aria-pressed", String(on)); stageButton.lastChild.textContent = localize(on ? "Fertig" : "Bühne bearbeiten"); if (on) editing = false; render(); }});
+  /** Storage: fixtures that are not in use. They leave the preview and stay dark; presets, cues and patch keep them. */
+  function toStorage(list) {
+    program.storage = [...new Set([...(program.storage ?? []), ...list])];
+    for (const uuid of list) engine.clearOverrides(uuid);
+    selection = new Set();
+    engine.setProgram(program);
+    persist();
+    render();
+    say(list.length === 1 ? "Gerät liegt im Lager und bleibt dunkel." : `${list.length} Geräte liegen im Lager und bleiben dunkel.`);
+  }
+  function openStorage() {
+    dialog("Lager", [], () => {}, ({dialog: modal, actions}) => {
+      const list = el("ul", "", "dk-storage"), back = uuids => {
+        program.storage = program.storage.filter(uuid => !uuids.includes(uuid));
+        if (!program.storage.length) delete program.storage;
+        engine.setProgram(program);
+        persist();
+        modal.close();
+        render();
+      };
+      for (const uuid of program.storage ?? []) {
+        const row = el("li"), fixture = lichtregieFixture(uuid);
+        row.append(fixture ? named("span", [fixture.shortName, fixture.name].filter(Boolean).join(" · ")) : el("span", "Gerät fehlt"), button("Zurück auf die Bühne", () => back([uuid]), "", "undo"));
+        list.append(row);
+      }
+      actions.prepend(button("Alle zurück", () => back([...program.storage]), "", "undo"));
+      // The form joins the window after this call; there is nothing to confirm, only to close.
+      queueMicrotask(() => {
+        modal.querySelector("h2")?.after(el("p", "Geräte im Lager bleiben dunkel, auch wenn ein Cue sie verwendet. Ihre Werte und Adressen bleiben erhalten.", "lk-hint"), list);
+        modal.querySelector("form > .lp-dialog-actions > .lk-primary")?.remove();
+        const close = [...actions.querySelectorAll("button")].at(-1);
+        if (close) close.replaceChildren(localize("Schließen"));
+      });
+    });
+  }
   /** From the first move on the preview has its own arrangement; the room plan stays as it is. */
   function ownStage() {
     if (program.stage.items) return;
@@ -613,6 +664,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
       chosen = next;
       render();
     },
+    rename(id) { activePane = index; renameElement(page, id); },
     area(ids, more) { activePane = index; chosen = new Set([...(more ? chosen : []), ...ids]); render(); },
     done(rects, resized) {
       for (const [id, rect] of rects ?? []) { const item = page.items.find(entry => entry.id === id); if (item) item.rect = rect; }
@@ -634,6 +686,15 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
       addCue(page, source.name, [{kind: entry.kind, id: entry.id}], {x: Math.max(0, x - 60), y: Math.max(0, y - 20), width: 120, height: 40});
     }
   });
+
+  /** Name of a button, fader, list or frame, or the words of a text, typed right on the element. */
+  function renameElement(page, id) {
+    const item = page?.items.find(entry => entry.id === id), cue = program.cues[item?.cue];
+    if (!item || isLocked()) return false;
+    if (!chosen.has(id) || chosen.size > 1) { chosen = new Set([id]); render(); }
+    const owner = cue ?? item, key = item.kind === "text" ? "text" : "name";
+    return livePages.rename(body, id, owner[key] ?? "", value => change(page, () => { owner[key] = value.slice(0, item.kind === "text" ? 120 : 60); }, () => [id]));
+  }
 
   function pageSettings(page) {
     dialog("Live-Seite einstellen", [
@@ -710,6 +771,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     change(page, () => { for (const cue of removeElements(program, page, ids)) engine.setCue(cue, false, {force: true}); }, () => []);
   }
   const arrange = (page, items, direction) => change(page, () => { for (const [id, rect] of arrangeElements(items, direction)) page.items.find(item => item.id === id).rect = rect; joinFrame(page, items.map(item => item.id)); });
+  const resizeLike = (page, items) => change(page, () => { for (const [id, rect] of sameSize(items.filter(item => item.kind !== "frame"), ["width", "height"])) page.items.find(item => item.id === id).rect = rect; });
   function moveElements(page, items, target) {
     const to = program.pages.find(item => item.id === target);
     if (!to) return;
@@ -722,7 +784,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     const ids = items.map(item => item.id);
     return [
       ["Duplizieren", () => duplicate(page, ids), {icon: "copy"}],
-      ...(items.filter(item => item.kind !== "frame").length > 1 ? [["Nebeneinander anordnen", () => arrange(page, items, "row"), {icon: "columns"}], ["Untereinander anordnen", () => arrange(page, items, "column"), {icon: "list"}]] : []),
+      ...(items.filter(item => item.kind !== "frame").length > 1 ? [["Nebeneinander anordnen", () => arrange(page, items, "row"), {icon: "columns"}], ["Untereinander anordnen", () => arrange(page, items, "column"), {icon: "list"}], ["Gleiche Größe", () => resizeLike(page, items), {icon: "box"}]] : []),
       ["Löschen", () => remove(page, ids), {icon: "trash", danger: true}]
     ];
   };
@@ -739,6 +801,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
       const items = chosenOn(page), ids = items.map(entry => entry.id), cue = program.cues[item.cue];
       if (!editing) entries.push(["Einstellungen …", () => { editing = true; tab = "live"; chosen = new Set(ids); render(); }, {icon: "settings"}]);
       const only = items.length === 1 && cue?.items.length === 1 && cue.items[0].kind === "preset" && program.presets[cue.items[0].id] ? cue.items[0].id : null;
+      if (items.length === 1) entries.push(["Umbenennen", () => { const id = items[0].id; editing = true; tab = "live"; chosen = new Set([id]); render(); renameElement(page, id); }, {icon: "edit", key: "F2"}]);
       if (only) entries.push(["Werte in Design bearbeiten", () => editPresetInDesign(only), {icon: "edit"}]);
       if (items.length > 1 && items.some(entry => entry.kind === "button")) entries.push(["Rahmen um die Auswahl", () => frameAround(page, items), {icon: "box"}]);
       entries.push(null, ["Kopieren", () => { clipboard = copyElements(program, page, ids); }, {icon: "copy"}], ...elementActions(page, items).slice(0, -1), null);
@@ -1005,6 +1068,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     }
     if (primary || event.altKey) return false;
     if (event.key === "Escape" && chosen.size) { chosen = new Set(); render(); return true; }
+    if (event.key === "F2" && ids.length === 1) return renameElement(page, ids[0]);
     if (!ids.length) return false;
     if (event.key === "Delete" || event.key === "Backspace" && !event.shiftKey) { remove(page, ids); return true; }
     const [dx, dy] = {ArrowLeft: [-5, 0], ArrowRight: [5, 0], ArrowUp: [0, -5], ArrowDown: [0, 5]}[event.key] ?? [0, 0];
@@ -1062,7 +1126,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
       el("p", "Die Kürzel wirken nur, solange das Lichtpult geöffnet ist und kein Eingabefeld den Fokus hat. Zuordnungen aus dem Projekt und Tasten des aktiven PGB-Light-Tastaturprofils haben Vorrang.", "lk-hint"));
     const rows = control.bindingRows();
     content.append(el("h3", "Zuordnungen aus dem Projekt"));
-    content.append(rows.length ? table(rows.map(row => [row.trigger, row.action]), ["Auslöser", "Aktion"]) : el("p", "Keine Tasten- oder MIDI-Zuordnungen. Lege sie unter „Tasten und MIDI“ an.", "lk-hint"));
+    content.append(rows.length ? table(rows.map(row => [row.trigger, row.action]), ["Auslöser", "Aktion"]) : el("p", "Keine Zuordnungen. Lege sie unter „Tasten, MIDI, DMX und Joystick“ an.", "lk-hint"));
     infoDialog("Tastenkürzel", content);
   }
 
@@ -1127,7 +1191,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
       liveTools();
     } else if (tab === "design") designTools();
     else {
-      barLeft.append(el("strong", {palette: "Preset bearbeiten", control: "Tasten und MIDI", extras: "Gruppen und iPad"}[tab], "lk-chosen"));
+      barLeft.append(el("strong", {palette: "Preset bearbeiten", control: "Tasten, MIDI, DMX und Joystick", extras: "Gruppen und iPad"}[tab], "lk-chosen"));
       tools.append(button("Fertig", () => { if (tab === "palette") palette.close(); tab = locked ? "live" : shownPart; render(); }, "lk-primary", "check"));
     }
     // Lower half
@@ -1167,6 +1231,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
       stage.paint(result.values, level);
       stage.label(localize(engine.blind ? "Blind: nur Vorschau" : engine.frozen ? "Ausgabe eingefroren" : grand?.dark?.() ? "Licht aus" : live ? "" : "Vorschau"));
     }
+    palette.tick();
     if (tab === "design") design.tick(result.values);
     if (tab === "live") {
       livePages.tick(body);
@@ -1299,7 +1364,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     /** Marks fixtures (PGB fixture IDs) in the desk. */
     selectFixtures(ids) {
       if (isLocked()) return false;
-      selection = new Set(ids.flatMap(id => Object.keys(program.fixtures).filter(uuid => program.fixtures[uuid].fixture === id)));
+      selection = new Set(ids.flatMap(id => Object.keys(program.fixtures).filter(uuid => program.fixtures[uuid].fixture === id && !program.storage?.includes(uuid))));
       render();
       return true;
     },

@@ -1,4 +1,5 @@
 import {localize} from "./i18n.mjs";
+import {createDmxInputs, createJoystick, dmxName} from "./desk-inputs.mjs";
 
 /* External control like Lightkey: imported MIDI and keyboard bindings, learning new ones,
    and OSC with Lightkey's address set (/live/…, /palette/…, /output/…, /beat/…). */
@@ -30,27 +31,56 @@ export function oscPattern(pattern) {
   return new RegExp(`^${source}$`);
 }
 
+/** Name of a key as the browser reports it. The Mac stores arrows and F keys as special characters. */
+export function keyName(key) {
+  const code = String(key || "").length === 1 ? key.charCodeAt(0) : 0;
+  if (code >= 0xf700 && code <= 0xf703) return ["arrowup", "arrowdown", "arrowleft", "arrowright"][code - 0xf700];
+  if (code >= 0xf704 && code <= 0xf717) return `f${code - 0xf703}`;
+  return String(key || "").toLowerCase();
+}
+
 export function describeTrigger(binding) {
   const trigger = binding.trigger ?? {};
   if (binding.source === "key") {
     const mods = Object.entries(flags).filter(([, bit]) => (trigger.modifiers ?? 0) & bit).map(([name]) => ({shift: "⇧", ctrl: "⌃", alt: "⌥", meta: "⌘"})[name]);
-    return `${localize("Taste")} ${mods.join("")}${(trigger.key || "?").toUpperCase()}`;
+    return `${localize("Taste")} ${mods.join("")}${(keyName(trigger.key) || "?").toUpperCase()}`;
   }
   if (binding.source === "midi") {
     const kind = trigger.command >> 4 === 0xb ? "CC" : trigger.command >> 4 === 0xc ? "Programm" : "Note";
     return `MIDI ${localize(kind)} ${trigger.note} · ${localize("Kanal")} ${trigger.channel + 1}${trigger.port ? ` · ${trigger.port}` : ""}`;
   }
+  if (binding.source === "pad") return `${localize("Joystick-Taste")} ${trigger.button + 1}`;
+  if (binding.source === "dmx" && Number.isInteger(trigger.channel)) return `${trigger.protocol ? dmxName[trigger.protocol] : "DMX"} ${trigger.universe} · ${localize("Kanal")} ${trigger.channel}`;
   return localize("DMX-Eingang (gespeichert)");
 }
 
-export function createLightkeyControl({engine, getProgram, selectPage, request, save = () => {}, isLocked = () => false}) {
+export function createLightkeyControl({engine, getProgram, selectPage, request, save = () => {}, isLocked = () => false, turnHeads = () => {}, canTurn = () => false}) {
   let midi = null;
-  let midiState = "aus";
+  let midiState = "Nicht verbunden";
   let learning = null;
   let osc = {port: null, network: false};
   let oscTimer = null;
   let panelNode = null;
+  let chosenTarget = "";
   const log = [];
+
+  const dmx = createDmxInputs({request, changed: () => renderPanel(), onChannel({protocol, universe, channel, value, pressed, edge}) {
+    if (learning?.source === "dmx") { if (value >= 100) finishLearning({source: "dmx", trigger: {protocol, universe, channel}}); return; }
+    for (const binding of getProgram().bindings) {
+      const trigger = binding.trigger;
+      if (binding.source !== "dmx" || trigger.channel !== channel || trigger.universe !== universe || (trigger.protocol && trigger.protocol !== protocol)) continue;
+      if (isFader(binding.action)) perform(binding.action, {value: value / 255});
+      else if (edge) { perform(binding.action, {pressed}); if (pressed) remember(`${describeTrigger(binding)} → ${label(binding.action)}`); }
+    }
+  }});
+  const joystick = createJoystick({turn: turnHeads, active: () => canTurn() && !isLocked(), changed: () => renderPanel(), onButton(button, pressed) {
+    if (learning?.source === "pad") { if (pressed) finishLearning({source: "pad", trigger: {button}}); return; }
+    for (const binding of getProgram().bindings) if (binding.source === "pad" && binding.trigger.button === button && !isFader(binding.action)) {
+      perform(binding.action, {pressed});
+      if (pressed) remember(`${describeTrigger(binding)} → ${label(binding.action)}`);
+    }
+  }});
+  const isFader = action => /Intensity|SetMaster/i.test(action.type);
 
   function remember(text) {
     log.unshift(`${new Date().toLocaleTimeString()} · ${text}`);
@@ -79,7 +109,7 @@ export function createLightkeyControl({engine, getProgram, selectPage, request, 
     const type = String(action.type || "");
     if (isLocked()) { if (pressed) remember(localize("Gesperrt") + `: ${type}`); return; }
     if (action.cue && /Cue/i.test(type) && !/Intensity|Modifier/i.test(type)) return setActive("cue", action.cue, pressed, action.behavior, buttonFor(action.cue));
-    if (action.cue && /Intensity/i.test(type) && value != null) { const source = buttonFor(action.cue); if (source) engine.setFader(source, value); return; }
+    if (action.cue && /Intensity/i.test(type) && value != null) { const source = buttonFor(action.cue); if (source) { engine.setFader(source, value); if (action.start && (value > 0) !== engine.cueActive(action.cue)) engine.setCue(action.cue, value > 0, {source, fade: 0}); } return; }
     if (action.preset) return setActive("preset", action.preset, pressed, action.behavior);
     if (action.sequence) return setActive("sequence", action.sequence, pressed, action.behavior);
     if (!pressed && value == null) return;
@@ -111,7 +141,7 @@ export function createLightkeyControl({engine, getProgram, selectPage, request, 
     if (event.repeat) return;
     for (const binding of getProgram().bindings) {
       if (binding.source !== "key") continue;
-      const key = String(binding.trigger.key || "").toLowerCase();
+      const key = keyName(binding.trigger.key);
       const mask = flags.ctrl | flags.alt | flags.meta;
       if (key && key === event.key.toLowerCase() && ((binding.trigger.modifiers ?? 0) & mask) === (modifiers & mask)) {
         event.preventDefault();
@@ -132,7 +162,7 @@ export function createLightkeyControl({engine, getProgram, selectPage, request, 
     const channel = status & 0xf;
     if (![0x8, 0x9, 0xb, 0xc].includes(kind)) return;
     const pressed = kind === 0x9 ? data2 > 0 : kind === 0xb ? data2 >= 64 : kind === 0xc;
-    if (learning?.source === "midi" && pressed) {
+    if (learning?.source === "midi" && (pressed || kind === 0xb && learning.behavior === "fader")) {
       finishLearning({source: "midi", trigger: {port: null, channel, note: data1, command: (kind === 0x8 ? 0x9 : kind) << 4 | 0xf, onOff: false, shift: false, kind: 0}});
       return;
     }
@@ -143,7 +173,7 @@ export function createLightkeyControl({engine, getProgram, selectPage, request, 
       const sameKind = expected === kind || (expected === 0x9 && kind === 0x8);
       if (!sameKind || trigger.channel !== channel || trigger.note !== data1) continue;
       if (trigger.port && trigger.port !== port) continue;
-      if (kind === 0xb && /Intensity|Master/i.test(binding.action.type)) perform(binding.action, {value: data2 / 127});
+      if (kind === 0xb && isFader(binding.action) || kind === 0xb && /Master/i.test(binding.action.type)) perform(binding.action, {value: data2 / 127});
       else if (trigger.onOff) { if (pressed || kind === 0x8 || data2 === 0) perform({...binding.action, behavior: binding.action.behavior === "flash" ? "toggle" : binding.action.behavior}, {pressed: true}); }
       else perform(binding.action, {pressed});
       if (pressed) remember(`${describeTrigger(binding)} → ${label(binding.action)}`);
@@ -260,15 +290,25 @@ export function createLightkeyControl({engine, getProgram, selectPage, request, 
   function label(action) {
     const program = getProgram();
     const name = action.cue ? program.cues[action.cue]?.name : action.preset ? program.presets[action.preset]?.name : action.sequence ? program.sequences[action.sequence]?.name : null;
-    const behavior = {toggle: "Umschalten", flash: "Flash", activate: "Aktivieren", deactivate: "Deaktivieren"}[action.behavior] ?? "";
+    const behavior = {toggle: "Umschalten", flash: "Flash", activate: "Aktivieren", deactivate: "Deaktivieren", fader: "Fader"}[action.behavior] ?? "";
+    const own = !name && Object.values(actions).find(item => item.action.type === action.type);
+    if (own) return `${localize(own.name)}${action.cuelist ? ` „${program.pages.flatMap(page => page.items).find(item => item.id === action.cuelist)?.name ?? "?"}“` : ""}`;
+    if (!name && action.type === "Unbekannt") return localize("Ohne Aktion");
     return `${name ? `„${name}“` : action.type} · ${localize(behavior)}`;
   }
 
+  /** Commands for the whole desk that a key, a console or a joystick can run. */
+  const actions = {
+    master: {name: "Cue-Master (Regler)", action: {type: "SetMaster"}}, tap: {name: "Tempo klopfen", action: {type: "TapBeat"}}, off: {name: "Alle Cues aus", action: {type: "DeactivateAll"}},
+    freeze: {name: "Freeze an/aus", action: {type: "ToggleFreeze"}}, next: {name: "Cueliste: GO", action: {type: "NextCue"}, list: true}, back: {name: "Cueliste: zurück", action: {type: "PreviousCue"}, list: true}
+  };
   function finishLearning(binding) {
     const target = learning;
     learning = null;
     const program = getProgram();
-    program.bindings.push({...binding, action: {type: target.kind === "cue" ? "ToggleCue" : target.kind === "preset" ? "TogglePreset" : "ToggleSequence",
+    if (target.kind === "do") program.bindings.push({...binding, action: {...actions[target.id].action, behavior: "activate", ...(target.list ? {cuelist: target.list} : {})}});
+    else if (target.behavior === "fader") program.bindings.push({...binding, action: {type: "CueIntensity", behavior: "fader", start: true, cue: target.id}});
+    else program.bindings.push({...binding, action: {type: target.kind === "cue" ? "ToggleCue" : target.kind === "preset" ? "TogglePreset" : "ToggleSequence",
       behavior: target.behavior, [target.kind]: target.id}});
     save();
     renderPanel();
@@ -297,16 +337,27 @@ export function createLightkeyControl({engine, getProgram, selectPage, request, 
     for (const [cueId, cue] of Object.entries(program.cues)) target.add(new Option(`${localize("Cue")}: ${cue.name}`, `cue:${cueId}`));
     for (const [presetId, preset] of Object.entries(program.presets)) if (!preset.step) target.add(new Option(`${localize("Preset")}: ${preset.name}`, `preset:${presetId}`));
     for (const [sequenceId, sequence] of Object.entries(program.sequences)) target.add(new Option(`${localize("Sequenz")}: ${sequence.name}`, `sequence:${sequenceId}`));
+    for (const [key, item] of Object.entries(actions)) {
+      if (!item.list) target.add(new Option(localize(item.name), `do:${key}`));
+      else for (const list of program.pages.flatMap(page => page.items.filter(entry => entry.kind === "cuelist"))) target.add(new Option(`${localize(item.name)} „${list.name}“`, `do:${key}:${list.id}`));
+    }
+    if (chosenTarget && [...target.options].some(option => option.value === chosenTarget)) target.value = chosenTarget;
+    target.setAttribute("aria-label", localize("Aktion"));
+    target.addEventListener("change", () => { chosenTarget = target.value; });
     const behavior = document.createElement("select");
-    for (const [value, text] of [["toggle", "Umschalten"], ["flash", "Flash"], ["activate", "Aktivieren"], ["deactivate", "Deaktivieren"]]) behavior.add(new Option(localize(text), value));
+    behavior.setAttribute("aria-label", localize("Verhalten"));
+    for (const [value, text] of [["toggle", "Umschalten"], ["flash", "Flash"], ["activate", "Aktivieren"], ["deactivate", "Deaktivieren"], ["fader", "Helligkeit (Fader)"]]) behavior.add(new Option(localize(text), value));
     const learn = source => () => {
-      const [kind, id] = target.value.split(":");
+      const [kind, id, list] = target.value.split(":");
       if (!id) return;
-      learning = {source, kind, id, behavior: behavior.value};
+      if (behavior.value === "fader" && kind !== "cue" && kind !== "do") { remember(localize("Als Fader lassen sich nur Cues lernen.")); return; }
+      if (behavior.value === "fader" && ["key", "pad"].includes(source)) { remember(localize("Eine Taste kann kein Fader sein. Nimm MIDI oder DMX.")); return; }
+      learning = {source, kind, id, list, behavior: behavior.value};
       renderPanel();
     };
-    learnRow.append(make("h3", "Neue Zuordnung"), target, behavior, action("Taste lernen", learn("key")), action("MIDI lernen", learn("midi")));
-    if (learning) learnRow.append(make("p", learning.source === "key" ? "Drücke jetzt die gewünschte Taste …" : "Drücke jetzt eine Taste am MIDI-Gerät …", "lk-hint"));
+    learnRow.append(make("h3", "Neue Zuordnung"), target, behavior, action("Taste lernen", learn("key")), action("MIDI lernen", learn("midi")), action("DMX lernen", learn("dmx")), action("Joystick lernen", learn("pad")));
+    if (learning) learnRow.append(action("Abbrechen", () => { learning = null; renderPanel(); }));
+    if (learning) learnRow.append(make("p", {key: "Drücke jetzt die gewünschte Taste …", midi: "Drücke jetzt eine Taste am MIDI-Gerät …", dmx: dmx.on ? "Schiebe jetzt den gewünschten Regler am Pult ganz hoch …" : "Starte zuerst den DMX-Eingang.", pad: "Drücke jetzt eine Taste am Joystick …"}[learning.source], "lk-hint"));
     const table = make("table", "", "lk-bindings");
     const headRow = make("tr");
     for (const text of ["Auslöser", "Aktion", ""]) headRow.append(make("th", text));
@@ -321,7 +372,7 @@ export function createLightkeyControl({engine, getProgram, selectPage, request, 
     });
     const logList = make("ul", "", "lk-log");
     logList.replaceChildren(...log.map(line => Object.assign(document.createElement("li"), {textContent: line})));
-    node.append(midiRow, oscRow, learnRow, make("h3", "Zuordnungen"), table, make("h3", "Protokoll"), logList);
+    node.append(dmx.panel(), midiRow, joystick.panel(), oscRow, learnRow, make("h3", "Zuordnungen"), table, make("h3", "Protokoll"), logList);
   }
 
   return {
@@ -333,7 +384,7 @@ export function createLightkeyControl({engine, getProgram, selectPage, request, 
     },
     reload() { renderPanel(); },
     /** Key and MIDI assignments for the shortcut overview. */
-    bindingRows: () => getProgram().bindings.filter(binding => ["key", "midi"].includes(binding.source))
+    bindingRows: () => getProgram().bindings.filter(binding => ["key", "midi", "dmx", "pad"].includes(binding.source))
       .map(binding => ({source: binding.source, trigger: describeTrigger(binding), action: label(binding.action)})),
     perform,
     handleOsc,
@@ -341,6 +392,8 @@ export function createLightkeyControl({engine, getProgram, selectPage, request, 
       document.removeEventListener("keydown", keyDown);
       document.removeEventListener("keyup", keyUp);
       clearInterval(oscTimer);
+      dmx.destroy();
+      joystick.destroy();
     }
   };
 }

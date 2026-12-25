@@ -147,6 +147,39 @@ export function createInspector({getProgram, commit, palette, activeItems, openD
     panel.append(form);
   }
 
+  /** Settings several buttons and faders have in common. A field stays empty while the values differ; only what is changed is stored. */
+  function commonSettings(panel, items) {
+    const program = getProgram(), cues = [...new Set(items.map(item => program.cues[item.cue]).filter(Boolean))], buttons = items.filter(item => item.kind === "button");
+    if (!cues.length) return;
+    const form = el("div", "", "lk-form"), same = (list, get) => { const [first, ...rest] = list.map(get); return rest.every(value => value === first) ? first : undefined; };
+    const number = (key, label, get, options, store) => {
+      const value = same(cues, get), entry = control(form, key, label, "number", value ?? "", {...options, empty: true, ...(value === undefined ? {placeholder: localize("Verschieden")} : {})}, next => { if (Number.isFinite(next)) for (const cue of cues) store(cue, next); });
+      return entry;
+    };
+    const choice = (key, label, list, get, choices, store) => {
+      const value = same(list, get);
+      control(form, key, label, "select", value ?? "", {choices: value === undefined ? [["", "Verschieden"], ...choices] : choices}, next => { if (next !== "") for (const item of list) store(item, next); });
+    };
+    const check = (key, label, get, store) => {
+      const value = same(cues, cue => get(cue) === true), entry = control(form, key, label, "checkbox", value === true, {}, next => { for (const cue of cues) store(cue, next); });
+      entry.input.indeterminate = value === undefined;
+    };
+    number("fadeIn", "Einblendzeit (s)", cue => cue.fadeIn, {min: 0, step: .1}, (cue, value) => { cue.fadeIn = Math.max(0, value); });
+    number("fadeOut", "Ausblendzeit (s)", cue => cue.fadeOut, {min: 0, step: .1}, (cue, value) => { cue.fadeOut = Math.max(0, value); });
+    choice("curve", "Überblendkurve", cues, cue => cue.curve ?? "linear", curveNames, (cue, value) => { cue.curve = value; });
+    number("priority", "Priorität", cue => cue.priority, {step: 1}, (cue, value) => { cue.priority = Math.trunc(value); });
+    number("intensity", "Intensität (%)", cue => Math.round(cue.intensity * 100), {min: 0, max: 100, step: 1}, (cue, value) => { cue.intensity = Math.min(1, Math.max(0, value / 100)); });
+    if (buttons.length) {
+      choice("behavior", "Verhalten", buttons, item => item.behavior ?? "toggle", [["toggle", "Umschalten"], ["flash", "Flash (solange gedrückt)"]], (item, value) => { item.behavior = value; });
+      const colored = same(buttons, item => item.color ?? "");
+      control(form, "color", "Farbe", "color", colored || "#5a6670", {}, value => { for (const item of buttons) item.color = value; });
+      control(form, "auto", "Farbe aus dem Inhalt", "checkbox", colored === "", {}, value => { for (const item of buttons) item.color = value ? null : item.color ?? "#5a6670"; }).input.indeterminate = colored === undefined;
+      check("whole", "Ersetzt andere Szenen", cue => cue.whole, (cue, value) => { if (value) cue.whole = true; else delete cue.whole; });
+      check("protected", "Nur entsperrt auslösbar", cue => cue.requiresUnlock, (cue, value) => { cue.requiresUnlock = value; });
+    }
+    panel.append(el("p", "Eine Änderung gilt für alle gewählten Tasten.", "lk-hint"), form);
+  }
+
   function listSettings(panel, page, item) {
     const program = getProgram();
     const form = el("div", "", "lk-form");
@@ -191,6 +224,7 @@ export function createInspector({getProgram, commit, palette, activeItems, openD
     head.append(bar);
     panel.append(head);
     if (items.length > 1) {
+      commonSettings(panel, items);
       const others = getProgram().pages.filter(entry => entry !== page);
       if (others.length) panel.append(chooser("Auf eine andere Seite verschieben", others.map(entry => [entry.id, entry.name]), id => actions.move(page, items, id)));
       return panel;

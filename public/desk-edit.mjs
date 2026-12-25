@@ -177,6 +177,24 @@ export function snapToNeighbours(rects, others, distance = 6) {
   return {dx: pull(edges(rects, "x", "width"), edges(close, "x", "width")), dy: pull(edges(rects, "y", "height"), edges(close, "y", "height"))};
 }
 
+/** Lines where edges or centres of the moved elements meet those of others: [{x} or {y}, from, to]. Pure, for tests. */
+export function guideLines(rects, others) {
+  const lines = new Map(), near = .6;
+  for (const [axis, size, cross, length] of [["x", "width", "y", "height"], ["y", "height", "x", "width"]]) for (const a of rects) for (const b of others) {
+    const edges = rect => [rect[axis], rect[axis] + rect[size]], middle = rect => rect[axis] + rect[size] / 2;
+    const hits = edges(a).flatMap(own => edges(b).filter(foreign => Math.abs(own - foreign) < near));
+    if (Math.abs(middle(a) - middle(b)) < near) hits.push(middle(b));
+    for (const at of hits) {
+      const key = `${axis}${Math.round(at)}`, line = lines.get(key) ?? {axis, at, from: Infinity, to: -Infinity};
+      line.from = Math.min(line.from, a[cross], b[cross]); line.to = Math.max(line.to, a[cross] + a[length], b[cross] + b[length]);
+      lines.set(key, line);
+    }
+  }
+  return [...lines.values()];
+}
+/** The same size for all: that of the first element. */
+export const sameSize = (items, keys) => new Map(items.filter(item => item.rect).map(item => [item.id, {...item.rect, ...Object.fromEntries(keys.map(key => [key, items[0].rect[key]]))}]));
+
 /** Elements whose rectangle touches the selection frame. */
 export const elementsIn = (items, area) => items.filter(item => item.rect && overlaps(item.rect, area) &&
   (item.kind !== "frame" || area.x <= item.rect.x && area.y <= item.rect.y && area.x + area.width >= item.rect.x + item.rect.width && area.y + area.height >= item.rect.y + item.rect.height)).map(item => item.id);

@@ -96,10 +96,10 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
   function refresh() {
     const program = getProgram(), room = getRoom?.();
     const next = JSON.stringify([getFixtures().map(item => [item.id, item.x, item.y, item.shortName, item.name, item.rotation, item.definition?.type]), Object.entries(program.fixtures).map(([uuid, info]) => [uuid, info.fixture, info.cells]),
-      program.stage, program.stage?.drawings ? 0 : getObjects(), room?.width, room?.depth]);
+      program.storage ?? 0, program.stage, program.stage?.drawings ? 0 : getObjects(), room?.width, room?.depth]);
     if (next !== signature) {
       signature = next;
-      items = stageItems(program, getFixtures(), {room, cellsOf});
+      items = stageItems(program, getFixtures(), {room, cellsOf}).filter(item => !program.storage?.includes(item.uuid));
       drawings = program.stage?.drawings ?? planDrawings(getObjects(), room);
       build();
       layout();

@@ -210,7 +210,7 @@ export function createLivePage({engine, getProgram, color, isBlocked, isLocked, 
     const spot = event => { const box = sheet.getBoundingClientRect(); return [near((event.clientX - box.left) / zoom + left), near((event.clientY - box.top) / zoom + top)]; };
     if (editing) {
       sheet.dataset.editing = "true";
-      makeMovable(sheet, () => data.items, {zoom: () => zoom, chosen: () => edit.chosen, onSelect: edit.choose, onArea: edit.area, onDone: edit.done});
+      makeMovable(sheet, () => data.items, {zoom: () => zoom, chosen: () => edit.chosen, onSelect: edit.choose, onArea: edit.area, onDone: edit.done, onRename: edit.rename});
       fit.addEventListener("dragover", event => { if (!event.dataTransfer.types.includes("application/x-pgb-preset")) return; event.preventDefault(); event.dataTransfer.dropEffect = "copy"; const over = event.target.closest(".lk-cue,.lk-fader"); for (const item of sheet.querySelectorAll("[data-over]")) if (item !== over) delete item.dataset.over; if (over) over.dataset.over = "true"; });
       fit.addEventListener("dragleave", () => { for (const item of sheet.querySelectorAll("[data-over]")) delete item.dataset.over; });
       fit.addEventListener("drop", event => {
@@ -223,6 +223,24 @@ export function createLivePage({engine, getProgram, color, isBlocked, isLocked, 
     fit.addEventListener("contextmenu", event => onMenu(event, data.items.find(item => item.id === event.target.closest("[data-item]")?.dataset.item) ?? null, spot(event)));
     fit.resize = resize;
     return fit;
+  }
+
+  /** Text field right on an element: Enter or leaving keeps the name, Esc drops it. */
+  function rename(root, id, value, done) {
+    const node = root.querySelector(`[data-item="${CSS.escape(id)}"]`);
+    if (!node) return false;
+    const input = Object.assign(document.createElement("input"), {type: "text", value, maxLength: 120, className: "lk-rename"});
+    input.setAttribute("aria-label", localize("Name"));
+    let open = true;
+    const finish = keep => { if (!open) return; open = false; const text = input.value.trim(); input.remove(); delete node.dataset.renaming; if (keep && text && text !== value) done(text); };
+    input.addEventListener("keydown", event => { event.stopPropagation(); if (event.key === "Enter") { event.preventDefault(); finish(true); } else if (event.key === "Escape") { event.preventDefault(); finish(false); } });
+    for (const type of ["pointerdown", "pointerup", "click", "dblclick"]) input.addEventListener(type, event => event.stopPropagation());
+    input.addEventListener("blur", () => finish(true));
+    node.dataset.renaming = "true";
+    node.append(input);
+    input.focus({preventScroll: true});
+    input.select();
+    return true;
   }
 
   /** Lights of the buttons, positions of faders and lists; runs for every picture. */
@@ -239,6 +257,6 @@ export function createLivePage({engine, getProgram, color, isBlocked, isLocked, 
     }
     for (const node of root.querySelectorAll(".lk-fader,.lk-cuelist")) node.show?.();
   }
-  return {page, tick};
+  return {page, tick, rename};
 }
 export {hex, attachIcon};

@@ -61,9 +61,10 @@ export function field(label, kind, value, options = {}) {
     input.value = String(value ?? "");
   } else {
     input = Object.assign(document.createElement("input"), {type: kind});
+    // Limits first: a range would round its value to whole numbers otherwise.
+    for (const key of ["min", "max", "step", "placeholder", "maxLength"]) if (options[key] !== undefined) input[key] = options[key];
     if (kind === "checkbox") input.checked = value === true;
     else input.value = value ?? "";
-    for (const key of ["min", "max", "step", "placeholder", "maxLength"]) if (options[key] !== undefined) input[key] = options[key];
   }
   if (options.name) input.name = options.name;
   input.setAttribute("aria-label", localize(label));

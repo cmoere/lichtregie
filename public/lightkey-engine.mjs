@@ -65,15 +65,13 @@ export function turnHue(color, turn) {
   return hsvColor(hue + turn).map(value => low + value * span);
 }
 
-/** Approximation of a native Lightkey effect whose parameters are not documented. */
+/** Approximation of a Lightkey effect that lightkey-native.mjs could not read. Colours stay as they are: a wrong colour is worse than none. */
 function applyEffect(effect, values, time, index, count, rate) {
   const phase = count > 1 ? index / count : 0;
   const cycle = time * rate / 2 - phase;
   if (effect.feature === "Intensity" && values.intensity !== undefined) {
     const wave = effect.effectClass === 3000 ? (1 + Math.sin(cycle * TAU)) / 2 : Math.max(0, Math.sin(cycle * TAU));
     values.intensity *= .15 + .85 * wave;
-  } else if (effect.feature === "Color") {
-    values.color = hsvColor(cycle / (effect.effectClass === 6000 ? 4 : 2));
   } else if (effect.feature === "PanTilt") {
     values.pan = (values.pan ?? 0) + Math.cos(cycle * TAU) * .35;
     values.tilt = (values.tilt ?? DEFAULT_TILT_ZERO) + Math.sin(cycle * TAU) * .2;
@@ -242,6 +240,19 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
     return {from: pick(0), to: pick(1), weight, finished: false};
   }
 
+  /** Step a sequence is at, wherever it runs (palette or cue); -1 when it stands still. */
+  function sequenceStep(sequenceId) {
+    const sequence = lightkey.sequences[sequenceId], at = time();
+    if (!sequence?.steps.length) return -1;
+    let started = sequences.get(sequenceId)?.started, speed = 1;
+    if (started === undefined) for (const [cueId, activation] of cues) if (activation.target > 0 && lightkey.cues[cueId]?.items.some(item => item.id === sequenceId)) {
+      started = activation.started;
+      speed = frameModifier(activation.source ? frameOfButton.get(activation.source) : null).speed * (lightkey.cues[cueId].modifiers?.speed ?? 1);
+    }
+    const state = started === undefined ? null : sequenceState(sequence, started, at, speed);
+    return !state || state.ended ? -1 : state.weight >= .5 ? state.to : state.from;
+  }
+
   function presetValues(presetId) {
     return lightkey.presets[presetId]?.fixtures ?? {};
   }
@@ -315,6 +326,8 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
         for (const fixtureId of effect.fixtures) {
           if (!values[fixtureId]) continue;
           if (!entries[fixtureId]) entries[fixtureId] = {features: [], segments: [{}]};
+          // Fixtures that share a place in the order move together.
+          if (effect.ranks) { offsets.set(fixtureId, effect.ranks[effect.fixtures.indexOf(fixtureId)] ?? 0); total = Math.max(total, offsets.get(fixtureId) + 1); continue; }
           offsets.set(fixtureId, total);
           total += effect.pixels && !["PanTilt", "Zoom"].includes(effectFeature(effect)) ? cellsOf(fixtureId) : 1;
         }
@@ -332,13 +345,15 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
           if (segment.intensity !== undefined) segment.intensity *= layer.intensity;
           segments.push(segment);
         }
+        const replaced = new Set();
         for (const effect of layer.effects ?? []) {
           if (effect.engine === "pgb") {
             const unit = units.get(effect);
             if (!unit?.offsets.has(fixtureId)) continue;
-            const feature = effectFeature(effect);
+            const feature = effectFeature(effect), overlay = replaced.has(feature);
             features.add(feature);
-            const perCell = effect.pixels && !["PanTilt", "Zoom"].includes(feature);
+            if (effect.absolute) replaced.add(feature);
+            const perCell = !effect.ranks && effect.pixels && !["PanTilt", "Zoom"].includes(feature);
             segments.forEach((segment, cell) => {
               // Effects run on top of what lower layers already put on stage.
               for (const key of featureKeys[feature] ?? []) {
@@ -348,7 +363,7 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
                 else if (below !== undefined) segment[key] = Array.isArray(below) ? [...below] : below;
               }
               applyPgbEffect(effect, segment, {time: at, bpm, speed: layer.speed, unit: unit.offsets.get(fixtureId) + (perCell ? cell : 0),
-                units: unit.total, tiltZero: info?.tiltZero ?? DEFAULT_TILT_ZERO});
+                units: unit.total, tiltZero: info?.tiltZero ?? DEFAULT_TILT_ZERO, gain: layer.intensity, overlay});
             });
           } else if (!effect.fixtures.length || effect.fixtures.includes(fixtureId)) {
             for (const segment of segments) applyEffect(effect, segment, at, Math.max(0, effect.fixtures.indexOf(fixtureId)), effect.fixtures.length, layer.speed * bpm / 60);
@@ -394,7 +409,7 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
       const [uuid, info] = entry;
       const mode = profileMode(fixture);
       const map = {color: {}, ...info.map};
-      const state = result.values[uuid] ?? {};
+      const state = lightkey.storage?.includes(uuid) ? {} : result.values[uuid] ?? {}; // in storage: stays dark
       const channelById = new Map((mode?.channels ?? []).map(channel => [channel.id, channel]));
       const raw = {};
       const put = (channelId, fraction) => {
@@ -572,7 +587,7 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
     togglePreset: presetId => setPreset(presetId, !presets.has(presetId)),
     setPreset, presetActive: presetId => presets.has(presetId),
     toggleSequence: sequenceId => setSequence(sequenceId, !sequences.has(sequenceId)),
-    setSequence, sequenceActive: sequenceId => sequences.has(sequenceId),
+    sequenceStep, setSequence, sequenceActive: sequenceId => sequences.has(sequenceId),
     setFader(buttonId, value) {
       const button = buttonOf.get(buttonId);
       if (!button) return;

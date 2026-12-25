@@ -1,3 +1,4 @@
+import {readNativeEffects} from "./lightkey-native.mjs";
 import {bytesToBase64, parseBinaryPlist, parseGeometry, readLightkeyArchive, unpackLightkeyColor} from "./lightkey-archive.mjs";
 import {typeFromName} from "./profile-model.mjs";
 
@@ -580,15 +581,15 @@ export function importLightkeyProject(bytes, {fileName = "", existingUniverses =
       } : source === "key" ? {
         key: text(trigger.shortcut?.charactersIgnoringModifiers) || text(trigger.shortcut?.characters), code: Math.trunc(number(trigger.shortcut?.keyCode, -1)),
         modifiers: Math.trunc(number(trigger.shortcut?.modifierFlags))
-      } : {raw: toJson(trigger, 4)}};
+      } : {universe: Math.max(1, Math.trunc(number(trigger.universeIndex))), channel: Math.trunc(number(trigger.channel)) + 1, raw: toJson(trigger, 4)}};
       bindings.push(entry);
     }
     if (configurations.length > 1) report.approximated.push(`${configurations.length} Konfigurationen für ${source.toUpperCase()}; aktiv übernommen wird „${text(current?.name) || "Standard"}“, die übrigen bleiben gespeichert.`);
   }
 
+  if (bindings.some(binding => binding.source === "dmx" && binding.action.type !== "Unbekannt")) report.approximated.push("DMX-Zuordnungen: Universum und Kanal sind übernommen. Prüfe sie unter „Ansicht und Optionen → Tasten, MIDI, DMX und Joystick“, sobald das Pult angeschlossen ist.");
   // Effects and anything else
   const effectCount = Object.values(presets).reduce((sum, preset) => sum + preset.effects.length, 0);
-  if (effectCount) report.approximated.push(`${effectCount} native Lightkey-Effekte: Die Effektparameter sind ein nicht dokumentiertes Binärformat. Lichtregie spielt sie als passende Grundform (Puls, Farbwechsel, Bewegung) und bewahrt die Originaldaten.`);
   const raw = {};
   for (const [key, value] of Object.entries(top)) {
     if (!knownTop.has(key)) { raw[key] = toJson(value, 6); report.kept.push(`Projektbereich ${key}`); }
@@ -639,6 +640,12 @@ export function importLightkeyProject(bytes, {fileName = "", existingUniverses =
       x: Math.round(Math.min(100 - w, Math.max(0, x - w / 2)) * 1000) / 1000, y: Math.round(Math.min(100 - d, Math.max(0, y - d / 2)) * 1000) / 1000,
       ...(textHeight ? {textScale: d} : {})};
   });
+  // Fixtures from Lightkey's storage area wait here, too.
+  const kept = JSON.stringify(raw.fixtureStorageStage ?? null).toUpperCase(), storage = Object.keys(lightkeyFixtures).filter(uuid => kept.includes(uuid));
+  if (storage.length) lightkey.storage = storage;
+  const {read, open} = readNativeEffects(lightkey);
+  report.effectsRead = read;
+  if (open) report.approximated.push(`${open} von ${read + open} Lightkey-Effekten verwenden etwas, das PGB Light noch nicht kennt. Sie laufen als einfache Grundform; ihre Originaldaten bleiben erhalten.`);
   return {lightkey, profiles: [...profiles.values()].map(item => item.profile), fixtures, universes, overlays, report};
 }
 

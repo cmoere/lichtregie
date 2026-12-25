@@ -1,6 +1,6 @@
 import {button, el} from "./lightkey-ui.mjs";
 import {localize} from "./i18n.mjs";
-import {applyPgbEffect, effectFeature, effectTemplates, newEffect} from "./lightkey-effects.mjs";
+import {applyPgbEffect, effectChoices, effectFeature, newEffect} from "./lightkey-effects.mjs";
 
 /* Chooser for effects: every template runs as a small picture, calculated by the same code as on stage. */
 
@@ -10,14 +10,14 @@ const lamps = 8, names = Array.from({length: lamps}, (_, index) => String(index)
 /** State of the eight lamps of a picture at a moment. Pure, for tests. */
 export function sampleEffect(effect, time) {
   return names.map((_, unit) => {
-    const segment = {intensity: 1, color: effect.type === "white-wave" ? [0, .15, .55] : [1, 1, 1], white: 0, pan: 0, tilt: Math.PI / 2, zoom: .5};
+    const segment = {intensity: 1, color: /^white-/.test(effect.type) ? [0, .15, .55] : [1, 1, 1], white: 0, pan: 0, tilt: Math.PI / 2, zoom: .5};
     applyPgbEffect(effect, segment, {time, bpm: 60, unit, units: lamps});
     return segment;
   });
 }
 
 let close = () => {};
-/** anchor: button the chooser belongs to; able(feature): can the chosen fixtures do it; choose(type). */
+/** anchor: button the chooser belongs to; able(feature): can the chosen fixtures do it; choose(type, {extra, name}). */
 export function openEffectChooser(root, anchor, {able, choose, count}) {
   close();
   const box = el("section", "", "dk-effects"), search = Object.assign(document.createElement("input"), {type: "search", placeholder: localize("Effekt suchen …")}), list = el("div", "", "dk-effects-list");
@@ -32,12 +32,12 @@ export function openEffectChooser(root, anchor, {able, choose, count}) {
     const section = el("section"), grid = el("div", "", "dk-effects-grid"), ready = able(feature);
     section.append(el("h4", title), grid);
     if (count && !ready) section.append(el("p", "Die gewählten Geräte können das nicht.", "lk-hint"));
-    for (const template of effectTemplates.filter(item => effectFeature(item) === feature)) {
-      const node = button("", () => { close(); choose(template.type); }, "dk-effect"), canvas = Object.assign(document.createElement("canvas"), {width: 176, height: 72});
+    for (const template of effectChoices.filter(item => effectFeature(item) === feature)) {
+      const node = button("", () => { close(); choose(template.type, {extra: template.extra, name: template.name}); }, "dk-effect"), canvas = Object.assign(document.createElement("canvas"), {width: 176, height: 72});
       node.append(canvas, el("span", template.name));
       node.disabled = !ready;
       grid.append(node);
-      tiles.push({node, canvas, context: canvas.getContext("2d"), section, feature, effect: newEffect(template.type, names), words: `${template.name} ${localize(template.name)}`.toLocaleLowerCase()});
+      tiles.push({node, canvas, context: canvas.getContext("2d"), section, feature, effect: newEffect(template.type, names, template.extra), words: `${template.name} ${localize(template.name)}`.toLocaleLowerCase()});
     }
     if (grid.children.length) list.append(section);
   }
