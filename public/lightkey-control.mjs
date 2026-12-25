@@ -290,11 +290,11 @@ export function createLightkeyControl({engine, getProgram, selectPage, request, 
     networkLabel.prepend(network);
     oscRow.append(make("h3", "OSC"), make("p", osc.port ? `${localize("Empfängt auf")} ${osc.network ? localize("allen Netzwerkschnittstellen") : "127.0.0.1"}:${osc.port}` : localize("OSC-Eingang aus")),
       port, networkLabel, osc.port ? action("OSC beenden", stopOsc) : action("OSC starten", () => startOsc(port.valueAsNumber, network.checked).catch(error => { midiState = error.message; renderPanel(); })),
-      make("p", "Adressen wie Lightkey: /live/Seite/cue/Name/toggle, /live/nextCue, /palette/Gruppe/Preset/activate, /output/master 0.5, /beat/tap", "lk-hint"));
+      make("p", "Zum Beispiel: /live/Seite/cue/Name/toggle, /live/nextCue, /palette/Gruppe/Preset/activate, /output/master 0.5, /beat/tap", "lk-hint"));
     const learnRow = make("section", "", "lk-control-row");
     const target = document.createElement("select");
-    for (const [cueId, cue] of Object.entries(program.cues)) target.add(new Option(`${localize("Cue")}: ${cue.name}`, `cue:${cueId}`));
-    for (const [presetId, preset] of Object.entries(program.presets)) if (!preset.step) target.add(new Option(`${localize("Preset")}: ${preset.name}`, `preset:${presetId}`));
+    for (const [cueId, cue] of Object.entries(program.cues)) target.add(new Option(`${localize("Szene")}: ${cue.name}`, `cue:${cueId}`));
+    for (const [presetId, preset] of Object.entries(program.presets)) if (!preset.step) target.add(new Option(`${localize("Baustein")}: ${preset.name}`, `preset:${presetId}`));
     for (const [sequenceId, sequence] of Object.entries(program.sequences)) target.add(new Option(`${localize("Sequenz")}: ${sequence.name}`, `sequence:${sequenceId}`));
     const behavior = document.createElement("select");
     for (const [value, text] of [["toggle", "Umschalten"], ["flash", "Flash"], ["activate", "Aktivieren"], ["deactivate", "Deaktivieren"]]) behavior.add(new Option(localize(text), value));

@@ -94,7 +94,7 @@ export function targetSection({rows, chosen, locked, onChoose, onSave}) {
   const nodes = [el("h4", "", "Moving Heads auf diesen Punkt")];
   if (!rows.length) return [...nodes, el("p", "lp-caption", "Im Projekt ist kein Moving Head gepatcht.")];
   const list = el("ul", "pgb-aim-list");
-  const save = el("button", "", "Als Positionspreset speichern …");
+  const save = el("button", "", "Als Position speichern …");
   const refresh = () => { save.disabled = locked || !rows.some(({fixture, result}) => result.ok && chosen.has(fixture.id)); };
   for (const {fixture, result} of rows) {
     const item = el("li", result.ok ? "" : "is-unreachable");
@@ -152,7 +152,7 @@ export function groupAimSection({rows, targets, choice, locked, onChange, onSave
     list.append(item);
   }
   const reachable = rows.filter(({result}) => result.ok).length;
-  const save = el("button", "", "Als Positionspreset speichern …");
+  const save = el("button", "", "Als Position speichern …");
   save.type = "button";
   save.disabled = locked || !reachable;
   save.addEventListener("click", onSave);

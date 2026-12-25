@@ -57,11 +57,11 @@ export function checkProject(project) {
   const twins = Object.entries(Object.groupBy(fixtures, fixture => fixture.name)).filter(([, items]) => items.length > 1).map(([name]) => name);
   if (twins.length) add("hint", `Mehrere Geräte heißen gleich: ${list(twins)}.`, "patch");
 
-  if (!cues.length && !Object.keys(project.lightkey?.cues ?? {}).length) add("hint", "Es sind noch keine Cues angelegt.", "cues");
+  if (!cues.length && !Object.keys(project.lightkey?.cues ?? {}).length) add("hint", "Es sind noch keine Szenen angelegt.", "cues");
   const deskPresets = Object.values(project.lightkey?.presets ?? {});
   const emptyPresets = (deskPresets.length ? deskPresets.filter(preset => !Object.keys(preset.fixtures ?? {}).length && !preset.effects?.length && preset.dark !== true)
     : presets.filter(preset => !Object.keys(preset.lights ?? {}).length)).map(preset => preset.name);
-  if (emptyPresets.length) add("hint", `Presets ohne Geräte: ${list(emptyPresets)}.`, "presets");
+  if (emptyPresets.length) add("hint", `Bausteine ohne Geräte: ${list(emptyPresets)}.`, "presets");
   const order = {error: 0, warning: 1, hint: 2};
   return findings.sort((a, b) => order[a.level] - order[b.level]);
 }

@@ -1,5 +1,5 @@
-// Editing functions of the lighting desk as pure data operations: undo, new elements on live pages,
-// copy and paste, arranging, preset files. No DOM and no DMX output.
+// Editing functions for scenes as pure data operations: undo, new elements on pages,
+// copy and paste, preset files. No DOM and no DMX output.
 import {newCue} from "./desk-convert.mjs";
 
 const uid = () => crypto.randomUUID().toUpperCase();
@@ -152,35 +152,6 @@ export function moveToPage(program, from, to, ids) {
   return added;
 }
 
-/** New rectangles for elements placed edge to edge in a row or column; touching buttons switch each other off. */
-export function arrangeElements(items, direction) {
-  const list = items.filter(item => item.rect && item.kind !== "frame").sort((a, b) => direction === "row" ? a.rect.x - b.rect.x || a.rect.y - b.rect.y : a.rect.y - b.rect.y || a.rect.x - b.rect.x);
-  if (list.length < 2) return new Map();
-  let {x, y} = list[0].rect;
-  const width = Math.max(...list.map(item => item.rect.width)), height = Math.max(...list.map(item => item.rect.height));
-  return new Map(list.map(item => {
-    const rect = direction === "row" ? {...item.rect, x, y, height} : {...item.rect, x, y, width};
-    if (direction === "row") x += rect.width; else y += rect.height;
-    return [item.id, rect];
-  }));
-}
-
-/** Correction so that moved elements stick to the edges of their neighbours. */
-export function snapToNeighbours(rects, others, distance = 6) {
-  const pull = (own, foreign) => {
-    let best = 0, near = distance + 0.001;
-    for (const a of own) for (const b of foreign) if (Math.abs(b - a) < near) { near = Math.abs(b - a); best = b - a; }
-    return best;
-  };
-  const edges = (list, start, size) => list.flatMap(rect => [rect[start], rect[start] + rect[size]]);
-  const close = others.filter(other => rects.some(rect => rect.x < other.x + other.width + 60 && other.x < rect.x + rect.width + 60 && rect.y < other.y + other.height + 60 && other.y < rect.y + rect.height + 60));
-  return {dx: pull(edges(rects, "x", "width"), edges(close, "x", "width")), dy: pull(edges(rects, "y", "height"), edges(close, "y", "height"))};
-}
-
-/** Elements whose rectangle touches the selection frame. */
-export const elementsIn = (items, area) => items.filter(item => item.rect && overlaps(item.rect, area) &&
-  (item.kind !== "frame" || area.x <= item.rect.x && area.y <= item.rect.y && area.x + area.width >= item.rect.x + item.rect.width && area.y + area.height >= item.rect.y + item.rect.height)).map(item => item.id);
-
 /* ---------- presets ---------- */
 
 /** Colour for a button without a colour of its own, taken from what its cue shows. */
@@ -256,7 +227,7 @@ export function importPresets(program, file, describe, groupName) {
   const children = [];
   const steps = new Set(Object.values(file.sequences ?? {}).flatMap(sequence => (sequence.steps ?? []).map(step => step.preset)));
   for (const [id, preset] of Object.entries(file.presets)) {
-    const next = {name: String(preset?.name ?? "Preset").slice(0, 60), fixtures: {}, effects: []};
+    const next = {name: String(preset?.name ?? "Baustein").slice(0, 60), fixtures: {}, effects: []};
     for (const [uuid, entry] of Object.entries(preset?.fixtures ?? {})) {
       if (!match.has(uuid)) { missing.add(uuid); continue; }
       if (Array.isArray(entry?.features) && Array.isArray(entry.segments)) next.fixtures[match.get(uuid)] = clone(entry);

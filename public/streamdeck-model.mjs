@@ -3,18 +3,18 @@
 
 export const keyActions = Object.freeze({
   none: {label: "Leer", group: ""},
-  scene: {label: "Szene auslösen (frühere Belegung)", group: "Pult", icon: "play", target: "scene", former: true},
-  go: {label: "GO · nächster Cue", group: "Pult", icon: "play"},
-  back: {label: "Zurück · voriger Cue", group: "Pult", icon: "arrowLeft"},
+  scene: {label: "Szene auslösen (frühere Belegung)", group: "Szenen", icon: "play", target: "scene", former: true},
+  go: {label: "GO · nächste Szene", group: "Szenen", icon: "play"},
+  back: {label: "Zurück · vorige Szene", group: "Szenen", icon: "arrowLeft"},
   blackout: {label: "Licht aus / ein", group: "Ausgabe", icon: "lampOff"},
   "master-up": {short: "Master +", label: "Grand Master +10 %", group: "Ausgabe", icon: "up"},
   "master-down": {short: "Master −", label: "Grand Master −10 %", group: "Ausgabe", icon: "down"},
   dmx: {label: "DMX-Ausgabe ein / aus", group: "Ausgabe", icon: "plug"},
-  "lightkey-cue": {label: "Cue auslösen", group: "Pult", icon: "bulb", target: "lightkeyCue"},
-  "lightkey-preset": {label: "Preset schalten", group: "Pult", icon: "palette", target: "lightkeyPreset"},
-  "lightkey-page": {label: "Live-Seite zeigen", group: "Pult", icon: "columns", target: "lightkeyPage"},
-  "lightkey-tap": {short: "Tap", label: "Tap Tempo", group: "Pult", icon: "activity"},
-  "lightkey-off": {short: "Alle aus", label: "Alle Cues aus", group: "Pult", icon: "close"},
+  "lightkey-cue": {label: "Szene schalten", group: "Szenen", icon: "bulb", target: "lightkeyCue"},
+  "lightkey-preset": {label: "Baustein schalten", group: "Szenen", icon: "palette", target: "lightkeyPreset"},
+  "lightkey-page": {label: "Seite zeigen", group: "Szenen", icon: "columns", target: "lightkeyPage"},
+  "lightkey-tap": {short: "Tap", label: "Tap Tempo", group: "Szenen", icon: "activity"},
+  "lightkey-off": {short: "Alle aus", label: "Alle Szenen aus", group: "Szenen", icon: "close"},
   emergency: {short: "Notfall", label: "Notfallmodus (2 s halten)", group: "Sicherheit", icon: "siren"},
   "page-next": {short: "Weiter", label: "Stream-Deck-Seite weiter", group: "Stream Deck", icon: "arrowRight"},
   "page-prev": {short: "Zurück", label: "Stream-Deck-Seite zurück", group: "Stream Deck", icon: "arrowLeft"}
@@ -23,7 +23,7 @@ export const keyActions = Object.freeze({
 export const dialActions = Object.freeze({
   none: {label: "Leer"},
   master: {label: "Grand Master", icon: "sun"},
-  "lightkey-master": {label: "Cue-Master", icon: "bulb"},
+  "lightkey-master": {label: "Helligkeit der Szenen", icon: "bulb"},
   "lightkey-bpm": {label: "Tempo (BPM)", icon: "activity"}
 });
 
@@ -85,7 +85,7 @@ export function defaultLayout({columns = 5, rows = 3, cues = []} = {}) {
     if (count > 6 && pages.length) keys[free.pop()] = {type: "page-prev"};
     if (count > 6 && waiting.length > free.length) keys[free.pop()] = {type: "page-next"};
     for (const slot of free) if (waiting.length) keys[slot] = {type: "lightkey-cue", target: waiting.shift()};
-    pages.push({name: pages.length ? `Cues ${pages.length + 1}` : "Show", keys});
+    pages.push({name: pages.length ? `Szenen ${pages.length + 1}` : "Show", keys});
   } while (count > 6 && waiting.length && pages.length < 4);
   return normalizeStreamDeck({pages, dials: [{type: "master"}, {type: "lightkey-master"}, {type: "lightkey-bpm"}, null]});
 }

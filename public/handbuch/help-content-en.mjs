@@ -8,13 +8,13 @@ export default {
       summary:"Install PGB Light, find your way around the workspace and prepare your first scene.",
       sections:[
         ["Install and open a project", "Choose the installer for Windows x64, an Apple silicon Mac or an Intel Mac in GitHub Releases. Run the EXE or copy the DMG app to Applications. Use the start page to select an existing project or start with a demo."],
-        ["Prepare your first scene", "Use preparation mode to learn the controls before connecting real lighting.", "Open More → Add fixture. Pick a profile and the mode configured on the fixture.", "Check the universe, address and occupied channels in the patch.", "Open Design. Select fixtures in the preview, set the light and save it as a preset. Under Live you turn it into a cue button.", "Configure the physical output under More → DMX connection. Rehearse on the actual equipment before the event."],
+        ["Prepare your first scene", "Use preparation mode to learn the controls before connecting real lighting.", "Open More → Add fixture. Pick a profile and the mode configured on the fixture.", "Check the universe, address and occupied channels in the patch.", "Click New scene under Scenes. Choose fixtures, set their light and save. The scene is then ready as a large key.", "Configure the physical output under More → DMX connection. Rehearse on the actual equipment before the event."],
         ["Help and updates", "Open More → Help. F1 opens context-sensitive help when the keyboard profile leaves it available. Use Settings for update checks. The update history lists what changed."]
       ]},
     {id:"arbeitsplatz",group:"basis",title:"Workspace, search and monitors",keywords:"menu bar inspector zoom selection overview favourites",
       summary:"Find tools, devices and commands and keep the output display on a separate screen.",
       sections:[
-        ["Simple navigation and Pro view", "The top menu bar provides Projects, Live, Design and Patch. Under More you find Stage and room, the DMX connection, help, emergency and settings. Live and Design open the same lighting desk for every project. Enable Settings → Pro view to show the other workspaces."],
+        ["Simple navigation and Pro view", "The top menu bar provides Projects, Scenes, Building blocks and Patch. Under More you find Stage and room, the DMX connection, help, emergency and settings. Under Scenes you switch and build your light, in every project. Enable Settings → Pro view to show the other workspaces."],
         ["Search, selection and appearance", "Use the magnifying glass to look up devices, commands or workspaces. In the patch, the Properties pane on the right describes the selected fixture. Drag its divider to make it wider. Choose language, colour scheme and accent in Settings."],
         ["Arrange windows", "Open the stage window and output monitor from Settings → Window layouts. Move and resize the windows across your displays. Save the layout with a name so you can recall it later."]
       ]},
@@ -31,7 +31,7 @@ export default {
       sections:[
         ["Back up the active project","Open Settings → Back up project and keep the exported file in a second location. Use Open backup to restore a file. The last automatic backup is only available after a previous project state has been saved. The profile library and inventory have their own backup tools."],
         ["Offline projects and revisions","Open Projects and workstations to view existing revisions, duplicate a working copy or archive a project. Import a .pgblight file as another project or as a revision of the same project. Device IDs and attached profile revisions travel with the project."],
-        ["Take a copy to the venue","Open the delivered file offline first. Review the patch, profiles and cues, then explicitly load it on the registered venue workstation. Verify the real setup before starting output."]
+        ["Take a copy to the venue","Open the delivered file offline first. Review the patch, profiles and scenes, then explicitly load it on the registered venue workstation. Verify the real setup before starting output."]
       ]},
     {id:"profile",group:"dmx",title:"Fixture library and profile editing",keywords:"fixtures GDTF QLC+ OFL import export mode pixels manufacturer ranges home values",
       summary:"Choose the right profile, import definitions and verify each DMX mode against a reference.",
@@ -50,7 +50,7 @@ export default {
           "Check the suggested addresses and names before applying the patch.",
           "Compare the grid and fixture table with the actual address and mode on the fixture."],
         ["Collisions and shared addresses","The grid highlights address conflicts. Correct accidental overlaps before testing. Deliberately shared addresses require an identical range and must be marked for each device. If a pair shares an address and requests conflicting values, the last fixture in project order supplies the value."],
-        ["Change and export","Stop output before editing the patch. Moving a fixture preserves its ID, so scenes and presets continue referring to it. When switching DMX modes or profile revisions, review which functions were carried over. Export the patch as CSV, JSON or PDF."]
+        ["Change and export","Stop output before editing the patch. Moving a fixture preserves its ID, so scenes and building blocks continue referring to it. When switching DMX modes or profile revisions, review which functions were carried over. Export the patch as CSV, JSON or PDF."]
       ]},
     {id:"ausgabe",group:"dmx",title:"DMX output and EUROLITE MK2",keywords:"USB FTDI serial interface port Art-Net sACN 250000 driver OLA node",
       summary:"Select the correct interface and verify the signal from the computer through to the fixture.",
@@ -64,16 +64,17 @@ export default {
         ["Art-Net and sACN","Enter the IPv4 address of the node and the matching Art-Net port address or sACN universe number. PGB Light sends IPv4 unicast. A confirmed transmission reports the handoff to the local interface or network stack. Check reception on the node or light."],
         ["Monitor and troubleshoot","The output starts by itself as soon as a matching DMX interface is connected. The state is shown at the bottom left. If there is exactly one free interface and one universe without an output, PGB Light connects the two. With several you choose under Edit output. After you unplug the cable, the light continues when you plug it in again. Under DMX connection the switch Output DMX automatically turns the output off on this computer. Use the DMX monitor to select a universe and inspect the last confirmed channel values. If the values look right but the light stays dark, check the device mode, address, shutter and physical cabling."]
       ]},
-    {id:"programmer",group:"dmx",title:"Lighting desk: set fixtures and presets",keywords:"design preview position pan tilt shutter colour dimmer gobo select fixtures effect preset palette fan test",
-      summary:"Select fixtures in the preview, set the light and save it as a preset.",
-      picture:["lightkey","Lighting desk with preview, Design and presets in one window, in the German interface."],
+    {id:"programmer",group:"dmx",title:"Build and edit scenes",keywords:"scene colour brightness position pan tilt shutter zoom gobo effect gradient building block select fixtures save preview",
+      summary:"Choose fixtures, set their light and save it as a scene.",
+      picture:["szene-bauen", "Fixtures on the left, their light on the right, in the German interface."],
       sections:[
-        ["The lighting desk at a glance","Live and Design belong to one window. At the top you see the preview of the stage with light beams, below it you switch between Live and Design, and on the right you show the presets. Drag the bar below the preview to change its height. The label at the top left of the preview tells you whether you see only a preview or the light on stage. All fixtures of the patch are in the desk automatically."],
-        ["Adjust fixtures","Click a fixture in the preview or drag a frame around several. Hold Shift to add to the selection. Under Design you set what the fixture can do: dimmer, colour, colour temperature, white level, zoom, position and shutter. Enlarge the stage in the preview with + and − or by holding Ctrl or Cmd and turning the mouse wheel. Under Functions you find what else the fixture profile offers, for example gobo or prism. Ranges that can trigger a reset or flashes are not offered there. Fan spreads values over the selected fixtures."],
-        ["Presets and effects","Save as preset puts the values into the palette. A click on a preset switches it on or off, the pencil next to it opens the editor. Create effect offers ready-made movements, colour changes and chases; you change tempo and size in the preset afterwards. Besides waves and chases there are, for example, Fill, Meteor, Rain and Fire colours. In movements the second half of the fixtures can run mirrored. Stage as preset saves what is lit right now. Three-colour gradient lets you choose three colours. Bouncing chase travels along the selected fixtures or pixels and back again. Check movement in the preview and during rehearsal first."],
-        ["Sort and share presets","Drag presets in the palette to another place or into a group. A right-click shows all commands, for example Duplicate, Delete and Export. Under New you also find Import presets and Show unused. Imported presets apply only to fixtures that exist in the project."],
-        ["Blind, Freeze and lock","With Blind you prepare something without changing the stage. Freeze holds the output. Lock protects pages, presets and cues from accidental changes; cues can still be triggered."],
-        ["Test a single fixture","Open “Test fixture” in the patch, choose the fixture and start the test while the output is running. There you send individual DMX values. Check that the area is clear before any movement. PGB Light asks before protected functions. End test and Escape leave the test."]
+        ["New scene", "Under Scenes, click New scene and give it a name. On the left are all fixtures of the patch, sorted by type. A click selects or deselects a fixture, Select all takes a whole type. Under On the plan you see the same fixtures at their place and can draw a frame around several. Set the light on the right and click Save."],
+        ["Preview and stage", "While you edit, only the preview changes; the light on stage goes on as before. Show on stage lets you see the scene on the real fixtures. Saving or cancelling brings back the light from before. Take over stage light copies what is lit right now into the scene."],
+        ["Set the light", "You only see what the chosen fixtures can do: brightness, colour, position, zoom, shutter and functions of the fixture profile, for example gobo or prism. Ranges that can trigger a reset or flashes are not offered there. Mix your own colour holds the colour wheel, colour temperature and remembered colours. Gradient over several fixtures spreads values in the order in which you chose the fixtures."],
+        ["Effects", "Choose fixtures and pick a template under New effect, for example a chase, a colour change or a movement. Then set tempo, size and colours. In movements the second half of the fixtures can run mirrored. Check movement in the preview and during rehearsal first."],
+        ["Settings of the scene", "The Scene tab holds group, fade times, keyboard key and the colour of the key. Under Operate with you turn it into a key, a key only while pressed, or a slider. A scene can also be switched on at startup or on exit."],
+        ["Building blocks", "Building blocks are colours, positions, effects and sequences that several scenes share. You find them under More → Building blocks. If you change a building block, all scenes with it change. What you set directly in a scene applies to that scene only. Building blocks can be exported and imported into another project; there they apply only to fixtures that exist."],
+        ["Test a single fixture", "Open “Test fixture” in the patch, choose the fixture and start the test while the output is running. There you send individual DMX values. Check that the area is clear before any movement. PGB Light asks before protected functions. End test and Escape leave the test."]
       ]},
     {
       "id": "raum",
@@ -100,11 +101,11 @@ export default {
         ],
         [
           "Moving heads and aiming points",
-          "In editing mode, select a moving head in 2D or Front and set mounting type, mounting height and basic orientation in the inspector. If the device profile has no pan or tilt range, enter it from the manual. Use Add aiming point for a lectern, for example. PGB Light shows the calculated values for each device or the reason why the point is out of reach. Save as position preset stores the values as a preset in the lighting desk without sending DMX. Check the direction once on site and reverse pan or tilt if needed."
+          "In editing mode, select a moving head in 2D or Front and set mounting type, mounting height and basic orientation in the inspector. If the device profile has no pan or tilt range, enter it from the manual. Use Add aiming point for a lectern, for example. PGB Light shows the calculated values for each device or the reason why the point is out of reach. Save as position stores the values as a building block for your scenes without sending DMX. Check the direction once on site and reverse pan or tilt if needed."
         ],
         [
           "Aim several moving heads together",
-          "In edit mode, select at least two moving heads. On the right, choose whether all of them aim at the same point, one side mirrors the other, or the beams form a fan. For the fan you set the width and whether the beams cross. The plan shows the computed lines and lit areas. “Save as position preset …” stores only pan and tilt as a preset in the lighting desk. Fixtures that cannot reach the point are named and not saved. Nothing is sent to the fixtures."
+          "In edit mode, select at least two moving heads. On the right, choose whether all of them aim at the same point, one side mirrors the other, or the beams form a fan. For the fan you set the width and whether the beams cross. The plan shows the computed lines and lit areas. “Save as position …” stores only pan and tilt as a building block for your scenes. Fixtures that cannot reach the point are named and not saved. Nothing is sent to the fixtures."
         ],
         [
           "LED bars, PARs and profile spots",
@@ -124,27 +125,29 @@ export default {
         ]
       ]
     },
-    {id:"szenen",group:"dmx",title:"Cues, running order and live pages",keywords:"scene cue GO fade fader cue list scene key startup shutdown order page button former scenes",
-      summary:"Turn presets into cue buttons, arrange them on pages and play a running order with GO.",
+    {id:"szenen",group:"dmx",title:"Arrange scenes and run them with GO",keywords:"scene group arrange GO fade slider running order scene key startup shutdown page key former scenes",
+      summary:"Arrange scenes in groups and on pages and play them in order with GO.",
+      picture:["szenen","Scenes in groups, beside them the stage and what is switched on, in the German interface."],
       sections:[
-        ["Create a cue","Open Live and choose Edit. Drag a preset from the palette onto the page or choose Cue from active presets. A click on the button opens its settings: name, colour, fade times, keyboard key and whether the cue switches on at startup or on exit."],
-        ["Arrange buttons","In edit mode you drag buttons to their place and resize them at the corner. Buttons that touch switch each other off. With “Replaces other scenes” a cue takes over from all other cues with this setting, no matter which page they are on."],
-        ["Running order with GO","A cue list on the page starts the next cue with GO and steps back with Back. “Read order of service …” under Options creates a page with buttons and a running order from a text, a PDF or a photo."],
-        ["Scenes from older projects","When you open a project with scenes, cue lists or presets from an earlier version, they are in the desk automatically: one live page with buttons and running order per cue list, and the presets in the palette. Intensity, colour, position and the other values stay the same. Former movement and colour effects are replaced by similar effects of the desk, so check them during rehearsal. The former scenes also stay in the project unchanged."]
+        ["Groups", "PGB Light first sorts scenes by itself: named groups from the project, then scenes, colours, effects, positions and brightness. With Arrange you decide: drag scenes to their place, rename groups or create new ones. Clicking selects several. Only one scene at a time switches off the others in this group. Shared sliders add speed, fade and brightness for the whole group."],
+        ["Pages", "For different events, create a new page in the selection field under Arrange. Move scenes with To another page. The cogwheel next to it opens name, fade time and priority of the page."],
+        ["Right-click", "A right-click on a scene offers Edit, Duplicate, Move to group and Delete."],
+        ["Running order with GO", "Under Arrange → New running order you set an order. It stands at the top of the page: GO starts the next scene, Back goes one step back, a click jumps straight to a scene. “Read order of service …” under More creates a page with scenes and a running order from a text, a PDF or a photo."],
+        ["Undo", "Use the arrows at the top right, or Ctrl+Z or Cmd+Z, to take back changes. Add Shift to restore them. The light on stage is not affected unless you change a running scene."],
+        ["Scenes from older projects", "When you open a project from an earlier version, its scenes are ready as keys. Pages, values, times and assignments stay the same, only the arrangement is new. Keys that used to switch each other off still do."]
       ]},
-    {id:"lightkey",group:"dmx",title:"Bring in a Lightkey project",keywords:"lightkeyproj import report mount position pixels template service",
-      summary:"Import a Lightkey project and review fixtures, presets and live pages before running it.",
+    {id:"projekt-import",group:"dmx",title:"Bring in a Lightkey project",keywords:"lightkeyproj import report mount position pixels template service",
+      summary:"Import a project from Lightkey and review fixtures and scenes before running it.",
       sections:[
-        ["Open a project","On the start page, open the provided service project or use Options → Import Lightkey project in the lighting desk. Existing cues and pages are kept. The provided project is read-only. Use an editable copy to change the patch or programming."],
-        ["Review the import","Open the import report under Options. Check address overlaps, pixel ordering and mounting orientation on moving fixtures. Imported specialist effects and segments can require adjustment. Use virtual universes for preparation."]
+        ["Import or open the template", "On the start page, open the church service template, or import a .lightkeyproj file in the scenes under More → Import Lightkey project. Existing scenes and pages are kept. The provided project is read-only. Use an editable copy to change it."],
+        ["Review the import", "Open More → Import report. Check address overlaps, pixel ordering and mounting orientation on moving fixtures. Imported specialist effects and segments can require adjustment. Scenes under Still empty held no light in the file either. Use virtual universes for preparation."]
       ]},
-    {id:"live",group:"dmx",title:"Live operation, groups and blackout",keywords:"live cues grand master groups GO freeze flash room light iPad playback armed",
-      summary:"Operate a show with a clear view of output, the active cue and the next cue.",
+    {id:"live",group:"dmx",title:"Live operation, groups and blackout",keywords:"live scenes grand master groups GO freeze flash room light iPad playback armed",
+      summary:"Operate a show with a clear view of output, the running scene and the next scene.",
       sections:[
-        ["Before admission","Check the patch, output and the most important cues. Make sure operators know how to reduce the lighting level or restore the agreed basic lighting."],
-        ["Play cues","The light follows the desk as soon as a DMX interface is connected. The first time PGB Light asks whether this computer may control real light. If the value for steady light is missing for a fixture and is documented for that model, PGB Light offers it together with its source. Open Live and click a cue button. GO starts the next cue of the running order. Lit buttons show what is on. The preview says “On stage” while the light goes to the rig. All cues off switches off everything that runs in the desk."],
-        ["Build Live pages","Choose Edit in Live. Under New you create cue buttons, faders, cue lists, frames, texts and more pages. You can also drag a preset from the palette onto the page. A click on an element opens its settings on the right. Hold Shift or draw a frame to select several; a right-click shows all commands. A frame groups buttons and has its own sliders, for example for dimmer, tempo, hue and position. Split view shows up to three pages side by side."],
-        ["Undo","Use the arrows at the top left, or Ctrl+Z or Cmd+Z, to take back changes to pages, presets and cues. Add Shift to restore them. The light on stage is not affected unless you change a running cue."],
+        ["Before admission","Check the patch, output and the most important scenes. Make sure operators know how to reduce the lighting level or restore the agreed basic lighting."],
+        ["Switch scenes", "The light follows the scenes as soon as a DMX interface is connected. The first time PGB Light asks whether this computer may control real light. If the value for steady light is missing for a fixture and is documented for that model, PGB Light offers it together with its source. Click a scene to switch it on or off. Running scenes are filled and say On. At the top you filter by group or search by name. On the right are the picture of the stage, the brightness and all running scenes; All off switches them off. The Stage button shows and hides this column."],
+        ["Freeze, prepare and lock", "Under More controls, Freeze light holds the light exactly as it is. With Change in the preview first you combine several scenes and release them together with Take to stage. The tempo of the effects is there too. More → Lock against editing protects scenes and groups; you can still switch them."],
         ["Groups, room light and blackout","Under Groups and iPad you find group masters for front light, background or house light, the room light levels and the iPad control. Grand Master acts on documented intensity functions. Lights off dims the show channels; moving heads keep their position. Safety and escape lighting have their own independent controls. An additional emergency mode uses its own locally prepared action."],
         ["Enable live keys deliberately","Arm live keys under Groups and iPad at the operator's desk after checking the active keyboard profile. Disarm them when editing or handing over."]
       ]},
@@ -157,7 +160,7 @@ export default {
           "Choose an event profile, permitted fixture groups and a colour palette.",
           "Rehearse tempo, intensity limits and movement bounds before enabling physical output."],
         ["Tempo and live effects","Use beat sync, tap tempo or a supported external source. Adjust speed and intensity in the music workspace. Pause or Freeze lets you hold an effect. Use locally authorised controls for specialist effects and keep suitable fallbacks for signal loss."],
-        ["Waveform and timeline","Load a permitted local track and calculate its waveform if needed. Add scenes, presets or effect markers on the timeline and play a preview. The project saves programming markers. Audio files stay local."]
+        ["Waveform and timeline","Load a permitted local track and calculate its waveform if needed. Add scenes, building blocks or effect markers on the timeline and play a preview. The project saves programming markers. Audio files stay local."]
       ]},
     {
       "id": "ambient",
@@ -228,7 +231,7 @@ export default {
       summary:"Prepare the event, record the pre-show checks and pass useful information to the next operator.",
       sections:[
         ["Set up the event","Record its name, date, place and responsible person. Mark the current event when appropriate. The event, check, handover and fault views help find records for that date."],
-        ["Pre-show checks","Check the project, interfaces, universes, first and last cues and the agreed basic lighting. Record findings with the person responsible and the next action."],
+        ["Pre-show checks","Check the project, interfaces, universes, first and last scenes and the agreed basic lighting. Record findings with the person responsible and the next action."],
         ["Handover and follow-up","Record the current scene and output state, open tasks and next action. Log faults with a time and what was observed. Use Records for detailed fixture checks and attachments."]
       ]},
     {id:"protokolle",group:"betrieb",title:"Inspection records, findings and photos",keywords:"report inspection maintenance fault record photo attachment follow-up date signature",
@@ -268,24 +271,24 @@ export default {
         ["Take a photo with the phone", "Every image field has a “Take with phone” button. Scan the QR code with the phone camera, take the photo and send it. It appears directly in the image field on the computer. The code is valid for ten minutes, for this field only and only once. The phone reduces the photo and removes location data. In the same Wi-Fi network it goes directly to the computer, without internet and without signing in. The first time, the browser shows a warning because the page comes directly from this computer: on iPhone choose “Show Details” and “visit this website”, on Android “Advanced” and “Proceed”. If the page does not open, check that the phone is in the same Wi-Fi network and not in the guest network. Otherwise choose “Over the internet”. This requires a sign-in to the Sync centre as administrator or editor on the computer; the photo is transferred encrypted and deleted online after it has been collected."],
         ["Check a fixture by photo", "In the patch, “Check fixture by photo …” reads the name plate or the DMX display. You see matching fixture profiles and a comparison of address and channel count with the patch. Briefly compare the number with the photo and correct it in the field if needed. The patch never changes by itself."],
         ["Check the project", "In the patch, “Check project” looks for missing addresses, channels used twice, missing outputs, blocked profiles and missing mounting details. “Open” takes you to the right place. The check uses fixed rules. If the AI has been downloaded, it can also explain the result."],
-        ["Describe a scene and read an order of service", "“Describe a scene …” turns words such as “warm and calm for the sermon” into a suggestion for brightness and colour per group. “Read order of service …” turns text, a PDF or a photo into a page with a running order and suggests existing cues with a matching name. Without the AI, both work with keywords. Change the values in the window and then apply them. Position, effects, strobe and fog stay unchanged, and nothing is switched on. The cues are created on a separate live page; existing cues stay as they are."],
+        ["Describe a scene and read an order of service", "“Describe a scene …” turns words such as “warm and calm for the sermon” into a suggestion for brightness and colour per group. “Read order of service …” turns text, a PDF or a photo into a page with a running order and suggests existing scenes with a matching name. Without the AI, both work with keywords. Change the values in the window and then apply them. Position, effects, strobe and fog stay unchanged, and nothing is switched on. The scenes are created on a separate page; existing scenes stay as they are."],
         ["Floor plan from a photo", "Under Stage and room, “Edit plan” shows the “Floor plan from photo …” button. Photograph a drawing, for example the escape plan, drag the four points onto the corners of the room and enter width and length. PGB Light straightens the plan and suggests walls and labelled areas. You choose what is applied. “Undo” takes everything back. A photo of the hall itself cannot be evaluated."],
         ["Read segment digits", "“Check fixture by photo …” reads LED and LCD digits segment by segment. The photo shows the area that was found. If the reading is uncertain, PGB Light only shows the number as a guess and does not enter an address. In that case, drag a frame around the digits in the photo or enter the address yourself. It works best when you stand close to and straight in front of the display and nothing is reflected in it. Images are not evaluated while DMX output is running."]
       ]},
     {id:"cloud",group:"werkzeuge",title:"Remote programming, approvals and sync",keywords:"Firebase Firestore draft conflict release cloud online offline remote login workspace",
       summary:"Prepare a show away from the venue and apply a reviewed version at the right moment.",
       sections:[
-        ["Remote setup","Sign in to the Sync centre with a permitted account and choose the organisation and project IDs. The project needs configured Firestore access. As an alternative, import a .pgblight file as an offline project. Prepare cues and effects in the lighting desk and check them in its preview."],
+        ["Remote setup","Sign in to the Sync centre with a permitted account and choose the organisation and project IDs. The project needs configured Firestore access. As an alternative, import a .pgblight file as an offline project. Prepare scenes and effects and check them in its preview."],
         ["Sync and resolve edits","Sync a draft explicitly or submit it for approval. PGB Light reports synchronisation after receiving confirmation. Compare revised versions and choose the intended edits if both sides changed the same data. The local queue can retry when a connection returns."],
         ["Load a reviewed version at the venue","An authorised reviewer approves a specific revision. Download it on the venue workstation, compare fixture identities and profiles, then accept the project intentionally. Check the site before starting output."],
-        ["Shared scene planner","In Settings, “Save scenes online” uploads the cues of your desk with the room, groups and fixture profiles. In the browser every scene has a preview in 2D, from the front or in 3D. You set intensity, colour and white for a group, for several tapped fixtures or for a single one. “Undo” takes steps back. If someone has changed the plan in the meantime, saving shows the differences and you choose the version for each scene. Back in PGB Light, “Apply online plan” brings the changes into the desk; new scenes go to the page “Online” and nothing is deleted. Edit pan/tilt, effects and gobos in PGB Light. Cues with effects or sequences are not part of the online scene plan. It holds at most 32 scenes."]
+        ["Shared scene planner","In Settings, “Save scenes online” uploads your scenes with the room, groups and fixture profiles. In the browser every scene has a preview in 2D, from the front or in 3D. You set intensity, colour and white for a group, for several tapped fixtures or for a single one. “Undo” takes steps back. If someone has changed the plan in the meantime, saving shows the differences and you choose the version for each scene. Back in PGB Light, “Apply online plan” brings in the changes; new scenes go to the page “Online” and nothing is deleted. Edit pan/tilt, effects and gobos in PGB Light. Scenes with effects or sequences are not part of the online scene plan. It holds at most 32 scenes."]
       ]},
     {id:"tastatur",group:"werkzeuge",title:"Keyboard profiles and live keys",keywords:"F1 shortcut controller MIDI key scene key OSC profile",
-      summary:"Set up shortcuts and connect MIDI controllers with the lighting desk.",
+      summary:"Set up shortcuts and connect MIDI controllers with your scenes.",
       sections:[
         ["Set up shortcuts","Open Settings → Keyboard profiles and choose or build a profile. Check assignments before using a profile live. The print centre can output a shortcut reference. F1 opens context-sensitive help when the keyboard profile leaves it available."],
-        ["Scene keys 1 to 9","In the settings of a cue button, choose a scene key under Keyboard key. It works once the live keys are armed and DMX output is running."],
-        ["Keys and MIDI in the desk","Under Keys and MIDI you assign keys, MIDI controls or OSC addresses to cues, faders and presets. These assignments belong to the project."]
+        ["Scene keys 1 to 9","While editing a scene, choose a scene key under Keyboard key in the Scene tab. It works once the live keys are armed and DMX output is running."],
+        ["Keys and MIDI for scenes","Under Keys and MIDI you assign keys, MIDI controls or OSC addresses to scenes, sliders and building blocks. These assignments belong to the project."]
       ]},
     {
       "id": "streamdeck",
@@ -301,11 +304,11 @@ export default {
         ],
         [
           "Configure and rehearse",
-          "Load suggested assignments or set each button's action, target, label and colour. The layout belongs to the project. Enable operation deliberately at the venue and check active and next cue feedback."
+          "Load suggested assignments or set each button's action, target, label and colour. The layout belongs to the project. Enable operation deliberately at the venue and check feedback for the running and the next scene."
         ],
         [
           "Recover a connection",
-          "Unplug and replug the deck after closing competing software. Check USB, arming and the current DMX state. Cue keys also work without DMX output, but then only in the preview."
+          "Unplug and replug the deck after closing competing software. Check USB, arming and the current DMX state. Scene keys also work without DMX output, but then only in the preview."
         ]
       ]
     },
@@ -323,7 +326,7 @@ export default {
         ["Interface missing or busy", "Rescan devices in DMX connection and confirm the driver and USB or FTDI port. Close other software using the interface. Check the installation before restarting output after a disconnect."],
         ["No sound or timecode", "Review the source, permissions and input meter. For timecode, also check frame rate and offset. Rehearse with a known-good signal before changing live assignments."],
         ["Link, photo or PDF failed", "For the public inspection portal, check internet access on the phone and sign-in on the lighting computer. For a failed image, try a JPEG or PNG from the gallery. Review paper size and scale in print preview. Check History and notices for the time and area of the last recorded operation."],
-        ["Rehearse before the event", "Test the actual interface, fixtures, a short cue sequence and a controlled stop. Document equipment, findings and follow-up actions in a record."]
+        ["Rehearse before the event", "Test the actual interface, fixtures, a short sequence of scenes and a controlled stop. Document equipment, findings and follow-up actions in a record."]
       ]},
     {
       "id": "verlauf",

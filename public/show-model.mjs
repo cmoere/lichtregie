@@ -41,7 +41,7 @@ const goldBlueColors = [[1,.66,.23],[.28,.6,1]];
 export const validShowId = value => typeof value === "string" && /^[a-z\d][a-z\d_-]{0,79}$/i.test(value);
 export function macroCommands(text) {
   const steps=typeof text==="string" ? text.split(";").map(line=>line.trim()).filter(Boolean) : [];
-  if (!steps.length || steps.length>24) throw Error("Makros benötigen 1 bis 24 Programmer-Befehle.");
+  if (!steps.length || steps.length>24) throw Error("Makros benötigen 1 bis 24 Befehle.");
   for (const step of steps) {
     if (!["select","values"].includes(parseProgrammerCommand(step).kind)) {
       throw Error("Makros unterstützen Geräteauswahl, Helligkeit, Farbe und Position.");

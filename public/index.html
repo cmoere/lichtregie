@@ -22,7 +22,7 @@
   <link rel="stylesheet" href="/local-assistant.css">
   <link rel="stylesheet" href="/workspace.css">
   <link rel="stylesheet" href="/music-workspace.css">
-  <link rel="stylesheet" href="/lightkey.css">
+  <link rel="stylesheet" href="/scene-desk.css">
   <link rel="stylesheet" href="/streamdeck.css">
   <link rel="stylesheet" href="/help.css">
   <link rel="stylesheet" href="/handbuch/handbook.css">
@@ -110,14 +110,14 @@
     <h2 id="pgb-music-title">Musikshow</h2>
     <div data-music-desk></div>
   </section>
-  <section class="pgb-page pgb-lightkey" id="lp-live" data-live aria-labelledby="pgb-lightkey-title">
-    <h2 id="pgb-lightkey-title">Lichtpult</h2>
+  <section class="pgb-page pgb-scenes" id="lp-live" data-live aria-labelledby="pgb-scenes-title">
+    <h2 id="pgb-scenes-title">Szenen</h2>
     <div class="pgb-ai-toolbar" hidden>
       <button type="button" data-ai-scene>Szene beschreiben …</button>
       <button type="button" data-ai-order>Ablauf einlesen …</button>
     </div>
     <div class="pgb-imported-desk">
-      <div data-lightkey-desk></div>
+      <div data-scene-desk></div>
     </div>
     <div class="pgb-desk-extras" data-desk-extras hidden>
       <section class="pgb-group-mix" data-group-mix hidden aria-labelledby="pgb-group-heading">
@@ -259,7 +259,7 @@
     <button type="button" data-dmx-refresh>Hardware neu suchen</button>
   </div>
   <label class="pgb-switch-row"><input type="checkbox" role="switch" data-dmx-toggle checked>
-    <span><b>DMX automatisch ausgeben</b><small>Sobald ein passendes Interface angeschlossen ist, folgt das Licht dem Pult. Ausgeschaltet bleibt die Anlage unberührt.</small></span></label>
+    <span><b>DMX automatisch ausgeben</b><small>Sobald ein passendes Interface angeschlossen ist, folgt das Licht den Szenen. Ausgeschaltet bleibt die Anlage unberührt.</small></span></label>
   <div class="lp-output-layout">
     <nav data-dmx-methods aria-label="Ausgabemethoden"></nav>
     <section class="lp-output-detail" aria-labelledby="lp-output-method-title">
@@ -301,7 +301,7 @@
           <summary>Fehlersuche am Mac</summary>
           <p>Am Empfänger stehen PWR für Strom, LINK für die Verbindung der Verlängerung und ACT für Datenaktivität. Den DMX-Empfang prüfst du am Scheinwerfer.</p>
           <p>Öffne am Mac „Systeminformationen → USB“ und suche nach dem FTDI-Gerät. Falls es fehlt, teste das MK2 mit einem kurzen USB-Kabel direkt am Mac. Erscheint es dort, prüfe Sender, CAT-Kabel und Empfänger.</p>
-          <p>Wenn der Mac das Gerät sieht, beende Lightkey und andere Lichtprogramme. Wähle „Hardware neu suchen“, ordne den erkannten Anschluss einem Universum zu und nutze „Interface prüfen“.</p>
+          <p>Wenn der Mac das Gerät sieht, beende andere Lichtprogramme. Wähle „Hardware neu suchen“, ordne den erkannten Anschluss einem Universum zu und nutze „Interface prüfen“.</p>
         </details>
       </section>
     </section>
@@ -381,7 +381,7 @@
     <details class="pgb-setting-group" data-daily-panel>
       <summary>RGBW- und Bewegungstest</summary>
       <label class="pgb-inline-check"><input type="checkbox" data-daily-auto disabled> Lichttest bei jeder Anmeldung automatisch starten</label>
-      <p class="lp-caption">Frühestens nach 65 Sekunden, nur bei entsperrtem Rechner und entsperrter App mit zugeordnetem USB-Interface. Der Test bewegt freigegebene Geräte für 60 Sekunden. Danach folgt das Licht dem Pult.</p>
+      <p class="lp-caption">Frühestens nach 65 Sekunden, nur bei entsperrtem Rechner und entsperrter App mit zugeordnetem USB-Interface. Der Test bewegt freigegebene Geräte für 60 Sekunden. Danach folgt das Licht den Szenen.</p>
       <div class="lp-field">
         <button type="button" data-daily-preview>Vorschau starten</button>
         <button type="button" data-daily-physical disabled>Anlagentest starten</button>
@@ -397,7 +397,7 @@
     <div class="lp-setting">
       <label for="pgb-pro-view">Profi-Ansicht</label>
       <label class="pgb-inline-check"><input id="pgb-pro-view" type="checkbox" data-pro-view> Alle Bereiche im Menü zeigen</label>
-      <span class="lp-caption">Aus: nur die wichtigsten Bereiche (Live, Design, Patch, Bühne und Raum, Hilfe). An: zusätzlich Inventar, Protokolle, Cloud, Arbeitsplätze usw.</span>
+      <span class="lp-caption">Aus: nur die wichtigsten Bereiche (Szenen, Bausteine, Patch, Bühne und Raum, Hilfe). An: zusätzlich Inventar, Protokolle, Cloud, Arbeitsplätze usw.</span>
     </div>
     <div class="lp-setting">
       <label for="pgb-language">Sprache <span class="lp-caption">(Neustart nötig)</span></label>

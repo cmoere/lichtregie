@@ -55,7 +55,7 @@ const targets=entries=>Array.isArray(entries)?[...new Set(entries.filter(item=>i
   /^(?:g|f):[^\u0000-\u001f]{1,80}$/.test(item)))].slice(0,128):[];
 const divisions=[1,2,4,8,16,32];
 export const musicSections={intro:"Intro",verse:"Strophe",chorus:"Refrain",bridge:"Bridge",buildup:"Build-up",drop:"Drop",break:"Break",outro:"Outro"};
-const markerKinds={cue:"Szene",preset:"Preset",list:"Cue-Liste",palette:"Farbpalette",generator:"Effektgenerator",section:"Musikabschnitt"};
+const markerKinds={cue:"Szene",preset:"Baustein",list:"Ablauf",palette:"Farbpalette",generator:"Effektgenerator",section:"Musikabschnitt"};
 
 export const eventNames=Object.fromEntries(eventProfiles.map(([key,name])=>[key,name]));
 export const markersByKind=markerKinds;

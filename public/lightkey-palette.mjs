@@ -4,14 +4,14 @@ import {attachIcon} from "./icons.mjs";
 import {button, el, field, hex, iconButton, named, read, uid} from "./lightkey-ui.mjs";
 import {curveNames, effectColorCount, effectFeature, effectTemplates, fanModes, newEffect, normalizeEffect, pathTemplates} from "./lightkey-effects.mjs";
 
-/* Preset Palette with editing like Lightkey: presets, groups and sequences can be renamed,
+/* Building blocks that several scenes share: presets, groups and sequences can be renamed,
    reordered, moved, duplicated and deleted; sequences get a step editor; presets carry PGB
    effects with an effect editor (templates, fanning, beat sync, movement paths). */
 
 const featureNames = {Intensity: "Dimmer", Color: "Farbe", PanTilt: "Position", White: "Weiß", Shutter: "Shutter", Speed: "Tempo", Zoom: "Zoom"};
 const templateName = type => effectTemplates.find(item => item.type === type)?.name ?? "Effekt";
 
-export function createPaletteEditor({getProgram, engine, persist, render, status, getSelection, fixtureName, fixturePosition, cellsOf, openDesign, isLocked, dialog, onSelect = () => {}, contextMenu = () => {}, unused = () => new Set(), capture = () => {}, exportFile = () => {}, importFile = () => {}}) {
+export function createPaletteEditor({getProgram, engine, persist, render, status, getSelection = () => [], fixtureName, fixturePosition, cellsOf, openDesign = () => {}, isLocked, dialog, contextMenu = () => {}, unused = () => new Set(), exportFile = () => {}, importFile = () => {}}) {
   let selected = null; // {kind: "preset"|"sequence"|"group"|"effect", id, index}
   let persistTimer = 0;
   const program = () => getProgram();
@@ -84,7 +84,6 @@ export function createPaletteEditor({getProgram, engine, persist, render, status
     const node = {kind: "group", id: uid(), name: localize("Neue Gruppe"), exclusive: false, children: []};
     addNode(node);
     selected = {kind: "group", id: node.id};
-    onSelect(selected);
     changed();
   }
   function newSequence() {
@@ -95,55 +94,32 @@ export function createPaletteEditor({getProgram, engine, persist, render, status
       repeat: 0, freeze: false, beatControlled: false, beatMultiplier: 24, beatQuantum: 1, beatOffset: 0, speed: 1};
     addNode({kind: "sequence", id});
     selected = {kind: "sequence", id};
-    onSelect(selected);
     changed();
-    if (!steps.length) status("Sequenz angelegt. Füge unten Schritte aus der Palette hinzu oder aktiviere vorher die gewünschten Presets.");
+    if (!steps.length) status("Sequenz angelegt. Füge unten Schritte hinzu oder schalte vorher die gewünschten Bausteine ein.");
   }
-  /** New preset holding one effect for the given fixtures; returns the preset id. */
-  function createEffect(type, fixtures) {
-    if (!fixtures.length) { status("Wähle zuerst Geräte in der Design-Ansicht aus.", "warning"); return null; }
-    const data = program();
-    const id = uid();
-    const effect = newEffect(type, fixtures, {pixels: fixtures.some(uuid => cellsOf(uuid) > 1)});
-    data.presets[id] = {name: localize(templateName(type)), fixtures: {}, effects: [effect]};
-    addNode({kind: "preset", id});
-    selected = {kind: "effect", id, index: 0};
-    onSelect(selected);
-    engine.setProgram(data);
-    engine.setPreset(id, true);
-    persist();
-    return id;
-  }
-  function chooseEffect() {
-    dialog("Neuer Effekt", [["type", "Vorlage", effectTemplates[0].type, effectTemplates.map(item => [item.type, localize(item.name)])]], ({type}) => {
-      if (createEffect(type, getSelection())) render();
-    });
-  }
-
   // Panel
   // The palette stays beside the desk; its search text and closed groups survive every redraw.
   const side = el("aside", "", "lk-side");
-  side.setAttribute("aria-label", localize("Preset-Palette"));
+  side.setAttribute("aria-label", localize("Bausteine"));
   const treeColumn = el("div", "", "lk-palette-tree");
   const closed = new Set();
-  const search = Object.assign(document.createElement("input"), {type: "search", placeholder: localize("Preset suchen …")});
-  search.setAttribute("aria-label", localize("Preset suchen …"));
+  const search = Object.assign(document.createElement("input"), {type: "search", placeholder: localize("Baustein suchen …")});
+  search.setAttribute("aria-label", localize("Baustein suchen …"));
   search.addEventListener("input", () => renderTree());
   const sideHead = el("header", "", "lk-side-head");
   let onlyUnused = false;
-  const unusedBar = button("Zeigt nur Presets, die kein Cue verwendet. Alle zeigen", () => { onlyUnused = false; render(); }, "lk-unused", "close");
+  const unusedBar = button("Zeigt nur Bausteine, die keine Szene verwendet. Alle zeigen", () => { onlyUnused = false; render(); }, "lk-unused", "close");
   const add = el("details", "", "lk-add");
   const addList = el("div", "", "lk-menu");
   const adding = run => () => { add.open = false; run(); };
-  addList.append(button("Neue Gruppe", adding(newGroup), "", "folder"), button("Neue Sequenz", adding(newSequence), "", "play"), button("Neuer Effekt", adding(chooseEffect), "", "effect"),
-    button("Bühne als Preset speichern", adding(capture), "", "copy"), document.createElement("hr"),
+  addList.append(button("Neue Gruppe", adding(newGroup), "", "folder"), button("Neue Sequenz", adding(newSequence), "", "play"), button("Neuer Baustein", adding(() => openDesign(null)), "", "plus"), document.createElement("hr"),
     button("Nicht verwendete zeigen", adding(() => { onlyUnused = true; render(); }), "", "eye"),
-    button("Presets importieren …", adding(importFile), "", "upload"), button("Alle Presets exportieren", adding(() => exportFile(flatten(program().palette).filter(node => node.kind !== "group").map(node => node.id))), "", "download"));
+    button("Bausteine importieren …", adding(importFile), "", "upload"), button("Alle Bausteine exportieren", adding(() => exportFile(flatten(program().palette).filter(node => node.kind !== "group").map(node => node.id))), "", "download"));
   const addLabel = el("summary", "Neu");
   add.append(addLabel, addList);
   document.addEventListener("pointerdown", event => { if (!add.contains(event.target)) add.open = false; });
   add.addEventListener("keydown", event => { if (event.key === "Escape") { add.open = false; addLabel.focus(); } });
-  sideHead.append(el("b", "Presets"), el("span", "", "lk-spacer"), iconButton("Alle Presets aus", "close", () => {
+  sideHead.append(el("b", "Bausteine"), el("span", "", "lk-spacer"), iconButton("Alle Bausteine aus", "close", () => {
     for (const node of flatten(program().palette)) { engine.setPreset(node.id, false); engine.setSequence(node.id, false); }
     render();
   }), add);
@@ -151,7 +127,6 @@ export function createPaletteEditor({getProgram, engine, persist, render, status
 
   function choose(next) {
     selected = next;
-    onSelect(next);
     render();
   }
   function renderTree() {
@@ -164,7 +139,7 @@ export function createPaletteEditor({getProgram, engine, persist, render, status
     const free = onlyUnused ? unused() : null;
     const keep = list => list.flatMap(node => node.kind !== "group" ? free.has(node.id) ? [node] : [] : keep(node.children).length ? [{...node, children: keep(node.children)}] : []);
     const nodes = only(free ? keep(program().palette) : program().palette);
-    treeColumn.replaceChildren(...(nodes.length ? [tree(nodes, locked, Boolean(words))] : [el("p", words || onlyUnused ? "Kein Preset gefunden." : "Noch keine Presets. Stelle Geräte in der Design-Ansicht ein und speichere sie als Preset, oder lege einen Effekt an.", "lk-empty")]));
+    treeColumn.replaceChildren(...(nodes.length ? [tree(nodes, locked, Boolean(words))] : [el("p", words || onlyUnused ? "Kein Baustein gefunden." : "Noch keine Bausteine. Sie entstehen von selbst, wenn du Szenen speicherst.", "lk-empty")]));
   }
   /** After an undo the edited entry may be gone. */
   function prune() {
@@ -184,7 +159,7 @@ export function createPaletteEditor({getProgram, engine, persist, render, status
   async function removeEntry(kind, id) {
     const data = program(), item = kind === "preset" ? data.presets[id] : data.sequences[id];
     const {cues, sequences} = usage(kind, id);
-    if (!await ask(localize(cues || sequences ? `„${item.name}“ wird in ${cues} Cues und ${sequences} Sequenzen verwendet und dort entfernt. Löschen?` : `„${item.name}“ löschen?`))) return;
+    if (!await ask(localize(cues || sequences ? `„${item.name}“ wird in ${cues} Szenen und ${sequences} Sequenzen verwendet und dort entfernt. Löschen?` : `„${item.name}“ löschen?`))) return;
     if (kind === "preset") engine.setPreset(id, false); else engine.setSequence(id, false);
     const found = locate(id);
     if (found) found.list.splice(found.index, 1);
@@ -198,9 +173,9 @@ export function createPaletteEditor({getProgram, engine, persist, render, status
     if (isLocked()) return;
     const kind = node.kind;
     if (kind === "group") return contextMenu(event, [["Gruppe bearbeiten", () => choose({kind, id: node.id}), {icon: "edit"}],
-      [node.exclusive ? "Mehrere gleichzeitig erlauben" : "Nur eines aktiv", () => { locate(node.id).node.exclusive = !node.exclusive; changed(); }, {icon: "check"}],
+      [node.exclusive ? "Mehrere gleichzeitig erlauben" : "Nur einer gleichzeitig", () => { locate(node.id).node.exclusive = !node.exclusive; changed(); }, {icon: "check"}],
       ["Exportieren …", () => exportFile(flatten(node.children).filter(item => item.kind !== "group").map(item => item.id)), {icon: "download"}]]);
-    contextMenu(event, [["Bearbeiten", () => choose({kind, id: node.id}), {icon: "edit"}], ...(kind === "preset" ? [["Werte in Design bearbeiten", () => openDesign(node.id), {icon: "faders"}]] : []),
+    contextMenu(event, [["Bearbeiten", () => choose({kind, id: node.id}), {icon: "edit"}], ...(kind === "preset" ? [["Licht und Effekte ändern", () => openDesign(node.id), {icon: "faders"}]] : []),
       ["Duplizieren", () => duplicate(kind, node.id), {icon: "copy"}], ["Exportieren …", () => exportFile([node.id]), {icon: "download"}], null,
       ["Löschen", () => void removeEntry(kind, node.id), {icon: "trash", danger: true}]]);
   }
@@ -256,7 +231,7 @@ export function createPaletteEditor({getProgram, engine, persist, render, status
         details.addEventListener("toggle", () => { if (all) return; if (details.open) closed.delete(node.id); else closed.add(node.id); });
         const summary = el("summary");
         summary.append(named("span", node.name));
-        if (node.exclusive) summary.append(el("small", "nur eines aktiv", "lk-badge"));
+        if (node.exclusive) summary.append(el("small", "nur einer gleichzeitig", "lk-badge"));
         if (!locked) summary.append(iconButton("Gruppe bearbeiten", "edit", event => { event.preventDefault(); choose({kind: "group", id: node.id}); }, "lk-icon lk-edit"));
         if (selected?.id === node.id) summary.dataset.selected = "true";
         if (!locked) { dropTarget(summary, node); summary.addEventListener("contextmenu", event => entryMenu(event, node)); }
@@ -266,13 +241,11 @@ export function createPaletteEditor({getProgram, engine, persist, render, status
         const item = node.kind === "preset" ? program().presets[node.id] : program().sequences[node.id];
         const active = node.kind === "preset" ? engine.presetActive(node.id) : engine.sequenceActive(node.id);
         const row = el("div", "", "lk-row");
-        const entry = button("", () => {
-          if (node.kind === "preset") engine.togglePreset(node.id); else engine.toggleSequence(node.id);
-          render();
-        }, "lk-preset");
+        const entry = button("", () => { if (!locked) choose({kind: node.kind, id: node.id}); }, "lk-preset");
         const name = item ? named("span", item.name) : el("span", "fehlt");
         entry.append(mark(item, node.kind), name);
-        entry.setAttribute("aria-pressed", String(active));
+        const tryOut = iconButton(active ? "Ausschalten" : "Einschalten", active ? "stop" : "play", () => { if (node.kind === "preset") engine.togglePreset(node.id); else engine.toggleSequence(node.id); render(); }, "lk-icon lk-try");
+        tryOut.setAttribute("aria-pressed", String(active));
         const count = node.kind === "preset" ? Object.keys(item?.fixtures ?? {}).length : item?.steps.length;
         const features = node.kind === "preset" ? [...new Set(Object.values(item?.fixtures ?? {}).flatMap(value => value.features ?? [])
           .map(feature => feature.startsWith("custom--") ? "Funktion" : featureNames[feature] ?? feature))] : [];
@@ -283,7 +256,7 @@ export function createPaletteEditor({getProgram, engine, persist, render, status
         // While a live page is being edited, a preset can be dropped there as a new cue button.
         if (!locked) { entry.draggable = true; entry.addEventListener("dragstart", event => { event.dataTransfer.setData("application/x-pgb-preset", JSON.stringify({kind: node.kind, id: node.id})); event.dataTransfer.effectAllowed = "copy"; }); }
         row.append(entry);
-        if (!locked) row.append(iconButton(node.kind === "preset" ? "Preset bearbeiten" : "Sequenz bearbeiten", "edit", () => choose({kind: node.kind, id: node.id}), "lk-icon lk-edit"));
+        row.append(tryOut);
         if (selected?.id === node.id) row.dataset.selected = "true";
         if (!locked) { dropTarget(row, node); row.addEventListener("contextmenu", event => entryMenu(event, node)); }
         li.append(row);
@@ -344,7 +317,7 @@ export function createPaletteEditor({getProgram, engine, persist, render, status
     // A group cannot move into one of its own subgroups.
     const inside = new Set(flatten(node.children).filter(item => item.kind === "group").map(item => item.id));
     for (const option of [...inputs.group.options]) if (inside.has(option.value)) option.remove();
-    const exclusive = field("Nur eines aktiv (Presets schließen sich aus)", "checkbox", node.exclusive === true);
+    const exclusive = field("Nur einer gleichzeitig", "checkbox", node.exclusive === true);
     aside.append(exclusive.wrap);
     const actions = commonActions(node.id, "group", () => {
       const found = locate(node.id);
@@ -358,14 +331,14 @@ export function createPaletteEditor({getProgram, engine, persist, render, status
       if (inputs.group.value !== parentId(node.id)) moveTo(node.id, inputs.group.value);
       changed();
     }, "lk-primary", "check"));
-    aside.append(actions, el("p", "Beim Löschen bleiben die enthaltenen Presets erhalten und rücken eine Ebene nach oben.", "lk-hint"));
+    aside.append(actions, el("p", "Beim Löschen bleiben die enthaltenen Bausteine erhalten und rücken eine Ebene nach oben.", "lk-hint"));
   }
 
   function presetEditor(aside) {
     const data = program();
     const preset = data.presets[selected.id];
     const id = selected.id;
-    aside.append(el("h3", "Preset bearbeiten"));
+    aside.append(el("h3", "Baustein bearbeiten"));
     const inputs = nameAndGroup(aside, preset.name, id);
     const fixtures = Object.keys(preset.fixtures ?? {});
     const features = [...new Set(Object.values(preset.fixtures ?? {}).flatMap(value => value.features ?? []))];
@@ -376,32 +349,17 @@ export function createPaletteEditor({getProgram, engine, persist, render, status
       const row = el("div", "", "lk-effect-row");
       if (effect.engine === "pgb") {
         row.append(el("span", `${localize(templateName(effect.type))} · ${effect.fixtures.length} ${localize("Geräte")}`),
-          button("Bearbeiten", () => { selected = {kind: "effect", id, index}; engine.setPreset(id, true); render(); }, "", "edit"));
-      } else row.append(el("span", `${localize("Lightkey-Effekt")} (${featureNames[effect.feature] ?? effect.feature}) · ${localize("angenähert")}`));
+          button("Einstellen", () => { selected = {kind: "effect", id, index}; engine.setPreset(id, true); render(); }, "", "edit"));
+      } else row.append(el("span", `${localize("Übernommener Effekt")} (${featureNames[effect.feature] ?? effect.feature}) · ${localize("angenähert")}`));
       row.append(iconButton("Effekt entfernen", "trash", () => { preset.effects.splice(index, 1); changed(); }));
       effectList.append(row);
     });
-    const addType = field("Effekt hinzufügen", "select", effectTemplates[0].type, {choices: effectTemplates.map(item => [item.type, item.name])});
-    const add = button("Hinzufügen", () => {
-      const targets = getSelection().length ? getSelection() : fixtures;
-      if (!targets.length) return status("Wähle zuerst Geräte in der Design-Ansicht aus.", "warning");
-      preset.effects ??= [];
-      preset.effects.push(newEffect(addType.input.value, targets, {pixels: targets.some(uuid => cellsOf(uuid) > 1)}));
-      selected = {kind: "effect", id, index: preset.effects.length - 1};
-      engine.setProgram(data);
-      engine.setPreset(id, true);
-      persist();
-      render();
-    }, "", "plus");
-    const addRow = el("div", "", "lk-inline");
-    addRow.append(addType.wrap, add);
-    effectList.append(addRow);
     const actions = commonActions(id, "preset", () => removeEntry("preset", id));
     actions.prepend(button("Übernehmen", () => {
       preset.name = inputs.name.value.trim().slice(0, 60) || preset.name;
       if (inputs.group.value !== parentId(id)) moveTo(id, inputs.group.value);
       changed();
-    }, "lk-primary", "check"), button("Werte in Design bearbeiten", () => openDesign(id), "", "edit"));
+    }, "lk-primary", "check"), button("Licht und Effekte ändern", () => openDesign(id), "", "faders"));
     aside.append(effectList, actions);
   }
 
@@ -430,10 +388,10 @@ export function createPaletteEditor({getProgram, engine, persist, render, status
         iconButton("Schritt entfernen", "trash", () => { sequence.steps.splice(index, 1); changed(); }));
       table.append(li);
     });
-    const addChoice = field("Preset", "select", presets[0]?.[0] ?? "", {choices: presets});
+    const addChoice = field("Baustein", "select", presets[0]?.[0] ?? "", {choices: presets});
     const addRow = el("div", "", "lk-inline");
     addRow.append(addChoice.wrap, button("Schritt hinzufügen", () => {
-      if (!addChoice.input.value) return status("Lege zuerst Presets an.", "warning");
+      if (!addChoice.input.value) return status("Lege zuerst Bausteine an.", "warning");
       sequence.steps.push({preset: addChoice.input.value, duration: -1});
       changed();
     }, "", "plus"));
@@ -452,7 +410,7 @@ export function createPaletteEditor({getProgram, engine, persist, render, status
     const freeze = make("Am Ende stehen bleiben", "checkbox", sequence.freeze === true);
     const actions = commonActions(id, "sequence", async () => {
       const {cues} = usage("sequence", id);
-      if (!await ask(localize(cues ? `„${sequence.name}“ wird in ${cues} Cues verwendet und dort entfernt. Löschen?` : `„${sequence.name}“ löschen?`))) return;
+      if (!await ask(localize(cues ? `„${sequence.name}“ wird in ${cues} Szenen verwendet und dort entfernt. Löschen?` : `„${sequence.name}“ löschen?`))) return;
       engine.setSequence(id, false);
       const found = locate(id);
       if (found) found.list.splice(found.index, 1);
@@ -506,9 +464,9 @@ export function createPaletteEditor({getProgram, engine, persist, render, status
     fixtureBox.append(el("p", `${effect.fixtures.length} ${localize(effect.fixtures.length === 1 ? "Gerät" : "Geräte")}: ${effect.fixtures.map(fixtureName).join(", ") || "–"}`, "lk-hint"));
     const order = el("div", "", "lk-actions");
     const reorder = sorter => { effect.fixtures = [...effect.fixtures].sort(sorter); apply({save: true}); render(); };
-    order.append(button("Design-Auswahl übernehmen", () => {
+    order.append(button("Gewählte Geräte übernehmen", () => {
       const chosen = getSelection();
-      if (!chosen.length) return status("Wähle zuerst Geräte in der Design-Ansicht aus.", "warning");
+      if (!chosen.length) return status("Wähle zuerst Geräte aus.", "warning");
       effect.fixtures = chosen;
       apply({save: true});
       render();
@@ -572,7 +530,7 @@ export function createPaletteEditor({getProgram, engine, persist, render, status
     const actions = el("div", "", "lk-actions");
     actions.append(button("Fertig", () => { persist(); selected = {kind: "preset", id: selected.id}; render(); }, "lk-primary", "check"),
       button("Effekt entfernen", () => { preset.effects.splice(selected.index, 1); selected = {kind: "preset", id: selected.id}; changed(); }, "lk-danger", "trash"));
-    aside.append(actions, el("p", "Änderungen sind sofort in der Vorschau zu sehen. Das Preset bleibt dafür aktiv.", "lk-hint"));
+    aside.append(actions, el("p", "Änderungen sind sofort zu sehen.", "lk-hint"));
   }
 
   function pathEditor(effect, apply) {
@@ -629,9 +587,9 @@ export function createPaletteEditor({getProgram, engine, persist, render, status
     sidebar,
     /** Editor of the chosen group, preset, sequence or effect; null when nothing is chosen. */
     editor: () => selected ? editor() : null,
-    createEffect,
     select(next) { selected = next; },
     prune,
+    get selected() { return selected; },
     reset() { selected = null; }
   };
 }

@@ -171,7 +171,7 @@ export function mountFirebaseWorkspace(host,{request,getProject,openDraft,onStat
     }
     const {project,revision}=remoteDraft;
     summary.replaceChildren(element("h3",project.projectName || "Cloud-Entwurf"),element("p",
-      "Revision "+revision+" · "+project.fixtures.length+" Patch-Geräte · "+project.cues.length+" Szenen · "+project.presets.length+" Presets"),
+      "Revision "+revision+" · "+project.fixtures.length+" Patch-Geräte · "+project.cues.length+" Szenen · "+project.presets.length+" Bausteine"),
       element("p",[dateTime.format(remoteDraft.editedAt),remoteDraft.author,remoteDraft.metadata?.description].filter(Boolean).join(" · ")));
   }
   async function enqueue(toApprove) {

@@ -27,29 +27,29 @@ export const helpTopics = [
         details: ["Steht dort „Kein Stream Deck verbunden“, auf „Stream Deck verbinden“ klicken."],
         actions: [["Stream-Deck-Seite öffnen", "streamdeck", "streamdeck"]]},
       {title: "Tasten belegen", icon: "spark", check: "assigned",
-        text: "Auf „Vorschlag laden“ klicken. PGB Light belegt das Deck passend zum Modell: GO, Zurück, Licht aus, Master − und +, deine Cues und unten rechts die Notfalltaste. Weitere Cues liegen auf den nächsten Seiten.",
+        text: "Auf „Vorschlag laden“ klicken. PGB Light belegt das Deck passend zum Modell: GO, Zurück, Licht aus, Master − und +, deine Szenen und unten rechts die Notfalltaste. Weitere Szenen liegen auf den nächsten Seiten.",
         details: ["Eine einzelne Taste änderst du, indem du sie in der Vorschau anklickst und rechts eine Aktion, ein Ziel und auf Wunsch Beschriftung und Farbe wählst.", "Die Belegung wird im Projekt gespeichert."],
         actions: [["Stream-Deck-Seite öffnen", "streamdeck", "streamdeck"]]},
       {title: "Bedienung freigeben", icon: "check", check: "armed",
-        text: "Oben auf der Stream-Deck-Seite den Haken „Bedienung am Stream Deck freigeben“ setzen. Erst danach reagieren Cues, GO, Master und Licht aus auf das Gerät.",
+        text: "Oben auf der Stream-Deck-Seite den Haken „Bedienung am Stream Deck freigeben“ setzen. Erst danach reagieren Szenen, GO, Master und Licht aus auf das Gerät.",
         details: ["Die Freigabe gilt nur für diesen Rechner und bleibt nach einem Neustart erhalten.", "Die Notfalltaste funktioniert auch ohne Freigabe."],
         actions: [["Stream-Deck-Seite öffnen", "streamdeck", "streamdeck"]]},
       {title: "DMX-Ausgabe läuft von selbst", icon: "play", check: "output",
-        text: "Interface anstecken. Das Licht folgt danach dem Pult. Unten links steht, ob DMX läuft.",
+        text: "Interface anstecken. Das Licht folgt danach den Szenen. Unten links steht, ob DMX läuft.",
         actions: [["DMX-Ausgabe einrichten", "interfaces", "plug"]]},
       {title: "Ausprobieren", icon: "bulb",
-        text: "Eine Cue-Taste drücken: Sie leuchtet in ihrer Farbe, solange der Cue aktiv ist. GO zeigt den Namen des nächsten Cues. Die Notfalltaste muss 2 Sekunden gehalten werden – ein Ring zeigt den Fortschritt.",
+        text: "Eine Szenentaste drücken: Sie leuchtet in ihrer Farbe, solange die Szene an ist. GO zeigt den Namen der nächsten Szene. Die Notfalltaste muss 2 Sekunden gehalten werden – ein Ring zeigt den Fortschritt.",
         details: ["Den Notfallmodus beendest du nur in PGB Light unter „Sicherheit → Notfallmodus“, mit Bestätigung."]}
     ],
     problems: [
       ["„Kein Stream Deck gefunden“ oder „konnte nicht geöffnet werden“",
         "Meist läuft die Elgato-Software noch im Hintergrund. Windows: Task-Manager öffnen (Strg + Umschalt + Esc) und „Stream Deck“ beenden. Mac: Aktivitätsanzeige öffnen und „Stream Deck“ beenden. Danach das Gerät aus- und wieder einstecken."],
       ["Auf den Tasten ist ein Schloss",
-        "Die Bedienung ist nicht freigegeben, die DMX-Ausgabe läuft nicht, der Notfallmodus ist aktiv oder das Lichtpult ist gesperrt. Der Statustext unten links nennt den Grund, sobald du eine Taste drückst."],
+        "Die Bedienung ist nicht freigegeben, die DMX-Ausgabe läuft nicht, der Notfallmodus ist aktiv oder die Szenen sind gesperrt. Der Statustext unten links nennt den Grund, sobald du eine Taste drückst."],
       ["Die Verbindung bricht ab",
         "Anderes Kabel oder anderen USB-Anschluss probieren, möglichst direkt am Rechner. Nach dem Wiedereinstecken verbindet sich PGB Light von selbst."],
-      ["Cues reagieren, aber die Bühne nicht",
-        "Prüfe unten links, ob ein DMX-Interface erkannt wird. Ohne Interface laufen Cues nur in der Vorschau. Steht dort „DMX ausgeschaltet“, klicke darauf und schalte die Ausgabe wieder ein."],
+      ["Szenen reagieren, aber die Bühne nicht",
+        "Prüfe unten links, ob ein DMX-Interface erkannt wird. Ohne Interface laufen Szenen nur in der Vorschau. Steht dort „DMX ausgeschaltet“, klicke darauf und schalte die Ausgabe wieder ein."],
       ["Ich möchte das Stream Deck wieder mit der Elgato-Software nutzen",
         "Auf der Stream-Deck-Seite „Trennen“ klicken oder PGB Light schließen und dann die Elgato-Software starten."]
     ],
@@ -62,12 +62,12 @@ export const helpTopics = [
     intro: "Jede Taste lässt sich frei belegen. Die Vorschau auf der Stream-Deck-Seite zeigt die Tasten genau so, wie sie am Gerät aussehen.",
     steps: [
       {title: "Taste auswählen", icon: "streamdeck", text: "Auf der Stream-Deck-Seite eine Taste in der Vorschau anklicken. Rechts erscheint „Taste 1“, „Taste 2“ usw."},
-      {title: "Aktion wählen", icon: "list", text: "Unter „Aktion“ festlegen, was die Taste tut: Cue, Preset, Live-Seite, GO, Zurück, Licht aus, Master, DMX, Tap, Notfall oder Seitenwechsel."},
-      {title: "Ziel wählen", icon: "play", text: "Bei Cues, Presets und Live-Seiten unter „Ziel“ den Eintrag auswählen."},
-      {title: "Beschriftung und Farbe", icon: "edit", text: "Optional. Ohne eigene Angabe übernimmt die Taste Namen und Farbe des Cues."},
+      {title: "Aktion wählen", icon: "list", text: "Unter „Aktion“ festlegen, was die Taste tut: Szene, Baustein, Seite, GO, Zurück, Licht aus, Master, DMX, Tap, Notfall oder Seitenwechsel."},
+      {title: "Ziel wählen", icon: "play", text: "Bei Szenen, Bausteinen und Seiten unter „Ziel“ den Eintrag auswählen."},
+      {title: "Beschriftung und Farbe", icon: "edit", text: "Optional. Ohne eigene Angabe übernimmt die Taste Namen und Farbe der Szene."},
       {title: "Weitere Seiten", icon: "plus", text: "„Seite hinzufügen“ legt eine neue Seite an. Belege zwei Tasten mit „Stream-Deck-Seite weiter“ und „zurück“, um am Gerät zu blättern."}
     ],
-    problems: [["Die Taste bleibt leer", "Gibt es das Ziel noch? Wurde ein Cue gelöscht, zeigt die Taste „fehlt“. Neues Ziel auswählen."]],
+    problems: [["Die Taste bleibt leer", "Gibt es das Ziel noch? Wurde eine Szene gelöscht, zeigt die Taste „fehlt“. Neues Ziel auswählen."]],
     related: [["Stream-Deck-Seite öffnen", "streamdeck", "streamdeck"]]
   },
   {
@@ -92,7 +92,7 @@ export const helpTopics = [
     id: "app-lock",
     icon: "lock",
     title: "PGB Light sperren",
-    intro: "Wie bei Lightkey lässt sich PGB Light mit einem eigenen Passwort sperren – zum Beispiel, damit im Gottesdienst niemand versehentlich den Patch ändert.",
+    intro: "PGB Light lässt sich mit einem eigenen Passwort sperren – zum Beispiel, damit im Gottesdienst niemand versehentlich den Patch ändert.",
     steps: [
       {title: "Passwort festlegen", icon: "settings", check: "lockConfigured",
         text: "In den Einstellungen unter „Sperre mit Passwort“ ein Passwort mit mindestens 4 Zeichen eingeben und wiederholen.",
@@ -132,16 +132,16 @@ export const helpTopics = [
     id: "lightkey-import",
     icon: "bulb",
     title: "Lightkey-Projekt übernehmen",
-    intro: "PGB Light liest Projekte aus Lightkey (.lightkeyproj) und übernimmt Geräte, Presets, Sequenzen, Cues und Live-Seiten.",
+    intro: "PGB Light liest Projekte aus Lightkey (.lightkeyproj) und übernimmt Geräte, Szenen, Bausteine und Seiten.",
     steps: [
-      {title: "Lichtpult öffnen", icon: "play", text: "In der oberen Menüleiste auf „Live“ klicken.", actions: [["Lichtpult öffnen", "live", "play"]]},
-      {title: "Projekt importieren", icon: "upload", text: "Oben rechts „Optionen → Lightkey-Projekt importieren“ wählen und die .lightkeyproj-Datei auswählen. Die Abfrage mit der Zahl der Geräte, Presets und Cues bestätigen."},
-      {title: "Importbericht lesen", icon: "file", text: "Der Bericht zeigt, was übernommen, angenähert oder nur gespeichert wurde. Du findest ihn später unter „Optionen → Importbericht“."},
-      {title: "Ausrichtung prüfen", icon: "move", text: "Moving Heads in der Design-Ansicht unter „Position → Fein einstellen → Montage“ auf stehend oder hängend stellen und an der Anlage prüfen."},
+      {title: "Szenen öffnen", icon: "play", text: "In der oberen Menüleiste auf „Szenen“ klicken.", actions: [["Szenen öffnen", "live", "play"]]},
+      {title: "Projekt importieren", icon: "upload", text: "Oben rechts „Mehr → Lightkey-Projekt importieren“ wählen und die .lightkeyproj-Datei auswählen. Die Abfrage mit der Zahl der Geräte und Szenen bestätigen."},
+      {title: "Importbericht lesen", icon: "file", text: "Der Bericht zeigt, was übernommen, angenähert oder nur gespeichert wurde. Du findest ihn später unter „Mehr → Importbericht“."},
+      {title: "Ausrichtung prüfen", icon: "move", text: "Moving Heads beim Bearbeiten einer Szene unter „Position → Fein einstellen → Montage“ auf stehend oder hängend stellen und an der Anlage prüfen."},
       {title: "Auf die Anlage geben", icon: "plug", text: "DMX-Interface anstecken. Die Ausgabe startet von selbst."}
     ],
     problems: [["Adressen überschneiden sich", "PGB Light legt neue Geräte dann auf Wunsch in freie virtuelle Universen. Prüfe danach den Patch."]],
-    related: [["Lichtpult öffnen", "live", "play"], ["Patch", "patch", "patch"]]
+    related: [["Szenen öffnen", "live", "play"], ["Patch", "patch", "patch"]]
   }
 ];
 

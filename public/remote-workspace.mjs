@@ -12,7 +12,7 @@ const download = (name,data) => {
 function versionDifferences(previous,current) {
   const rows=[];
   const fields={projectName:"Projektname",fixtures:"Geräte und Patch",universes:"Universen",catalogue:"Profilversionen",
-    cues:"Szenen der gewählten Cue-Liste",cueLists:"Weitere Cue-Listen",cueListName:"Cue-Liste",presets:"Presets",
+    cues:"Frühere Szenen",cueLists:"Weitere frühere Abläufe",cueListName:"Früherer Ablauf",presets:"Frühere Bausteine",
     overlays:"Bühnenobjekte",macros:"Programmiermakros",shortcutProfile:"Tastenprofil",musicShow:"Musikshow und Zeitachse"};
   const text=value=>value===undefined?"Nicht vorhanden":JSON.stringify(value,null,2);
   for (const [field,label] of Object.entries(fields)) {
@@ -107,7 +107,7 @@ export function mountRemoteWorkspace(host,{request,localAuthorization,getProject
   function describe() {
     const remote=workstation?.mode==="remote";
     const description=remote ? `Vorbereitungsmodus (ohne Licht) · ${current ? (saveError ? "Speicherung blockiert" : waiting || saving ? "Speicherung ausstehend" : `gespeichert · Stand ${current.revision}`) : "kein Projekt geöffnet"}`
-      : workstation?.authorized ? "Lichtpult-Betrieb" : "Lichtpult-Betrieb · noch nicht freigegeben";
+      : workstation?.authorized ? "Live-Betrieb" : "Live-Betrieb · noch nicht freigegeben";
     mode.textContent=workstation?.workstation ? `${description} · Arbeitsplatz ${workstation.workstation}` : description;
     onStatus({workstation,current,saving:Boolean(waiting || saving),problem:saveError,description});
     remoteButtonState(remote);

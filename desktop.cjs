@@ -176,7 +176,7 @@ function setMenu() {
       {label: "Einfügen", role: "paste"}, {label: "Alles auswählen",click:()=>window?.webContents.send("pgb-light:command","edit.select-all")}
     ]},
     {label: "Ansicht", submenu: [
-      ...[["Live-Steuerung", "live"], ["Design", "setup"], ["DMX-Patch", "patch"], ["DMX-Ausgabe", "outputs"], ["Musikshow","music"]]
+      ...[["Szenen", "live"], ["Bausteine", "setup"], ["DMX-Patch", "patch"], ["DMX-Ausgabe", "outputs"], ["Musikshow","music"]]
         .map(([label,page]) => ({label,click:()=>window?.webContents.send("pgb-light:command",`workspace.${page}`)})),
       {label:"Befehlssuche …",click:()=>window?.webContents.send("pgb-light:command","search.global")},
       {type: "separator"},
@@ -432,7 +432,7 @@ async function openWindow() {
     if (!isLocal(event)) return;
     const choice=await messageBox(window,{type:"question",title:"Licht mit diesem Computer steuern",
       message:"Soll dieser Computer das echte Licht steuern dürfen?",
-      detail:"Wähle „Ja“ für den Computer am Lichtpult. PGB Light öffnet danach die hier gespeicherte Show. Das Licht geht an, sobald ein passendes DMX-Interface angeschlossen ist.",
+      detail:"Wähle „Ja“ für den Computer an der Lichttechnik. PGB Light öffnet danach die hier gespeicherte Show. Das Licht geht an, sobald ein passendes DMX-Interface angeschlossen ist.",
       buttons:["Abbrechen","Ja, dieser Computer steuert das Licht"],defaultId:1,cancelId:0});
     if (choice.response===1) return authorizeLocalWorkspace();
   });
@@ -504,16 +504,11 @@ async function openWindow() {
     if (!/[A-Za-zÄÖÜäöü]{3,}/.test(recognized)) throw Error("Texterkennung (OCR) liefert keinen Text");
     await window.webContents.executeJavaScript(`(async () => {
       const field = name => document.getElementById('lps').querySelector('[data-' + name + ']');
-      const desk = field('lightkey-desk');
+      const desk = field('scene-desk');
       const press = (text, host = desk) => {
         const found = [...host.querySelectorAll('button')].find(node => node.textContent.trim() === text && !node.closest('[hidden]'));
         if (!found) throw Error('Taste „' + text + '“ fehlt');
         found.click();
-      };
-      const fill = name => {
-        const form = field('local-dialog').querySelector('form');
-        form.querySelector('input').value = name;
-        form.requestSubmit();
       };
       const answerYes = async () => {
         const question = [...document.querySelectorAll('dialog[open]')].at(-1);
@@ -521,7 +516,7 @@ async function openWindow() {
         question.querySelector('.lp-dialog-actions button:last-child').click();
         await new Promise(resolve => setTimeout(resolve, 50));
       };
-      const cues = () => [...desk.querySelectorAll('.lk-cue')];
+      const cues = () => [...desk.querySelectorAll('.sz-tile')];
       const expect = (condition, message) => { if (!condition) throw Error(message); };
       await document.querySelector('.lp-brand img').decode();
       // The app opens on the start page with the project list; the new project has nothing in it yet.
@@ -535,8 +530,8 @@ async function openWindow() {
       if (!proView.checked) proView.click();
       expect(document.querySelector('[data-route=protocols]'), 'Profi-Ansicht zeigt nicht alle Bereiche');
       document.querySelector('[data-route=live]').click();
-      expect(!cues().length && desk.querySelector('.lk-start') && field('stage').hidden, 'Ein neues Projekt muss leer sein');
-      expect(!document.querySelector('[data-route=lightkey], [data-route=setup], [data-scene-grid]'), 'Neben dem Lichtpult gibt es noch einen zweiten Bereich für Szenen');
+      expect(!cues().length && desk.querySelector('.sz-start') && field('stage').hidden, 'Ein neues Projekt muss leer sein');
+      expect(!document.querySelector('[data-route=lightkey], [data-route=setup], [data-scene-grid]'), 'Neben den Szenen gibt es noch einen zweiten Bereich für Szenen');
       expect(document.querySelector('.pgb-windowbar') && field('master').closest('.pgb-output-dock') && document.querySelector('#lps').dataset.desktop,
         'Desktop-Symbolleiste oder globale Ausgabesteuerung fehlt');
       expect(!document.querySelector('canvas'), 'Bühnenanimation im Pult');
@@ -607,24 +602,28 @@ async function openWindow() {
       add.requestSubmit();
       const project = () => JSON.parse(localStorage.getItem('lichtregie-project-v2'));
       const pult = () => project().lightkey;
-      field('design-tab').click();
-      expect(!field('live').hidden && field('stage').hidden, 'Das Lichtpult fehlt');
-      const lamp = [...desk.querySelectorAll('.lk-fixture')].find(node => node.textContent.includes('Dimmer vorne'));
-      expect(lamp, 'Ein gepatchtes Gerät steht nicht von selbst im Pult');
-      lamp.click();
-      const dimmer = desk.querySelector('.lk-prop input[type=range]');
-      dimmer.value = '0.37';
-      dimmer.dispatchEvent(new Event('input', {bubbles: true}));
-      press('Als Preset speichern');
-      fill('Predigt');
-      const stored = Object.values(pult().presets);
-      expect(stored.length === 1 && Object.values(stored[0].fixtures)[0].segments[0].intensity === 0.37, 'Gerätewert wurde nicht als Preset gespeichert');
       field('live-tab').click();
-      press('Neue Seite');
-      press('Cue aus aktiven Presets');
-      fill('Predigt');
-      press('Fertig');
-      expect(Object.values(pult().cues)[0]?.name === 'Predigt' && cues().length === 1, 'Die Cue-Taste fehlt');
+      expect(!field('live').hidden && field('stage').hidden, 'Die Seite mit den Szenen fehlt');
+      const device = name => [...desk.querySelectorAll('.sz-device')].find(node => node.textContent.includes(name));
+      const pause = () => new Promise(resolve => setTimeout(resolve, 60));
+      const buildScene = async (name, level) => {
+        press('Neue Szene');
+        await pause();
+        const title = desk.querySelector('.sz-name');
+        title.value = name;
+        title.dispatchEvent(new Event('input', {bubbles: true}));
+        expect(device('Dimmer vorne'), 'Ein gepatchtes Gerät steht nicht von selbst zur Auswahl');
+        device('Dimmer vorne').click();
+        const dimmer = desk.querySelector('.sz-section input[type=range]');
+        dimmer.value = String(level);
+        dimmer.dispatchEvent(new Event('input', {bubbles: true}));
+        press('Speichern');
+        await pause();
+      };
+      await buildScene('Predigt', 0.37);
+      const stored = Object.values(pult().presets);
+      expect(stored.length === 1 && Object.values(stored[0].fixtures)[0].segments[0].intensity === 0.37, 'Gerätewert wurde nicht in der Szene gespeichert');
+      expect(Object.values(pult().cues)[0]?.name === 'Predigt' && cues().length === 1, 'Die Szenentaste fehlt');
       expect(project().universes[0].kind === 'virtual', 'Ein ungepatchter Ausgang wurde gespeichert');
       expect(project().lights[0].level === 0 && field('dmx-toggle').dataset.live === 'false', 'Die Vorschau verändert die Live-Ausgabe');
       expect(field('live-keyboard').disabled && field('live-keyboard').getAttribute('aria-pressed') === 'false', 'Offline sind Live-Tasten freigegeben');
@@ -640,18 +639,22 @@ async function openWindow() {
         slots[index].value = String(31 + index);
         slots[index].dispatchEvent(new Event('change', {bubbles: true}));
       }
-      field('design-tab').click();
-      const head2 = [...desk.querySelectorAll('.lk-fixture')].find(node => node.textContent.includes('Proben-Head'));
-      expect(head2 && Object.keys(pult().fixtures).length === 2, 'Der neue Moving Head fehlt im Pult');
-      field('stage').hidden || expect(false, 'Bühnenplan ist im Pult sichtbar');
+      field('live-tab').click();
+      press('Neue Szene');
+      expect(device('Proben-Head') && Object.keys(pult().fixtures).length === 2, 'Der neue Moving Head fehlt bei den Szenen');
+      press('Abbrechen');
+      await pause();
+      field('stage').hidden || expect(false, 'Bühnenplan ist bei den Szenen sichtbar');
       document.querySelector('[data-route=stage]').click();
       expect(!field('stage').hidden && field('live').hidden && field('stage-view').children.length, 'Der Bühnenplan fehlt');
       field('patch-tab').click();
       field('dmx-addresses').lastElementChild.querySelector('th button').click();
       await answerYes();
-      field('design-tab').click();
-      expect(Object.keys(pult().fixtures).length === 1 && ![...desk.querySelectorAll('.lk-fixture')].some(node => node.textContent.includes('Proben-Head')),
-        'Entfernte Geräte erscheinen weiter im Pult');
+      field('live-tab').click();
+      press('Neue Szene');
+      expect(Object.keys(pult().fixtures).length === 1 && !device('Proben-Head'), 'Entfernte Geräte erscheinen weiter bei den Szenen');
+      press('Abbrechen');
+      await pause();
       field('settings-tab').click();
       expect(!field('settings').hidden && !field('update-setting').hidden, 'Einstellungen fehlen');
       const wake = field('keep-awake');
@@ -684,11 +687,11 @@ async function openWindow() {
     })()`);
     await window.loadURL(url);
     await window.webContents.executeJavaScript(`(() => {
-      const scene = document.querySelector('.lk-cue');
+      const scene = document.querySelector('.sz-tile');
       const dimmer = document.querySelector('[data-dmx-channel="0"]');
       const saved = JSON.parse(localStorage.getItem('lichtregie-project-v2'));
       const look = Object.values(saved.lightkey.presets)[0];
-      if (!scene?.textContent.includes('Predigt') || dimmer?.value !== '21') throw Error('Szene oder DMX-Patch aus dem bisherigen Projekt fehlt im Pult');
+      if (!scene?.textContent.includes('Predigt') || dimmer?.value !== '21') throw Error('Szene oder DMX-Patch aus dem bisherigen Projekt fehlt bei den Szenen');
       if (saved.cues[0].lights[0].level !== 37 || Object.values(look.fixtures)[0].segments[0].intensity !== 0.37) throw Error('Die bisherige Szene wurde nicht unverändert übernommen');
     })()`);
     const pdfPath = join(smokeInventory,"kalibrierung.pdf");
@@ -793,21 +796,23 @@ async function openWindow() {
       await wait(()=>field('workstation-status').textContent.includes('Vorbereitungsmodus') &&
         field('workstation-status').textContent.includes('gespeichert · Stand'));
       expect(!field('mode-banner').hidden,'Hinweis zum Vorbereitungsmodus fehlt.');
-      const desk=field('lightkey-desk');
+      const desk=field('scene-desk');
       field('live-tab').click();
-      const cue=desk.querySelector('.lk-cue');
+      const cue=desk.querySelector('.sz-tile');
       expect(cue?.textContent.includes('Predigt'),'Die Kopie enthält die vorhandene Szene nicht.');
       cue.click();
-      await wait(()=>desk.querySelector('.lk-cue').dataset.active==='true');
+      await wait(()=>desk.querySelector('.sz-tile').dataset.active==='true');
       const output=await send('/outputs/start',{outputs:[{kind:'artnet',universe:1,host:'127.0.0.1',address:0}],frames:{},safeFrames:{}});
       expect(output.status===403 && (await output.json()).error.includes('Remote-Programmiermodus'),'Remote-Ausgabesperre greift nicht im Dienst.');
-      desk.querySelector('.lk-fixture').click();
-      field('design-tab').click();
-      const level=desk.querySelector('.lk-prop input[type=range]');
+      const press=text=>[...desk.querySelectorAll('button')].find(node=>node.textContent.trim()===text && !node.closest('[hidden]')).click();
+      press('Neue Szene');
+      const title=desk.querySelector('.sz-name');
+      title.value='Entwurf';title.dispatchEvent(new Event('input',{bubbles:true}));
+      desk.querySelector('.sz-device').click();
+      const level=desk.querySelector('.sz-section input[type=range]');
       level.value='0.48';level.dispatchEvent(new Event('input',{bubbles:true}));
-      [...desk.querySelectorAll('button')].find(node=>node.textContent.trim()==='Als Preset speichern').click();
-      const form=field('local-dialog').querySelector('form');
-      form.querySelector('input').value='Entwurf';form.requestSubmit();
+      press('Speichern');
+      await new Promise(resolve=>setTimeout(resolve,80));
       await window.pgbFlushShow();
       const state=await (await send('/show-workspace',{action:'status'})).json();
       const saved=await (await send('/show-workspace',{action:'read',body:{id:state.active}})).json();
@@ -817,9 +822,9 @@ async function openWindow() {
     })()`);
     await window.loadURL(url);
     await window.webContents.executeJavaScript(`(async () => {
-      document.querySelector('[data-design-tab]').click();
+      document.querySelector('[data-live-tab]').click();
       for (let attempt=0;attempt<80;attempt++) {
-        if (document.querySelector('[data-lightkey-desk]').textContent.includes('Entwurf') &&
+        if (document.querySelector('[data-scene-desk]').textContent.includes('Entwurf') &&
           document.querySelector('[data-workstation-status]').textContent.includes('Vorbereitungsmodus')) return;
         await new Promise(resolve=>setTimeout(resolve,35));
       }
