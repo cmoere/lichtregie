@@ -282,7 +282,7 @@ async function openWindow() {
     show: false,
     title: "PGB Light",
     backgroundColor: nativeTheme.shouldUseDarkColors ? "#161b24" : "#edf1f6",
-    ...(process.platform === "darwin" ? {titleBarStyle:"hiddenInset", trafficLightPosition:{x:14,y:17}} : {}),
+    ...(process.platform === "darwin" ? {titleBarStyle:"hiddenInset", trafficLightPosition:{x:14,y:15}} : {}),
     webPreferences: {
       preload: join(__dirname, "preload.cjs"),
       sandbox: true,
@@ -432,7 +432,7 @@ async function openWindow() {
     if (!isLocal(event)) return;
     const choice=await messageBox(window,{type:"question",title:"Licht mit diesem Computer steuern",
       message:"Soll dieser Computer das echte Licht steuern dürfen?",
-      detail:"Wähle „Ja“ für den Computer am Lichtpult. PGB Light öffnet danach die hier gespeicherte Show. Das Licht geht erst an, wenn du „DMX starten“ drückst.",
+      detail:"Wähle „Ja“ für den Computer am Lichtpult. PGB Light öffnet danach die hier gespeicherte Show. Das Licht geht an, sobald ein passendes DMX-Interface angeschlossen ist.",
       buttons:["Abbrechen","Ja, dieser Computer steuert das Licht"],defaultId:1,cancelId:0});
     if (choice.response===1) return authorizeLocalWorkspace();
   });
@@ -515,6 +515,12 @@ async function openWindow() {
         form.querySelector('input').value = name;
         form.requestSubmit();
       };
+      const answerYes = async () => {
+        const question = [...document.querySelectorAll('dialog[open]')].at(-1);
+        if (!question) throw Error('Rückfrage fehlt');
+        question.querySelector('.lp-dialog-actions button:last-child').click();
+        await new Promise(resolve => setTimeout(resolve, 50));
+      };
       const cues = () => [...desk.querySelectorAll('.lk-cue')];
       const expect = (condition, message) => { if (!condition) throw Error(message); };
       await document.querySelector('.lp-brand img').decode();
@@ -535,7 +541,6 @@ async function openWindow() {
         'Desktop-Symbolleiste oder globale Ausgabesteuerung fehlt');
       expect(!document.querySelector('canvas'), 'Bühnenanimation im Pult');
       expect(field('black').disabled, 'Live-Steuerung ist ohne USB aktiv');
-      expect(field('dmx-mode').textContent === 'DMX aus', 'Ausgabestatus ohne USB ist falsch');
       for (let i=0;i<30 && field('dmx-toggle').disabled;i++) await new Promise(resolve=>setTimeout(resolve,100));
       expect(!field('dmx-toggle').disabled && field('dmx-toggle').dataset.live === 'false',
         'Der DMX-Start muss die erstmalige Freigabe am Lichtrechner anbieten');
@@ -642,8 +647,8 @@ async function openWindow() {
       document.querySelector('[data-route=stage]').click();
       expect(!field('stage').hidden && field('live').hidden && field('stage-view').children.length, 'Der Bühnenplan fehlt');
       field('patch-tab').click();
-      window.confirm = () => true;
       field('dmx-addresses').lastElementChild.querySelector('th button').click();
+      await answerYes();
       field('design-tab').click();
       expect(Object.keys(pult().fixtures).length === 1 && ![...desk.querySelectorAll('.lk-fixture')].some(node => node.textContent.includes('Proben-Head')),
         'Entfernte Geräte erscheinen weiter im Pult');
@@ -907,10 +912,12 @@ async function openWindow() {
       window.webContents.once("did-finish-load",()=>{clearTimeout(timeout);resolve();});
     });
     await window.webContents.executeJavaScript(`(() => {
-      window.confirm=()=>true;
       const language=document.querySelector('[data-language]');
       language.value='en';
       language.dispatchEvent(new Event('change'));
+      const question=[...document.querySelectorAll('dialog[open]')].at(-1);
+      if (!question) throw Error('Vor dem Sprachwechsel fehlt die Rückfrage.');
+      question.querySelector('.lp-dialog-actions button:last-child').click();
     })()`);
     await languageLoad;
     await window.webContents.executeJavaScript(`(async () => {

@@ -50,7 +50,7 @@ Ein Projekt umfasst bis zu 64 Universen mit je 512 Kanälen und bis zu 256 gepat
 
 Neue Universen starten ohne physischen Ausgang. Öffne **Geräte und DMX → DMX-Ausgabe → EUROLITE PRO**, wähle ein Universum und öffne **Ausgabe bearbeiten**. Wähle den Anschluss und das Protokoll und speichere die Zuordnung. **Interface prüfen** öffnet und initialisiert den Anschluss ohne DMX-Frames. Bei belegtem USB-Anschluss beende Lightkey und andere Lichtprogramme. Wenn der Mac direkten USB-Zugriff verweigert und einen seriellen FTDI-Port anzeigt, kannst du das MK2-Protokoll über VCP prüfen. Starte die Ausgabe anschließend über **DMX starten**. Die Ansicht zeigt die letzte lokal bestätigte Übertragung. Die Reaktion der Scheinwerfer lässt sich an der Anlage prüfen.
 
-Starte die Ausgabe mit **DMX starten**. Die App beginnt im Blackout und schaltet die Szenentasten nach dem ersten erfolgreich gesendeten Frame frei. **Licht einschalten** gibt die Intensität frei. Im Patch siehst du die zuletzt geschriebenen Bytes je physisch zugeordnetem Universum. Netzwerkstatus bestätigt die Übergabe an den lokalen UDP-Stack. Für Empfang und DMX-Signal am Node prüfe dessen Status oder die angeschlossenen Scheinwerfer.
+Die Ausgabe startet von selbst, sobald das zugeordnete Interface angeschlossen ist. **Licht aus** schaltet den Blackout. Im Patch siehst du die zuletzt geschriebenen Bytes je physisch zugeordnetem Universum. Netzwerkstatus bestätigt die Übergabe an den lokalen UDP-Stack. Für Empfang und DMX-Signal am Node prüfe dessen Status oder die angeschlossenen Scheinwerfer.
 
 ## Lichtpult, Bühne und Test
 

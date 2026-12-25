@@ -34,8 +34,8 @@ export const helpTopics = [
         text: "Oben auf der Stream-Deck-Seite den Haken „Bedienung am Stream Deck freigeben“ setzen. Erst danach reagieren Cues, GO, Master und Licht aus auf das Gerät.",
         details: ["Die Freigabe gilt nur für diesen Rechner und bleibt nach einem Neustart erhalten.", "Die Notfalltaste funktioniert auch ohne Freigabe."],
         actions: [["Stream-Deck-Seite öffnen", "streamdeck", "streamdeck"]]},
-      {title: "DMX-Ausgabe starten", icon: "play", check: "output",
-        text: "Unten rechts auf „DMX starten“ klicken. Solange keine DMX-Ausgabe läuft, zeigen die Live-Tasten ein Schloss.",
+      {title: "DMX-Ausgabe läuft von selbst", icon: "play", check: "output",
+        text: "Interface anstecken. Das Licht folgt danach dem Pult. Unten links steht, ob DMX läuft.",
         actions: [["DMX-Ausgabe einrichten", "interfaces", "plug"]]},
       {title: "Ausprobieren", icon: "bulb",
         text: "Eine Cue-Taste drücken: Sie leuchtet in ihrer Farbe, solange der Cue aktiv ist. GO zeigt den Namen des nächsten Cues. Die Notfalltaste muss 2 Sekunden gehalten werden – ein Ring zeigt den Fortschritt.",
@@ -49,7 +49,7 @@ export const helpTopics = [
       ["Die Verbindung bricht ab",
         "Anderes Kabel oder anderen USB-Anschluss probieren, möglichst direkt am Rechner. Nach dem Wiedereinstecken verbindet sich PGB Light von selbst."],
       ["Cues reagieren, aber die Bühne nicht",
-        "Unten rechts „DMX starten“ und danach „Licht einschalten“ wählen. Bis dahin laufen Cues nur in der Vorschau – die Taste zeigt dann „Vorschau“."],
+        "Prüfe unten links, ob ein DMX-Interface erkannt wird. Ohne Interface laufen Cues nur in der Vorschau. Steht dort „DMX ausgeschaltet“, klicke darauf und schalte die Ausgabe wieder ein."],
       ["Ich möchte das Stream Deck wieder mit der Elgato-Software nutzen",
         "Auf der Stream-Deck-Seite „Trennen“ klicken oder PGB Light schließen und dann die Elgato-Software starten."]
     ],
@@ -138,7 +138,7 @@ export const helpTopics = [
       {title: "Projekt importieren", icon: "upload", text: "Oben rechts „Optionen → Lightkey-Projekt importieren“ wählen und die .lightkeyproj-Datei auswählen. Die Abfrage mit der Zahl der Geräte, Presets und Cues bestätigen."},
       {title: "Importbericht lesen", icon: "file", text: "Der Bericht zeigt, was übernommen, angenähert oder nur gespeichert wurde. Du findest ihn später unter „Optionen → Importbericht“."},
       {title: "Ausrichtung prüfen", icon: "move", text: "Moving Heads in der Design-Ansicht unter „Position → Fein einstellen → Montage“ auf stehend oder hängend stellen und an der Anlage prüfen."},
-      {title: "Auf die Anlage geben", icon: "plug", text: "Unten rechts „DMX starten“ und danach „Licht einschalten“ wählen."}
+      {title: "Auf die Anlage geben", icon: "plug", text: "DMX-Interface anstecken. Die Ausgabe startet von selbst."}
     ],
     problems: [["Adressen überschneiden sich", "PGB Light legt neue Geräte dann auf Wunsch in freie virtuelle Universen. Prüfe danach den Patch."]],
     related: [["Lichtpult öffnen", "live", "play"], ["Patch", "patch", "patch"]]

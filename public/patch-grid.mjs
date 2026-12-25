@@ -343,7 +343,7 @@ export function mountPatchGrid(container, callbacks = {}) {
   function run(action, ...args) {
     showStatus();
     if (state.locked) {
-      showStatus("Beende zuerst die DMX-Ausgabe.", true);
+      showStatus("Beende zuerst den laufenden Test oder das gehaltene Signal.", true);
       return false;
     }
     try {

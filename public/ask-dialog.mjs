@@ -39,6 +39,7 @@ function open(text,{yes,cancel}) {
     }
     const confirm=document.createElement("button");
     confirm.textContent=yes;
+    confirm.className="lk-primary";
     actions.append(confirm);
     form.append(actions);
     form.addEventListener("submit",event=>{event.preventDefault();finish(true);});

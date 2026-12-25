@@ -25,7 +25,7 @@ In der Liste lassen sich Projekte öffnen, kopieren, umbenennen und löschen (da
 
   **Live** und **Design** öffnen dasselbe **Lichtpult**, für jedes Projekt: Vorschau oben, darunter Live, Design, Tasten und MIDI oder Gruppen und iPad, rechts die Presets.
 - **Profi-Ansicht:** Unter **Einstellungen → Profi-Ansicht** einschalten. Dann erscheinen zusätzlich Inventar, Protokolle, Veranstaltungen, Infrastruktur, Cloud und Arbeitsplätze.
-- **Ein Knopf für das Licht:** „DMX starten“ (unten rechts) gibt bei Lightkey-Projekten auch gleich die Cues aus. Umgekehrt startet „Auf DMX ausgeben“ im Lichtpult die DMX-Ausgabe mit. Beim allerersten Start fragt der Computer einmal, ob er das echte Licht steuern darf.
+- **DMX läuft von selbst:** Sobald ein passendes Interface angeschlossen ist, folgt das Licht dem Pult. Patch und Projekt lassen sich dabei ändern; die Ausgänge werden neu geöffnet und halten so lange das letzte Bild. Unter **DMX-Anschluss → DMX automatisch ausgeben** schaltest du die Ausgabe auf diesem Computer ab. Beim allerersten Start fragt der Computer einmal, ob er das echte Licht steuern darf.
 - **Vorbereitungsmodus:** Zum Vorbereiten zu Hause, ohne dass Licht angesteuert wird. Ein Hinweis oben zeigt, wenn er aktiv ist; **„Zurück zum normalen Betrieb“** beendet ihn.
 - **DMX-Interface-Status:** Unten links steht immer, ob ein DMX-Interface erkannt ist. Grün: „Interface bereit“ bzw. „DMX läuft“. Gelb: Interface erkannt, aber noch keinem Universum zugeordnet. Rot: kein Interface angeschlossen – USB-Kabel prüfen. PGB Light sucht alle 10 Sekunden neu; ein Klick öffnet die Einrichtung unter **DMX-Ausgabe**.
 
@@ -80,9 +80,9 @@ PGB Light verwendet den vorhandenen Electron-Desktop, den lokalen DMX-Dienst und
 
 ## Live und Betrieb
 
-Der tägliche Lichttest beginnt beim Öffnen mit einer Vorschau. Beim ersten DMX-Start im Blackout wechselt er automatisch auf die Anlage und läuft 60 Sekunden. Eine konfigurierte Startszene hat Vorrang. Bewegungen bleiben innerhalb der geprüften Grenzen im Patch. Mit **Test abbrechen** beendest du den Lauf. Unter **Einstellungen → RGBW- und Bewegungstest** lässt sich der automatische Start ausschalten.
+Der tägliche Lichttest beginnt beim Öffnen mit einer Vorschau. Auf der Anlage startest du ihn unter **Einstellungen → RGBW- und Bewegungstest**; er übernimmt das Licht für 60 Sekunden, danach läuft das Pult weiter. Eine konfigurierte Startszene hat Vorrang. Bewegungen bleiben innerhalb der geprüften Grenzen im Patch. Mit **Test abbrechen** beendest du den Lauf. Unter **Einstellungen → RGBW- und Bewegungstest** lässt sich der automatische Start ausschalten.
 
-Unter **Live → Bearbeiten → Neu** legst du Cue-Tasten, Fader, Cuelisten, Rahmen, Texte und Seiten an. **Strg/Cmd+Z** nimmt Änderungen an Seiten, Presets und Cues zurück, ein Rechtsklick zeigt alle Befehle. Fehlt bei einem importierten Scheinwerfer der Shutter-Wert für ruhiges Licht, bietet **DMX starten** den dokumentierten Wert mit Quelle an; ohne Quelle bleibt das Gerät gesperrt.
+Unter **Live → Bearbeiten → Neu** legst du Cue-Tasten, Fader, Cuelisten, Rahmen, Texte und Seiten an. **Strg/Cmd+Z** nimmt Änderungen an Seiten, Presets und Cues zurück, ein Rechtsklick zeigt alle Befehle. Fehlt bei einem importierten Scheinwerfer der Shutter-Wert für ruhiges Licht, bietet PGB Light den dokumentierten Wert mit Quelle an; ohne Quelle bleibt nur dieses Gerät dunkel.
 
 Im Lichtpult unter **Live → Bearbeiten** ziehst du Cue-Tasten an ihren Platz und änderst Größe, Farbe und Einstellungen. Unter **Tastaturtaste** weist du einem Cue eine der neun Szenentasten im aktiven Tastaturprofil zu. Freigegeben werden sie in der lokalen Live-Sitzung unter **Gruppen und iPad → Live-Tasten freigeben**.
 

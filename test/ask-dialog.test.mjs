@@ -53,9 +53,9 @@ test("Eine neue Rückfrage verwirft die offene, und eine gehaltene Taste bestät
   await notice;
 });
 
-test("Blockierende Browserfenster bleiben auf Abläufe bei ausgeschalteter DMX-Ausgabe beschränkt",()=>{
-  // Native dialogs freeze the page and end a running DMX output. Everything listed here checks first that the output is off.
-  const allowed={"app.js":8,"lightkey-workspace.mjs":1,"project-library.mjs":2};
+test("Nirgends hält ein blockierendes Browserfenster die DMX-Ausgabe an",()=>{
+  // Native dialogs freeze the page and end a running DMX output. The output runs all the time now, so none is allowed.
+  const allowed={};
   const found={};
   for (const name of readdirSync(new URL("../public/",import.meta.url)).filter(name=>/\.m?js$/.test(name))) {
     const code=readFileSync(new URL("../public/"+name,import.meta.url),"utf8").replace(/^\s*\/\/.*$/gm,"");

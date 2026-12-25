@@ -11,7 +11,7 @@ const hasDarkness = channel => channel.function === "dimmer" || channel.function
 const safetyFixtureTypes = new Set(["emergency-light", "exit-light", "safety-light", "exit-sign", "escape-route-light"]);
 const prohibitedFunction = /^(?:laser|confetti|streamer|flame|pyro(?:technics)?|co2|compressed-gas|spark|cold-spark|hoist|winch)(?:$|-)/;
 
-function assertShowFixture(fixture) {
+export function assertShowFixture(fixture) {
   const type = fixture.definition?.type;
   if (safetyFixtureTypes.has(type)) {
     throw Error(`„${fixture.name}“ ist als Sicherheitsbeleuchtung dokumentiert und darf nicht in der Showausgabe liegen.`);

@@ -25,7 +25,7 @@ Eine Taste in der Vorschau anklicken und rechts die Aktion wählen. Beschriftung
 | GO · nächste Szene, Zurück · vorige Szene | zeigt den Namen der nächsten bzw. vorigen Szene |
 | Licht aus / ein | leuchtet bei Blackout |
 | Grand Master +10 % / −10 % | zeigt den aktuellen Wert |
-| DMX starten / stoppen | leuchtet bei laufender Ausgabe |
+| DMX-Ausgabe ein / aus | leuchtet bei laufender Ausgabe |
 | Lightkey-Cue, Lightkey-Preset | Füllstand während der Überblendung, leuchtet wenn aktiv |
 | Lightkey-Seite zeigen, Tap Tempo, alle Cues aus | Tap blinkt im Takt |
 | Notfallmodus (2 s halten) | Fortschrittsring beim Halten, rot wenn aktiv |

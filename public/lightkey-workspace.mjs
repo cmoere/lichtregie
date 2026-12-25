@@ -193,12 +193,6 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
   const cancelBlind = button("Blind abbrechen", () => { engine.setBlind("cancel"); render(); });
   const freezeButton = button("Freeze", () => { engine.setFreeze(!engine.frozen); render(); }, "", "pause");
   freezeButton.title = localize("Hält die Ausgabe an");
-  const liveButton = button("Auf DMX ausgeben", () => {
-    // One button for one thing: the desk is on stage as long as the DMX output runs.
-    if (live && liveAllowed()) stopOutput();
-    else if (liveAllowed()) { live = true; render(); }
-    else startOutput?.();
-  }, "lk-live-toggle", "plug");
   const lockButton = button("Sperren", async () => {
     if (appLocked) return status("PGB Light ist gesperrt. Entsperre zuerst über das Schloss oben rechts.", "warning");
     if (!lock.on) return setLock(true);
@@ -241,7 +235,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
   const tempo = el("span", "", "lk-tempo");
   tempo.append(beatDot, bpmLabel);
   toolbar.append(group("Bearbeiten", undoButton, redoButton), group("Tempo", tempo, tapButton, halfButton, doubleButton, bpmButton), group("Vorschau", blindButton, cancelBlind, freezeButton),
-    group("Cue-Master", masterControl), el("span", "", "lk-spacer"), lockButton, liveButton, moreWrap, fileInput, presetInput);
+    group("Cue-Master", masterControl), el("span", "", "lk-spacer"), lockButton, moreWrap, fileInput, presetInput);
   const chooseFixtures = next => {
     selection = next;
     // Choosing fixtures while a page is played only marks them; the button in the bar opens Design.
@@ -279,16 +273,16 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
   }
 
   /** Converts and applies a Lightkey project (bytes). ask=false skips the question (templates). */
-  function importBytes(bytes, fileName, {ask = true, report = true} = {}) {
-    assertImportAllowed(); // Before the native question below: it would interrupt a running DMX output.
+  async function importBytes(bytes, fileName, {ask: question = true, report = true} = {}) {
+    assertImportAllowed();
     const result = importLightkeyProject(bytes, {fileName, existingUniverses: getState().universes});
     lastReport = result.report;
     const {counts} = result.report;
-    if (ask) {
-      const question = `${counts.fixtures} Geräte, ${counts.presets} Presets, ${counts.sequences} Sequenzen, ${counts.cues} Cues und ${counts.pages} Live-Seiten aus „${fileName}“ übernehmen?`;
-      if (!window.confirm(localize(question) + "\n\n" + localize("Die Geräte werden mit ihren Lightkey-Adressen gepatcht. Vorhandene Geräte, Cues und Seiten bleiben erhalten."))) return false;
+    if (question) {
+      const text = `${counts.fixtures} Geräte, ${counts.presets} Presets, ${counts.sequences} Sequenzen, ${counts.cues} Cues und ${counts.pages} Live-Seiten aus „${fileName}“ übernehmen?`;
+      if (!await ask(localize(text) + "\n\n" + localize("Die Geräte werden mit ihren Lightkey-Adressen gepatcht. Vorhandene Geräte, Cues und Seiten bleiben erhalten."))) return false;
     }
-    const applied = applyImport(result);
+    const applied = await applyImport(result);
     program = mergePrograms(program, normalizeLightkey(result.lightkey));
     const {classes, ...summary} = result.report;
     program.source = {...program.source, report: summary};
@@ -316,7 +310,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     fileInput.value = "";
     if (!file) return;
     try {
-      importBytes(new Uint8Array(await file.arrayBuffer()), file.name);
+      await importBytes(new Uint8Array(await file.arrayBuffer()), file.name);
     } catch (error) {
       status(error.message, "error");
     }
@@ -472,7 +466,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
       button("Patch öffnen", () => openPatch(), hasFixtures ? "" : "lk-primary", "patch"), button("Lightkey-Projekt importieren", () => fileInput.click(), "", "upload"));
     step("palette", "Looks bauen", "Stelle in der Design-Ansicht Farbe, Dimmer und Position ein und speichere sie als Preset. Für Bewegung gibt es fertige Effekte.", hasPresets,
       button("Design öffnen", () => { tab = "design"; render(); }, hasFixtures && !hasPresets ? "lk-primary" : "", "stage"));
-    step("play", "Live-Seite anlegen", "Lege eine Seite an und mache aus aktiven Presets Cue-Tasten. Mit „DMX starten“ geht das Licht an die Anlage.", false,
+    step("play", "Live-Seite anlegen", "Lege eine Seite an und mache aus aktiven Presets Cue-Tasten. Ist ein DMX-Interface angeschlossen, folgt das Licht sofort.", false,
       button("Neue Seite", () => {
         const created = {id: uid(), name: localize("Seite 1"), fade: .3, priority: 0, items: []};
         program.pages.push(created);
@@ -1318,9 +1312,6 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     redoButton.disabled = locked || !history.canRedo;
     for (const node of [blindButton, cancelBlind, freezeButton, bpmButton, importButton]) node.disabled = locked;
     masterInput.disabled = cuesLocked();
-    liveButton.setAttribute("aria-pressed", String(live));
-    liveButton.disabled = cuesLocked();
-    liveButton.lastChild.textContent = localize(live ? "DMX-Ausgabe aktiv" : "Auf DMX ausgeben");
     lockButton.setAttribute("aria-pressed", String(locked));
     lockButton.lastChild.textContent = localize(locked ? "Gesperrt" : "Sperren");
     lockButton.title = localize(locked ? "Klicken, um die Sperre aufzuheben" : "Lichtpult gegen Bearbeiten sperren");

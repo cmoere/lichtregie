@@ -6,7 +6,7 @@ import {
 import {assignedUsbPort, resolveUsbRoutes, bindDefinition, cleanText, defaultUniverses, migrateLook, moveFixture, nextAddress, normalizeMovementLimits, normalizeUniverse,
   occupied, profileKey, profileMode, validateRig} from "./patch-model.mjs";
 import {normalizeProfile} from "./profile-model.mjs";
-import {assertSafeProfiles, identifyDimmer, incidentFixturePatch,outputUniverseLevels,previewUniverseLevels} from "./universe-output.mjs";
+import {assertSafeProfiles, assertShowFixture, identifyDimmer, incidentFixturePatch,outputUniverseLevels,previewUniverseLevels} from "./universe-output.mjs";
 import {normalizeRoomLight, roomLightModes} from "./room-light.mjs";
 import {mountFixtureLibrary} from "./fixture-library.mjs";
 import {attachPhonePhoto,configurePhonePhoto} from "./phone-photo.mjs";
@@ -41,6 +41,7 @@ import {mountMusicWorkspace} from "./music-workspace.mjs";
 import {mountLightkeyWorkspace} from "./lightkey-workspace.mjs";
 import {deskMode} from "./desk-convert.mjs";
 import {applyDocumentedShutter,documentedGaps} from "./documented-ranges.mjs";
+import {matchingInterface,outputKey,outputRoutes} from "./auto-output.mjs";
 import {localize,saveLanguage,startLocalization,uiLanguage,uiLocale} from "./i18n.mjs";
 import {deviceSafetyTopicIds,mountSafetyGuide} from "./safety-guide.mjs";
 import {mountProtocols} from "./protocol-workspace.mjs";
@@ -395,8 +396,8 @@ function renderTransport() {
     : session ? "Live-Bedienung ist frei." : "Die DMX-Ausgabe ist aus.";
   mixer.setEnabled(ready);
   if (view==="music") musicWorkspace?.updateStatus();
-  workspace?.patchButtons(!session && !busy && view==="patch" && undoPatch.length>0,
-    !session && !busy && view==="patch" && redoPatch.length>0);
+  workspace?.patchButtons(!patchLocked() && view==="patch" && undoPatch.length>0,
+    !patchLocked() && view==="patch" && redoPatch.length>0);
   renderDailyTest();
   updateWorkspaceStatus();
 }
@@ -553,6 +554,7 @@ field("black").addEventListener("click", () => {
   if (!state.blackout) musicWorkspace?.stop();
   finishTest();
   state.blackout = !state.blackout;
+  status(state.blackout ? "DMX läuft · Blackout" : "DMX läuft · das Licht folgt dem Pult");
   render();
   persist();
 });
@@ -582,7 +584,7 @@ async function requestLoginTest(){
     routes:()=>({routes:state.universes.filter(u=>state.fixtures.some(f=>f.universe===u.id && occupied(f).length)),appUnlocked:appLock?.locked===false && Boolean(loginAllowed())}),
     scan:async()=>{await refreshPorts();return usbPorts;},
     unlocked:loginUnlocked,
-    start:()=>startDmx(true),
+    start:()=>startDmx({loginTest:true}),
     display:seconds=>{
       field("login-banner").hidden=seconds===null;
       field("login-countdown").textContent=seconds ? localize("Automatischer DMX-Lichttest frühestens in")+" "+seconds+" s" :
@@ -613,9 +615,11 @@ function canRunDailyTest() {
     incidentMode==="show" && workstation?.authorized && workstation.mode==="local" && !appLock?.locked && inventorySnapshot);
 }
 
+const canOfferPhysicalTest=()=>Boolean(session && !busy && !incidentFrames && !tester && !dailyTestRun?.physical && incidentMode==="show" &&
+  workstation?.authorized && workstation.mode==="local" && !appLock?.locked && inventorySnapshot);
 function renderDailyTest() {
   field("daily-banner").hidden = !dailyTestRun;
-  field("daily-physical").disabled = !canRunDailyTest() || Boolean(dailyTestRun?.physical);
+  field("daily-physical").disabled = !canOfferPhysicalTest();
   if (!dailyTestRun) return;
   const elapsed = performance.now()-dailyTestRun.started;
   const phase = dailyTestPhase(elapsed);
@@ -634,6 +638,11 @@ function endDailyTest(outcome, options) {
   const feedback = testReportTitle(report);
   field("daily-feedback").textContent = feedback;
   renderDailyTest();
+  if (run.resume !== undefined && session && session===run.session) {
+    session.dailyReady = false;
+    if (run.resume) state.blackout = false;
+    queueMicrotask(renderTransport);
+  }
   if (run.automatic && run.physical && session===run.session && !busy && !incidentFrames && incidentMode==="show" &&
       (outcome==="complete" || outcome==="cancelled" || appLock?.locked)) {
     void stopDmx();
@@ -690,7 +699,17 @@ function beginDailyTest(physical, automatic = false) {
   return true;
 }
 field("daily-preview").addEventListener("click",()=>beginDailyTest(false));
-field("daily-physical").addEventListener("click",()=>beginDailyTest(true));
+field("daily-physical").addEventListener("click",async()=>{
+  const current=session;
+  if (!canOfferPhysicalTest() || !await ask("Für 60 Sekunden übernimmt der Test das Licht und bewegt freigegebene Geräte. Halte die Schwenkbereiche frei. Danach läuft das Pult weiter.","Test starten")) return;
+  if (session!==current || !canOfferPhysicalTest()) return;
+  const dark=state.blackout;
+  state.blackout=true;
+  current.dailyReady=true;
+  if (beginDailyTest(true)) dailyTestRun.resume=!dark;
+  else { state.blackout=dark;current.dailyReady=false; }
+  renderTransport();
+});
 field("daily-stop").addEventListener("click",()=>endDailyTest("cancelled"));
 
 function renderTest() {
@@ -877,14 +896,17 @@ async function restoreBackup(text) {
   }
   const project = restoreProject(raw);
   if (!project) throw Error("Diese Datei enthält keine gültige Lichtregie-Sicherung.");
-  if (!window.confirm("Dieses Projekt durch die Sicherung ersetzen?")) return;
+  if (!await ask("Dieses Projekt durch die Sicherung ersetzen?","Ersetzen")) return;
+  editingPatch();
   rememberPatch();
   reloadProject(project);
   field("project-status").textContent = "Projekt aus der Sicherung übernommen.";
 }
 
+// The patch can be changed while the light is on: the outputs follow by themselves (see watchOutput).
+const patchLocked=()=>Boolean(busy || tester || incidentFrames || dailyTestRun?.physical);
 function editingPatch() {
-  if (session || busy) throw Error("Beende zuerst die DMX-Ausgabe, um den Patch zu ändern.");
+  if (patchLocked()) throw Error("Beende zuerst den laufenden Test oder das gehaltene Signal, um den Patch zu ändern.");
 }
 
 function rememberPatch() {
@@ -1026,11 +1048,12 @@ function duplicateDevices(ids) {
   return true;
 }
 
-function deleteDevices(ids) {
+async function deleteDevices(ids) {
+  editingPatch();
+  const count = state.fixtures.filter(fixture => ids.includes(fixture.id)).length;
+  if (!count || !await ask(count + " Gerät(e) samt ihren Werten aus allen Szenen entfernen?","Entfernen")) return false;
   editingPatch();
   const kept = state.fixtures.flatMap((fixture, index) => ids.includes(fixture.id) ? [] : [index]);
-  const count = state.fixtures.length - kept.length;
-  if (!count || !window.confirm(count + " Gerät(e) samt ihren Werten aus allen Szenen entfernen?")) return false;
   rememberPatch();
   state.fixtures = kept.map(index => state.fixtures[index]);
   state.lights = kept.map(index => state.lights[index]);
@@ -1077,17 +1100,22 @@ function showForm(title, fields, submit, extra, submitLabel = "") {
   actions.append(button("Abbrechen", () => dialog.close()));
   const save = document.createElement("button");
   save.textContent = submitLabel || "Übernehmen";
+  save.className = "lk-primary";
   actions.append(save);
   form.append(problem, actions);
-  form.addEventListener("submit", event => {
+  form.addEventListener("submit", async event => {
     event.preventDefault();
+    if (save.disabled) return;
+    save.disabled = true;
     try {
       const values = Object.fromEntries(Object.entries(inputs).map(([name, input]) => [name,
         input.type === "checkbox" ? input.checked : input.type === "number" ? input.valueAsNumber : input.value]));
-      if (submit(values) !== false) dialog.close();
+      const result = submit(values);
+      // Most forms answer at once; some ask another question first.
+      if ((result instanceof Promise ? await result : result) !== false) dialog.close();
     } catch (error) {
       problem.textContent = error.message;
-    }
+    } finally { save.disabled = false; }
   });
   dialog.append(form);
   if (!dialog.open) dialog.showModal();
@@ -1139,7 +1167,7 @@ function configureUniverse(universe, create = false, method = "") {
     if (create || universe.id === 1) return;
     actions.append(button("Universum löschen", () => {
       if (state.fixtures.some(fixture => fixture.universe === universe.id)) {
-        window.alert("Verschiebe zuerst die gepatchten Geräte in ein anderes Universum.");
+        void tell("Verschiebe zuerst die gepatchten Geräte in ein anderes Universum.");
         return;
       }
       rememberPatch();
@@ -1238,7 +1266,7 @@ function editDevices(ids) {
   }
   if (modeOptions.length) fields.push(["mode", "DMX-Modus und Profilversion", device.profileRef.revision + ":" + device.profileRef.modeId, modeOptions]);
   fields.push(["groups", "Gruppen, durch Kommas getrennt", device?.groups.join(", ") ?? "", {maxLength: 360}]);
-  showForm(device?.name || "Gruppen für ausgewählte Geräte setzen", fields, values => {
+  showForm(device?.name || "Gruppen für ausgewählte Geräte setzen", fields, async values => {
     editingPatch();
     const modeChanges = device && values.mode && values.mode !== device.profileRef.revision + ":" + device.profileRef.modeId;
     const given = Object.fromEntries(axes.flatMap(axis => {
@@ -1250,7 +1278,7 @@ function editDevices(ids) {
     const movementLimits = normalizeMovementLimits(given);
     const moved = device && values.location.trim() !== device.location;
     if (device && movementLimits && (modeChanges || moved || JSON.stringify(movementLimits) !== JSON.stringify(device.movementLimits)) &&
-        !window.confirm("Sind diese Bewegungsgrenzen am Gerät in der angegebenen Position und im gewählten Modus geprüft?")) return false;
+        !await ask("Sind diese Bewegungsgrenzen am Gerät in der angegebenen Position und im gewählten Modus geprüft?")) return false;
     const proposed = state.fixtures.map(fixture => {
       if (!ids.includes(fixture.id)) return fixture;
       const clean = normalizeFixture({...fixture, ...values, ...(device?{movementLimits}:{}), groups: values.groups.split(",")});
@@ -1264,7 +1292,7 @@ function editDevices(ids) {
       return bindDefinition(clean, definition);
     });
     checkFixturePatch(proposed);
-    if (modeChanges && !window.confirm("DMX-Modus oder Profilversion wechseln? Passende Kanalwerte werden übernommen. Prüfe anschließend die Szenen und stelle am Gerät den gewählten Modus ein.")) return false;
+    if (modeChanges && !await ask("DMX-Modus oder Profilversion wechseln? Passende Kanalwerte werden übernommen. Prüfe anschließend die Szenen und stelle am Gerät den gewählten Modus ein.")) return false;
     rememberPatch();
     if (modeChanges) {
       const index = state.fixtures.indexOf(device);
@@ -1291,10 +1319,10 @@ function updatePatchGrid() {
       profileName: fixture.definition ? [fixture.definition.manufacturer, fixture.definition.model].filter(Boolean).join(" ") : "",
       modeName: profileMode(fixture)?.name, profileManufacturer:fixture.definition?.manufacturer,
       profileType:fixture.definition?.type, modeChannels:profileMode(fixture)?.channels})),
-    universes: state.universes, active: view === "patch", locked: busy || Boolean(session),
+    universes: state.universes, active: view === "patch", locked: patchLocked(),
     canUndo: Boolean(undoPatch.length), canRedo: Boolean(redoPatch.length)
   });
-  workspace?.patchButtons(!session && !busy && undoPatch.length>0,!session && !busy && redoPatch.length>0);
+  workspace?.patchButtons(!patchLocked() && undoPatch.length>0,!patchLocked() && redoPatch.length>0);
 }
 
 const dmxKey = document.querySelector('meta[name="lichtregie-session"]').content;
@@ -1406,7 +1434,7 @@ function renderAddAddress() {
   addDevice.elements.fixtureStart.disabled = !deviceProfiles[addDevice.elements.fixtureProfile.value].offsets;
 }
 function addFixture() {
-  if (state.fixtures.length >= fixtureLimit || session || busy) return;
+  if (state.fixtures.length >= fixtureLimit || patchLocked()) return;
   const {fixtureName, fixtureProfile, fixtureStart} = addDevice.elements;
   const name = fixtureName.value.trim();
   if (!name) {
@@ -1438,7 +1466,7 @@ function addFixture() {
   }
 }
 function removeFixture(index) {
-  if (session || busy) return;
+  if (patchLocked()) return;
   const fixture = state.fixtures[index];
   if (fixture) deleteDevices([fixture.id]);
 }
@@ -1603,7 +1631,7 @@ function renderOutputSettings() {
   if ([...targets.options].some(option => option.value === before)) targets.value = before;
   field("dmx-refresh").disabled = Boolean(session || busy || portScan);
   const chosen = targetUniverse();
-  field("dmx-configure").disabled = !chosen || Boolean(session || busy);
+  field("dmx-configure").disabled = !chosen || patchLocked();
   field("dmx-assignment-probe").disabled = chosen?.kind !== "usb" || Boolean(session || busy);
   renderOutputStatus();
 }
@@ -1639,23 +1667,15 @@ function status(label, level = "info") {
 }
 function renderDmx() {
   const toggle = field("dmx-toggle");
-  const canAuthorizeHere = Boolean(window.lichtregie?.authorizeLocalWorkspace && !workstation?.remoteOnly);
-  toggle.disabled = busy || Boolean(session && incidentMode==="incident") ||
-    (!session && (!workstation || (!canAuthorizeHere && (workstation.mode!=="local" || !workstation.authorized))));
-  toggle.textContent = busy ? (session ? "DMX wird gestoppt …" : "DMX wird gestartet …") : session ? "DMX stoppen" : "DMX starten";
+  toggle.checked = outputWanted;
+  toggle.disabled = busy || Boolean(session && incidentMode==="incident");
   toggle.dataset.live = String(Boolean(session));
   window.lichtregie?.reportOutput?.(Boolean(session));
-  toggle.title = workstation?.mode==="remote" ? (canAuthorizeHere ? "Zum normalen Betrieb wechseln" : "Im Remote-Modus gesperrt") :
-    workstation?.authorized ? "" : canAuthorizeHere ? "Diesen Lichtrechner einmalig freigeben" : "Veranstaltungsarbeitsplatz unter Projekte registrieren";
-  attachIcon(toggle, session ? "stop" : "plug");
   const detailElement = field("dmx-problem-detail");
   const detail = outputProblem.split("\n").map(line=>localize(line)).join("\n");
   if (detailElement.textContent !== detail) detailElement.textContent = detail;
   field("dmx-problem-banner").hidden = !outputProblem;
-  field("manual-patch").disabled = Boolean(session || busy);
-  const mode = field("dmx-mode");
-  mode.textContent = session ? "DMX aktiv" : "DMX aus";
-  mode.dataset.active = String(Boolean(session));
+  field("manual-patch").disabled = patchLocked();
   renderInterfaceChip();
   renderTransport();
   renderMonitor();
@@ -1663,22 +1683,13 @@ function renderDmx() {
   if (view === "patch") updatePatchGrid();
   if (view === "outputs") renderOutputSettings();
 }
-const documentedDmxModeHints = {
-  "Stairville:LED Bar 240/8 RGB": {
-    footprints: [5],
-    text: "Stairville LED Bar 240/8 RGB · Für Dauerlicht am Gerät und im Patch den 3-Kanal-Modus wählen."
-  },
-  "Fun Generation:SePAR Quad LED RGBW": {
-    footprints: [6, 8],
-    text: "Fun Generation SePAR Quad LED RGBW · Für Dauerlicht am Gerät und im Patch den 4-Kanal-Modus wählen."
-  }
-};
 function refreshPorts() {
   if (portScan) return portScan;
   const note = field("dmx-ports-status");
   note.textContent = "USB-Anschlüsse werden gesucht …";
-  usbPorts = [];
-  portScan = Promise.allSettled([request("/ports"),request("/eurolite-usb")]).then(([serial, direct]) => {
+  // While DMX runs, the direct USB driver belongs to the output; its last result stays valid.
+  const running = Boolean(session);
+  portScan = Promise.allSettled([request("/ports"),running ? {supported:directUsbSupported,devices:directUsbCandidates} : request("/eurolite-usb")]).then(([serial, direct]) => {
     if (direct.status === "fulfilled") directUsbSupported = direct.value.supported;
     directUsbCandidates = direct.value?.devices ?? [];
     usbPorts = [...(serial.value ?? []), ...directUsbCandidates.filter(item => item.path).map(item => ({...item,direct:true}))];
@@ -1705,15 +1716,25 @@ function interfaceStatus() {
   const network=state.universes.filter(item=>item.kind==="artnet" || item.kind==="sacn");
   const candidates=usbPorts.filter(port=>port.direct || port.vendorId);
   const assigned=usbUniverses.map(item=>assignedUsbPort(item,usbPorts)).filter(Boolean);
-  if (session) return {state:"running",text:assigned[0] ? `DMX läuft · ${interfaceName(assigned[0])}` : network.length ? "DMX läuft · Netzwerk" : "DMX läuft"};
+  const protocol=usbUniverses.find(item=>assignedUsbPort(item,usbPorts))?.profile;
+  const assignedName=protocol==="usb-dmx-pro" ? "USB-DMX Pro" : "EUROLITE MK2";
+  if (session) {
+    const lost=session.missing.length, name=assigned[0] ? `DMX läuft · ${assignedName}` : network.length ? "DMX läuft · Netzwerk" : "DMX läuft";
+    return lost ? {state:"found",text:lost>1 ? `DMX läuft · ${lost} Interfaces fehlen` : "DMX läuft · 1 Interface fehlt",
+      detail:"Die übrigen Universen laufen. Das fehlende Interface wird nach dem Anstecken von selbst übernommen."} : {state:"running",text:name,detail:"Das Licht folgt dem Pult. Klicken für die Einstellungen der DMX-Ausgabe."};
+  }
+  if (!outputWanted) return {state:"off",text:"DMX ausgeschaltet",detail:"Klicken, um die Ausgabe unter DMX-Ausgabe wieder einzuschalten."};
+  if (busy) return {state:"checking",text:"DMX wird verbunden …"};
+  if (workstation?.mode==="remote") return {state:"none",text:"Vorbereitung ohne Licht",detail:"Im Vorbereitungsmodus wird kein echtes Licht angesteuert."};
+  if (outputProblem) return {state:"error",text:"DMX wartet · Grund ansehen",detail:outputProblem.split("\n")[0]};
   if (!portScanComplete && portScan) return {state:"checking",text:"Interface wird gesucht …"};
   if (usbUniverses.length > 1) {
     const complete = assigned.length === usbUniverses.length && new Set(assigned).size === assigned.length;
     return {state:complete ? "ready" : "found", text:`USB-Interfaces: ${new Set(assigned).size} von ${usbUniverses.length} bereit`,
       detail:complete ? "Alle zugeordneten USB-Interfaces sind angeschlossen." : "Prüfe fehlende oder doppelte Zuordnungen unter DMX-Ausgabe."};
   }
-  if (assigned.length) return {state:"ready",text:`Interface bereit · ${interfaceName(assigned[0])}`,
-    detail:"Das zugeordnete DMX-Interface ist angeschlossen. Die Ausgabe startet im Blackout. Gib das Licht danach über „Licht einschalten“ frei."};
+  if (assigned.length) return {state:"ready",text:`Interface bereit · ${assignedName}`,
+    detail:workstation?.authorized ? "Die Ausgabe startet gleich von selbst." : "Dieser Computer darf noch kein echtes Licht steuern. Klicken, um ihn freizugeben."};
   if (usbUniverses.length && candidates.length) return {state:"found",text:`Interface erkannt · ${interfaceName(candidates[0])} · anderer Anschluss zugeordnet`,
     detail:"Das zugeordnete Interface fehlt, aber ein anderes ist angeschlossen. Unter DMX-Ausgabe neu zuordnen."};
   if (candidates.length) return {state:"found",text:`Interface erkannt · ${interfaceName(candidates[0])} · noch nicht zugeordnet`,
@@ -1731,11 +1752,11 @@ function renderInterfaceChip() {
   if (field("interface-text").textContent!==localize(text)) field("interface-text").textContent=text;
   chip.title=detail ? localize(detail) : "";
 }
-field("interface-chip").addEventListener("click",()=>showView("outputs"));
-setInterval(()=>{
-  if (!session && !busy && document.visibilityState==="visible") void refreshPorts();
-},10000);
-setTimeout(()=>{ if (!session && !busy) void refreshPorts(); },1500);
+field("interface-chip").addEventListener("click",()=>{
+  if (!session && interfaceStatus().state==="ready" && !workstation?.authorized && authorizeComputer()) return;
+  showView("outputs");
+});
+setInterval(()=>void watchOutput(),1000);
 
 function refreshInterfaces() {
   void refreshPorts();
@@ -1787,8 +1808,11 @@ async function offerDocumentedRanges() {
   const lines=models.map(item=>`${item.fixture.definition.model} (${gaps.filter(other=>other.source===item.source).map(other=>other.fixture.shortName || other.fixture.name).join(", ")}): `+
     localize(`${item.open[0]} bis ${item.open[1]} = offen.`)+" "+localize(item.certain ? "So dokumentiert." : "Die Quelle ist sich hier nicht ganz sicher. Prüfe einmal, ob die Lampe ruhig leuchtet.")+` ${item.source}`);
   const project=state;
-  if (!await ask(localize("Für diese Scheinwerfer fehlt im Projekt der Wert für Dauerlicht ohne Blitzen. Dokumentierte Werte übernehmen?")+"\n\n"+lines.join("\n"),"Übernehmen")) return;
+  // Agreed once on this computer: the same model is not asked about again.
+  const agreedKey="pgb-light-documented-ranges",agreed=(()=>{try{return JSON.parse(localStorage.getItem(agreedKey)) || [];}catch{return [];}})();
+  if (!models.every(item=>agreed.includes(item.source)) && !await ask(localize("Für diese Scheinwerfer fehlt im Projekt der Wert für Dauerlicht ohne Blitzen. Dokumentierte Werte übernehmen?")+"\n\n"+lines.join("\n"),"Übernehmen")) return;
   if (state!==project || session || busy) return;
+  try{localStorage.setItem(agreedKey,JSON.stringify([...new Set([...agreed,...models.map(item=>item.source)])]));}catch{}
   for (const {fixture,open} of gaps) {
     applyDocumentedShutter(fixture.definition,open);
     lightkeyWorkspace.setShutterRange(fixture.id,open);
@@ -1796,84 +1820,195 @@ async function offerDocumentedRanges() {
   invalidatePatchHistory();
   persist();
 }
-async function startDmx(loginTest=false) {
+/* The DMX output runs by itself: as soon as a matching interface is there, the light follows the desk.
+   One switch (DMX-Ausgabe → "DMX automatisch ausgeben") turns it off on this computer. */
+const outputSwitchKey="pgb-light-dmx-output";
+let outputWanted=(()=>{try{return localStorage.getItem(outputSwitchKey)!=="off";}catch{return true;}})();
+let autoReady=false,watching=false,retryAt=0,nextScan=0,refusedKey="",authorizationAsked=false,litShow=null;
+const declinedRanges=new Set();
+async function setOutput(on) {
+  outputWanted=on;
+  refusedKey="";
+  retryAt=nextScan=0;
+  authorizationAsked=false;
+  if (on) declinedRanges.clear();
+  else {
+    await stopDmx();
+    // A held signal or the emergency mode keeps the output on.
+    if (session) outputWanted=true;
+    else { outputProblem="";status("DMX-Ausgabe ausgeschaltet"); }
+  }
+  try{localStorage.setItem(outputSwitchKey,outputWanted?"on":"off");}catch{}
+  renderDmx();
+  if (on) await watchOutput();
+}
+/** Asks once whether this computer may control real light (the desktop app shows its own question). */
+function authorizeComputer() {
+  if (workstation?.authorized || workstation?.remoteOnly || workstation?.mode==="remote" || !window.lichtregie?.authorizeLocalWorkspace) return false;
+  authorizationAsked=true;
+  remoteWorkspace?.leaveRemote();
+  return true;
+}
+const outputPaused=()=>busy || tester || dailyTestRun || incidentFrames || incidentMode!=="show" || !field("login-banner").hidden ||
+  Boolean(document.querySelector("dialog[open]"));
+async function watchOutput() {
+  if (watching || !autoReady || outputPaused()) return;
+  watching=true;
+  try {
+    const now=performance.now();
+    if ((!session || session.missing.length) && now>=nextScan) { nextScan=now+3000;await refreshPorts(); }
+    if (outputPaused()) return;
+    if (session) {
+      const {ready}=outputRoutes(state,usbPorts,session.usb);
+      if (!ready.length) await stopDmx();
+      else if (outputKey(state,ready)!==session.key) await reopenOutput();
+      return;
+    }
+    if (!outputWanted || appLock?.mode==="full" || !workstation || workstation.mode==="remote" || workstation.remoteOnly) return;
+    if (!portScanComplete && !outputRoutes(state,usbPorts).ready.length) return;
+    if (!outputRoutes(state,usbPorts).ready.length) {
+      if (isDemo() || !matchingInterface(state,usbPorts)) {
+        // Nothing to connect: an old error message would only confuse.
+        if (outputProblem) { outputProblem="";renderDmx(); }
+        return;
+      }
+      if (now<retryAt || (workstation.authorized && !await assignInterface())) return;
+    }
+    if (now<retryAt) return;
+    const {ready}=outputRoutes(state,usbPorts);
+    if (ready.length && outputKey(state,ready)===refusedKey) return;
+    if (!workstation.authorized) { if (!authorizationAsked) authorizeComputer();return; }
+    await startDmx({quiet:true});
+  } finally { watching=false; }
+}
+/** The demo show belongs to an invented rig: it never takes over a real interface by itself. */
+const isDemo=()=>state.projectName==="Demo-Projekt" || state.fixtures.some(fixture=>String(fixture.id).startsWith("demo-"));
+async function assignInterface() {
+  const match=isDemo() ? null : matchingInterface(state,usbPorts);
+  if (!match) return false;
+  const project=state,{port,universe}=match;
+  let profile="eurolite-direct";
+  busy=true;renderDmx();
+  try {
+    if (!port.direct) {
+      await request("/probe",{path:port.path,profile:"eurolite-mk2",identity:port.identity});
+      // Only a USB-DMX Pro answers this question; everything else with this chip is driven like the EUROLITE MK2.
+      profile=await request("/probe",{path:port.path,profile:"usb-dmx-pro",identity:port.identity}).then(()=>"usb-dmx-pro",()=>"eurolite-mk2");
+    }
+  } catch (error) {
+    retryAt=performance.now()+4000;
+    outputProblem=error.message;
+    return false;
+  } finally { busy=false;renderDmx(); }
+  if (state!==project) return false;
+  const next=normalizeUniverse({...universe,kind:"usb",path:port.path,identity:port.identity,profile});
+  if (!next) return false;
+  rememberPatch();
+  state.universes=state.universes.map(item=>item.id===next.id ? next : item);
+  patchedDevicesChanged();
+  status(`${interfaceName(port)} · ${localize("automatisch zugeordnet")}: ${next.name}`);
+  return true;
+}
+/** Patch, project or interfaces changed while the light is on: open the outputs again and hold the picture meanwhile. */
+async function reopenOutput() {
+  const current=session,hold=current.lastFrames;
+  busy=true;
+  clearInterval(transmission);
+  transmission=null;
+  try { await request("/outputs/stop",{id:current.id,safeFrames:hold}); } catch { /* The connection was already gone. */ }
+  session=null;
+  busy=false;
+  await startDmx({quiet:true,hold});
+  if (!session) forgetSession();
+}
+/** Fixtures without a documented safe value stay dark instead of blocking the whole rig. */
+let blockedCache=new WeakMap();
+function outputBlock(fixture) {
+  if (!fixture.definition) return "";
+  const modes=blockedCache.get(fixture.definition) ?? new Map(),mode=fixture.profileRef?.modeId;
+  if (!modes.has(mode)) {
+    let problem="";
+    try { assertSafeProfiles([fixture]); } catch (error) { problem=error.message; }
+    modes.set(mode,problem);
+    blockedCache.set(fixture.definition,modes);
+  }
+  return modes.get(mode);
+}
+function sendable(show) {
+  const allowed=show.fixtures.map(fixture=>!outputBlock(fixture));
+  return allowed.every(Boolean) ? show : {...show,fixtures:show.fixtures.filter((_,index)=>allowed[index]),lights:show.lights.filter((_,index)=>allowed[index])};
+}
+function outputFrames(show,...rest) {
+  const universeIds=rest[4],frames=outputUniverseLevels(sendable(show),...rest);
+  // A universe that was just removed from the project stays dark until the outputs are opened again.
+  for (const id of universeIds ?? []) frames[id] ??= Array(512).fill(0);
+  return frames;
+}
+async function startDmx({loginTest=false,quiet=false,hold=null}={}) {
   cancelLoginTest?.();
   if(loginTest && (!loginAllowed() || appLock?.locked!==false)) return;
   if (busy || session) return;
-  if (!workstation?.authorized || workstation.mode==="remote") {
-    // Instead of sending people to a settings area: ask right here (the desktop app shows its own confirmation).
-    if (workstation?.remoteOnly || !window.lichtregie?.authorizeLocalWorkspace) {
-      status(workstation?.mode==="remote" ? "Im Vorbereitungsmodus wird kein echtes Licht angesteuert." : "Die DMX-Ausgabe ist nur in der Desktop-App möglich.","warning");
-      return;
-    }
-    remoteWorkspace?.leaveRemote();
-    status(workstation?.mode==="remote" ? "Bestätige den Wechsel zum normalen Betrieb, dann „DMX starten“ erneut drücken." :
-      "Bestätige einmalig, dass dieser Computer das Licht steuern darf, dann „DMX starten“ erneut drücken.","warning");
-    return;
+  if (!workstation?.authorized || workstation.mode==="remote") return;
+  if (!loginTest && !declinedRanges.has(state.showId)) {
+    declinedRanges.add(state.showId);
+    await offerDocumentedRanges();
   }
-  if (!loginTest) await offerDocumentedRanges();
   if (busy || session) return;
-  outputProblem = "";
+  const project=state,dark=state.blackout,again=litShow===state.showId;
   busy = true;
   renderDmx();
-  let nextView = "patch";
+  let nextView = "patch",connecting=false,key="";
   try {
     checkFixturePatch(state.fixtures);
-    const used = new Set(state.fixtures.filter(fixture => occupied(fixture).length).map(fixture => fixture.universe));
-    if (!used.size) throw Error("Füge zuerst ein Gerät mit gültiger DMX-Adresse hinzu.");
-    let destinations = state.universes.filter(item => used.has(item.id) && item.kind !== "virtual")
-      .map(({id, name, ...route}) => ({universe: id, ...route}));
+    let {ready,missing}=outputRoutes(state,usbPorts);
+    key=outputKey(state,ready);
     nextView = "outputs";
-    if (loginTest) {
-      destinations=destinations.filter(route=>assignedUsbPort(route,usbPorts));
-    }
-    if (!destinations.length) throw Error("Ordne einem gepatchten Universum einen physischen DMX-Ausgang zu.");
+    if (!ready.length) throw Error(missing.length ? "Das zugeordnete DMX-Interface ist nicht angeschlossen." : "Ordne einem gepatchten Universum einen physischen DMX-Ausgang zu.");
+    if (loginTest) ready=ready.filter(item=>item.kind==="usb");
+    if (!ready.length) throw Error("Ordne einem gepatchten Universum einen physischen DMX-Ausgang zu.");
+    let destinations=ready.map(({id, name, ...route}) => ({universe: id, ...route}));
     const universeIds = new Set(destinations.map(output => output.universe));
     const activeFixtures = state.fixtures.filter(fixture => universeIds.has(fixture.universe) && occupied(fixture).length);
     nextView = "patch";
-    const modeHints = new Set();
-    const profileProblems = activeFixtures.flatMap(fixture => {
-      try { assertSafeProfiles([fixture]); return []; }
-      catch (error) {
-        const address = occupied(fixture)[0];
-        const model = fixture.definition?.model;
-        const hint = documentedDmxModeHints[`${fixture.definition?.manufacturer}:${model}`];
-        if (hint?.footprints.includes(profileMode(fixture)?.footprint)) modeHints.add(localize(hint.text));
-        const location = `U${String(fixture.universe).padStart(2,"0")}:${String(address).padStart(3,"0")}`;
-        return [`${location}${model ? " · " + model : ""} · ${localize(error.message)}`];
-      }
-    });
-    if (profileProblems.length) {
-      if (modeHints.size) profileProblems.push("", ...modeHints);
-      throw Error(profileProblems.join("\n"));
-    }
+    blockedCache=new WeakMap();
+    for (const fixture of activeFixtures) assertShowFixture(fixture);
+    const skipped=activeFixtures.filter(outputBlock);
+    if (skipped.length===activeFixtures.length) throw Error([...new Set(skipped.map(fixture=>localize(outputBlock(fixture))))].join("\n"));
+    connecting=true;
+    nextView = "outputs";
     if (!inventorySnapshot) {
       if (!await refreshInventory() && !loginTest) {
-        nextView = "outputs";
         throw Error("Die Anlagenfreigaben konnten nicht gelesen werden. Prüfe den Inventarzugriff und versuche es erneut.");
       }
     }
-    nextView = "outputs";
     if (destinations.some(route => route.kind === "usb" && route.identity)) {
       await refreshPorts();
       destinations = resolveUsbRoutes(destinations,usbPorts);
     }
     if(loginTest && (!inventorySnapshot || !await loginUnlocked() ||
       appLock?.locked!==false || !loginAllowed())) return;
-    status("DMX-Ausgänge werden geöffnet …");
-    const lastFrames = outputUniverseLevels({...state, blackout:true},0,null,null,null,universeIds);
-    const ready=await request("/outputs/start", {outputs:destinations,frames:lastFrames,safeFrames:lastFrames,fixturePatch:incidentFixturePatch(activeFixtures)});
+    if (state!==project || (!loginTest && !outputWanted)) return;
+    const safeFrames = outputFrames({...state, blackout:true},0,null,null,null,universeIds);
+    const first = Object.fromEntries(Object.entries(safeFrames).map(([id,levels])=>[id,hold?.[id] ?? levels]));
+    const open=await request("/outputs/start", {outputs:destinations,frames:first,safeFrames,
+      fixturePatch:incidentFixturePatch(activeFixtures.filter(fixture=>!outputBlock(fixture)))});
     state.blackout = true;
-    session = {id:ready.id,destinations,universeIds,lastFrames:ready.frames || lastFrames,lastSentAt:Date.now(),sending:false,dailyReady:!ready.mode};
-    if (ready.mode) {
+    session = {id:open.id,showId:state.showId,destinations,universeIds,key,missing,usb:new Map(destinations.filter(route=>route.kind==="usb").map(route=>[route.universe,ready.find(item=>item.id===route.universe).path])),
+      lastFrames:open.frames || first,lastSentAt:Date.now(),sending:false,dailyReady:!open.mode};
+    refusedKey="";
+    outputProblem = skipped.length ? localize("Diese Geräte bleiben dunkel, weil ein sicherer Wert fehlt:")+"\n"+skipped.map(fixture=>`${fixture.shortName || fixture.name}: ${localize(outputBlock(fixture))}`).join("\n") : "";
+    if (open.mode) {
       incidentPlanAvailable=true;
-      applyApprovedOutput(ready);
+      applyApprovedOutput(open);
     }
     transmission = setInterval(transmit, 40);
   } catch (error) {
-    outputProblem = error.message;
-    showView(nextView);
-    status(error.message,"error");
+    if (connecting) retryAt=performance.now()+4000; else refusedKey=key;
+    if (outputProblem!==error.message) {
+      outputProblem = error.message;
+      if (!quiet) showView(nextView);
+      status(error.message,"error");
+    }
   } finally {
     busy = false;
     if (session) {
@@ -1886,12 +2021,13 @@ async function startDmx(loginTest=false) {
         if(session===owner && !busy && !incidentFrames && incidentMode==="show") {
           if(!open || !loginAllowed() || !beginDailyTest(true,true)) await stopDmx();
         }
-      } else if (lightkeyWorkspace.startScene()) {
-        session.dailyReady = false;
-        state.blackout = false;
-        status("DMX aktiv · Startszene wird ausgegeben");
       } else {
-        status("DMX aktiv · Blackout · Klicke auf „Licht einschalten“ und wähle einen Cue.");
+        // The light follows the desk at once. After a short interruption a blackout stays a blackout.
+        session.dailyReady = false;
+        state.blackout = again && dark;
+        const scene = !again && lightkeyWorkspace.startScene();
+        litShow = state.showId;
+        status(scene ? "DMX läuft · Startszene wird ausgegeben" : state.blackout ? "DMX läuft · Blackout" : "DMX läuft · das Licht folgt dem Pult");
       }
     }
     renderDmx();
@@ -1919,8 +2055,9 @@ async function transmit() {
     }
     const run = dailyTestRun?.physical ? dailyTestRun : null;
     const elapsed = run && now-run.started;
-    const frames = incidentFrames || (run ? dailyTestFrames(run.baseline,run.plan,elapsed,state.master) :
-      outputUniverseLevels(shown?{...state,lights:shown}:state,(now-liveClock)/1000,tester,mixer.mix,pulse,current.universeIds));
+    // Another project was just opened: keep the last picture until its own outputs are ready.
+    const frames = incidentFrames || (current.showId!==state.showId ? current.lastFrames : run ? dailyTestFrames(run.baseline,run.plan,elapsed,state.master) :
+      outputFrames(shown?{...state,lights:shown}:state,(now-liveClock)/1000,tester,mixer.mix,pulse,current.universeIds));
     const sent=await request("/outputs/frame", {id: current.id, frames});
     if (session === current) {
       current.lastSentAt = Date.now();
@@ -1952,6 +2089,9 @@ async function transmit() {
       outputProblem = error.message;
       if (dailyTestRun?.physical) endDailyTest("error",{reason:error.message.slice(0,2000)});
       forgetSession();
+      // Unplugged? The output comes back by itself as soon as the interface answers again.
+      retryAt=performance.now()+1500;
+      nextScan=0;
       renderDmx();
       status(error.message,"error");
     }
@@ -1972,7 +2112,7 @@ async function stopDmx() {
   renderDmx();
   try {
     await request("/outputs/stop", {id:session.id,
-      safeFrames:outputUniverseLevels({...state,blackout:true},0,null,null,null,session.universeIds)});
+      safeFrames:outputFrames({...state,blackout:true},0,null,null,null,session.universeIds)});
     if (dailyTestRun?.physical) endDailyTest("interrupted",{baseline:true,reason:"Die DMX-Ausgabe wurde beendet."});
     status("DMX-Ausgabe aus");
   } catch (error) {
@@ -2105,7 +2245,7 @@ field("dmx-universe-target").addEventListener("change", () => {
 });
 field("dmx-configure").addEventListener("click", () => {
   const universe = targetUniverse();
-  if (universe && !session && !busy) configureUniverse(universe, false, selectedOutputMethod);
+  if (universe && !patchLocked()) configureUniverse(universe, false, selectedOutputMethod);
 });
 field("dmx-assignment-probe").addEventListener("click", async () => {
   const universe = targetUniverse();
@@ -2118,7 +2258,7 @@ field("dmx-refresh").addEventListener("click", () => {
   void refreshInterfaces();
   renderEurolitePath();
 });
-field("dmx-toggle").addEventListener("click", () => session ? stopDmx() : startDmx());
+field("dmx-toggle").addEventListener("change", event => void setOutput(event.target.checked));
 let preferredUniverse = 1;
 const library = mountFixtureLibrary(field("fixture-library"), {
   onPatch: addProfileDevices, request,
@@ -2229,8 +2369,8 @@ async function applyApprovedRelease(release) {
   if (checked.errors.length) throw Error(["Übernahme wegen inkompatibler Geräte blockiert.",...checked.errors].join("\n"));
   const sizes=project=>[Object.keys(project.lightkey?.cues ?? {}).length || project.cues.length,Object.keys(project.lightkey?.presets ?? {}).length || project.presets.length];
   const programmed=applyShowProgramming(localProjectWithInventory(),incoming);
-  if (!confirm([`Freigegebene Revision ${release.revision} mit ${sizes(incoming)[0]} Szenen und ${sizes(incoming)[1]} Presets übernehmen?`,
-    "Die aktive Projektdatei wird vor der Übernahme gesichert. Die DMX-Ausgabe startet erst auf Anforderung.",...checked.notices].join("\n"))) return false;
+  if (!await ask([`Freigegebene Revision ${release.revision} mit ${sizes(incoming)[0]} Szenen und ${sizes(incoming)[1]} Presets übernehmen?`,
+    "Die aktive Projektdatei wird vor der Übernahme gesichert. Bei angeschlossenem Interface folgt das Licht danach der neuen Fassung.",...checked.notices].join("\n"))) return false;
   const previous=JSON.stringify(state);
   localStorage.setItem(backupKey,previous);
   localStorage.setItem(storageKey,JSON.stringify(programmed));
@@ -2448,9 +2588,9 @@ const commands = createCommands({
     "search.area":()=>workspace.openSearch("area"),"search.global":()=>workspace.openSearch(),
     "print.preview":openWorkspacePrint,"print.keyboard":()=>printCenter.open({report:"keyboard"}),
     "edit.new":()=>workspace.navigate("add-fixture"),
-    "edit.undo":()=>view==="live" ? lightkeyWorkspace.undo() : !session && !busy && undoPatch.length ? stepPatch(undoPatch,redoPatch) : false,
-    "edit.redo":()=>view==="live" ? lightkeyWorkspace.redo() : !session && !busy && redoPatch.length ? stepPatch(redoPatch,undoPatch) : false,
-    "edit.duplicate":()=>!session && !busy && selected.size ? duplicateDevices([...selected].map(index=>state.fixtures[index].id)) : false,
+    "edit.undo":()=>view==="live" ? lightkeyWorkspace.undo() : !patchLocked() && undoPatch.length ? stepPatch(undoPatch,redoPatch) : false,
+    "edit.redo":()=>view==="live" ? lightkeyWorkspace.redo() : !patchLocked() && redoPatch.length ? stepPatch(redoPatch,undoPatch) : false,
+    "edit.duplicate":()=>!patchLocked() && selected.size ? duplicateDevices([...selected].map(index=>state.fixtures[index].id)) : false,
     "edit.select-all":()=>lightkeyWorkspace.selectAll(),
     "workspace.live":openPlay,"workspace.setup":openBuild,"workspace.patch":()=>showView("patch"),
     "workspace.outputs":()=>showView("outputs"),"workspace.keyboard":()=>jump("settings","keyboard-settings"),
@@ -2493,7 +2633,7 @@ workspace = mountWorkspace(root,{navigation:nav,simpleNavigation:simpleNav,simpl
     })
   },
   inspect:()=>inspectedDevices([...selected].map(index=>state.fixtures[index]).filter(Boolean),inventorySnapshot,currentInstallation,
-    selected.size && !session && !busy ? ()=>editDevices([...selected].map(index=>state.fixtures[index].id)) : null),
+    selected.size && !patchLocked() ? ()=>editDevices([...selected].map(index=>state.fixtures[index].id)) : null),
   overview:()=>({
     metrics:workspaceCounts(deskNames(),inventorySnapshot,library.getProfiles(),session?.destinations || [],notices),
     lists:[
@@ -2554,9 +2694,9 @@ musicWorkspace=mountMusicWorkspace(field("music-desk"),{
 });
 musicWorkspace.reload(state.musicShow);
 function assertImportAllowed() {
-  if (session || busy) throw Error("Beende zuerst die DMX-Ausgabe.");
+  editingPatch();
 }
-function applyLightkeyImport(result) {
+async function applyLightkeyImport(result) {
   assertImportAllowed();
   const profiles = result.profiles.map(normalizeProfile);
   const known = new Set(state.fixtures.map(fixture => fixture.id));
@@ -2570,7 +2710,7 @@ function applyLightkeyImport(result) {
   try {
     checkFixturePatch([...state.fixtures, ...added], universes);
   } catch (error) {
-    if (!window.confirm(localize("Die Lightkey-Adressen überschneiden sich mit vorhandenen Geräten:") + "\n" + error.message + "\n\n" +
+    if (!await ask(localize("Die Lightkey-Adressen überschneiden sich mit vorhandenen Geräten:") + "\n" + error.message + "\n\n" +
         localize("Die Lightkey-Geräte stattdessen in freie virtuelle Universen legen? Du kannst sie danach im Patch zuordnen."))) throw Error("Import abgebrochen.");
     const used = new Set(universes.map(item => item.id));
     const remap = new Map();
@@ -2615,8 +2755,8 @@ function applyLightkeyImport(result) {
   return new Set([...known, ...added.map(fixture => fixture.id)].filter(fixtureId => result.fixtures.some(fixture => fixture.id === fixtureId)));
 }
 lightkeyWorkspace=mountLightkeyWorkspace(field("lightkey-desk"),{
-  startOutput:()=>{ if (session) lightkeyWorkspace.setLive(true); else void startDmx(); },
-  stopOutput:()=>void stopDmx(),
+  startOutput:()=>{ if (session) lightkeyWorkspace.setLive(true); else void setOutput(true); },
+  stopOutput:()=>void setOutput(false),
   extras:field("desk-extras"),
   menuNodes:[field("ai-order"),field("ai-scene")],
   openPatch:()=>workspace.navigate("patch"),
@@ -2672,7 +2812,7 @@ streamDeck=mountStreamDeck(field("streamdeck-content"),{
       case "back": return {label:localize("Zurück"),sub:lightkeyWorkspace?.goTarget(-1) ?? "",ready:ready && Boolean(lightkeyWorkspace?.goTarget(-1))};
       case "blackout": return {label:localize(state.blackout?"Licht ein":"Licht aus"),active:state.blackout,color:"#3a3a40",ready};
       case "master-up": case "master-down": return {label:"Master",sub:`${Math.round(state.master)} %`,level:state.master/100,ready:Boolean(session) && !incidentFrames};
-      case "dmx": return {label:localize(session?"DMX stoppen":"DMX starten"),active:Boolean(session),color:"#973b3d",ready:!busy};
+      case "dmx": return {label:localize(outputWanted?"DMX ausschalten":"DMX einschalten"),active:Boolean(session),color:"#973b3d",ready:!busy};
       case "emergency": return {label:localize("Notfall"),sub:localize(incidentFrames?"AKTIV":"2 s halten"),active:Boolean(incidentFrames),ready:Boolean(session)};
       default: return lightkeyWorkspace?.feedback(action) ?? {};
     }
@@ -2680,7 +2820,7 @@ streamDeck=mountStreamDeck(field("streamdeck-content"),{
   run:action=>{
     if (appLock?.mode==="full" && action.type!=="emergency") return localize("PGB Light ist gesperrt.");
     if (action.type.startsWith("lightkey-")) return lightkeyWorkspace?.control(action) ?? true;
-    if (action.type==="dmx") { session ? stopDmx() : startDmx(); return true; }
+    if (action.type==="dmx") { void setOutput(!outputWanted); return true; }
     if (action.type==="emergency") {
       if (!session) return localize("Ohne laufende DMX-Ausgabe gibt es kein Signal zum Halten.");
       if (incidentFrames) return true;
@@ -2792,14 +2932,9 @@ field("language").value=uiLanguage;
 field("language").addEventListener("change",async event=>{
   const control=event.currentTarget;
   if (control.value===uiLanguage) return;
-  if (session || busy) {
-    control.value=uiLanguage;
-    field("language-status").textContent=localize("Beende die DMX-Ausgabe vor dem Sprachwechsel.");
-    return;
-  }
   const next=control.value;
   const english=next==="en";
-  const ok=window.confirm(english?"PGB Light restarts to change the language. Your project is saved first. Restart now?":
+  const ok=await ask(english?"PGB Light restarts to change the language. Your project is saved first. Restart now?":
     "PGB Light wird für den Sprachwechsel neu gestartet. Dein Projekt wird vorher gespeichert. Jetzt neu starten?");
   if (!ok) { control.value=uiLanguage; return; }
   try {
@@ -3717,7 +3852,7 @@ configurePhonePhoto({request:(action,body)=>localPost("/phone-photo",{action,bod
 const aiDialogs=createAiDialogs({
   request:(name,body)=>localPost(name==="document" ? "/local-assistant/document" : "/ai-tools/"+name,body,name==="ocr" || name==="document" ? 150000 : 600000),
   // The page sends the DMX frames itself, so nothing here may keep it busy while the output is running.
-  assertIdle:()=>{ if (session || busy) throw Error("Während der DMX-Ausgabe werden keine Bilder ausgewertet. Beende zuerst die Ausgabe."); },
+  assertIdle:()=>{ if (session || busy) throw Error("Während der DMX-Ausgabe werden keine Bilder ausgewertet. Schalte dafür unter DMX-Ausgabe die Ausgabe kurz aus."); },
   aiReady:()=>localPost("/ai/builtin/status",{},5000).then(answer=>answer.installed===true,()=>false)
 });
 function draftAllowed() {
@@ -3840,10 +3975,10 @@ projectLibrary=mountProjectLibrary(field("start-content"),{
   async buildService() {
     const response=await fetch("/vorlagen/gottesdienst.lightkeyproj",{cache:"no-store"});
     if (!response.ok) throw Error("Die Lightkey-Vorlage für den Gottesdienst fehlt in dieser Installation.");
-    const counts=lightkeyWorkspace.importBytes(new Uint8Array(await response.arrayBuffer()),"PGB-Gottesdienst.lightkeyproj",{ask:false,report:false});
+    const counts=await lightkeyWorkspace.importBytes(new Uint8Array(await response.arrayBuffer()),"PGB-Gottesdienst.lightkeyproj",{ask:false,report:false});
     if (!counts) throw Error("Die Lightkey-Vorlage konnte nicht übernommen werden.");
   },
-  blocked:()=>session || busy ? localize("Beende zuerst die DMX-Ausgabe, dann kannst du das Projekt wechseln.") :
+  blocked:()=>patchLocked() ? localize("Beende zuerst den laufenden Test oder das gehaltene Signal, dann kannst du das Projekt wechseln.") :
     workstation?.mode==="remote" ? localize("Du bist im Vorbereitungsmodus. Klicke oben auf „Zurück zum normalen Betrieb“, dann kannst du hier Projekte wechseln.") :
     appLock?.locked ? localize("PGB Light ist gesperrt.") : "",
   openLive:openPlay,
@@ -3859,7 +3994,7 @@ void projectLibrary.initialize().then(()=>{
   }
   void syncLoginOption().then(()=>{
     window.lichtregie?.onLoginTest?.(requestLoginTest);
-    void requestLoginTest();
+    void requestLoginTest().catch(()=>{}).then(()=>{ autoReady=true; });
   });
 });
 renderRig();

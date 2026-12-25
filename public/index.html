@@ -33,6 +33,7 @@
   <link rel="stylesheet" href="/stage-view.css">
   <link rel="stylesheet" href="/ai-tools.css">
   <link rel="stylesheet" href="/operator-design.css">
+  <link rel="stylesheet" href="/controls.css">
   <script src="/app.js" type="module"></script>
 </head>
 <body>
@@ -257,6 +258,8 @@
     <h2 id="lp-outputs-heading">DMX-Ausgabe</h2>
     <button type="button" data-dmx-refresh>Hardware neu suchen</button>
   </div>
+  <label class="pgb-switch-row"><input type="checkbox" role="switch" data-dmx-toggle checked>
+    <span><b>DMX automatisch ausgeben</b><small>Sobald ein passendes Interface angeschlossen ist, folgt das Licht dem Pult. Ausgeschaltet bleibt die Anlage unberührt.</small></span></label>
   <div class="lp-output-layout">
     <nav data-dmx-methods aria-label="Ausgabemethoden"></nav>
     <section class="lp-output-detail" aria-labelledby="lp-output-method-title">
@@ -378,7 +381,7 @@
     <details class="pgb-setting-group" data-daily-panel>
       <summary>RGBW- und Bewegungstest</summary>
       <label class="pgb-inline-check"><input type="checkbox" data-daily-auto disabled> Lichttest bei jeder Anmeldung automatisch starten</label>
-      <p class="lp-caption">Frühestens nach 65 Sekunden, nur bei entsperrtem Rechner und entsperrter App mit zugeordnetem USB-Interface. Der Test bewegt freigegebene Geräte und schaltet DMX nach 60 Sekunden aus. Ein manueller DMX-Start überspringt den Test.</p>
+      <p class="lp-caption">Frühestens nach 65 Sekunden, nur bei entsperrtem Rechner und entsperrter App mit zugeordnetem USB-Interface. Der Test bewegt freigegebene Geräte für 60 Sekunden. Danach folgt das Licht dem Pult.</p>
       <div class="lp-field">
         <button type="button" data-daily-preview>Vorschau starten</button>
         <button type="button" data-daily-physical disabled>Anlagentest starten</button>
@@ -415,7 +418,7 @@
       </select>
       <label for="pgb-accent">Akzentfarbe</label>
       <select id="pgb-accent" data-accent>
-        <option value="petrol">Petrol (PGB)</option><option value="blue">Blau</option><option value="green">Grün</option><option value="purple">Violett</option>
+        <option value="blue">Blau</option><option value="petrol">Petrol (PGB)</option><option value="green">Grün</option><option value="purple">Violett</option>
         <option value="orange">Orange</option><option value="cyan">Cyan</option>
       </select>
     </div>
@@ -563,7 +566,6 @@
   <div data-search-host></div>
   <footer class="lp-output">
     <div class="pgb-output-dock" role="group" aria-label="Globale Lichtausgabe">
-      <span class="lp-mode" data-dmx-mode>DMX aus</span>
       <button type="button" class="pgb-interface-chip" data-interface-chip data-state="checking" title="DMX-Interface: Zustand und Einrichtung">
         <span class="pgb-interface-dot" aria-hidden="true"></span><span data-interface-text>Interface wird gesucht …</span>
       </button>
@@ -575,7 +577,6 @@
           <output data-master-label hidden>100 %</output><span aria-hidden="true">%</span>
         </div>
         <button class="lp-black" type="button" data-black disabled>Licht aus</button>
-        <button type="button" data-dmx-toggle>DMX starten</button>
       </div>
     </div>
     <div class="pgb-status-bar">

@@ -111,7 +111,7 @@ export function mountProjectLibrary(host, {request, getProject, applyProject, em
   async function createDemo() {
     guard();
     const existing = projects.find(item => item.kind === "demo");
-    if (existing && !confirm("Es gibt schon ein Demo-Projekt. Ein weiteres anlegen? (Abbrechen öffnet das vorhandene.)")) return open(existing.id);
+    if (existing && !await ask("Es gibt schon ein Demo-Projekt. Ein weiteres anlegen? (Abbrechen öffnet das vorhandene.)")) return open(existing.id);
     await saveCurrent();
     await createFrom(demoProject(), {name: "Demo-Projekt", kind: "demo"});
     status("Demo-Projekt angelegt: 8 Geräte und 9 Szenen für einen Gottesdienst. Zum Ausprobieren in der Live-Ansicht.");
@@ -139,7 +139,7 @@ export function mountProjectLibrary(host, {request, getProject, applyProject, em
   // Rebuilds the protected Gottesdienst project from the Lightkey file (e.g. after an update brought new import features).
   async function rebuild(record) {
     guard();
-    if (!confirm(`„${record.name}“ neu aus der Lightkey-Datei erstellen? Das schreibgeschützte Projekt wird ersetzt; bearbeitbare Kopien bleiben unverändert.`)) return;
+    if (!await ask(`„${record.name}“ neu aus der Lightkey-Datei erstellen? Das schreibgeschützte Projekt wird ersetzt; bearbeitbare Kopien bleiben unverändert.`)) return;
     await saveCurrent();
     say("Gottesdienst-Projekt wird neu aus der Lightkey-Datei erstellt …");
     applyProject({...emptyProject(), projectName: "Gottesdienst (Lightkey)"});

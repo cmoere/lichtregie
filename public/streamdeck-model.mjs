@@ -9,7 +9,7 @@ export const keyActions = Object.freeze({
   blackout: {label: "Licht aus / ein", group: "Ausgabe", icon: "lampOff"},
   "master-up": {short: "Master +", label: "Grand Master +10 %", group: "Ausgabe", icon: "up"},
   "master-down": {short: "Master −", label: "Grand Master −10 %", group: "Ausgabe", icon: "down"},
-  dmx: {label: "DMX starten / stoppen", group: "Ausgabe", icon: "plug"},
+  dmx: {label: "DMX-Ausgabe ein / aus", group: "Ausgabe", icon: "plug"},
   "lightkey-cue": {label: "Cue auslösen", group: "Pult", icon: "bulb", target: "lightkeyCue"},
   "lightkey-preset": {label: "Preset schalten", group: "Pult", icon: "palette", target: "lightkeyPreset"},
   "lightkey-page": {label: "Live-Seite zeigen", group: "Pult", icon: "columns", target: "lightkeyPage"},
