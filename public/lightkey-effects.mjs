@@ -20,7 +20,9 @@ export const fadeCurves = Object.freeze({
   slow: t => t * t
 });
 export const curveNames = [["linear", "Linear"], ["s", "S-Kurve"], ["fast", "Schnell starten"], ["slow", "Langsam starten"]];
+/** name: one of the curves above or a drawn one ({points, bends}). */
 export function applyCurve(name, progress) {
+  if (Array.isArray(name?.points) && name.points.length > 1) return progress >= 1 ? name.points.at(-1)[1] : curveValue(name, clamp(progress));
   return (fadeCurves[name] ?? fadeCurves.linear)(clamp(progress));
 }
 

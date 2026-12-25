@@ -1,9 +1,9 @@
 import {ask} from "./ask-dialog.mjs";
 import {localize} from "./i18n.mjs";
 import {attachIcon} from "./icons.mjs";
-import {button, el, field, hex, iconButton, named, read, uid} from "./lightkey-ui.mjs";
-import {curveNames, effectChoices, effectColorCount, effectFeature, effectTemplates, fanModes, newEffect, normalizeEffect, pathTemplates} from "./lightkey-effects.mjs";
-import {curveEditor, pathEditor} from "./desk-curves.mjs";
+import {decimal, button, el, field, hex, iconButton, named, read, uid} from "./lightkey-ui.mjs";
+import {curveNames, effectChoices, effectFeature, effectTemplates, newEffect, normalizeEffect} from "./lightkey-effects.mjs";
+import {effectEditor, effectTitles} from "./desk-effect-editor.mjs";
 
 /* Preset Palette with editing like Lightkey: presets, groups and sequences can be renamed,
    reordered, moved, duplicated and deleted; sequences get a step editor; presets carry PGB
@@ -12,7 +12,7 @@ import {curveEditor, pathEditor} from "./desk-curves.mjs";
 const featureNames = {Intensity: "Dimmer", Color: "Farbe", PanTilt: "Position", White: "Weiß", Shutter: "Shutter", Speed: "Tempo", Zoom: "Zoom"};
 const templateName = type => effectTemplates.find(item => item.type === type)?.name ?? "Effekt";
 
-export function createPaletteEditor({getProgram, engine, persist, render, status, getSelection, fixtureName, fixturePosition, cellsOf, openDesign, isLocked, dialog, onSelect = () => {}, contextMenu = () => {}, unused = () => new Set(), capture = () => {}, exportFile = () => {}, importFile = () => {}}) {
+export function createPaletteEditor({getProgram, engine, persist, render, status, getSelection, fixtureName, fixturePosition, fixtureAddress = () => 0, chooseTemplate = () => {}, cellsOf, openDesign, isLocked, dialog, onSelect = () => {}, contextMenu = () => {}, unused = () => new Set(), capture = () => {}, exportFile = () => {}, importFile = () => {}}) {
   let selected = null; // {kind: "preset"|"sequence"|"group"|"effect", id, index}
   let persistTimer = 0;
   const program = () => getProgram();
@@ -281,13 +281,36 @@ export function createPaletteEditor({getProgram, engine, persist, render, status
       entry.append(number, mark(preset, "preset"), preset ? named("span", preset.name) : el("span", "fehlt"));
       entry.setAttribute("aria-pressed", String(engine.presetActive(step.preset)));
       if (!locked && preset) entry.addEventListener("dblclick", () => openDesign(step.preset));
-      const time = el("small", "", "lk-time");
-      if (step.duration > 0) time.textContent = `${Math.round(step.duration * 10) / 10} s`;
+      const time = stepTimes(sequence, step, locked);
       li.append(entry, time);
       list.append(li);
     });
     if (!sequence.steps.length) list.append(el("li", "Noch keine Schritte.", "lk-hint"));
     return list;
+  }
+  /** Hold and fade time of a step; a click makes them fields. Empty: the time of the sequence. */
+  function stepTimes(sequence, step, locked) {
+    const node = el("small", "", "lk-time"), words = decimal;
+    const show = () => { node.textContent = `${words(step.duration > 0 ? step.duration : sequence.hold)} s ╱ ${words(step.fade >= 0 ? step.fade : sequence.crossfade)} s`; node.dataset.own = String(step.duration > 0 || step.fade >= 0); };
+    show();
+    node.title = localize(locked ? "Haltezeit ╱ Überblendzeit" : "Haltezeit ╱ Überblendzeit – klicken zum Ändern");
+    if (!locked) node.addEventListener("click", () => {
+      if (node.querySelector("input")) return;
+      const make = (value, usual, label) => { const input = Object.assign(document.createElement("input"), {type: "number", min: 0, step: .1, value, placeholder: words(usual)}); input.setAttribute("aria-label", localize(label)); input.title = localize(label); return input; };
+      const hold = make(step.duration > 0 ? step.duration : "", sequence.hold, "Haltezeit (s)"), fade = make(step.fade >= 0 ? step.fade : "", sequence.crossfade, "Überblendzeit (s)");
+      let done = false;
+      const finish = keep => {
+        if (done) return;
+        done = true;
+        if (keep) { step.duration = hold.valueAsNumber > 0 ? hold.valueAsNumber : -1; if (fade.valueAsNumber >= 0) step.fade = fade.valueAsNumber; else delete step.fade; engine.setProgram(program()); persist(); }
+        show();
+      };
+      for (const input of [hold, fade]) input.addEventListener("keydown", event => { event.stopPropagation(); if (event.key === "Enter") finish(true); else if (event.key === "Escape") finish(false); });
+      node.addEventListener("focusout", event => { if (!done && !node.contains(event.relatedTarget)) finish(true); });
+      node.replaceChildren(hold, fade);
+      hold.select();
+    });
+    return node;
   }
   /** Runs for every picture: marks the current step. */
   function tick() {
@@ -387,7 +410,7 @@ export function createPaletteEditor({getProgram, engine, persist, render, status
     if (selected.kind === "group") groupEditor(aside);
     else if (selected.kind === "preset") presetEditor(aside);
     else if (selected.kind === "sequence") sequenceEditor(aside);
-    else if (selected.kind === "effect") effectEditor(aside);
+    else if (selected.kind === "effect") effectPane(aside);
     return aside;
   }
 
@@ -507,13 +530,15 @@ export function createPaletteEditor({getProgram, engine, persist, render, status
       choice.input.addEventListener("change", () => { step.preset = choice.input.value; changed({rerender: false}); });
       const duration = field("Dauer (s)", "number", step.duration > 0 ? step.duration : "", {min: 0, step: .1, placeholder: localize("Standard")});
       duration.input.addEventListener("change", () => { const value = read(duration.input); step.duration = value > 0 ? value : -1; changed({rerender: false}); });
+      const fade = field("Überblenden (s)", "number", step.fade >= 0 ? step.fade : "", {min: 0, step: .1, placeholder: localize("Standard")});
+      fade.input.addEventListener("change", () => { const value = read(fade.input); if (value >= 0 && fade.input.value !== "") step.fade = value; else delete step.fade; changed({rerender: false}); });
       const move = (direction) => {
         const next = index + direction;
         if (next < 0 || next >= sequence.steps.length) return;
         [sequence.steps[index], sequence.steps[next]] = [sequence.steps[next], sequence.steps[index]];
         changed();
       };
-      li.append(choice.wrap, duration.wrap, iconButton("Schritt nach oben", "up", () => move(-1)), iconButton("Schritt nach unten", "down", () => move(1)),
+      li.append(choice.wrap, duration.wrap, fade.wrap, iconButton("Schritt nach oben", "up", () => move(-1)), iconButton("Schritt nach unten", "down", () => move(1)),
         iconButton("Schritt entfernen", "trash", () => { sequence.steps.splice(index, 1); changed(); }));
       table.append(li);
     });
@@ -568,140 +593,33 @@ export function createPaletteEditor({getProgram, engine, persist, render, status
     aside.append(el("h4", "Schritte"), sequence.steps.length ? table : el("p", "Noch keine Schritte.", "lk-hint"), addRow, el("h4", "Ablauf"), settings, actions);
   }
 
-  function effectEditor(aside) {
-    const data = program();
-    const preset = data.presets[selected.id];
-    const effect = preset?.effects?.[selected.index];
-    if (!effect || effect.engine !== "pgb") { selected = {kind: "preset", id: selected.id}; presetEditor(aside); return; }
-    const apply = ({save = false} = {}) => {
-      preset.effects[selected.index] = normalizeEffect(effect) ?? effect;
-      engine.setProgram(data);
-      if (save) saveSoon();
-    };
-    aside.append(el("h3", `${localize("Effekt")} · ${preset.name}`));
-    const type = field("Vorlage", "select", effect.type, {choices: effectTemplates.map(item => [item.type, item.name])});
-    type.input.addEventListener("change", () => {
-      effect.type = type.input.value;
-      if (effect.type === "position-path" && !effect.points?.length) effect.points = pathTemplates.square.points.map(point => [...point]);
-      delete effect.absolute;
-      preset.effects[selected.index] = effect;
-      Object.assign(effect, normalizeEffect(effect));
-      apply({save: true});
-      render();
+  let shownEffect = null; // what the head of the lower half shows while an effect is open
+  function effectPane(aside) {
+    const data = program(), id = selected.id, index = selected.index, preset = data.presets[id], effect = preset?.effects?.[index];
+    shownEffect = null;
+    if (!effect || effect.engine !== "pgb") { selected = {kind: "preset", id}; presetEditor(aside); return; }
+    const feature = effectFeature(effect), choice = effectChoices.find(item => item.type === effect.type && JSON.stringify(normalizeEffect(newEffect(item.type, effect.fixtures, structuredClone(item.extra))).curve?.points ?? item.extra.samples ?? item.extra.points ?? null) === JSON.stringify(effect.curve?.points ?? effect.samples ?? (effect.type === "position-path" ? effect.points : null)));
+    const view = effectEditor(effect, {
+      changed(save) { preset.effects[index] = normalizeEffect(effect) ?? effect; engine.setProgram(data); if (save) saveSoon(); },
+      render, menu: contextMenu, status, selection: getSelection, cells: effect.fixtures.some(uuid => cellsOf(uuid) > 1),
+      place: {position: fixturePosition, name: fixtureName, address: uuid => fixtureAddress(uuid)},
+      phase: () => engine.effectPhase(id, effect), title: choice?.name ?? templateName(effect.type),
+      choose: anchor => chooseTemplate(anchor, feature, (type, look) => {
+        // The new template keeps what belongs to this effect: fixtures, order and time.
+        const next = newEffect(type, effect.fixtures, {id: effect.id, speed: effect.speed, beatSync: effect.beatSync, pixels: effect.pixels, fanMode: effect.fanMode, direction: effect.direction, ...(effect.ranks ? {ranks: effect.ranks} : {}), ...structuredClone(look.extra)});
+        next.speed = effect.speed;
+        if (preset.name === localize(choice?.name ?? templateName(effect.type))) preset.name = localize(look.name);
+        preset.effects[index] = next;
+        engine.setProgram(data);
+        persist();
+        render();
+      })
     });
-    aside.append(type.wrap);
-
-    // Fixtures and their order (the order decides how the effect fans out).
-    const fixtureBox = el("div", "", "lk-effect-fixtures");
-    fixtureBox.append(el("p", `${effect.fixtures.length} ${localize(effect.fixtures.length === 1 ? "Gerät" : "Geräte")}: ${effect.fixtures.map(fixtureName).join(", ") || "–"}`, "lk-hint"));
-    const order = el("div", "", "lk-actions");
-    const reorder = sorter => { delete effect.ranks; effect.fixtures = [...effect.fixtures].sort(sorter); apply({save: true}); render(); };
-    order.append(button("Design-Auswahl übernehmen", () => {
-      const chosen = getSelection();
-      if (!chosen.length) return status("Wähle zuerst Geräte in der Design-Ansicht aus.", "warning");
-      effect.fixtures = chosen;
-      delete effect.ranks;
-      apply({save: true});
-      render();
-    }, "", "check"),
-    button("Links → rechts", () => reorder((a, b) => fixturePosition(a).x - fixturePosition(b).x || fixturePosition(a).y - fixturePosition(b).y)),
-    button("Vorne → hinten", () => reorder((a, b) => fixturePosition(b).y - fixturePosition(a).y || fixturePosition(a).x - fixturePosition(b).x)),
-    button("Umkehren", () => { delete effect.ranks; effect.fixtures.reverse(); apply({save: true}); render(); }));
-    fixtureBox.append(order);
-    aside.append(fixtureBox);
-
-    const form = el("div", "", "lk-form"), columns = el("div", "", "dk-effect-columns"), drawing = el("div", "", "dk-effect-drawing");
-    const control = (label, kind, key, options = {}, convert = value => value) => {
-      const item = field(label, kind, options.display ?? effect[key], options);
-      const update = () => { const value = read(item.input); if (kind === "number" && !Number.isFinite(value)) return; effect[key] = convert(value); apply(); };
-      item.input.addEventListener("input", update);
-      item.input.addEventListener("change", () => { update(); apply({save: true}); });
-      form.append(item.wrap);
-      return item.input;
-    };
-    const rangeControl = (label, key, min, max, step, format) => {
-      const item = el("label", "", "lk-field");
-      const output = el("output", format(effect[key]));
-      const input = Object.assign(document.createElement("input"), {type: "range", min, max, step, value: effect[key]});
-      input.setAttribute("aria-label", localize(label));
-      input.addEventListener("input", () => { effect[key] = input.valueAsNumber; output.textContent = format(input.valueAsNumber); apply(); });
-      input.addEventListener("change", () => apply({save: true}));
-      const head = el("span", label);
-      head.append(" ", output);
-      item.append(head, input);
-      form.append(item);
-    };
-    const pct = value => `${Math.round(value * 100)} %`;
-    const feature = effectFeature(effect);
-    // Time of one round is easier to grasp than its speed.
-    const beats = effect.beatSync, length = field(beats ? "Schläge je Durchlauf" : "Dauer eines Durchlaufs (s)", "number", Math.round(1000 / effect.speed) / 1000, {min: .05, max: 100, step: beats ? 1 : .1});
-    const setLength = () => { const value = read(length.input); if (!(value > 0)) return; effect.speed = 1 / Math.min(100, Math.max(.05, value)); apply(); };
-    length.input.addEventListener("input", setLength);
-    length.input.addEventListener("change", () => { setLength(); apply({save: true}); });
-    form.append(length.wrap);
-    const sync = control("Im Takt (Beat)", "checkbox", "beatSync");
-    sync.addEventListener("change", () => render());
-    rangeControl("Größe", "size", 0, 1, .01, pct);
-    const spread = field("Versatz", "select", Number.isFinite(effect.offset) ? "each" : "round", {choices: [["round", "Einen Durchlauf verteilen"], ["each", "Fester Schritt je Gerät"]]});
-    spread.input.addEventListener("change", () => { if (spread.input.value === "each") effect.offset = Math.round((effect.fan ?? 1) / Math.max(1, effect.fixtures.length) * 100) / 100; else delete effect.offset; apply({save: true}); render(); });
-    form.append(spread.wrap);
-    if (Number.isFinite(effect.offset)) rangeControl("Schritt je Gerät", "offset", 0, 1, .01, pct);
-    else rangeControl("Auffächern", "fan", 0, 2, .05, pct);
-    control("Fächer-Verlauf", "select", "fanMode", {choices: fanModes});
-    control("Blöcke", "number", "blocks", {min: 1, max: 64, step: 1}, value => Math.max(1, Math.trunc(value)));
-    control("Richtung", "select", "direction", {choices: [["1", "Vorwärts"], ["-1", "Rückwärts"], ], display: String(effect.direction)}, value => Number(value));
-    if (["dimmer-chase", "dimmer-sparkle", "dimmer-scan", "color-chase", "color-soft-chase", "dimmer-meteor", "color-meteor", "dimmer-snakes", "dimmer-rain", "color-rain"].includes(effect.type)) {
-      rangeControl(["dimmer-sparkle", "dimmer-rain", "color-rain"].includes(effect.type) ? "Dichte" : "Breite", "width", .02, 1, .01, pct);
-    }
-    if (feature === "Intensity") rangeControl("Grundhelligkeit", "base", 0, 1, .01, pct);
-    if (feature === "PanTilt") {
-      control("Pan spiegeln (zweite Hälfte gegenläufig)", "checkbox", "mirrorPan");
-      control("Tilt spiegeln (zweite Hälfte gegenläufig)", "checkbox", "mirrorTilt");
-    }
-    if (!["PanTilt", "Zoom"].includes(feature) && effect.fixtures.some(uuid => cellsOf(uuid) > 1)) control("Über einzelne Pixel laufen", "checkbox", "pixels");
-    if (effectColorCount(effect)) {
-      effect.colors.forEach((color, index) => {
-        const item = field(`Farbe ${index + 1}`, "color", color);
-        item.input.addEventListener("input", () => { effect.colors[index] = item.input.value; apply(); });
-        item.input.addEventListener("change", () => apply({save: true}));
-        form.append(item.wrap);
-      });
-    }
-    if (effect.type === "color-steps") { rangeControl("Weicher Übergang", "smooth", 0, 1, .01, pct); drawing.append(colorSteps(effect, apply)); }
-    columns.append(form, drawing);
-    aside.append(columns);
-    const drawn = save => apply({save});
-    if (effect.type === "position-curve") drawing.append(curveEditor("Kurve für Pan", effect.curve, drawn), curveEditor("Kurve für Tilt", effect.curve2, drawn));
-    else if (effect.curve) drawing.append(curveEditor("Kurve", effect.curve, drawn));
-    if (effect.type === "position-path") drawing.append(pathEditor(effect, drawn));
-    drawing.hidden = !drawing.childNodes.length;
-    if (effect.native) aside.append(el("p", "Dieser Effekt stammt aus Lightkey. Farben, Zeiten, Kurven und Bahn sind übernommen.", "lk-hint"));
-    const actions = el("div", "", "lk-actions");
-    actions.append(button("Fertig", () => { persist(); selected = {kind: "preset", id: selected.id}; render(); }, "lk-primary", "check"),
-      button("Effekt entfernen", () => { preset.effects.splice(selected.index, 1); selected = {kind: "preset", id: selected.id}; changed(); }, "lk-danger", "trash"));
-    aside.append(actions, el("p", "Änderungen sind sofort in der Vorschau zu sehen. Das Preset bleibt dafür aktiv.", "lk-hint"));
-  }
-
-  /** Colours of a colour list: change, add, remove, move by dragging. */
-  function colorSteps(effect, apply) {
-    const box = el("div", "", "dk-color-steps"), row = el("div", "", "dk-color-row");
-    const done = () => { delete effect.whites; apply({save: true}); render(); };
-    effect.samples.forEach((color, index) => {
-      const item = el("span", "", "dk-color-step"), input = Object.assign(document.createElement("input"), {type: "color", value: color});
-      input.setAttribute("aria-label", localize(`Farbe ${index + 1}`));
-      input.addEventListener("input", () => { effect.samples[index] = input.value; apply(); });
-      input.addEventListener("change", () => apply({save: true}));
-      item.append(input);
-      if (effect.samples.length > 1) item.append(iconButton("Farbe entfernen", "close", () => { effect.samples.splice(index, 1); done(); }));
-      item.draggable = true;
-      item.addEventListener("dragstart", event => { event.dataTransfer.setData("application/x-pgb-color", String(index)); event.dataTransfer.effectAllowed = "move"; });
-      item.addEventListener("dragover", event => { if (event.dataTransfer.types.includes("application/x-pgb-color")) event.preventDefault(); });
-      item.addEventListener("drop", event => { const from = Number(event.dataTransfer.getData("application/x-pgb-color")); event.preventDefault(); if (from === index || !effect.samples[from]) return; effect.samples.splice(index, 0, ...effect.samples.splice(from, 1)); done(); });
-      row.append(item);
-    });
-    if (effect.samples.length < 32) row.append(iconButton("Farbe hinzufügen", "plus", () => { effect.samples.push(effect.samples.at(-1)); done(); }));
-    box.append(el("h4", "Farben"), row, el("p", "Ziehe Farben, um die Reihenfolge zu ändern.", "lk-hint"));
-    return box;
+    shownEffect = {title: effectTitles[feature], name: preset.name, order: view.orderMenu,
+      others: preset.effects.map((item, at) => item.engine === "pgb" ? [`${localize(effectTitles[effectFeature(item)])}: ${localize(templateName(item.type))}`, () => { selected = {kind: "effect", id, index: at}; render(); }, {icon: at === index ? "check" : null, own: true, gap: true}] : null).filter(Boolean),
+      remove() { preset.effects.splice(index, 1); selected = {kind: "preset", id}; changed(); }, preset() { selected = {kind: "preset", id}; render(); }};
+    aside.className = "dk-fx-host";
+    aside.append(view.node);
   }
 
   return {
@@ -711,7 +629,9 @@ export function createPaletteEditor({getProgram, engine, persist, render, status
     focusSearch() { search.focus(); search.select(); },
     close() { selected = null; },
     /** Editor of the chosen group, preset, sequence or effect; null when nothing is chosen. */
-    editor: () => selected ? editor() : null,
+    editor: () => { shownEffect = null; return selected ? editor() : null; },
+    /** Head of the effect that is open: title, its order menu, the other effects of the preset; null for everything else. */
+    get effect() { return shownEffect; },
     createEffect,
     select(next) { selected = next; },
     prune,

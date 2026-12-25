@@ -78,3 +78,5 @@ export function read(input) {
   if (input.type === "number") return input.value === "" ? NaN : input.valueAsNumber;
   return input.value;
 }
+/** Number in the notation of the shown language. */
+export const decimal = value => (Math.round(value * 100) / 100).toLocaleString(document.documentElement.lang || "de");

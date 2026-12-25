@@ -17,18 +17,18 @@ export function sampleEffect(effect, time) {
 }
 
 let close = () => {};
-/** anchor: button the chooser belongs to; able(feature): can the chosen fixtures do it; choose(type, {extra, name}). */
-export function openEffectChooser(root, anchor, {able, choose, count}) {
+/** anchor: button the chooser belongs to; able(feature): can the chosen fixtures do it; choose(type, {extra, name}); only: one group, to change the template of an effect. */
+export function openEffectChooser(root, anchor, {able, choose, count, only = null, replace = false}) {
   close();
   const box = el("section", "", "dk-effects"), search = Object.assign(document.createElement("input"), {type: "search", placeholder: localize("Effekt suchen …")}), list = el("div", "", "dk-effects-list");
   box.setAttribute("role", "dialog");
   box.setAttribute("aria-label", localize("Effekt für die gewählten Geräte"));
   search.setAttribute("aria-label", localize("Effekt suchen …"));
   const head = el("header");
-  head.append(el("b", count ? "Effekt hinzufügen" : "Wähle zuerst Geräte in der Vorschau aus."), search);
+  head.append(el("b", replace ? "Vorlage wählen" : count ? "Effekt hinzufügen" : "Wähle zuerst Geräte in der Vorschau aus."), search);
   box.append(head, list);
   const tiles = [], feature_ = tile => tile.feature === "PanTilt";
-  for (const [feature, title] of groups) {
+  for (const [feature, title] of groups.filter(([feature]) => !only || feature === only)) {
     const section = el("section"), grid = el("div", "", "dk-effects-grid"), ready = able(feature);
     section.append(el("h4", title), grid);
     if (count && !ready) section.append(el("p", "Die gewählten Geräte können das nicht.", "lk-hint"));
@@ -90,7 +90,7 @@ export function openEffectChooser(root, anchor, {able, choose, count}) {
   });
   root.append(box);
   const at = anchor.getBoundingClientRect(), {width} = box.getBoundingClientRect();
-  Object.assign(box.style, {left: `${Math.max(8, Math.min(at.left - 40, innerWidth - width - 8))}px`, top: `${at.bottom + 6}px`});
+  Object.assign(box.style, {left: `${Math.max(8, Math.min(at.left - 40, innerWidth - width - 8))}px`, top: `${replace ? Math.max(8, Math.min(at.bottom + 6, innerHeight - box.getBoundingClientRect().height - 8)) : at.bottom + 6}px`});
   for (const tile of tiles) draw(tile, 1.3);
   if (!still) frame = requestAnimationFrame(run);
   document.addEventListener("pointerdown", outside, true);

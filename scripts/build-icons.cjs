@@ -25,7 +25,7 @@ const map = {
   megaphone:"Megaphone", checklist:"ClipboardList", book:"BookOpen", listChecks:"ListChecks", arrowRight:"ArrowRight",
   more:"Ellipsis", info:"Info", chevron:"ChevronDown", gauge:"Gauge", streamdeck:"Grid2x2",
   pipette:"Pipette", slides:"Presentation", type:"Type", ruler:"Ruler", rotate:"RotateCw", zoomIn:"ZoomIn", zoomOut:"ZoomOut", camera:"Camera",
-  alignCenter:"AlignHorizontalJustifyCenter", layers:"Layers"
+  alignCenter:"AlignHorizontalJustifyCenter", layers:"Layers", clock:"Timer"
 };
 const icons = {};
 for (const [name, component] of Object.entries(map)) {

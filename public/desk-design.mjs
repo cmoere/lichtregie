@@ -12,13 +12,18 @@ import {pickScreenColor} from "./eyedropper.mjs";
 const clamp = (value, low = 0, high = 1) => Math.min(high, Math.max(low, value));
 const basics = [["Weiß", "#ffffff"], ["Warm", "#ffc890"], ["Rot", "#ff0000"], ["Orange", "#ff7a00"], ["Gelb", "#ffd400"], ["Grün", "#00ff40"], ["Cyan", "#00e5ff"], ["Blau", "#0040ff"], ["Violett", "#8a00ff"], ["Magenta", "#ff00c8"]];
 
+/** Focus, iris or frost channel: title of its column. */
+export function beamKind(channel) {
+  const text = `${channel?.function ?? ""} ${channel?.name ?? ""}`;
+  return /\biris\b/i.test(text) ? "Iris" : /\bfrost\b/i.test(text) ? "Frost" : /\b(?:focus|fokus)\b/i.test(text) && !/auto|fine|fein/i.test(text) ? "Fokus" : null;
+}
 /** Approximate colour of white light at a colour temperature in kelvin. */
 export function temperature(kelvin) {
   const t = kelvin / 100, limit = value => clamp(value / 255);
   return [t <= 66 ? 1 : limit(329.7 * (t - 60) ** -.1332), limit(t <= 66 ? 99.47 * Math.log(t) - 161.12 : 288.12 * (t - 60) ** -.0755), t >= 66 ? 1 : t <= 19 ? 0 : limit(138.52 * Math.log(t - 10) - 305.04)];
 }
 
-export function createDesign({engine, getProgram, selection, cellsOf, modeOf, stageItem, isLocked, persist, onNothing}) {
+export function createDesign({engine, getProgram, selection, cellsOf, modeOf, stageItem, isLocked, persist, onNothing, prefs = {hidden: [], order: []}, savePrefs = () => {}, menu = null, addEffect = null}) {
   const node = el("div", "", "dk-design"), strip = el("div", "", "dk-strip");
   node.append(strip);
   // The wheel over free space moves the columns sideways; controls keep it for themselves.
@@ -26,7 +31,7 @@ export function createDesign({engine, getProgram, selection, cellsOf, modeOf, st
     const list = event.target.closest(".dk-colors,.dk-tile-grid,.dk-fan-box,.dk-pixel-grid,.dk-stack");
     if (list && list.scrollHeight > list.clientHeight + 1) return;
     event.preventDefault(); strip.scrollLeft += event.deltaY; }, {passive: false});
-  let signature = "", parts = [], active = null, cell = "all", relative = false, values = {}, digits = "", digitsAt = 0;
+  let every = [], signature = "", parts = [], active = null, cell = "all", relative = false, values = {}, digits = "", digitsAt = 0;
   const uuids = () => { const known = getProgram().fixtures; return [...selection()].filter(uuid => known[uuid]); };
   const mapOf = uuid => getProgram().fixtures[uuid]?.map ?? {};
   const can = {
@@ -49,15 +54,32 @@ export function createDesign({engine, getProgram, selection, cellsOf, modeOf, st
     dot.title = localize("Eingestellten Wert zurücknehmen");
     dot.setAttribute("aria-label", `${localize(title)}: ${localize("Eingestellten Wert zurücknehmen")}`);
     if (!features.length) dot.hidden = true;
-    head.append(dot, el("b", title));
+    const label = button(title, event => openMenu(event), "dk-prop-name");
+    label.setAttribute("aria-haspopup", "menu");
+    label.title = localize("Klicken: Relativ, Effekt, zurücknehmen, ausblenden");
+    const openMenu = event => { if (isLocked() || !menu) return; mark(name); menu(event, propertyMenu(part)); };
+    head.addEventListener("contextmenu", openMenu);
+    head.append(dot, label);
     box.append(head);
     box.dataset.prop = name;
     box.addEventListener("focusin", () => mark(name));
     strip.append(box);
-    const part = {name, box, head, dot, features, focus: () => (box.querySelector("[tabindex='0']") ?? box.querySelector("select,.dk-choices button,input"))?.focus({preventScroll: true}), tick: () => {}};
+    const part = {name, title, box, head, dot, features, focus: () => (box.querySelector("[tabindex='0']") ?? box.querySelector("select,.dk-choices button,input"))?.focus({preventScroll: true}), tick: () => {}};
     parts.push(part);
     return part;
   }
+  const kindOf = part => ({dimmer: "Intensity", color: "Color", position: "PanTilt", zoom: "Zoom"})[part.name];
+  const setRelative = on => { relative = on; for (const item of strip.querySelectorAll(".dk-relative")) item.setAttribute("aria-pressed", String(relative)); };
+  function propertyMenu(part) {
+    const kind = kindOf(part), many = kind && able(kind).length > 1, shown = shownParts(), at = shown.indexOf(part);
+    const move = by => () => { const names = shown.map(item => item.name); names.splice(at + by, 0, names.splice(at, 1)[0]); prefs.order = names; savePrefs(); refresh(true); };
+    return [...(kind ? [["Absolut: alle Geräte bekommen denselben Wert", () => setRelative(false), {icon: relative ? null : "check", gap: true}], ["Relativ: Unterschiede bleiben", () => setRelative(true), {icon: relative ? "check" : null, gap: true, disabled: !many}], null] : []),
+      ...(kind && addEffect ? [["Effekt hinzufügen", () => addEffect(kind), {icon: "effect", gap: true}]] : []),
+      ...(part.features.length ? [["Wert zurücknehmen", () => part.dot.click(), {icon: "undo", gap: true, disabled: !part.features.some(defined)}]] : []), null,
+      ["Nach links", move(-1), {icon: "arrowLeft", gap: true, disabled: at < 1}], ["Nach rechts", move(1), {icon: "arrowRight", gap: true, disabled: at < 0 || at === shown.length - 1}],
+      ["Ausblenden", () => { prefs.hidden = [...new Set([...prefs.hidden, part.name])]; savePrefs(); refresh(true); }, {icon: "eye", gap: true}]];
+  }
+  const shownParts = () => parts.filter(part => strip.contains(part.box));
   function mark(name) { active = name; for (const part of parts) part.box.dataset.active = String(part.name === name); }
 
   function build() {
@@ -81,9 +103,18 @@ export function createDesign({engine, getProgram, selection, cellsOf, modeOf, st
     if (able("Shutter").length) shutter();
     functions();
     if (list.length > 1 || cells > 1) fan(list, cells);
+    // Hidden columns and the user's own order.
+    every = parts.map(part => ({name: part.name, title: part.title, set: part.features.some(defined)}));
+    for (const part of parts) if (prefs.hidden.includes(part.name)) part.box.remove();
+    parts = shownParts();
+    if (prefs.order.length) {
+      const place = part => { const at = prefs.order.indexOf(part.name); return at < 0 ? 99 : at; };
+      parts = parts.map((part, at) => [part, at]).sort((a, b) => place(a[0]) - place(b[0]) || a[1] - b[1]).map(([part]) => part);
+      strip.append(...parts.map(part => part.box));
+    }
     // Low columns share one place, so everything fits into the window for longer.
     const shut = parts.find(part => part.name === "shutter"), below = parts.find(part => part.name === "functions");
-    if (shut && below) { const stack = el("div", "", "dk-stack"); shut.box.before(stack); stack.append(shut.box, below.box); }
+    if (shut && below && !prefs.order.length) { const stack = el("div", "", "dk-stack"); shut.box.before(stack); stack.append(shut.box, below.box); }
     mark(parts.some(part => part.name === active) ? active : null);
   }
 
@@ -107,7 +138,7 @@ export function createDesign({engine, getProgram, selection, cellsOf, modeOf, st
     part.tick = () => bar.set(now("Intensity", "intensity") ?? 0);
   }
   function relativeButton() {
-    const node = iconButton("Relativ: Unterschiede zwischen den Geräten behalten", "faders", () => { relative = !relative; for (const item of strip.querySelectorAll(".dk-relative")) item.setAttribute("aria-pressed", String(relative)); }, "dk-mini dk-relative");
+    const node = iconButton("Relativ: Unterschiede zwischen den Geräten behalten", "faders", () => setRelative(!relative), "dk-mini dk-relative");
     node.setAttribute("aria-pressed", String(relative));
     return node;
   }
@@ -198,7 +229,7 @@ export function createDesign({engine, getProgram, selection, cellsOf, modeOf, st
     const modes = new Set(able("Shutter").flatMap(uuid => Object.keys(mapOf(uuid).shutter?.modes ?? {}))), offered = [["1", "Offen"], ["0", "Geschlossen"], ["2", "Strobe"]].filter(([mode]) => modes.has(mode) || mode === "1");
     if (offered.length < 2) return;
     const part = column("shutter", "Shutter und Strobe", null, "Shutter", "dk-shutter"), grid = el("div", "", "dk-choices");
-    const buttons = offered.map(([mode, name]) => { const node = button(name, () => apply("Shutter", {shutter: Number(mode), ...(mode === "2" ? {strobe: now("Shutter", "strobe") || 5} : {})})); node.dataset.mode = mode; return node; });
+    const buttons = offered.map(([mode, name]) => { const node = button(name, () => apply("Shutter", {shutter: Number(mode), ...(mode === "2" ? {strobe: now("Shutter", "strobe") || 5} : {})}), "", {1: "sun", 0: "lampOff", 2: "power"}[mode]); node.dataset.mode = mode; return node; });
     grid.append(...buttons);
     const speed = slider("Tempo", 5, 1, 20, .5, value => apply("Shutter", {shutter: 2, strobe: value}), value => `${value}`), warning = el("p", "Blitzlicht kann Anfälle auslösen. Kündige es vorher an.", "lk-hint");
     part.box.append(grid, speed, warning);
@@ -247,12 +278,23 @@ export function createDesign({engine, getProgram, selection, cellsOf, modeOf, st
     chosen.textContent = "–";
   }
 
+  /** Focus, iris and frost with one plain range get a bar of their own. */
+  function single(first, key, channel, title) {
+    const part = column(key, title, null, key, "dk-narrow");
+    part.head.title = channel?.name ?? "";
+    const bar = levelBar({label: title, format: value => `${Math.round(value * 100)} %`, onInput: value => { for (const uuid of able(key)) engine.override(uuid, key, {value: [0, value]}); }});
+    part.box.append(bar.node);
+    part.bar = bar;
+    part.tick = () => bar.set(values[first]?.custom?.[key]?.[1] ?? null);
+  }
   /** Every other function of the profile: its ranges and a bar inside of the range. */
   function functions() {
     const first = uuids()[0], all = Object.entries(mapOf(first).custom ?? {}), old = values[first]?.custom?.["custom--shutter"], custom = [];
     for (const [key, target] of all) {
       const channel = modeOf(first)?.channels.find(item => item.id === target.channel), topic = channelTopic(channel);
-      if (topic !== "list" && target.settings.length > 1) pictures(first, key, target, channel, topic); else custom.push([key, target, channel]);
+      const beam = beamKind(channel);
+      if (beam && target.settings.length === 1) single(first, key, channel, beam);
+      else if (topic !== "list" && target.settings.length > 1) pictures(first, key, target, channel, topic); else custom.push([key, target, channel]);
     }
     if (!custom.length && !old) return;
     const keys = custom.map(([key]) => key), part = column("functions", "Funktionen", null, [...keys, ...(old ? ["custom--shutter"] : [])], "dk-functions"), box = el("div", "", "dk-function-list"), rows = [];
@@ -342,7 +384,7 @@ export function createDesign({engine, getProgram, selection, cellsOf, modeOf, st
     for (const part of parts) if (part.features.length) part.dot.dataset.on = String(part.features.some(defined));
   }
 
-  const letters = {d: "dimmer", c: "color", p: "position", s: "shutter", z: "zoom"};
+  const letterOf = part => ({dimmer: "d", color: "c", position: "p", shutter: "s", zoom: "z", functions: "o", fan: "a", pixel: "x"})[part.name] ?? ({Gobo: "g", Prisma: "m", Farbrad: "c", Farbmakro: "c", Fokus: "f", Iris: "i", Frost: "r"})[part.title];
   return {
     node, refresh, tick,
     get active() { return active; },
@@ -350,6 +392,13 @@ export function createDesign({engine, getProgram, selection, cellsOf, modeOf, st
     able: feature => able(feature).length > 0,
     targets: feature => able(feature),
     get names() { return parts.map(part => part.name); },
+    /** Letter and title of every column, for the list of keys. */
+    get keys() { const seen = new Set(); return parts.map(part => [letterOf(part)?.toUpperCase(), part.title]).filter(([letter]) => letter && !seen.has(letter) && seen.add(letter)); },
+    /** All columns of the chosen fixtures with what is hidden. */
+    columns: () => every.map(item => ({...item, hidden: prefs.hidden.includes(item.name)})),
+    toggle(name) { prefs.hidden = prefs.hidden.includes(name) ? prefs.hidden.filter(item => item !== name) : [...prefs.hidden, name]; savePrefs(); refresh(true); },
+    reset() { prefs.hidden = []; prefs.order = []; savePrefs(); refresh(true); },
+    get changed() { return prefs.hidden.length > 0 || prefs.order.length > 0; },
     /** Wheel over the preview. */
     scroll(kind, delta) {
       const part = parts.find(item => item.name === (kind === "hue" ? "color" : "dimmer"));
@@ -358,8 +407,9 @@ export function createDesign({engine, getProgram, selection, cellsOf, modeOf, st
     /** Keys while fixtures are chosen; true when the key was used. */
     key(event) {
       if (!parts.length || event.ctrlKey || event.metaKey) return false;
-      const name = letters[event.key.toLowerCase()], part = parts.find(item => item.name === name);
-      if (part && !event.altKey) { part.focus(); part.box.scrollIntoView({block: "nearest", inline: "nearest"}); mark(name); return true; }
+      // The same letter again goes on to the next column with this letter.
+      const same = parts.filter(item => letterOf(item) === event.key.toLowerCase()), part = same[(same.findIndex(item => item.name === active) + 1) % same.length];
+      if (part && !event.altKey) { part.focus(); part.box.scrollIntoView({block: "nearest", inline: "nearest"}); mark(part.name); return true; }
       const current = parts.find(item => item.box.contains(document.activeElement)) ?? parts.find(item => item.name === active);
       if (!current) return false;
       if (/^[0-9]$/.test(event.key) && current.bar) {

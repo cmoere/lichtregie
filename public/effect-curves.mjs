@@ -9,6 +9,15 @@ const round = value => Math.round(value * 1e4) / 1e4 + 0; // + 0: no negative ze
 
 const wave = Array.from({length: 9}, (_, step) => [step / 8, round((1 - Math.cos(step / 4 * Math.PI)) / 2)]);
 const make = (name, points, bend = false) => ({name, points, bends: points.slice(1).map((_, index) => Array.isArray(bend) ? bend[index] : bend)});
+/** Curves for fades: from nothing to everything. */
+export const fadeTemplates = Object.freeze({
+  soft: make("Weich", [[0, 0], [1, 1]], true),
+  straight: make("Gerade", [[0, 0], [1, 1]]),
+  early: make("Erst schnell, dann langsam", [[0, 0], [.3, .8], [1, 1]], true),
+  late: make("Erst langsam, dann schnell", [[0, 0], [.7, .2], [1, 1]], true),
+  steps: make("Mit Pause in der Mitte", [[0, 0], [.35, .5], [.65, .5], [1, 1]], true),
+  overshoot: make("Mit kurzem Aufblitzen", [[0, 0], [.12, 1], [.25, .15], [1, 1]])
+});
 export const curveTemplates = Object.freeze({
   sine: make("Sinus", wave, true),
   triangle: make("Dreieck", [[0, 0], [.5, 1], [1, 0]]),

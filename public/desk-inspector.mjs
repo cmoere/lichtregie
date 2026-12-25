@@ -1,4 +1,6 @@
-import {button, el, field, iconButton, named, read, slider} from "./lightkey-ui.mjs";
+import {decimal, button, el, field, iconButton, named, read, slider} from "./lightkey-ui.mjs";
+import {curveEditor} from "./desk-curves.mjs";
+import {copyCurve, fadeTemplates} from "./effect-curves.mjs";
 import {localize} from "./i18n.mjs";
 import {curveNames} from "./lightkey-effects.mjs";
 
@@ -47,15 +49,17 @@ export function openContextMenu(host, event, entries) {
   });
   host.append(menu);
   const {width, height} = menu.getBoundingClientRect(), area = document.documentElement;
-  menu.style.left = `${Math.max(4, Math.min(event.clientX, area.clientWidth - width - 8))}px`;
-  menu.style.top = `${Math.max(4, Math.min(event.clientY, area.clientHeight - height - 8))}px`;
+  // Never below the pointer: a menu without room below or at the right opens above or to the left of it.
+  const place = (at, size, room) => Math.max(4, at + size + 8 <= room ? at : at - size >= 4 ? at - size : room - size - 8);
+  menu.style.left = `${place(event.clientX + 1, width, area.clientWidth)}px`;
+  menu.style.top = `${place(event.clientY + 1, height, area.clientHeight)}px`;
   openedMenu = close;
   document.addEventListener("pointerdown", outside, true);
   addEventListener("blur", close);
   menu.querySelector("button:not(:disabled)")?.focus({preventScroll: true});
 }
 
-export function createInspector({getProgram, commit, palette, activeItems, openDesign, actions}) {
+export function createInspector({getProgram, commit, palette, activeItems, openDesign, actions, persist = commit}) {
   /** Field that stores its value as soon as it changes. */
   function control(form, key, label, kind, value, options, store) {
     const entry = field(label, kind, value, options);
@@ -94,6 +98,15 @@ export function createInspector({getProgram, commit, palette, activeItems, openD
     return row;
   }
 
+  /** Fade curve of cues: a ready-made one, or an own one that is drawn below the form. */
+  function fadeCurve(form, key, label, cues, usual) {
+    const words = cues.map(cue => typeof cue[key] === "object" && cue[key] ? "own" : cue[key] ?? usual), value = words.every(word => word === words[0]) ? words[0] : "";
+    control(form, key, label, "select", value, {choices: [...(value ? [] : [["", "Verschieden"]]), ...(usual === "same" ? [["same", "Wie beim Einblenden"]] : []), ...curveNames, ["own", "Eigene Kurve"]]}, next => {
+      if (next !== "") for (const cue of cues) { if (next === "same") delete cue[key]; else cue[key] = next === "own" ? copyCurve(fadeTemplates.soft) : next; }
+    });
+    return value === "own" && cues.length === 1 ? curveEditor(label, cues[0][key], store => { if (store) persist(); }, {ends: [0, 1], templates: fadeTemplates, scale: ["0 %", "50 %", "100 %"],
+      seconds: () => key === "curve" ? cues[0].fadeIn : cues[0].fadeOut, unit: value => `${decimal(value)} s`}).node : null;
+  }
   function cueContent(panel, cue) {
     const box = el("section", "", "lk-content-box");
     box.append(el("h4", "Inhalt"));
@@ -114,13 +127,13 @@ export function createInspector({getProgram, commit, palette, activeItems, openD
   function cueSettings(panel, page, item) {
     const program = getProgram(), cue = program.cues[item.cue];
     if (!cue) return;
-    const form = el("div", "", "lk-form");
+    const form = el("div", "", "lk-form"), drawn = [];
     const number = (key, label, value, options, store) => control(form, key, label, "number", value, options, store);
     control(form, "name", "Name", "text", cue.name, {maxLength: 60}, value => { cue.name = value.trim().slice(0, 60) || cue.name; });
     if (item.kind === "button") {
       number("fadeIn", "Einblendzeit (s)", cue.fadeIn, {min: 0, step: .1}, value => { cue.fadeIn = Math.max(0, value); });
       number("fadeOut", "Ausblendzeit (s)", cue.fadeOut, {min: 0, step: .1}, value => { cue.fadeOut = Math.max(0, value); });
-      control(form, "curve", "Überblendkurve", "select", cue.curve ?? "linear", {choices: curveNames}, value => { cue.curve = value; });
+      drawn.push(fadeCurve(form, "curve", "Kurve beim Einblenden", [cue], "linear"), fadeCurve(form, "curveOut", "Kurve beim Ausblenden", [cue], "same"));
       number("hold", "Haltezeit (s, leer = bis zum Ausschalten)", cue.hold > 0 ? cue.hold : "", {min: 0, step: .1, empty: true}, value => { cue.hold = value > 0 ? value : -1; });
       control(form, "behavior", "Verhalten", "select", item.behavior ?? "toggle", {choices: [["toggle", "Umschalten"], ["flash", "Flash (solange gedrückt)"]]}, value => { item.behavior = value; });
     } else control(form, "vertical", "Ausrichtung", "select", item.vertical ? "1" : "0", {choices: [["1", "Senkrecht"], ["0", "Waagerecht"]]}, value => {
@@ -144,7 +157,18 @@ export function createInspector({getProgram, commit, palette, activeItems, openD
       control(form, "protected", "Nur entsperrt auslösbar", "checkbox", cue.requiresUnlock === true, {}, value => { cue.requiresUnlock = value; });
     }
     cueContent(panel, cue);
-    panel.append(form);
+    panel.append(form, ...drawn.filter(Boolean));
+    if (item.kind === "button") panel.append(liveControls([item]));
+  }
+  /** Which live controls the chosen buttons show. */
+  function liveControls(items) {
+    const box = el("section", "", "lk-content-box"), form = el("div", "", "lk-form");
+    for (const [key, label] of frameControls) {
+      const count = items.filter(item => item.controls?.includes(key)).length;
+      control(form, `show-${key}`, label, "checkbox", count === items.length, {}, value => { for (const item of items) { const next = frameControls.map(([name]) => name).filter(name => name === key ? value : item.controls?.includes(name)); if (next.length) item.controls = next; else delete item.controls; } }).input.indeterminate = count > 0 && count < items.length;
+    }
+    box.append(el("h4", "Regler auf der Taste"), form);
+    return box;
   }
 
   /** Settings several buttons and faders have in common. A field stays empty while the values differ; only what is changed is stored. */
@@ -166,7 +190,8 @@ export function createInspector({getProgram, commit, palette, activeItems, openD
     };
     number("fadeIn", "Einblendzeit (s)", cue => cue.fadeIn, {min: 0, step: .1}, (cue, value) => { cue.fadeIn = Math.max(0, value); });
     number("fadeOut", "Ausblendzeit (s)", cue => cue.fadeOut, {min: 0, step: .1}, (cue, value) => { cue.fadeOut = Math.max(0, value); });
-    choice("curve", "Überblendkurve", cues, cue => cue.curve ?? "linear", curveNames, (cue, value) => { cue.curve = value; });
+    fadeCurve(form, "curve", "Kurve beim Einblenden", cues, "linear");
+    fadeCurve(form, "curveOut", "Kurve beim Ausblenden", cues, "same");
     number("priority", "Priorität", cue => cue.priority, {step: 1}, (cue, value) => { cue.priority = Math.trunc(value); });
     number("intensity", "Intensität (%)", cue => Math.round(cue.intensity * 100), {min: 0, max: 100, step: 1}, (cue, value) => { cue.intensity = Math.min(1, Math.max(0, value / 100)); });
     if (buttons.length) {
@@ -178,6 +203,7 @@ export function createInspector({getProgram, commit, palette, activeItems, openD
       check("protected", "Nur entsperrt auslösbar", cue => cue.requiresUnlock, (cue, value) => { cue.requiresUnlock = value; });
     }
     panel.append(el("p", "Eine Änderung gilt für alle gewählten Tasten.", "lk-hint"), form);
+    if (buttons.length) panel.append(liveControls(buttons));
   }
 
   function listSettings(panel, page, item) {

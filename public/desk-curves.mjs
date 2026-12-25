@@ -11,12 +11,14 @@ const node = (name, attributes) => { const item = document.createElementNS(svgNs
 const round = value => Math.round(value * 1000) / 1000;
 
 /** Shared behaviour. box: size of the view, view/place: point ↔ view, moved: applies limits, line: draws the way. */
-function pointEditor({label, box, points, view, place, grid, moved, insert, remove, line, onDouble, changed, min}) {
-  const [width, height] = box, pad = 12, svg = node("svg", {viewBox: `${-pad} ${-pad} ${width + pad * 2} ${height + pad * 2}`, class: "dk-points", role: "group", tabindex: 0, "aria-label": localize(label)});
+function pointEditor({label, box, points, view, place, grid, moved, insert, remove, line, onDouble, changed, min, overlay = () => {}}) {
+  const pad = 12, svg = node("svg", {class: "dk-points", role: "group", tabindex: 0, "aria-label": localize(label)});
   let chosen = 0, drag = null;
   const spot = event => { const matrix = svg.getScreenCTM(), at = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse()); return place([at.x, at.y]); };
   const snap = (point, free) => free ? point : point.map((value, axis) => Math.round(value / grid[axis]) * grid[axis]);
   function draw() {
+    const [width, height] = box;
+    svg.setAttribute("viewBox", `${-pad} ${-pad} ${width + pad * 2} ${height + pad * 2}`);
     svg.replaceChildren(node("rect", {x: 0, y: 0, width, height, rx: 6, class: "dk-points-frame"}));
     for (let part = 1; part < 4; part++) svg.append(node("path", {d: `M${width * part / 4} 0V${height}M0 ${height * part / 4}H${width}`, class: "dk-points-grid"}));
     line(svg);
@@ -26,6 +28,7 @@ function pointEditor({label, box, points, view, place, grid, moved, insert, remo
       if (index === 0) dot.dataset.first = "true";
       svg.append(node("circle", {cx, cy, r: 14, class: "dk-point-hit", "data-index": index}), dot);
     });
+    overlay(svg);
   }
   const move = (index, point, save) => { moved(index, point); draw(); changed(save); };
   svg.addEventListener("pointerdown", event => {
@@ -62,15 +65,19 @@ function pointEditor({label, box, points, view, place, grid, moved, insert, remo
   return {svg, draw, drop, get chosen() { return chosen; }, reset() { chosen = 0; draw(); }};
 }
 
-/** Editor of a curve; curve is changed in place. */
-export function curveEditor(title, curve, changed) {
-  const box = el("div", "", "dk-curve"), size = [240, 110];
+/**
+ * Editor of a curve; curve is changed in place. It fills the width it gets. seconds(): length of a round, unit(value): its
+ * text, phase(): place in the round for the moving line, scale: words at the bottom, middle and top, or a function for them.
+ * ends: values the first and the last point keep (fade curves). Returns {node, axis}.
+ */
+export function curveEditor(title, curve, changed, {seconds = null, unit = value => String(value), phase = null, scale = ["0 %", "50 %", "100 %"], ends = null, templates = curveTemplates} = {}) {
+  const box = el("div", "", "dk-curve dk-curve-wide"), size = [420, 130];
   const view = ([x, y]) => [x * size[0], (1 - y) * size[1]];
-  const swap = next => { curve.points = next.points; curve.bends = next.bends; editor.reset(); changed(true); };
+  const swap = next => { curve.points = next.points; curve.bends = next.bends; if (ends) { curve.points[0][1] = ends[0]; curve.points.at(-1)[1] = ends[1]; } editor.reset(); changed(true); };
   const editor = pointEditor({label: title, box: size, points: () => curve.points, view, place: ([x, y]) => [x / size[0], 1 - y / size[1]], grid: [.05, .05], min: 2, changed,
     moved(index, [x, y]) {
       const last = curve.points.length - 1;
-      curve.points[index] = [index === 0 ? 0 : index === last ? 1 : round(clamp(x, curve.points[index - 1][0], curve.points[index + 1][0])), round(clamp(y, 0, 1))];
+      curve.points[index] = [index === 0 ? 0 : index === last ? 1 : round(clamp(x, curve.points[index - 1][0], curve.points[index + 1][0])), ends && index === 0 ? ends[0] : ends && index === last ? ends[1] : round(clamp(y, 0, 1))];
     },
     insert([x, y]) {
       let index = curve.points.findIndex(point => point[0] > x);
@@ -97,15 +104,23 @@ export function curveEditor(title, curve, changed) {
       const text = way.map(point => view(point).map(value => value.toFixed(1)).join(" ")).join("L");
       svg.append(node("path", {d: `M0 ${size[1]}L${text}L${size[0]} ${size[1]}Z`, class: "dk-points-fill"}), node("path", {d: `M${text}`, class: "dk-points-line"}));
     }});
-  const template = field("Kurvenform", "select", "", {choices: [["", "Vorlage wählen …"], ...Object.entries(curveTemplates).map(([key, item]) => [key, item.name])]});
-  template.input.addEventListener("change", () => { const item = curveTemplates[template.input.value]; if (item) swap(copyCurve(item)); template.input.value = ""; });
-  const actions = el("div", "", "lk-actions");
-  actions.append(button("Gerade oder gebogen", () => { const part = Math.min(editor.chosen, curve.bends.length - 1); curve.bends[part] = !curve.bends[part]; editor.draw(); changed(true); }),
-    button("Seiten tauschen", () => swap({points: curve.points.map(([x, y]) => [round(1 - x), y]).reverse(), bends: [...curve.bends].reverse()})),
-    button("Oben und unten tauschen", () => swap({points: curve.points.map(([x, y]) => [x, round(1 - y)]), bends: [...curve.bends]})),
-    button("Punkt löschen", () => editor.drop(), "", "trash"));
-  box.append(el("h4", title), editor.svg, template.wrap, actions);
-  return box;
+  const template = field("Kurvenform", "select", "", {choices: [["", "Vorlage wählen …"], ...Object.entries(templates).map(([key, item]) => [key, item.name])]});
+  template.input.addEventListener("change", () => { const item = templates[template.input.value]; if (item) swap(copyCurve(item)); template.input.value = ""; });
+  const actions = el("div", "", "lk-actions"), flip = [button("Seiten tauschen", () => swap({points: curve.points.map(([x, y]) => [round(1 - x), y]).reverse(), bends: [...curve.bends].reverse()})),
+    button("Oben und unten tauschen", () => swap({points: curve.points.map(([x, y]) => [x, round(1 - y)]), bends: [...curve.bends]}))];
+  actions.append(template.input, button("Gerade oder gebogen", () => { const part = Math.min(editor.chosen, curve.bends.length - 1); curve.bends[part] = !curve.bends[part]; editor.draw(); changed(true); }),
+    ...(ends ? [] : flip), button("Punkt löschen", () => editor.drop(), "", "trash"));
+  // Words beside and below the drawing, and the line that shows where the effect is.
+  const sheet = el("div", "", "dk-curve-sheet"), side = el("div", "", "dk-curve-side"), times = el("div", "", "dk-curve-times"), hand = el("i", "", "dk-curve-hand");
+  const axis = () => { side.replaceChildren(...[...typeof scale === "function" ? scale() : scale].reverse().map(text => { const mark = document.createElement("small"); mark.textContent = localize(text); return mark; })); times.replaceChildren(...(seconds ? [0, .25, .5, .75, 1].map(part => { const mark = document.createElement("small"); mark.textContent = unit(seconds() * part); return mark; }) : [])); };
+  axis();
+  sheet.append(editor.svg, side, times);
+  if (phase) sheet.append(hand);
+  box.append(sheet, actions);
+  const fit = new ResizeObserver(() => { const room = editor.svg.getBoundingClientRect(); if (room.width < 60 || room.height < 40) return; size[0] = Math.round(room.width - 24); size[1] = Math.round(room.height - 24); editor.draw(); });
+  fit.observe(editor.svg);
+  if (phase) { const run = () => { if (!box.isConnected && started) return; started ||= box.isConnected; requestAnimationFrame(run); const at = phase(); hand.hidden = at === null; if (at !== null) hand.style.left = `${12 + at * size[0]}px`; }; let started = false; requestAnimationFrame(run); }
+  return {node: box, axis};
 }
 
 /** Editor of a movement path; effect.points and effect.pathKind are changed in place. */
@@ -149,6 +164,9 @@ export function pathEditor(effect, changed) {
   actions.append(button("Links und rechts tauschen", () => replace(effect.points.map(([x, y]) => [-x, y]))), button("Oben und unten tauschen", () => replace(effect.points.map(([x, y]) => [x, -y]))),
     button("Richtung umkehren", () => replace([effect.points[0], ...effect.points.slice(1).reverse()])),
     button("Als Startpunkt", () => replace([...effect.points.slice(editor.chosen), ...effect.points.slice(0, editor.chosen)])), button("Punkt löschen", () => editor.drop(), "", "trash"));
-  box.append(el("h4", "Bewegungsbahn"), editor.svg, el("p", effect.absolute ? "Die Bahn gilt fest: Pan von −270° bis 270°, Tilt von −135° bis 135°." : "Die Bahn läuft um die Position, die das Gerät gerade hat. Der grüne Punkt ist der Start.", "lk-hint"), kind.wrap, template.wrap, actions);
+  const tools = el("div", "", "dk-path-tools");
+  tools.append(el("p", effect.absolute ? "Die Bahn gilt fest: Pan von −270° bis 270°, Tilt von −135° bis 135°." : "Die Bahn läuft um die Position, die das Gerät gerade hat. Der grüne Punkt ist der Start.", "lk-hint"), kind.wrap, template.wrap, actions);
+  box.classList.add("dk-path-edit");
+  box.append(editor.svg, tools);
   return box;
 }

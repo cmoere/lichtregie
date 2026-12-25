@@ -1,4 +1,4 @@
-import {button, el, hex, iconButton, named} from "./lightkey-ui.mjs";
+import {button, decimal, el, hex, iconButton, named} from "./lightkey-ui.mjs";
 import {localize} from "./i18n.mjs";
 import {attachIcon} from "./icons.mjs";
 import {fitLabels, makeMovable} from "./lightkey-desk.mjs";
@@ -48,7 +48,7 @@ export function closeGaps(items, most = 18) {
 /** Text colour on a lit button. */
 export const inkOn = color => { const [r, g, b] = [1, 3, 5].map(at => parseInt(color.slice(at, at + 2), 16) / 255).map(value => value <= .03928 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b > .2 ? "#000" : "#fff"; };
 
-export function createLivePage({engine, getProgram, color, isBlocked, isLocked, status, render, compact = () => false, zoomOf, onZoom}) {
+export function createLivePage({engine, getProgram, color, isBlocked, isLocked, status, render, compact = () => false, zoomOf, onZoom, saved = () => {}, openCue = () => {}}) {
   /** Small symbol that is dragged up and down; a click opens a slider, a double click resets. */
   function modifier(item, [key, label, min, max, step, neutral], blocked) {
     const node = iconButton(label, symbols[key], () => {}, "dk-mod"), bubble = el("output");
@@ -70,14 +70,16 @@ export function createLivePage({engine, getProgram, color, isBlocked, isLocked, 
 
   function cueButton(item, {editing, choose}) {
     const program = getProgram(), cue = program.cues[item.cue], blocked = isBlocked();
-    const node = button("", () => {
+    const node = button("", event => {
+      // Ctrl or Cmd: the settings of the button instead of its light.
+      if (!editing && (event.ctrlKey || event.metaKey)) return openCue(item.id);
       // While editing, the page handles clicks itself (see makeMovable); this is for the keyboard.
       if (editing) return choose(item.id);
       if (isBlocked()) return;
       if (item.behavior !== "flash" && !engine.toggleCue(item.cue, {source: item.id}) && cue?.requiresUnlock && isLocked()) status("Dieser Cue ist nur entsperrt auslösbar.", "warning");
     }, "lk-cue");
     if (item.behavior === "flash") {
-      node.addEventListener("pointerdown", event => { if (!editing && !isBlocked()) { node.setPointerCapture(event.pointerId); engine.setCue(item.cue, true, {source: item.id}); } });
+      node.addEventListener("pointerdown", event => { if (!editing && !isBlocked() && !event.ctrlKey && !event.metaKey) { node.setPointerCapture(event.pointerId); engine.setCue(item.cue, true, {source: item.id}); } });
       for (const type of ["pointerup", "pointercancel"]) node.addEventListener(type, () => { if (!editing && !isBlocked() && engine.cueActive(item.cue)) engine.setCue(item.cue, false, {source: item.id}); });
     }
     node.dataset.cue = item.cue;
@@ -89,6 +91,13 @@ export function createLivePage({engine, getProgram, color, isBlocked, isLocked, 
     if (tone) { node.style.setProperty("--cue-color", tone); node.style.setProperty("--cue-ink", inkOn(tone)); node.dataset.tone = "true"; }
     node.append(el("i", "", "lk-cue-level"), cue ? named("span", cue.name, "lk-cue-name") : el("span", "Cue fehlt", "lk-cue-name"));
     node.title = cue?.name ?? "";
+    return node;
+  }
+
+  /** Live controls of one button: small symbols at its right edge. */
+  function buttonMods(item, editing) {
+    const node = el("div", "", "dk-button-mods"), blocked = isBlocked() || editing;
+    for (const entry of frameControls) if (item.controls.includes(entry[0])) node.append(modifier(item, entry, blocked));
     return node;
   }
 
@@ -137,30 +146,81 @@ export function createLivePage({engine, getProgram, color, isBlocked, isLocked, 
     return node;
   }
 
+  /** Fade and hold time of a cue; a click makes them fields. */
+  function times(cue, open) {
+    const box = el("time"), text = () => `${decimal(cue.fadeIn)} s${cue.hold > 0 ? ` · ${decimal(cue.hold)} s` : ""}`;
+    box.textContent = text();
+    box.title = localize(open ? "Einblendzeit · Haltezeit – klicken zum Ändern" : "Einblendzeit · Haltezeit");
+    if (!open) return box;
+    box.dataset.open = "true";
+    box.addEventListener("click", event => {
+      event.stopPropagation();
+      if (box.querySelector("input")) return;
+      const make = (value, label) => { const input = Object.assign(document.createElement("input"), {type: "number", min: 0, step: .1, value, placeholder: "–"}); input.setAttribute("aria-label", localize(label)); input.title = localize(label); return input; };
+      const fade = make(cue.fadeIn, "Einblendzeit (s)"), hold = make(cue.hold > 0 ? cue.hold : "", "Haltezeit (s, leer = bis GO)");
+      let done = false;
+      const finish = keep => {
+        if (done) return;
+        done = true;
+        const before = text();
+        if (keep) { if (Number.isFinite(fade.valueAsNumber)) cue.fadeIn = Math.max(0, fade.valueAsNumber); cue.hold = hold.valueAsNumber > 0 ? hold.valueAsNumber : -1; }
+        box.textContent = text();
+        if (text() !== before) saved();
+      };
+      for (const input of [fade, hold]) input.addEventListener("keydown", key => { key.stopPropagation(); if (key.key === "Enter") finish(true); else if (key.key === "Escape") finish(false); });
+      box.addEventListener("focusout", next => { if (!done && !box.contains(next.relatedTarget)) finish(true); });
+      box.replaceChildren(fade, hold);
+      fade.select();
+    });
+    return box;
+  }
+  /** Fades to the next cue by hand. At the right end the next cue has taken over and the slider starts again. */
+  function crossfader(item) {
+    const box = el("label", "", "dk-xfade"), input = Object.assign(document.createElement("input"), {type: "range", min: 0, max: 100, step: 1, value: 0});
+    let over = false;
+    input.setAttribute("aria-label", localize("Von Hand zum nächsten Cue überblenden"));
+    box.title = localize("Von Hand zum nächsten Cue überblenden");
+    const back = () => { if (over) { over = false; input.value = "0"; } };
+    input.addEventListener("input", () => { if (isBlocked()) return void (input.value = "0"); if (over) return void (input.value = "100"); over = engine.cuelistFade(item.id, input.valueAsNumber / 100); });
+    input.addEventListener("change", back);
+    input.addEventListener("keydown", event => event.stopPropagation());
+    box.append(el("small", "Überblenden"), input);
+    return box;
+  }
+
   function cuelist(item, editing) {
     const program = getProgram(), blocked = isBlocked(), node = el("section", "", "lk-cuelist"), head = el("header"), list = el("ol");
     head.append(named("b", item.name));
     if (!blocked) head.append(button("GO", () => engine.cuelistGo(item.id), "lk-go"), iconButton("Zurück", "arrowLeft", () => engine.cuelistBack(item.id), "dk-mod"), iconButton("Stopp", "stop", () => engine.cuelistStop(item.id), "dk-mod"));
+    const open = !blocked && !isLocked();
     item.cues.forEach((id, index) => {
-      const cue = program.cues[id], row = el("li"), number = el("small");
+      const cue = program.cues[id], row = el("li"), number = el("small"), skipped = item.skip?.includes(id) === true;
       number.textContent = String(index + 1);
-      row.append(number, cue ? named("span", cue.name) : el("span", "Cue fehlt"));
-      if (cue) { const time = el("time"); time.textContent = `${cue.fadeIn} s${cue.hold > 0 ? ` · ${cue.hold} s` : ""}`; time.title = localize("Einblendzeit · Haltezeit"); row.append(time); }
+      const use = Object.assign(document.createElement("input"), {type: "checkbox", checked: !skipped, disabled: !open});
+      use.title = localize("Ohne Haken überspringt GO diesen Cue");
+      use.setAttribute("aria-label", `${cue?.name ?? ""}: ${localize("Ohne Haken überspringt GO diesen Cue")}`);
+      for (const type of ["click", "keydown"]) use.addEventListener(type, event => event.stopPropagation());
+      use.addEventListener("change", () => { const real = program.pages.flatMap(page => page.items).find(entry => entry.id === item.id) ?? item, left = (real.skip ?? []).filter(entry => entry !== id && real.cues.includes(entry)); if (!use.checked) left.push(id); if (left.length) real.skip = left; else delete real.skip; row.dataset.skip = String(!use.checked); saved(); });
+      row.dataset.skip = String(skipped);
+      row.append(use, number, cue ? named("span", cue.name) : el("span", "Cue fehlt"));
+      if (cue) row.append(times(cue, open));
       if (!blocked && !editing && cue) {
         row.tabIndex = 0;
         row.setAttribute("role", "button");
-        row.addEventListener("click", () => engine.cuelistTo(item.id, index));
+        row.addEventListener("click", event => event.ctrlKey || event.metaKey ? openCue(item.id) : engine.cuelistTo(item.id, index));
         row.addEventListener("keydown", event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); event.stopPropagation(); engine.cuelistTo(item.id, index); } });
       }
       list.append(row);
     });
-    node.append(head, list);
+    if (!blocked && !editing && item.cues.length > 1) node.append(crossfader(item));
+    node.prepend(head, list);
     let shown = -2;
     node.show = () => {
       const at = item.scenes ? item.cues.findIndex(id => engine.cueActive(id)) : engine.cuelistState(item.id).index;
       if (at === shown) return;
       shown = at;
-      [...list.children].forEach((row, index) => { if (index === at) { row.dataset.current = "true"; list.scrollTop = Math.max(0, row.offsetTop - list.clientHeight / 2); } else delete row.dataset.current; row.dataset.next = String(index === at + 1); });
+      const next = engine.cuelistUpcoming(item.id);
+      [...list.children].forEach((row, index) => { if (index === at) { row.dataset.current = "true"; list.scrollTop = Math.max(0, row.offsetTop - list.clientHeight / 2); } else delete row.dataset.current; row.dataset.next = String(index === next); });
     };
     node.show();
     return node;
@@ -168,7 +228,7 @@ export function createLivePage({engine, getProgram, color, isBlocked, isLocked, 
 
   /** The whole page. edit: null while playing, otherwise {chosen, choose, area, done, dropped, menu}. */
   function page(data, {edit = null, onMenu, fresh}) {
-    const editing = Boolean(edit), sheet = el("div", "", "lk-canvas");
+    const editing = Boolean(edit), sheet = el("div", "", "lk-canvas"), withMods = [];
     // While playing, wide empty strips are closed so the buttons are larger; the page itself stays as it was built.
     const shown = !editing && compact() ? closeGaps(data.items) : null, items = data.items.filter(item => item.rect).map(item => shown ? {...item, rect: shown.get(item) ?? item.rect} : item);
     const width = Math.max(320, ...items.map(item => item.rect.x + item.rect.width + 10)), height = Math.max(160, ...items.map(item => item.rect.y + item.rect.height + 10));
@@ -187,6 +247,12 @@ export function createLivePage({engine, getProgram, color, isBlocked, isLocked, 
       const at = buttons.indexOf(item);
       if (at >= 0) node.style.borderRadius = corners[at].corners.map(value => `${value}px`).join(" ");
       if (item.id) node.dataset.item = item.id;
+      if (item.kind === "button" && item.rect && item.controls?.length) {
+        const mods = buttonMods(item, editing);
+        Object.assign(mods.style, {left: `${rect.x - left}px`, top: `${rect.y - top}px`, width: `${rect.width}px`, height: `${rect.height}px`});
+        withMods.push([node, mods, rect]);
+        queueMicrotask(() => node.after(mods));
+      }
       if (editing && item.id) { node.append(el("i", "", "lk-resize")); if (edit.chosen.has(item.id)) node.dataset.selected = "true"; }
       sheet.append(node);
     }
@@ -200,6 +266,8 @@ export function createLivePage({engine, getProgram, color, isBlocked, isLocked, 
       // The page fills the window; more zoom scrolls it.
       zoom = Math.max(.3, Math.min(1.5, roomX / wide, Math.max(roomY / high, roomX / wide * .62))) * zoomOf(data.id);
       sheet.style.zoom = String(zoom);
+      // Small buttons keep their name: the symbols show up when the pointer is over them or when they are set.
+      for (const [node, mods, rect] of withMods) { const count = mods.children.length, tall = count > 1 && rect.height * zoom >= 34, need = 58 + (tall ? Math.ceil(count / 2) : count) * 17; node.dataset.mods = mods.dataset.mods = rect.width * zoom < need ? "hover" : tall ? "column" : String(Math.min(4, count)); }
       // The same size on screen, no matter how much the page had to shrink.
       const size = clamp(10.5 / zoom, 10.5, 21);
       if (Math.abs(size - fitted) > .8) { fitted = size; sheet.style.setProperty("--page-text", `${size}px`); fitLabels(sheet.querySelectorAll(".lk-cue"), size); }
@@ -207,7 +275,7 @@ export function createLivePage({engine, getProgram, color, isBlocked, isLocked, 
     new ResizeObserver(resize).observe(fit);
     fit.addEventListener("wheel", event => { if (!event.ctrlKey && !event.altKey) return; event.preventDefault(); onZoom(data.id, zoomOf(data.id) * Math.exp(-(event.deltaY || event.deltaX) * (Math.abs(event.deltaY) < 40 ? .012 : .003))); resize(); }, {passive: false});
     const near = value => Math.max(0, Math.round(value / 5) * 5);
-    const spot = event => { const box = sheet.getBoundingClientRect(); return [near((event.clientX - box.left) / zoom + left), near((event.clientY - box.top) / zoom + top)]; };
+    const spot = event => { const box = sheet.getBoundingClientRect(); return [near((event.clientX - box.left) / zoom + left), near((event.clientY - box.top) / zoom + top), zoom]; };
     if (editing) {
       sheet.dataset.editing = "true";
       makeMovable(sheet, () => data.items, {zoom: () => zoom, chosen: () => edit.chosen, onSelect: edit.choose, onArea: edit.area, onDone: edit.done, onRename: edit.rename});
@@ -220,7 +288,7 @@ export function createLivePage({engine, getProgram, color, isBlocked, isLocked, 
         edit.dropped(dropped, event.target.closest(".lk-cue,.lk-fader")?.dataset.item ?? null, spot(event));
       });
     }
-    fit.addEventListener("contextmenu", event => onMenu(event, data.items.find(item => item.id === event.target.closest("[data-item]")?.dataset.item) ?? null, spot(event)));
+    fit.addEventListener("contextmenu", event => onMenu(event, data.items.find(item => item.id && item.id === event.target.closest("[data-item]")?.dataset.item) ?? null, spot(event)));
     fit.resize = resize;
     return fit;
   }
