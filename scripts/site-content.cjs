@@ -195,10 +195,11 @@ function icon(name) {
     file: "M14 3H6v18h12V7zM14 3v4h4",
     print: "M6 9V3h12v6M6 18H4v-7h16v7h-2M8 14h8v7H8z",
     windows: "M3 5.5 10.5 4.5V11.5H3zM12 4.3 21 3v8.5H12zM3 12.5h7.5v7L3 18.5zM12 12.5h9V21l-9-1.3z",
-    apple: "M16.5 3c.1 1.4-.4 2.6-1.3 3.5-.9.9-2 1.4-3.1 1.3-.1-1.3.5-2.6 1.3-3.4.9-.9 2.1-1.4 3.1-1.4zM19.8 17c-.6 1.3-.9 1.9-1.6 3-1 1.5-2.5 3.3-4.3 3.3-1.6 0-2-1-4.2-1-2.2 0-2.6 1-4.2 1-1.8 0-3.2-1.6-4.2-3.1C-.2 16.3-.5 11.3 1.6 8.6 3 6.7 5.2 5.6 7.2 5.6c2 0 3.3 1.1 5 1.1 1.6 0 2.6-1.1 4.9-1.1 1.8 0 3.6.9 4.9 2.5-4.3 2.4-3.6 8.5-.2 8.9z"
+    laptop: "M5.5 4h13A1.5 1.5 0 0 1 20 5.5V15H4V5.5A1.5 1.5 0 0 1 5.5 4zM6 6v7h12V6zM1.5 16.5h21v.8a2.2 2.2 0 0 1-2.2 2.2H3.7a2.2 2.2 0 0 1-2.2-2.2z",
+    desktop: "M3.5 3h17A1.5 1.5 0 0 1 22 4.5v11a1.5 1.5 0 0 1-1.5 1.5H14l.6 2.5H17V21H7v-1.5h2.4L10 17H3.5A1.5 1.5 0 0 1 2 15.5v-11A1.5 1.5 0 0 1 3.5 3zM4 5v8.5h16V5z"
   };
-  const filled = name === "windows" || name === "apple";
-  return `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"${filled ? " fill=\"currentColor\"" : " fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\""}><path d="${paths[name]}"/></svg>`;
+  const filled = ["windows", "laptop", "desktop"].includes(name);
+  return `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"${filled ? " fill=\"currentColor\" fill-rule=\"evenodd\"" : " fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\""}><path d="${paths[name]}"/></svg>`;
 }
 
 async function fetchJson(url) {
@@ -216,8 +217,8 @@ async function fetchText(url) {
 }
 
 const platformOf = name => /windows.*\.exe$/i.test(name) ? "windows" : /mac-arm64\.dmg$/i.test(name) ? "mac-arm64" : /mac-x64\.dmg$/i.test(name) ? "mac-x64" : null;
-const platformLabel = {windows: ["Windows", "Windows 10 und 11 (64 Bit)", "windows"], "mac-arm64": ["macOS · Apple-Chip", "Mac mit M1, M2, M3, M4 …", "apple"], "mac-x64": ["macOS · Intel", "Ältere Mac mit Intel-Prozessor", "apple"]};
-const megabytes = bytes => `${Math.round(bytes / 1048576)} MB`;
+const platformLabel = {windows: ["Windows", "Windows 10 und 11 (64 Bit)", "windows"], "mac-arm64": ["macOS · Apple-Chip", "Mac mit M1, M2, M3, M4 …", "laptop"], "mac-x64": ["macOS · Intel", "Ältere Mac mit Intel-Prozessor", "desktop"]};
+const megabytes = bytes => `${Math.round(bytes / 1048576)}\u00a0MB`;
 const dateDe = iso => new Date(iso).toLocaleDateString("de-DE", {day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Berlin"});
 
 function releaseBuildHtml(build, language) {
@@ -296,7 +297,7 @@ ${buttons}
         <li>If Windows shows “Windows protected your PC”, click <b>More info</b> and then <b>Run anyway</b>.</li>
         <li>Follow the setup wizard. PGB Light is then in the Start menu.</li>
       </ol>`, "div")}
-      <h3>${icon("apple")} macOS</h3>
+      <h3>${icon("laptop")} macOS</h3>
       ${both(`<ol>
         <li>Wähle die passende Datei: <b>Apple-Chip</b> für Mac mit M1 bis M4, <b>Intel</b> für ältere Mac. Du findest das im Apple-Menü unter <b>Über diesen Mac</b> bei „Chip“ bzw. „Prozessor“.</li>
         <li>Öffne die <b>.dmg</b>-Datei und ziehe PGB Light in den Ordner <b>Programme</b>.</li>
