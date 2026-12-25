@@ -182,6 +182,7 @@ export function createLivePage({engine, getProgram, color, isBlocked, isLocked, 
         : item.kind === "text" ? named("div", item.text ?? "", "lk-text") : item.kind === "cuelist" ? cuelist(item, editing) : el("div", `${item.class ?? "Element"} (aus Lightkey, gespeichert)`, "lk-unknown");
       const rect = item.rect ?? {x: 0, y: 0, width: 160, height: 40};
       Object.assign(node.style, {left: `${rect.x - left}px`, top: `${rect.y - top}px`, width: `${rect.width}px`, height: `${rect.height}px`});
+      if (item.kind === "text" && ["left", "right"].includes(item.align)) node.dataset.align = item.align;
       if (item.kind === "text") node.style.fontSize = `min(calc(var(--page-text,13px)*.9),${Math.max(9, rect.height * .95)}px)`;
       const at = buttons.indexOf(item);
       if (at >= 0) node.style.borderRadius = corners[at].corners.map(value => `${value}px`).join(" ");

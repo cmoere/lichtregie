@@ -541,7 +541,9 @@ export function importLightkeyProject(bytes, {fileName = "", existingUniverses =
         const size = parseGeometry(item.unrotatedSize);
         const content = typeof item.contents === "string" ? item.contents : text(item.contents?.NSString);
         items.push({kind: "text", text: content, rect: center && size ? {x: center.x - size.x / 2, y: center.y - size.y / 2, width: size.x, height: size.y}
-          : rect ?? {x: 0, y: 0, width: 160, height: 30}});
+          : rect ?? {x: 0, y: 0, width: 160, height: 30},
+          // 0 left, 1 right, 2 centre; centred is the rule and is not stored.
+          ...({0: {align: "left"}, 1: {align: "right"}}[item.contents?.NSAttributes?.NSParagraphStyle?.NSAlignment] ?? {})});
       } else if (/Cuelist|CueList/.test(item.$class || "")) {
         const cueList = list(item.cues ?? item.childNodes ?? item.items).filter(isObject);
         items.push({kind: "cuelist", id: id(item.UUID) ?? `${pageId}-${items.length}`, name: text(item.name) || "Cueliste", rect: rect ?? {x: 0, y: 0, width: 300, height: 300},

@@ -3,6 +3,7 @@ import {attachIcon} from "./icons.mjs";
 import {button, el, field, hex, iconButton, read, rgb, slider} from "./lightkey-ui.mjs";
 import {angleText, colorRing, levelBar, positionDial} from "./desk-dials.mjs";
 import {fanValues} from "./lightkey-effects.mjs";
+import {channelTopic, rangeTile, tilePicture} from "./desk-tiles.mjs";
 import {pickScreenColor} from "./eyedropper.mjs";
 
 /* Design view: one column per property of the chosen fixtures. A blue dot marks what is set by hand;
@@ -20,6 +21,11 @@ export function temperature(kelvin) {
 export function createDesign({engine, getProgram, selection, cellsOf, modeOf, stageItem, isLocked, persist, onNothing}) {
   const node = el("div", "", "dk-design"), strip = el("div", "", "dk-strip");
   node.append(strip);
+  // The wheel over free space moves the columns sideways; controls keep it for themselves.
+  strip.addEventListener("wheel", event => { if (event.defaultPrevented || event.shiftKey || strip.scrollWidth <= strip.clientWidth || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return; 
+    const list = event.target.closest(".dk-colors,.dk-tile-grid,.dk-fan-box,.dk-pixel-grid,.dk-stack");
+    if (list && list.scrollHeight > list.clientHeight + 1) return;
+    event.preventDefault(); strip.scrollLeft += event.deltaY; }, {passive: false});
   let signature = "", parts = [], active = null, cell = "all", relative = false, values = {}, digits = "", digitsAt = 0;
   const uuids = () => { const known = getProgram().fixtures; return [...selection()].filter(uuid => known[uuid]); };
   const mapOf = uuid => getProgram().fixtures[uuid]?.map ?? {};
@@ -75,6 +81,9 @@ export function createDesign({engine, getProgram, selection, cellsOf, modeOf, st
     if (able("Shutter").length) shutter();
     functions();
     if (list.length > 1 || cells > 1) fan(list, cells);
+    // Low columns share one place, so everything fits into the window for longer.
+    const shut = parts.find(part => part.name === "shutter"), below = parts.find(part => part.name === "functions");
+    if (shut && below) { const stack = el("div", "", "dk-stack"); shut.box.before(stack); stack.append(shut.box, below.box); }
     mark(parts.some(part => part.name === active) ? active : null);
   }
 
@@ -202,29 +211,72 @@ export function createDesign({engine, getProgram, selection, cellsOf, modeOf, st
     };
   }
 
-  /** Every other function of the profile: a menu with its ranges and a bar inside of the range. */
+  /** Colour wheel, colour macro, gobo and prism: one picture per range, the bar below sets the value inside of it. */
+  function pictures(first, key, target, channel, topic) {
+    const title = {color: /wheel/.test(channel?.function ?? "") ? "Farbrad" : "Farbmakro", gobo: "Gobo", prism: "Prisma"}[topic], part = column(key, title, null, key, "dk-tiles"), grid = el("div", "", "dk-tile-grid"), nodes = [];
+    part.head.title = channel?.name ?? "";
+    const level = Object.assign(document.createElement("input"), {type: "range", min: 0, max: 1, step: .01, value: 0}), under = el("div", "", "dk-tile-level"), chosen = document.createElement("small");
+    level.setAttribute("aria-label", `${localize(title)}: ${localize("Wert im Bereich")}`);
+    const send = (index, value) => { for (const uuid of able(key)) engine.override(uuid, key, {value: [index, value]}); };
+    let shown = -1;
+    target.settings.forEach((range, index) => {
+      const name = channel?.ranges?.find(item => item.min === range[0])?.name ?? `${range[0]}–${range[1]}`, tile = rangeTile(topic, name, index);
+      const node = button("", () => send(index, values[first]?.custom?.[key]?.[0] === index ? level.valueAsNumber : 0), "dk-tile");
+      if (tile.colors) node.style.background = tile.colors.length === 1 ? tile.colors[0] : `linear-gradient(135deg,${tile.colors.map((color, at) => `${color} ${at / tile.colors.length * 100}% ${(at + 1) / tile.colors.length * 100}%`).join(",")})`;
+      else if (tile.rainbow) node.dataset.rainbow = "true";
+      else if (tile.off) node.dataset.off = "true";
+      else { const picture = tilePicture(tile); if (picture) node.innerHTML = picture; else node.append(String(tile.number)); }
+      if (tile.turning) node.dataset.turning = "true";
+      if (tile.shaken) node.dataset.shaken = "true";
+      node.title = name;
+      node.setAttribute("aria-label", name);
+      nodes.push(node);
+      node.dataset.name = name;
+      node.dataset.wide = String(range[1] - range[0] > 3);
+    });
+    grid.append(...nodes);
+    level.addEventListener("input", () => { if (shown >= 0) send(shown, level.valueAsNumber); });
+    under.append(chosen, level);
+    part.box.append(grid, under);
+    part.tick = () => {
+      const state = values[first]?.custom?.[key], now_ = state ? state[0] : -1;
+      if (now_ !== shown) { shown = now_; nodes.forEach((node, index) => node.setAttribute("aria-pressed", String(index === shown))); chosen.textContent = nodes[shown]?.dataset.name ?? "–"; level.hidden = nodes[shown]?.dataset.wide !== "true"; }
+      if (state && document.activeElement !== level && Math.abs(level.valueAsNumber - (state[1] ?? 0)) > .004) level.value = String(state[1] ?? 0);
+    };
+    level.hidden = true;
+    chosen.textContent = "–";
+  }
+
+  /** Every other function of the profile: its ranges and a bar inside of the range. */
   function functions() {
-    const first = uuids()[0], custom = Object.entries(mapOf(first).custom ?? {}), old = values[first]?.custom?.["custom--shutter"];
+    const first = uuids()[0], all = Object.entries(mapOf(first).custom ?? {}), old = values[first]?.custom?.["custom--shutter"], custom = [];
+    for (const [key, target] of all) {
+      const channel = modeOf(first)?.channels.find(item => item.id === target.channel), topic = channelTopic(channel);
+      if (topic !== "list" && target.settings.length > 1) pictures(first, key, target, channel, topic); else custom.push([key, target, channel]);
+    }
     if (!custom.length && !old) return;
     const keys = custom.map(([key]) => key), part = column("functions", "Funktionen", null, [...keys, ...(old ? ["custom--shutter"] : [])], "dk-functions"), box = el("div", "", "dk-function-list"), rows = [];
     box.style.setProperty("--columns", String(Math.ceil((custom.length + (old ? 1 : 0)) / 3)));
-    for (const [key, target] of custom) {
-      const channel = modeOf(first)?.channels.find(item => item.id === target.channel), wrap = el("div", "", "dk-function"), select = document.createElement("select");
-      const level = Object.assign(document.createElement("input"), {type: "range", min: 0, max: 1, step: .01, value: 0}), title = channel?.name ?? localize("Funktion");
+    for (const [key, target, channel] of custom) {
+      const wrap = el("div", "", "dk-function"), title = channel?.name ?? localize("Funktion"), few = target.settings.length > 1 && target.settings.length < 5;
+      const nameOf = range => channel?.ranges?.find(item => item.min === range[0])?.name ?? `${range[0]}–${range[1]}`;
+      const level = Object.assign(document.createElement("input"), {type: "range", min: 0, max: 1, step: .01, value: 0}), select = document.createElement("select"), row = el("div", "", "dk-choices"), name = document.createElement("small");
+      name.textContent = title;
       select.setAttribute("aria-label", title);
       level.setAttribute("aria-label", `${title}: ${localize("Wert")}`);
-      target.settings.forEach((range, index) => select.add(new Option(channel?.ranges?.find(item => item.min === range[0])?.name ?? `${range[0]}–${range[1]}`, String(index))));
+      target.settings.forEach((range, index) => select.add(new Option(nameOf(range), String(index))));
       const send = () => { for (const uuid of able(key)) engine.override(uuid, key, {value: [Number(select.value), level.valueAsNumber]}); };
+      // A few ranges are buttons, many a menu; a single one only needs the bar.
+      const choices = few ? target.settings.map((range, index) => { const node = button("", () => { select.value = String(index); send(); }); node.append(document.createTextNode(nameOf(range))); node.title = nameOf(range); return node; }) : [];
+      row.append(...choices);
       select.addEventListener("change", send);
       level.addEventListener("input", send);
-      const name = document.createElement("small");
-      name.textContent = title;
-      wrap.append(name, select, level);
+      wrap.append(name, ...(few ? [row] : target.settings.length > 1 ? [select] : []), level);
       box.append(wrap);
       rows.push(() => {
         const state = values[first]?.custom?.[key];
-        const dot = engine.overrides().get(first)?.data.features.includes(key);
-        wrap.dataset.set = String(Boolean(dot));
+        wrap.dataset.set = String(Boolean(engine.overrides().get(first)?.data.features.includes(key)));
+        choices.forEach((node, index) => node.setAttribute("aria-pressed", String(state ? state[0] === index : false)));
         if (!state || document.activeElement === select || document.activeElement === level) return;
         if (select.value !== String(state[0])) select.value = String(state[0]);
         if (Math.abs(level.valueAsNumber - (state[1] ?? 0)) > .004) level.value = String(state[1] ?? 0);
@@ -294,6 +346,8 @@ export function createDesign({engine, getProgram, selection, cellsOf, modeOf, st
   return {
     node, refresh, tick,
     get active() { return active; },
+    /** Can one of the chosen fixtures do this (for the effect chooser)? */
+    able: feature => able(feature).length > 0,
     get names() { return parts.map(part => part.name); },
     /** Wheel over the preview. */
     scroll(kind, delta) {

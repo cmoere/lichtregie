@@ -77,7 +77,7 @@ export function effectColorCount(effect) {
 }
 
 function effectColors(effect) {
-  const defaults=templateByType.get(effect?.type)?.palette ?? effectColorCount(effect)===3 ? ["#ffaf56","#58daca","#6956fa"] : ["#ff0000","#0040ff"];
+  const defaults=templateByType.get(effect?.type)?.palette ?? (effectColorCount(effect)===3 ? ["#ffaf56","#58daca","#6956fa"] : ["#ff0000","#0040ff"]);
   return defaults.map((fallback,index)=>{
     const color=effect.colors?.[index];
     return typeof color==="string" && /^#[0-9a-f]{6}$/i.test(color) ? color.toLowerCase() : fallback;

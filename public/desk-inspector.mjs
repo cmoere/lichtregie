@@ -201,6 +201,7 @@ export function createInspector({getProgram, commit, palette, activeItems, openD
     else if (item.kind === "text") {
       const form = el("div", "", "lk-form");
       control(form, "text", "Text", "text", item.text ?? "", {maxLength: 120}, value => { item.text = value; });
+      control(form, "align", "Ausrichtung", "select", item.align ?? "center", {choices: [["left", "Links"], ["center", "Mitte"], ["right", "Rechts"]]}, value => { if (value === "center") delete item.align; else item.align = value; });
       panel.append(form);
     }
     return panel;

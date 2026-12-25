@@ -239,6 +239,42 @@ export function dropDoubles(program) {
   return removed;
 }
 
+/**
+ * Pages and presets of another project. Up to 0.31 a change of projects could write them into the project that
+ * was opened. They only use fixtures this project does not have. Returns {pages: [ids], presets: [ids]}.
+ */
+export function foreignParts(program, fixtureIds) {
+  const here = new Set(fixtureIds), known = uuid => here.has(program.fixtures[uuid]?.fixture);
+  const lampsOf = id => { const preset = program.presets[id]; return preset ? [...Object.keys(preset.fixtures ?? {}), ...(preset.effects ?? []).flatMap(effect => effect.fixtures ?? [])] : []; };
+  const strange = lamps => lamps.length > 0 && !lamps.some(known);
+  const presets = Object.keys(program.presets).filter(id => id !== program.defaults && strange(lampsOf(id)));
+  // Presets without any content cannot be told apart by their lamps. They only go when no preset at all belongs to this project.
+  const imported = id => /^[0-9A-F]{8}-[0-9A-F-]{27}$/.test(id);
+  if (presets.some(imported) && !Object.keys(program.presets).some(id => imported(id) && lampsOf(id).some(known)))
+    presets.push(...Object.keys(program.presets).filter(id => id !== program.defaults && imported(id) && !lampsOf(id).length));
+  const lampsOfCue = id => (program.cues[id]?.items ?? []).flatMap(item => item.kind === "preset" ? lampsOf(item.id) : (program.sequences[item.id]?.steps ?? []).flatMap(step => lampsOf(step.preset)));
+  const pages = program.pages.filter(page => strange(page.items.flatMap(item => item.kind === "cuelist" ? item.cues.flatMap(lampsOfCue) : item.cue ? lampsOfCue(item.cue) : []))).map(page => page.id);
+  return {pages, presets};
+}
+/** Takes these parts out, together with everything only they used. */
+export function removeForeign(program, fixtureIds) {
+  const {pages, presets} = foreignParts(program, fixtureIds), gone = new Set(presets), away = new Set(pages);
+  const cuesOf = list => new Set(list.flatMap(page => page.items.flatMap(item => [item.cue, ...(item.kind === "cuelist" ? item.cues : [])]).filter(Boolean)));
+  const left = program.pages.filter(page => !away.has(page.id)), kept = cuesOf(left);
+  for (const id of cuesOf(program.pages.filter(page => away.has(page.id)))) if (!kept.has(id)) delete program.cues[id];
+  program.pages = left;
+  for (const id of presets) delete program.presets[id];
+  for (const cue of Object.values(program.cues)) cue.items = cue.items.filter(item => !gone.has(item.id));
+  for (const [id, sequence] of Object.entries(program.sequences)) { const steps = sequence.steps.filter(step => !gone.has(step.preset)); if (sequence.steps.length && !steps.length) { delete program.sequences[id]; gone.add(id); } else sequence.steps = steps; }
+  const tidy = nodes => nodes.flatMap(node => { if (node.kind !== "group") return gone.has(node.id) ? [] : [node]; const full = node.children.length, children = tidy(node.children); return full && !children.length ? [] : [{...node, children}]; });
+  program.palette = tidy(program.palette);
+  const here = new Set(fixtureIds);
+  for (const [uuid, info] of Object.entries(program.fixtures)) if (!here.has(info.fixture)) delete program.fixtures[uuid];
+  // A stage on which none of the fixtures stands belongs to the other project, too.
+  if (program.stage?.items && !Object.keys(program.stage.items).some(uuid => program.fixtures[uuid])) { const {items, drawings, box, ...stage} = program.stage; program.stage = stage; }
+  return {pages: pages.length, presets: presets.length};
+}
+
 /** An import adds to what is in the desk; parts with the same ID (the same file again) are replaced. */
 export function mergePrograms(old, next) {
   const merged = {...next};

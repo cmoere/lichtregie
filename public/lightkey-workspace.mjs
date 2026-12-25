@@ -5,15 +5,15 @@ import {createLightkeyEngine} from "./lightkey-engine.mjs";
 import {importLightkeyProject, readStage} from "./lightkey-import.mjs";
 import {createLightkeyControl} from "./lightkey-control.mjs";
 import {createPaletteEditor} from "./lightkey-palette.mjs";
-import {effectFeature, effectTemplates} from "./lightkey-effects.mjs";
 import {fixturePixels, mapFromMode} from "./lightkey-fixtures.mjs";
-import {adoptPatch, convertScenes, deskLight, dropDoubles, mergePrograms, newCue, plainCues, sceneToPreset, simpleLight} from "./desk-convert.mjs";
+import {adoptPatch, convertScenes, deskLight, dropDoubles, foreignParts, mergePrograms, newCue, plainCues, removeForeign, sceneToPreset, simpleLight} from "./desk-convert.mjs";
 import {newLight} from "./show-model.mjs";
 import {button, el, hex, iconButton, named, rgb, uid} from "./lightkey-ui.mjs";
 import {attachIcon as attachIconTo} from "./icons.mjs";
 import {createDivider} from "./lightkey-desk.mjs";
 import {createStage} from "./desk-stage.mjs";
 import {createDesign} from "./desk-design.mjs";
+import {openEffectChooser} from "./desk-effects.mjs";
 import {createLivePage} from "./desk-live.mjs";
 import {levelBar} from "./desk-dials.mjs";
 import {stageTint} from "./desk-geometry.mjs";
@@ -206,7 +206,9 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     ["Einstellungen der Auswahl löschen", needSelection(list => { for (const uuid of list) engine.clearOverrides(uuid); render(); }), {icon: "broom", disabled: !selection.size}]
   ];
   const fixtureButton = dropdown("Geräte", "movingSpot", fixtureMenu);
-  const effectButton = dropdown("Effekt für die gewählten Geräte", "effect", () => effectTemplates.flatMap((item, index) => [index && effectFeature(item) !== effectFeature(effectTemplates[index - 1]) ? null : false, [item.name, needSelection(list => { if (palette.createEffect(item.type, list)) render(); })]]));
+  const effectButton = iconButton("Effekt für die gewählten Geräte", "effect", () => openEffectChooser(root, effectButton, {count: selection.size, able: feature => design.able(feature),
+    choose: type => { if (palette.createEffect(type, [...selection])) render(); }}), "dk-tool dk-drop");
+  effectButton.setAttribute("aria-haspopup", "dialog");
   const stageButton = button("Bühne bearbeiten", () => stage.setEditing(!stage.editing), "dk-tool dk-text");
   stageButton.title = localize("Geräte in der Vorschau verschieben und die Richtung ihres Lichts einstellen");
   const undoButton = iconButton("Rückgängig", "undo", () => travel("undo"), "dk-tool");
@@ -228,6 +230,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     ["Lightkey-Projekt importieren", () => fileInput.click(), {icon: "upload"}], ["Nur das Bühnenbild aus einem Lightkey-Projekt …", () => stageInput.click(), {icon: "map"}],
     program.stage?.items ? ["Vorschau wieder nach dem Raumplan anordnen", () => forgetStage(), {icon: "refresh"}] : false,
     flipPlan && program.stage?.box && program.source ? ["Raumplan auf den Kopf stellen", () => flipPlan(), {icon: "refresh"}] : false,
+    foreign().pages.length ? ["Seiten aus einem anderen Projekt entfernen …", () => cleanForeign(), {icon: "trash"}] : false,
     lastReport || program.source ? ["Importbericht", () => showReport(), {icon: "file"}] : false, null,
     ["Alle Tastenkürzel", () => showShortcuts(), {icon: "keyboard"}], ["Einstellungen", () => showSettings(), {icon: "settings"}]
   ]);
@@ -263,6 +266,23 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     persist();
     render();
   }
+  const foreign = () => foreignParts(program, getState().fixtures.map(fixture => fixture.id));
+  /** Pages that an earlier version wrote into this project when projects were changed. */
+  async function cleanForeign() {
+    const {pages, presets} = foreign(), names = program.pages.filter(page => pages.includes(page.id)).map(page => `„${page.name}“`).join(", ");
+    if (!pages.length || isLocked()) return;
+    if (!await ask(`${localize("Diese Live-Seiten nutzen nur Geräte, die es in diesem Projekt nicht gibt:")} ${names}\n\n${localize(`Mit ihren Cues und ${presets.length} Presets entfernen? Du kannst es rückgängig machen.`)}`)) return;
+    const result = removeForeign(program, getState().fixtures.map(fixture => fixture.id));
+    panes = panes.filter(id => program.pages.some(page => page.id === id));
+    if (!panes.length) panes = [program.pages[0]?.id ?? null];
+    activePane = 0;
+    chosen = new Set();
+    engine.setProgram(program);
+    persist();
+    render();
+    status(`${result.pages} Live-Seiten und ${result.presets} Presets aus einem anderen Projekt entfernt.`);
+  }
+  const noteForeign = () => { if (!isLocked() && foreign().pages.length) setTimeout(() => say("In diesem Projekt stehen Live-Seiten aus einem anderen Projekt. Du entfernst sie rechts oben unter „Ansicht und Optionen“.", "warning"), 600); };
   const stageMenu = uuid => {
     const chosen = [...selection], known = Object.fromEntries(chosen.map(id => [id, stage.items.find(item => item.uuid === id)]));
     const change = run => { ownStage(); for (const id of chosen) program.stage.items[id] = {...program.stage.items[id], ...run(known[id])}; persist(); render(); };
@@ -1176,6 +1196,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
   animate();
   control.reload();
   void completeStage();
+  noteForeign();
   if (restored) status("Letzter Zustand des Lichtpults wiederhergestellt.");
 
   return {
@@ -1214,6 +1235,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
       pageKey = "";
       render();
       void completeStage();
+      noteForeign();
     },
     /** Lights for the DMX output while Lightkey output is switched on; null otherwise. */
     liveLights(fixtures) {
