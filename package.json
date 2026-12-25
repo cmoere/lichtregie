@@ -1,6 +1,6 @@
 {
   "name": "lichtregie",
-  "version": "0.31.0",
+  "version": "0.32.0",
   "private": true,
   "productName": "Lichtregie",
   "main": "desktop.cjs",

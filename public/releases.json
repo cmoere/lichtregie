@@ -6,6 +6,157 @@
   ],
   "versions": [
     {
+      "line": "0.32",
+      "builds": [
+        {
+          "version": "0.32.0",
+          "releaseDate": "2026-12-25",
+          "overview": {
+            "label": {
+              "de": "Neues Lichtpult",
+              "en": "New lighting desk"
+            },
+            "text": {
+              "de": "Das Lichtpult ist neu gebaut: Vorschau mit Lichtstrahlen, Design mit Farbring und Reglern, frei gestaltbare Live-Seiten und die Preset-Palette in einem Fenster. Projekte, Geräte, Szenen und Werte bleiben erhalten.",
+              "en": "The lighting desk has been rebuilt: preview with light beams, Design with colour ring and controls, freely arranged Live pages and the preset palette in one window. Projects, fixtures, scenes and values are kept."
+            }
+          },
+          "sections": {
+            "new": [
+              {
+                "label": {
+                  "de": "Vorschau mit Lichtstrahlen",
+                  "en": "Preview with light beams"
+                },
+                "text": {
+                  "de": "Die Bühne zeigt Farbe, Helligkeit und Richtung der Geräte in Echtzeit. Du wählst Geräte direkt darin aus, zoomst und bearbeitest Traversen und Zeichnungen unter „Bühne bearbeiten“. Das Bearbeiten ändert kein echtes Licht.",
+                  "en": "The stage shows colour, brightness and direction of the fixtures in real time. Select fixtures right there, zoom, and edit trusses and drawings under “Edit stage”. Editing does not change any real light."
+                }
+              },
+              {
+                "label": {
+                  "de": "Design und Live statt Szenentasten",
+                  "en": "Design and Live instead of scene keys"
+                },
+                "text": {
+                  "de": "Design stellt Dimmer, Farbe, Position, Shutter und Zoom ein. Auf Live-Seiten ordnest du Tasten, Fader, Cuelisten, Rahmen und Texte frei an. Beides lässt sich auch geteilt zeigen.",
+                  "en": "Design sets dimmer, colour, position, shutter and zoom. On Live pages you arrange keys, faders, cue lists, frames and texts freely. Both can also be shown split."
+                }
+              },
+              {
+                "label": {
+                  "de": "Farbräder, Gobos und Prisma als Bilder",
+                  "en": "Colour wheels, gobos and prism as pictures"
+                },
+                "text": {
+                  "de": "Statt langer Menüs gibt es Bildtasten. Sie zeigen nur, was im Geräteprofil steht, sonst die Nummer.",
+                  "en": "Picture keys replace long menus. They show only what the fixture profile says, otherwise the number."
+                }
+              },
+              {
+                "label": {
+                  "de": "Effekte mit laufender Vorschau auswählen",
+                  "en": "Choose effects with a running preview"
+                },
+                "text": {
+                  "de": "Der Zauberstab zeigt alle Effekte in Bewegung und mit Suche. Was die gewählten Geräte nicht können, ist ausgegraut.",
+                  "en": "The magic wand shows all effects in motion and with a search. Effects the selected fixtures cannot do are greyed out."
+                }
+              }
+            ],
+            "improved": [
+              {
+                "label": {
+                  "de": "Tasten für alles Wichtige",
+                  "en": "Keys for everything important"
+                },
+                "text": {
+                  "de": "D, C, P und S ändern Dimmer, Farbe, Position und Shutter direkt in der Vorschau. Rechts unten steht immer, welche Tasten gerade gelten.",
+                  "en": "D, C, P and S change dimmer, colour, position and shutter right in the preview. The keys that apply are always listed at the bottom right."
+                }
+              },
+              {
+                "label": {
+                  "de": "Szenen aus 0.31 bleiben",
+                  "en": "Scenes from 0.31 are kept"
+                },
+                "text": {
+                  "de": "Szenen, die du mit 0.31.0 gebaut hast, stehen weiter als Tasten auf den Live-Seiten.",
+                  "en": "Scenes built with 0.31.0 stay as keys on the Live pages."
+                }
+              }
+            ],
+            "fixed": [
+              {
+                "label": {
+                  "de": "Projekte vermischen sich nicht mehr",
+                  "en": "Projects no longer get mixed"
+                },
+                "text": {
+                  "de": "Beim Wechsel zwischen Projekten konnten Live-Seiten und Presets des anderen Projekts dazukommen. Ist das schon passiert, entfernst du sie unter „Ansicht und Optionen → Seiten aus einem anderen Projekt entfernen“.",
+                  "en": "When switching projects, Live pages and presets of the other project could be added. If that has already happened, remove them under “View and options → Remove pages of another project”."
+                }
+              },
+              {
+                "label": {
+                  "de": "Import aus Lightkey",
+                  "en": "Import from Lightkey"
+                },
+                "text": {
+                  "de": "Bühne und Raumplan stehen nicht mehr auf dem Kopf, Geräte kommen nicht mehr doppelt. In älteren Projekten drehst du den Plan unter „Ansicht und Optionen“ um.",
+                  "en": "Stage and room plan are no longer upside down, fixtures no longer appear twice. In older projects turn the plan around under “View and options”."
+                }
+              },
+              {
+                "label": {
+                  "de": "Feuerfarben",
+                  "en": "Fire colours"
+                },
+                "text": {
+                  "de": "Neue Effekte „Feuerfarben“ starten rot und orange statt grünlich.",
+                  "en": "New “Fire colours” effects start in red and orange instead of greenish."
+                }
+              }
+            ],
+            "known": [
+              {
+                "label": {
+                  "de": "Effekte aus Lightkey-Projekten",
+                  "en": "Effects from Lightkey projects"
+                },
+                "text": {
+                  "de": "Eigene Effekte von Lightkey werden als ähnliche Grundform abgespielt, weil ihr Dateiformat nicht dokumentiert ist.",
+                  "en": "Lightkey’s own effects are played as a similar basic shape because their file format is not documented."
+                }
+              },
+              {
+                "label": {
+                  "de": "Noch nicht an echter Technik geprüft",
+                  "en": "Not yet tested on real equipment"
+                },
+                "text": {
+                  "de": "Die DMX-Werte wurden mit simulierter Ausgabe verglichen, nicht an echten Scheinwerfern.",
+                  "en": "The DMX values were compared with a simulated output, not on real fixtures."
+                }
+              }
+            ],
+            "practice": [
+              {
+                "label": {
+                  "de": "Vor dem nächsten Einsatz",
+                  "en": "Before the next event"
+                },
+                "text": {
+                  "de": "Öffne dein Projekt und schalte die wichtigsten Szenen einmal am echten Licht durch.",
+                  "en": "Open your project and switch through the most important scenes once with the real lights."
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
       "line": "0.31",
       "builds": [
         {
