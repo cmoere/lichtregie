@@ -102,7 +102,7 @@ export function workspaceSearch(state,snapshot,profiles,open) {
       icon:"lamp",open:()=>open.fixture(index)
     }))],
     ["Szenen",state.cues.map((cue,index)=>({label:cue.name,icon:"play",open:()=>open.cue(index)}))],
-    ["Bausteine",state.presets.map(preset=>({label:preset.name,icon:"faders",open:()=>open.preset()}))],
+    ["Presets",state.presets.map(preset=>({label:preset.name,icon:"faders",open:()=>open.preset()}))],
     ["Universen",state.universes.map(item=>({label:item.name,detail:`Universum ${item.id} · ${item.kind}`,icon:"patch",open:()=>open.universe(item.id)}))],
     ["Geräteprofile",profiles.map(profile=>({
       label:[profile.manufacturer,profile.model].filter(Boolean).join(" "),detail:profile.type,icon:"library",open:()=>open.profile(profile)

@@ -16,7 +16,7 @@ function element(tag,text = "",className = "") {
 const groupIcons = {"Lichtsteuerung":"bulb","Geräte und DMX":"patch","Infrastruktur":"cable","Inventar und Betrieb":"box",
   "Sicherheit":"shield","Werkzeuge":"wrench","Verwaltung":"settings"};
 const groupHints = {
-  "Lichtsteuerung":"Szenen schalten und bauen, Musikshow und Raumplan.",
+  "Lichtsteuerung":"Szenen abrufen, programmieren, Musikshow und Lightkey-Pult.",
   "Geräte und DMX":"Geräte patchen, Profile verwalten, DMX-Ausgabe einrichten und prüfen.",
   "Infrastruktur":"Kabel, Anlagenplan, Strom und Netzwerk der Lichttechnik.",
   "Inventar und Betrieb":"Bestand, Prüfungen, Ausleihe, Veranstaltungen und Störungen.",

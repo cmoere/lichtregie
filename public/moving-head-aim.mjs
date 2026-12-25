@@ -149,13 +149,13 @@ export function savePositionPreset(presets, name, entries) {
   const lights = Object.fromEntries(entries.filter(([, result]) => result.ok).map(([id, result]) => [id, positionLook(result)]));
   if (!Object.keys(lights).length) throw Error("Wähle mindestens ein Gerät, das den Zielpunkt erreicht.");
   const clean = name.trim().slice(0, 40);
-  if (!clean) throw Error("Gib einen Namen für die Position ein.");
+  if (!clean) throw Error("Gib einen Namen für das Preset ein.");
   const existing = presets.find(preset => preset.kind === "position" && preset.name === clean);
   if (existing) {
     Object.assign(existing, {lights: {...existing.lights, ...lights}, revision: (existing.revision ?? 1) + 1});
     return existing;
   }
-  if (presets.length >= 64) throw Error("Es sind bereits 64 Positionen gespeichert.");
+  if (presets.length >= 64) throw Error("Es sind bereits 64 Presets gespeichert.");
   const preset = {name: clean, kind: "position", lights};
   presets.push(preset);
   return preset;

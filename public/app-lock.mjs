@@ -132,7 +132,7 @@ export function mountAppLock({root, request, toolbar, settingsHost, onChange, st
     section.replaceChildren();
     const head = el("h3", "Sperre mit Passwort");
     section.append(head, el("p", state.configured
-      ? "PGB Light lässt sich sperren und nur mit dem Passwort wieder entsperren."
+      ? "PGB Light lässt sich sperren und nur mit dem Passwort wieder entsperren – wie bei Lightkey."
       : "Lege ein eigenes Passwort fest. Danach kannst du PGB Light über das Schloss oben rechts sperren.", "pgb-lock-hint"));
     const form = el("form", "", "pgb-lock-config");
     const current = input("password", "Aktuelles Passwort", "current-password");

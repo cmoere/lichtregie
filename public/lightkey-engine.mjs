@@ -111,9 +111,7 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
         if (item.kind === "button" || item.kind === "fader") { pageOf.set(item.id, page); buttonOf.set(item.id, item); }
         if (item.kind === "frame") for (const member of item.members) frameOfButton.set(member, item);
       }
-      // A group of tiles can say itself whether only one of its scenes is on; otherwise the former layout decides.
-      const own = (page.groups ?? []).filter(group => typeof group.exclusive === "boolean"), decided = new Set(own.flatMap(group => group.items));
-      groups.push(...attachedGroups(page).map(ids => ids.filter(id => !decided.has(id))).filter(ids => ids.length > 1), ...own.filter(group => group.exclusive && group.items.length > 1).map(group => [...group.items]));
+      groups.push(...attachedGroups(page));
     }
   }
   index();
@@ -565,58 +563,9 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
     master = state.master;
   }
 
-  // While a scene is edited, the preview works with a draft. The stage keeps running with the stored project.
-  let draft = null;
-  function swap(other) {
-    const mine = {program: lightkey, state: snapshot(), frozen, blind};
-    lightkey = other.program; frozen = other.frozen; blind = other.blind;
-    restore(other.state);
-    index();
-    return mine;
-  }
-  /** Runs something with what is on stage, also while a scene is edited. */
-  function onStage(run) {
-    if (!draft || draft.onStage) return run();
-    const editing = swap(draft.stage);
-    try { return run(); } finally { draft.stage = swap(editing); }
-  }
-  function output(at) {
-    cuelistAutoFollow();
-    if (!blind) return evaluate(at);
-    const editing = snapshot();
-    restore(blind.saved);
-    const live = evaluate(at);
-    blind.saved = snapshot();
-    restore(editing);
-    return live;
-  }
-
   return {
     get program() { return lightkey; },
-    /** Starts editing with a copy of the project; nothing on stage changes. */
-    openDraft(next) {
-      if (draft) return;
-      draft = {onStage: false, stage: {program: lightkey, state: snapshot(), frozen, blind}};
-      lightkey = next; frozen = null; blind = null;
-      for (const map of [cues, presets, sequences, overrides, faders, frameModifiers]) map.clear();
-      index(); changed();
-    },
-    /** Shows the draft on stage as well, or gives the stage back what it had before. */
-    draftOnStage(on) { if (draft) { draft.onStage = Boolean(on); changed(); } },
-    /** Ends editing: the stage state from before runs on, with the given project. */
-    closeDraft(next) {
-      if (!draft) return;
-      const {stage} = draft;
-      draft = null;
-      swap({...stage, program: next ?? stage.program});
-      changed();
-    },
-    get drafting() { return Boolean(draft); },
-    onStage,
-    setProgram(next) {
-      // While a scene is edited, only the draft itself replaces the draft.
-      if (draft && next !== lightkey) { draft.stage.program = next; return; }
-      lightkey = next; index(); for (const id of [...cues.keys()]) if (!lightkey.cues[id]) cues.delete(id); changed(); },
+    setProgram(next) { lightkey = next; index(); for (const id of [...cues.keys()]) if (!lightkey.cues[id]) cues.delete(id); changed(); },
     toggleCue: (cueId, options) => setCue(cueId, !cueActive(cueId), options),
     setCue, cueActive,
     cueLevel: cueId => level(cues.get(cueId), time()),
@@ -696,7 +645,16 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
     },
     get blind() { return Boolean(blind); },
     /** Output for DMX: in blind mode the stage keeps the state from before blind mode. */
-    output: at => onStage(() => output(at ?? time())),
+    output(at = time()) {
+      cuelistAutoFollow();
+      if (!blind) return evaluate(at);
+      const editing = snapshot();
+      restore(blind.saved);
+      const live = evaluate(at);
+      blind.saved = snapshot();
+      restore(editing);
+      return live;
+    },
     preview: at => evaluate(at ?? time()),
     /** Running state for "restore last state on start" (no fades, no Design overrides). */
     exportState() {

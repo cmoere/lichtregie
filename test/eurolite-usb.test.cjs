@@ -63,7 +63,7 @@ test("uneindeutige oder belegte USB-Geräte bleiben ohne Ausgabe und USB-Schutzs
   await assert.rejects(devices.transport(route.path).open(), /nicht eindeutig/);
   const busy = fixture("EU42",Object.assign(Error("busy"),{errno:-6}));
   const usb = createEuroliteUsb({platform:"darwin",getDevices:()=>[busy.device]});
-  await assert.rejects(usb.transport(route.path).open(), /Beende andere Lichtprogramme/);
+  await assert.rejects(usb.transport(route.path).open(), /Beende Lightkey/);
   assert.equal(busy.operations.at(-1),"close");
   assert.ok(!busy.operations.some(Buffer.isBuffer));
   assert.throws(() => assertProtectedOutputs([route],{blockedDestinations:[{kind:"usb",path:"/dev/cu.usbserial-EU42"}]}, {}, "darwin"), /Schutzsperre/);

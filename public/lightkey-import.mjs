@@ -580,7 +580,7 @@ export function importLightkeyProject(bytes, {fileName = "", existingUniverses =
 
   // Effects and anything else
   const effectCount = Object.values(presets).reduce((sum, preset) => sum + preset.effects.length, 0);
-  if (effectCount) report.approximated.push(`${effectCount} native Lightkey-Effekte: Die Effektparameter sind ein nicht dokumentiertes Binärformat. PGB Light spielt sie als passende Grundform (Puls, Farbwechsel, Bewegung) und bewahrt die Originaldaten.`);
+  if (effectCount) report.approximated.push(`${effectCount} native Lightkey-Effekte: Die Effektparameter sind ein nicht dokumentiertes Binärformat. Lichtregie spielt sie als passende Grundform (Puls, Farbwechsel, Bewegung) und bewahrt die Originaldaten.`);
   const raw = {};
   for (const [key, value] of Object.entries(top)) {
     if (!knownTop.has(key)) { raw[key] = toJson(value, 6); report.kept.push(`Projektbereich ${key}`); }

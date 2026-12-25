@@ -114,7 +114,7 @@ export function mountProjectLibrary(host, {request, getProject, applyProject, em
     if (existing && !await ask("Es gibt schon ein Demo-Projekt. Ein weiteres anlegen? (Abbrechen öffnet das vorhandene.)")) return open(existing.id);
     await saveCurrent();
     await createFrom(demoProject(), {name: "Demo-Projekt", kind: "demo"});
-    status("Demo-Projekt angelegt: 8 Geräte und 9 Szenen für einen Gottesdienst. Klicke auf eine Szene, um sie auszuprobieren.");
+    status("Demo-Projekt angelegt: 8 Geräte und 9 Szenen für einen Gottesdienst. Zum Ausprobieren in der Live-Ansicht.");
     openLive();
   }
 
@@ -123,34 +123,34 @@ export function mountProjectLibrary(host, {request, getProject, applyProject, em
     const existing = projects.find(item => item.kind === "template");
     if (existing) return open(existing.id);
     await saveCurrent();
-    say("Gottesdienst-Projekt wird erstellt …");
-    applyProject({...emptyProject(), projectName: "Gottesdienst"});
+    say("Gottesdienst-Projekt wird aus der Lightkey-Datei erstellt …");
+    applyProject({...emptyProject(), projectName: "Gottesdienst (Lightkey)"});
     await buildService();
-    const project = {...getProject(), projectName: "Gottesdienst", locked: true};
+    const project = {...getProject(), projectName: "Gottesdienst (Lightkey)", locked: true};
     applyProject(project);
-    const saved = await send("create", {name: "Gottesdienst", kind: "template", locked: true, project: getProject()});
+    const saved = await send("create", {name: "Gottesdienst (Lightkey)", kind: "template", locked: true, project: getProject()});
     active = saved.id;
     writeActive(active);
     say("");
-    status("Gottesdienst-Projekt erstellt. Es ist schreibgeschützt – für Änderungen eine Kopie anlegen.");
+    status("Gottesdienst-Projekt aus der Lightkey-Datei erstellt. Es ist schreibgeschützt – für Änderungen eine Kopie anlegen.");
     openLive();
   }
 
   // Rebuilds the protected Gottesdienst project from the Lightkey file (e.g. after an update brought new import features).
   async function rebuild(record) {
     guard();
-    if (!await ask(`„${record.name}“ neu aus der Vorlage erstellen? Das schreibgeschützte Projekt wird ersetzt; bearbeitbare Kopien bleiben unverändert.`)) return;
+    if (!await ask(`„${record.name}“ neu aus der Lightkey-Datei erstellen? Das schreibgeschützte Projekt wird ersetzt; bearbeitbare Kopien bleiben unverändert.`)) return;
     await saveCurrent();
-    say("Gottesdienst-Projekt wird neu erstellt …");
-    applyProject({...emptyProject(), projectName: "Gottesdienst"});
+    say("Gottesdienst-Projekt wird neu aus der Lightkey-Datei erstellt …");
+    applyProject({...emptyProject(), projectName: "Gottesdienst (Lightkey)"});
     await buildService();
-    applyProject({...getProject(), projectName: "Gottesdienst", locked: true});
-    const saved = await send("create", {name: "Gottesdienst", kind: "template", locked: true, project: getProject()});
+    applyProject({...getProject(), projectName: "Gottesdienst (Lightkey)", locked: true});
+    const saved = await send("create", {name: "Gottesdienst (Lightkey)", kind: "template", locked: true, project: getProject()});
     active = saved.id;
     writeActive(active);
     projects = await send("remove", {id: record.id});
     say("");
-    status("Gottesdienst-Projekt neu erstellt (inklusive Bühnenzeichnung).");
+    status("Gottesdienst-Projekt neu aus der Lightkey-Datei erstellt (inklusive Bühnenzeichnung).");
   }
 
   async function copy(id) {
@@ -179,7 +179,7 @@ export function mountProjectLibrary(host, {request, getProject, applyProject, em
     projects = await send("remove", {id: record.id});
   }
 
-  const describe = record => [`${record.fixtures} Geräte`, `${record.cues} Szenen`,
+  const describe = record => [`${record.fixtures} Geräte`, `${record.cues} Cues`,
     `geändert ${dateFormat.format(record.edited)}`].join(" · ");
 
   function badges(record) {
@@ -196,13 +196,13 @@ export function mountProjectLibrary(host, {request, getProject, applyProject, em
     const icon = attachIcon(element("span", "", "pgb-start-card-icon"), record?.kind === "template" ? "church" : record?.kind === "demo" ? "sparkles" : "projects");
     const text = element("div", "", "pgb-start-card-text");
     text.append(element("span", "Geöffnetes Projekt", "pgb-start-eyebrow"), element("strong", project.projectName || "Unbenanntes Projekt"),
-      element("span", record ? describe(record) : `${project.fixtures?.length ?? 0} Geräte · ${Object.keys(project.lightkey?.cues ?? {}).length || (project.cues?.length ?? 0)} Szenen`, "pgb-start-meta"));
+      element("span", record ? describe(record) : `${project.fixtures?.length ?? 0} Geräte · ${Object.keys(project.lightkey?.cues ?? {}).length || (project.cues?.length ?? 0)} Cues`, "pgb-start-meta"));
     if (record) text.append(badges(record));
     const actions = element("div", "", "pgb-start-actions");
     actions.append(button("Live-Steuerung öffnen", "play", async () => openLive(), "pgb-start-primary"));
     if (project.locked && record) actions.append(button("Bearbeitbare Kopie anlegen", "copy", () => copy(record.id)));
     card.append(icon, text, actions);
-    if (project.locked) card.append(element("p", "Dieses Projekt ist schreibgeschützt: Szenen lassen sich schalten, aber Geräte, Patch und Szenen nicht ändern.", "pgb-start-note"));
+    if (project.locked) card.append(element("p", "Dieses Projekt ist schreibgeschützt: Cues lassen sich abspielen, aber Geräte, Patch, Presets und Live-Seiten nicht ändern.", "pgb-start-note"));
     currentHost.replaceChildren(element("h3", "Aktuell"), card);
   }
 
@@ -220,7 +220,7 @@ export function mountProjectLibrary(host, {request, getProject, applyProject, em
     grid.append(
       tile("Leeres Projekt", "Ohne Geräte und Szenen neu beginnen.", "filePlus", createEmpty),
       tile("Demo-Projekt", "8 Geräte und 9 Szenen zum Ausprobieren – ohne angeschlossene Technik.", "sparkles", createDemo),
-      tile(service ? "Gottesdienst öffnen" : "Gottesdienst-Vorlage", "Das Gottesdienst-Projekt der Philippus-Gemeinde – schreibgeschützt, damit nichts verstellt wird.", "church", createService, "is-service")
+      tile(service ? "Gottesdienst öffnen" : "Gottesdienst aus Lightkey", "Das Gottesdienst-Projekt der Philippus-Gemeinde aus der Lightkey-Datei – schreibgeschützt, damit nichts verstellt wird.", "church", createService, "is-service")
     );
     createHost.replaceChildren(element("h3", "Neues Projekt"), grid);
   }

@@ -83,8 +83,8 @@ test("Projektprüfung findet doppelte Kanäle, fehlende Adressen und fehlende Au
   assert.match(text(copy), /Doppelt belegte Kanäle: .*Zweites Gerät/);
   assert.match(text({...project, universes: project.universes.map(universe => ({...universe, kind: "virtual"}))}), /Ohne DMX-Ausgang/);
   const empty = {...project, cues: []};
-  assert.match(text(empty), /noch keine Szenen/);
-  assert.doesNotMatch(text({...empty, lightkey: {cues: {a: {name: "Predigt"}}}}), /noch keine Szenen/);
+  assert.match(text(empty), /noch keine Cues/);
+  assert.doesNotMatch(text({...empty, lightkey: {cues: {a: {name: "Predigt"}}}}), /noch keine Cues/);
   assert.deepEqual(checkProject({fixtures: []}).map(item => item.level), ["warning"]);
   assert.ok(checkProject(copy).every(item => ["error", "warning", "hint"].includes(item.level) && item.action));
 });

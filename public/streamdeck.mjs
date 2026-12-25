@@ -374,7 +374,7 @@ export function mountStreamDeck(host, {getLayout, saveLayout, catalog, feedback,
     if (openHelp) tools.append(button("Hilfe: Schritt für Schritt", () => openHelp("streamdeck-connect"), "book"));
     head.append(tools);
     wrapNode.append(head);
-    if (!settings.armed) wrapNode.append(el("p", "Szenen, Master und Licht aus reagieren erst nach der Freigabe. Die Notfalltaste funktioniert immer – sie muss 2 Sekunden gehalten werden.", "sd-note"));
+    if (!settings.armed) wrapNode.append(el("p", "Cues, Master und Licht aus reagieren erst nach der Freigabe. Die Notfalltaste funktioniert immer – sie muss 2 Sekunden gehalten werden.", "sd-note"));
 
     const pagesBar = el("div", "", "sd-pages");
     current.pages.forEach((item, index) => {

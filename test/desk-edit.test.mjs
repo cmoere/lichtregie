@@ -1,7 +1,8 @@
 import {profileMode} from "../public/patch-model.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
-import {addElement, capturePreset, copyElements, createHistory, cueColor, exportPresets, importPresets, moveToPage, pasteElements, removeElements, unusedPresets, updateFrames} from "../public/desk-edit.mjs";
+import {addElement, arrangeElements, capturePreset, copyElements, createHistory, cueColor, elementsIn, exportPresets, importPresets, moveToPage, pasteElements, removeElements, snapToNeighbours, unusedPresets, updateFrames} from "../public/desk-edit.mjs";
+import {movedItems} from "../public/lightkey-desk.mjs";
 import {createLightkeyEngine, turnHue} from "../public/lightkey-engine.mjs";
 import {applyDocumentedShutter, documentedGaps} from "../public/documented-ranges.mjs";
 import {assertSafeProfiles} from "../public/universe-output.mjs";
@@ -52,6 +53,22 @@ test("Kopieren legt eigene Cues an, Verschieben behält sie, Löschen räumt auf
   assert.deepEqual(removeElements(program, two, moved), [], "steht noch im Ablauf");
   assert.deepEqual(removeElements(program, one, [list.id, b.id]).sort(), [a.cue, b.cue].sort());
   assert.deepEqual(Object.keys(program.cues), [copy.cue]);
+});
+
+test("Anordnen, Einrasten, Rahmenauswahl und gemeinsames Verschieben", () => {
+  const items = [{id: "a", kind: "button", rect: {x: 20, y: 20, width: 100, height: 40}}, {id: "b", kind: "button", rect: {x: 300, y: 33, width: 120, height: 60}}, {id: "c", kind: "button", rect: {x: 700, y: 20, width: 100, height: 40}}];
+  const row = arrangeElements(items.slice(0, 2), "row");
+  assert.deepEqual([row.get("a"), row.get("b")], [{x: 20, y: 20, width: 100, height: 60}, {x: 120, y: 20, width: 120, height: 60}]);
+  assert.deepEqual(arrangeElements(items.slice(0, 2), "column").get("b"), {x: 20, y: 60, width: 120, height: 60});
+  assert.deepEqual(snapToNeighbours([{x: 123, y: 22, width: 50, height: 40}], [items[0].rect]), {dx: -3, dy: -2});
+  assert.deepEqual(elementsIn(items, {x: 0, y: 0, width: 310, height: 100}), ["a", "b"]);
+  const moved = movedItems(items, "b", {dx: -177, dy: -11, chosen: []});
+  assert.deepEqual(moved.get("b"), {x: 120, y: 20, width: 120, height: 60}, "rastet an der Nachbartaste ein");
+  assert.deepEqual([...movedItems(items, "a", {dx: 10, dy: 200, chosen: ["a", "c"]}).keys()], ["a", "c"]);
+  assert.equal(movedItems(items, "a", {dx: -900, dy: 0, chosen: ["a", "c"]}).get("a").x, 0, "nichts verlässt die Seite");
+  const page = {id: "p", items: [...items, {id: "f", kind: "frame", rect: {x: 0, y: 0, width: 200, height: 100}, members: ["c"]}]};
+  updateFrames(page);
+  assert.deepEqual(page.items[3].members, ["a"]);
 });
 
 test("Bühne als Preset, Farbe aus dem Inhalt und unbenutzte Presets", () => {

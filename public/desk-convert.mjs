@@ -201,7 +201,7 @@ export function convertScenes(project, program, text = value => value) {
   }
   program.pages.push(...pages);
   if (project.presets?.length) {
-    const group = {kind: "group", id: uid(), name: text("Bisherige Bausteine"), exclusive: false, children: []};
+    const group = {kind: "group", id: uid(), name: text("Bisherige Presets"), exclusive: false, children: []};
     for (const preset of project.presets) {
       const id = uid();
       const made = sceneToPreset(preset.name, project.fixtures.map(fixture => preset.lights[fixture.id]), project.fixtures, program);

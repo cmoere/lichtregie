@@ -79,16 +79,16 @@ const firebaseWorkspace = createFirebaseWorkspace({emulator:firebaseEmulator,
   cacheRelease:(scope,entry)=>showWorkspace.cacheRelease(scope,entry)});
 const scripts = ["ask-dialog", "show-model", "patch-model", "universe-output", "profile-model", "fixture-library", "fixture-catalogue",
   "gdtf-import", "profile-ai", "patch-grid", "profile-controls", "inventory", "icons", "inventory-planning", "inventory-operations",
-  "phone-photo", "photo-envelope", "photo-match", "scene-draft", "service-order", "project-check", "floor-plan", "ai-tools", "group-aim", "fixture-optics", "fixture-symbols", "segment-digits", "plan-edit", "plan-browser", "scene-plan", "link-way", "head-check", "head-check-dialog",
+  "phone-photo", "photo-envelope", "photo-match", "scene-draft", "service-order", "project-check", "floor-plan", "ai-tools", "group-aim", "fixture-optics", "fixture-symbols", "segment-digits", "plan-edit", "plan-browser", "scene-plan", "lightkey-desk", "link-way", "head-check", "head-check-dialog",
   "room-layout", "moving-head-geometry", "moving-head-aim", "moving-head-symbols", "moving-head-panel", "stage-front-view",
   "technical-table", "workspace", "workspace-data", "live-groups", "room-light", "touch-panel", "event-log", "brand-assets", "local-assistant",
   "print-document", "print-stand", "print-center", "print-sources", "label-editor", "label-model", "monitor-window","firebase-workspace",
   "login-light-test","daily-light-test","daily-test-history","daily-test-report",
   "commands", "keyboard-settings", "programmer-command", "show-project", "remote-workspace", "show-merge",
   "music-model", "music-audio", "music-engine", "music-workspace", "timecode", "ltc-worklet", "i18n", "safety-guide", "safety-procedures",
-  "protocol-model", "protocol-workspace", "lucide-icons", "update-settings", "lightkey-archive", "lightkey-import", "lightkey-engine", "scene-desk", "scene-editor", "scene-board", "stage-picture", "desk-menu", "desk-convert", "desk-edit", "documented-ranges", "auto-output", "page-windows", "lightkey-control", "lightkey-effects", "lightkey-fixtures", "lightkey-palette", "lightkey-ui", "lightkey-controls", "streamdeck", "streamdeck-model", "streamdeck-hid", "help", "app-lock", "builtin-ai", "fixture-type-icons", "fixture-catalogue-worker", "manufacturers", "inspection-page", "inspection-controls", "protocol-photos", "scan-qr", "language-flags", "project-library", "demo-project", "stage-view", "room-model", "room-props", "stage-share", "qr-code", "three", "print-stand", "eyedropper", "history", "ambient", "ambient-colors"];
+  "protocol-model", "protocol-workspace", "lucide-icons", "update-settings", "lightkey-archive", "lightkey-import", "lightkey-engine", "lightkey-workspace", "desk-convert", "desk-edit", "documented-ranges", "auto-output", "page-windows", "desk-inspector", "lightkey-control", "lightkey-effects", "lightkey-fixtures", "lightkey-palette", "lightkey-ui", "lightkey-controls", "streamdeck", "streamdeck-model", "streamdeck-hid", "help", "app-lock", "builtin-ai", "fixture-type-icons", "fixture-catalogue-worker", "manufacturers", "inspection-page", "inspection-controls", "protocol-photos", "scan-qr", "language-flags", "project-library", "demo-project", "stage-view", "room-model", "room-props", "stage-share", "qr-code", "three", "print-stand", "eyedropper", "history", "ambient", "ambient-colors"];
 const styles = ["ai-tools", "fixture-library", "profile-ai", "patch-grid", "profile-controls", "inventory", "inventory-planning", "inventory-operations",
-  "technical-table", "workspace", "local-assistant", "print-center", "label-editor", "monitor-window", "music-workspace","inspection","operator-design","controls","scene-desk","streamdeck","help","app-lock","builtin-ai","start-page","stage-view","ambient"];
+  "technical-table", "workspace", "local-assistant", "print-center", "label-editor", "monitor-window", "music-workspace","inspection","operator-design","controls","lightkey","streamdeck","help","app-lock","builtin-ai","start-page","stage-view","ambient"];
 const publicFiles = new Map([
   ["/", ["index.html", "text/html; charset=utf-8"]],
   ["/monitor", ["monitor-window.html", "text/html; charset=utf-8"]],
@@ -125,7 +125,7 @@ function portCall(port, method, ...args) {
 
 async function probeInterface({path, profile, identity}) {
   showWorkspace.assertPhysical();
-  if (shuttingDown) throw Error("PGB Light wird beendet.");
+  if (shuttingDown) throw Error("Das Lichtpult wird beendet.");
   if (probing || outputs.busy || openingOutputs) throw Error("Es läuft bereits eine DMX-Verbindung.");
   if (profile !== directProfile && !isSerialPort(path)) throw Error("Wähle den USB-Seriell-Port deines Interfaces.");
   probing = true;
@@ -145,7 +145,7 @@ async function probeInterface({path, profile, identity}) {
     await portCall(port,"open").catch(error => { throw serialOpenError(device.path, error); });
     if (profile==="usb-dmx-pro") await widgetHandshake(port);
     if (portError) throw portError;
-    if (shuttingDown) throw Error("PGB Light wird beendet.");
+    if (shuttingDown) throw Error("Das Lichtpult wird beendet.");
   } finally {
     try { if (direct) await direct.close(); else if (port?.isOpen) await portCall(port,"close"); }
     finally { probing = false; }
@@ -185,7 +185,7 @@ async function route(req, res) {
     return response(res, 200, body, type);
   }
   if (req.headers["x-lichtpult-key"] !== secret) {
-    response(res, 403, {error: "Lade PGB Light erneut."});
+    response(res, 403, {error: "Lade das lokale Lichtpult erneut."});
     return;
   }
   try {
@@ -354,7 +354,7 @@ async function route(req, res) {
       return response(res,200,await incidentControl.run(action,id,activeOutput,token));
     }
     if (req.method === "POST" && ["/outputs/start", "/outputs/frame", "/outputs/stop"].includes(req.url)) {
-      if (shuttingDown) throw Error("PGB Light wird beendet.");
+      if (shuttingDown) throw Error("Das Lichtpult wird beendet.");
       const body = await requestJson(req, 512 * 1024);
       if (req.url!=="/outputs/stop") showWorkspace.assertPhysical();
       if (req.url === "/outputs/start") {
