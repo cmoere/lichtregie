@@ -86,7 +86,7 @@ const scripts = ["ask-dialog", "show-model", "patch-model", "universe-output", "
   "login-light-test","daily-light-test","daily-test-history","daily-test-report",
   "commands", "keyboard-settings", "programmer-command", "show-project", "remote-workspace", "show-merge",
   "music-model", "music-audio", "music-engine", "music-workspace", "timecode", "ltc-worklet", "i18n", "safety-guide", "safety-procedures",
-  "protocol-model", "protocol-workspace", "lucide-icons", "update-settings", "lightkey-archive", "lightkey-import", "lightkey-engine", "lightkey-workspace", "desk-convert", "desk-edit", "documented-ranges", "auto-output", "desk-inspector", "lightkey-control", "lightkey-effects", "lightkey-fixtures", "lightkey-palette", "lightkey-ui", "lightkey-controls", "streamdeck", "streamdeck-model", "streamdeck-hid", "help", "app-lock", "builtin-ai", "fixture-type-icons", "fixture-catalogue-worker", "manufacturers", "inspection-page", "inspection-controls", "protocol-photos", "scan-qr", "language-flags", "project-library", "demo-project", "stage-view", "room-model", "room-props", "stage-share", "qr-code", "three", "print-stand", "eyedropper", "history", "ambient", "ambient-colors"];
+  "protocol-model", "protocol-workspace", "lucide-icons", "update-settings", "lightkey-archive", "lightkey-import", "lightkey-engine", "lightkey-workspace", "desk-convert", "desk-edit", "documented-ranges", "auto-output", "page-windows", "desk-inspector", "lightkey-control", "lightkey-effects", "lightkey-fixtures", "lightkey-palette", "lightkey-ui", "lightkey-controls", "streamdeck", "streamdeck-model", "streamdeck-hid", "help", "app-lock", "builtin-ai", "fixture-type-icons", "fixture-catalogue-worker", "manufacturers", "inspection-page", "inspection-controls", "protocol-photos", "scan-qr", "language-flags", "project-library", "demo-project", "stage-view", "room-model", "room-props", "stage-share", "qr-code", "three", "print-stand", "eyedropper", "history", "ambient", "ambient-colors"];
 const styles = ["ai-tools", "fixture-library", "profile-ai", "patch-grid", "profile-controls", "inventory", "inventory-planning", "inventory-operations",
   "technical-table", "workspace", "local-assistant", "print-center", "label-editor", "monitor-window", "music-workspace","inspection","operator-design","controls","lightkey","streamdeck","help","app-lock","builtin-ai","start-page","stage-view","ambient"];
 const publicFiles = new Map([
@@ -451,7 +451,7 @@ async function startServer({inventoryPath = process.env.LICHTREGIE_INVENTORY_DB 
   profileAi=createProfileAi({builtinAi,isLive:()=>Boolean(openingOutputs || outputs.busy),retrieveKnowledge:scope=>knowledge.retrieve(scope)});
   aiTools=createAiTools({builtinAi});
   phonePhotos=createPhonePhotos({relay:firebaseWorkspace.relay,cloudStatus:()=>firebaseWorkspace.cloudStatus(),
-    local:createLocalExchange({certificateFile:inventoryPath+".wlan-certificate.json"})});
+    local:createLocalExchange()});
   localAssistant=createLocalAssistant({knowledge,builtinAi,async authorizeProfile(token){
     const access=await inventory.run("auth-status",null,token);
     if (!access.account || !["admin","editor"].includes(access.role)) {

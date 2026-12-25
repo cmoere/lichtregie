@@ -199,7 +199,7 @@ export function mountWorkspace(root, {navigation: allNavigation, simpleNavigatio
       group.dataset.group = title;
       group.open = title === openTitle;
       const summary = element("summary",title);
-      if (entries.some(item=>item.id===(dialogs.at(-1) || active))) summary.dataset.current="true";
+      if (!secondary && entries.some(item=>item.id===(dialogs.at(-1) || active))) summary.dataset.current="true";
       const popup = element("div","","pgb-nav-popup");
       popup.append(...entries.map(item=>row(item,secondary?title:false)));
       group.append(summary,popup);

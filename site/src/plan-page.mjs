@@ -90,7 +90,7 @@ function edit(relayId, sent, handOver) {
     const names = new Set(plan.targets.map(item => item.name));
     let number = plan.targets.length + 1;
     while (names.has(`${localize("Zielpunkt")} ${number}`)) number++;
-    const id = crypto.randomUUID();
+    const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, "0")).join("");
     selected = `t:${id}`;
     keys = [];
     change({...plan, targets: [...plan.targets, {id, name: `${localize("Zielpunkt")} ${number}`, x: 50, y: 50, z: 1.6}]});

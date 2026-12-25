@@ -31,12 +31,13 @@ export async function linkWay(request, change) {
   function hint(link) {
     if (way.via !== "wlan") return el("p", "Die Daten werden verschlüsselt übertragen und danach online gelöscht.", "lp-caption");
     const box = el("div", "", "pgb-link-hint");
-    box.append(el("p", "Beim ersten Mal warnt der Browser, weil die Seite direkt von diesem PC kommt. Auf dem iPhone: „Details anzeigen“, dann „diese Website besuchen“. Auf Android: „Erweitert“, dann „Weiter“."));
     const more = el("details");
-    more.append(el("summary", "Die Seite öffnet sich nicht?"), el("p", "Prüfe, ob Handy und PC im selben WLAN sind. Gast-WLANs trennen Geräte oft voneinander. Fragt Windows oder der Mac nach eingehenden Verbindungen für PGB Light, erlaube sie. Sonst wähle „Über das Internet“."));
-    const print = el("p", `${localize("Fingerabdruck des Zertifikats")}: ${link.fingerprint}`);
-    print.dataset.localized = "";
-    more.append(print);
+    more.append(el("summary", "Die Seite öffnet sich nicht?"),
+      el("p", "Schalte am Handy mobile Daten und VPN kurz aus und prüfe, ob Handy und PC im selben WLAN sind. Gast-WLANs trennen Geräte oft voneinander."),
+      el("p", "Fragt Windows oder der Mac nach eingehenden Verbindungen für PGB Light, erlaube sie. Sonst wähle „Über das Internet“."));
+    const address = el("p", new URL(link.url).origin);
+    address.dataset.localized = "";
+    more.append(address);
     box.append(more);
     return box;
   }

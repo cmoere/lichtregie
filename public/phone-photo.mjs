@@ -88,6 +88,10 @@ export function takePhonePhoto(kind = "photo") {
             const bytes = Uint8Array.from(atob(answer.data), char => char.charCodeAt(0));
             return finish(new File([bytes], `Handyfoto-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.jpg`, {type: "image/jpeg"}));
           }
+          if (answer.opened && status.dataset.opened !== asked.id) {
+            status.dataset.opened = asked.id;
+            status.textContent = "Das Handy ist verbunden. Nimm jetzt dort das Foto auf und tippe auf „An den PC senden“.";
+          }
           if (answer.state !== "waiting") {
             current = null;
             code.replaceChildren();

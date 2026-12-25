@@ -5494,5 +5494,10 @@
   "Lege eine Seite an und mache aus aktiven Presets Cue-Tasten. Ist ein DMX-Interface angeschlossen, folgt das Licht sofort.": "Create a page and turn active presets into cue buttons. With a DMX interface connected the light follows at once.",
   "Freigegebene Revision [#0#] mit [#1#] Szenen und [#2#] Presets übernehmen?": "Apply approved revision [#0#] with [#1#] scenes and [#2#] presets?",
   "Universum [#0#]: USB-Interface fehlt oder ist nicht eindeutig. Prüfe die DMX-Ausgabe.": "Universe [#0#]: the USB interface is missing or not unique. Check the DMX output.",
-  "[#0#] Gerät(e) samt ihren Werten aus allen Szenen entfernen?": "Remove [#0#] fixture(s) with their values from all scenes?"
+  "[#0#] Gerät(e) samt ihren Werten aus allen Szenen entfernen?": "Remove [#0#] fixture(s) with their values from all scenes?",
+  "Das Handy ist verbunden. Nimm jetzt dort das Foto auf und tippe auf „An den PC senden“.": "The phone is connected. Take the photo there now and tap “Send to computer”.",
+  "Schalte am Handy mobile Daten und VPN kurz aus und prüfe, ob Handy und PC im selben WLAN sind. Gast-WLANs trennen Geräte oft voneinander.": "Turn off mobile data and VPN on the phone for a moment and check that phone and computer are in the same Wi-Fi network. Guest networks often keep devices apart.",
+  "Fragt Windows oder der Mac nach eingehenden Verbindungen für PGB Light, erlaube sie. Sonst wähle „Über das Internet“.": "If Windows or the Mac asks about incoming connections for PGB Light, allow them. Otherwise choose “Over the internet”.",
+  "Das Foto wird auf diesem Handy verkleinert, und Standortdaten werden entfernt. Es geht verschlüsselt über euer WLAN direkt an den PC und nicht ins Internet.": "The photo is made smaller on this phone and location data is removed. It goes encrypted through your Wi-Fi straight to the computer, not to the internet.",
+  "Die Übertragung konnte nicht entschlüsselt werden. Scanne den QR-Code noch einmal.": "The transfer could not be decrypted. Scan the QR code again."
 }

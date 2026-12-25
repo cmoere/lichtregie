@@ -42,6 +42,7 @@ import {mountLightkeyWorkspace} from "./lightkey-workspace.mjs";
 import {deskMode} from "./desk-convert.mjs";
 import {applyDocumentedShutter,documentedGaps} from "./documented-ranges.mjs";
 import {matchingInterface,outputKey,outputRoutes} from "./auto-output.mjs";
+import {mountPageWindows} from "./page-windows.mjs";
 import {localize,saveLanguage,startLocalization,uiLanguage,uiLocale} from "./i18n.mjs";
 import {deviceSafetyTopicIds,mountSafetyGuide} from "./safety-guide.mjs";
 import {mountProtocols} from "./protocol-workspace.mjs";
@@ -3997,6 +3998,7 @@ void projectLibrary.initialize().then(()=>{
     void requestLoginTest().catch(()=>{}).then(()=>{ autoReady=true; });
   });
 });
+mountPageWindows(root);
 renderRig();
 renderAddAddress();
 renderDmx();
