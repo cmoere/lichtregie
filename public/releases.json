@@ -6,6 +6,197 @@
   ],
   "versions": [
     {
+      "line": "0.30",
+      "builds": [
+        {
+          "version": "0.30.0",
+          "releaseDate": "2026-12-25",
+          "overview": {
+            "label": {
+              "de": "Ein Lichtpult in einem Fenster, und DMX startet von selbst",
+              "en": "One lighting desk in one window, and DMX starts by itself"
+            },
+            "text": {
+              "de": "Alle Projekte nutzen jetzt dasselbe Lichtpult: oben die Vorschau, darunter Live oder Design, rechts die Presets. Frühere Szenen, Cue-Listen und Presets werden übernommen. Sobald ein passendes DMX-Interface angeschlossen ist, folgt das Licht dem Pult.",
+              "en": "All projects now use the same lighting desk: the preview on top, Live or Design below, presets on the right. Earlier scenes, cue lists and presets are taken over. As soon as a matching DMX interface is connected, the light follows the desk."
+            }
+          },
+          "sections": {
+            "new": [
+              {
+                "label": {
+                  "de": "DMX startet von selbst",
+                  "en": "DMX starts by itself"
+                },
+                "text": {
+                  "de": "Der Knopf „DMX starten“ entfällt. Ein einzelnes freies Interface ordnet PGB Light selbst zu. Nach dem Abziehen und Einstecken läuft das Licht weiter. Unter „DMX-Anschluss“ schaltest du die automatische Ausgabe ab.",
+                  "en": "The “Start DMX” button is gone. PGB Light assigns a single free interface itself. After unplugging and plugging in again the light continues. Under “DMX connection” you turn the automatic output off."
+                }
+              },
+              {
+                "label": {
+                  "de": "Ein Lichtpult für alle Projekte",
+                  "en": "One lighting desk for all projects"
+                },
+                "text": {
+                  "de": "Szenen- und Programmerseiten sind durch das Lichtpult ersetzt. Die bisherigen Szenen bleiben zusätzlich im Projekt gespeichert.",
+                  "en": "The lighting desk replaces the scene and programmer pages. The earlier scenes also stay stored in the project."
+                }
+              },
+              {
+                "label": {
+                  "de": "Live-Seiten selbst bauen",
+                  "en": "Build Live pages yourself"
+                },
+                "text": {
+                  "de": "Unter „Neu“ legst du Cue-Tasten, Fader, Cuelisten, Rahmen, Texte und Seiten an. Mehrere Elemente wählst du gemeinsam aus, kopierst und ordnest sie. Bis zu drei Seiten stehen nebeneinander.",
+                  "en": "Under “New” you create cue buttons, faders, cue lists, frames, texts and pages. You can select, copy and arrange several elements together. Up to three pages stand side by side."
+                }
+              },
+              {
+                "label": {
+                  "de": "Rückgängig im Lichtpult",
+                  "en": "Undo in the lighting desk"
+                },
+                "text": {
+                  "de": "Änderungen an Seiten, Presets und Cues nimmst du mit Strg+Z oder Cmd+Z zurück. Ein Rechtsklick zeigt alle Befehle.",
+                  "en": "You take back changes to pages, presets and cues with Ctrl+Z or Cmd+Z. A right-click shows all commands."
+                }
+              },
+              {
+                "label": {
+                  "de": "Mehr Effekte und Regler",
+                  "en": "More effects and controls"
+                },
+                "text": {
+                  "de": "Neu sind zum Beispiel Füllen, Meteor, Schlangen, Regen und Feuerfarben sowie gespiegelte Bewegungen. In Design stellst du auch Farbtemperatur, Weißanteil, Zoom und Shutter ein, wenn das Gerät sie hat.",
+                  "en": "New effects include Fill, Meteor, Snakes, Rain and Fire colours, plus mirrored movements. In Design you also set colour temperature, white level, zoom and shutter if the fixture has them."
+                }
+              },
+              {
+                "label": {
+                  "de": "Presets ordnen und weitergeben",
+                  "en": "Sort and share presets"
+                },
+                "text": {
+                  "de": "Presets sortierst du durch Ziehen. Du kannst sie exportieren, importieren und das aktuelle Bühnenlicht als Preset speichern.",
+                  "en": "You sort presets by dragging. You can export and import them and save the current stage light as a preset."
+                }
+              }
+            ],
+            "improved": [
+              {
+                "label": {
+                  "de": "Neues Aussehen",
+                  "en": "New look"
+                },
+                "text": {
+                  "de": "Knöpfe, Eingabefelder, Auswahllisten, Regler und Fader sind kompakter und einheitlich. Unten gibt es nur noch eine Leiste. Die Standardfarbe ist Blau, Petrol wählst du in den Einstellungen.",
+                  "en": "Buttons, entry fields, pop-up lists, sliders and faders are more compact and consistent. There is only one bar at the bottom. The default colour is blue; you can choose petrol in the settings."
+                }
+              },
+              {
+                "label": {
+                  "de": "Patchen bei laufendem Licht",
+                  "en": "Patch while the light is on"
+                },
+                "text": {
+                  "de": "Geräte, Adressen und Projekt änderst du, ohne DMX zu stoppen. Dabei bleibt kurz das letzte Bild stehen. Rückfragen halten die Ausgabe nicht mehr an.",
+                  "en": "You change fixtures, addresses and the project without stopping DMX. The last picture is held for a moment. Questions no longer pause the output."
+                }
+              },
+              {
+                "label": {
+                  "de": "Anlagentest aus dem laufenden Betrieb",
+                  "en": "Rig test while running"
+                },
+                "text": {
+                  "de": "Der Test in den Einstellungen übernimmt das Licht nach deiner Bestätigung für 60 Sekunden. Danach läuft das Pult weiter.",
+                  "en": "After you confirm, the test in the settings takes over the light for 60 seconds. The desk continues afterwards."
+                }
+              }
+            ],
+            "fixed": [
+              {
+                "label": {
+                  "de": "Gottesdienst-Projekt lässt sich ausgeben",
+                  "en": "Church service project can be output"
+                },
+                "text": {
+                  "de": "Bei LED Bar 240/8 und SePAR Quad fehlte der Shutter-Wert für ruhiges Licht, deshalb startete DMX nicht. PGB Light bietet den dokumentierten Wert mit Quelle an.",
+                  "en": "The shutter value for steady light was missing for LED Bar 240/8 and SePAR Quad, so DMX did not start. PGB Light offers the documented value together with its source."
+                }
+              },
+              {
+                "label": {
+                  "de": "Kein ungewolltes Blitzen",
+                  "en": "No unwanted flashing"
+                },
+                "text": {
+                  "de": "Aus Lightkey übernommene Presets mit „Strobe“ ohne Tempo lassen das Licht ruhig leuchten.",
+                  "en": "Presets imported from Lightkey with “strobe” but no speed keep the light steady."
+                }
+              },
+              {
+                "label": {
+                  "de": "Moving Heads bleiben bei „Licht aus“ stehen",
+                  "en": "Moving heads keep their position in a blackout"
+                },
+                "text": {
+                  "de": "Beim Blackout geht nur die Helligkeit auf null.",
+                  "en": "In a blackout only the brightness goes to zero."
+                }
+              }
+            ],
+            "known": [
+              {
+                "label": {
+                  "de": "Licht kann beim Öffnen angehen",
+                  "en": "Light can come on when the app opens"
+                },
+                "text": {
+                  "de": "Ist ein Interface angeschlossen, geht das Licht beim Start der App sofort an, und Moving Heads können sich bewegen. Halte die Schwenkbereiche frei oder schalte die automatische Ausgabe ab.",
+                  "en": "With an interface connected, the light comes on as soon as the app starts, and moving heads can move. Keep the movement area clear or turn the automatic output off."
+                }
+              },
+              {
+                "label": {
+                  "de": "Noch nicht an echter Technik geprüft",
+                  "en": "Not yet tested on real equipment"
+                },
+                "text": {
+                  "de": "Automatischer Start und Umstecken wurden mit einem nachgebildeten Interface geprüft. Probiere beides vor der ersten Veranstaltung an der Anlage aus.",
+                  "en": "Automatic start and replugging were tested with a simulated interface. Try both at the rig before the first event."
+                }
+              },
+              {
+                "label": {
+                  "de": "SePAR Quad einmal prüfen",
+                  "en": "Check the SePAR Quad once"
+                },
+                "text": {
+                  "de": "Bei diesem Modell ist die Quelle des Shutter-Werts nicht ganz sicher. Schau, ob die Lampen ruhig leuchten.",
+                  "en": "For this model the source of the shutter value is not fully certain. Check that the lights stay steady."
+                }
+              }
+            ],
+            "practice": [
+              {
+                "label": {
+                  "de": "Vor der ersten Veranstaltung",
+                  "en": "Before the first event"
+                },
+                "text": {
+                  "de": "Stecke das DMX-Interface an und warte, bis unten links „DMX läuft“ steht. Prüfe danach deine wichtigsten Cues und „Licht aus“.",
+                  "en": "Plug in the DMX interface and wait until the bottom left says “DMX running”. Then check your most important cues and “Lights off”."
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
       "line": "0.29",
       "builds": [
         {
