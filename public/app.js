@@ -53,10 +53,11 @@ import {demoProject} from "./demo-project.mjs";
 import {beamAngles,createStageView,fixtureHeight} from "./stage-view.mjs";
 import {alignItems,alignModes,clampMove,distributeItems,gridSteps,layerOf,normalizePlanView,planLayers} from "./room-layout.mjs";
 import {isMovingHead,normalizeMount,targetLimit} from "./moving-head-geometry.mjs";
-import {aimFixture,headReading,movementAxes,savePositionPreset} from "./moving-head-aim.mjs";
+import {aimFixture,movementAxes,savePositionPreset} from "./moving-head-aim.mjs";
 import {groupAimSection,mountField,movingHeadSection,opticsFields,targetSection} from "./moving-head-panel.mjs";
 import {groupPoints,lightkeyPosition} from "./group-aim.mjs";
-import {fixtureOptics,frameDetails} from "./fixture-optics.mjs";
+import {fixtureOptics} from "./fixture-optics.mjs";
+import {detailedOutput,frameOutput,repairScenes,scenePlanExport} from "./scene-plan.mjs";
 import {objectKinds,objectKindIds,objectGroups,objectMeters,objectFromMeters,createObject,interfaceRouteObjects,normalizeObject,normalizeRoom,resizeRoom,roomTemplates,buildRoomTemplate,searchRoomObjects} from "./room-model.mjs";
 import {stageShareUrl} from "./stage-share.mjs";
 import {dailyTestDuration,dailyTestFrames,dailyTestPhase,dailyTestPlan} from "./daily-light-test.mjs";
@@ -335,7 +336,7 @@ function readSharedPlan(plan) {
   if (fixtures.length > fixtureLimit || new Set(fixtures.map(fixture => fixture.id)).size !== fixtures.length) return null;
   const scenes = Array.isArray(plan.scenes) ? plan.scenes.map(scene => ({...scene, lights: keep.map(index => scene?.lights?.[index] ?? newLight())})) : null;
   const cues = normalizeCues(scenes, fixtures.length);
-  return cues && {fixtures, cues};
+  return cues && {fixtures, cues: repairScenes(cues, fixtures, {scenes: state.cues, fixtures: state.fixtures})};
 }
 async function importOnline() {
   showOnlineResult("Online-Plan wird geladen …", true);
@@ -385,11 +386,9 @@ async function publishLocalScenes() {
       showOnlineResult("Speichern abgebrochen.");
       return;
     }
-    const fixtures = state.fixtures.map(({id, name, profile, profileRef, x, y}, index) => ({
-      id, name, profile, ...(profileRef ? {profileRef} : {}), x, y,
-      capabilities: ["level", "color", "pan", "tilt", "zoom", "gobo", "shutter"].filter(property => supports(state.fixtures[index], property))
-    }));
-    const saved = await saveOnlinePlan({revision: current.revision, fixtures, scenes: state.cues});
+    const plan = scenePlanExport({fixtures: state.fixtures, scenes: state.cues, projectName: state.projectName, room: state.room,
+      overlays: state.overlays, targets: state.aimTargets, typeOf: stageType, addressOf: stageAddress});
+    const saved = await saveOnlinePlan({...plan, revision: current.revision});
     onlineRevision = saved.revision;
     showOnlineResult("Szenen online gespeichert.");
   } catch (error) {
@@ -4061,9 +4060,7 @@ function withHeads(outputs,frameFor) {
   return new Map(state.fixtures.map(fixture=>{
     const output=outputs.get(fixture.id);
     if (!output) return [fixture.id,output];
-    const frame=frameFor(fixture);
-    const head=headReading(fixture,frame);
-    return [fixture.id,{...output,...frameDetails(fixture,frame),...(head ? {head} : {})}];
+    return [fixture.id,detailedOutput(fixture,output,frameFor(fixture))];
   }).filter(([,output])=>output));
 }
 // Aiming points: planning only. Values reach the lights through a position preset in the programmer.
@@ -4109,23 +4106,7 @@ function stageViewOutputs() {
     state.fixtures.forEach(fixture=>{
       const frame=frames[fixture.universe];
       if (!frame) return;
-      const mode=profileMode(fixture);
-      let color=[0,0,0];let level=0;let pan;let tilt;
-      if (mode) {
-        const readings=mode.channels.map(channel=>({...channel,value:frame[fixture.start+channel.number-2] ?? 0}));
-        color=["red","green","blue"].map(key=>Math.max(0,...readings.filter(channel=>channel.function===key).map(channel=>channel.value)));
-        const white=Math.max(0,...readings.filter(channel=>channel.function==="white").map(channel=>channel.value));
-        if (white) color=color.map(value=>Math.min(255,value+white));
-        const dimmers=readings.filter(channel=>channel.function==="dimmer");
-        level=dimmers.length ? Math.max(...dimmers.map(channel=>channel.value)) : Math.max(...color,0);
-        const axis=key=>{const channel=readings.find(item=>item.function===key);return channel?channel.value/255:undefined;};
-        pan=axis("pan");tilt=axis("tilt");
-      } else {
-        const [dimmer,red,green,blue]=fixture.channels;
-        color=[red,green,blue].map(address=>address ? frame[address-1] ?? 0 : 0);
-        level=dimmer ? frame[dimmer-1] ?? 0 : Math.max(...color);
-      }
-      outputs.set(fixture.id,{color,level:level/255,pan,tilt});
+      outputs.set(fixture.id,frameOutput(fixture,frame));
     });
     return {outputs:withHeads(outputs,fixture=>frames[fixture.universe]),note:"Vorschau aus dem Programmer – DMX-Ausgabe ist aus."};
   } catch {

@@ -31,10 +31,21 @@ function siteMenu(path = "") {
   };
 }
 
-/** Puts menu and footer into a finished page. */
+const site = "https://cmoere.github.io/lichtregie/";
+const about = "Lichtpult der Philippus-Gemeinde Bielefeld für Windows und Mac.";
+/** Title, text and picture for links shared in messengers. */
+function linkPreview(html, path) {
+  const title = /<title>([^<]*)<\/title>/.exec(html)?.[1] ?? "PGB Light";
+  const text = /<meta name="description" content="([^"]*)">/.exec(html)?.[1];
+  const property = (name, value) => `  <meta property="og:${name}" content="${value}">\n`;
+  return (text ? "" : `  <meta name="description" content="${about}">\n`) + property("type", "website") + property("site_name", "PGB Light") + property("title", title) + property("description", text ?? about) +
+    property("url", site + (path ? `${path}/` : "")) + property("image", `${site}assets/vorschau.jpg`) + property("image:width", 1200) + property("image:height", 630);
+}
+
+/** Puts menu, footer and link preview into a finished page. */
 function withMenu(html, path = "") {
   const menu = siteMenu(path);
-  return html.replace("</head>", () => `  ${menu.head}\n</head>`).replace(/<body[^>]*>/, tag => `${tag}\n  ${menu.top}`).replace("</body>", () => `  ${menu.bottom}\n</body>`);
+  return html.replace("</head>", () => `${linkPreview(html, path)}  ${menu.head}\n</head>`).replace(/<body[^>]*>/, tag => `${tag}\n  ${menu.top}`).replace("</body>", () => `  ${menu.bottom}\n</body>`);
 }
 
 module.exports = {siteMenu, withMenu, links};

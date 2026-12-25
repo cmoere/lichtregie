@@ -4,21 +4,34 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <title>PGB Light</title>
+  <title>PGB Light · Lichtsteuerung</title>
+  <meta name="description" content="Lichtpult der Philippus-Gemeinde Bielefeld für Windows und Mac: Geräte einrichten, Szenen vorbereiten und im Gottesdienst abrufen.">
   <script type="module" src="assets/lang.js"></script>
+  <script type="module" src="assets/start.js"></script>
   <link rel="icon" href="assets/gemeinde.png">
   <link rel="stylesheet" href="assets/site.css">
 </head>
 <body>
   <main class="home">
-    <header class="brand"><img src="assets/gemeinde.png" alt="" width="40" height="40"><h1>PGB Light</h1></header>
-    <p class="lead">Lichtsteuerung der Philippus-Gemeinde Bielefeld. Diese Seiten laufen über HTTPS und brauchen keine IP-Adressen.</p>
-    <div class="tiles" id="tiles">
-      <a class="tile" href="szenenplan/"><b>Online-Szenenplan</b><span>Szenen im Browser planen und bearbeiten – mit dem Konto aus dem Synchronisationszentrum.</span></a>
-      <a class="tile" href="pruefung/"><b>Prüfprotokoll</b><span>Öffnet sich über den Prüf-Link oder QR-Code aus PGB Light.</span></a>
-      <a class="tile" href="download/"><b>PGB Light herunterladen</b><span>Aktuelle Version für Windows und macOS – direkt hier, mit Installationshilfe.</span></a>
-      <a class="tile" href="handbuch/"><b>Bebildertes Handbuch</b><span>Deutsch und Englisch, mit Suche und ohne Anmeldung.</span></a>
-      <a class="tile" href="anleitungen/"><b>Anleitungen</b><span>Alle Anleitungen zum Lesen und als PDF zum Herunterladen.</span></a>
+    <section class="hero">
+      <div class="hero-text">
+        <h1>Licht für Gottesdienste und Veranstaltungen steuern</h1>
+        <p class="lead">PGB Light ist das Lichtpult der Philippus-Gemeinde Bielefeld für Windows und Mac: Geräte einrichten, Szenen vorbereiten und im Gottesdienst abrufen.</p>
+        <p class="hero-actions"><a class="button primary" id="home-download" href="download/">PGB Light herunterladen</a><a class="button" href="handbuch/">Handbuch lesen</a></p>
+        <p class="hint" id="home-hint">Kostenlos und ohne Anmeldung, für Windows und Mac.</p>
+      </div>
+      <figure><img src="assets/pgb-light.webp" width="1600" height="956" alt="PGB Light mit dem Geräteplan eines Beispielraums in 3D: Scheinwerfer an der Traverse beleuchten die Bühne farbig."><figcaption>Der Geräteplan in 3D zeigt schon beim Vorbereiten, wie eine Szene wirkt.</figcaption></figure>
+    </section>
+    <ul class="points">
+      <li><b>In Ruhe vorbereiten</b><span>Szenen entstehen zu Hause ohne angeschlossene Technik. Die Vorschau zeigt den Raum von oben, von vorne und in 3D.</span></li>
+      <li><b>Sicher abrufen</b><span>Im Gottesdienst genügt ein Klick je Szene. Tastatur und Stream Deck gehen auch.</span></li>
+      <li><b>Vorhandene Technik nutzen</b><span>Ausgabe über USB-DMX, Art-Net und sACN. Projekte aus Lightkey lassen sich übernehmen.</span></li>
+    </ul>
+    <h2>Im Browser</h2>
+    <div class="tiles">
+      <a class="tile" href="szenenplan/"><b>Online-Szenenplan</b><span>Szenen am eigenen Rechner oder Tablet bearbeiten, mit Vorschau. Dafür brauchst du ein Konto der Gemeinde.</span></a>
+      <a class="tile" href="handbuch/"><b>Handbuch</b><span>Alle Funktionen mit Bildern und Suche, auf Deutsch und Englisch.</span></a>
+      <a class="tile" href="anleitungen/"><b>Anleitungen</b><span>Einzelne Themen zum Lesen und als PDF.</span></a>
     </div>
   </main>
 </body>

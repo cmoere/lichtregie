@@ -79,7 +79,7 @@ const firebaseWorkspace = createFirebaseWorkspace({emulator:firebaseEmulator,
   cacheRelease:(scope,entry)=>showWorkspace.cacheRelease(scope,entry)});
 const scripts = ["ask-dialog", "show-model", "patch-model", "universe-output", "profile-model", "fixture-library", "fixture-catalogue",
   "gdtf-import", "profile-ai", "patch-grid", "profile-controls", "inventory", "icons", "inventory-planning", "inventory-operations",
-  "phone-photo", "photo-envelope", "photo-match", "scene-draft", "service-order", "project-check", "floor-plan", "ai-tools", "group-aim", "fixture-optics", "fixture-symbols", "segment-digits", "plan-edit", "plan-browser", "link-way", "head-check", "head-check-dialog",
+  "phone-photo", "photo-envelope", "photo-match", "scene-draft", "service-order", "project-check", "floor-plan", "ai-tools", "group-aim", "fixture-optics", "fixture-symbols", "segment-digits", "plan-edit", "plan-browser", "scene-plan", "link-way", "head-check", "head-check-dialog",
   "room-layout", "moving-head-geometry", "moving-head-aim", "moving-head-symbols", "moving-head-panel", "stage-front-view",
   "technical-table", "workspace", "workspace-data", "live-groups", "room-light", "touch-panel", "stage-tools", "event-log", "brand-assets", "local-assistant",
   "print-document", "print-stand", "print-center", "print-sources", "label-editor", "label-model", "monitor-window","firebase-workspace",
@@ -234,7 +234,7 @@ async function route(req, res) {
     }
     if (req.method==="POST" && req.url==="/firebase/plan") {
       try {
-        const {action,plan}=await requestJson(req,2*1024*1024);
+        const {action,plan}=await requestJson(req,5*1024*1024);
         if (action==="read") return response(res,200,await firebaseWorkspace.plan.read());
         if (action==="save") return response(res,200,await firebaseWorkspace.plan.save(plan));
         if (action==="status") return response(res,200,firebaseWorkspace.cloudStatus());

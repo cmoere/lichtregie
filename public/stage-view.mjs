@@ -621,7 +621,8 @@ async function perspectiveView(host, controller) {
   const request = () => { if (!frame) frame = requestAnimationFrame(draw); };
   function resize() {
     const width = host.clientWidth || 800;
-    const height = Math.max(320, Math.round(width * 0.58));
+    // data-fill: the page gives the view a height of its own.
+    const height = host.dataset.fill !== undefined && host.clientHeight ? host.clientHeight : Math.max(320, Math.round(width * 0.58));
     renderer.setSize(width, height, false);
     canvas.style.width = width + "px";
     canvas.style.height = height + "px";

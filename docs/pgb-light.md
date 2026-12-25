@@ -228,7 +228,7 @@ Alle Webseiten laufen über HTTPS und ohne IP-Adressen. Das Menü oben bleibt be
 | Download (Windows und macOS) | https://cmoere.github.io/lichtregie/download/ |
 | Anleitungen (lesen und als PDF) | https://cmoere.github.io/lichtregie/anleitungen/ |
 
-Der **Online-Szenenplan** nutzt dieselben Konten wie das Synchronisationszentrum. Administratoren und Bearbeitung ändern Szenen (Name, Überblendzeit, Reihenfolge, Dimmer und Farbe je Gerät), Leser sehen den Plan. In PGB Light holen **Online-Plan übernehmen** und **Lokale Szenen online speichern** unter Einstellungen den Plan ab bzw. laden ihn hoch.
+Der **Online-Szenenplan** nutzt dieselben Konten wie das Synchronisationszentrum. Administratoren und Bearbeitung ändern Szenen (Name, Überblendzeit, Reihenfolge, Helligkeit, Farbe und Weiß je Gruppe oder Gerät) mit Vorschau im Bühnenplan, Leser sehen den Plan. Bei gleichzeitigen Änderungen zeigt die Seite die Unterschiede und führt beide Fassungen zusammen. Cues aus Lightkey sind nicht enthalten. In PGB Light holen **Online-Plan übernehmen** und **Lokale Szenen online speichern** unter Einstellungen den Plan ab bzw. laden ihn hoch.
 
 Die Seiten veröffentlicht der Workflow `.github/workflows/pages.yml` bei jeder Änderung auf `main`. Falls GitHub Pages noch nicht eingeschaltet ist: im Repository **Settings → Pages → Source: GitHub Actions** wählen. Die neuen Firestore-Regeln spielt ein Firebase-Administrator ein (`firebase deploy --project pgb-light --config firebase.firestore.json --only firestore`).
 
