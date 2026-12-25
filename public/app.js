@@ -298,8 +298,13 @@ function setAppearance(value) {
   window.lichtregie?.setAppearance(mode === "night" ? "dark" : mode === "contrast" ? "system" : mode);
 }
 function savedAppearance() {
-  try { return window.localStorage.getItem(appearanceKey); }
-  catch { return "system"; }
+  try {
+    const mode = window.localStorage.getItem(appearanceKey);
+    // Dark is the standard since 0.30, like the lighting desk itself. Whoever had chosen light keeps it.
+    if (window.localStorage.getItem("pgb-light-dark-standard")) return mode;
+    window.localStorage.setItem("pgb-light-dark-standard", "1");
+    return !mode || mode === "system" ? "dark" : mode;
+  } catch { return "dark"; }
 }
 const sitePlanUrl="https://cmoere.github.io/lichtregie/szenenplan/";
 field("open-licenses")?.addEventListener("click",()=>{
@@ -1450,9 +1455,9 @@ function applyPixelEffect(effect) {
 var stageOutputs = new Map();
 function updateLiveStage() {
   // Drafts belong to building the show, not to playing it.
-  field("lightkey-ai").hidden = !lightkeyWorkspace?.inUse || lightkeyWorkspace.locked || field("lightkey-desk").dataset.tab === "live";
-  const slot = view === "live" ? field("classic-stage-slot") :
-    view === "lightkey" && field("lightkey-desk").dataset.tab === "live" ? field("imported-stage-slot") : null;
+  for (const name of ["ai-scene-lightkey","ai-order-lightkey"]) if (field(name)) field(name).hidden = !lightkeyWorkspace?.inUse || lightkeyWorkspace.locked;
+  // The lighting desk of Lightkey projects has a preview of its own.
+  const slot = view === "live" ? field("classic-stage-slot") : null;
   liveStage.hidden = root.dataset.navMode !== "simple" || !slot || !state.fixtures.length;
   if (liveStage.hidden) return;
   if (liveStage.parentElement !== slot) slot.append(liveStage);
@@ -3630,7 +3635,11 @@ function applyLightkeyImport(result) {
 }
 lightkeyWorkspace=mountLightkeyWorkspace(field("lightkey-desk"),{
   startOutput:()=>startDmx(),
-  onTabChange:updateLiveStage,
+  menuNodes:[field("ai-order-lightkey"),field("ai-scene-lightkey")],
+  onTabChange:tab=>{
+    updateLiveStage();
+    if (view==="lightkey") workspace?.selectPage("lightkey",tab==="live" ? "live" : "build");
+  },
   openTouch:()=>{showView("live"); if (field("touch-panel").hidden) field("show-touch").click();},
   getState:()=>state,
   save:lightkey=>{state.lightkey=lightkey;persist();},
@@ -4491,7 +4500,7 @@ function savePositions(suggestion,ready) {
     if (usesLightkey()) {
       // Shows from Lightkey play their own presets, so the position is stored there.
       const saved=lightkeyWorkspace.savePositions(name,rows.map(({fixture,result})=>({fixture:fixture.id,position:info=>lightkeyPosition(result,info)})));
-      status(`Positionspreset „${saved.name}“ mit ${saved.count} Gerät(en) unter „Looks (Presets)“ gespeichert. Die DMX-Ausgabe bleibt unverändert.`);
+      status(`Positionspreset „${saved.name}“ mit ${saved.count} Gerät(en) unter „Presets“ gespeichert. Die DMX-Ausgabe bleibt unverändert.`);
       return;
     }
     invalidatePatchHistory();

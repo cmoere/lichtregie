@@ -136,20 +136,28 @@ export default {
       "summary": "Import a Lightkey project and review fixtures, presets and live pages before running it.",
       "picture": [
         "lightkey",
-        "Lighting desk and its playback controls in the German interface."
+        "Lighting desk with preview, Design and presets in one window, in the German interface."
       ],
       "sections": [
         [
           "Open a project",
-          "On the start page, open the provided service project or use More → Import Lightkey project in the lighting desk. The provided project is read-only. Use an editable copy to change the patch or programming."
+          "On the start page, open the provided service project or use Options → Import Lightkey project in the lighting desk. The provided project is read-only. Use an editable copy to change the patch or programming."
         ],
         [
           "Review the import",
-          "Open the import report under More. Check address overlaps, pixel ordering and mounting orientation on moving fixtures. Imported specialist effects and segments can require adjustment. Use virtual universes for preparation."
+          "Open the import report under Options. Check address overlaps, pixel ordering and mounting orientation on moving fixtures. Imported specialist effects and segments can require adjustment. Use virtual universes for preparation."
         ],
         [
-          "Looks and playback",
-          "Use Looks to edit presets. In the device controls, select the fixtures you want and choose Create effect. Three-colour gradient lets you choose three colours. Bouncing chase travels along the selected fixtures or pixels and back again. Open Play for live pages and cues. The normal device protections apply to physical output."
+          "The lighting desk at a glance",
+          "At the top you see the preview of the stage with light beams. Below it you switch between Live and Design, and on the right you show the presets. Drag the bar below the preview to change its height. The label at the top left of the preview tells you whether you see only a preview or the light on stage. While the desk is locked, only the preview and the live pages remain."
+        ],
+        [
+          "Adjust fixtures and save presets",
+          "Click a fixture in the preview or drag a frame around several. Hold Shift to add to the selection. Under Design you set dimmer, colour and position and choose Save as preset or Create effect. A click on a preset switches it on or off, the pencil next to it opens the editor. Three-colour gradient lets you choose three colours. Bouncing chase travels along the selected fixtures or pixels and back again."
+        ],
+        [
+          "Play and arrange live pages",
+          "Under Live you switch cues, faders and cue lists. Choose Edit to drag buttons to their place and to resize them at the corner. A click opens the settings of the button. Drag a preset from the palette onto the page to create a new button. The normal device protections apply to physical output."
         ]
       ]
     },

@@ -15,6 +15,14 @@ export function el(tag, text = "", className = "") {
   return node;
 }
 
+/** Text the user wrote (names of presets, cues, pages …): shown as it is, never translated. */
+export function named(tag, text, className = "") {
+  const node = el(tag, "", className);
+  node.textContent = text;
+  node.dataset.localized = "";
+  return node;
+}
+
 export function button(text, action, className = "", icon = null) {
   const node = el("button", text, className);
   node.type = "button";

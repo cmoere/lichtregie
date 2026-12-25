@@ -136,20 +136,28 @@ export default {
       "summary": "Übernimm ein Lightkey-Projekt und prüfe Geräte, Presets und Live-Seiten vor dem Einsatz.",
       "picture": [
         "lightkey",
-        "Lichtpult mit den Arbeitsflächen für Looks, Geräte und Wiedergabe."
+        "Lichtpult mit Vorschau, Design und Presets in einem Fenster."
       ],
       "sections": [
         [
           "Importieren oder Vorlage öffnen",
-          "Öffne auf der Startseite Gottesdienst aus Lightkey oder importiere im Lichtpult über Mehr → Lightkey-Projekt importieren eine .lightkeyproj-Datei. Das Standardprojekt ist schreibgeschützt. Für Änderungen wählst du Bearbeitbare Kopie anlegen."
+          "Öffne auf der Startseite Gottesdienst aus Lightkey oder importiere im Lichtpult über Optionen → Lightkey-Projekt importieren eine .lightkeyproj-Datei. Das Standardprojekt ist schreibgeschützt. Für Änderungen wählst du Bearbeitbare Kopie anlegen."
         ],
         [
           "Importbericht und Patch prüfen",
-          "Öffne Mehr → Importbericht. Prüfe besonders überschneidende Adressen, Pixelreihenfolge und die Montage von Moving Heads. Importierte Spezialeffekte oder Segmente können eine Anpassung benötigen. Virtuelle Universen erlauben die Vorbereitung vor der Zuordnung zur Anlage."
+          "Öffne Optionen → Importbericht. Prüfe besonders überschneidende Adressen, Pixelreihenfolge und die Montage von Moving Heads. Importierte Spezialeffekte oder Segmente können eine Anpassung benötigen. Virtuelle Universen erlauben die Vorbereitung vor der Zuordnung zur Anlage."
         ],
         [
-          "Looks, Cues und Lichtausgabe",
-          "Unter Looks bearbeitest du Presets. Wähle in Geräte einstellen die gewünschten Geräte und klicke auf Effekt erstellen. Beim Dreifarbverlauf stellst du drei Farben ein. Das Pendellauflicht fährt entlang der gewählten Geräte oder Pixel hin und zurück. Unter Spielen nutzt du Live-Seiten und Cues. Für physische Ausgabe gelten dieselben Geräteschutzregeln wie im normalen Projekt."
+          "Das Lichtpult im Überblick",
+          "Oben siehst du die Vorschau der Bühne mit Lichtstrahlen. Darunter wechselst du zwischen Live und Design, rechts blendest du die Presets ein. Den Balken unter der Vorschau ziehst du, um die Höhe zu ändern. Links oben in der Vorschau steht, ob du nur eine Vorschau siehst oder das Licht auf der Bühne. Ist das Pult gesperrt, bleiben nur Vorschau und Live-Seiten."
+        ],
+        [
+          "Geräte einstellen und Presets speichern",
+          "Klicke in der Vorschau auf ein Gerät oder ziehe einen Rahmen um mehrere. Mit der Umschalttaste ergänzt du die Auswahl. Unter Design stellst du Dimmer, Farbe und Position ein und wählst Als Preset speichern oder Effekt erstellen. Ein Klick auf ein Preset schaltet es ein oder aus, der Stift daneben öffnet die Bearbeitung. Beim Dreifarbverlauf stellst du drei Farben ein. Das Pendellauflicht fährt entlang der gewählten Geräte oder Pixel hin und zurück."
+        ],
+        [
+          "Live-Seiten spielen und einrichten",
+          "Unter Live schaltest du Cues, Fader und Cuelisten. Mit Bearbeiten ziehst du Tasten an ihren Platz und änderst an der Ecke ihre Größe. Ein Klick öffnet die Einstellungen der Taste. Ein Preset aus der Palette ziehst du auf die Seite, um eine neue Taste anzulegen. Für physische Ausgabe gelten dieselben Geräteschutzregeln wie im normalen Projekt."
         ]
       ]
     },

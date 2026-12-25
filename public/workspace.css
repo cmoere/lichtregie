@@ -1,20 +1,20 @@
 :root {
   /* Shared PGB operator palette (GottesdienstRegie): graphite surfaces, petrol accent. */
   color-scheme: light dark;
-  --canvas: light-dark(#e3e8eb,#1f2327);
-  --window: light-dark(#fafbfc,#292d32);
-  --paper: light-dark(#fff,#2e3338);
-  --sidebar: light-dark(#edf0f2,#24282d);
-  --control: light-dark(#fff,#343a40);
-  --entry: light-dark(#fff,#343a40);
-  --hairline: light-dark(#c8d0d5,#485058);
-  --text: light-dark(#20292f,#f4f5f6);
-  --secondary: light-dark(#52616c,#bdc5cb);
-  --disabled: light-dark(#76838c,#8d979e);
+  --canvas: light-dark(#e3e8eb,#0b0b0d);
+  --window: light-dark(#fafbfc,#161619);
+  --paper: light-dark(#fff,#1e1e22);
+  --sidebar: light-dark(#edf0f2,#1a1a1d);
+  --control: light-dark(#fff,#2a2a2f);
+  --entry: light-dark(#fff,#101013);
+  --hairline: light-dark(#c8d0d5,#38383e);
+  --text: light-dark(#20292f,#f2f2f5);
+  --secondary: light-dark(#52616c,#aeaeb6);
+  --disabled: light-dark(#76838c,#7b7b84);
   --brand-accent: light-dark(#3c6f7b,#8dbcc6);
   --accent-fill: #608f9a;
   --accent-text: #10262b;
-  --selection: light-dark(#dce8eb,#3a535b);
+  --selection: light-dark(#dce8eb,#2f4850);
   --hover: color-mix(in srgb,var(--text) 8%,transparent);
   --success: light-dark(#4b7d27,#8fc46a);
   --success-surface: color-mix(in srgb,var(--success) 12%,var(--sidebar));
