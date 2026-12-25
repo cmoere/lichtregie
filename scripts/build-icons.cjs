@@ -13,7 +13,7 @@ const map = {
   qr:"QrCode", print:"Printer", wrench:"Wrench", loan:"ArrowLeftRight", purchase:"ShoppingCart", bug:"Bug",
   sidebar:"PanelLeft", inspector:"PanelRight", monitor:"Monitor", expand:"Maximize", undo:"Undo2", redo:"Redo2",
   star:"Star", alert:"TriangleAlert", power:"Zap", node:"Network", spark:"Sparkles", effect:"WandSparkles",
-  fog:"CloudFog", haze:"Wind", exit:"DoorOpen", truss:"Construction",
+  fog:"CloudFog", haze:"Wind", exit:"DoorOpen",
   lock:"Lock", unlock:"LockOpen", keyboard:"Keyboard", copy:"Copy", trash:"Trash2", columns:"Columns2",
   up:"ArrowUp", down:"ArrowDown", folder:"FolderPlus", route:"Route",
   dashboard:"LayoutDashboard", music:"Music", bulb:"Lightbulb", stage:"Theater", list:"ListOrdered", palette:"Palette",
@@ -25,7 +25,11 @@ const map = {
   megaphone:"Megaphone", checklist:"ClipboardList", book:"BookOpen", listChecks:"ListChecks", arrowRight:"ArrowRight",
   more:"Ellipsis", info:"Info", chevron:"ChevronDown", gauge:"Gauge", streamdeck:"Grid2x2",
   pipette:"Pipette", slides:"Presentation", type:"Type", ruler:"Ruler", rotate:"RotateCw", zoomIn:"ZoomIn", zoomOut:"ZoomOut", camera:"Camera",
-  alignCenter:"AlignHorizontalJustifyCenter", layers:"Layers", clock:"Timer"
+  alignCenter:"AlignCenterVertical", layers:"Layers", clock:"Timer",
+  manage:"Spline", brushClear:"Paintbrush", blind:"EyeOff", picture:"Image", shapes:"Shapes", sequence:"Repeat", ramp2:"ChartSpline",
+  flipX:"FlipVertical2", flipY:"FlipHorizontal2", toFront:"BringToFront", toBack:"SendToBack",
+  alignLeft:"AlignStartVertical", alignRight:"AlignEndVertical", alignTop:"AlignStartHorizontal", alignMiddle:"AlignCenterHorizontal", alignBottom:"AlignEndHorizontal",
+  spreadX:"AlignHorizontalSpaceAround", spreadY:"AlignVerticalSpaceAround"
 };
 const icons = {};
 for (const [name, component] of Object.entries(map)) {

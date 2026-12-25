@@ -1,6 +1,8 @@
 /* Pure geometry of the desk preview: where fixtures stand, where their light goes, where labels fit.
    World units are the points of a stage drawing (a spotlight is 9 wide); y grows downwards. */
 
+import {isFlat, isLong} from "./desk-bodies.mjs";
+
 const clamp = (value, low = 0, high = 1) => Math.min(high, Math.max(low, value));
 export const iconSize = 9;
 const metre = 12; // world units for one metre of the room plan
@@ -29,6 +31,16 @@ export function bodyKind(type, cells = 1, moving = false) {
   return cells > 4 ? "bar" : "spot";
 }
 
+/** More exact body where the type of the fixture says it. */
+export function refineBody(kind, type, cells = 1) {
+  const text = type ?? "";
+  if (kind === "spot") return /led-par|wash|uplight/.test(text) ? "par" : "spot";
+  if (kind === "head") return /wash/.test(text) ? "wash" : "head";
+  if (kind === "bar") return /tube/.test(text) ? "tube" : "bar";
+  if (kind === "panel") return /blinder/.test(text) ? "blinder" : /matrix/.test(text) && cells > 3 ? "matrix" : "panel";
+  return kind === "lamp" && /strobe/.test(text) ? "strobe" : kind;
+}
+
 /**
  * Stage of the preview: every fixture with position, direction of its light and size.
  * Own places of the desk (`stage.items`, from an imported stage or from "Bearbeiten") come first,
@@ -42,11 +54,11 @@ export function stageItems(program, fixtures, {room, cellsOf = () => 1} = {}) {
     if (!fixture) return [];
     const at = own[uuid], cells = Math.max(1, cellsOf(uuid)), moving = Boolean(info.map?.pan && info.map?.tilt);
     const type = fixture.definition?.type ?? fixture.type ?? fixture.profile ?? "";
-    const kind = at?.body ?? bodyKind(type, cells, moving);
+    const kind = at?.shape ?? refineBody(at?.body ?? bodyKind(type, cells, moving), type, cells);
     const spot = at && Number.isFinite(at.x) ? at : planSpot(fixture, room, placed ? program.stage : null);
-    const wide = kind === "bar" ? 26 : kind === "panel" ? 12 : iconSize, high = kind === "bar" ? 4 : kind === "panel" ? 7 : iconSize;
+    const long = isLong(kind), wide = long ? 26 : isFlat(kind) ? 13 : kind === "ring" ? 14 : iconSize, high = long ? 4 : kind === "matrix" ? 10 : isFlat(kind) ? 7 : kind === "ring" ? 14 : iconSize;
     return [{uuid, fixture, cells, moving, kind, name: fixture.shortName || fixture.name, x: spot.x, y: spot.y,
-      width: at?.width > 0 ? at.width : wide, height: at?.height > 0 ? at.height : high, rotation: at?.rotation ?? fixture.rotation ?? 0,
+      width: at?.width > 0 && (!at.shape || at.sized) ? at.width : wide, height: at?.height > 0 && (!at.shape || at.sized) ? at.height : high, rotation: at?.rotation ?? fixture.rotation ?? 0,
       home: Number.isFinite(at?.home) ? at.home : Math.PI / 2, flip: at?.flip === true, away: at?.away === true, spread: at?.spread > 0 ? at.spread : 0, hidden: at?.hidden === true}];
   });
 }

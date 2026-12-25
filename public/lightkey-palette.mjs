@@ -265,7 +265,7 @@ export function createPaletteEditor({getProgram, engine, persist, render, status
   function mark(item, kind) {
     const node = el("i", "", "lk-mark");
     const {colors, features} = look(item);
-    if (kind === "sequence") attachIcon(node, "refresh");
+    if (kind === "sequence") attachIcon(node, "sequence");
     else if (colors.length) node.style.background = colors.length === 1 ? colors[0] : `conic-gradient(${colors.map((color, index) => `${color} ${index / colors.length * 100}% ${(index + 1) / colors.length * 100}%`).join(",")})`;
     else attachIcon(node, item?.effects?.length ? "effect" : features.has("PanTilt") ? "move" : features.has("Intensity") ? "sun" : "faders");
     return node;

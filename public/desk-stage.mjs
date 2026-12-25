@@ -2,7 +2,9 @@ import {button, el, iconButton, named} from "./lightkey-ui.mjs";
 import {localize} from "./i18n.mjs";
 import {beamOf, fitView, headAngle, iconSize, neighbour, placeLabels, planDrawings, snapPoint, stageItems} from "./desk-geometry.mjs";
 import {angleText, positionDial} from "./desk-dials.mjs";
-import {figure, truss} from "./desk-figures.mjs";
+import {figure, figures, truss} from "./desk-figures.mjs";
+import {drawBody, drawMarks, isFlat, isLong, isWide} from "./desk-bodies.mjs";
+import {arcPoints, bendObject, hitObject, moveObject, normalizeObjects, resizeObject, toLocal, turnObject} from "./desk-objects.mjs";
 
 /* Preview of the desk: the stage with trusses and people, every fixture with its real light – position,
    colour, brightness, beam angle and shutter. The light is painted on a canvas; names and click areas are
@@ -70,11 +72,11 @@ export function visibleColor(value, plain = false) {
 
 /** selection() returns the ordered Set, select(Set) stores it; values are read with paint(). */
 export function createStage({host, getProgram, getFixtures, getObjects, getRoom, cellsOf, selection, select, selectable, marked = () => false,
-  onOpen = () => {}, onMenu = () => {}, onScroll = () => {}, onPosition = () => {}, onPlace = () => {}, onHome = () => {}, onEditing = () => {}}) {
+  onOpen = () => {}, onMenu = () => {}, onScroll = () => {}, onPosition = () => {}, onStage = () => {}, onHome = () => {}, onEditing = () => {}, onObjects = () => {}, onDrop = () => {}, onText = () => {}}) {
   const node = el("section", "", "lk-preview");
   node.setAttribute("aria-label", localize("Vorschau der Bühne"));
   const canvas = document.createElement("canvas"), context = canvas.getContext("2d");
-  const field = el("div", "", "lk-preview-field"), frame = el("i", "", "lk-preview-frame"), state = el("span", "", "lk-preview-state"), guides = el("div", "", "dk-guides");
+  const field = el("div", "", "lk-preview-field"), frame = el("i", "", "lk-preview-frame"), state = el("span", "", "lk-preview-state"), guides = el("div", "", "dk-guides"), grips = el("div", "", "dk-grips");
   frame.hidden = true;
   const view = {zoom: 1, x: .5, y: .5};
   const zoomBox = el("div", "", "lk-preview-zoom");
@@ -85,13 +87,13 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
   const arrow = el("i", "", "dk-aim");
   arrow.hidden = true;
   arrow.title = localize("Ziehen: Lichtrichtung in der Vorschau");
-  node.append(canvas, field, guides, arrow, frame, state, zoomBox);
+  node.append(canvas, field, grips, guides, arrow, frame, state, zoomBox);
 
-  let items = [], drawings = [], signature = "", map = null, back = null, front = null, dirty = true, lastKey = "", editing = false, highlight = false;
+  let items = [], drawings = [], signature = "", map = null, back = null, front = null, dirty = true, lastKey = "", editing = false, highlight = false, given = null, chosen = new Set(), fixedView = null;
   let width = 0, height = 0, dpr = 1, last = {values: {}, master: 1};
   const byId = uuid => items.find(item => item.uuid === uuid);
-  const px = item => clamp(item.width * map.scale, item.kind === "bar" ? 26 : 14, item.kind === "bar" ? 2000 : 46);
-  const py = item => item.kind === "bar" ? clamp(item.height * map.scale, 7, 20) : item.kind === "panel" ? px(item) * .6 : px(item);
+  const px = item => clamp(item.width * map.scale, isLong(item.kind) ? 26 : 14, isWide(item.kind) || item.kind === "ring" ? 2000 : 60);
+  const py = item => isLong(item.kind) ? clamp(item.height * map.scale, 7, 40) : isFlat(item.kind) ? Math.max(8, item.height * map.scale) : px(item);
 
   function refresh() {
     const program = getProgram(), room = getRoom?.();
@@ -100,22 +102,25 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
     if (next !== signature) {
       signature = next;
       items = stageItems(program, getFixtures(), {room, cellsOf}).filter(item => !program.storage?.includes(item.uuid));
-      drawings = program.stage?.drawings ?? planDrawings(getObjects(), room);
+      drawings = normalizeObjects(program.stage?.drawings ?? planDrawings(getObjects(), room));
+      given = drawings;
+      chosen = new Set([...chosen].filter(id => drawings.some(item => item.id === id)));
       build();
       layout();
     }
-    const chosen = [...selection()], can = selectable();
+    const picked = [...selection()], can = selectable();
     for (const item of items) {
-      const index = chosen.indexOf(item.uuid);
+      const index = picked.indexOf(item.uuid);
       item.node.setAttribute("aria-pressed", String(index >= 0));
-      item.node.tabIndex = can && (index === 0 || !chosen.length && item === items[0]) ? 0 : -1;
+      item.node.tabIndex = can && (index === 0 || !picked.length && item === items[0]) ? 0 : -1;
       item.node.dataset.marked = String(marked(item.uuid));
-      item.order.textContent = index >= 0 && chosen.length > 1 && chosen.length < 13 ? String(index + 1) : "";
+      item.order.textContent = index >= 0 && picked.length > 1 && picked.length < 13 ? String(index + 1) : "";
     }
     node.dataset.selectable = String(can);
     node.dataset.editing = String(editing);
     dirty = true;
     placeArrow();
+    placeGrips();
   }
   function build() {
     for (const item of items) {
@@ -137,7 +142,15 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
     dpr = Math.min(2, globalThis.devicePixelRatio || 1);
     canvas.width = Math.round(width * dpr); canvas.height = Math.round(height * dpr);
     // Labels stand above the fixtures, so there is a little more room at the top.
-    map = fitView([...items, ...drawings.filter(item => item.kind !== "text")].map(item => item.points ? bounds(item) : item), {width, height, margin: Math.min(34, height * .09), view});
+    const boxes_ = () => [...items, ...drawings.filter(item => item.kind !== "text")].map(({x, y, width: w, height: h}) => ({x, y, width: w, height: h}));
+    // While the stage is edited the view stays still, with some room around it.
+    if (editing) fixedView ??= (() => {
+      const all = boxes_();
+      if (!all.length) return [{x: 100, y: 60, width: 200, height: 120}];
+      const l = Math.min(...all.map(item => item.x - item.width / 2)), r = Math.max(...all.map(item => item.x + item.width / 2)), t = Math.min(...all.map(item => item.y - item.height / 2)), b = Math.max(...all.map(item => item.y + item.height / 2));
+      return [{x: (l + r) / 2, y: (t + b) / 2, width: Math.max(60, r - l) * 1.1, height: Math.max(40, b - t) * 1.16}];
+    })(); else fixedView = null;
+    map = fitView(fixedView ?? boxes_(), {width, height, margin: Math.min(34, height * .09), view});
     zoomAll.lastChild.textContent = `${Math.round(view.zoom * 100)} %`;
     zoomOut.disabled = view.zoom <= 1; zoomIn.disabled = view.zoom >= 8;
     zoomBox.dataset.quiet = String(view.zoom === 1);
@@ -152,56 +165,73 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
     paintDrawings();
     dirty = true;
     placeArrow();
+    placeGrips();
   }
-  const bounds = ({points}) => { const xs = points.map(point => point[0]), ys = points.map(point => point[1]), [l, r, t, b] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]; return {x: (l + r) / 2, y: (t + b) / 2, width: r - l, height: b - t}; };
   const layer = () => { const sheet = document.createElement("canvas"); sheet.width = canvas.width; sheet.height = canvas.height; const paint = sheet.getContext("2d"); paint.scale(dpr, dpr); return [sheet, paint]; };
 
-  /** Trusses, areas and texts lie behind the light, people and loudspeakers in front of it. */
+  const images = new Map();
+  /** Picture of an object; undefined while it is loading. */
+  function pictureOf(src) {
+    if (typeof src !== "string" || !src.startsWith("data:image/")) return null;
+    if (!images.has(src)) { const image = new Image(); images.set(src, null); image.onload = () => { images.set(src, image); if (map) { paintDrawings(); dirty = true; } }; image.src = src; }
+    return images.get(src);
+  }
+  /** Trusses, areas and texts lie behind the light, people and equipment in front of it. */
   function paintDrawings() {
     let behind, before;
     [back, behind] = layer(); [front, before] = layer();
     for (const item of drawings) {
-      const paint = item.kind === "figure" ? before : behind, x = map.x(item.x), y = map.y(item.y), w = item.width * map.scale, h = item.height * map.scale;
+      const paint = item.kind === "figure" || item.front ? before : behind, w = item.width * map.scale, h = item.height * map.scale, color = item.color ?? "#fff", strong = item.alpha ?? null;
       paint.save();
-      if (item.points || item.arc) {
-        let points = item.points?.map(point => [map.x(point[0]), map.y(point[1])]);
-        if (item.arc) {
-          points = [];
-          const [from, to] = item.arc, steps = Math.max(6, Math.round(Math.abs(to - from) / 9));
-          for (let step = 0; step <= steps; step++) { const angle = (from + (to - from) * step / steps) * degree; points.push([x + Math.cos(angle) * w / 2, y + Math.sin(angle) * h / 2]); }
-        }
-        paint.strokeStyle = item.color ?? "#fff";
-        paint.globalAlpha = .5;
-        if (item.kind === "truss") truss(paint, points, Math.max(4, item.thick * map.scale));
-        else { paint.lineWidth = clamp(item.thick * map.scale, 1, 6); paint.beginPath(); points.forEach((point, index) => paint[index ? "lineTo" : "moveTo"](...point)); paint.stroke(); }
-        paint.restore();
-        continue;
-      }
-      paint.translate(x, y);
+      paint.translate(map.x(item.x), map.y(item.y));
       if (item.rotation) paint.rotate(item.rotation * degree);
+      paint.fillStyle = paint.strokeStyle = color;
       if (item.kind === "truss" || item.kind === "line") {
-        paint.strokeStyle = "#fff"; paint.globalAlpha = .5;
-        const flat = w >= h, ends = flat ? [[-w / 2, 0], [w / 2, 0]] : [[0, -h / 2], [0, h / 2]];
-        if (item.kind === "truss") truss(paint, ends, clamp(Math.min(w, h), 5, 14)); else { paint.lineWidth = 1.5; paint.beginPath(); paint.moveTo(...ends[0]); paint.lineTo(...ends[1]); paint.stroke(); }
+        const flat = w >= h, points = (item.arc ? arcPoints(item) : item.points ? item.points.map(([x, y]) => [x - item.x, y - item.y]) : flat ? [[-item.width / 2, 0], [item.width / 2, 0]] : [[0, -item.height / 2], [0, item.height / 2]]).map(([x, y]) => [x * map.scale, y * map.scale]);
+        paint.globalAlpha = strong ?? .55;
+        if (item.kind === "truss") truss(paint, points, item.thick ? Math.max(4, item.thick * map.scale) : clamp(Math.min(w, h), 5, 14));
+        else { paint.lineWidth = clamp((item.thick ?? 1) * map.scale, 1, 40); paint.lineCap = paint.lineJoin = "round"; if (item.dashed) paint.setLineDash([paint.lineWidth * 3, paint.lineWidth * 2.4]); paint.beginPath(); points.forEach((point, index) => paint[index ? "lineTo" : "moveTo"](...point)); paint.stroke(); }
       } else if (item.kind === "area") {
-        paint.beginPath();
-        if (item.round) paint.ellipse(0, 0, w / 2, h / 2, 0, 0, Math.PI * 2); else paint.roundRect(-w / 2, -h / 2, w, h, Math.min(6, w / 8));
-        paint.fillStyle = item.color ?? "#fff"; paint.globalAlpha = item.soft ? .05 : item.filled ? .16 : 0; paint.fill();
-        paint.strokeStyle = "#fff"; paint.globalAlpha = item.soft ? .16 : .34; paint.lineWidth = 1; paint.stroke();
+        if (item.mirror || item.flipped) paint.scale(item.mirror ? -1 : 1, item.flipped ? -1 : 1);
+        if (item.floor) {
+          // Stage floor: a dark field that fades towards the audience, with a light edge at the back.
+          const shade = paint.createLinearGradient(0, -h / 2, 0, h / 2);
+          shade.addColorStop(0, "#000"); shade.addColorStop(1, "#0000");
+          paint.globalAlpha = strong ?? .5; paint.fillStyle = shade; paint.fillRect(-w / 2, -h / 2, w, h);
+          const edge = paint.createLinearGradient(-w / 2, 0, w / 2, 0); edge.addColorStop(0, "#fff0"); edge.addColorStop(.5, color); edge.addColorStop(1, "#fff0");
+          paint.fillStyle = edge; paint.globalAlpha = .45; paint.fillRect(-w / 2, -h / 2 - .5, w, 1);
+        } else {
+          paint.beginPath();
+          if (item.round) paint.ellipse(0, 0, w / 2, h / 2, 0, 0, Math.PI * 2);
+          else if (item.triangle) { paint.moveTo(0, -h / 2); paint.lineTo(w / 2, h / 2); paint.lineTo(-w / 2, h / 2); paint.closePath(); }
+          else paint.roundRect(-w / 2, -h / 2, w, h, item.corner !== undefined ? item.corner * Math.min(w, h) : Math.min(6, w / 8));
+          paint.globalAlpha = item.soft ? .05 : item.filled ? strong ?? .16 : 0; paint.fill();
+          paint.globalAlpha = item.soft ? .16 : item.filled ? Math.min(1, (strong ?? .16) * 2.1) : strong ?? .34; paint.lineWidth = clamp((item.thick ?? .25) * map.scale, 1, 30); paint.stroke();
+        }
       } else if (item.kind === "figure") {
-        paint.globalAlpha = item.figure === "speaker" ? .34 : .5;
-        if (item.mirror) paint.scale(-1, 1);
+        paint.globalAlpha = strong ?? (figures[item.figure]?.group === "gear" ? .42 : .56);
+        if (item.mirror || item.flipped) paint.scale(item.mirror ? -1 : 1, item.flipped ? -1 : 1);
         // People are at least large enough to be recognised.
-        const grow = Math.max(1, 26 / Math.max(1, h));
-        const picture = figure(item.figure, w * grow * dpr, h * grow * dpr);
-        paint.drawImage(picture, -w * grow / 2, -h * grow / 2, w * grow, h * grow);
+        const grow = Math.max(1, (figures[item.figure]?.group === "people" ? 26 : 9) / Math.max(1, h)), size = [w * grow, h * grow], picture = figure(item.figure, size[0] * dpr, size[1] * dpr);
+        if (item.color) { paint.drawImage(tintedPicture(picture, item.color), -size[0] / 2, -size[1] / 2, ...size); } else paint.drawImage(picture, -size[0] / 2, -size[1] / 2, ...size);
+      } else if (item.kind === "image") {
+        const picture = pictureOf(item.src);
+        if (item.mirror || item.flipped) paint.scale(item.mirror ? -1 : 1, item.flipped ? -1 : 1);
+        paint.globalAlpha = strong ?? 1;
+        if (picture) paint.drawImage(picture, -w / 2, -h / 2, w, h); else { paint.globalAlpha = .3; paint.lineWidth = 1; paint.strokeRect(-w / 2, -h / 2, w, h); }
       } else if (item.kind === "text") {
-        paint.fillStyle = "#fff"; paint.globalAlpha = .6; paint.textAlign = "center"; paint.textBaseline = "middle";
-        paint.font = `600 ${clamp(item.height * map.scale * .82, 9, 24)}px -apple-system,"Segoe UI",system-ui,sans-serif`;
-        paint.fillText(item.text, 0, 0);
+        paint.globalAlpha = strong ?? .7; paint.textAlign = "center"; paint.textBaseline = "middle";
+        const lines = String(item.text ?? "").split("\n"), size = clamp(item.height / lines.length * map.scale * .82, 9, 220);
+        paint.font = `${item.light ? 400 : 600} ${size}px -apple-system,"Segoe UI",system-ui,sans-serif`;
+        lines.forEach((text, index) => paint.fillText(text, 0, (index - (lines.length - 1) / 2) * size * 1.18));
       }
       paint.restore();
     }
+  }
+  function tintedPicture(source, color) {
+    const sheet = document.createElement("canvas"); sheet.width = source.width; sheet.height = source.height;
+    const paint = sheet.getContext("2d"); paint.drawImage(source, 0, 0); paint.globalCompositeOperation = "source-in"; paint.fillStyle = color; paint.fillRect(0, 0, sheet.width, sheet.height);
+    return sheet;
   }
 
   /** One beam: from the lens at (x, y) into `angle`; half: half width at the lens. */
@@ -234,10 +264,10 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
     });
     for (const {item, value, cells, level, color} of lit) {
       const x = map.x(item.x), y = map.y(item.y), size = px(item), way = item.hidden ? null : beamOf(item, value, level), bright = level ** .7;
-      if (level > .004 && item.kind !== "bar") glow(x, y, size * (item.away ? 3.4 : 2.1), color, bright * (item.away ? .8 : .62));
+      if (level > .004 && !isLong(item.kind)) glow(x, y, size * (item.away ? 3.4 : 2.1), color, bright * (item.away ? .8 : .62));
       if (!way) continue;
       const length = way.length * Math.max(iconSize * 8.5 * map.scale, size * 5.5);
-      if (item.kind === "bar" || item.kind === "panel" && cells) {
+      if (isLong(item.kind) || isFlat(item.kind) && cells) {
         const count = Math.min(cells?.length ?? 4, 12), turn = item.rotation * degree, step = size / count;
         // The light leaves the bar on its whole length; seen along the bar it is only as wide as the bar is thick.
         const half = Math.max(3, step / 2 * Math.abs(Math.sin(way.angle - turn)));
@@ -255,44 +285,16 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
   const mix = cells => { const sum = [0, 0, 0]; let weight = 0; for (const {level, color} of cells) { for (let axis = 0; axis < 3; axis++) sum[axis] += color[axis] * level; weight += level; } return weight > 0 ? sum.map(value => value / weight) : cells[0].color; };
 
   /** Lens in the colour of the light: dark glass when the light is off. */
-  const lens = (color, level) => css([.13, .13, .15].map((dark, axis) => dark + (color[axis] - dark) * clamp(level ** .55)));
+  const lens = (color, level) => css([.2, .2, .23].map((dark, axis) => dark + (color[axis] - dark) * clamp(level ** .55)));
   function body({item, value, cells, level, color}) {
-    const x = map.x(item.x), y = map.y(item.y), w = px(item), h = py(item), r = w / 2;
+    const w = px(item), h = py(item), angle = item.moving ? headAngle(item, value.pan ?? 0) + (Math.sin(value.tilt ?? Math.PI / 2) < 0 ? Math.PI : 0) : null;
     context.save();
-    context.translate(x, y);
-    context.lineWidth = Math.max(1, w * .055);
-    if (item.kind === "bar" || item.kind === "panel") {
-      context.rotate(item.rotation * degree);
-      context.lineWidth = Math.max(1, h * .1);
-      shell(() => context.roundRect(-w / 2, -h / 2, w, h, Math.min(4, h / 3)));
-      const count = cells ? Math.min(cells.length, Math.max(3, Math.floor(w / 5))) : Math.max(3, Math.min(8, Math.floor(w / 7))), step = (w - 4) / count;
-      for (let index = 0; index < count; index++) {
-        const part = cells ? cells[Math.floor(index * cells.length / count)] : {level, color};
-        context.fillStyle = lens(part.color, part.level);
-        context.beginPath(); context.roundRect(-w / 2 + 2 + index * step + .5, -h / 2 + 2, Math.max(1.5, step - 1), h - 4, 1.5); context.fill();
-      }
-      context.restore();
-      return;
-    }
-    if (item.kind === "head") {
-      // Yoke and head: a rounded square with two arms.
-      shell(() => context.roundRect(-r, -r, w, w, w * .24));
-      context.beginPath(); context.moveTo(-r * .98, -r * .3); context.lineTo(-r * .98, r * .3); context.moveTo(r * .98, -r * .3); context.lineTo(r * .98, r * .3); context.lineWidth = Math.max(1.5, w * .1); context.stroke(); context.lineWidth = Math.max(1, w * .055);
-    } else shell(() => context.arc(0, 0, r * .96, 0, Math.PI * 2));
-    const inside = item.kind === "head" ? r * .7 : r * .72;
-    if (cells) {
-      // Rings from the outside to the centre.
-      const rings = Math.min(cells.length, 4);
-      for (let ring = rings - 1; ring >= 0; ring--) { const part = cells[Math.floor(ring * cells.length / rings)]; context.beginPath(); context.arc(0, 0, inside * (ring + 1) / rings, 0, Math.PI * 2); context.fillStyle = lens(part.color, part.level); context.fill(); }
-    } else { context.beginPath(); context.arc(0, 0, inside, 0, Math.PI * 2); context.fillStyle = lens(color, level); context.fill(); }
-    if (item.kind === "lamp") {
-      // Bulb: a small cross as filament.
-      context.beginPath(); const c = inside * .62; context.moveTo(-c, -c); context.lineTo(c, c); context.moveTo(c, -c); context.lineTo(-c, c); context.strokeStyle = level > .3 ? "#0006" : "#fff6"; context.lineWidth = Math.max(1, w * .06); context.stroke();
-    }
-    if (value.shutter === 0) { context.beginPath(); context.moveTo(-inside * .7, inside * .7); context.lineTo(inside * .7, -inside * .7); context.strokeStyle = "#fff"; context.lineWidth = 1.5; context.stroke(); }
+    context.translate(map.x(item.x), map.y(item.y));
+    if (isWide(item.kind)) context.rotate(item.rotation * degree);
+    drawBody(context, {kind: item.kind, w, h, angle, closed: value.shutter === 0, cells: cells ? cells.map(cell => ({paint: lens(cell.color, cell.level), level: cell.level})) : Array.from({length: isWide(item.kind) || item.kind === "ring" ? item.cells : 1}, () => ({paint: lens(color, level), level}))});
+    if (selection().has(item.uuid)) drawMarks(context, w, h);
     context.restore();
   }
-  function shell(path) { context.beginPath(); path(); context.fillStyle = "#121215"; context.fill(); context.strokeStyle = "#ffffffd9"; context.stroke(); }
 
   /* ---------- zoom ---------- */
   const limitView = () => { const half = .5 / view.zoom; for (const axis of ["x", "y"]) view[axis] = clamp(view[axis], half, 1 - half); };
@@ -341,11 +343,20 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
     if (event.button !== 0 || event.target.closest(".lk-preview-zoom")) return;
     hud.close();
     if (!selectable() && view.zoom === 1) return;
-    const uuid = event.target.closest(".lk-fixture")?.dataset.uuid ?? null, at = local(event);
+    const uuid = event.target.closest(".lk-fixture")?.dataset.uuid ?? null, at = local(event), grip = event.target.closest(".dk-grip"), object = editing && !uuid && !grip && event.target !== arrow && !space ? objectAt(at) : null;
     event.preventDefault();
     node.focus({preventScroll: true});
     node.setPointerCapture(event.pointerId);
-    press = {id: event.pointerId, uuid, at, start: at, moved: false, event, kind: event.target === arrow ? "aim" : space || !selectable() ? "pan" : uuid ? "fixture" : "area", view: {...view}};
+    press = {id: event.pointerId, uuid, at, start: at, moved: false, event, kind: grip ? "grip" : object ? "object" : event.target === arrow ? "aim" : space || !selectable() ? "pan" : uuid ? "fixture" : "area", view: {...view}};
+    if (press.kind === "grip") { const thing = gripThing(); press.grip = {...grip.dataset}; press.thing = thing; press.base = structuredClone(thing.item ? {x: thing.item.x, y: thing.item.y, width: thing.item.width, height: thing.item.height, rotation: thing.item.rotation} : thing.object); return; }
+    if (press.kind === "object" || press.kind === "fixture" && editing) {
+      const more = event.shiftKey || event.metaKey || event.ctrlKey;
+      if (object) { if (!chosen.has(object.id)) { chosen = more ? new Set([...chosen, object.id]) : new Set([object.id]); if (!more && selection().size) select(new Set()); press.picked = true; onObjects(); refresh(); } }
+      else if (!selection().has(uuid) && !more && chosen.size) { chosen = new Set(); }
+      press.object = object?.id ?? null;
+      press.objects = new Map(drawings.map(item => [item.id, item]));
+    }
+    if (press.kind === "object") { press.chosen = items.filter(item => selection().has(item.uuid)).map(item => ({item, x: item.x, y: item.y})); press.lead = {x: object.x, y: object.y}; }
     if (press.kind === "fixture" && editing) {
       if (!selection().has(uuid)) pick(uuid, event), press.picked = true;
       press.chosen = items.filter(item => selection().has(item.uuid)).map(item => ({item, x: item.x, y: item.y}));
@@ -361,15 +372,17 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
     clearTimeout(held);
     if (press.kind === "pan") { view.x = press.view.x - dx / width / view.zoom; view.y = press.view.y - dy / height / view.zoom; limitView(); layout(); return; }
     if (press.kind === "aim") { const item = byId([...selection()][0]); if (item) { const angle = Math.atan2(at.y - map.y(item.y), at.x - map.x(item.x)), step = 15 * degree, stop = Math.round(angle / step) * step; press.home = event.metaKey || event.ctrlKey || Math.abs(stop - angle) > 3 * degree ? angle : stop; item.home = press.home; placeArrow(); dirty = true; } return; }
-    if (press.kind === "fixture") {
+    if (press.kind === "grip") { pullGrip(at, event); return; }
+    if (press.kind === "fixture" || press.kind === "object") {
       if (!press.lead) return;
       let x = press.lead.x + dx / map.scale, y = press.lead.y + dy / map.scale;
-      const chosen = new Set(press.chosen.map(entry => entry.item)), others = items.filter(item => !chosen.has(item));
+      const moving = new Set(press.chosen.map(entry => entry.item)), others = [...items.filter(item => !moving.has(item)), ...(editing ? drawings.filter(item => !chosen.has(item.id)) : [])];
       const snapped = event.metaKey || event.ctrlKey ? {x, y, guides: []} : snapPoint({x, y}, others, 4 / map.scale);
       ({x, y} = snapped);
       guides.replaceChildren(...snapped.guides.map(([axis, value]) => { const line = el("i"); line.dataset.axis = axis; line.style[axis === "x" ? "left" : "top"] = `${map[axis](value)}px`; return line; }));
       for (const entry of press.chosen) { entry.item.x = entry.x + x - press.lead.x; entry.item.y = entry.y + y - press.lead.y; Object.assign(entry.item.node.style, {left: `${map.x(entry.item.x) - entry.item.rx - 2}px`, top: `${map.y(entry.item.y) - entry.item.ry - 2}px`}); }
-      placeArrow();
+      if (chosen.size) { drawings = [...press.objects.values()].map(item => chosen.has(item.id) ? moveObject(item, x - press.lead.x, y - press.lead.y) : item); paintDrawings(); }
+      placeArrow(); placeGrips();
       dirty = true;
       return;
     }
@@ -392,22 +405,106 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
     if (done.kind === "hud") { if (done.moved) hud.close(); return; }
     if (done.kind === "pan") return;
     if (done.kind === "aim") { if (done.home !== undefined) onHome([...selection()], done.home); return; }
+    if (done.kind === "grip") { if (done.moved) store(done.thing.item ? [done.thing.item] : []); return; }
     if (done.kind === "fixture") {
       if (!done.moved) { if (!done.picked) pick(done.uuid, done.event); }
-      else if (done.lead) onPlace(new Map(items.map(item => [item.uuid, item])), done.chosen.map(entry => entry.item.uuid));
+      else if (done.lead) store(done.chosen.map(entry => entry.item));
       return;
+    }
+    if (done.kind === "object") {
+      if (done.moved) store(done.chosen.map(entry => entry.item));
+      else if (!done.picked) { const more = done.event.shiftKey || done.event.metaKey || done.event.ctrlKey; if (more) chosen.delete(done.object); else chosen = new Set([done.object]); if (!more && selection().size) select(new Set()); onObjects(); refresh(); }
+      return;
+    }
+    if (editing) {
+      const inside = done.moved ? objectsIn(done.start, local(event)) : [];
+      if (inside.length || chosen.size) { chosen = new Set([...(done.event.shiftKey ? chosen : []), ...inside]); onObjects(); }
     }
     if (done.moved) select(new Set([...(done.event.shiftKey ? selection() : []), ...(done.inside ?? []).map(item => item.uuid)]));
     else if (selection().size && !done.event.shiftKey) select(new Set());
+    else refresh();
   };
   node.addEventListener("pointerup", finish);
   node.addEventListener("pointercancel", finish);
-  node.addEventListener("dblclick", event => { const uuid = event.target.closest(".lk-fixture")?.dataset.uuid; if (uuid && selectable() && !editing) onOpen(uuid); });
+  node.addEventListener("dblclick", event => { if (editing) { const object = event.target.closest(".lk-fixture,.dk-grip") ? null : objectAt(local(event)); if (object?.kind === "text") onText(object.id); return; } const uuid = event.target.closest(".lk-fixture")?.dataset.uuid; if (uuid && selectable() && !editing) onOpen(uuid); });
   node.addEventListener("contextmenu", event => {
     const uuid = event.target.closest(".lk-fixture")?.dataset.uuid ?? null;
     if (!selectable()) return;
+    const object = editing && !uuid ? objectAt(local(event)) : null;
+    if (object && !chosen.has(object.id)) { chosen = new Set([object.id]); if (selection().size) select(new Set()); onObjects(); refresh(); }
     if (uuid && !selection().has(uuid)) select(new Set([uuid]));
-    onMenu(event, uuid);
+    onMenu(event, uuid, object);
+  });
+
+  /* ---------- objects of the stage ---------- */
+  const objectAt = at => [...drawings].reverse().find(item => hitObject(item, map.worldX(at.x), map.worldY(at.y), 4 / map.scale)) ?? null;
+  /** Objects whose centre lies in a frame of the window. */
+  const objectsIn = (a, b) => drawings.filter(item => { const x = map.x(item.x), y = map.y(item.y); return x >= Math.min(a.x, b.x) && x <= Math.max(a.x, b.x) && y >= Math.min(a.y, b.y) && y <= Math.max(a.y, b.y); }).map(item => item.id);
+  /** Hands the changed stage over: fixtures that were moved or resized and all objects. */
+  const store = changed => onStage({objects: drawings === given ? null : drawings, items: changed});
+  /** The one thing that shows handles: an object or a fixture. */
+  function gripThing() {
+    if (!editing || !map) return null;
+    if (chosen.size === 1 && !selection().size) { const object = drawings.find(item => chosen.has(item.id)); return object ? {object, box: object} : null; }
+    if (!chosen.size && selection().size === 1) { const item = byId([...selection()][0]); return item ? {item, box: item} : null; }
+    return null;
+  }
+  const onScreen = (box, lx, ly) => { const turned = (box.rotation ?? 0) * degree; return [map.x(box.x) + lx * Math.cos(turned) - ly * Math.sin(turned), map.y(box.y) + lx * Math.sin(turned) + ly * Math.cos(turned)]; };
+  function placeGrips() {
+    grips.replaceChildren();
+    if (!editing || !map) return;
+    const add = (x, y, data, title) => { const grip = el("i", "", "dk-grip"); Object.assign(grip.dataset, data); if (title) grip.title = localize(title); Object.assign(grip.style, {left: `${x}px`, top: `${y}px`}); grips.append(grip); return grip; };
+    for (const item of drawings) if (chosen.has(item.id)) { const mark = el("i", "", "dk-object-mark"), w = Math.max(6, item.width * map.scale) + 8, h = Math.max(6, item.height * map.scale) + 8; Object.assign(mark.style, {left: `${map.x(item.x) - w / 2}px`, top: `${map.y(item.y) - h / 2}px`, width: `${w}px`, height: `${h}px`, rotate: `${item.rotation ?? 0}deg`}); grips.append(mark); }
+    const thing = gripThing();
+    if (!thing) return;
+    const {box, object, item} = thing, w = (item ? px(item) : box.width * map.scale) / 2 + 4, h = (item ? py(item) : box.height * map.scale) / 2 + 4, round = item && !isWide(item.kind);
+    if (object?.points) {
+      object.points.forEach(([x, y], index) => { add(map.x(x), map.y(y), {point: index}, "Ziehen: Punkt verschieben"); if (index) { const [ax, ay] = object.points[index - 1]; if (Math.hypot(x - ax, y - ay) * map.scale > 44) add(map.x((x + ax) / 2), map.y((y + ay) / 2), {insert: index}, "Ziehen: neuen Punkt einfügen"); } });
+    } else {
+      for (const [sx, sy] of [[-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0]]) { if (round && !(sx && sy) || !round && !item && (sx === 0 && w < 20 || sy === 0 && h < 20)) continue; const [x, y] = onScreen(box, sx * w, sy * h); add(x, y, {sx, sy}, "Ziehen: Größe ändern"); }
+      if (object?.arc && Math.abs(object.arc[1] - object.arc[0]) < 360) object.arc.forEach((angle, end) => { const [x, y] = onScreen(box, Math.cos(angle * degree) * box.width / 2 * map.scale, Math.sin(angle * degree) * box.height / 2 * map.scale); add(x, y, {arc: end}, "Ziehen: Anfang oder Ende des Bogens"); });
+    }
+    if (!round) { const [x, y] = onScreen(object?.points ? {...box, rotation: 0} : box, 0, -h - 20); add(x, y, {turn: "1"}, "Ziehen: drehen"); }
+  }
+  function pullGrip(at, event) {
+    const {grip, base, thing} = press, x = map.worldX(at.x), y = map.worldY(at.y), change = next => {
+      if (thing.item) { Object.assign(thing.item, {x: next.x, y: next.y, width: next.width, height: next.height, rotation: next.rotation ?? 0}); const turned = thing.item.rotation * degree, w = px(thing.item) / 2, h = py(thing.item) / 2; thing.item.rx = Math.abs(Math.cos(turned)) * w + Math.abs(Math.sin(turned)) * h; thing.item.ry = Math.abs(Math.sin(turned)) * w + Math.abs(Math.cos(turned)) * h; Object.assign(thing.item.node.style, {left: `${map.x(thing.item.x) - thing.item.rx - 2}px`, top: `${map.y(thing.item.y) - thing.item.ry - 2}px`, width: `${thing.item.rx * 2 + 4}px`, height: `${thing.item.ry * 2 + 4}px`}); thing.item.sized = true; }
+      else { drawings = drawings.map(item => item.id === base.id ? next : item); paintDrawings(); }
+      dirty = true; placeArrow();
+      placeGrips();
+    };
+    if (grip.turn) {
+      const from = Math.atan2(map.worldY(press.start.y) - base.y, map.worldX(press.start.x) - base.x), to = Math.atan2(y - base.y, x - base.x);
+      let by = (to - from) / degree; const full = (base.rotation ?? 0) + by, stop = Math.round(full / 15) * 15;
+      if (event.shiftKey) by += Math.round(full / 45) * 45 - full; else if (Math.abs(stop - full) < 3) by += stop - full;
+      return change(turnObject(base, by));
+    }
+    if (grip.point !== undefined || grip.insert !== undefined) {
+      const index = Number(grip.point ?? grip.insert), other = base.points[index ? index - 1 : 1];
+      let [nx, ny] = [x, y];
+      if (event.shiftKey && other) { const far = Math.hypot(x - other[0], y - other[1]), way = Math.round(Math.atan2(y - other[1], x - other[0]) / (45 * degree)) * 45 * degree; nx = other[0] + Math.cos(way) * far; ny = other[1] + Math.sin(way) * far; }
+      else if (other) { if (Math.abs(nx - other[0]) * map.scale < 5) nx = other[0]; if (Math.abs(ny - other[1]) * map.scale < 5) ny = other[1]; }
+      return change(bendObject(base, index, nx, ny, {insert: grip.insert !== undefined}));
+    }
+    if (grip.arc !== undefined) {
+      const [lx, ly] = toLocal(base, x, y), arc = [...base.arc], end = Number(grip.arc); let angle = Math.atan2(ly / (base.height || 1), lx / (base.width || 1)) / degree;
+      const step = event.shiftKey ? 45 : 5; angle = Math.round(angle / step) * step;
+      while (end && angle <= arc[0]) angle += 360; while (end && angle > arc[0] + 360) angle -= 360;
+      while (!end && angle >= arc[1]) angle -= 360; while (!end && angle < arc[1] - 360) angle += 360;
+      arc[end] = angle;
+      return change({...base, arc});
+    }
+    const keep = thing.item ? !isWide(thing.item.kind) : event.shiftKey || ["figure", "image"].includes(base.kind);
+    change(resizeObject(base, [Number(grip.sx), Number(grip.sy)], x, y, {keep: keep && !(thing.object && event.altKey), least: thing.item ? 4 : 3}));
+  }
+  /** Things dragged from the list of objects or a picture from the computer. */
+  node.addEventListener("dragover", event => { if (!editing || ![...event.dataTransfer.types].some(type => type === "application/x-pgb-object" || type === "Files")) return; event.preventDefault(); event.dataTransfer.dropEffect = "copy"; });
+  node.addEventListener("drop", event => {
+    if (!editing || !map) return;
+    const key = event.dataTransfer.getData("application/x-pgb-object"), file = [...event.dataTransfer.files].find(item => item.type.startsWith("image/")), at = local(event);
+    if (!key && !file) return;
+    event.preventDefault();
+    onDrop({key, file, x: map.worldX(at.x), y: map.worldY(at.y)});
   });
 
   /* ---------- keys ---------- */
@@ -424,16 +521,18 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
     }
     if (!selectable() || primary) return false;
     if (event.key === " " && node.contains(document.activeElement)) { space = true; node.dataset.pan = "true"; return true; }
+    if (event.key === "Escape" && chosen.size) { chosen = new Set(); onObjects(); if (selection().size) select(new Set()); else refresh(); return true; }
     if (event.key === "Escape") { if (hud.shown) { hud.close(); return true; } if (selection().size) { select(new Set()); return true; } return false; }
     if (event.key.startsWith("Arrow")) {
-      const chosen = [...selection()].map(byId).filter(Boolean);
-      if (editing && chosen.length) {
+      const picked = [...selection()].map(byId).filter(Boolean);
+      if (editing && (picked.length || chosen.size)) {
         const by = event.shiftKey ? 5 : 1, [dx, dy] = {ArrowLeft: [-by, 0], ArrowRight: [by, 0], ArrowUp: [0, -by], ArrowDown: [0, by]}[event.key];
-        for (const item of chosen) { item.x += dx; item.y += dy; }
-        onPlace(new Map(items.map(item => [item.uuid, item])), chosen.map(item => item.uuid));
+        for (const item of picked) { item.x += dx; item.y += dy; }
+        drawings = drawings.map(item => chosen.has(item.id) ? moveObject(item, dx, dy) : item);
+        store(picked);
         return true;
       }
-      const from = chosen.at(-1), next = from ? neighbour(items, from, event.key) : [...items].sort((a, b) => a.y - b.y || a.x - b.x)[0];
+      const from = picked.at(-1), next = from ? neighbour(items, from, event.key) : [...items].sort((a, b) => a.y - b.y || a.x - b.x)[0];
       if (next) { select(new Set([...(event.shiftKey ? selection() : []), next.uuid])); next.node.scrollIntoView?.({block: "nearest"}); }
       return true;
     }
@@ -490,10 +589,10 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
 
   /** Handle for the direction of the light while the preview is edited. */
   function placeArrow() {
-    const item = editing && map && selection().size === 1 ? byId([...selection()][0]) : null;
+    const item = editing && map && !chosen.size && selection().size === 1 ? byId([...selection()][0]) : null;
     arrow.hidden = !item;
     if (!item) return;
-    const far = Math.max(item.rx, item.ry) + 30;
+    const far = Math.max(item.rx, item.ry) + 40;
     Object.assign(arrow.style, {left: `${map.x(item.x) + Math.cos(item.home) * far}px`, top: `${map.y(item.y) + Math.sin(item.home) * far}px`, rotate: `${item.home / degree}deg`});
   }
 
@@ -504,7 +603,12 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
     get items() { return items; },
     get zoom() { return view.zoom; },
     get editing() { return editing; },
-    setEditing(on) { editing = Boolean(on); hud.close(); refresh(); onEditing(editing); },
+    setEditing(on) { editing = Boolean(on); chosen = new Set(); hud.close(); signature = ""; refresh(); onEditing(editing); },
+    get objects() { return drawings; },
+    get chosenObjects() { return chosen; },
+    chooseObjects(ids) { chosen = new Set(ids); if (chosen.size && selection().size) select(new Set()); refresh(); onObjects(); },
+    /** Middle of what is visible, for new objects. */
+    centre: () => map ? {x: map.worldX(width / 2), y: map.worldY(height / 2)} : {x: 0, y: 0},
     get highlight() { return highlight; },
     setHighlight(on) { highlight = Boolean(on); dirty = true; },
     openPosition(uuid) { hud.open(uuid); },

@@ -229,7 +229,7 @@ export function createDesign({engine, getProgram, selection, cellsOf, modeOf, st
     const modes = new Set(able("Shutter").flatMap(uuid => Object.keys(mapOf(uuid).shutter?.modes ?? {}))), offered = [["1", "Offen"], ["0", "Geschlossen"], ["2", "Strobe"]].filter(([mode]) => modes.has(mode) || mode === "1");
     if (offered.length < 2) return;
     const part = column("shutter", "Shutter und Strobe", null, "Shutter", "dk-shutter"), grid = el("div", "", "dk-choices");
-    const buttons = offered.map(([mode, name]) => { const node = button(name, () => apply("Shutter", {shutter: Number(mode), ...(mode === "2" ? {strobe: now("Shutter", "strobe") || 5} : {})}), "", {1: "sun", 0: "lampOff", 2: "power"}[mode]); node.dataset.mode = mode; return node; });
+    const buttons = offered.map(([mode, name]) => { const node = button(name, () => apply("Shutter", {shutter: Number(mode), ...(mode === "2" ? {strobe: now("Shutter", "strobe") || 5} : {})}), "", mode === "2" ? "power" : null); node.dataset.mode = mode; return node; });
     grid.append(...buttons);
     const speed = slider("Tempo", 5, 1, 20, .5, value => apply("Shutter", {shutter: 2, strobe: value}), value => `${value}`), warning = el("p", "Blitzlicht kann Anfälle auslösen. Kündige es vorher an.", "lk-hint");
     part.box.append(grid, speed, warning);

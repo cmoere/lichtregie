@@ -727,7 +727,9 @@ export function stageLayout(stageObject, profileList = []) {
   const xs = corners.map(point => point[0]), ys = corners.map(point => point[1]);
   return {items, drawings, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)].map(round)};
 }
-const figures = [[/speaker|monitor/i, "speaker"], [/drum/i, "drums"], [/guitar|bass/i, "guitar"], [/keyboard|piano/i, "keys"], [/desk|dj|lectern/i, "desk"], [/singer|vocal|micro|musician|person|people|dancer/i, "singer"]];
+const figures = [[/sub(?:woofer)?\b/i, "subwoofer"], [/line.?array/i, "linearray"], [/wedge|floor.?monitor/i, "monitor"], [/speaker|monitor/i, "speaker"], [/drum/i, "drums"], [/acoustic/i, "acoustic"], [/bass/i, "bass"], [/guitar/i, "guitar"],
+  [/piano|grand/i, "piano"], [/keyboard|synth/i, "keys"], [/\bdj\b|turntable/i, "dj"], [/desk|lectern/i, "desk"], [/violin/i, "violin"], [/dancer/i, "dancer"], [/singer|vocal/i, "singer"], [/micro/i, "micstand"], [/amp(?:lifier)?\b/i, "amp"],
+  [/screen|projector/i, "screen"], [/christmas/i, "tree"], [/tree|plant/i, "plant"], [/musician|person|people/i, "person"]];
 
 export function stageDrawings(stageObject, stage) {
   const items = list(stageObject?.items).filter(isObject);

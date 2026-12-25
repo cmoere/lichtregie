@@ -450,7 +450,9 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
         const full = channel.fine ? 65535 : 255;
         raw[channelId] = Math.round(clamp(fraction) * full);
       };
-      const intensity = clamp((state.intensity ?? 0) * (info.ignoresMaster ? 1 : master));
+      // Options of the fixture: usable range of the dimmer. The master works on the result, so it can still switch off.
+      const stored = lightkey.storage?.includes(uuid), low = stored ? 0 : clamp(info.minDimmer ?? 0), high = clamp(info.maxDimmer ?? 1), within = value => clamp(low + (high - low) * clamp(value));
+      const intensity = clamp(within(state.intensity ?? 0) * (info.ignoresMaster ? 1 : master));
       if (map.intensity) put(map.intensity, intensity);
       for (const id of map.dimmers ?? []) put(id, intensity);
       const gain = map.intensity ? 1 : intensity;
@@ -465,7 +467,7 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
       if (cells.length) {
         const factor = info.ignoresMaster ? 1 : master;
         const states = cells.map((_, cell) => state.cells?.[cell] ?? state);
-        const levels = states.map(cell => clamp((cell.intensity ?? state.intensity ?? 0) * factor));
+        const levels = states.map(cell => clamp(within(cell.intensity ?? state.intensity ?? 0) * factor));
         const peak = Math.max(0, ...levels);
         if (map.intensity) put(map.intensity, peak);
         cellOutput = [];
@@ -483,8 +485,8 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
         });
       }
       const tiltZero = info.tiltZero ?? DEFAULT_TILT_ZERO;
-      if (map.pan) put(map.pan.channel, .5 + (state.pan ?? 0) * 180 / Math.PI / (map.pan.range || 540) * (info.invertPan ? -1 : 1));
-      if (map.tilt) put(map.tilt.channel, .5 + ((state.tilt ?? tiltZero) - tiltZero) * 180 / Math.PI / (map.tilt.range || 270) * (info.invertTilt ? -1 : 1));
+      if (map.pan) put(map.pan.channel, .5 + ((state.pan ?? 0) * 180 / Math.PI + (info.panOffset ?? 0)) / (map.pan.range || 540) * (info.invertPan ? -1 : 1));
+      if (map.tilt) put(map.tilt.channel, .5 + (((state.tilt ?? tiltZero) - tiltZero) * 180 / Math.PI + (info.tiltOffset ?? 0)) / (map.tilt.range || 270) * (info.invertTilt ? -1 : 1));
       if (map.zoom && state.zoom !== undefined) put(map.zoom, state.zoom);
       if (map.shutter) {
         // Lightkey stores "strobe" without a speed for lights that know nothing else: no speed, no flashing.

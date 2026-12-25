@@ -14,6 +14,7 @@ import {button, el, hex, iconButton, named, rgb, uid} from "./lightkey-ui.mjs";
 import {attachIcon as attachIconTo} from "./icons.mjs";
 import {createDivider} from "./lightkey-desk.mjs";
 import {createStage} from "./desk-stage.mjs";
+import {createStageTools} from "./desk-stage-tools.mjs";
 import {createDesign} from "./desk-design.mjs";
 import {normalizeCurve} from "./effect-curves.mjs";
 import {openEffectChooser} from "./desk-effects.mjs";
@@ -215,14 +216,41 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
   }, "dk-tool lk-lock");
   // What is set by hand right now, with the three switches that belong to it.
   const manual = el("div", "", "dk-manual"), manualText = el("span", "Einstellungen von Hand", "dk-manual-text");
-  const clearButton = iconButton("Alle Einstellungen von Hand löschen", "broom", () => clearManual(), "dk-tool");
-  const blindButton = iconButton("Blind: Änderungen nur in der Vorschau, die Bühne bleibt unverändert", "eye", () => { engine.setBlind(engine.blind ? "exit" : "enter"); render(); }, "dk-tool");
+  const clearButton = iconButton("Alle Einstellungen von Hand löschen", "brushClear", () => clearManual(), "dk-tool");
+  const blindButton = iconButton("Blind: Änderungen nur in der Vorschau, die Bühne bleibt unverändert", "blind", () => { engine.setBlind(engine.blind ? "exit" : "enter"); render(); }, "dk-tool");
   const freezeButton = iconButton("Freeze: hält die Ausgabe an", "hand", () => { engine.setFreeze(!engine.frozen); render(); }, "dk-tool");
   const cancelBlind = button("Verwerfen", () => { engine.setBlind("cancel"); render(); }, "dk-cancel");
   cancelBlind.title = localize("Blind beenden und alles so lassen, wie es auf der Bühne ist");
   manual.append(manualText, cancelBlind, clearButton, blindButton, freezeButton);
   const clearManual = () => { engine.clearOverrides(); editingPreset = null; render(); };
   const needSelection = run => () => { if (!selection.size) return status("Wähle zuerst Geräte in der Vorschau aus.", "warning"); run([...selection]); };
+  /* Settings of fixtures can be copied to others, also to other types: every fixture takes what it can do. */
+  let settingsClip = [];
+  const canDo = (uuid, feature) => { const map = program.fixtures[uuid]?.map ?? {}, colors = Boolean(map.color?.red) || cellsOf(uuid) > 1; return {Intensity: Boolean(map.intensity || map.dimmers?.length || Object.keys(map.color ?? {}).length || cellsOf(uuid) > 1), Color: colors, PanTilt: Boolean(map.pan && map.tilt), Shutter: Boolean(map.shutter), Zoom: Boolean(map.zoom)}[feature] ?? Boolean(map.custom?.[feature]); };
+  /** Sets the values of a stored fixture by hand; can: which properties count. */
+  function overrideFrom(uuid, entry, can = () => true) {
+    for (const feature of entry.features ?? []) {
+      if (!can(feature)) continue;
+      if (feature.startsWith("custom--")) { if (entry.custom?.[feature] !== undefined) engine.override(uuid, feature, {value: structuredClone(entry.custom[feature])}); continue; }
+      const keys = {Intensity: ["intensity"], Color: ["color", "white"], PanTilt: ["pan", "tilt"], Shutter: ["shutter", "strobe"], Zoom: ["zoom"]}[feature] ?? [];
+      (entry.segments ?? [{}]).forEach((segment, index) => {
+        const data = Object.fromEntries(keys.filter(key => segment?.[key] !== undefined).map(key => [key, structuredClone(segment[key])]));
+        if (Object.keys(data).length && index < Math.max(1, cellsOf(uuid))) engine.override(uuid, feature, data, index > 0 ? index : null);
+      });
+    }
+  }
+  function copySettings(list) {
+    const set = engine.overrides(), byHand = list.filter(uuid => set.has(uuid)), shown = byHand.length ? null : capturePreset(program, engine.preview().values);
+    settingsClip = byHand.length ? byHand.map(uuid => structuredClone(set.get(uuid).data)) : list.map(uuid => shown[uuid]).filter(Boolean);
+    status(settingsClip.length === 1 ? "Einstellungen von einem Gerät kopiert." : settingsClip.length ? `Einstellungen von ${settingsClip.length} Geräten kopiert.` : "Hier ist nichts eingestellt. Stelle zuerst etwas ein oder schalte einen Cue an.", settingsClip.length ? undefined : "warning");
+    return true;
+  }
+  function pasteSettings(list) {
+    if (!settingsClip.length) return false;
+    list.forEach((uuid, index) => overrideFrom(uuid, settingsClip[index % settingsClip.length], feature => canDo(uuid, feature)));
+    render();
+    return true;
+  }
   const fixtureMenu = () => [
     ["Alle auswählen", () => chooseFixtures(new Set(stage.items.map(item => item.uuid)))],
     ["Auswahl umkehren", () => chooseFixtures(new Set(stage.items.map(item => item.uuid).filter(uuid => !selection.has(uuid))))],
@@ -231,6 +259,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     ["Auf die Auswahl zoomen", () => stage.zoomToSelection(), {disabled: !selection.size}],
     ["Position einstellen", () => stage.openPosition([...selection].find(uuid => stage.items.find(item => item.uuid === uuid)?.moving)), {disabled: ![...selection].some(uuid => stage.items.find(item => item.uuid === uuid)?.moving)}],
     checked(stage.highlight, "In der Vorschau hervorheben", () => stage.setHighlight(!stage.highlight)), null,
+    ["Einstellungen kopieren", needSelection(list => copySettings(list)), {icon: "copy", disabled: !selection.size, key: mac ? "⌘C" : "Strg+C"}], ["Einstellungen einfügen", needSelection(list => pasteSettings(list)), {disabled: !selection.size || !settingsClip.length, gap: true, key: mac ? "⌘V" : "Strg+V"}], null,
     ["Ins Lager legen", needSelection(list => toStorage(list)), {icon: "box", disabled: !selection.size}], [program.storage?.length ? `${localize("Lager öffnen")} (${program.storage.length}) …` : "Lager ist leer", () => openStorage(), {disabled: !program.storage?.length, own: Boolean(program.storage?.length)}], null,
     ["Einstellungen der Auswahl löschen", needSelection(list => { for (const uuid of list) engine.clearOverrides(uuid); render(); }), {icon: "broom", disabled: !selection.size}]
   ];
@@ -240,7 +269,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
   const effectButton = iconButton("Effekt für die gewählten Geräte", "effect", () => chooseEffect(null), "dk-tool dk-drop");
   effectButton.setAttribute("aria-haspopup", "dialog");
   const stageButton = button("Bühne bearbeiten", () => stage.setEditing(!stage.editing), "dk-tool dk-text");
-  stageButton.title = localize("Geräte in der Vorschau verschieben und die Richtung ihres Lichts einstellen");
+  stageButton.title = localize("Geräte anordnen, Traversen, Personen, Bilder und Texte auf die Bühne stellen");
   const undoButton = iconButton("Rückgängig", "undo", () => travel("undo"), "dk-tool");
   const redoButton = iconButton("Wiederholen", "redo", () => travel("redo"), "dk-tool");
   const addButton = dropdown("Neu", "plus", () => [
@@ -268,7 +297,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
   const elementIcons = {button: "play", fader: "faders", cuelist: "columns", frame: "box", text: "edit"};
   const blackSlot = el("div", "", "dk-black");
   const pill = (...nodes) => { const box = el("div", "", "dk-pill"); box.append(...nodes); return box; };
-  const manageButton = iconButton("Geräte verwalten (Patch)", "patch", () => openPatch(), "dk-tool");
+  const manageButton = iconButton("Geräte verwalten (Patch)", "manage", () => openPatch(), "dk-tool");
   toolbar.append(pill(manageButton, lockButton), manual, pill(fixtureButton, effectButton), stageButton, el("span", "", "lk-spacer"), blackSlot, pill(undoButton, redoButton), pill(addButton, searchButton, viewButton), fileInput, stageInput, presetInput);
 
   /* ---------- preview, controls, palette ---------- */
@@ -280,12 +309,46 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
   };
   const stage = createStage({host: root, getProgram: () => program, getFixtures: () => getState().fixtures, getObjects: () => getState().overlays ?? [], getRoom: room, cellsOf,
     selection: () => selection, select: chooseFixtures, selectable: () => !isLocked(), marked: uuid => engine.overrides().has(uuid),
-    onOpen: () => { tab = "design"; render(); }, onMenu: (event, uuid) => openContextMenu(root, event, stageMenu(uuid)),
+    onOpen: () => { tab = "design"; render(); }, onMenu: (event, uuid, object) => openContextMenu(root, event, object ? stageTools.menu() : stageMenu(uuid)),
     onScroll: (kind, delta) => design.scroll(kind, delta),
     onPosition: ({pan, tilt}) => { for (const uuid of selection) if (program.fixtures[uuid]?.map?.pan && program.fixtures[uuid]?.map?.tilt) engine.override(uuid, "PanTilt", {pan, tilt}); },
-    onPlace: (items, moved) => { ownStage(); for (const uuid of moved) { const item = items.get(uuid); program.stage.items[uuid] = {...program.stage.items[uuid], x: Math.round(item.x * 100) / 100, y: Math.round(item.y * 100) / 100}; } persist(); render(); },
+    onStage: change => placeStage(change), onObjects: () => stageColumn(), onText: () => stageTools.focusText(),
+    onDrop: ({key, file, x, y}) => { if (isLocked()) return; if (file) void stageTools.addPicture(file, {x, y}); else stageTools.add(key, {x, y}); },
     onHome: (uuids, home) => { ownStage(); for (const uuid of uuids) program.stage.items[uuid] = {...program.stage.items[uuid], home: Math.round(home * 1000) / 1000}; persist(); render(); },
-    onEditing: on => { stageButton.setAttribute("aria-pressed", String(on)); stageButton.lastChild.textContent = localize(on ? "Fertig" : "Bühne bearbeiten"); if (on) editing = false; render(); }});
+    onEditing: on => { stageButton.setAttribute("aria-pressed", String(on)); stageButton.lastChild.textContent = localize(on ? "Fertig" : "Bühne bearbeiten"); if (on) editing = false; else { keysShown = ""; corner.replaceChildren(); } render(); }});
+  /** Keeps a changed stage: objects of the drawing (null: unchanged) and fixtures with a new place, size or direction. */
+  function placeStage({objects, items}) {
+    ownStage();
+    const round = value => Math.round(value * 100) / 100;
+    for (const item of items) program.stage.items[item.uuid] = {...program.stage.items[item.uuid], x: round(item.x), y: round(item.y), ...(item.sized ? {sized: true, width: round(item.width), height: round(item.height), rotation: round(item.rotation)} : {})};
+    if (objects) program.stage.drawings = objects;
+    persist();
+    render();
+  }
+  const usualOptions = {minDimmer: 0, maxDimmer: 1, panOffset: 0, tiltOffset: 0};
+  /** Options of fixtures that change what is sent to the light. */
+  const fixtureOptions = uuids => ({
+    get: key => program.fixtures[uuids[0]]?.[key] ?? usualOptions[key] ?? false,
+    set(key, value) { for (const uuid of uuids) { const info = program.fixtures[uuid]; if (!info) continue; if (value === usualOptions[key]) delete info[key]; else info[key] = value; } engine.setProgram(program); persist(); render(); }
+  });
+  const pictureInput = Object.assign(document.createElement("input"), {type: "file", accept: "image/png,image/jpeg,image/webp,image/gif,image/svg+xml", hidden: true});
+  pictureInput.addEventListener("change", () => { const [file] = pictureInput.files; pictureInput.value = ""; if (file && !isLocked()) void stageTools.addPicture(file); });
+  toolbar.append(pictureInput);
+  const stageTools = createStageTools({stage, store: change => placeStage(change), status, selection: () => selection, fixtureName: uuid => fixtureName(uuid), options: fixtureOptions, pickFile: () => pictureInput.click(),
+    look: uuid => program.stage.items?.[uuid] ?? {},
+    setLook(uuids, values) { ownStage(); for (const uuid of uuids) { const next = {...program.stage.items[uuid], ...values}; for (const [key, value] of Object.entries(next)) if (value === null) delete next[key]; program.stage.items[uuid] = next; } persist(); render(); }});
+  /** Right column while the stage is edited: things to add, below them the settings of what is chosen. */
+  function stageColumn() {
+    if (!stage.editing) return;
+    const shelf = stageTools.shelf(), panel = stageTools.inspector();
+    if (shelf.parentElement !== side) side.replaceChildren(shelf);
+    side.hidden = false;
+    if (panel) corner.replaceChildren(panel);
+    corner.hidden = !panel;
+    corner.dataset.kind = "settings";
+    right.hidden = false;
+    host.dataset.side = "true";
+  }
   /** Storage: fixtures that are not in use. They leave the preview and stay dark; presets, cues and patch keep them. */
   function toStorage(list) {
     program.storage = [...new Set([...(program.storage ?? []), ...list])];
@@ -939,16 +1002,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     const preset = program.presets[presetId];
     if (!preset) return;
     engine.clearOverrides();
-    for (const [uuid, entry] of Object.entries(preset.fixtures ?? {})) {
-      for (const feature of entry.features ?? []) {
-        if (feature.startsWith("custom--")) { engine.override(uuid, feature, {value: entry.custom?.[feature]}); continue; }
-        const keys = {Intensity: ["intensity"], Color: ["color", "white"], PanTilt: ["pan", "tilt"], Shutter: ["shutter", "strobe"], Zoom: ["zoom"]}[feature] ?? [];
-        (entry.segments ?? [{}]).forEach((segment, index) => {
-          const data = Object.fromEntries(keys.filter(key => segment?.[key] !== undefined).map(key => [key, structuredClone(segment[key])]));
-          if (Object.keys(data).length) engine.override(uuid, feature, data, index > 0 ? index : null);
-        });
-      }
-    }
+    for (const [uuid, entry] of Object.entries(preset.fixtures ?? {})) overrideFrom(uuid, entry);
     selection = new Set(Object.keys(preset.fixtures ?? {}).filter(uuid => program.fixtures[uuid]));
     editingPreset = presetId;
     palette.reset();
@@ -1119,7 +1173,9 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     const key = event.key === "?" ? "?" : ["Enter", "Backspace", ".", " "].includes(event.key) && !event.altKey ? `${event.ctrlKey || event.metaKey ? "Primary+" : ""}${event.shiftKey ? "Shift+" : ""}${event.key === " " ? "Space" : event.key}` : keyboardShortcut(event, mac);
     // Keys of the active PGB Light keyboard profile (for example GO or blackout) keep working.
     if (key && reservedKey(key)) return;
-    if (inDesign() && !isLocked() && selection.size && design.key(event)) { event.preventDefault(); return; }
+    if (!stage.editing && !editing && !isLocked() && selection.size && (mac ? event.metaKey : event.ctrlKey) && !event.shiftKey && !event.altKey && ["c", "v"].includes(event.key.toLowerCase())) { if (event.key.toLowerCase() === "c" ? copySettings([...selection]) : pasteSettings([...selection])) event.preventDefault(); return; }
+    if (inDesign() && !stage.editing && !isLocked() && selection.size && design.key(event)) { event.preventDefault(); return; }
+    if (stage.editing && !isLocked() && stageTools.key(event, mac ? event.metaKey : event.ctrlKey)) { event.preventDefault(); return; }
     if (stage.key(event)) { event.preventDefault(); return; }
     if (inDesign() && !isLocked() && plain && event.key.length === 1 && /[\p{L}\p{N}]/u.test(event.key) && !selection.size) { if (stage.typeName(event.key)) event.preventDefault(); return; }
     if (!key) return;
@@ -1187,6 +1243,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
   function render() {
     const locked = isLocked(), hasFixtures = Object.keys(program.fixtures).length > 0;
     if (locked && tab !== "extras") tab = "live";
+    if (locked && stage.editing) return stage.setEditing(false);
     const editor = locked ? null : palette.editor, open = editor?.();
     if (tab === "palette" && !open) tab = "design";
     if (tab === "live" || tab === "design") shownPart = tab;
@@ -1259,6 +1316,8 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     right.hidden = side.hidden && corner.hidden;
     host.dataset.side = String(!right.hidden);
     stage.refresh();
+    host.dataset.arranging = String(stage.editing);
+    stageColumn();
     divider.update();
     host.dataset.override = String(engine.blind || engine.frozen || cuesLocked());
     if (tabChanged) onTabChange(tab);
