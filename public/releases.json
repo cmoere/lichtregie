@@ -6,6 +6,127 @@
   ],
   "versions": [
     {
+      "line": "0.31",
+      "builds": [
+        {
+          "version": "0.31.0",
+          "releaseDate": "2026-12-25",
+          "overview": {
+            "label": {
+              "de": "Neue Oberfläche für Szenen",
+              "en": "New interface for scenes"
+            },
+            "text": {
+              "de": "Statt Live und Design gibt es jetzt eine Seite mit großen Szenentasten und einen einfachen Editor. Projekte, Szenen und Werte bleiben erhalten.",
+              "en": "Instead of Live and Design there is now one page with large scene keys and a simple editor. Projects, scenes and values are kept."
+            }
+          },
+          "sections": {
+            "new": [
+              {
+                "label": {
+                  "de": "Große Szenentasten in Gruppen",
+                  "en": "Large scene keys in groups"
+                },
+                "text": {
+                  "de": "Jede Szene ist eine Taste mit ihren Lichtfarben. Ein Klick schaltet sie ein oder aus. Du filterst nach Gruppen, suchst nach Namen und ordnest alles mit „Anordnen“.",
+                  "en": "Every scene is a key with its light colours. A click switches it on or off. Filter by group, search by name and sort everything with “Arrange”."
+                }
+              },
+              {
+                "label": {
+                  "de": "Bühne und laufende Szenen daneben",
+                  "en": "Stage and running scenes beside them"
+                },
+                "text": {
+                  "de": "Rechts siehst du das Bild der Bühne, die Helligkeit und alles, was gerade eingeschaltet ist. „Alles aus“ schaltet es ab.",
+                  "en": "On the right you see the picture of the stage, the brightness and everything that is switched on. “All off” switches it off."
+                }
+              },
+              {
+                "label": {
+                  "de": "Szenen einfach bauen",
+                  "en": "Build scenes easily"
+                },
+                "text": {
+                  "de": "„Neue Szene“ öffnet alle Geräte nach Art sortiert. Du wählst Geräte, stellst Licht und Effekte ein und speicherst. Die Bühne ändert sich dabei erst mit „Auf der Bühne zeigen“.",
+                  "en": "“New scene” opens all fixtures sorted by type. Choose fixtures, set light and effects and save. The stage only changes when you use “Show on stage”."
+                }
+              }
+            ],
+            "improved": [
+              {
+                "label": {
+                  "de": "Klare Begriffe",
+                  "en": "Clear terms"
+                },
+                "text": {
+                  "de": "Cues heißen jetzt Szenen, Presets heißen Bausteine. Handbuch und Bilder sind neu.",
+                  "en": "Cues are now called scenes, presets are called building blocks. The handbook and its pictures are new."
+                }
+              },
+              {
+                "label": {
+                  "de": "Eigene Werte je Szene",
+                  "en": "Own values per scene"
+                },
+                "text": {
+                  "de": "Was du in einer Szene einstellst, gilt nur für diese Szene. Gemeinsame Bausteine änderst du unter „Mehr → Bausteine“.",
+                  "en": "What you set in a scene applies to that scene only. Change shared building blocks under “More → Building blocks”."
+                }
+              }
+            ],
+            "fixed": [
+              {
+                "label": {
+                  "de": "Ablauf folgt den Szenen",
+                  "en": "Running order follows the scenes"
+                },
+                "text": {
+                  "de": "Schaltest du eine Szene per Klick, zeigt der Ablauf sofort den richtigen Schritt und die nächste Szene bei GO.",
+                  "en": "When you switch a scene by click, the running order shows the right step and the next scene for GO at once."
+                }
+              }
+            ],
+            "known": [
+              {
+                "label": {
+                  "de": "Entfernte Funktionen",
+                  "en": "Removed functions"
+                },
+                "text": {
+                  "de": "Geteilte Ansicht, frei platzierte Tasten, Textfelder und die Preset-Leiste gibt es nicht mehr. Die frühere Anordnung bleibt in der Projektdatei gespeichert.",
+                  "en": "Split view, freely placed keys, text fields and the preset sidebar are gone. The former arrangement stays stored in the project file."
+                }
+              },
+              {
+                "label": {
+                  "de": "Noch nicht an echter Technik geprüft",
+                  "en": "Not yet tested on real equipment"
+                },
+                "text": {
+                  "de": "Die DMX-Werte wurden mit simulierter Ausgabe verglichen, nicht an echten Scheinwerfern.",
+                  "en": "The DMX values were compared with a simulated output, not on real fixtures."
+                }
+              }
+            ],
+            "practice": [
+              {
+                "label": {
+                  "de": "Vor dem nächsten Einsatz",
+                  "en": "Before the next event"
+                },
+                "text": {
+                  "de": "Öffne dein Projekt und schalte die wichtigsten Szenen einmal durch. Leere Tasten stehen unter „Noch leer“; du kannst sie neu einstellen oder löschen.",
+                  "en": "Open your project and switch through the most important scenes once. Empty keys are under “Still empty”; set them again or delete them."
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
       "line": "0.30",
       "builds": [
         {
