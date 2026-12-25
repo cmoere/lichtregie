@@ -158,9 +158,9 @@ export function createAiDialogs({request, aiReady, assertIdle = () => {}}) {
     function show({text, canvas, digits}) {
       const reading = readDisplay(text);
       // Printed labels are read as text, glowing digits segment by segment.
-      if (digits?.address) reading.address = digits.address;
+      if (digits?.address && digits.sure) reading.address = digits.address;
       const read = el("p", "", "lp-caption");
-      const tell = found => { read.textContent = found?.address ? `Leuchtziffern erkannt: ${found.text}` : "Ziehe einen Rahmen um die Ziffern, wenn die Adresse fehlt oder falsch ist."; };
+      const tell = found => { read.textContent = found?.address ? found.sure ? `Leuchtziffern erkannt: ${found.text}` : `Vielleicht ${found.text}, aber nicht sicher lesbar. Vergleiche mit dem Foto und trage die Adresse ein.` : "Ziehe einen Rahmen um die Ziffern, wenn die Adresse fehlt oder falsch ist."; };
       tell(digits);
       address.value = reading.address ?? "";
       channels.value = reading.channels ?? "";
@@ -182,7 +182,7 @@ export function createAiDialogs({request, aiReady, assertIdle = () => {}}) {
       if (fixtures.length) {
         const row = el("div", "", "pgb-ai-row");
         row.append(labelled("Gerät", device), labelled("Adresse am Gerät", address), labelled("Kanäle (falls angezeigt)", channels));
-        display.append(displayPicture(canvas, digits, found => { tell(found); if (found.address) { address.value = found.address; compare(); } }), read, row, comparison, el("p", "Leuchtziffern werden oft falsch gelesen. Prüfe die Zahl und korrigiere sie bei Bedarf.", "lp-caption"));
+        display.append(displayPicture(canvas, digits, found => { tell(found); if (found.address && found.sure) { address.value = found.address; compare(); } }), read, row, comparison, el("p", "Vergleiche die Zahl kurz mit dem Foto und korrigiere sie bei Bedarf.", "lp-caption"));
         compare();
       } else display.append(el("p", "Im Projekt ist noch kein Gerät gepatcht."));
       const raw = el("details");

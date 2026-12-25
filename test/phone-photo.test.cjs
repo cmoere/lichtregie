@@ -17,13 +17,13 @@ function fakeClient(role) {
     roles: async () => ({organization: role, project: role === "viewer" ? "viewer" : "lead"}),
     observe: (path, next) => { next(null, true); return () => {}; }, observeLatest: (path, next) => { next(null); return () => {}; }};
 }
-async function setup(t, role = "admin") {
+async function setup(t, role = "admin", online = {page: true}) {
   const client = fakeClient(role);
   const clock = {offset: 0};
   const workspace = createFirebaseWorkspace({openClient: async () => client, verifyAccess: async () => {}, now: () => Date.now() + clock.offset});
   t.after(() => workspace.close());
   await workspace.run("login", {organization: "org", project: "show", email: "a@b.de", password: "nur-ein-test"});
-  const photos = createPhonePhotos({relay: workspace.relay, cloudStatus: () => workspace.cloudStatus(), qrCode: async url => `qr:${url}`, now: () => Date.now() + clock.offset});
+  const photos = createPhonePhotos({relay: workspace.relay, cloudStatus: () => workspace.cloudStatus(), pageReady: async () => online.page, qrCode: async url => `qr:${url}`, now: () => Date.now() + clock.offset});
   return {client, photos, clock};
 }
 /** What the phone page does: encrypt with the secret from the QR code and upload in parts. */
@@ -75,6 +75,12 @@ test("falscher Schlüssel, beendete Aufnahme und abgelaufene Links liefern kein 
 test("ohne Anmeldung oder nur mit Leserecht gibt es keinen Foto-Link", async t => {
   const {photos} = await setup(t, "viewer");
   await assert.rejects(photos.run("start", {kind: "plan"}), error => error.status === 401 && error.signIn === true);
+});
+
+test("ist die Internetseite noch nicht veröffentlicht, wird kein toter QR-Code gezeigt", async t => {
+  const {photos, client} = await setup(t, "admin", {page: false});
+  await assert.rejects(photos.run("start", {kind: "plan"}), /noch nicht veröffentlicht/);
+  assert.equal([...client.store.keys()].filter(key => key.startsWith("pgbLightRelay/")).length, 0);
 });
 
 test("nur echte JPEG-Bilder werden angenommen", async () => {

@@ -1,6 +1,7 @@
 // "Im Browser bearbeiten": hands a copy of the stage plan to a tablet or another computer and shows
 // the returned changes for confirmation. Waiting continues in the background when the window closes.
 import {localize} from "./i18n.mjs";
+import {linkWay} from "./link-way.mjs";
 import {mergePlan, packPlan, planChanges, planCopy, planTransferLimit, unpackPlan} from "./plan-edit.mjs";
 
 const el = (tag, text = "", className = "") => Object.assign(document.createElement(tag), {textContent: text, ...(className ? {className} : {})});
@@ -48,13 +49,16 @@ export function createPlanBrowser({request, getProject, apply, openCloud, notify
       try { await navigator.clipboard.writeText(job.link.url); copy.textContent = localize("Kopiert"); }
       catch { copy.textContent = localize("Kopieren nicht möglich"); }
     });
-    body.append(code, copy);
+    body.append(job.choice.element, code, job.choice.hint(job.link), copy);
     actions.append(button("Bearbeitung beenden", () => { stop(); hide(); }), button("Im Hintergrund warten", hide, "lk-primary"));
   }
 
-  async function open() {
+  /** A new choice of the connection needs a new link; the plan is copied again as it is now. */
+  function restart(choice) { stop(); void open(choice); }
+  async function open(known = null) {
     if (job) return showLink();
-    const {status, actions} = shell("Plan im Browser bearbeiten");
+    const {status, body, actions} = shell("Plan im Browser bearbeiten");
+    let choices = known;
     status.textContent = "Link wird erstellt …";
     actions.append(button("Abbrechen", hide));
     const mine = dialog;
@@ -63,15 +67,18 @@ export function createPlanBrowser({request, getProject, apply, openCloud, notify
       const sent = planCopy(source);
       const packed = await packPlan(sent);
       if (packed.length > planTransferLimit) throw Error("Der Plan ist für die Übertragung zu groß.");
-      const link = await request("start-plan", {plan: packed});
+      const choice = known ?? await linkWay(request, () => restart(choice));
+      choices = choice;
+      const link = await request("start-plan", {plan: packed, ...choice.way});
       if (dialog !== mine) { void request("cancel", {id: link.id}).catch(() => {}); return; }
-      job = {link, sent, project, timer: 0};
+      job = {link, sent, project, choice, timer: 0};
       onWaiting(true);
       showLink();
       wait();
     } catch (error) {
       if (dialog !== mine) return;
       status.textContent = error.message;
+      if (choices) body.replaceChildren(choices.element);
       actions.replaceChildren(button("Schließen", hide), ...(error.signIn ? [button("Anmelden", () => { hide(); openCloud(); })] : []));
     }
   }

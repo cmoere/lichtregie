@@ -12,6 +12,9 @@ const literalKey=Object.hasOwn;
 function storedLanguage() {
   try {
     if (globalThis.location?.pathname === "/pruefung") return new URLSearchParams(location.search).get("lang") === "en" ? "en" : "de";
+    // Pages opened by QR code in the local network start in the language of the lighting computer.
+    if (/^\/(?:foto|planen)\/$/.test(globalThis.location?.pathname ?? "") && new URLSearchParams(location.search).get("lang") === "en" &&
+      !globalThis.localStorage?.getItem(preference)) globalThis.localStorage?.setItem(preference,"en");
     return globalThis.localStorage?.getItem(preference)==="en"?"en":"de";
   }
   catch {return "de";}

@@ -1,6 +1,7 @@
 // "Mit Handy aufnehmen": shows a QR code next to an image field and puts the photo from the phone
 // into that field, exactly as if the file had been chosen on this computer.
 import {localize} from "./i18n.mjs";
+import {linkWay} from "./link-way.mjs";
 
 let settings = {request: null, openCloud: null};
 /** request(action, body) talks to /phone-photo; openCloud() opens the sign-in page. */
@@ -29,7 +30,8 @@ export function takePhonePhoto(kind = "photo") {
   const title = el("h2", "Mit Handy aufnehmen");
   title.id = "pgb-phone-title";
   dialog.setAttribute("aria-labelledby", title.id);
-  dialog.append(title, status, code, actions);
+  const connection = el("div");
+  dialog.append(title, connection, status, code, actions);
   (document.querySelector("#lps") ?? document.body).append(dialog);
   return new Promise(resolve => {
     let current = null;
@@ -45,20 +47,30 @@ export function takePhonePhoto(kind = "photo") {
       resolve(file);
     };
     const close = () => button("Abbrechen", () => finish(null));
+    let choice = null;
+    let round = 0;
     async function begin() {
       clearTimeout(timer);
+      const mine = ++round;
+      if (current) { void settings.request("cancel", {id: current.id}).catch(() => {}); current = null; }
       code.replaceChildren();
       actions.replaceChildren(close());
       status.textContent = "QR-Code wird erstellt …";
       try {
-        const link = await settings.request("start", {kind});
-        if (closed) { void settings.request("cancel", {id: link.id}).catch(() => {}); return; }
+        if (!choice) {
+          choice = await linkWay(settings.request, begin);
+          connection.replaceChildren(choice.element);
+        }
+        if (closed || mine !== round) return;
+        const link = await settings.request("start", {kind, ...choice.way});
+        if (closed || mine !== round) { void settings.request("cancel", {id: link.id}).catch(() => {}); return; }
         current = link;
         const image = Object.assign(new Image(320, 320), {src: link.image, alt: localize("QR-Code für das Handy")});
-        code.append(image);
+        code.append(image, choice.hint(link));
         status.textContent = "Scanne den Code mit der Handy-Kamera und nimm das Foto auf. Es erscheint danach hier am PC. Der Code gilt zehn Minuten und nur einmal.";
         poll();
       } catch (error) {
+        if (closed || mine !== round) return;
         status.textContent = error.message;
         // Leaving is only offered when no other window with entries (for example a protocol) is open.
         const busy = [...document.querySelectorAll("dialog[open]")].some(other => other !== dialog && !other.classList.contains("pgb-ai-dialog"));
@@ -67,10 +79,11 @@ export function takePhonePhoto(kind = "photo") {
     }
     function poll() {
       timer = setTimeout(async () => {
-        if (closed) return;
+        const asked = current;
+        if (closed || !asked) return;
         try {
-          const answer = await settings.request("status", {id: current.id});
-          if (closed) return;
+          const answer = await settings.request("status", {id: asked.id});
+          if (closed || current !== asked) return;
           if (answer.state === "done") {
             const bytes = Uint8Array.from(atob(answer.data), char => char.charCodeAt(0));
             return finish(new File([bytes], `Handyfoto-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.jpg`, {type: "image/jpeg"}));

@@ -14,6 +14,8 @@ import {attachPhonePhoto,configurePhonePhoto} from "./phone-photo.mjs";
 import {createAiDialogs} from "./ai-tools.mjs";
 import {checkProject} from "./project-check.mjs";
 import {createPlanBrowser} from "./plan-browser.mjs";
+import {headCheckProblem} from "./head-check.mjs";
+import {openHeadCheck} from "./head-check-dialog.mjs";
 import {mountInventory} from "./inventory.mjs";
 import {attachActionIcon, attachFixtureIcon, attachIcon} from "./icons.mjs";
 import {installEyedroppers} from "./eyedropper.mjs";
@@ -1342,6 +1344,26 @@ async function toggleTest() {
   tester = {id: fixture.id, light: cloneLight(state.lights[index]), raw: {}, allowed: new Set(), commandTimer: null};
   tester.light.pixelEffect = null;
   render();
+}
+
+// Guided check of pan and tilt on the real rig. It runs as a device test: same conditions, same
+// confirmation, and the show output returns when the window closes.
+async function checkHead(id) {
+  const find=()=>state.fixtures.find(item=>item.id===id);
+  const fixture=find();
+  const problem=!fixture ? "Das Gerät wurde nicht gefunden." : headCheckProblem(fixture) ||
+    (!session?.destinations.some(output=>output.universe===fixture.universe) ? "Starte zuerst die DMX-Ausgabe für das Universum dieses Geräts." :
+      busy || incidentFrames ? "PGB Light ist gerade beschäftigt oder im Notfallmodus." : state.blackout ? "Gib zuerst die Helligkeit über „Licht einschalten“ frei." :
+        tester ? "Beende zuerst den Gerätetest." : "");
+  if (problem) return void tell(problem);
+  selected=new Set([state.fixtures.indexOf(fixture)]);
+  renderSelection();
+  await toggleTest();
+  const test=tester;
+  if (test?.id!==id) return;
+  openHeadCheck({getFixture:find,targets:()=>state.aimTargets ?? [],aim:target=>aimResult(find(),target),
+    show:light=>{ if (tester!==test) return false; test.raw={}; test.light=light; renderLevels(); return true; },
+    apply:values=>applyRoomChange(`f:${id}`,values),stop:()=>{ if (tester===test) { finishTest(); render(); } }});
 }
 
 function startFixtureIdentification(ids) {
@@ -4646,7 +4668,7 @@ function renderRoomInspector() {
   fields.push(...opticsFields(fixture,fixtureOptics(fixture,info.type),{drawnAngle:beamAngles[info.type] ?? 24,numberField,onMount:mount=>applyRoomChange(key,{mount})}));
   host.replaceChildren(title,...fields,hint,...movingHeadSection(fixture,{type:info.type,locked:Boolean(state.locked),head:stageViewOutputs().outputs.get(fixture.id)?.head,
     targets:(state.aimTargets ?? []).map(target=>({target,result:aimResult(fixture,target)})),numberField,
-    onMount:mount=>applyRoomChange(key,{mount}),onSelect:next=>{roomSelection=next;stageView.select(next);scheduleStageView();renderRoomInspector();}}));
+    onMount:mount=>applyRoomChange(key,{mount}),onCheck:()=>void checkHead(fixture.id),onSelect:next=>{roomSelection=next;stageView.select(next);scheduleStageView();renderRoomInspector();}}));
 }
 {
   const select=field("room-add");

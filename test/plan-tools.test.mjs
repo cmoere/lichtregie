@@ -121,6 +121,16 @@ const project = () => ({projectName: "Test", room: {width: 12, depth: 16, height
   overlays: [{kind: "stage", name: "Bühne", x: 10, y: 0, width: 80, height: 25}, {kind: "box", name: "Fest", x: 1, y: 90, width: 5, height: 5, locked: true}],
   fixtures: [{id: "p1", name: "PAR 1", x: 20, y: 70, type: "led-par"}, {id: "p2", name: "PAR 2", x: 80, y: 70, z: 4, rotation: 180, mount: {type: "truss"}, type: "led-par"}]});
 
+test("Leuchtziffern: sichere Lesungen sind gekennzeichnet, schwacher Kontrast und Störungen am Rand stören nicht", () => {
+  assert.equal(readSegments(display("137"))?.sure, true);
+  const weak = readSegments(display("253", {on: [96, 104, 96], off: [128, 138, 128]}));
+  assert.equal(weak?.address, 253, "schwaches LCD");
+  // A label strip and a button next to the row must not become digits.
+  const beside = readSegments(display("264", {extra: [[2, 2, 200, 8], [4, 60, 14, 74]]}));
+  assert.equal(beside?.address, 264, "Rahmen und Taste neben der Anzeige");
+  for (const text of ["7", "42"]) { const found = readSegments(display(text)); assert.ok(!found?.sure, `${text}: zu kurz für eine sichere Adresse`); }
+});
+
 test("Browser-Bearbeitung überträgt nur Geometrie und meldet genau die Änderungen", async () => {
   const sent = planCopy({...project(), fixtures: project().fixtures.map(item => ({...item, lights: "geheim", definition: {id: "x"}, start: 5}))});
   assert.doesNotMatch(JSON.stringify(sent), /geheim|definition|"start"/);

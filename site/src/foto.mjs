@@ -1,90 +1,14 @@
-/* Phone page https://cmoere.github.io/lichtregie/foto/ – takes one photo and hands it, encrypted
-   with the secret from the QR code, to the PGB Light computer that shows the code. */
-import {doc, getDoc} from "firebase/firestore/lite";
-import {localize} from "../../public/i18n.mjs";
-import {photoKinds, photoToken, sealPhoto} from "../../public/photo-envelope.mjs";
-import {db, sha256} from "./firebase-web.mjs";
-import {offline, sendText} from "./relay-send.mjs";
+/* https://cmoere.github.io/lichtregie/foto/ – the photo is encrypted with the secret from the QR code
+   and travels through the relay. The secret stays in the address: phones may reload the page. */
+import {photoKinds, sealPhoto} from "../../public/photo-envelope.mjs";
+import {openRelay} from "./relay-send.mjs";
+import {startPhotoPage} from "./photo-page.mjs";
 
-const longSide = 2400;
-const token = location.hash.slice(1);
-const status = document.querySelector("#photo-status");
-const form = document.querySelector("#photo-form");
-const say = text => { status.textContent = localize(text); };
-// The secret stays in the address: phones may reload the page after the camera was open.
-
-/** Smaller JPEG without location or camera data; keeps small print readable. */
-async function prepare(file) {
-  let bitmap;
-  try { bitmap = await createImageBitmap(file, {imageOrientation: "from-image"}); }
-  catch { throw Error("Das Foto konnte nicht geöffnet werden. Bitte noch einmal aufnehmen."); }
-  const scale = Math.min(1, longSide / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
-  canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  bitmap.close();
-  for (const quality of [0.86, 0.7, 0.5]) {
-    const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", quality));
-    if (blob && blob.size <= 5 * 1024 * 1024) return blob;
-  }
-  throw Error("Das Foto ist zu groß. Bitte noch einmal aufnehmen.");
-}
-
-const send = async (id, blob, onProgress) => sendText(id, await sealPhoto(token, new Uint8Array(await blob.arrayBuffer())), {onProgress, onSent: () => say("Gesendet. Warte auf den PC …")});
-
-function picker(label, camera, onPick) {
-  const wrap = document.createElement("label");
-  wrap.className = "photo-pick" + (camera ? " primary" : "");
-  const input = Object.assign(document.createElement("input"), {type: "file", accept: "image/*"});
-  if (camera) input.setAttribute("capture", "environment");
-  input.addEventListener("change", () => { const file = input.files[0]; input.value = ""; if (file) onPick(file); });
-  wrap.append(document.createTextNode(localize(label)), input);
-  return wrap;
-}
-const button = (label, primary, run) => {
-  const node = Object.assign(document.createElement("button"), {type: "button", textContent: localize(label), className: primary ? "primary" : ""});
-  node.addEventListener("click", run);
-  return node;
-};
-
-async function start() {
-  if (!photoToken.test(token)) return say("Dieser Link ist unvollständig. Scanne den QR-Code am PC noch einmal.");
-  const id = await sha256(token);
-  let data;
-  try { data = (await getDoc(doc(db, "pgbLightRelay", id))).data(); }
-  catch { return say(offline); }
-  if (!data || data.receipt || data.expiresAt?.toMillis() < Date.now()) return say("Der QR-Code ist abgelaufen oder wurde schon verwendet. Erzeuge am PC einen neuen.");
-  let kind = "photo";
-  try { kind = JSON.parse(data.open).kind; } catch { /* Shown as a general photo. */ }
-  document.querySelector("#photo-privacy").hidden = false;
-
-  function choose() {
-    say(`Motiv: ${localize(photoKinds[Object.hasOwn(photoKinds, kind) ? kind : "photo"])}`);
-    form.replaceChildren(picker("Foto aufnehmen", true, review), picker("Aus der Galerie wählen", false, review));
-  }
-  async function review(file) {
-    say("Foto wird vorbereitet …");
-    form.replaceChildren();
-    try {
-      const blob = await prepare(file);
-      const image = Object.assign(new Image(), {src: URL.createObjectURL(blob), alt: localize("Vorschau des Fotos")});
-      const submit = button("An den PC senden", true, async () => {
-        for (const node of form.querySelectorAll("button")) node.disabled = true;
-        try {
-          await send(id, blob, (index, parts) => { status.textContent = localize(`Wird gesendet … Teil ${index + 1} von ${parts}`); });
-          URL.revokeObjectURL(image.src);
-          form.replaceChildren();
-          say("Fertig. Das Foto ist am PC angekommen. Du kannst diese Seite schließen.");
-        } catch (error) {
-          say(error.code ? offline : error.message);
-          for (const node of form.querySelectorAll("button")) node.disabled = false;
-        }
-      });
-      form.append(image, submit, button("Neu aufnehmen", false, choose));
-      say("Ist alles scharf und gut lesbar?");
-    } catch (error) { choose(); say(error.message); }
-  }
-  choose();
-}
-void start();
+let relay;
+void startPhotoPage({
+  async load() {
+    relay = await openRelay();
+    return Object.hasOwn(photoKinds, relay.open.kind) ? relay.open.kind : "photo";
+  },
+  send: async (blob, options) => relay.send(await sealPhoto(relay.token, new Uint8Array(await blob.arrayBuffer())), options)
+});

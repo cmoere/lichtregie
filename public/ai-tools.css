@@ -45,3 +45,9 @@
 #lps .pgb-ai-toolbar[hidden] { display:none; }
 #lps .pgb-ai-plan.is-display { cursor:crosshair; }
 #lps .pgb-ai-plan.is-display img { max-height:38vh; }
+#lps .pgb-link-way { display:grid; gap:4px; margin-bottom:10px; font-size:13px; }
+#lps .pgb-link-hint { display:grid; gap:6px; margin-top:8px; font-size:12px; color:var(--secondary); overflow-wrap:anywhere; }
+#lps .pgb-link-hint p { margin:0; }
+#lps .pgb-compass { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; }
+#lps .pgb-compass > * { display:grid; place-items:center; min-height:52px; text-align:center; }
+#lps .pgb-compass > span { border:1px dashed var(--hairline); border-radius:8px; color:var(--secondary); font-size:12px; }

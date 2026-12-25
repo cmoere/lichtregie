@@ -34,9 +34,10 @@ export function barSymbol({length, segments = 0, cells = null, color = null, rot
   const count = Math.max(1, segments);
   const gap = length / count > 5 ? 1 : 0;
   const lit = index => cells ? cells[index]?.some(value => value > 3) ? css(cells[index]) : null : color ? css(color) : null;
+  // Colours are attributes: the app's content security policy blocks inline styles.
   const fields = Array.from({length: count}, (_, index) => {
     const fill = lit(index);
-    return `<rect x="${(-half + length / count * index + gap / 2).toFixed(2)}" y="${(-thickness / 2 + 2).toFixed(2)}" width="${(length / count - gap).toFixed(2)}" height="${(thickness - 4).toFixed(2)}" class="fx-cell"${fill ? ` style="fill:${fill}"` : ""}/>`;
+    return `<rect x="${(-half + length / count * index + gap / 2).toFixed(2)}" y="${(-thickness / 2 + 2).toFixed(2)}" width="${(length / count - gap).toFixed(2)}" height="${(thickness - 4).toFixed(2)}" class="fx-cell${fill ? " is-lit" : ""}"${fill ? ` fill="${fill}"` : ""}/>`;
   }).join("");
   return `<g transform="rotate(${-rotation})">${arrow}<rect x="${-half}" y="${-thickness / 2}" width="${length}" height="${thickness}" rx="1.5" class="fx-body fx-outline"/>${fields}</g>`;
 }

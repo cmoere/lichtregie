@@ -12,6 +12,7 @@
     "test": "node --check desktop.cjs && node --check preload.cjs && node --check server.cjs && node --check public/app.js && node --check lib/inventory-store.cjs && node --check lib/inventory-api.cjs && node --test",
     "icons": "node scripts/build-icons.cjs",
     "streamdeck": "node scripts/build-streamdeck.cjs",
+    "local-pages": "node scripts/build-local-pages.cjs",
     "site": "node scripts/build-site.cjs",
     "release:notes": "node scripts/release-notes.cjs"
   },

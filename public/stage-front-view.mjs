@@ -120,7 +120,7 @@ export function frontView(host, controller, {fixtureHeight, fixtureBeam, fixture
         for (let index = 0; index < count && long / count > 1.5; index++) {
           const cell = output?.cells ? output.cells[index] : output?.level ? output.color : null;
           const field = add(group, "rect", {x: -long / 2 + long / count * index, y: -3, width: Math.max(1, long / count - 1), height: 6, class: "fx-cell"});
-          if (cell?.some(value => value > 3)) field.style.setProperty("fill", `rgb(${cell.map(value => Math.round(value)).join(",")})`);
+          if (cell?.some(value => value > 3)) field.classList.add("is-lit"), field.style.setProperty("fill", `rgb(${cell.map(value => Math.round(value)).join(",")})`);
         }
       }
       add(group, "circle", {r: size, ...(bar ? {class: "bar-center"} : {})});

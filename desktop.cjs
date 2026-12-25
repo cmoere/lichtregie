@@ -509,7 +509,7 @@ async function openWindow() {
       await document.querySelector('.lp-brand img').decode();
       // The app opens on the start page with the project list; the new project has nothing in it yet.
       for (let i = 0; i < 50 && !field('start-content').querySelector('.pgb-start-tile'); i++) await new Promise(resolve => setTimeout(resolve, 100));
-      expect(!field('start').hidden && field('start-content').querySelectorAll('.pgb-start-tile').length === 3, 'Startseite mit Projektauswahl fehlt');
+      expect(!field('start').hidden && field('start-content').querySelectorAll('.pgb-start-tile').length === 3, 'Startseite mit Projektauswahl fehlt (ausgeblendet: ' + field('start').hidden + ', Inhalt: ' + field('start-content').textContent.slice(0, 200) + ')');
       // The simple menu is the default; the rest of this test uses the full menu ("Profi-Ansicht").
       expect(!document.querySelector('[data-route=protocols]') && document.querySelector('[data-route=build]'), 'Einfache Ansicht fehlt');
       expect(field('workspace-nav').closest('.pgb-top') && !document.querySelector('.pgb-workspace nav[data-workspace-nav]'),

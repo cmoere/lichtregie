@@ -16,6 +16,7 @@ const {createProfileAi} = require("./lib/profile-ai.cjs");
 const {createLocalAssistant} = require("./lib/local-assistant.cjs");
 const {createAiTools} = require("./lib/ai-tools.cjs");
 const {createPhonePhotos} = require("./lib/phone-photo.cjs");
+const {createLocalExchange} = require("./lib/local-exchange.cjs");
 const {createBuiltinAi} = require("./lib/builtin-ai.cjs");
 const {getLocalKnowledge} = require("./lib/local-knowledge.cjs");
 const {createInventoryApi} = require("./lib/inventory-api.cjs");
@@ -78,7 +79,7 @@ const firebaseWorkspace = createFirebaseWorkspace({emulator:firebaseEmulator,
   cacheRelease:(scope,entry)=>showWorkspace.cacheRelease(scope,entry)});
 const scripts = ["ask-dialog", "show-model", "patch-model", "universe-output", "profile-model", "fixture-library", "fixture-catalogue",
   "gdtf-import", "profile-ai", "patch-grid", "profile-controls", "inventory", "icons", "inventory-planning", "inventory-operations",
-  "phone-photo", "photo-envelope", "photo-match", "scene-draft", "service-order", "project-check", "floor-plan", "ai-tools", "group-aim", "fixture-optics", "fixture-symbols", "segment-digits", "plan-edit", "plan-browser",
+  "phone-photo", "photo-envelope", "photo-match", "scene-draft", "service-order", "project-check", "floor-plan", "ai-tools", "group-aim", "fixture-optics", "fixture-symbols", "segment-digits", "plan-edit", "plan-browser", "link-way", "head-check", "head-check-dialog",
   "room-layout", "moving-head-geometry", "moving-head-aim", "moving-head-symbols", "moving-head-panel", "stage-front-view",
   "technical-table", "workspace", "workspace-data", "live-groups", "room-light", "touch-panel", "stage-tools", "event-log", "brand-assets", "local-assistant",
   "print-document", "print-stand", "print-center", "print-sources", "label-editor", "label-model", "monitor-window","firebase-workspace",
@@ -328,7 +329,7 @@ async function route(req, res) {
     if (profileAi.matches(req)) return await profileAi.handle(req, res, {response});
     if (req.method === "POST" && req.url === "/phone-photo") {
       try {
-        const {action, body} = await requestJson(req);
+        const {action, body} = await requestJson(req, 20_000);
         return response(res, 200, await phonePhotos.run(action, body));
       } catch (error) {
         return response(res, error.status || 400, {error: error.message, ...(error.signIn ? {signIn: true} : {})});
@@ -449,7 +450,8 @@ async function startServer({inventoryPath = process.env.LICHTREGIE_INVENTORY_DB 
   if (aiAutoDownload && process.env.PGB_LIGHT_AI_AUTO !== "0") builtinAi.autoStart();
   profileAi=createProfileAi({builtinAi,isLive:()=>Boolean(openingOutputs || outputs.busy),retrieveKnowledge:scope=>knowledge.retrieve(scope)});
   aiTools=createAiTools({builtinAi});
-  phonePhotos=createPhonePhotos({relay:firebaseWorkspace.relay,cloudStatus:()=>firebaseWorkspace.cloudStatus()});
+  phonePhotos=createPhonePhotos({relay:firebaseWorkspace.relay,cloudStatus:()=>firebaseWorkspace.cloudStatus(),
+    local:createLocalExchange({certificateFile:inventoryPath+".wlan-certificate.json"})});
   localAssistant=createLocalAssistant({knowledge,builtinAi,async authorizeProfile(token){
     const access=await inventory.run("auth-status",null,token);
     if (!access.account || !["admin","editor"].includes(access.role)) {

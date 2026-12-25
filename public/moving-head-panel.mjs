@@ -43,7 +43,7 @@ export function mountField(fixture, {locked, onMount}) {
 }
 
 /** Computed head position, movement ranges and reachable aiming points of one moving head. */
-export function movingHeadSection(fixture, {type, locked, head, targets, onMount, onSelect, numberField}) {
+export function movingHeadSection(fixture, {type, locked, head, targets, onMount, onSelect, numberField, onCheck}) {
   const axes = movementAxes(fixture);
   if (!isMovingHead(type) && !(axes.pan && axes.tilt)) return [];
   const nodes = [el("h4", "", "Kopfausrichtung (berechnet)")];
@@ -66,6 +66,13 @@ export function movingHeadSection(fixture, {type, locked, head, targets, onMount
   nodes.push(check("Pan-Richtung umkehren", fixture.mount?.invertPan === true, locked, value => onMount({invertPan: value})),
     check("Tilt-Richtung umkehren", fixture.mount?.invertTilt === true, locked, value => onMount({invertTilt: value})),
     el("p", "lp-caption", "Pan-Mitte zeigt in die Grundausrichtung, Tilt-Mitte senkrecht von der Montagefläche weg. Prüfe das einmal an der Anlage."));
+  if (onCheck) {
+    const start = el("button", "", "Pan und Tilt an der Anlage prüfen …");
+    start.type = "button";
+    start.disabled = locked;
+    start.addEventListener("click", onCheck);
+    nodes.push(start);
+  }
   if (targets.length) {
     const list = el("ul", "pgb-aim-list");
     for (const {target, result} of targets) {

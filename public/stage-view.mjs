@@ -346,6 +346,39 @@ function topView(host, controller) {
     }
   }
 
+  // Two fingers move and zoom the view, also above objects; a started drag is taken back.
+  const fingers = new Map();
+  let pinch = null;
+  const spread = () => { const [a, b] = [...fingers.values()]; return {clientX: (a.x + b.x) / 2, clientY: (a.y + b.y) / 2, distance: Math.max(10, Math.hypot(a.x - b.x, a.y - b.y))}; };
+  svg.addEventListener("pointerdown", event => {
+    if (event.pointerType !== "touch") return;
+    if (event.isPrimary) { fingers.clear(); pinch = null; }
+    fingers.set(event.pointerId, {x: event.clientX, y: event.clientY});
+    if (fingers.size < 2) return;
+    event.stopImmediatePropagation();
+    event.preventDefault();
+    svg.setPointerCapture(event.pointerId);
+    if (drag) { drag = null; controller.cancel(); }
+    if (fingers.size === 2) pinch = spread();
+  });
+  svg.addEventListener("pointermove", event => {
+    if (!fingers.has(event.pointerId)) return;
+    fingers.set(event.pointerId, {x: event.clientX, y: event.clientY});
+    if (!pinch || fingers.size < 2) return;
+    event.stopImmediatePropagation();
+    const next = spread();
+    const from = svgPoint(pinch), to = svgPoint(next);
+    if (from && to) { pan = [pan[0] + from[0] - to[0], pan[1] + from[1] - to[1]]; applyView(); }
+    zoomAt(next.distance / pinch.distance, svgPoint(next));
+    pinch = next;
+  });
+  for (const type of ["pointerup", "pointercancel"]) svg.addEventListener(type, event => {
+    fingers.delete(event.pointerId);
+    if (!pinch) return;
+    event.stopImmediatePropagation();
+    // The view stays until both fingers are lifted.
+    if (!fingers.size) pinch = null;
+  });
   svg.addEventListener("pointerdown", event => {
     const empty = event.target === svg || !event.target.closest("[data-key]") || Boolean(event.target.closest(".is-layer-locked"));
     // Shift or the frame tool: draw a selection frame, also across large objects such as pews.

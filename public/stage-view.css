@@ -163,7 +163,7 @@
 .pgb-stage-top .fx-lens { fill:#eef1f533; stroke:#eef1f5; stroke-width:1; }
 .pgb-stage-top .fixture.is-on .fx-lens { fill:var(--glow, #ffe2aa); }
 .pgb-stage-top .fx-line { fill:none; stroke:#a9b2bd; stroke-width:1.1; }
-.pgb-stage-top .fx-cell { fill:#39414c; }
+.pgb-stage-top .fx-cell:not(.is-lit) { fill:#39414c; }
 .pgb-stage-top .fixture circle.bar-center { fill:transparent; stroke:none; filter:none; }
 .pgb-stage-top .fixture.is-selected .fx-outline { stroke:#4fb3ff; stroke-width:2.4; }
 .pgb-stage-top .lit-area { fill:#ffe2aa1f; stroke:#ffd27a; stroke-width:1.4; stroke-dasharray:7 4; pointer-events:none; }
