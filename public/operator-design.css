@@ -278,9 +278,6 @@ img, svg, a { -webkit-user-drag:none; }
   position:absolute; width:1px; height:1px; overflow:hidden; padding:0; white-space:nowrap; clip-path:inset(50%);
 }
 /* The button in the footer starts DMX and sends the cues; the one in the desk is only needed when DMX runs without them. */
-#lps[data-nav-mode=simple] .lk-desk .lk-live-toggle[aria-pressed=true], #lps[data-nav-mode=simple]:not(:has([data-dmx-toggle][data-live=true])) .lk-desk .lk-live-toggle { display:none; }
-#lps[data-nav-mode=simple] .lk-desk .lk-status:empty { display:none; }
-#lps[data-nav-mode=simple]:not(:has([data-dmx-toggle][data-live=true])) .lk-desk:not([data-override=true]) .lk-status { display:none; }
 
 /* Wide windows: title, areas and tools share one row, the workspace gets the height. */
 @media (min-width:1120px) {

@@ -625,6 +625,17 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
       changed();
     },
     overrides: () => new Map(overrides),
+    /** Takes back one property (all of its values); without the last one the fixture is free again. */
+    clearOverride(fixtureUuid, feature) {
+      const current = overrides.get(fixtureUuid);
+      if (!current?.data.features.includes(feature)) return;
+      const next = structuredClone(current);
+      next.data.features = next.data.features.filter(item => item !== feature);
+      delete next.data.custom[feature];
+      for (const segment of next.data.segments) for (const key of featureKeys[feature] ?? []) delete segment[key];
+      if (next.data.features.length) overrides.set(fixtureUuid, next); else overrides.delete(fixtureUuid);
+      changed();
+    },
     clearOverrides(fixtureUuid) { if (fixtureUuid) overrides.delete(fixtureUuid); else overrides.clear(); changed(); },
     setMaster(value) { master = clamp(value); changed(); },
     get master() { return master; },

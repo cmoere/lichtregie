@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {adoptPatch, convertScenes, deskLight, deskMode, mergePrograms, plainCues, sceneToPreset, simpleLight} from "../public/desk-convert.mjs";
+import {adoptPatch, convertScenes, deskLight, deskMode, dropDoubles, mergePrograms, plainCues, sceneToPreset, simpleLight} from "../public/desk-convert.mjs";
 import {applyShowProgramming, ensureShowIds} from "../public/show-project.mjs";
 import {demoProject} from "../public/demo-project.mjs";
 import {createLightkeyEngine} from "../public/lightkey-engine.mjs";
@@ -147,4 +147,17 @@ test("Freigabe von zu Hause bringt das Pult mit und zeigt auf die Geräte vor Or
   const result = applyShowProgramming(installed, incoming);
   assert.deepEqual(Object.values(result.lightkey.fixtures).map(info => info.fixture).sort(), installed.fixtures.map(fixture => fixture.id).sort());
   assert.equal(Object.keys(result.lightkey.cues).length, 9);
+});
+
+test("Ein Gerät steht nur einmal im Pult; was Presets benutzen, bleibt", () => {
+  const program = {fixtures: {LK: {fixture: "a"}, leer: {fixture: "a", native: true}, benutzt: {fixture: "a", native: true}, einzeln: {fixture: "b", native: true}}, presets: {p: {fixtures: {benutzt: {}}}}};
+  assert.equal(dropDoubles(program), 1);
+  assert.deepEqual(Object.keys(program.fixtures), ["LK", "benutzt", "einzeln"]);
+  assert.equal(dropDoubles(program), 0);
+});
+
+test("Projektwechsel: das Pult wechselt zuerst, sonst schreibt es alte Seiten in das neue Projekt", async () => {
+  const {readFile} = await import("node:fs/promises");
+  const source = await readFile(new URL("../public/app.js", import.meta.url), "utf8"), body = source.slice(source.indexOf("function reloadProject("));
+  assert.ok(body.indexOf("lightkeyWorkspace?.reload(state.lightkey)") < body.indexOf("renderRig()"));
 });

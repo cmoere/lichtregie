@@ -377,6 +377,12 @@ function modifiers(value) {
   return result;
 }
 
+/** Only the stage of a project, to take it over into a desk that already knows the fixtures. */
+export function readStage(bytes) {
+  const {top} = readLightkeyArchive(bytes);
+  return stageLayout(list(top.stages).find(isObject), list(top.fixtureProfiles));
+}
+
 /** Reads the archive and builds {lightkey, profiles, fixtures, universes, report}. */
 export function importLightkeyProject(bytes, {fileName = "", existingUniverses = []} = {}) {
   const archive = readLightkeyArchive(bytes);
@@ -436,7 +442,7 @@ export function importLightkeyProject(bytes, {fileName = "", existingUniverses =
       const point = parseGeometry(value.center) ?? parseGeometry(value.position) ?? parseGeometry(value.rect);
       if (fixture && point) {
         collectFixture(fixture);
-        stage.positions[fixture.UUID] = {x: point.width != null ? point.x + point.width / 2 : point.x, y: point.width != null ? point.y + point.height / 2 : point.y};
+        stage.positions[fixture.UUID] = {x: point.width != null ? point.x + point.width / 2 : point.x, y: stage.height - (point.width != null ? point.y + point.height / 2 : point.y)};
       }
       for (const [key, item] of Object.entries(value)) if (key !== "fixture" && key !== "universe") visit(item, depth + 1, seen);
     };
@@ -618,7 +624,7 @@ export function importLightkeyProject(bytes, {fileName = "", existingUniverses =
   }).slice(0, 25);
   const lightkey = {format: lightkeyFormat, source: {fileName, appVersion: report.appVersion, importedAt: new Date().toISOString()},
     fixtures: lightkeyFixtures, presets, sequences, palette, cues, pages, bindings, ...(defaults ? {defaults} : {}),
-    settings: {panInversion: top.panAnglesIncludeInversion === true, bpm: 120, ...(colorFavorites.some(Boolean) ? {colorFavorites} : {})}, stage: {name: stage.name, width: stage.width, height: stage.height}, raw};
+    settings: {panInversion: top.panAnglesIncludeInversion === true, bpm: 120, ...(colorFavorites.some(Boolean) ? {colorFavorites} : {})}, stage: {name: stage.name, width: stage.width, height: stage.height, ...stageLayout(stageObject, list(top.fixtureProfiles))}, raw};
   fitStagePositions(fixtures, new Set(Object.keys(stage.positions).map(uuid => `lk-${uuid.toLowerCase()}`)),
     [...drawings, ...drawings.flatMap(item => item.a ? [item.a, item.b] : [])]);
   for (const fixture of fixtures) { fixture.x = Math.min(100, Math.max(0, fixture.x)); fixture.y = Math.min(100, Math.max(0, fixture.y)); }
@@ -667,6 +673,53 @@ const artworkKinds = [[/speaker|monitor/i, "speaker", "Lautsprecher"], [/drum/i,
 const hex = color => color && [color.r, color.g, color.b].every(Number.isFinite) &&
   !(color.r > 0.92 && color.g > 0.92 && color.b > 0.92) ? "#" + [color.r, color.g, color.b].map(value => Math.round(Math.min(1, Math.max(0, value)) * 255).toString(16).padStart(2, "0")).join("") : null;
 
+const profileBodies = {1: "spot", 2: "head", 5: "lamp", 9: "panel", 15: "bar"};
+/**
+ * The stage exactly as it is drawn in the project, for the preview of the desk: fixtures with place, size
+ * and direction of their light, trusses, areas, figures and texts. y grows downwards.
+ */
+export function stageLayout(stageObject, profileList = []) {
+  const profiles = new Map(profileList.filter(isObject).map(item => [id(item.UUID), item]));
+  const items = {}, drawings = [], round = value => Math.round(value * 1000) / 1000;
+  const corners = [];
+  for (const item of list(stageObject?.items).filter(isObject)) {
+    const kind = String(item.$class ?? ""), center = parseGeometry(item.center), size = parseGeometry(item.unrotatedSize);
+    if (!center) continue;
+    const base = {x: round(center.x), y: round(-center.y), width: round(size?.x ?? 9), height: round(size?.y ?? 9)};
+    corners.push([base.x, base.y]);
+    if (kind === "LXFixtureStageItem") {
+      const fixture = isObject(item.fixture) ? item.fixture : null, profile = profiles.get(id(fixture?.fixtureProfileUUID));
+      if (!fixture?.UUID) continue;
+      items[fixture.UUID] = {...base, ...(item.angle ? {rotation: round(-item.angle % 360)} : {}),
+        // Direction of the light: Lightkey counts anticlockwise from the right, the preview clockwise.
+        home: round(-(Number.isFinite(item.panHomeAngle) ? item.panHomeAngle : -Math.PI / 2)),
+        ...(item.panInverted ? {flip: true} : {}), ...(item.previewPerspective === 2 ? {away: true} : {}), ...(item.virtualBeamsHidden === true ? {hidden: true} : {}),
+        ...(profile?.beamSpread > 0 ? {spread: profile.beamSpread} : {}), ...(profileBodies[profile?.type] ? {body: profileBodies[profile.type]} : {})};
+      continue;
+    }
+    const turned = Number(item.angleCCW) ? {rotation: round(-item.angleCCW % 360)} : {};
+    const stroke = hex(item.strokeColor), fill = hex(item.fillColor);
+    if (kind.endsWith("TextCanvasItem")) {
+      const words = text(item.contents?.NSString ?? item.contents?.string ?? item.string ?? "").trim();
+      if (words) drawings.push({...base, ...turned, kind: "text", text: words.slice(0, 200)});
+    } else if (kind.endsWith("SplineCanvasItem")) {
+      const points = list(item.splineKnots).map(knot => parseGeometry(knot?.["NS.pointval"] ?? knot)).filter(Boolean).map(point => [round(point.x), round(-point.y)]);
+      if (points.length > 1) drawings.push({...base, kind: item.strokeType === 1 ? "truss" : "line", points, thick: Number(item.strokeWidth) || 1, ...(stroke ? {color: stroke} : {})});
+    } else if (kind.endsWith("ArcCanvasItem")) {
+      drawings.push({...base, ...turned, kind: item.strokeType === 1 ? "truss" : "line", arc: [round(-(Number(item.endAngle) || 90)), round(-(Number(item.startAngle) || 0))], thick: Number(item.strokeWidth) || 1, ...(stroke ? {color: stroke} : {})});
+    } else if (/Rect|Oval|Triangle/.test(kind)) {
+      drawings.push({...base, ...turned, kind: "area", ...(/Oval/.test(kind) ? {round: true} : {}), filled: Number(item.fillOpacity) > 0, ...(fill ? {color: fill} : {})});
+    } else if (kind.endsWith("ImageCanvasItem")) {
+      const artwork = String(item.artworkIdentifier ?? ""), figure = figures.find(([pattern]) => pattern.test(artwork))?.[1];
+      if (figure) drawings.push({...base, ...turned, kind: "figure", figure, ...(item.isFlippedHorizontally ? {mirror: true} : {})});
+    }
+  }
+  if (!Object.keys(items).length) return {};
+  const xs = corners.map(point => point[0]), ys = corners.map(point => point[1]);
+  return {items, drawings, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)].map(round)};
+}
+const figures = [[/speaker|monitor/i, "speaker"], [/drum/i, "drums"], [/guitar|bass/i, "guitar"], [/keyboard|piano/i, "keys"], [/desk|dj|lectern/i, "desk"], [/singer|vocal|micro|musician|person|people|dancer/i, "singer"]];
+
 export function stageDrawings(stageObject, stage) {
   const items = list(stageObject?.items).filter(isObject);
   const drawings = [];
@@ -678,7 +731,8 @@ export function stageDrawings(stageObject, stage) {
     if (!center) continue;
     const w = Math.max(0.5, (size?.x ?? 10) / stage.width * 100);
     const h = Math.max(0.5, (size?.y ?? 10) / stage.height * 100);
-    const base = {x: center.x / stage.width * 100, y: center.y / stage.height * 100, width: w, height: h,
+    // Lightkey counts upwards from the bottom of the stage, the plan downwards from the top.
+    const base = {x: center.x / stage.width * 100, y: 100 - center.y / stage.height * 100, width: w, height: h,
       rotation: Math.round(-(Number(item.angleCCW) || 0)) % 360};
     if (kind.endsWith("TextCanvasItem")) {
       const words = text(item.contents?.NSString ?? item.contents?.string ?? item.string ?? "").trim();
@@ -689,10 +743,10 @@ export function stageDrawings(stageObject, stage) {
       if (knots.length >= 2) {
         const [a, b] = [knots[0], knots.at(-1)];
         drawings.push({...base, kind: "line", name: "Linie", rotation: 0, color: hex(item.strokeColor),
-          a: {x: a.x / stage.width * 100, y: a.y / stage.height * 100}, b: {x: b.x / stage.width * 100, y: b.y / stage.height * 100}});
+          a: {x: a.x / stage.width * 100, y: 100 - a.y / stage.height * 100}, b: {x: b.x / stage.width * 100, y: 100 - b.y / stage.height * 100}});
       }
     } else if (kind.endsWith("ArcCanvasItem")) {
-      drawings.push({...base, kind: "arc", name: "Bogen", start: Number(item.startAngle) || 0, end: Number(item.endAngle) || 90, color: hex(item.strokeColor)});
+      drawings.push({...base, kind: "arc", name: "Bogen", start: -(Number(item.endAngle) || 90), end: -(Number(item.startAngle) || 0), color: hex(item.strokeColor)});
     } else if (kind.endsWith("RectCanvasItem")) {
       drawings.push({...base, kind: "area", name: "Fläche", color: hex(Number(item.fillOpacity) > 0 ? item.fillColor : item.strokeColor)});
     } else if (kind.endsWith("ImageCanvasItem")) {

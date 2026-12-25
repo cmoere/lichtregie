@@ -100,7 +100,8 @@ export function createLightkeyControl({engine, getProgram, selectPage, request, 
 
   // Keyboard
   function onKey(event, pressed) {
-    if (event.target.closest?.("input,textarea,select,[contenteditable=true]")) return;
+    // A control of the Design view that is being set by keys keeps its digits.
+    if (event.target.closest?.("input,textarea,select,[contenteditable=true],.dk-prop")) return;
     const modifiers = (event.shiftKey ? flags.shift : 0) | (event.ctrlKey ? flags.ctrl : 0) | (event.altKey ? flags.alt : 0) | (event.metaKey ? flags.meta : 0);
     if (learning?.source === "key" && pressed) {
       event.preventDefault();

@@ -45,7 +45,7 @@ export const helpTopics = [
       ["„Kein Stream Deck gefunden“ oder „konnte nicht geöffnet werden“",
         "Meist läuft die Elgato-Software noch im Hintergrund. Windows: Task-Manager öffnen (Strg + Umschalt + Esc) und „Stream Deck“ beenden. Mac: Aktivitätsanzeige öffnen und „Stream Deck“ beenden. Danach das Gerät aus- und wieder einstecken."],
       ["Auf den Tasten ist ein Schloss",
-        "Die Bedienung ist nicht freigegeben, die DMX-Ausgabe läuft nicht, der Notfallmodus ist aktiv oder das Lichtpult ist gesperrt. Der Statustext unten links nennt den Grund, sobald du eine Taste drückst."],
+        "Die Bedienung ist nicht freigegeben, die DMX-Ausgabe läuft nicht, der Notfallmodus ist aktiv oder das Lichtpult ist gesperrt. Eine Meldung am unteren Rand nennt den Grund, sobald du eine Taste drückst."],
       ["Die Verbindung bricht ab",
         "Anderes Kabel oder anderen USB-Anschluss probieren, möglichst direkt am Rechner. Nach dem Wiedereinstecken verbindet sich PGB Light von selbst."],
       ["Cues reagieren, aber die Bühne nicht",
@@ -135,9 +135,9 @@ export const helpTopics = [
     intro: "PGB Light liest Projekte aus Lightkey (.lightkeyproj) und übernimmt Geräte, Presets, Sequenzen, Cues und Live-Seiten.",
     steps: [
       {title: "Lichtpult öffnen", icon: "play", text: "In der oberen Menüleiste auf „Live“ klicken.", actions: [["Lichtpult öffnen", "live", "play"]]},
-      {title: "Projekt importieren", icon: "upload", text: "Oben rechts „Optionen → Lightkey-Projekt importieren“ wählen und die .lightkeyproj-Datei auswählen. Die Abfrage mit der Zahl der Geräte, Presets und Cues bestätigen."},
-      {title: "Importbericht lesen", icon: "file", text: "Der Bericht zeigt, was übernommen, angenähert oder nur gespeichert wurde. Du findest ihn später unter „Optionen → Importbericht“."},
-      {title: "Ausrichtung prüfen", icon: "move", text: "Moving Heads in der Design-Ansicht unter „Position → Fein einstellen → Montage“ auf stehend oder hängend stellen und an der Anlage prüfen."},
+      {title: "Projekt importieren", icon: "upload", text: "Oben rechts „Ansicht und Optionen → Lightkey-Projekt importieren“ wählen und die .lightkeyproj-Datei auswählen. Die Abfrage mit der Zahl der Geräte, Presets und Cues bestätigen."},
+      {title: "Importbericht lesen", icon: "file", text: "Der Bericht zeigt, was übernommen, angenähert oder nur gespeichert wurde. Du findest ihn später unter „Ansicht und Optionen → Importbericht“."},
+      {title: "Ausrichtung prüfen", icon: "move", text: "Moving Heads in der Design-Ansicht unter „Position → Montage“ auf stehend oder hängend stellen und an der Anlage prüfen."},
       {title: "Auf die Anlage geben", icon: "plug", text: "DMX-Interface anstecken. Die Ausgabe startet von selbst."}
     ],
     problems: [["Adressen überschneiden sich", "PGB Light legt neue Geräte dann auf Wunsch in freie virtuelle Universen. Prüfe danach den Patch."]],

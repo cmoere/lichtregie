@@ -1,189 +1,9 @@
-import {button, el, hex, iconButton, named} from "./lightkey-ui.mjs";
+import {el} from "./lightkey-ui.mjs";
 import {localize} from "./i18n.mjs";
 import {elementsIn, snapToNeighbours} from "./desk-edit.mjs";
 
-/* Parts of the lighting desk window: the preview of the stage that is always visible, the divider
-   below it, labels that fit into their buttons, and moving live elements with the mouse. */
-
-/** Largest scale that shows all points; the plan is schematic, so one axis may stretch a little. */
-export function previewLayout(points, {width, height, stage, margin = 34, stretch = 3}) {
-  const at = points.map(({x, y}) => [x / 100 * stage.width, y / 100 * stage.height]);
-  if (!at.length || width < 1 || height < 1) return {x: value => value / 100 * width, y: value => value / 100 * height, scale: 1};
-  const xs = at.map(point => point[0]), ys = at.map(point => point[1]);
-  const [left, right, top, bottom] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-  const room = [Math.max(1, width - 2 * margin), Math.max(1, height - 2 * margin)];
-  const wide = Math.max(right - left, 1), high = Math.max(bottom - top, 1);
-  const scale = Math.min(room[0] / wide, room[1] / high, 3);
-  const [sx, sy] = [Math.min(room[0] / wide, scale * stretch), Math.min(room[1] / high, scale * stretch)];
-  return {scale, x: value => width / 2 + (value / 100 * stage.width - (left + right) / 2) * sx, y: value => height / 2 + (value / 100 * stage.height - (top + bottom) / 2) * sy};
-}
-
-/** Which labels can be shown without covering each other: rectangles [{x, y, width, height}] → [boolean]. */
-export function freeLabels(boxes) {
-  const shown = [];
-  return boxes.map(box => {
-    const free = shown.every(other => box.x + box.width <= other.x || other.x + other.width <= box.x || box.y + box.height <= other.y || other.y + other.height <= box.y);
-    if (free) shown.push(box);
-    return free;
-  });
-}
-
-/** Preview with virtual beams. selection() returns the ordered Set, select(Set) stores it. */
-export function createPreview({getProgram, getFixtures, getObjects, cellsOf, selection, select, selectable, onOpen}) {
-  const node = el("section", "", "lk-preview");
-  node.setAttribute("aria-label", localize("Vorschau der Bühne"));
-  const objects = el("div", "", "lk-preview-objects");
-  const field = el("div", "", "lk-preview-field");
-  const state = el("span", "", "lk-preview-state");
-  const tools = el("div", "", "lk-preview-tools");
-  const frame = el("i", "", "lk-preview-frame");
-  frame.hidden = true;
-  tools.append(button("Alle auswählen", () => select(new Set(entries.map(item => item.uuid)))), button("Auswahl aufheben", () => select(new Set())));
-  const zoomBox = el("div", "", "lk-preview-zoom");
-  const view = {zoom: 1, x: .5, y: .5}; // enlarged part of the stage: centre in shares of the window
-  const zoomTo = (next, at = [.5, .5]) => {
-    const zoom = Math.min(6, Math.max(1, next));
-    // The point under the pointer stays where it is.
-    view.x += (at[0] - .5) * (1 / view.zoom - 1 / zoom);
-    view.y += (at[1] - .5) * (1 / view.zoom - 1 / zoom);
-    view.zoom = zoom;
-    limitView();
-    layout();
-  };
-  const limitView = () => { const half = .5 / view.zoom; view.x = Math.min(1 - half, Math.max(half, view.x)); view.y = Math.min(1 - half, Math.max(half, view.y)); };
-  const zoomOut = iconButton("Vorschau verkleinern", "minus", () => zoomTo(view.zoom / 1.4)), zoomAll = button("100 %", () => { Object.assign(view, {x: .5, y: .5}); zoomTo(1); }), zoomIn = iconButton("Vorschau vergrößern", "plus", () => zoomTo(view.zoom * 1.4));
-  zoomAll.title = localize("Ganze Bühne zeigen");
-  zoomBox.append(zoomOut, zoomAll, zoomIn);
-  node.append(objects, field, frame, state, tools, zoomBox);
-  node.addEventListener("wheel", event => {
-    // Pinching and Ctrl or Cmd with the wheel zooms; the wheel alone moves the enlarged stage.
-    if (!event.ctrlKey && !event.metaKey && view.zoom === 1) return;
-    event.preventDefault();
-    const box = node.getBoundingClientRect();
-    if (event.ctrlKey || event.metaKey) return zoomTo(view.zoom * Math.exp(-event.deltaY * (Math.abs(event.deltaY) < 40 ? .012 : .003)), [(event.clientX - box.left) / box.width, (event.clientY - box.top) / box.height]);
-    view.x += event.deltaX / box.width / view.zoom;
-    view.y += event.deltaY / box.height / view.zoom;
-    limitView();
-    layout();
-  }, {passive: false});
-  let entries = [], signature = "";
-
-  function refresh() {
-    const program = getProgram(), fixtures = new Map(getFixtures().map(item => [item.id, item]));
-    const list = Object.entries(program.fixtures).flatMap(([uuid, info]) => { const fixture = fixtures.get(info.fixture); return fixture ? [{uuid, fixture, cells: cellsOf(uuid)}] : []; });
-    const next = JSON.stringify([list.map(({uuid, fixture, cells}) => [uuid, fixture.x, fixture.y, fixture.shortName, fixture.name, fixture.rotation, cells]), getObjects(), program.stage]);
-    if (next !== signature) { signature = next; build(list); }
-    const chosen = [...selection()];
-    const can = selectable();
-    for (const item of entries) {
-      const index = chosen.indexOf(item.uuid);
-      item.node.setAttribute("aria-pressed", String(index >= 0));
-      item.node.tabIndex = can ? 0 : -1;
-      item.order.textContent = index >= 0 && chosen.length > 1 ? String(index + 1) : "";
-      item.order.hidden = !item.order.textContent;
-    }
-    node.dataset.selectable = String(can);
-    tools.hidden = !can || !entries.length;
-  }
-  function build(list) {
-    entries = list.map(({uuid, fixture, cells}) => {
-      const item = button("", event => {
-        if (!selectable()) return;
-        const set = event.shiftKey || event.metaKey || event.ctrlKey ? new Set(selection()) : new Set();
-        if (set.has(uuid)) set.delete(uuid); else set.add(uuid);
-        select(set);
-      }, "lk-fixture");
-      item.addEventListener("dblclick", () => { if (selectable()) onOpen(); });
-      item.dataset.uuid = uuid;
-      let light;
-      if (cells > 1) {
-        light = el("span", "", "lk-cells");
-        for (let index = 0; index < cells; index++) light.append(el("i", "", "lk-cell"));
-        light.style.rotate = `${(fixture.rotation || 0) % 180}deg`;
-      } else light = el("i", "", "lk-beam");
-      const name = named("span", fixture.shortName || fixture.name, "lk-name");
-      const order = el("b", "", "lk-order");
-      item.append(light, name, order);
-      item.setAttribute("aria-label", fixture.name);
-      item.title = fixture.name;
-      return {uuid, fixture, node: item, name, order, cells: cells > 1 ? [...light.children] : null, beam: cells > 1 ? null : light};
-    });
-    field.replaceChildren(...entries.map(item => item.node));
-    objects.replaceChildren(...getObjects().filter(item => ["stage", "steps", "platform", "altar", "lectern", "pulpit", "truss"].includes(item.kind)).map(item => {
-      const box = el("i");
-      box.object = item;
-      return box;
-    }));
-    layout();
-  }
-  function layout() {
-    const {clientWidth: width, clientHeight: height} = node;
-    if (!width || !height || !entries.length) return;
-    const stage = {width: getProgram().stage?.width || 800, height: getProgram().stage?.height || 600};
-    const whole = previewLayout(entries.map(item => item.fixture), {width, height, stage});
-    const place = {x: value => (whole.x(value) / width - view.x) * view.zoom * width + width / 2, y: value => (whole.y(value) / height - view.y) * view.zoom * height + height / 2};
-    node.style.setProperty("--beam-size", `${Math.round(Math.min(130, Math.max(54, height * 0.32)) * Math.sqrt(view.zoom))}px`);
-    zoomAll.lastChild.textContent = `${Math.round(view.zoom * 100)} %`;
-    zoomOut.disabled = view.zoom <= 1; zoomIn.disabled = view.zoom >= 6;
-    for (const item of entries) { item.node.style.left = `${place.x(item.fixture.x)}px`; item.node.style.top = `${place.y(item.fixture.y)}px`; }
-    for (const box of objects.children) {
-      const {x, y, width: w, height: h} = box.object;
-      Object.assign(box.style, {left: `${place.x(x)}px`, top: `${place.y(y)}px`, width: `${place.x(x + w) - place.x(x)}px`, height: `${place.y(y + h) - place.y(y)}px`});
-    }
-    // Labels that would cover another one appear when pointing at the fixture or selecting it.
-    const free = freeLabels(entries.map(item => item.name.getBoundingClientRect()));
-    entries.forEach((item, index) => { item.node.dataset.crowded = String(!free[index]); });
-  }
-  new ResizeObserver(layout).observe(node);
-
-  // Drag a frame over free space to select several fixtures.
-  let drag = null;
-  node.addEventListener("pointerdown", event => {
-    if (event.button !== 0 || !selectable() || event.target.closest("button")) return;
-    const box = node.getBoundingClientRect();
-    drag = {id: event.pointerId, box, x: event.clientX - box.left, y: event.clientY - box.top, add: event.shiftKey, moved: false};
-    node.setPointerCapture(event.pointerId);
-  });
-  const corners = event => {
-    const x = Math.min(drag.box.width, Math.max(0, event.clientX - drag.box.left)), y = Math.min(drag.box.height, Math.max(0, event.clientY - drag.box.top));
-    return {left: Math.min(x, drag.x), top: Math.min(y, drag.y), right: Math.max(x, drag.x), bottom: Math.max(y, drag.y)};
-  };
-  node.addEventListener("pointermove", event => {
-    if (drag?.id !== event.pointerId) return;
-    const area = corners(event);
-    drag.moved ||= area.right - area.left > 4 || area.bottom - area.top > 4;
-    frame.hidden = !drag.moved;
-    Object.assign(frame.style, {left: `${area.left}px`, top: `${area.top}px`, width: `${area.right - area.left}px`, height: `${area.bottom - area.top}px`});
-  });
-  const finish = event => {
-    if (drag?.id !== event.pointerId) return;
-    const area = corners(event), {moved, add} = drag;
-    drag = null;
-    frame.hidden = true;
-    if (event.type === "pointercancel") return;
-    const inside = moved ? entries.filter(item => { const x = parseFloat(item.node.style.left), y = parseFloat(item.node.style.top); return x >= area.left && x <= area.right && y >= area.top && y <= area.bottom; }).map(item => item.uuid) : [];
-    if (moved || selection().size) select(new Set([...(add ? selection() : []), ...inside]));
-  };
-  node.addEventListener("pointerup", finish);
-  node.addEventListener("pointercancel", finish);
-
-  return {
-    node, refresh, layout,
-    get count() { return entries.length; },
-    label(text) { if (state.textContent !== text) state.textContent = text; },
-    paint(values, master) {
-      for (const item of entries) {
-        const value = values[item.uuid] ?? {};
-        const paint = (target, part) => {
-          target.style.setProperty("--beam", hex(part.color ?? value.color ?? [1, 1, 1]));
-          target.style.setProperty("--beam-level", String((part.intensity ?? value.intensity ?? 0) * master));
-        };
-        if (item.beam) paint(item.beam, value);
-        else item.cells.forEach((cell, index) => paint(cell, value.cells?.[index] ?? value));
-      }
-    }
-  };
-}
+/* Parts of the lighting desk window: the divider below the preview, labels that fit into their
+   buttons, and moving live elements with the mouse. */
 
 /** Divider between preview and controls; share is the height of the preview (0–1). */
 export function createDivider(area, {share, onChange}) {
@@ -218,15 +38,16 @@ export function createDivider(area, {share, onChange}) {
   return {node, update() { current = set(share(), false); }};
 }
 
-/** Shrinks the text of cue buttons until it fits; long names wrap to several lines. */
-export function fitLabels(nodes) {
-  for (const node of nodes) {
-    const text = node.querySelector(".lk-cue-name");
-    if (!text) continue;
-    for (const size of [13, 12, 11, 10, 9, 8]) {
-      node.style.fontSize = `${size}px`;
-      if (text.scrollHeight <= node.clientHeight - 2 && text.scrollWidth <= node.clientWidth) break;
-    }
+/** Text of the cue buttons: one size for the whole page, smaller only where a name would not fit; long names wrap. */
+export function fitLabels(nodes, size = 13) {
+  const texts = [...nodes].map(node => [node, node.querySelector(".lk-cue-name")]).filter(item => item[1]);
+  let open = texts;
+  for (const share of [1, .88, .78, .68, .6, .52, .45]) {
+    const next = Math.max(6, Math.round(size * share * 2) / 2);
+    // First write, then read: the browser lays the page out once per step.
+    for (const [node] of open) node.style.fontSize = `${next}px`;
+    open = open.filter(([node, text]) => text.scrollHeight > node.clientHeight || text.scrollWidth > node.clientWidth - 10);
+    if (!open.length) break;
   }
 }
 

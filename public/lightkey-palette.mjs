@@ -135,19 +135,39 @@ export function createPaletteEditor({getProgram, engine, persist, render, status
   const add = el("details", "", "lk-add");
   const addList = el("div", "", "lk-menu");
   const adding = run => () => { add.open = false; run(); };
-  addList.append(button("Neue Gruppe", adding(newGroup), "", "folder"), button("Neue Sequenz", adding(newSequence), "", "play"), button("Neuer Effekt", adding(chooseEffect), "", "effect"),
+  addList.append(button("Neue Gruppe", adding(newGroup), "", "group"), button("Neue Sequenz", adding(newSequence), "", "play"), button("Neuer Effekt", adding(chooseEffect), "", "effect"),
     button("Bühne als Preset speichern", adding(capture), "", "copy"), document.createElement("hr"),
     button("Nicht verwendete zeigen", adding(() => { onlyUnused = true; render(); }), "", "eye"),
     button("Presets importieren …", adding(importFile), "", "upload"), button("Alle Presets exportieren", adding(() => exportFile(flatten(program().palette).filter(node => node.kind !== "group").map(node => node.id))), "", "download"));
-  const addLabel = el("summary", "Neu");
+  const addLabel = el("summary", "", "dk-tool");
+  attachIcon(addLabel, "more");
+  addLabel.title = localize("Palette bearbeiten");
+  addLabel.setAttribute("aria-label", localize("Palette bearbeiten"));
   add.append(addLabel, addList);
   document.addEventListener("pointerdown", event => { if (!add.contains(event.target)) add.open = false; });
   add.addEventListener("keydown", event => { if (event.key === "Escape") { add.open = false; addLabel.focus(); } });
-  sideHead.append(el("b", "Presets"), el("span", "", "lk-spacer"), iconButton("Alle Presets aus", "close", () => {
-    for (const node of flatten(program().palette)) { engine.setPreset(node.id, false); engine.setSequence(node.id, false); }
+  const allOff = iconButton("Alle Presets aus", "close", () => { only(null); render(); }, "dk-tool");
+  sideHead.append(search, allOff, add);
+  side.append(sideHead, unusedBar, treeColumn);
+  /** Switches everything in the palette off, except this one. */
+  function only(id) {
+    for (const node of flatten(program().palette)) if (node.id !== id) { if (engine.presetActive(node.id)) engine.setPreset(node.id, false); if (engine.sequenceActive(node.id)) engine.setSequence(node.id, false); }
+  }
+  let anchor = null; // entry a range (Shift) starts from
+  function press(node, event) {
+    const active = node.kind === "preset" ? engine.presetActive(node.id) : engine.sequenceActive(node.id), set = (item, on) => item.kind === "preset" ? engine.setPreset(item.id, on) : engine.setSequence(item.id, on);
+    const rows = [...treeColumn.querySelectorAll("[data-entry]")].filter(row => row.offsetParent), from = rows.findIndex(row => row.dataset.entry === anchor), to = rows.findIndex(row => row.dataset.entry === node.id);
+    if (event.shiftKey && from >= 0 && to >= 0) for (const row of rows.slice(Math.min(from, to), Math.max(from, to) + 1)) set({id: row.dataset.entry, kind: row.dataset.kind}, true);
+    else if (event.metaKey || event.ctrlKey || locate(node.id)?.parent?.exclusive) set(node, !active);
+    else {
+      // A click shows just this one; on the only active one it switches off.
+      const others = flatten(program().palette).some(item => item.id !== node.id && (engine.presetActive(item.id) || engine.sequenceActive(item.id)));
+      only(node.id);
+      set(node, !active || others);
+    }
+    anchor = node.id;
     render();
-  }), add);
-  side.append(sideHead, search, unusedBar, treeColumn);
+  }
 
   function choose(next) {
     selected = next;
@@ -159,12 +179,15 @@ export function createPaletteEditor({getProgram, engine, persist, render, status
     const words = search.value.trim().toLocaleLowerCase();
     const matches = node => node.kind === "group" ? node.children.some(matches) || node.name.toLocaleLowerCase().includes(words)
       : (((node.kind === "preset" ? program().presets : program().sequences)[node.id])?.name ?? "").toLocaleLowerCase().includes(words);
-    const only = nodes => !words ? nodes : nodes.filter(matches).map(node => node.kind === "group" && node.children.some(matches) ? {...node, children: only(node.children)} : node);
+    const found = nodes => !words ? nodes : nodes.filter(matches).map(node => node.kind === "group" && node.children.some(matches) ? {...node, children: found(node.children)} : node);
     unusedBar.hidden = !onlyUnused;
     const free = onlyUnused ? unused() : null;
     const keep = list => list.flatMap(node => node.kind !== "group" ? free.has(node.id) ? [node] : [] : keep(node.children).length ? [{...node, children: keep(node.children)}] : []);
-    const nodes = only(free ? keep(program().palette) : program().palette);
+    const nodes = found(free ? keep(program().palette) : program().palette);
+    const scroll = treeColumn.scrollTop;
     treeColumn.replaceChildren(...(nodes.length ? [tree(nodes, locked, Boolean(words))] : [el("p", words || onlyUnused ? "Kein Preset gefunden." : "Noch keine Presets. Stelle Geräte in der Design-Ansicht ein und speichere sie als Preset, oder lege einen Effekt an.", "lk-empty")]));
+    treeColumn.scrollTop = scroll;
+    allOff.disabled = !flatten(program().palette).some(node => engine.presetActive(node.id) || engine.sequenceActive(node.id));
   }
   /** After an undo the edited entry may be gone. */
   function prune() {
@@ -240,7 +263,7 @@ export function createPaletteEditor({getProgram, engine, persist, render, status
   function mark(item, kind) {
     const node = el("i", "", "lk-mark");
     const {colors, features} = look(item);
-    if (kind === "sequence") attachIcon(node, "play");
+    if (kind === "sequence") attachIcon(node, "refresh");
     else if (colors.length) node.style.background = colors.length === 1 ? colors[0] : `conic-gradient(${colors.map((color, index) => `${color} ${index / colors.length * 100}% ${(index + 1) / colors.length * 100}%`).join(",")})`;
     else attachIcon(node, item?.effects?.length ? "effect" : features.has("PanTilt") ? "move" : features.has("Intensity") ? "sun" : "faders");
     return node;
@@ -254,8 +277,9 @@ export function createPaletteEditor({getProgram, engine, persist, render, status
         const details = el("details");
         details.open = all || !closed.has(node.id);
         details.addEventListener("toggle", () => { if (all) return; if (details.open) closed.delete(node.id); else closed.add(node.id); });
-        const summary = el("summary");
-        summary.append(named("span", node.name));
+        const summary = el("summary"), folder = el("i", "", "lk-mark");
+        attachIcon(folder, "group");
+        summary.append(folder, named("span", node.name));
         if (node.exclusive) summary.append(el("small", "nur eines aktiv", "lk-badge"));
         if (!locked) summary.append(iconButton("Gruppe bearbeiten", "edit", event => { event.preventDefault(); choose({kind: "group", id: node.id}); }, "lk-icon lk-edit"));
         if (selected?.id === node.id) summary.dataset.selected = "true";
@@ -266,10 +290,13 @@ export function createPaletteEditor({getProgram, engine, persist, render, status
         const item = node.kind === "preset" ? program().presets[node.id] : program().sequences[node.id];
         const active = node.kind === "preset" ? engine.presetActive(node.id) : engine.sequenceActive(node.id);
         const row = el("div", "", "lk-row");
-        const entry = button("", () => {
-          if (node.kind === "preset") engine.togglePreset(node.id); else engine.toggleSequence(node.id);
-          render();
-        }, "lk-preset");
+        const entry = button("", event => press(node, event), "lk-preset");
+        entry.dataset.entry = node.id;
+        entry.dataset.kind = node.kind;
+        if (!locked && item) entry.addEventListener("dblclick", () => {
+          // The second click of a double click must not leave the preset switched off.
+          if (node.kind === "preset" && !item.effects?.length && Object.keys(item.fixtures ?? {}).length) openDesign(node.id); else choose({kind: node.kind, id: node.id});
+        });
         const name = item ? named("span", item.name) : el("span", "fehlt");
         entry.append(mark(item, node.kind), name);
         entry.setAttribute("aria-pressed", String(active));
@@ -283,6 +310,13 @@ export function createPaletteEditor({getProgram, engine, persist, render, status
         // While a live page is being edited, a preset can be dropped there as a new cue button.
         if (!locked) { entry.draggable = true; entry.addEventListener("dragstart", event => { event.dataTransfer.setData("application/x-pgb-preset", JSON.stringify({kind: node.kind, id: node.id})); event.dataTransfer.effectAllowed = "copy"; }); }
         row.append(entry);
+        if (node.kind === "sequence" && item) {
+          const time = el("small", "", "lk-time");
+          time.textContent = item.beatControlled ? `${(item.beatMultiplier || 24) / 24} ♩` : `${Math.round((item.hold + item.crossfade) * 10) / 10} s`;
+          const play = iconButton(active ? "Sequenz anhalten" : "Sequenz abspielen", active ? "stop" : "play", () => { engine.toggleSequence(node.id); render(); }, "lk-play");
+          play.setAttribute("aria-pressed", String(active));
+          row.append(time, play);
+        }
         if (!locked) row.append(iconButton(node.kind === "preset" ? "Preset bearbeiten" : "Sequenz bearbeiten", "edit", () => choose({kind: node.kind, id: node.id}), "lk-icon lk-edit"));
         if (selected?.id === node.id) row.dataset.selected = "true";
         if (!locked) { dropTarget(row, node); row.addEventListener("contextmenu", event => entryMenu(event, node)); }
@@ -300,7 +334,6 @@ export function createPaletteEditor({getProgram, engine, persist, render, status
     else if (selected.kind === "preset") presetEditor(aside);
     else if (selected.kind === "sequence") sequenceEditor(aside);
     else if (selected.kind === "effect") effectEditor(aside);
-    aside.append(button("Schließen", () => choose(null), "lk-close", "close"));
     return aside;
   }
 
@@ -365,7 +398,6 @@ export function createPaletteEditor({getProgram, engine, persist, render, status
     const data = program();
     const preset = data.presets[selected.id];
     const id = selected.id;
-    aside.append(el("h3", "Preset bearbeiten"));
     const inputs = nameAndGroup(aside, preset.name, id);
     const fixtures = Object.keys(preset.fixtures ?? {});
     const features = [...new Set(Object.values(preset.fixtures ?? {}).flatMap(value => value.features ?? []))];
@@ -626,7 +658,11 @@ export function createPaletteEditor({getProgram, engine, persist, render, status
   }
 
   return {
-    sidebar,
+    sidebar, newSequence, newGroup,
+    /** Puts a new entry into the chosen group, else at the end. */
+    place(node) { addNode(node); },
+    focusSearch() { search.focus(); search.select(); },
+    close() { selected = null; },
     /** Editor of the chosen group, preset, sequence or effect; null when nothing is chosen. */
     editor: () => selected ? editor() : null,
     createEffect,

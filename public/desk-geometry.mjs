@@ -1,0 +1,169 @@
+/* Pure geometry of the desk preview: where fixtures stand, where their light goes, where labels fit.
+   World units are the points of a stage drawing (a spotlight is 9 wide); y grows downwards. */
+
+const clamp = (value, low = 0, high = 1) => Math.min(high, Math.max(low, value));
+export const iconSize = 9;
+const metre = 12; // world units for one metre of the room plan
+
+const turn = Math.PI * 2;
+/** Angle between -180° and 180°. */
+export const wrapAngle = value => { const rest = ((value + Math.PI) % turn + turn) % turn - Math.PI; return rest === -Math.PI ? Math.PI : rest; };
+
+/** Same direction as `angle`, in the turn closest to `current`, inside of ±limit. */
+export function nearestTurn(angle, current, limit) {
+  let best = null;
+  for (let k = -3; k <= 3; k++) {
+    const value = angle + k * turn;
+    if (Math.abs(value) > limit + 1e-9) continue;
+    if (best === null || Math.abs(value - current) < Math.abs(best - current)) best = value;
+  }
+  return best ?? clamp(current, -limit, limit);
+}
+
+/** Bodies the preview can draw. */
+export function bodyKind(type, cells = 1, moving = false) {
+  if (moving || /moving|scanner/.test(type ?? "")) return "head";
+  if (/bar|strip|tube/.test(type ?? "")) return "bar";
+  if (/panel|matrix|blinder/.test(type ?? "")) return "panel";
+  if (/halogen|bulb|fresnel|profile|follow|dimmer/.test(type ?? "")) return "lamp";
+  return cells > 4 ? "bar" : "spot";
+}
+
+/**
+ * Stage of the preview: every fixture with position, direction of its light and size.
+ * Own places of the desk (`stage.items`, from an imported stage or from "Bearbeiten") come first,
+ * other fixtures stand where the room plan has them.
+ */
+export function stageItems(program, fixtures, {room, cellsOf = () => 1} = {}) {
+  const own = program.stage?.items ?? {}, byId = new Map(fixtures.map(item => [item.id, item]));
+  const placed = Object.keys(own).length > 0;
+  return Object.entries(program.fixtures ?? {}).flatMap(([uuid, info]) => {
+    const fixture = byId.get(info.fixture);
+    if (!fixture) return [];
+    const at = own[uuid], cells = Math.max(1, cellsOf(uuid)), moving = Boolean(info.map?.pan && info.map?.tilt);
+    const type = fixture.definition?.type ?? fixture.type ?? fixture.profile ?? "";
+    const kind = at?.body ?? bodyKind(type, cells, moving);
+    const spot = at && Number.isFinite(at.x) ? at : planSpot(fixture, room, placed ? program.stage : null);
+    const wide = kind === "bar" ? 26 : kind === "panel" ? 12 : iconSize, high = kind === "bar" ? 4 : kind === "panel" ? 7 : iconSize;
+    return [{uuid, fixture, cells, moving, kind, name: fixture.shortName || fixture.name, x: spot.x, y: spot.y,
+      width: at?.width > 0 ? at.width : wide, height: at?.height > 0 ? at.height : high, rotation: at?.rotation ?? fixture.rotation ?? 0,
+      home: Number.isFinite(at?.home) ? at.home : Math.PI / 2, flip: at?.flip === true, away: at?.away === true, spread: at?.spread > 0 ? at.spread : 0, hidden: at?.hidden === true}];
+  });
+}
+/** Place from the room plan. Next to an imported stage new fixtures line up below it. */
+function planSpot(fixture, room, stage) {
+  const x = (fixture.x ?? 50) / 100, y = (fixture.y ?? 50) / 100;
+  if (stage?.box) return {x: stage.box[0] + x * stage.box[2], y: stage.box[1] + stage.box[3] + 14 + y * 16};
+  return {x: x * (room?.width ?? 12) * metre, y: y * (room?.depth ?? 8) * metre};
+}
+
+/** Objects of the room plan as drawings of the preview (same units). */
+export function planDrawings(objects, room) {
+  const w = (room?.width ?? 12) * metre / 100, d = (room?.depth ?? 8) * metre / 100;
+  const figures = {speaker: "speaker", sub: "speaker", drums: "drums", person: "singer", piano: "keys", lectern: "desk", pulpit: "desk"};
+  return (objects ?? []).flatMap(item => {
+    const base = {x: (item.x + item.width / 2) * w, y: (item.y + item.height / 2) * d, width: item.width * w, height: item.height * d, rotation: item.rotation ?? 0};
+    if (["truss", "trusstower", "pipe"].includes(item.kind)) return [{...base, kind: "truss"}];
+    if (["stage", "steps", "platform", "riser", "altar"].includes(item.kind)) return [{...base, kind: "area", soft: true}];
+    if (item.kind === "line") return [{...base, kind: "line", thick: 1}];
+    if (item.kind === "text" && item.text) return [{...base, kind: "text", text: item.text}];
+    const figure = item.kind === "person" && /gitar|guitar|bass/i.test(item.name) ? "guitar" : figures[item.kind];
+    return figure ? [{...base, kind: "figure", figure}] : [];
+  });
+}
+
+/** World → window: everything visible, never distorted. view = {zoom, x, y}: centre in shares of the window. */
+export function fitView(boxes, {width, height, margin = 30, view = {zoom: 1, x: .5, y: .5}, most = 4.5}) {
+  let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const box of boxes) {
+    left = Math.min(left, box.x - box.width / 2); right = Math.max(right, box.x + box.width / 2);
+    top = Math.min(top, box.y - box.height / 2); bottom = Math.max(bottom, box.y + box.height / 2);
+  }
+  if (!Number.isFinite(left)) [left, top, right, bottom] = [0, 0, 100, 60];
+  const scale = Math.max(.05, Math.min((width - 2 * margin) / Math.max(1, right - left), (height - 2 * margin) / Math.max(1, bottom - top), most)) * view.zoom;
+  const [cx, cy] = [(left + right) / 2 + (view.x - .5) * width / (scale / view.zoom), (top + bottom) / 2 + (view.y - .5) * height / (scale / view.zoom)];
+  return {scale, x: value => (value - cx) * scale + width / 2, y: value => (value - cy) * scale + height / 2,
+    worldX: value => (value - width / 2) / scale + cx, worldY: value => (value - height / 2) / scale + cy};
+}
+
+/**
+ * Light of a fixture in the preview. Tilt 0 points away from the viewer (no visible beam), 90° lies flat.
+ * Returns {angle (0 = right, clockwise), length 0…1, spread (full angle)}; null when it is dark.
+ */
+export function beamOf(item, value, level) {
+  if (!(level > .004) || value.shutter === 0) return null;
+  const spread = value.zoom !== undefined ? (8 + clamp(value.zoom) * 47) * Math.PI / 180 : (item.spread || (item.kind === "lamp" ? 40 : 26)) * Math.PI / 180;
+  if (!item.moving) return {angle: item.home, length: item.away ? .5 : 1, spread};
+  const reach = Math.sin(value.tilt ?? Math.PI / 2);
+  const angle = headAngle(item, value.pan ?? 0) + (reach < 0 ? Math.PI : 0);
+  return {angle: wrapAngle(angle), length: Math.max(.16, Math.abs(reach)), spread};
+}
+/** Direction on screen for a pan value, and back. */
+export const headAngle = (item, pan) => item.home + (item.flip ? pan : -pan);
+export const headPan = (item, angle) => item.flip ? angle - item.home : item.home - angle;
+
+/** Best side for each label so that names cover neither fixtures nor each other. boxes: [{x, y, r, width, height}] (pixels). */
+export function placeLabels(boxes, window = {width: Infinity, height: Infinity}) {
+  const overlap = (a, b) => Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
+  const bodies = boxes.map(({x, y, r, rx = r, ry = r}) => [x - rx, y - ry, x + rx, y + ry]);
+  const taken = [];
+  return boxes.map((box, index) => {
+    const {x, y, width, height, r, rx = r, ry = r} = box, gap = 2;
+    const spots = {
+      top: [x - width / 2, y - ry - gap - height, x + width / 2, y - ry - gap], bottom: [x - width / 2, y + ry + gap, x + width / 2, y + ry + gap + height],
+      right: [x + rx + gap, y - height / 2, x + rx + gap + width, y + height / 2], left: [x - rx - gap - width, y - height / 2, x - rx - gap, y + height / 2]
+    };
+    let best = null;
+    for (const [side, spot] of Object.entries(spots)) {
+      let cost = 0;
+      for (const other of taken) cost += overlap(spot, other) * 2;
+      bodies.forEach((body, at) => { if (at !== index) cost += overlap(spot, body); });
+      if (spot[0] < 0 || spot[1] < 0 || spot[2] > window.width || spot[3] > window.height) cost += width * height;
+      if (!best || cost < best.cost - .01) best = {side, cost, spot};
+    }
+    taken.push(best.spot);
+    return {side: best.side, crowded: best.cost > width * height * .45};
+  });
+}
+
+/** Next fixture in the direction of an arrow key. */
+export function neighbour(items, from, direction) {
+  const [dx, dy] = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]}[direction];
+  let best = null;
+  for (const item of items) {
+    if (item === from) continue;
+    const along = (item.x - from.x) * dx + (item.y - from.y) * dy, aside = Math.abs((item.x - from.x) * dy) + Math.abs((item.y - from.y) * dx);
+    if (along <= .5) continue;
+    // What lies more beside than ahead only counts when nothing else is there.
+    const cost = along + aside * 2.2 + (aside > along * 2 ? 1e6 : 0);
+    if (!best || cost < best.cost) best = {item, cost};
+  }
+  return best?.item ?? null;
+}
+
+/** Colour of the light that dominates the stage, for the tint of the window; null when it is dark or white. */
+export function stageTint(values, master = 1) {
+  const sum = [0, 0, 0];
+  let weight = 0;
+  for (const value of Object.values(values)) {
+    const level = value.shutter === 0 ? 0 : (value.intensity ?? 0) * master;
+    if (!(level > .01) || !value.color) continue;
+    const high = Math.max(...value.color), low = Math.min(...value.color), strength = high > 0 ? (high - low) / high * high * level : 0;
+    for (let axis = 0; axis < 3; axis++) sum[axis] += value.color[axis] * strength;
+    weight += strength;
+  }
+  if (weight < .15) return null;
+  const color = sum.map(value => value / weight), top = Math.max(...color, .001);
+  return color.map(value => value / top);
+}
+
+/** Lines up a dragged point with other points: {x, y, guides: [["x"|"y", value]]}. */
+export function snapPoint(point, others, reach) {
+  const result = {...point, guides: []};
+  for (const axis of ["x", "y"]) {
+    let best = null;
+    for (const other of others) { const gap = Math.abs(other[axis] - point[axis]); if (gap <= reach && (!best || gap < best.gap)) best = {gap, value: other[axis]}; }
+    if (best) { result[axis] = best.value; result.guides.push([axis, best.value]); }
+  }
+  return result;
+}

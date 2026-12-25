@@ -380,7 +380,12 @@ export function mountWorkspace(root, {navigation: allNavigation, simpleNavigatio
   });
 
   for (const [name,icon,callback] of [
-    ["navigation-toggle","menu",()=>{closeMenus();setPane("navigationHidden",!nav.hidden);}],
+    ["navigation-toggle","menu",()=>{
+      closeMenus();
+      // The desk uses the whole window: there the areas only come in when asked for.
+      if (root.dataset.page==="live") { const open=root.toggleAttribute("data-desk-nav"); field("navigation-toggle").setAttribute("aria-expanded",String(open)); if (open && nav.hidden) setPane("navigationHidden",false); }
+      else setPane("navigationHidden",!nav.hidden);
+    }],
     ["inspector-toggle","inspector",()=>setPane("inspector",workspace.dataset.inspectorClosed!=="true")],
     ["inspector-close","close",()=>{setPane("inspector",true);field("inspector-toggle").focus();}],
     ["workspace-search","find",actions.search],["workspace-add","plus",actions.add],

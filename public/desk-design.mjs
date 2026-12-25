@@ -1,0 +1,323 @@
+import {localize} from "./i18n.mjs";
+import {attachIcon} from "./icons.mjs";
+import {button, el, field, hex, iconButton, read, rgb, slider} from "./lightkey-ui.mjs";
+import {angleText, colorRing, levelBar, positionDial} from "./desk-dials.mjs";
+import {fanValues} from "./lightkey-effects.mjs";
+import {pickScreenColor} from "./eyedropper.mjs";
+
+/* Design view: one column per property of the chosen fixtures. A blue dot marks what is set by hand;
+   a click on it (or Delete) takes it back. The controls stay in place and follow the light. */
+
+const clamp = (value, low = 0, high = 1) => Math.min(high, Math.max(low, value));
+const basics = [["Weiß", "#ffffff"], ["Warm", "#ffc890"], ["Rot", "#ff0000"], ["Orange", "#ff7a00"], ["Gelb", "#ffd400"], ["Grün", "#00ff40"], ["Cyan", "#00e5ff"], ["Blau", "#0040ff"], ["Violett", "#8a00ff"], ["Magenta", "#ff00c8"]];
+
+/** Approximate colour of white light at a colour temperature in kelvin. */
+export function temperature(kelvin) {
+  const t = kelvin / 100, limit = value => clamp(value / 255);
+  return [t <= 66 ? 1 : limit(329.7 * (t - 60) ** -.1332), limit(t <= 66 ? 99.47 * Math.log(t) - 161.12 : 288.12 * (t - 60) ** -.0755), t >= 66 ? 1 : t <= 19 ? 0 : limit(138.52 * Math.log(t - 10) - 305.04)];
+}
+
+export function createDesign({engine, getProgram, selection, cellsOf, modeOf, stageItem, isLocked, persist, onNothing}) {
+  const node = el("div", "", "dk-design"), strip = el("div", "", "dk-strip");
+  node.append(strip);
+  let signature = "", parts = [], active = null, cell = "all", relative = false, values = {}, digits = "", digitsAt = 0;
+  const uuids = () => { const known = getProgram().fixtures; return [...selection()].filter(uuid => known[uuid]); };
+  const mapOf = uuid => getProgram().fixtures[uuid]?.map ?? {};
+  const can = {
+    Intensity: uuid => Boolean(mapOf(uuid).intensity || mapOf(uuid).dimmers?.length || Object.keys(mapOf(uuid).color ?? {}).length || cellsOf(uuid) > 1),
+    Color: uuid => Boolean(mapOf(uuid).color?.red || cellsOf(uuid) > 1), Zoom: uuid => Boolean(mapOf(uuid).zoom), Shutter: uuid => Boolean(mapOf(uuid).shutter), PanTilt: uuid => Boolean(mapOf(uuid).pan && mapOf(uuid).tilt)
+  };
+  const able = feature => uuids().filter(uuid => can[feature] ? can[feature](uuid) : mapOf(uuid).custom?.[feature]);
+  const defined = feature => { const set = engine.overrides(); return uuids().some(uuid => set.get(uuid)?.data.features.includes(feature)); };
+  const pixel = () => cell === "all" ? null : cell;
+  /** Value of the first fixture that has it, or of the chosen pixel. */
+  const now = (feature, key) => { const uuid = able(feature)[0], value = values[uuid]; return (pixel() === null ? undefined : value?.cells?.[pixel()]?.[key]) ?? value?.[key]; };
+  const apply = (feature, data) => { for (const uuid of able(feature)) engine.override(uuid, feature, typeof data === "function" ? data(uuid) : data, ["Intensity", "Color"].includes(feature) && pixel() < cellsOf(uuid) ? pixel() : null); };
+  /** Same change for every fixture instead of the same value, while "Relativ" is on. */
+  const spread = (feature, key, next, before, low = 0, high = 1) => relative && able(feature).length > 1 && before !== null && before !== undefined
+    ? apply(feature, uuid => ({[key]: clamp((values[uuid]?.[key] ?? before) + next - before, low, high)})) : apply(feature, {[key]: next});
+
+  function column(name, title, icon, feature, className = "") {
+    const box = el("section", "", `dk-prop ${className}`), head = el("header"), features = [feature].flat().filter(Boolean);
+    const dot = button("", () => { for (const item of features) for (const uuid of uuids()) engine.clearOverride(uuid, item); }, "dk-dot");
+    dot.title = localize("Eingestellten Wert zurücknehmen");
+    dot.setAttribute("aria-label", `${localize(title)}: ${localize("Eingestellten Wert zurücknehmen")}`);
+    if (!features.length) dot.hidden = true;
+    head.append(dot, el("b", title));
+    box.append(head);
+    box.dataset.prop = name;
+    box.addEventListener("focusin", () => mark(name));
+    strip.append(box);
+    const part = {name, box, head, dot, features, focus: () => (box.querySelector("[tabindex='0']") ?? box.querySelector("select,.dk-choices button,input"))?.focus({preventScroll: true}), tick: () => {}};
+    parts.push(part);
+    return part;
+  }
+  function mark(name) { active = name; for (const part of parts) part.box.dataset.active = String(part.name === name); }
+
+  function build() {
+    parts = [];
+    strip.replaceChildren();
+    const list = uuids();
+    if (!list.length) { strip.append(onNothing()); return; }
+    const cells = Math.max(...list.map(cellsOf));
+    if (cell !== "all" && cell >= cells) cell = "all";
+    if (cells > 1) pixels(cells);
+    if (able("Intensity").length) dimmer();
+    if (able("Color").length) color();
+    if (able("PanTilt").length) position();
+    if (able("Zoom").length) {
+      const part = column("zoom", "Zoom", null, "Zoom", "dk-narrow");
+      const bar = levelBar({label: "Zoom", format: value => `${Math.round(value * 100)} %`, onInput: value => spread("Zoom", "zoom", value, now("Zoom", "zoom"))});
+      part.box.append(bar.node);
+      part.bar = bar;
+      part.tick = () => bar.set(now("Zoom", "zoom") ?? null);
+    }
+    if (able("Shutter").length) shutter();
+    functions();
+    if (list.length > 1 || cells > 1) fan(list, cells);
+    mark(parts.some(part => part.name === active) ? active : null);
+  }
+
+  function pixels(cells) {
+    const part = column("pixel", "Pixel", null, null, "dk-pixels"), grid = el("div", "", "dk-pixel-grid");
+    const set = next => { cell = next; for (const node of grid.children) node.setAttribute("aria-pressed", String(node.dataset.cell === String(cell))); tick(values, true); };
+    const all = button("Alle", () => set("all"));
+    all.dataset.cell = "all";
+    grid.append(all);
+    for (let index = 0; index < cells; index++) { const node = button("", () => set(index)); node.dataset.cell = String(index); node.append(document.createTextNode(String(index + 1))); node.title = localize(`Pixel ${index + 1}`); grid.append(node); }
+    part.box.append(grid);
+    set(cell);
+  }
+
+  function dimmer() {
+    const part = column("dimmer", "Dimmer", null, "Intensity", "dk-narrow");
+    const bar = levelBar({label: "Dimmer", onInput: value => spread("Intensity", "intensity", value, now("Intensity", "intensity") ?? 0)});
+    part.box.append(bar.node);
+    if (able("Intensity").length > 1) part.head.append(relativeButton());
+    part.bar = bar;
+    part.tick = () => bar.set(now("Intensity", "intensity") ?? 0);
+  }
+  function relativeButton() {
+    const node = iconButton("Relativ: Unterschiede zwischen den Geräten behalten", "faders", () => { relative = !relative; for (const item of strip.querySelectorAll(".dk-relative")) item.setAttribute("aria-pressed", String(relative)); }, "dk-mini dk-relative");
+    node.setAttribute("aria-pressed", String(relative));
+    return node;
+  }
+
+  function color() {
+    const part = column("color", "Farbe", null, "Color", "dk-color"), row = el("div", "", "dk-row");
+    const set = value => { ring.set(value); apply("Color", {color: value}); };
+    const ring = colorRing({onInput: value => apply("Color", {color: value})});
+    row.append(ring.node);
+    const bars = [];
+    if (able("Color").some(uuid => mapOf(uuid).color?.white)) {
+      const white = levelBar({label: "Weißanteil", format: value => `${Math.round(value * 100)}`, className: "dk-slim", tone: () => "#fff", onInput: value => spread("Color", "white", value, now("Color", "white") ?? 0)});
+      bars.push(["W", white, () => white.set(now("Color", "white") ?? 0)]);
+    }
+    const warmth = levelBar({label: "Farbtemperatur", min: 2000, max: 9000, step: 100, format: value => `${(value / 1000).toFixed(1)}`, className: "dk-slim dk-kelvin", onInput: value => set(temperature(value))});
+    bars.push(["K", warmth, () => {}]);
+    for (const [label, bar] of bars) { const box = el("div", "", "dk-slim-wrap"); box.append(bar.node, named_(label)); row.append(box); }
+    const grid = el("div", "", "dk-colors");
+    for (const [name, value] of basics) { const node = button("", () => set(rgb(value)), "lk-swatch"); node.style.background = value; node.title = localize(name); node.setAttribute("aria-label", localize(name)); grid.append(node); }
+    const settings = getProgram().settings;
+    const stored = (settings.colorFavorites ??= []);
+    grid.append(el("hr"));
+    for (let slot = 0; slot < 25; slot++) {
+      const value = stored[slot];
+      if (!value) continue;
+      const node = button("", () => set(rgb(value)), "lk-swatch lk-fav");
+      node.style.background = value;
+      node.dataset.color = value;
+      node.title = localize("Klicken: verwenden · Rechtsklick: entfernen");
+      node.setAttribute("aria-label", `${localize("Lieblingsfarbe")} ${slot + 1}: ${value}`);
+      node.addEventListener("contextmenu", event => { event.preventDefault(); if (isLocked()) return; stored[slot] = null; persist(); refresh(true); });
+      grid.append(node);
+    }
+    const free = Array.from({length: 25}, (_, slot) => slot).find(slot => !stored[slot]);
+    if (free !== undefined) {
+      const add = iconButton("Aktuelle Farbe als Lieblingsfarbe speichern", "plus", () => { if (isLocked()) return; stored[free] = hex(now("Color", "color") ?? ring.color); persist(); refresh(true); }, "lk-swatch lk-fav-add");
+      grid.append(add);
+    }
+    row.append(grid);
+    part.box.append(row);
+    if (typeof globalThis.EyeDropper === "function") part.head.append(iconButton("Farbe vom Bildschirm auswählen", "pipette", async () => { const picked = await pickScreenColor(); if (picked) set(rgb(picked)); }, "dk-mini"));
+    const code = Object.assign(document.createElement("input"), {type: "text", maxLength: 7, spellcheck: false, className: "dk-code"});
+    code.setAttribute("aria-label", localize("Farbe als Hex-Wert"));
+    code.addEventListener("change", () => { const text = code.value.trim().replace(/^#?/, "#"); if (/^#[0-9a-f]{6}$/i.test(text)) set(rgb(text)); else code.value = hex(ring.color); });
+    code.addEventListener("keydown", event => { event.stopPropagation(); if (event.key === "Enter") code.blur(); });
+    part.head.append(code);
+    part.ring = ring;
+    part.tick = () => { const value = now("Color", "color"); ring.set(value ?? null); if (document.activeElement !== code) { const text = value ? hex(value) : ""; if (code.value !== text) code.value = text; } for (const [, , follow] of bars) follow(); };
+  }
+  const named_ = text => { const node = document.createElement("small"); node.textContent = text; return node; };
+
+  function position() {
+    const part = column("position", "Position", null, "PanTilt", "dk-position"), first = able("PanTilt")[0], info = getProgram().fixtures[first], row = el("div", "", "dk-row");
+    const limit = {pan: (info.map.pan.range || 540) / 2 * Math.PI / 180, tilt: Math.max(135, (info.map.tilt.range || 270) / 2) * Math.PI / 180};
+    const send = value => {
+      const before = {pan: now("PanTilt", "pan") ?? 0, tilt: now("PanTilt", "tilt") ?? Math.PI / 2};
+      if (relative && able("PanTilt").length > 1) apply("PanTilt", uuid => ({pan: (values[uuid]?.pan ?? 0) + value.pan - before.pan, tilt: (values[uuid]?.tilt ?? Math.PI / 2) + value.tilt - before.tilt}));
+      else apply("PanTilt", {pan: value.pan, tilt: value.tilt});
+    };
+    const dial = positionDial({onInput: send, limits: limit}), side = el("div", "", "dk-position-side");
+    const number = (label, key) => {
+      const wrap = el("label"), input = Object.assign(document.createElement("input"), {type: "number", step: .5, min: Math.round(-limit[key] * 180 / Math.PI), max: Math.round(limit[key] * 180 / Math.PI)});
+      wrap.append(el("small", label), input);
+      input.addEventListener("change", () => { if (Number.isFinite(input.valueAsNumber)) dial.put(...["pan", "tilt"].map(name => name === key ? input.valueAsNumber * Math.PI / 180 : dial.value[name])); });
+      input.addEventListener("keydown", event => event.stopPropagation());
+      return {wrap, input};
+    };
+    const pan = number("Pan °", "pan"), tilt = number("Tilt °", "tilt");
+    const flip = button("Kippen", () => dial.put(dial.value.pan, -dial.value.tilt)), home = button("Grundstellung", () => dial.put(0, 0));
+    flip.title = localize("Kopf auf die andere Seite kippen, gleiche Richtung wie Pan 180°");
+    const mounting = field("Montage", "select", info.tiltZero < 0 ? "hanging" : "standing", {choices: [["standing", "stehend"], ["hanging", "hängend"]]});
+    mounting.input.addEventListener("change", () => { for (const uuid of able("PanTilt")) getProgram().fixtures[uuid].tiltZero = mounting.input.value === "hanging" ? -Math.PI / 2 : Math.PI / 2; engine.setProgram(getProgram()); persist(); });
+    const invert = field("Pan umkehren", "checkbox", info.invertPan === true);
+    invert.input.addEventListener("change", () => { for (const uuid of able("PanTilt")) getProgram().fixtures[uuid].invertPan = invert.input.checked; engine.setProgram(getProgram()); persist(); });
+    side.append(pan.wrap, tilt.wrap, flip, home, mounting.wrap, invert.wrap);
+    row.append(dial.node, side);
+    part.box.append(row);
+    if (able("PanTilt").length > 1) part.head.append(relativeButton());
+    part.dial = dial;
+    part.tick = () => {
+      const value = {pan: now("PanTilt", "pan") ?? 0, tilt: now("PanTilt", "tilt") ?? Math.PI / 2}, item = stageItem(first);
+      dial.set(value, {home: item?.home, flip: item?.flip});
+      for (const [input, angle] of [[pan.input, value.pan], [tilt.input, value.tilt]]) { const text = String(Math.round(angle * 1800 / Math.PI) / 10); if (document.activeElement !== input && input.value !== text) input.value = text; }
+    };
+  }
+
+  function shutter() {
+    const modes = new Set(able("Shutter").flatMap(uuid => Object.keys(mapOf(uuid).shutter?.modes ?? {}))), offered = [["1", "Offen"], ["0", "Geschlossen"], ["2", "Strobe"]].filter(([mode]) => modes.has(mode) || mode === "1");
+    if (offered.length < 2) return;
+    const part = column("shutter", "Shutter und Strobe", null, "Shutter", "dk-shutter"), grid = el("div", "", "dk-choices");
+    const buttons = offered.map(([mode, name]) => { const node = button(name, () => apply("Shutter", {shutter: Number(mode), ...(mode === "2" ? {strobe: now("Shutter", "strobe") || 5} : {})})); node.dataset.mode = mode; return node; });
+    grid.append(...buttons);
+    const speed = slider("Tempo", 5, 1, 20, .5, value => apply("Shutter", {shutter: 2, strobe: value}), value => `${value}`), warning = el("p", "Blitzlicht kann Anfälle auslösen. Kündige es vorher an.", "lk-hint");
+    part.box.append(grid, speed, warning);
+    part.tick = () => {
+      const strobe = now("Shutter", "strobe") ?? 0, state = now("Shutter", "shutter") ?? 1, flashing = state === 2 && strobe > 0, mode = state === 2 && !flashing ? "1" : String(state);
+      for (const node of buttons) node.setAttribute("aria-pressed", String(node.dataset.mode === mode));
+      speed.hidden = warning.hidden = !flashing;
+      const input = speed.querySelector("input");
+      if (flashing && document.activeElement !== input && input.valueAsNumber !== strobe) { input.value = String(strobe); speed.querySelector("output").textContent = String(strobe); }
+    };
+  }
+
+  /** Every other function of the profile: a menu with its ranges and a bar inside of the range. */
+  function functions() {
+    const first = uuids()[0], custom = Object.entries(mapOf(first).custom ?? {}), old = values[first]?.custom?.["custom--shutter"];
+    if (!custom.length && !old) return;
+    const keys = custom.map(([key]) => key), part = column("functions", "Funktionen", null, [...keys, ...(old ? ["custom--shutter"] : [])], "dk-functions"), box = el("div", "", "dk-function-list"), rows = [];
+    box.style.setProperty("--columns", String(Math.ceil((custom.length + (old ? 1 : 0)) / 3)));
+    for (const [key, target] of custom) {
+      const channel = modeOf(first)?.channels.find(item => item.id === target.channel), wrap = el("div", "", "dk-function"), select = document.createElement("select");
+      const level = Object.assign(document.createElement("input"), {type: "range", min: 0, max: 1, step: .01, value: 0}), title = channel?.name ?? localize("Funktion");
+      select.setAttribute("aria-label", title);
+      level.setAttribute("aria-label", `${title}: ${localize("Wert")}`);
+      target.settings.forEach((range, index) => select.add(new Option(channel?.ranges?.find(item => item.min === range[0])?.name ?? `${range[0]}–${range[1]}`, String(index))));
+      const send = () => { for (const uuid of able(key)) engine.override(uuid, key, {value: [Number(select.value), level.valueAsNumber]}); };
+      select.addEventListener("change", send);
+      level.addEventListener("input", send);
+      const name = document.createElement("small");
+      name.textContent = title;
+      wrap.append(name, select, level);
+      box.append(wrap);
+      rows.push(() => {
+        const state = values[first]?.custom?.[key];
+        const dot = engine.overrides().get(first)?.data.features.includes(key);
+        wrap.dataset.set = String(Boolean(dot));
+        if (!state || document.activeElement === select || document.activeElement === level) return;
+        if (select.value !== String(state[0])) select.value = String(state[0]);
+        if (Math.abs(level.valueAsNumber - (state[1] ?? 0)) > .004) level.value = String(state[1] ?? 0);
+      });
+    }
+    if (old) {
+      const kept = old[1], shutter = field("Shutter", "select", String(old[0]), {choices: [["0", "Offen"], ["1", "Wie in der bisherigen Szene"]]});
+      shutter.input.addEventListener("change", () => { for (const uuid of uuids()) engine.override(uuid, "custom--shutter", {value: shutter.input.value === "0" ? [0, 0] : [1, kept]}); });
+      box.append(shutter.wrap);
+    }
+    part.box.append(box);
+    part.tick = () => rows.forEach(run => run());
+  }
+
+  /** Static fan: spreads dimmer, colour, pan or tilt over the ordered selection or its pixels. */
+  function fan(list, cells) {
+    const part = column("fan", "Auffächern", null, null, "dk-fan"), box = el("div", "", "dk-fan-box");
+    const over = field("Über", "select", cells > 1 ? "pixels" : "fixtures", {choices: [["fixtures", "Geräte (Auswahlreihenfolge)"], ...(cells > 1 ? [["pixels", "Einzelne Pixel"]] : [])]});
+    const shape = field("Verlauf", "select", "linear", {choices: [["linear", "Von Rand zu Rand"], ["mirror", "Von der Mitte nach außen"]]});
+    const units = () => over.input.value === "pixels" ? list.flatMap(uuid => Array.from({length: cellsOf(uuid)}, (_, index) => ({uuid, cell: cellsOf(uuid) > 1 ? index : null}))) : list.map(uuid => ({uuid, cell: null}));
+    const top = el("div", "", "dk-fan-top");
+    top.append(over.wrap, shape.wrap);
+    box.append(top);
+    const row = (label, inputs, run) => { const line = el("div", "", "lk-fan-row"); line.append(el("span", label), ...inputs.map(item => item.wrap), button("Anwenden", run, "lk-mini")); box.append(line); };
+    const from = field("von %", "number", 100, {min: 0, max: 100, step: 1}), to = field("bis %", "number", 0, {min: 0, max: 100, step: 1});
+    row("Dimmer", [from, to], () => { const all = units(), result = fanValues(all.length, (read(from.input) || 0) / 100, (read(to.input) || 0) / 100, shape.input.value); all.forEach((unit, index) => engine.override(unit.uuid, "Intensity", {intensity: clamp(result[index])}, unit.cell)); });
+    if (able("Color").length) {
+      const start = field("von", "color", "#ff0000"), end = field("bis", "color", "#0040ff");
+      row("Farbverlauf", [start, end], () => { const all = units().filter(unit => can.Color(unit.uuid)), result = fanValues(all.length, rgb(start.input.value), rgb(end.input.value), shape.input.value); all.forEach((unit, index) => engine.override(unit.uuid, "Color", {color: result[index]}, unit.cell)); });
+    }
+    const movers = able("PanTilt");
+    if (movers.length > 1) for (const [key, label, low, high] of [["pan", "Pan", -45, 45], ["tilt", "Tilt", -20, 20]]) {
+      const a = field("von °", "number", low, {min: -270, max: 270, step: 1}), b = field("bis °", "number", high, {min: -270, max: 270, step: 1});
+      row(label, [a, b], () => {
+        const result = fanValues(movers.length, read(a.input) || 0, read(b.input) || 0, shape.input.value);
+        movers.forEach((uuid, index) => {
+          const zero = key === "tilt" ? getProgram().fixtures[uuid]?.tiltZero ?? Math.PI / 2 : 0, value = zero + result[index] * Math.PI / 180, current = values[uuid] ?? {};
+          engine.override(uuid, "PanTilt", key === "pan" ? {pan: value, tilt: current.tilt ?? Math.PI / 2} : {tilt: value, pan: current.pan ?? 0});
+        });
+      });
+    }
+    box.addEventListener("keydown", event => event.stopPropagation());
+    part.box.append(box);
+  }
+
+  function refresh(force = false) {
+    const next = JSON.stringify([uuids().map(uuid => [uuid, cellsOf(uuid), getProgram().fixtures[uuid].map]), isLocked(), Object.keys(getProgram().fixtures).length]);
+    if (!force && next === signature) return;
+    signature = next;
+    const scroll = strip.scrollLeft;
+    build();
+    strip.scrollLeft = scroll;
+    tick(values, true);
+  }
+  let dotsAt = 0;
+  function tick(next, force = false) {
+    values = next;
+    if (!parts.length) return;
+    for (const part of parts) part.tick();
+    const time = performance.now();
+    if (!force && time - dotsAt < 120) return;
+    dotsAt = time;
+    for (const part of parts) if (part.features.length) part.dot.dataset.on = String(part.features.some(defined));
+  }
+
+  const letters = {d: "dimmer", c: "color", p: "position", s: "shutter", z: "zoom"};
+  return {
+    node, refresh, tick,
+    get active() { return active; },
+    get names() { return parts.map(part => part.name); },
+    /** Wheel over the preview. */
+    scroll(kind, delta) {
+      const part = parts.find(item => item.name === (kind === "hue" ? "color" : "dimmer"));
+      if (kind === "hue") part?.ring.nudge({hue: Math.sign(delta) / 90}); else part?.bar.put((part.bar.value ?? 0) + clamp(delta / 400, -.1, .1));
+    },
+    /** Keys while fixtures are chosen; true when the key was used. */
+    key(event) {
+      if (!parts.length || event.ctrlKey || event.metaKey) return false;
+      const name = letters[event.key.toLowerCase()], part = parts.find(item => item.name === name);
+      if (part && !event.altKey) { part.focus(); part.box.scrollIntoView({block: "nearest", inline: "nearest"}); mark(name); return true; }
+      const current = parts.find(item => item.box.contains(document.activeElement)) ?? parts.find(item => item.name === active);
+      if (!current) return false;
+      if (/^[0-9]$/.test(event.key) && current.bar) {
+        const time = performance.now();
+        digits = time - digitsAt < 1200 && Number(digits + event.key) <= 100 ? digits + event.key : event.key;
+        digitsAt = time;
+        current.bar.put(Number(digits) / 100);
+        return true;
+      }
+      if ((event.key === "Delete" || event.key === "Backspace") && current.features.length) { for (const feature of current.features) for (const uuid of uuids()) engine.clearOverride(uuid, feature); return true; }
+      if (event.key === "Escape") { active = null; mark(null); document.activeElement?.blur?.(); return true; }
+      return false;
+    }
+  };
+}
+export {angleText, attachIcon};

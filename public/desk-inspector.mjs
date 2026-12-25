@@ -26,11 +26,13 @@ export function openContextMenu(host, event, entries) {
   const outside = other => { if (!menu.contains(other.target)) close(); };
   for (const entry of entries) {
     if (!entry) { if (menu.lastChild && menu.lastChild.tagName !== "HR") menu.append(document.createElement("hr")); continue; }
-    const [label, run, {icon = null, danger = false, disabled = false, own = false} = {}] = entry;
+    const [label, run, {icon = null, danger = false, disabled = false, own = false, gap = false, key = ""} = {}] = entry;
     const node = button(own ? "" : label, () => { close(); run(); }, danger ? "lk-danger" : "", icon);
     if (own) node.append(named("span", label));
     node.setAttribute("role", "menuitem");
     node.disabled = disabled;
+    if (gap && !icon) node.classList.add("lk-gap");
+    if (key) node.append(el("kbd", key));
     menu.append(node);
   }
   if (menu.lastChild?.tagName === "HR") menu.lastChild.remove();
@@ -203,15 +205,4 @@ export function createInspector({getProgram, commit, palette, activeItems, openD
     }
     return panel;
   };
-}
-
-/** Sliders of a frame for live operation. */
-export function frameSliders(item, values, set) {
-  const mods = el("div", "", "lk-modifiers");
-  for (const [key, label, min, max, step, neutral] of frameControls) {
-    if (!frameShows(item).includes(key)) continue;
-    const signed = neutral === 0;
-    mods.append(slider(label, values[key] ?? neutral, min, max, step, value => set(key, signed && Math.abs(value) < step * 1.5 ? 0 : value)));
-  }
-  return mods;
 }

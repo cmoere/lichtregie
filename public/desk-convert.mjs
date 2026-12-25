@@ -223,11 +223,29 @@ export function convertScenes(project, program, text = value => value) {
   return result;
 }
 
+/**
+ * A fixture belongs to the desk only once: beside an imported entry the empty one made from the patch is removed.
+ * Entries that presets already use stay. Returns how many were removed.
+ */
+export function dropDoubles(program) {
+  const known = new Map(), used = new Set(Object.values(program.presets).flatMap(preset => [...Object.keys(preset.fixtures ?? {}), ...(preset.effects ?? []).flatMap(effect => effect.fixtures ?? [])]));
+  let removed = 0;
+  for (const [uuid, info] of Object.entries(program.fixtures)) known.set(info.fixture, [...(known.get(info.fixture) ?? []), uuid]);
+  for (const list of known.values()) for (const uuid of list) {
+    if (list.length < 2 || !program.fixtures[uuid].native || used.has(uuid) || !list.some(other => other !== uuid && program.fixtures[other] && !program.fixtures[other].native)) continue;
+    delete program.fixtures[uuid];
+    removed += 1;
+  }
+  return removed;
+}
+
 /** An import adds to what is in the desk; parts with the same ID (the same file again) are replaced. */
 export function mergePrograms(old, next) {
   const merged = {...next};
   for (const key of ["fixtures", "presets", "sequences", "cues", "raw"]) merged[key] = {...old[key], ...next[key]};
   for (const key of ["palette", "pages"]) merged[key] = [...next[key], ...old[key].filter(item => !next[key].some(other => other.id === item.id))];
+  // Own places in the preview stay; the drawing of the new stage replaces the old one.
+  if (old.stage?.items || next.stage?.items) merged.stage = {...old.stage, ...next.stage, items: {...old.stage?.items, ...next.stage?.items}};
   if (old.settings.scenesConverted) merged.settings = {...next.settings, scenesConverted: true};
   return merged;
 }

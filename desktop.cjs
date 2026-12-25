@@ -539,7 +539,7 @@ async function openWindow() {
       expect(!document.querySelector('[data-route=lightkey], [data-route=setup], [data-scene-grid]'), 'Neben dem Lichtpult gibt es noch einen zweiten Bereich für Szenen');
       expect(document.querySelector('.pgb-windowbar') && field('master').closest('.pgb-output-dock') && document.querySelector('#lps').dataset.desktop,
         'Desktop-Symbolleiste oder globale Ausgabesteuerung fehlt');
-      expect(!document.querySelector('canvas'), 'Bühnenanimation im Pult');
+      expect(!field('stage-view').querySelector('canvas'), 'Die 3D-Bühne läuft im Pult mit');
       expect(field('black').disabled, 'Live-Steuerung ist ohne USB aktiv');
       for (let i=0;i<30 && field('dmx-toggle').disabled;i++) await new Promise(resolve=>setTimeout(resolve,100));
       expect(!field('dmx-toggle').disabled && field('dmx-toggle').dataset.live === 'false',
@@ -612,9 +612,11 @@ async function openWindow() {
       const lamp = [...desk.querySelectorAll('.lk-fixture')].find(node => node.textContent.includes('Dimmer vorne'));
       expect(lamp, 'Ein gepatchtes Gerät steht nicht von selbst im Pult');
       lamp.click();
-      const dimmer = desk.querySelector('.lk-prop input[type=range]');
-      dimmer.value = '0.37';
-      dimmer.dispatchEvent(new Event('input', {bubbles: true}));
+      const dimmer = desk.querySelector('[data-prop=dimmer] .dk-bar');
+      expect(dimmer && desk.querySelector('.lk-preview canvas'), 'Dimmer oder Vorschau fehlt im Pult');
+      dimmer.focus();
+      for (const key of ['3', '7']) dimmer.dispatchEvent(new KeyboardEvent('keydown', {key, bubbles: true, cancelable: true}));
+      for (let i = 0; i < 50 && !desk.querySelector('.lk-bar-tools .lk-primary'); i++) await new Promise(resolve => setTimeout(resolve, 40));
       press('Als Preset speichern');
       fill('Predigt');
       const stored = Object.values(pult().presets);
@@ -803,8 +805,10 @@ async function openWindow() {
       expect(output.status===403 && (await output.json()).error.includes('Remote-Programmiermodus'),'Remote-Ausgabesperre greift nicht im Dienst.');
       desk.querySelector('.lk-fixture').click();
       field('design-tab').click();
-      const level=desk.querySelector('.lk-prop input[type=range]');
-      level.value='0.48';level.dispatchEvent(new Event('input',{bubbles:true}));
+      const level=desk.querySelector('[data-prop=dimmer] .dk-bar');
+      level.focus();
+      for (const key of ['4','8']) level.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));
+      await wait(()=>desk.querySelector('.lk-bar-tools .lk-primary'));
       [...desk.querySelectorAll('button')].find(node=>node.textContent.trim()==='Als Preset speichern').click();
       const form=field('local-dialog').querySelector('form');
       form.querySelector('input').value='Entwurf';form.requestSubmit();

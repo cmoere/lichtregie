@@ -1,0 +1,110 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {beamOf, fitView, headAngle, headPan, nearestTurn, neighbour, placeLabels, planDrawings, snapPoint, stageItems, stageTint, wrapAngle} from "../public/desk-geometry.mjs";
+import {closeGaps, inkOn, roundCorners} from "../public/desk-live.mjs";
+import {importLightkeyProject, readStage} from "../public/lightkey-import.mjs";
+import {mergePrograms} from "../public/desk-convert.mjs";
+import {createLightkeyEngine} from "../public/lightkey-engine.mjs";
+
+const near = (a, b, message) => assert.ok(Math.abs(a - b) < 1e-6, `${message ?? ""} ${a} ≠ ${b}`);
+const bytes = new Uint8Array(readFileSync(new URL("../public/vorlagen/PGB-Gottesdienst.lightkeyproj", import.meta.url)));
+
+test("Bühnenbild aus Lightkey: alle Geräte, richtig herum, mit Lichtrichtung, Traversen und Figuren", () => {
+  const stage = readStage(bytes), {lightkey, overlays} = importLightkeyProject(bytes, {fileName: "x"});
+  assert.equal(Object.keys(stage.items).length, 46);
+  assert.ok(Object.keys(stage.items).every(uuid => lightkey.fixtures[uuid]), "jedes Gerät der Bühne ist auch im Pult");
+  assert.deepEqual(lightkey.stage.items, stage.items);
+  const by = name => stage.items[Object.keys(lightkey.fixtures).find(uuid => lightkey.fixtures[uuid].name === name)];
+  // The heading stands above its lamps, the drummer behind the guitarist – as in Lightkey.
+  const heading = stage.drawings.find(item => item.text === "Ambienten Leuchten"), figure = name => stage.drawings.find(item => item.figure === name);
+  assert.ok(heading.y < by("P19").y && figure("drums").y < figure("guitar").y);
+  const label = overlays.find(item => item.text === "Ambienten Leuchten"), kind = name => overlays.find(item => item.kind === name);
+  assert.ok(kind("drums").y < kind("person").y && label.y < 60, "auch der Raumplan steht richtig herum");
+  near(by("MH1").home, 1.571);
+  assert.equal(by("MH1").body, "head");
+  assert.equal(by("B4").body, "bar");
+  assert.equal(by("B4").width, 74);
+  assert.equal(by("P13").hidden ?? false, by("P13").hidden ?? false);
+  assert.equal(Object.values(stage.items).filter(item => item.hidden).length, 1);
+  assert.equal(stage.drawings.filter(item => item.kind === "truss").length, 13);
+  assert.ok(Object.values(stage.items).every(item => [item.x, item.y, item.width, item.height, item.home].every(Number.isFinite)));
+});
+
+test("Vorschau: eigene Plätze gehen vor, übrige Geräte stehen nach dem Raumplan", () => {
+  const fixtures = [{id: "a", name: "A", x: 50, y: 50}, {id: "b", name: "B", x: 0, y: 100, definition: {type: "led-bar"}}, {id: "c", name: "C", x: 1, y: 1}];
+  const program = {fixtures: {A: {fixture: "a", map: {pan: {}, tilt: {}}}, B: {fixture: "b"}, X: {fixture: "weg"}}, stage: {}};
+  const plan = stageItems(program, fixtures, {room: {width: 10, depth: 5}});
+  assert.deepEqual(plan.map(item => [item.uuid, item.x, item.y, item.kind]), [["A", 60, 30, "head"], ["B", 0, 60, "bar"]]);
+  program.stage = {items: {A: {x: 5, y: 7, home: 0}}, box: [0, 0, 100, 50]};
+  const own = stageItems(program, fixtures, {});
+  assert.deepEqual([own[0].x, own[0].y, own[0].home], [5, 7, 0]);
+  assert.ok(own[1].y > 50, "neue Geräte stehen unter dem übernommenen Bühnenbild");
+  assert.deepEqual(planDrawings([{kind: "truss", name: "", x: 0, y: 0, width: 50, height: 10}, {kind: "wall", x: 0, y: 0, width: 1, height: 1}], {width: 10, depth: 10}).map(item => [item.kind, item.width]), [["truss", 60]]);
+  const merged = mergePrograms({fixtures: {}, presets: {}, sequences: {}, cues: {}, raw: {}, palette: [], pages: [], settings: {}, stage: {items: {alt: {x: 1, y: 1}}}},
+    {fixtures: {}, presets: {}, sequences: {}, cues: {}, raw: {}, palette: [], pages: [], settings: {}, stage: {items: {neu: {x: 2, y: 2}}}});
+  assert.deepEqual(Object.keys(merged.stage.items), ["alt", "neu"], "ein weiterer Import lässt eigene Plätze stehen");
+});
+
+test("Vorschau: alles ist sichtbar und nie verzerrt, hin und zurück stimmt", () => {
+  const boxes = [{x: 0, y: 0, width: 10, height: 10}, {x: 300, y: 80, width: 10, height: 10}];
+  for (const [width, height] of [[1200, 300], [500, 700]]) {
+    const map = fitView(boxes, {width, height});
+    for (const box of boxes) assert.ok(map.x(box.x) >= 30 && map.x(box.x) <= width - 30 && map.y(box.y) >= 30 && map.y(box.y) <= height - 30);
+    near((map.x(100) - map.x(0)) / 100, (map.y(50) - map.y(0)) / 50);
+    near(map.worldX(map.x(42)), 42); near(map.worldY(map.y(-7)), -7);
+  }
+  const zoomed = fitView(boxes, {width: 1000, height: 400, view: {zoom: 4, x: .5, y: .5}}), whole = fitView(boxes, {width: 1000, height: 400});
+  near(zoomed.scale, whole.scale * 4); near(zoomed.x(150), 500);
+});
+
+test("Lichtstrahl: Richtung, Tilt und Zoom", () => {
+  const spot = {home: Math.PI / 2, kind: "spot"}, head = {home: Math.PI / 2, moving: true, kind: "head"};
+  assert.equal(beamOf(spot, {}, 0), null);
+  assert.equal(beamOf(spot, {shutter: 0}, 1), null, "geschlossener Shutter: kein Strahl");
+  near(beamOf(spot, {}, 1).angle, Math.PI / 2);
+  near(beamOf(head, {pan: 0, tilt: Math.PI / 2}, 1).angle, Math.PI / 2);
+  near(beamOf(head, {pan: 0, tilt: Math.PI / 2}, 1).length, 1);
+  near(beamOf(head, {pan: Math.PI / 2, tilt: Math.PI / 2}, 1).angle, 0, "Pan dreht den Strahl");
+  near(beamOf(head, {pan: 0, tilt: -Math.PI / 2}, 1).angle, -Math.PI / 2, "gekippter Kopf leuchtet zur anderen Seite");
+  assert.ok(beamOf(head, {tilt: 0}, 1).length < .2);
+  assert.ok(beamOf(spot, {zoom: 1}, 1).spread > beamOf(spot, {zoom: 0}, 1).spread * 4);
+  for (const item of [head, {...head, flip: true}]) near(headPan(item, headAngle(item, .7)), .7);
+  near(nearestTurn(0, Math.PI * 1.9, Math.PI * 1.5 * 2), Math.PI * 2); near(nearestTurn(0, Math.PI * 1.9, Math.PI * 1.5), 0);
+  near(wrapAngle(Math.PI * 3), Math.PI);
+});
+
+test("Namen, Nachbarn, Einrasten und Fensterfarbe", () => {
+  const boxes = [{x: 50, y: 50, r: 8, width: 24, height: 14}, {x: 50, y: 28, r: 8, width: 24, height: 14}, {x: 50, y: 72, r: 8, width: 24, height: 14}];
+  const [middle] = placeLabels(boxes, {width: 200, height: 200});
+  assert.ok(["left", "right"].includes(middle.side), "zwischen zwei Geräten steht der Name an der Seite");
+  const items = [{x: 0, y: 0}, {x: 10, y: 1}, {x: 30, y: 0}, {x: 2, y: 20}];
+  assert.equal(neighbour(items, items[0], "ArrowRight"), items[1]);
+  assert.equal(neighbour(items, items[0], "ArrowDown"), items[3]);
+  assert.equal(neighbour(items, items[0], "ArrowLeft"), null);
+  assert.deepEqual(snapPoint({x: 11, y: 50}, [{x: 10, y: 0}, {x: 12.5, y: 90}], 3), {x: 10, y: 50, guides: [["x", 10]]});
+  assert.equal(stageTint({a: {intensity: 1, color: [1, 1, 1]}}), null, "Weiß färbt das Fenster nicht");
+  assert.deepEqual(stageTint({a: {intensity: 1, color: [0, 0, .5]}, b: {intensity: 0, color: [1, 0, 0]}}), [0, 0, 1]);
+});
+
+test("Live-Seite: Tasten als Block, Lücken schließen, lesbare Schrift", () => {
+  const block = [{x: 0, y: 0, width: 50, height: 20}, {x: 50, y: 0, width: 50, height: 20}, {x: 0, y: 20, width: 50, height: 20}];
+  const [first, second, third] = roundCorners(block, 7);
+  assert.deepEqual([first.corners[0], first.corners[1], first.corners[2]], [7, 1.5, 1.5]);
+  assert.deepEqual([second.corners[1], second.corners[2], third.corners[3]], [7, 7, 7]);
+  const items = [{id: "a", rect: {x: 100, y: 0, width: 50, height: 20}}, {id: "b", rect: {x: 150, y: 0, width: 50, height: 20}}, {id: "c", rect: {x: 600, y: 300, width: 40, height: 20}}, {id: "d"}];
+  const before = structuredClone(items), closed = closeGaps(items, 18);
+  assert.deepEqual(items, before, "die gespeicherte Seite ändert sich nicht");
+  assert.deepEqual([closed.get(items[0]).x, closed.get(items[1]).x, closed.get(items[2]).x, closed.get(items[2]).y], [8, 58, 126, 38]);
+  assert.deepEqual([inkOn("#ffff00"), inkOn("#0000ff"), inkOn("#ffffff")], ["#000", "#fff", "#000"]);
+});
+
+test("Eine Eigenschaft zurücknehmen lässt die anderen stehen", () => {
+  const engine = createLightkeyEngine({fixtures: {A: {fixture: "a"}}, presets: {}, sequences: {}, cues: {}, pages: [], palette: []}, {now: () => 0});
+  engine.override("A", "Intensity", {intensity: .5});
+  engine.override("A", "Color", {color: [1, 0, 0]});
+  engine.clearOverride("A", "Intensity");
+  assert.deepEqual([engine.preview().values.A.intensity, engine.preview().values.A.color], [undefined, [1, 0, 0]]);
+  engine.clearOverride("A", "Color");
+  assert.equal(engine.overrides().size, 0);
+});

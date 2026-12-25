@@ -2,31 +2,34 @@ import {ask} from "./ask-dialog.mjs";
 import {localize} from "./i18n.mjs";
 import {keyboardShortcut, shortcutLabel} from "./commands.mjs";
 import {createLightkeyEngine} from "./lightkey-engine.mjs";
-import {importLightkeyProject} from "./lightkey-import.mjs";
+import {importLightkeyProject, readStage} from "./lightkey-import.mjs";
 import {createLightkeyControl} from "./lightkey-control.mjs";
 import {createPaletteEditor} from "./lightkey-palette.mjs";
-import {curveNames, effectTemplates, fanValues} from "./lightkey-effects.mjs";
+import {effectFeature, effectTemplates} from "./lightkey-effects.mjs";
 import {fixturePixels, mapFromMode} from "./lightkey-fixtures.mjs";
-import {adoptPatch, convertScenes, deskLight, mergePrograms, newCue, plainCues, sceneToPreset, simpleLight} from "./desk-convert.mjs";
+import {adoptPatch, convertScenes, deskLight, dropDoubles, mergePrograms, newCue, plainCues, sceneToPreset, simpleLight} from "./desk-convert.mjs";
 import {newLight} from "./show-model.mjs";
-import {button, el, field, hex, iconButton, named, read, rgb, slider, uid} from "./lightkey-ui.mjs";
+import {button, el, hex, iconButton, named, rgb, uid} from "./lightkey-ui.mjs";
 import {attachIcon as attachIconTo} from "./icons.mjs";
-import {colorWheel, positionPad} from "./lightkey-controls.mjs";
-import {createDivider, createPreview, fitLabels, makeMovable} from "./lightkey-desk.mjs";
+import {createDivider} from "./lightkey-desk.mjs";
+import {createStage} from "./desk-stage.mjs";
+import {createDesign} from "./desk-design.mjs";
+import {createLivePage} from "./desk-live.mjs";
+import {levelBar} from "./desk-dials.mjs";
+import {stageTint} from "./desk-geometry.mjs";
 import {addElement, arrangeElements, capturePreset, copyElements, createHistory, cueColor, exportPresets, importPresets, joinFrame, moveToPage, pasteElements, removeElements, unusedPresets, updateFrames} from "./desk-edit.mjs";
-import {createInspector, elementNames, frameSliders, openContextMenu} from "./desk-inspector.mjs";
+import {createInspector, elementNames, openContextMenu} from "./desk-inspector.mjs";
 
-/* Lighting desk in one window: the preview with virtual beams is always on top, below it the
-   Live view or the Design view, and the Preset Palette on the right. Live view (pages, split view, cue buttons, faders, frames with modifiers,
-   cuelists, page priority, lock), Preset Palette (presets, groups, sequences, effects, all
-   editable), Design view (preview, pixels, fanning, effects), beat, blind mode, freeze,
-   master dimmer, restoring the last state on start and a keyboard shortcut overview. */
+/* Lighting desk in one window: the preview with the real light on top, below it Design (properties of the
+   chosen fixtures) or Live (pages with buttons, faders, frames and cue lists), on the right the Preset
+   Palette and the keys that work right now. The window takes on the colour of the light. All parts stay
+   in place; only what changed is drawn again. */
 
 const emptyProgram = () => ({format: 1, source: null, fixtures: {}, presets: {}, sequences: {}, palette: [], cues: {}, pages: [],
   bindings: [], settings: {bpm: 120}, stage: {width: 800, height: 600}, raw: {}});
 const mac = window.lichtregie?.platform === "darwin" || (!window.lichtregie && /Mac/.test(navigator.platform));
 const lockKey = "pgb-lightkey-lock-v1";
-const deskKey = "pgb-light-desk-v1";
+const deskKey = "pgb-light-desk-v2";
 const stateKey = id => `pgb-lightkey-state-v1:${id}`;
 
 export function normalizeLightkey(value) {
@@ -44,11 +47,12 @@ function writeStore(key, value) {
   try { localStorage.setItem(key, JSON.stringify(value)); } catch {/* Storage full or blocked: state is not remembered. */}
 }
 
-export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowed, applyImport, profileMode, visible, dialog, status, liveAllowed, openPatch = () => {}, request, reservedKey = () => false, startOutput = null, stopOutput = () => {}, extras = null, menuNodes = [], onTabChange = () => {}, onConverted = () => {}}) {
+export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowed, applyImport, profileMode, visible, dialog, status, liveAllowed, openPatch = () => {}, request, reservedKey = () => false, startOutput = null, stopOutput = () => {}, extras = null, menuNodes = [], chrome = null, grand = null, room = () => null, flipPlan = null, onTabChange = () => {}, onConverted = () => {}}) {
   host.classList.add("lk-desk");
   let program = normalizeLightkey(getState().lightkey) ?? emptyProgram();
   const engine = createLightkeyEngine(program);
   let tab = "live";
+  let shownPart = "live"; // Live or Design, whichever was open last
   let panes = [program.pages.find(page => page.selected)?.id ?? program.pages[0]?.id ?? null];
   let activePane = 0;
   let editing = false;
@@ -68,28 +72,28 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
   const section = host.closest(".pgb-lightkey");
   let ambientFrame = 0;
   let lastAmbient = "";
+  let pageKey = "";      // what the shown Live page was built from
+  const pageZoom = {};
   let touchRevision = 0;
   let sceneCache = null;
-  // How the window is divided: with palette or without, and the height of the preview.
-  const desk = {live: {side: false, share: .3}, edit: {side: true, share: .46}};
+  // How the window is divided, which parts are shown and whether the window follows the light.
+  const desk = {share: {live: .46, design: .5}, palette: true, keys: true, tint: true, compact: true};
   const storedDesk = readStore(deskKey);
-  for (const key of ["live", "edit"]) {
-    if (typeof storedDesk?.[key]?.side === "boolean") desk[key].side = storedDesk[key].side;
-    if (storedDesk?.[key]?.share >= .15 && storedDesk[key].share <= .75) desk[key].share = storedDesk[key].share;
-  }
-  const area = () => desk[tab === "live" && !editing ? "live" : "edit"];
+  for (const key of ["palette", "keys", "tint", "compact"]) if (typeof storedDesk?.[key] === "boolean") desk[key] = storedDesk[key];
+  for (const key of ["live", "design"]) if (storedDesk?.share?.[key] >= .15 && storedDesk.share[key] <= .75) desk.share[key] = storedDesk.share[key];
+  const part = () => tab === "live" ? "live" : "design";
 
   // sync: the desk only followed the patch, nobody edited anything.
-  const persist = (sync = false) => { history.record(program, sync === true); autoColors.clear(); touchRevision++; sceneCache = null; program.settings.bpm = engine.bpm; save(program, sync === true); };
+  const persist = (sync = false) => { history.record(program, sync === true); autoColors.clear(); pageKey = ""; touchRevision++; sceneCache = null; program.settings.bpm = engine.bpm; save(program, sync === true); };
   /** Stores an edit from the settings panel; the field that got the focus meanwhile keeps it. */
   const commit = () => {
     engine.setProgram(program);
     persist();
     requestAnimationFrame(() => {
-      const key = document.activeElement?.dataset?.key, inside = side.contains(document.activeElement), scroll = side.firstElementChild?.scrollTop ?? 0;
+      const key = document.activeElement?.dataset?.key, inside = corner.contains(document.activeElement), scroll = corner.firstElementChild?.scrollTop ?? 0;
       render();
-      if (inside && side.firstElementChild) side.firstElementChild.scrollTop = scroll;
-      if (inside && key) side.querySelector(`[data-key="${CSS.escape(key)}"]`)?.focus({preventScroll: true});
+      if (inside && corner.firstElementChild) corner.firstElementChild.scrollTop = scroll;
+      if (inside && key) corner.querySelector(`[data-key="${CSS.escape(key)}"]`)?.focus({preventScroll: true});
     });
   };
   /** Undo and redo for everything that is built in the desk; running cues go on. */
@@ -106,7 +110,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     chosen = new Set([...chosen].filter(id => elements.has(id)));
     adoptPatch(program, getState().fixtures);
     selection = new Set([...selection].filter(uuid => program.fixtures[uuid]));
-    touchRevision++; sceneCache = null; autoColors.clear();
+    touchRevision++; sceneCache = null; pageKey = ""; autoColors.clear();
     save(program);
     palette.prune();
     control.reload();
@@ -125,9 +129,11 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
   const fixturePosition = uuid => { const fixture = lichtregieFixture(uuid); return {x: fixture?.x ?? 0, y: fixture?.y ?? 0}; };
   const cellsOf = uuid => Math.max(1, Math.trunc(program.fixtures[uuid]?.cells ?? 1));
 
+  let importing = false;
   /** Every fixture of the patch is in the desk; scenes of the former scene pages become cues. */
   function syncFixtures() {
-    let dirty = adoptPatch(program, getState().fixtures) > 0;
+    if (importing) return;
+    let dirty = dropDoubles(program) + adoptPatch(program, getState().fixtures) > 0;
     for (const info of Object.values(program.fixtures)) {
       const fixture = getState().fixtures.find(item => item.id === info.fixture);
       const mode = fixture && profileMode(fixture);
@@ -152,123 +158,213 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
   /** Another project was opened: its edits start with an empty history. */
   const startHistory = () => { history.reset(program); };
 
+  const root = host.closest("#lps") ?? host;
   const palette = createPaletteEditor({getProgram: () => program, engine, persist, render: () => render(), status, getSelection: () => [...selection],
-    fixtureName, fixturePosition, cellsOf, contextMenu: (event, entries) => openContextMenu(host, event, entries), unused: () => unusedPresets(program),
-    capture: () => storeStage(), exportFile: ids => savePresetFile(ids), importFile: () => presetInput.click(), openDesign: presetId => editPresetInDesign(presetId), isLocked, dialog, onSelect: chosen => { tab = chosen ? "palette" : tab === "palette" ? "design" : tab; }});
+    fixtureName, fixturePosition, cellsOf, contextMenu: (event, entries) => openContextMenu(root, event, entries), unused: () => unusedPresets(program),
+    capture: () => storeStage(), exportFile: ids => savePresetFile(ids), importFile: () => presetInput.click(), openDesign: presetId => editPresetInDesign(presetId), isLocked, dialog, onSelect: chosen => { tab = chosen ? "palette" : tab === "palette" ? shownPart : tab; }});
 
-  // Toolbar
-  const toolbar = el("div", "", "lk-toolbar");
-  const tabs = el("div", "", "lk-tabs");
-  tabs.setAttribute("role", "tablist");
-  const tabButtons = Object.fromEntries([
-    ["live", "Live", "play", "Cues, Fader und Cuelisten auf Live-Seiten auslösen"],
-    ["design", "Design", "stage", "Geräte einstellen, auffächern und als Preset speichern"],
-    ["palette", "Preset bearbeiten", "palette", "Presets, Sequenzen und Effekte schalten und bearbeiten"],
-    ["control", "Tasten und MIDI", "keyboard", "MIDI, Tasten und OSC zuordnen"],
-    ...(extras ? [["extras", "Gruppen und iPad", "faders", "Gruppenmaster, Raumlicht, Live-Tasten und iPad-Steuerung"]] : [])
-  ].map(([key, label, icon, hint]) => {
-    const node = button(label, () => { tab = key; render(); }, "", icon);
-    node.setAttribute("role", "tab");
-    node.title = localize(hint);
-    return [key, node];
-  }));
-  tabs.append(...Object.values(tabButtons));
+  /* ---------- toolbar ---------- */
+  /** Menu below a button. entries() is asked every time it opens. */
+  function dropdown(label, icon, entries, className = "dk-tool dk-drop") {
+    const node = iconButton(label, icon, () => {
+      const box = node.getBoundingClientRect();
+      openContextMenu(root, {clientX: box.left, clientY: box.bottom + 5, preventDefault() {}, stopPropagation() {}}, entries().filter(entry => entry !== false));
+    }, className);
+    node.setAttribute("aria-haspopup", "menu");
+    return node;
+  }
+  const checked = (on, label, run) => [label, run, {icon: on ? "check" : null, gap: true}];
+  const toolbar = el("div", "", "dk-top");
+  toolbar.setAttribute("role", "toolbar");
+  toolbar.setAttribute("aria-label", localize("Lichtpult"));
   const fileInput = Object.assign(document.createElement("input"), {type: "file", accept: ".lightkeyproj", hidden: true});
+  const stageInput = Object.assign(document.createElement("input"), {type: "file", accept: ".lightkeyproj", hidden: true});
   const presetInput = Object.assign(document.createElement("input"), {type: "file", accept: ".json,.pgbpresets", hidden: true});
-  const undoButton = iconButton("Rückgängig", "undo", () => travel("undo"));
-  const redoButton = iconButton("Wiederholen", "redo", () => travel("redo"));
-  const importButton = button("Lightkey-Projekt importieren", () => { closeMenu(); fileInput.click(); }, "", "upload");
-  const reportButton = button("Importbericht", () => { closeMenu(); showReport(); }, "", "file");
-  const masterControl = slider("Master", 1, 0, 1, .01, value => engine.setMaster(value));
-  const masterInput = masterControl.querySelector("input");
-  const bpmLabel = el("strong", "", "lk-bpm");
-  const beatDot = el("span", "", "lk-beat-dot");
-  const tapButton = button("Tap", () => { engine.tap(); renderBeat(); persist(); });
-  const halfButton = button("÷2", () => { engine.halveBeat(); renderBeat(); persist(); });
-  const doubleButton = button("×2", () => { engine.doubleBeat(); renderBeat(); persist(); });
-  const bpmButton = button("BPM …", () => dialog("Tempo setzen", [["bpm", "BPM", engine.bpm, {type: "number", min: 20, max: 300, step: .1, required: true}]],
-    ({bpm}) => { engine.setBpm(bpm); renderBeat(); persist(); }));
-  const blindButton = button("Blind", () => { engine.setBlind(engine.blind ? "exit" : "enter"); render(); }, "", "eye");
-  blindButton.title = localize("Änderungen nur in der Vorschau, die Bühne bleibt unverändert");
-  const cancelBlind = button("Blind abbrechen", () => { engine.setBlind("cancel"); render(); });
-  const freezeButton = button("Freeze", () => { engine.setFreeze(!engine.frozen); render(); }, "", "pause");
-  freezeButton.title = localize("Hält die Ausgabe an");
-  const lockButton = button("Sperren", async () => {
+  const lockButton = iconButton("Sperren", "unlock", async () => {
     if (appLocked) return status("PGB Light ist gesperrt. Entsperre zuerst über das Schloss oben rechts.", "warning");
     if (!lock.on) return setLock(true);
     if (await ask(localize("Sperre aufheben? Danach lassen sich Seiten, Presets und Cues wieder bearbeiten.")) && !appLocked) setLock(false);
-  }, "lk-lock", "lock");
-  const keysButton = button("Tastenkürzel", () => { closeMenu(); showShortcuts(); }, "", "keyboard");
-  const settingsButton = button("Einstellungen", () => { closeMenu(); showSettings(); }, "", "settings");
-  // Rarely used functions live in a menu so the toolbar stays calm.
-  const menu = el("div", "", "lk-menu");
-  menu.hidden = true;
-  menu.setAttribute("role", "menu");
-  for (const node of [importButton, reportButton, keysButton, settingsButton]) { node.setAttribute("role", "menuitem"); menu.append(node); }
-  if (extras) {
-    // Also reachable while the desk is locked and the tabs are hidden.
-    const more = button("Gruppen und iPad", () => { closeMenu(); tab = "extras"; render(); }, "", "faders");
-    more.setAttribute("role", "menuitem");
-    menu.append(more);
-  }
-  const moreButton = button("Optionen", () => { menu.hidden ? openMenu() : closeMenu(); }, "lk-more", "more");
-  moreButton.setAttribute("aria-haspopup", "menu");
-  moreButton.setAttribute("aria-expanded", "false");
-  const moreWrap = el("div", "", "lk-more-wrap");
-  moreWrap.append(moreButton, menu);
-  function openMenu() { menu.hidden = false; moreButton.setAttribute("aria-expanded", "true"); menu.querySelector("button:not([disabled]):not([hidden])")?.focus(); }
-  function closeMenu() { if (menu.hidden) return; menu.hidden = true; moreButton.setAttribute("aria-expanded", "false"); }
-  document.addEventListener("pointerdown", event => { if (!moreWrap.contains(event.target)) closeMenu(); });
-  menu.addEventListener("keydown", event => { if (event.key === "Escape") { closeMenu(); moreButton.focus(); } });
-  const group = (label, ...nodes) => {
-    const box = el("div", "", "lk-group");
-    box.setAttribute("role", "group");
-    box.setAttribute("aria-label", localize(label));
-    box.append(el("span", label, "lk-group-label"), ...nodes);
-    return box;
-  };
-  for (const node of menuNodes) {
-    node.setAttribute("role", "menuitem");
-    node.addEventListener("click", () => closeMenu());
-    menu.prepend(node);
-  }
-  const tempo = el("span", "", "lk-tempo");
-  tempo.append(beatDot, bpmLabel);
-  toolbar.append(group("Bearbeiten", undoButton, redoButton), group("Tempo", tempo, tapButton, halfButton, doubleButton, bpmButton), group("Vorschau", blindButton, cancelBlind, freezeButton),
-    group("Cue-Master", masterControl), el("span", "", "lk-spacer"), lockButton, moreWrap, fileInput, presetInput);
+  }, "dk-tool lk-lock");
+  // What is set by hand right now, with the three switches that belong to it.
+  const manual = el("div", "", "dk-manual"), manualText = el("span", "Einstellungen von Hand", "dk-manual-text");
+  const clearButton = iconButton("Alle Einstellungen von Hand löschen", "broom", () => clearManual(), "dk-tool");
+  const blindButton = iconButton("Blind: Änderungen nur in der Vorschau, die Bühne bleibt unverändert", "eye", () => { engine.setBlind(engine.blind ? "exit" : "enter"); render(); }, "dk-tool");
+  const freezeButton = iconButton("Freeze: hält die Ausgabe an", "hand", () => { engine.setFreeze(!engine.frozen); render(); }, "dk-tool");
+  const cancelBlind = button("Verwerfen", () => { engine.setBlind("cancel"); render(); }, "dk-cancel");
+  cancelBlind.title = localize("Blind beenden und alles so lassen, wie es auf der Bühne ist");
+  manual.append(manualText, cancelBlind, clearButton, blindButton, freezeButton);
+  const clearManual = () => { engine.clearOverrides(); editingPreset = null; render(); };
+  const needSelection = run => () => { if (!selection.size) return status("Wähle zuerst Geräte in der Vorschau aus.", "warning"); run([...selection]); };
+  const fixtureMenu = () => [
+    ["Alle auswählen", () => chooseFixtures(new Set(stage.items.map(item => item.uuid)))],
+    ["Auswahl umkehren", () => chooseFixtures(new Set(stage.items.map(item => item.uuid).filter(uuid => !selection.has(uuid))))],
+    ["Gleiche Geräte dazunehmen", needSelection(list => chooseFixtures(new Set([...list, ...list.flatMap(uuid => stage.sameKind(uuid))]))), {disabled: !selection.size}],
+    ["Auswahl aufheben", () => chooseFixtures(new Set()), {disabled: !selection.size}], null,
+    ["Auf die Auswahl zoomen", () => stage.zoomToSelection(), {disabled: !selection.size}],
+    ["Position einstellen", () => stage.openPosition([...selection].find(uuid => stage.items.find(item => item.uuid === uuid)?.moving)), {disabled: ![...selection].some(uuid => stage.items.find(item => item.uuid === uuid)?.moving)}],
+    checked(stage.highlight, "In der Vorschau hervorheben", () => stage.setHighlight(!stage.highlight)), null,
+    ["Einstellungen der Auswahl löschen", needSelection(list => { for (const uuid of list) engine.clearOverrides(uuid); render(); }), {icon: "broom", disabled: !selection.size}]
+  ];
+  const fixtureButton = dropdown("Geräte", "movingSpot", fixtureMenu);
+  const effectButton = dropdown("Effekt für die gewählten Geräte", "effect", () => effectTemplates.flatMap((item, index) => [index && effectFeature(item) !== effectFeature(effectTemplates[index - 1]) ? null : false, [item.name, needSelection(list => { if (palette.createEffect(item.type, list)) render(); })]]));
+  const stageButton = button("Bühne bearbeiten", () => stage.setEditing(!stage.editing), "dk-tool dk-text");
+  stageButton.title = localize("Geräte in der Vorschau verschieben und die Richtung ihres Lichts einstellen");
+  const undoButton = iconButton("Rückgängig", "undo", () => travel("undo"), "dk-tool");
+  const redoButton = iconButton("Wiederholen", "redo", () => travel("redo"), "dk-tool");
+  const addButton = dropdown("Neu", "plus", () => [
+    ["Preset aus den Einstellungen", () => presetFromManual(), {icon: "save", disabled: !engine.overrides().size}], ["Preset vom Bühnenbild", () => storeStage(), {icon: "copy"}],
+    ["Neue Sequenz", () => palette.newSequence(), {icon: "play"}], ["Neue Gruppe", () => palette.newGroup(), {icon: "group"}], null,
+    ...Object.entries(elementNames).map(([kind, label]) => [label, () => { tab = "live"; editing = true; newElement(pageOf(activePane), kind); }, {icon: elementIcons[kind], disabled: !program.pages.length}]), ["Neue Seite", newPage, {icon: "filePlus"}]
+  ]);
+  const searchButton = iconButton("Preset suchen …", "find", () => { desk.palette = true; saveDesk(); render(); palette.focusSearch(); }, "dk-tool");
+  const splitTo = count => { if (count < panes.length) { panes = [panes[activePane] ?? panes[0], ...panes.filter((_, index) => index !== activePane)].slice(0, count); activePane = 0; } else while (panes.length < count) panes.push(program.pages.find(page => !panes.includes(page.id))?.id ?? program.pages[0]?.id ?? null); tab = "live"; pageKey = ""; saveStateSoon(); render(); };
+  const viewButton = dropdown("Ansicht und Optionen", "view", () => isLocked() ? [["Gruppen und iPad", () => { tab = "extras"; render(); }, {icon: "faders"}], ["Tastenkürzel", () => showShortcuts(), {icon: "keyboard"}]] : [
+    checked(desk.palette, "Preset-Palette", () => { desk.palette = !desk.palette; saveDesk(); render(); }), checked(desk.keys, "Tastenkürzel anzeigen", () => { desk.keys = !desk.keys; saveDesk(); render(); }),
+    checked(desk.tint, "Fenster in der Farbe des Lichts", () => { desk.tint = !desk.tint; saveDesk(); lastAmbient = ""; render(); }),
+    checked(desk.compact, "Live: leere Flächen ausblenden", () => { desk.compact = !desk.compact; saveDesk(); pageKey = ""; render(); }), null,
+    ...(program.pages.length > 1 ? [1, 2, 3].slice(0, Math.max(program.pages.length, 2)).map(count => checked(panes.length === count, ["Eine Live-Seite", "Zwei Seiten nebeneinander", "Drei Seiten nebeneinander"][count - 1], () => splitTo(count))) : []), null,
+    ["Tasten und MIDI", () => { tab = "control"; render(); }, {icon: "keyboard"}], extras ? ["Gruppen und iPad", () => { tab = "extras"; render(); }, {icon: "faders"}] : false,
+    ...menuNodes.map(node => node.hidden ? false : [node.textContent.trim(), () => node.click(), {icon: "sparkles", own: true}]), null,
+    ["Lightkey-Projekt importieren", () => fileInput.click(), {icon: "upload"}], ["Nur das Bühnenbild aus einem Lightkey-Projekt …", () => stageInput.click(), {icon: "map"}],
+    program.stage?.items ? ["Vorschau wieder nach dem Raumplan anordnen", () => forgetStage(), {icon: "refresh"}] : false,
+    flipPlan && program.stage?.box && program.source ? ["Raumplan auf den Kopf stellen", () => flipPlan(), {icon: "refresh"}] : false,
+    lastReport || program.source ? ["Importbericht", () => showReport(), {icon: "file"}] : false, null,
+    ["Alle Tastenkürzel", () => showShortcuts(), {icon: "keyboard"}], ["Einstellungen", () => showSettings(), {icon: "settings"}]
+  ]);
+  const elementIcons = {button: "play", fader: "faders", cuelist: "columns", frame: "box", text: "edit"};
+  const blackSlot = el("div", "", "dk-black");
+  const pill = (...nodes) => { const box = el("div", "", "dk-pill"); box.append(...nodes); return box; };
+  toolbar.append(pill(lockButton), manual, pill(fixtureButton, effectButton), stageButton, el("span", "", "lk-spacer"), blackSlot, pill(undoButton, redoButton), pill(addButton, searchButton, viewButton), fileInput, stageInput, presetInput);
+
+  /* ---------- preview, controls, palette ---------- */
   const chooseFixtures = next => {
     selection = next;
-    // Choosing fixtures while a page is played only marks them; the button in the bar opens Design.
+    // Whoever picks fixtures wants to set them: Design opens, a running Live page stays as it is.
+    if (selection.size && !stage.editing && tab === "live" && !editing && !isLocked()) { tab = "design"; }
     render();
   };
-  const preview = createPreview({getProgram: () => program, getFixtures: () => getState().fixtures, getObjects: () => getState().overlays ?? [], cellsOf,
-    selection: () => selection, select: chooseFixtures, selectable: () => !isLocked(), onOpen: () => { tab = "design"; render(); }});
+  const stage = createStage({host: root, getProgram: () => program, getFixtures: () => getState().fixtures, getObjects: () => getState().overlays ?? [], getRoom: room, cellsOf,
+    selection: () => selection, select: chooseFixtures, selectable: () => !isLocked(), marked: uuid => engine.overrides().has(uuid),
+    onOpen: () => { tab = "design"; render(); }, onMenu: (event, uuid) => openContextMenu(root, event, stageMenu(uuid)),
+    onScroll: (kind, delta) => design.scroll(kind, delta),
+    onPosition: ({pan, tilt}) => { for (const uuid of selection) if (program.fixtures[uuid]?.map?.pan && program.fixtures[uuid]?.map?.tilt) engine.override(uuid, "PanTilt", {pan, tilt}); },
+    onPlace: (items, moved) => { ownStage(); for (const uuid of moved) { const item = items.get(uuid); program.stage.items[uuid] = {...program.stage.items[uuid], x: Math.round(item.x * 100) / 100, y: Math.round(item.y * 100) / 100}; } persist(); render(); },
+    onHome: (uuids, home) => { ownStage(); for (const uuid of uuids) program.stage.items[uuid] = {...program.stage.items[uuid], home: Math.round(home * 1000) / 1000}; persist(); render(); },
+    onEditing: on => { stageButton.setAttribute("aria-pressed", String(on)); stageButton.lastChild.textContent = localize(on ? "Fertig" : "Bühne bearbeiten"); if (on) editing = false; render(); }});
+  /** From the first move on the preview has its own arrangement; the room plan stays as it is. */
+  function ownStage() {
+    if (program.stage.items) return;
+    program.stage = {...program.stage, items: Object.fromEntries(stage.items.map(item => [item.uuid, {x: Math.round(item.x * 100) / 100, y: Math.round(item.y * 100) / 100}]))};
+  }
+  async function forgetStage() {
+    if (!await ask(localize("Eigene Anordnung der Vorschau verwerfen? Die Geräte stehen danach wieder wie im Raumplan. Szenen und Geräte ändern sich nicht."))) return;
+    const {items, drawings, box, ...rest} = program.stage;
+    program.stage = rest;
+    persist();
+    render();
+  }
+  const stageMenu = uuid => {
+    const chosen = [...selection], known = Object.fromEntries(chosen.map(id => [id, stage.items.find(item => item.uuid === id)]));
+    const change = run => { ownStage(); for (const id of chosen) program.stage.items[id] = {...program.stage.items[id], ...run(known[id])}; persist(); render(); };
+    if (!uuid) return [["Alle auswählen", () => chooseFixtures(new Set(stage.items.map(item => item.uuid)))], [stage.editing ? "Fertig" : "Bühne bearbeiten", () => stage.setEditing(!stage.editing), {icon: "edit"}], ["Ganze Bühne zeigen", () => stage.zoomTo(1)]];
+    return [["Einstellen", () => { tab = "design"; render(); }, {icon: "faders"}], ...fixtureMenu().slice(2), null,
+      checked(chosen.every(id => known[id]?.hidden), "Lichtstrahl ausblenden", () => { const hide = !chosen.every(id => known[id]?.hidden); change(() => ({hidden: hide})); }),
+      ...(stage.editing ? [["Um 90° drehen", () => change(item => ({rotation: (item.rotation + 90) % 360})), {icon: "refresh"}], ["Licht umkehren", () => change(item => ({home: Math.round((item.home > 0 ? item.home - Math.PI : item.home + Math.PI) * 1000) / 1000}))]] : [["Bühne bearbeiten", () => stage.setEditing(true), {icon: "edit"}]])];
+  };
+  const design = createDesign({engine, getProgram: () => program, selection: () => selection, cellsOf, modeOf: uuid => profileMode(lichtregieFixture(uuid)), stageItem: uuid => stage.items.find(item => item.uuid === uuid), isLocked, persist: () => persist(), onNothing: () => nothingChosen()});
+  const livePages = createLivePage({engine, getProgram: () => program, color: id => contentColor(id), isBlocked: () => cuesLocked(), isLocked: () => isLocked(), status, render: () => render(), compact: () => desk.compact,
+    zoomOf: id => pageZoom[id] ?? 1, onZoom: (id, value) => { pageZoom[id] = Math.min(4, Math.max(1, value)); }});
   const saveDesk = () => writeStore(deskKey, desk);
+
   const left = el("div", "", "lk-left");
-  const divider = createDivider(left, {share: () => area().share, onChange: value => { area().share = value; saveDesk(); }});
-  const bar = el("div", "", "lk-bar");
-  const tools = el("div", "", "lk-bar-tools");
-  const sideButton = button("Presets", () => { area().side = !area().side; saveDesk(); render(); }, "lk-side-toggle", "palette");
-  sideButton.title = localize("Preset-Palette ein- oder ausblenden");
-  bar.append(tabs, tools, sideButton);
+  const divider = createDivider(left, {share: () => desk.share[part()], onChange: value => { desk.share[part()] = value; saveDesk(); }});
+  // Head of the lower half: Design | Live in the middle, what belongs to the open part at the sides.
+  const bar = el("div", "", "lk-bar"), barLeft = el("div", "", "dk-bar-left"), tools = el("div", "", "lk-bar-tools"), tabs = el("div", "", "lk-tabs");
+  tabs.setAttribute("role", "tablist");
+  const openPart = next => { tab = next; render(); };
+  const designTab = button("Design", () => openPart("design")), liveTab = button("Live", () => tab === "live" ? pageMenu(liveTab, 0) : openPart("live"), "dk-live-tab");
+  const tabButtons = {design: designTab, live: liveTab};
+  for (const node of Object.values(tabButtons)) node.setAttribute("role", "tab");
+  designTab.title = localize("Geräte einstellen, auffächern und als Preset speichern");
+  tabs.append(designTab, liveTab);
+  bar.append(barLeft, tabs, tools);
   const body = el("div", "", "lk-body");
   const pane = el("section", "", "lk-lower");
   pane.append(bar, body);
   if (extras) pane.append(extras);
-  left.append(preview.node, divider.node, pane);
-  const side = el("div", "", "lk-side-slot");
+  left.append(stage.node, divider.node, pane);
+  const side = el("div", "", "lk-side-slot"), corner = el("div", "", "dk-corner"), right = el("div", "", "dk-right");
+  right.append(side, corner);
   const main = el("div", "", "lk-main");
-  main.append(left, side);
-  const footer = el("p", "", "lk-status");
-  footer.setAttribute("role", "status");
-  host.append(toolbar, main, footer);
+  main.append(left, right);
+  const toast = el("p", "", "dk-toast");
+  toast.setAttribute("role", "status");
+  toast.hidden = true;
+  if (chrome) chrome.append(toolbar); else host.append(toolbar);
+  host.append(main, toast);
+
+  // Master and beat stand left of the Live page.
+  const masterColumn = el("div", "", "dk-master"), grandBar = levelBar({label: "Master", onInput: value => { if (grand) grand.set(Math.round(value * 100)); else engine.setMaster(value); }});
+  const cueBar = levelBar({label: "Cue-Master", className: "dk-cue-master", format: value => `${Math.round(value * 100)}`, onInput: value => engine.setMaster(value)});
+  cueBar.node.title = localize("Cue-Master (vom Stream Deck geändert): wirkt nur auf das Lichtpult");
+  const beatButton = button("", () => { engine.tap(); persist(true); }, "dk-beat"), beatDot = el("i"), beatText = el("b"), masterRow = el("div", "", "dk-master-row");
+  beatButton.append(beatDot, beatText, el("small", "bpm"));
+  beatButton.title = localize("Im Takt klicken setzt das Tempo, Rechtsklick zeigt mehr");
+  beatButton.setAttribute("aria-label", localize("Tempo: im Takt klicken"));
+  beatButton.addEventListener("contextmenu", event => openContextMenu(root, event, [["Tempo setzen …", () => setTempo(), {icon: "edit"}], ["Halbes Tempo", () => { engine.halveBeat(); persist(true); }], ["Doppeltes Tempo", () => { engine.doubleBeat(); persist(true); }], ["Takt jetzt beginnen", () => engine.syncBeat()]]));
+  beatButton.addEventListener("wheel", event => { event.preventDefault(); engine.setBpm(Math.round(engine.bpm) - Math.sign(event.deltaY)); persist(true); }, {passive: false});
+  const setTempo = () => dialog("Tempo setzen", [["bpm", "BPM", engine.bpm, {type: "number", min: 20, max: 300, step: .1, required: true}]], ({bpm}) => { engine.setBpm(bpm); persist(); });
+  masterRow.append(grandBar.node, cueBar.node);
+  masterColumn.append(el("small", "Master"), masterRow, beatButton);
+
+  let toastTimer = 0;
+  /** Short message at the lower edge of the desk. */
+  function say(text, level = "info") {
+    toast.textContent = localize(text);
+    toast.dataset.level = level;
+    toast.hidden = !text;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { toast.hidden = true; }, level === "info" ? 3200 : 7000);
+  }
+
+  stageInput.addEventListener("change", async () => {
+    const file = stageInput.files?.[0];
+    stageInput.value = "";
+    if (!file || isLocked()) return;
+    try {
+      const count = takeStage(new Uint8Array(await file.arrayBuffer()));
+      if (!count) return status("In dieser Datei steht keines der Geräte aus deinem Projekt.", "warning");
+      persist();
+      render();
+      status(`Bühnenbild übernommen: ${count} Geräte stehen jetzt wie in Lightkey.`);
+    } catch (error) { status(error.message, "error"); }
+  });
+  /** Takes places, light directions and the drawing of a Lightkey project; returns how many fixtures are known. */
+  function takeStage(bytes) {
+    const next = readStage(bytes), known = Object.entries(next.items ?? {}).filter(([uuid]) => program.fixtures[uuid]);
+    if (known.length) program.stage = {...program.stage, items: {...program.stage.items, ...Object.fromEntries(known)}, drawings: next.drawings, box: next.box};
+    return known.length;
+  }
+  /** Projects imported before 0.32 have no light directions yet. The template is read once more if it is the same project. */
+  async function completeStage() {
+    if (program.stage?.items || program.source?.fileName !== "PGB-Gottesdienst.lightkeyproj" || !Object.keys(program.fixtures).length) return;
+    const now = program;
+    try {
+      const answer = await fetch("/vorlagen/gottesdienst.lightkeyproj", {cache: "no-store"});
+      if (!answer.ok) return;
+      const bytes = new Uint8Array(await answer.arrayBuffer());
+      if (now !== program || program.stage?.items || !takeStage(bytes)) return;
+      persist(true);
+      render();
+    } catch { /* Without the template the fixtures stand as in the room plan. */ }
+  }
 
   function setLock(on, {quiet = false} = {}) {
     lock = {...lock, on};
     writeStore(lockKey, lock);
     engine.setLocked(on);
-    if (on) { editing = false; chosen = new Set(); if (tab !== "extras") tab = "live"; }
-    if (!quiet) status(on ? "Lichtpult gesperrt. Zum Entsperren auf „Gesperrt“ klicken." : "Sperre aufgehoben.");
+    if (on) { editing = false; chosen = new Set(); if (stage.editing) stage.setEditing(false); stage.closePosition(); if (tab !== "extras") tab = "live"; }
+    if (!quiet) status(on ? "Lichtpult gesperrt. Zum Entsperren auf das Schloss klicken." : "Sperre aufgehoben.");
     render();
   }
 
@@ -282,7 +378,10 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
       const text = `${counts.fixtures} Geräte, ${counts.presets} Presets, ${counts.sequences} Sequenzen, ${counts.cues} Cues und ${counts.pages} Live-Seiten aus „${fileName}“ übernehmen?`;
       if (!await ask(localize(text) + "\n\n" + localize("Die Geräte werden mit ihren Lightkey-Adressen gepatcht. Vorhandene Geräte, Cues und Seiten bleiben erhalten."))) return false;
     }
-    const applied = await applyImport(result);
+    // The patch announces the new fixtures before the desk knows them from the project: wait until both are there.
+    importing = true;
+    let applied;
+    try { applied = await applyImport(result); } finally { importing = false; }
     program = mergePrograms(program, normalizeLightkey(result.lightkey));
     const {classes, ...summary} = result.report;
     program.source = {...program.source, report: summary};
@@ -315,6 +414,13 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
       status(error.message, "error");
     }
   });
+
+  function pageMenu(anchor, index) {
+    const box = anchor.getBoundingClientRect();
+    openContextMenu(root, {clientX: box.left, clientY: box.bottom + 5, preventDefault() {}, stopPropagation() {}}, [
+      ...program.pages.map((page, position) => [page.name, () => { activePane = index; tab = "live"; showPage(page.id, index); }, {icon: page.id === pageOf(index)?.id ? "check" : null, gap: true, own: true, key: position < 9 ? String(position + 1) : ""}]),
+      ...(isLocked() ? [] : [null, ["Neue Seite", newPage, {icon: "plus"}], pageOf(index) ? ["Seite einstellen", () => pageSettings(pageOf(index)), {icon: "settings"}] : false])].filter(entry => entry !== false));
+  }
 
   /** Shows content in the app dialog without a submit button. */
   function infoDialog(title, content) {
@@ -380,8 +486,6 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
   function restoreState() {
     const saved = program.settings.restoreState !== false && program.settings.id ? readStore(stateKey(program.settings.id)) : null;
     if (saved?.engine && engine.importState(saved.engine)) {
-      masterInput.value = String(engine.master);
-      masterControl.querySelector("output").textContent = `${Math.round(engine.master * 100)} %`;
       const known = new Set(program.pages.map(page => page.id));
       const restored = Array.isArray(saved.panes) ? saved.panes.filter(id => known.has(id)).slice(0, 3) : [];
       if (restored.length) panes = restored;
@@ -401,46 +505,29 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
   }
   const pageOf = index => program.pages.find(item => item.id === panes[index]) ?? program.pages[0];
 
+  /** Live pages, side by side if wanted. They are only built again when something about them changed. */
   function livePage() {
-    const wrap = el("div", "", "lk-live");
-    if (!program.pages.length) {
-      wrap.append(onboarding());
-      return wrap;
-    }
-    const bar = tools;
-    const locked = isLocked();
-    const page = pageOf(activePane);
-    const allOff = button("Alle Cues aus", () => engine.deactivateAll(), "", "close");
-    if (editing && !locked) {
-      const create = el("details", "", "lk-add");
-      const list = el("div", "", "lk-menu");
-      const make = (label, icon, run) => button(label, () => { create.open = false; run(); }, "", icon);
-      list.append(...Object.entries(elementNames).map(([kind, label]) => make(label, {button: "play", fader: "faders", cuelist: "list", frame: "columns", text: "edit"}[kind], () => newElement(page, kind))),
-        make("Neue Seite", "plus", newPage));
-      create.append(el("summary", "Neu"), list);
-      create.addEventListener("keydown", event => { if (event.key === "Escape") { create.open = false; create.firstElementChild.focus(); } });
-      bar.append(create, button("Cue aus aktiven Presets", () => cueFromPalette(page), "", "plus"));
-    }
-    // Up to three pages side by side.
-    const split = panes.length > 1 ? button("Eine Seite", () => toggleSplit(false), "", "close") : null;
-    const beside = panes.length < 3 && program.pages.length > 1 ? button(panes.length > 1 ? "Dritte Seite" : "Geteilte Ansicht", () => toggleSplit(true), "", "columns") : null;
-    if (!cuesLocked()) bar.append(allOff);
-    bar.append(...[beside, split].filter(Boolean));
-    if (!locked) {
-      const edit = button(editing ? "Fertig" : "Bearbeiten", () => { editing = !editing; chosen = new Set(); render(); }, editing ? "lk-primary" : "", editing ? "check" : "edit");
-      edit.setAttribute("aria-pressed", String(editing));
-      bar.append(edit);
-    }
-    if (selection.size && !editing && !locked) bar.append(button(`${selection.size} ${selection.size === 1 ? "Gerät" : "Geräte"} einstellen`, () => { tab = "design"; render(); }, "lk-primary", "stage"));
-    if (editing && !locked) wrap.append(el("p", "Ziehen verschiebt, an der Ecke änderst du die Größe. Ein Klick öffnet rechts die Einstellungen, mit Umschalttaste oder einem Rahmen wählst du mehrere. Rechtsklick zeigt alle Befehle.", "lk-hint lk-edit-hint"));
-    const grid = el("div", "", "lk-panes");
+    if (!program.pages.length) return onboarding();
+    const locked = isLocked(), wrap = el("div", "", "lk-live"), grid = el("div", "", "lk-panes");
     grid.dataset.split = String(panes.length > 1);
-    if (panes.length > 1) grid.style.gridTemplateColumns = `repeat(${panes.length},minmax(0,1fr))`;
+    grid.style.gridTemplateColumns = `repeat(${panes.length},minmax(0,1fr))`;
     panes.forEach((_, index) => grid.append(livePane(index)));
-    // With a single page its menu stands in the bar, so the page gets the whole height.
-    if (panes.length === 1) bar.prepend(grid.querySelector(".lk-page-chips"));
-    wrap.append(grid);
+    wrap.append(masterColumn, grid);
+    wrap.dataset.editing = String(editing && !locked);
     return wrap;
+  }
+  function liveTools() {
+    const locked = isLocked(), page = pageOf(activePane);
+    if (!program.pages.length) return;
+    if (editing && !locked) {
+      const add = kind => iconButton(`${elementNames[kind]} anlegen`, elementIcons[kind], () => newElement(page, kind), "dk-tool");
+      const box = pill(...Object.keys(elementNames).map(add));
+      tools.append(button("Cue aus aktiven Presets", () => cueFromPalette(page), "dk-tool dk-text", "plus"), box);
+    } else if (!cuesLocked()) tools.append(button("Alle Cues aus", () => { engine.deactivateAll(); render(); }, "dk-tool dk-text"));
+    if (locked) return;
+    const edit = button(editing ? "Fertig" : "Bearbeiten", () => { editing = !editing; if (editing && stage.editing) stage.setEditing(false); chosen = new Set(); render(); }, "dk-tool dk-text");
+    edit.setAttribute("aria-pressed", String(editing));
+    tools.append(edit);
   }
 
   /** Guided start: three steps from fixtures to a Live page. */
@@ -480,56 +567,53 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     return box;
   }
 
-  function toggleSplit(more = panes.length < 2) {
-    if (!more) { panes = [panes[activePane] ?? panes[0]]; activePane = 0; }
-    else {
-      const other = program.pages.find(page => !panes.includes(page.id)) ?? program.pages[0];
-      panes = [...panes, other?.id ?? null].slice(0, 3);
-    }
-    saveStateSoon();
-    render();
-  }
+  const toggleSplit = () => splitTo(panes.length > 1 ? 1 : 2);
 
   function livePane(index) {
-    const page = pageOf(index);
-    const pane = el("section", "", "lk-pane");
-    pane.dataset.active = String(index === activePane && panes.length > 1);
-    pane.addEventListener("pointerdown", () => { if (activePane !== index) { activePane = index; for (const node of body.querySelectorAll(".lk-pane")) node.dataset.active = String(node === pane && panes.length > 1); } }, true);
-    const chips = el("div", "", "lk-page-chips");
-    // Like Lightkey 6: a menu shows the selected page and lists all pages.
-    const menuWrap = el("div", "", "lk-page-menu-wrap");
-    const list = el("div", "", "lk-page-list");
-    list.hidden = true;
-    list.setAttribute("role", "menu");
-    const opener = button("", () => {
-      list.hidden = !list.hidden;
-      opener.setAttribute("aria-expanded", String(!list.hidden));
-      if (!list.hidden) list.querySelector("[aria-checked=true]")?.focus();
-    }, "lk-page-menu", "chevron");
-    opener.prepend(page ? named("span", page.name) : el("span", "Seite"));
-    opener.setAttribute("aria-haspopup", "menu");
-    opener.setAttribute("aria-expanded", "false");
-    opener.setAttribute("aria-label", `${localize("Live-Seite")}: ${page?.name ?? ""}`);
-    program.pages.forEach((item, position) => {
-      const node = button("", () => { activePane = index; showPage(item.id, index); });
-      node.append(named("span", item.name));
-      node.setAttribute("role", "menuitemradio");
-      node.setAttribute("aria-checked", String(item.id === page?.id));
-      if (item.priority) node.append(el("small", `P${item.priority}`, "lk-badge"));
-      if (position < 9) node.append(el("kbd", String(position + 1)));
-      list.append(node);
-    });
-    list.addEventListener("keydown", event => { if (event.key === "Escape") { list.hidden = true; opener.focus(); } });
-    opener.setAttribute("data-page-opener", "");
-    menuWrap.append(opener, list);
-    chips.append(menuWrap);
-    if (page?.priority) chips.append(el("small", `${localize("Priorität")} ${page.priority}`, "lk-badge"));
-    if (editing && page) chips.append(iconButton("Seite einstellen", "settings", () => pageSettings(page)));
-    pane.append(chips);
-    if (!page) return pane;
-    pane.append(canvas(page, index));
+    const page = pageOf(index), pane = el("section", "", "lk-pane"), split = panes.length > 1;
+    pane.dataset.active = String(index === activePane && split);
+    pane.addEventListener("pointerdown", () => { if (activePane !== index) { activePane = index; for (const node of body.querySelectorAll(".lk-pane")) node.dataset.active = String(node === pane && split); } }, true);
+    if (split) {
+      const opener = button("", () => pageMenu(opener, index), "lk-page-menu");
+      opener.prepend(page ? named("span", page.name) : el("span", "Seite"));
+      opener.setAttribute("aria-haspopup", "menu");
+      opener.setAttribute("aria-label", `${localize("Live-Seite")}: ${page?.name ?? ""}`);
+      pane.append(opener);
+    }
+    if (page) pane.append(livePages.page(page, {onMenu: (event, item, spot) => elementMenu(event, page, item, spot), edit: editing && !isLocked() ? pageEditing(page, index) : null}));
     return pane;
   }
+  /** What the page may do while it is edited. */
+  const pageEditing = (page, index) => ({
+    chosen,
+    choose(id, more) {
+      const next = new Set(more ? chosen : []);
+      if (id) { if (more && next.has(id)) next.delete(id); else next.add(id); }
+      activePane = index;
+      chosen = next;
+      render();
+    },
+    area(ids, more) { activePane = index; chosen = new Set([...(more ? chosen : []), ...ids]); render(); },
+    done(rects, resized) {
+      for (const [id, rect] of rects ?? []) { const item = page.items.find(entry => entry.id === id); if (item) item.rect = rect; }
+      if (rects) { if (resized) updateFrames(page); else joinFrame(page, [...rects.keys()]); engine.setProgram(program); persist(); }
+      pageKey = "";
+      render();
+    },
+    dropped(entry, over, [x, y]) {
+      const source = entry?.kind === "sequence" ? program.sequences[entry.id] : entry?.kind === "preset" ? program.presets[entry.id] : null, target = page.items.find(item => item.id === over);
+      if (!source) return;
+      // On a button the preset joins its cue, on free space it becomes a new button.
+      if (target && program.cues[target.cue]) {
+        const {items} = program.cues[target.cue];
+        if (!items.some(item => item.id === entry.id)) items.push({kind: entry.kind, id: entry.id});
+        change(page, () => {}, () => [target.id]);
+        return;
+      }
+      activePane = index;
+      addCue(page, source.name, [{kind: entry.kind, id: entry.id}], {x: Math.max(0, x - 60), y: Math.max(0, y - 20), width: 120, height: 40});
+    }
+  });
 
   function pageSettings(page) {
     dialog("Live-Seite einstellen", [
@@ -626,181 +710,38 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
   const inspector = createInspector({getProgram: () => program, commit, palette: () => flatten(program.palette).filter(node => (node.kind === "sequence" ? program.sequences : program.presets)[node.id]),
     activeItems: () => activeItems(), openDesign: id => editPresetInDesign(id), actions: elementActions});
 
-  function elementMenu(event, page, item) {
+  function elementMenu(event, page, item, spot) {
     if (isLocked()) return;
     activePane = Math.max(0, panes.indexOf(page.id));
     const entries = [];
     if (item) {
       if (!chosen.has(item.id)) { chosen = new Set([item.id]); if (editing) render(); }
       const items = chosenOn(page), ids = items.map(entry => entry.id), cue = program.cues[item.cue];
-      if (!editing) entries.push(["Einstellungen …", () => { editing = true; tab = "live"; render(); }, {icon: "settings"}]);
+      if (!editing) entries.push(["Einstellungen …", () => { editing = true; tab = "live"; chosen = new Set(ids); render(); }, {icon: "settings"}]);
       const only = items.length === 1 && cue?.items.length === 1 && cue.items[0].kind === "preset" && program.presets[cue.items[0].id] ? cue.items[0].id : null;
       if (only) entries.push(["Werte in Design bearbeiten", () => editPresetInDesign(only), {icon: "edit"}]);
+      if (items.length > 1 && items.some(entry => entry.kind === "button")) entries.push(["Rahmen um die Auswahl", () => frameAround(page, items), {icon: "box"}]);
       entries.push(null, ["Kopieren", () => { clipboard = copyElements(program, page, ids); }, {icon: "copy"}], ...elementActions(page, items).slice(0, -1), null);
       for (const other of program.pages.filter(entry => entry !== page).slice(0, 8)) entries.push([`${localize("Verschieben nach")} „${other.name}“`, () => moveElements(page, items, other.id), {icon: "arrowRight", own: true}]);
       entries.push(null, elementActions(page, items).at(-1));
     } else {
-      const spot = place(event);
-      for (const [kind, label] of Object.entries(elementNames)) entries.push([`${label} anlegen`, () => { editing = true; newElement(page, kind, spot(kind)); }, {icon: "plus"}]);
-      entries.push(null, ["Einfügen", () => { editing = true; paste(page); }, {icon: "copy", disabled: !clipboard}], ["Seite einstellen", () => pageSettings(page), {icon: "settings"}]);
+      const sizes = {button: [120, 40], fader: [60, 180], cuelist: [260, 240], frame: [320, 220], text: [160, 24]};
+      for (const [kind, label] of Object.entries(elementNames)) entries.push([`${label} anlegen`, () => { editing = true; newElement(page, kind, {x: spot[0], y: spot[1], width: sizes[kind][0], height: sizes[kind][1]}); }, {icon: elementIcons[kind]}]);
+      entries.push(null, ["Einfügen", () => { editing = true; paste(page); }, {icon: "copy", disabled: !clipboard}], ["Seite einstellen", () => pageSettings(page), {icon: "settings"}],
+        [editing ? "Fertig" : "Live-Seite bearbeiten", () => { editing = !editing; chosen = new Set(); render(); }, {icon: "edit"}]);
     }
-    openContextMenu(host, event, entries);
-    if (!editing) chosen = new Set();
+    const open = editing;
+    openContextMenu(root, event, entries);
+    if (!open) chosen = new Set();
   }
-  /** Rectangle for a new element under the pointer. */
-  const place = event => {
-    const node = event.currentTarget.querySelector(".lk-canvas") ?? event.currentTarget, box = node.getBoundingClientRect(), zoom = Number(node.style.zoom) || 1;
-    const near = value => Math.max(0, Math.round(value / 5) * 5);
-    const [x, y] = [near((event.clientX - box.left) / zoom), near((event.clientY - box.top) / zoom)];
-    const size = {button: [120, 40], fader: [60, 180], cuelist: [230, 240], frame: [320, 220], text: [160, 24]};
-    return kind => ({x, y, width: size[kind][0], height: size[kind][1]});
-  };
+  /** New frame that encloses the chosen elements. */
+  function frameAround(page, items) {
+    const rects = items.map(item => item.rect).filter(Boolean), left = Math.min(...rects.map(rect => rect.x)), top = Math.min(...rects.map(rect => rect.y));
+    const rect = {x: Math.max(0, left - 8), y: Math.max(0, top - 26), width: Math.max(...rects.map(item => item.x + item.width)) - left + 16, height: Math.max(...rects.map(item => item.y + item.height)) - top + 34};
+    editing = true;
+    newElement(page, "frame", rect);
+  }
 
-  function canvas(page, index) {
-    const node_ = el("div", "", "lk-canvas");
-    const width = Math.max(600, ...page.items.map(item => (item.rect?.x ?? 0) + (item.rect?.width ?? 0) + 20));
-    const height = Math.max(320, ...page.items.map(item => (item.rect?.y ?? 0) + (item.rect?.height ?? 0) + 20));
-    // Lightkey positions are in points: keep them 1:1 and zoom the whole page (text included)
-    // to the available width, so buttons never overlap; very wide pages scroll instead.
-    Object.assign(node_.style, {width: `${width}px`, height: `${height}px`});
-    const place = (node, rect) => Object.assign(node.style, {left: `${rect.x}px`, top: `${rect.y}px`,
-      width: `${rect.width}px`, height: `${rect.height}px`});
-    const blocked = cuesLocked();
-    for (const item of [...page.items].sort((a, b) => (a.kind === "frame" ? -1 : 0) - (b.kind === "frame" ? -1 : 0))) {
-      if (item.kind === "frame") {
-        const frameNode = el("section", "", "lk-frame");
-        place(frameNode, item.rect);
-        frameNode.dataset.item = item.id;
-        const head = el("header");
-        head.append(item.name ? named("b", item.name) : el("b", "Frame"));
-        if (!blocked) {
-          if (item.back) head.append(button("◀", () => engine.frameStep(item.id, -1), "lk-step"));
-          if (item.forward) head.append(button("▶", () => engine.frameStep(item.id, 1), "lk-step"));
-        }
-        const values = engine.frameModifierValues(item.id);
-        const mods = frameSliders(item, values, (key, value) => engine.setFrameModifier(item.id, key, value));
-        if (blocked) for (const input of mods.querySelectorAll("input")) input.disabled = true;
-        else head.append(iconButton("Zurücksetzen", "refresh", () => { engine.resetFrameModifier(item.id); render(); }, "lk-mini"));
-        frameNode.append(head, mods);
-        node_.append(frameNode);
-      } else if (item.kind === "button") {
-        const cue = program.cues[item.cue];
-        const node = button("", () => {
-          // While editing, the page handles clicks itself (see makeMovable); this is for the keyboard.
-          if (editing) { chosen = new Set([item.id]); render(); return; }
-          if (blocked) return;
-          if (item.behavior !== "flash" && !engine.toggleCue(item.cue, {source: item.id}) && cue?.requiresUnlock && isLocked()) status("Dieser Cue ist nur entsperrt auslösbar.", "warning");
-        }, "lk-cue");
-        if (item.behavior === "flash") {
-          node.addEventListener("pointerdown", () => { if (!editing && !blocked) engine.setCue(item.cue, true, {source: item.id}); });
-          for (const type of ["pointerup", "pointerleave", "pointercancel"]) node.addEventListener(type, () => { if (!editing && !blocked && engine.cueActive(item.cue)) engine.setCue(item.cue, false, {source: item.id}); });
-        }
-        node.dataset.cue = item.cue;
-        node.dataset.button = item.id;
-        if (blocked || (cue?.requiresUnlock && isLocked())) node.setAttribute("aria-disabled", "true");
-        if (cue?.requiresUnlock) node.dataset.protected = "true";
-        const color = item.color ?? contentColor(item.cue);
-        if (color) node.style.setProperty("--cue-color", color);
-        const name = cue ? named("span", cue.name, "lk-cue-name") : el("span", "Cue fehlt", "lk-cue-name");
-        node.append(name, el("i", "", "lk-cue-level"));
-        node.title = cue?.name ?? "";
-        node.dataset.item = item.id;
-        place(node, item.rect);
-        node_.append(node);
-      } else if (item.kind === "fader") {
-        const cue = program.cues[item.cue];
-        const node = el("label", "", "lk-fader");
-        node.append(cue ? named("span", cue.name) : el("span", "Fader"));
-        const input = Object.assign(document.createElement("input"), {type: "range", min: 0, max: 1, step: .01, value: engine.fader(item.id), disabled: blocked});
-        input.addEventListener("input", () => engine.setFader(item.id, input.valueAsNumber));
-        if (!item.vertical) node.dataset.horizontal = "true";
-        node.append(input);
-        node.dataset.item = item.id;
-        place(node, item.rect);
-        node_.append(node);
-      } else if (item.kind === "text") {
-        const node = named("div", item.text ?? "", "lk-text");
-        node.dataset.item = item.id;
-        place(node, item.rect);
-        node_.append(node);
-      } else if (item.kind === "cuelist") {
-        const node = el("section", "", "lk-cuelist");
-        node.dataset.item = item.id;
-        place(node, item.rect);
-        const state = item.scenes ? {index: item.cues.findIndex(id => engine.cueActive(id))} : engine.cuelistState(item.id);
-        const head = el("header");
-        head.append(named("b", item.name));
-        if (!blocked) head.append(button("GO", () => { engine.cuelistGo(item.id); render(); }, "lk-go"), button("Zurück", () => { engine.cuelistBack(item.id); render(); }), button("Stopp", () => { engine.cuelistStop(item.id); render(); }));
-        const ol = el("ol");
-        item.cues.forEach((cueId, index) => {
-          const li = program.cues[cueId] ? named("li", program.cues[cueId].name) : el("li", "Cue fehlt");
-          if (index === state.index) li.dataset.current = "true";
-          if (!blocked && !editing && program.cues[cueId]) { li.tabIndex = 0; li.setAttribute("role", "button"); li.addEventListener("click", () => { engine.cuelistTo(item.id, index); render(); });
-            li.addEventListener("keydown", event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); event.stopPropagation(); engine.cuelistTo(item.id, index); render(); } }); }
-          ol.append(li);
-        });
-        node.append(head, ol);
-        node_.append(node);
-      } else {
-        const node = el("div", `${item.class ?? "Element"} (aus Lightkey, gespeichert)`, "lk-unknown");
-        place(node, item.rect ?? {x: 0, y: 0, width: 160, height: 40});
-        node_.append(node);
-      }
-    }
-    const fit = el("div", "", "lk-canvas-fit");
-    fit.append(node_);
-    let zoom = 1, fitted = false;
-    const resize = () => {
-      // The page fills the width; if only a little height is missing, it shrinks instead of scrolling.
-      const available = fit.clientWidth, high = body.clientHeight - (editing ? 40 : 8);
-      if (!available) return;
-      const wide = available / width;
-      zoom = Math.max(0.56, Math.min(1.7, Math.min(wide, Math.max(high / height, wide * 0.68))));
-      node_.style.zoom = String(zoom);
-      if (!fitted) { fitted = true; fitLabels(node_.querySelectorAll(".lk-cue")); }
-    };
-    new ResizeObserver(resize).observe(fit);
-    if (editing) {
-      node_.dataset.editing = "true";
-      for (const child of node_.children) if (child.dataset.item) { child.append(el("i", "", "lk-resize")); if (chosen.has(child.dataset.item)) child.dataset.selected = "true"; }
-      makeMovable(node_, () => page.items, {zoom: () => zoom, chosen: () => chosen, onSelect: (id, more) => {
-        const next = new Set(more ? chosen : []);
-        if (id) { if (more && next.has(id)) next.delete(id); else next.add(id); }
-        activePane = index;
-        chosen = next;
-        render();
-      }, onArea: (ids, more) => { activePane = index; chosen = new Set([...(more ? chosen : []), ...ids]); render(); }, onDone: (rects, resized) => {
-        for (const [id, rect] of rects ?? []) { const item = page.items.find(entry => entry.id === id); if (item) item.rect = rect; }
-        if (rects) {
-          if (resized) updateFrames(page); else joinFrame(page, [...rects.keys()]);
-          engine.setProgram(program);
-          persist();
-        }
-        render();
-      }});
-      fit.addEventListener("dragover", event => { if (event.dataTransfer.types.includes("application/x-pgb-preset")) { event.preventDefault(); event.dataTransfer.dropEffect = "copy"; } });
-      fit.addEventListener("drop", event => {
-        let dropped;
-        try { dropped = JSON.parse(event.dataTransfer.getData("application/x-pgb-preset")); } catch { return; }
-        const source = dropped?.kind === "sequence" ? program.sequences[dropped.id] : dropped?.kind === "preset" ? program.presets[dropped.id] : null;
-        if (!source) return;
-        event.preventDefault();
-        // On a button the preset joins its cue, on free space it becomes a new button.
-        const over = page.items.find(item => item.id === event.target.closest("[data-item]")?.dataset.item);
-        if (over && program.cues[over.cue]) {
-          const {items} = program.cues[over.cue];
-          if (!items.some(item => item.id === dropped.id)) items.push({kind: dropped.kind, id: dropped.id});
-          change(page, () => {}, () => [over.id]);
-          return;
-        }
-        const box = node_.getBoundingClientRect(), near = value => Math.max(0, Math.round(value / 5) * 5);
-        activePane = index;
-        addCue(page, source.name, [{kind: dropped.kind, id: dropped.id}], {x: near((event.clientX - box.left) / zoom - 60), y: near((event.clientY - box.top) / zoom - 20), width: 120, height: 40});
-      });
-    }
-    fit.addEventListener("contextmenu", event => elementMenu(event, page, page.items.find(item => item.id === event.target.closest("[data-item]")?.dataset.item) ?? null));
-    return fit;
-  }
   /** Buttons without a colour of their own show the colour of their light. */
   function contentColor(cueId) {
     if (!autoColors.has(cueId)) { const color = cueColor(program, cueId); autoColors.set(cueId, color ? hex(color) : null); }
@@ -894,274 +835,70 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
         });
       }
     }
-    selection = new Set(Object.keys(preset.fixtures ?? {}));
+    selection = new Set(Object.keys(preset.fixtures ?? {}).filter(uuid => program.fixtures[uuid]));
     editingPreset = presetId;
+    palette.reset();
     tab = "design";
     render();
   }
 
+  /** Design view: columns of the chosen fixtures; the preset that is being changed is named above. */
   function designPanel() {
-    syncFixtures();
-    const wrap = el("div", "", "lk-design");
+    design.refresh();
+    return design.node;
+  }
+  function designTools() {
+    const count = selection.size, only = count === 1 ? [...selection][0] : null;
     if (editingPreset && program.presets[editingPreset]) {
-      const banner = el("div", "", "lk-banner");
-      banner.append(el("span", `${localize("Preset bearbeiten")}: „${program.presets[editingPreset].name}“`), button("Preset aktualisieren", () => {
-        const fixtures = overrideFixtures();
-        program.presets[editingPreset].fixtures = fixtures;
-        engine.clearOverrides();
-        engine.setProgram(program);
-        persist();
-        status(`Preset „${program.presets[editingPreset].name}“ aktualisiert.`);
-        editingPreset = null;
-        render();
-      }, "lk-primary", "save"), button("Abbrechen", () => { editingPreset = null; engine.clearOverrides(); render(); }));
-      wrap.append(banner);
+      barLeft.append(el("small", "Preset bearbeiten", "dk-muted"), named("strong", program.presets[editingPreset].name, "lk-chosen"));
+      tools.append(button("Abbrechen", () => { editingPreset = null; engine.clearOverrides(); render(); }, "dk-tool dk-text"), button("Preset aktualisieren", () => updatePreset(), "lk-primary", "check"));
+      return;
     }
+    if (count) barLeft.append(only ? named("strong", fixtureName(only), "lk-chosen") : el("strong", `${count} Geräte`, "lk-chosen"));
+    if (engine.overrides().size) tools.append(button("Verwerfen", () => clearManual(), "dk-tool dk-text"), button("Als Preset speichern", () => presetFromManual(), "lk-primary", "save"));
+  }
+  function updatePreset() {
+    const preset = program.presets[editingPreset];
+    preset.fixtures = overrideFixtures();
+    engine.clearOverrides();
+    engine.setProgram(program);
+    persist();
+    status(`Preset „${preset.name}“ aktualisiert.`);
+    editingPreset = null;
+    render();
+  }
+  function nothingChosen() {
+    const box = el("div", "", "dk-nothing");
     if (!Object.keys(program.fixtures).length) {
-      const empty = el("div", "", "lk-empty");
       const row = el("div", "", "lk-actions");
       row.append(button("Patch öffnen", () => openPatch(), "lk-primary", "patch"), button("Lightkey-Projekt importieren", () => fileInput.click(), "", "upload"));
-      empty.append(el("p", "Noch keine Geräte. Trage sie im Patch ein, dann stehen sie hier."), row);
-      wrap.append(empty);
-      return wrap;
-    }
-    wrap.append(designInspector());
-    return wrap;
-  }
-
-  /** Approximate colour of white light at a colour temperature in kelvin. */
-  function temperature(kelvin) {
-    const t = kelvin / 100, limit = value => Math.min(1, Math.max(0, value / 255));
-    return [t <= 66 ? 1 : limit(329.7 * (t - 60) ** -.1332), limit(t <= 66 ? 99.47 * Math.log(t) - 161.12 : 288.12 * (t - 60) ** -.0755), t >= 66 ? 1 : t <= 19 ? 0 : limit(138.52 * Math.log(t - 10) - 305.04)];
-  }
-  function designInspector() {
-    const inspector = el("div", "", "lk-props");
-    if (!selection.size) {
-      inspector.append(el("p", "Wähle Geräte in der Vorschau aus. Mit Umschalt-Taste wählst du mehrere; die Reihenfolge der Auswahl bestimmt das Auffächern und den Effektverlauf."));
-      return inspector;
-    }
-    const uuids = [...selection].filter(uuid => program.fixtures[uuid]);
-    const maps = uuids.map(uuid => program.fixtures[uuid]?.map ?? {});
-    const first = engine.preview().values[uuids[0]] ?? {};
-    const maxCells = Math.max(...uuids.map(cellsOf));
-    if (cell !== "all" && cell >= maxCells) cell = "all";
-    const cellIndex = cell === "all" ? null : cell;
-    const shown = cellIndex === null ? first : first.cells?.[cellIndex] ?? first;
-    const title = uuids.length === 1 ? named("strong", fixtureName(uuids[0]), "lk-chosen") : el("strong", `Auswahl: ${uuids.length} Geräte`, "lk-chosen");
-    tools.append(title);
-    if (maxCells > 1) {
-      const choice = field("Pixel", "select", String(cell), {choices: [["all", "Alle Pixel gemeinsam"], ...Array.from({length: maxCells}, (_, index) => [String(index), `Pixel ${index + 1}`])]});
-      choice.input.addEventListener("change", () => { cell = choice.input.value === "all" ? "all" : Number(choice.input.value); render(); });
-      inspector.append(choice.wrap);
-    }
-    const apply = (feature, data, pixel = cellIndex) => { for (const uuid of uuids) engine.override(uuid, feature, data, ["Intensity", "Color"].includes(feature) ? pixel : null); };
-    const hasColor = maps.some(map => map.color?.red) || uuids.some(uuid => cellsOf(uuid) > 1);
-    const property = (title, icon) => {
-      const box = el("section", "", "lk-prop");
-      const head = el("h4", title);
-      attachIconTo(head, icon);
-      box.append(head);
-      inspector.append(box);
-      return box;
-    };
-    if (maps.some(map => map.intensity || Object.keys(map.color ?? {}).length) || maxCells > 1) {
-      property("Dimmer", "sun").append(slider("Dimmer", shown.intensity ?? 0, 0, 1, .01, value => apply("Intensity", {intensity: value})));
-    }
-    if (hasColor) {
-      const box = property("Farbe", "palette");
-      const picker = Object.assign(document.createElement("input"), {type: "color", value: hex(shown.color ?? [1, 1, 1])});
-      const wheel = colorWheel(shown.color ?? [1, 1, 1], color => { picker.value = hex(color); apply("Color", {color}); });
-      const choose = color => { picker.value = color; wheel.set(rgb(color)); apply("Color", {color: rgb(color)}); };
-      picker.addEventListener("input", () => { wheel.set(rgb(picker.value)); apply("Color", {color: rgb(picker.value)}); });
-      // 25 favourite colours like Lightkey: click an empty slot to store the current colour,
-      // click a stored colour to use it, right-click (or long-press) to clear it.
-      const favorites = el("div", "", "lk-favorites");
-      program.settings.colorFavorites ??= [];
-      const stored = program.settings.colorFavorites;
-      for (let slot = 0; slot < 25; slot++) {
-        const color = stored[slot];
-        const node = button(color ? "" : "+", () => {
-          if (color) return choose(color);
-          if (isLocked()) return;
-          stored[slot] = picker.value;
-          persist();
-          render();
-        }, "lk-fav");
-        if (color) {
-          node.dataset.color = color;
-          node.style.background = color;
-          node.setAttribute("aria-label", `${localize("Lieblingsfarbe")} ${slot + 1}: ${color}`);
-          node.title = localize("Klicken: verwenden · Rechtsklick: entfernen");
-          node.addEventListener("contextmenu", event => {
-            event.preventDefault();
-            if (isLocked()) return;
-            stored[slot] = null;
-            persist();
-            render();
-          });
-        } else {
-          node.setAttribute("aria-label", `${localize("Aktuelle Farbe als Lieblingsfarbe speichern")} (${slot + 1})`);
-          node.title = localize("Aktuelle Farbe hier speichern");
-        }
-        favorites.append(node);
-      }
-      const swatches = el("div", "", "lk-swatches");
-      for (const [name, color] of [["Weiß", "#ffffff"], ["Warm", "#ffc890"], ["Rot", "#ff0000"], ["Orange", "#ff7a00"], ["Gelb", "#ffd400"], ["Grün", "#00ff40"], ["Cyan", "#00e5ff"], ["Blau", "#0040ff"], ["Violett", "#8a00ff"], ["Magenta", "#ff00c8"]]) {
-        const swatch = button("", () => choose(color), "lk-swatch");
-        swatch.style.background = color;
-        swatch.setAttribute("aria-label", localize(name));
-        swatch.title = localize(name);
-        swatches.append(swatch);
-      }
-      const custom = el("label", "Eigene Farbe", "lk-check");
-      custom.prepend(picker);
-      const fields = el("div", "", "lk-color-fields");
-      fields.append(swatches, el("small", "Lieblingsfarben", "lk-hint"), favorites, custom);
-      box.classList.add("lk-prop-color");
-      box.append(wheel.node, fields);
-    }
-    if (hasColor) {
-      const box = inspector.lastElementChild;
-      // Warm to cold white; a rough scale, the fixture decides how it looks.
-      box.querySelector(".lk-color-fields").append(slider("Farbtemperatur", 4500, 2000, 9000, 100, value => { const color = temperature(value); box.querySelector("input[type=color]").value = hex(color); apply("Color", {color}); }, value => `${value} K`));
-      if (maps.some(map => map.color?.white)) box.querySelector(".lk-color-fields").append(slider("Weißanteil", shown.white ?? 0, 0, 1, .01, value => apply("Color", {white: value})));
-    }
-    if (maps.some(map => map.zoom || map.shutter)) {
-      const box = property("Strahl", "bulb");
-      if (maps.some(map => map.zoom)) box.append(slider("Zoom", first.zoom ?? 0, 0, 1, .01, value => { for (const uuid of uuids) if (program.fixtures[uuid].map?.zoom) engine.override(uuid, "Zoom", {zoom: value}); }));
-      const modes = new Set(maps.flatMap(map => Object.keys(map.shutter?.modes ?? {})));
-      const names = {"0": "Geschlossen", "1": "Offen", "2": "Strobe"}, offered = ["1", "0", "2"].filter(mode => modes.has(mode));
-      if (offered.some(mode => mode !== "1")) {
-        const flashing = first.shutter === 2 && first.strobe > 0, current = String(first.shutter === 2 && !flashing ? 1 : first.shutter ?? 1);
-        const shutter = field("Shutter", "select", offered.includes(current) ? current : "", {choices: [...(offered.includes("1") ? [] : [["", "Dauerlicht"]]), ...offered.map(mode => [mode, names[mode]])]});
-        const set = data => { for (const uuid of uuids) if (program.fixtures[uuid].map?.shutter) engine.override(uuid, "Shutter", data); };
-        shutter.input.addEventListener("change", () => { set({shutter: Number(shutter.input.value || 1), ...(shutter.input.value === "2" ? {strobe: first.strobe || 5} : {})}); render(); });
-        box.append(shutter.wrap);
-        if (flashing) box.append(slider("Strobe-Tempo", first.strobe, 1, 20, .5, value => set({shutter: 2, strobe: value}), value => `${value}`), el("p", "Blitzlicht kann Anfälle auslösen. Kündige es vorher an.", "lk-hint"));
-      }
-    }
-    const movers = maps.some(map => map.pan && map.tilt);
-    if (movers) {
-      const box = property("Position", "move");
-      const now = () => engine.preview().values[uuids[0]] ?? {};
-      box.append(positionPad({pan: first.pan ?? 0, tilt: first.tilt ?? Math.PI / 2, onMove: ({pan, tilt}) => apply("PanTilt", {pan, tilt})}));
-      const degrees = value => `${Math.round(value * 180 / Math.PI)}°`;
-      const fine = el("details", "", "lk-fine");
-      fine.append(el("summary", "Fein einstellen"),
-        slider("Pan", first.pan ?? 0, -Math.PI * 1.5, Math.PI * 1.5, .01, value => apply("PanTilt", {pan: value, tilt: now().tilt ?? Math.PI / 2}), degrees),
-        slider("Tilt", first.tilt ?? Math.PI / 2, -Math.PI, Math.PI, .01, value => apply("PanTilt", {tilt: value, pan: now().pan ?? 0}), degrees));
-      const info = program.fixtures[uuids[0]];
-      const mounting = field("Montage", "select", info.tiltZero < 0 ? "hanging" : "standing", {choices: [["standing", "stehend"], ["hanging", "hängend"]]});
-      mounting.input.addEventListener("change", () => {
-        for (const uuid of uuids) program.fixtures[uuid].tiltZero = mounting.input.value === "hanging" ? -Math.PI / 2 : Math.PI / 2;
-        engine.setProgram(program);
-        persist();
-      });
-      const invert = field("Pan umkehren", "checkbox", info.invertPan === true);
-      invert.input.addEventListener("change", () => { for (const uuid of uuids) program.fixtures[uuid].invertPan = invert.input.checked; engine.setProgram(program); persist(); });
-      fine.append(mounting.wrap, invert.wrap);
-      box.append(fine);
-    }
-    const more = el("section", "", "lk-prop");
-    const moreHead = el("h4", "Funktionen");
-    attachIconTo(moreHead, "settings");
-    more.append(moreHead);
-    for (const [key, target] of Object.entries(maps[0].custom ?? {})) {
-      const mode = profileMode(lichtregieFixture(uuids[0]));
-      const channel = mode?.channels.find(item => item.id === target.channel);
-      const label = el("label", channel?.name ?? "Funktion", "lk-select");
-      const select = document.createElement("select");
-      target.settings.forEach((range, index) => select.add(new Option(channel?.ranges?.find(item => item.min === range[0])?.name ?? `${range[0]}–${range[1]}`, String(index))));
-      const level = Object.assign(document.createElement("input"), {type: "range", min: 0, max: 1, step: .01, value: first.custom?.[key]?.[1] ?? 0});
-      if (first.custom?.[key]) select.value = String(first.custom[key][0]);
-      const update = () => { for (const uuid of uuids) engine.override(uuid, key, {value: [Number(select.value), level.valueAsNumber]}); };
-      select.addEventListener("change", update);
-      level.addEventListener("input", update);
-      label.append(select, level);
-      more.append(label);
-    }
-    if (first.custom?.["custom--shutter"]) {
-      const shutter = field("Shutter", "select", String(first.custom["custom--shutter"][0]), {choices: [["0", "Offen"], ["1", "Wie in der bisherigen Szene"]]});
-      const kept = first.custom["custom--shutter"][1];
-      shutter.input.addEventListener("change", () => { for (const uuid of uuids) engine.override(uuid, "custom--shutter", {value: shutter.input.value === "0" ? [0, 0] : [1, kept]}); });
-      more.append(shutter.wrap);
-    }
-    if (more.children.length > 1) inspector.append(more);
-    if (uuids.length > 1 || maxCells > 1) inspector.append(fanPanel(uuids, {color: hasColor, movers}));
-    const actions = tools;
-    if (!isLocked()) {
-      actions.append(button("Als Preset speichern", () => {
-        dialog("Neues Preset", [["name", "Name", "Neues Preset", {required: true, maxLength: 60}]], ({name}) => {
-          const id = storeOverrides(name.trim(), uuids);
-          if (!id) return;
-          program.palette.push({kind: "preset", id});
-          engine.clearOverrides();
-          engine.setPreset(id, true);
-          persist();
-          render();
-        });
-      }, "", "save"), button("Effekt erstellen", () => {
-        dialog("Effekt erstellen", [["type", "Vorlage", effectTemplates[0].type, effectTemplates.map(item => [item.type, localize(item.name)])]], ({type}) => {
-          if (palette.createEffect(type, uuids)) render();
-        });
-      }, "", "effect"));
-    }
-    if (editingPreset === null && !isLocked()) actions.append(button("Bühne als Preset", () => storeStage(), "", "copy"));
-    actions.append(button("Überschreibungen löschen", () => { for (const uuid of uuids) engine.clearOverrides(uuid); render(); }, "", "close"));
-    return inspector;
-  }
-
-  /** Static fan: spreads dimmer, colour, pan or tilt over the ordered selection or its pixels. */
-  function fanPanel(uuids, {color, movers}) {
-    const box = el("details", "", "lk-fan");
-    box.open = true;
-    box.append(el("summary", "Auffächern"));
-    const pixelsAvailable = uuids.some(uuid => cellsOf(uuid) > 1);
-    const over = field("Über", "select", pixelsAvailable ? "pixels" : "fixtures", {choices: [["fixtures", "Geräte (Auswahlreihenfolge)"], ...(pixelsAvailable ? [["pixels", "Einzelne Pixel"]] : [])]});
-    const shape = field("Verlauf", "select", "linear", {choices: [["linear", "Von Rand zu Rand"], ["mirror", "Von der Mitte nach außen"]]});
-    box.append(over.wrap, shape.wrap);
-    const units = () => over.input.value === "pixels"
-      ? uuids.flatMap(uuid => Array.from({length: cellsOf(uuid)}, (_, index) => ({uuid, cell: cellsOf(uuid) > 1 ? index : null})))
-      : uuids.map(uuid => ({uuid, cell: null}));
-    const row = (label, inputs, run) => {
-      const line = el("div", "", "lk-fan-row");
-      line.append(el("span", label), ...inputs.map(item => item.wrap), button("Anwenden", run, "lk-mini"));
-      box.append(line);
-    };
-    const from = field("von %", "number", 100, {min: 0, max: 100, step: 1});
-    const to = field("bis %", "number", 0, {min: 0, max: 100, step: 1});
-    row("Dimmer", [from, to], () => {
-      const list = units();
-      const values = fanValues(list.length, (read(from.input) || 0) / 100, (read(to.input) || 0) / 100, shape.input.value);
-      list.forEach((unit, index) => engine.override(unit.uuid, "Intensity", {intensity: Math.min(1, Math.max(0, values[index]))}, unit.cell));
-    });
-    if (color) {
-      const start = field("von", "color", "#ff0000");
-      const end = field("bis", "color", "#0040ff");
-      row("Farbverlauf", [start, end], () => {
-        const list = units();
-        const values = fanValues(list.length, rgb(start.input.value), rgb(end.input.value), shape.input.value);
-        list.forEach((unit, index) => engine.override(unit.uuid, "Color", {color: values[index]}, unit.cell));
-      });
-    }
-    if (movers) {
-      for (const [key, label, low, high] of [["pan", "Pan", -45, 45], ["tilt", "Tilt", -20, 20]]) {
-        const a = field("von °", "number", low, {min: -270, max: 270, step: 1});
-        const b = field("bis °", "number", high, {min: -270, max: 270, step: 1});
-        row(label, [a, b], () => {
-          const movable = uuids.filter(uuid => program.fixtures[uuid]?.map?.pan);
-          const values = fanValues(movable.length, read(a.input) || 0, read(b.input) || 0, shape.input.value);
-          movable.forEach((uuid, index) => {
-            const current = engine.preview().values[uuid] ?? {};
-            const zero = key === "tilt" ? program.fixtures[uuid]?.tiltZero ?? Math.PI / 2 : 0;
-            const value = zero + values[index] * Math.PI / 180;
-            engine.override(uuid, "PanTilt", key === "pan" ? {pan: value, tilt: current.tilt ?? Math.PI / 2} : {tilt: value, pan: current.pan ?? 0});
-          });
-        });
-      }
-    }
-    box.append(el("p", "Die Werte verteilen sich in der Reihenfolge, in der du die Geräte ausgewählt hast.", "lk-hint"));
+      box.append(el("p", "Noch keine Geräte. Trage sie im Patch ein, dann stehen sie hier."), row);
+    } else box.append(el("p", "Klicke oben ein Gerät an oder ziehe einen Rahmen um mehrere. Hier erscheinen dann Dimmer, Farbe, Position und alles, was die Geräte können."));
     return box;
+  }
+  /** Name for a preset after what it contains. */
+  function presetName(fixtures) {
+    const entries = Object.values(fixtures), features = new Set(entries.flatMap(entry => entry.features)), color = entries.find(entry => entry.segments?.[0]?.color)?.segments[0].color, names = [];
+    if (features.has("Color") && color) {
+      const near = [["Weiß", [1, 1, 1]], ["Warmweiß", [1, .78, .56]], ["Rot", [1, 0, 0]], ["Orange", [1, .48, 0]], ["Gelb", [1, .83, 0]], ["Grün", [0, 1, .25]], ["Cyan", [0, .9, 1]], ["Blau", [0, .25, 1]], ["Violett", [.54, 0, 1]], ["Magenta", [1, 0, .78]]];
+      names.push(localize(near.map(([name, value]) => [name, value.reduce((sum, part, axis) => sum + (part - color[axis]) ** 2, 0)]).sort((a, b) => a[1] - b[1])[0][0]));
+    }
+    if (features.has("PanTilt")) names.push(localize("Position"));
+    if (features.has("Intensity") && !names.length) names.push(`${Math.round((entries.find(entry => entry.segments?.[0]?.intensity !== undefined)?.segments[0].intensity ?? 1) * 100)} %`);
+    return names.join(", ") || localize("Neues Preset");
+  }
+  function presetFromManual() {
+    const fixtures = overrideFixtures();
+    if (!Object.keys(fixtures).length) return status("Stelle zuerst Geräte ein.", "warning");
+    dialog("Neues Preset", [["name", "Name", presetName(fixtures), {required: true, maxLength: 60}]], ({name}) => {
+      const id = storeOverrides(name.trim());
+      if (!id) return;
+      palette.place({kind: "preset", id});
+      engine.clearOverrides();
+      engine.setPreset(id, true);
+      persist();
+      render();
+    });
   }
 
   /** Current Design overrides as preset fixture data. */
@@ -1184,23 +921,53 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     return id;
   }
 
-  // Keyboard shortcuts of the Lightkey area
+  /* ---------- keys ---------- */
   const firstCuelist = () => pageOf(activePane)?.items.find(item => item.kind === "cuelist");
+  const nextCue = () => { const list = firstCuelist(); if (list) engine.cuelistGo(list.id); };
+  const inDesign = () => tab === "design";
+  // when: where a key works and is listed; no value: everywhere in the desk.
   const shortcuts = [
-    {keys: ["Enter"], label: "GO der ersten Cueliste auf der Seite", run: () => { const list = firstCuelist(); if (list) { engine.cuelistGo(list.id); render(); } }, cue: true},
-    {keys: ["Shift+Enter"], label: "Cueliste einen Schritt zurück", run: () => { const list = firstCuelist(); if (list) { engine.cuelistBack(list.id); render(); } }, cue: true},
-    {keys: ["Digit1", "Digit9"], label: "Live-Seite 1 bis 9 anzeigen", range: true},
-    {keys: ["T"], label: "Tap Tempo", run: () => { engine.tap(); renderBeat(); persist(); }},
-    {keys: ["B"], label: "Blind-Modus an/aus", run: () => { engine.setBlind(engine.blind ? "exit" : "enter"); render(); }, edit: true},
-    {keys: ["F"], label: "Freeze an/aus", run: () => { engine.setFreeze(!engine.frozen); render(); }, edit: true},
+    {keys: ["Space", "Enter"], label: "GO der ersten Cueliste auf der Seite", run: nextCue, cue: true, when: () => !inDesign()},
+    {keys: ["Shift+Enter"], label: "Cueliste einen Schritt zurück", run: () => { const list = firstCuelist(); if (list) engine.cuelistBack(list.id); }, cue: true, when: () => !inDesign()},
+    {keys: ["Digit1", "Digit9"], label: "Live-Seite 1 bis 9 anzeigen", range: true, when: () => !inDesign()},
+    {keys: ["Primary+D"], label: "Design öffnen", run: () => { tab = "design"; render(); }, edit: true},
+    {keys: ["Primary+L"], label: "Live öffnen", run: () => { tab = "live"; render(); }},
+    {keys: ["Primary+B"], label: "Blind-Modus an/aus", run: () => { engine.setBlind(engine.blind ? "exit" : "enter"); render(); }, edit: true},
+    {keys: ["Primary+."], label: "Freeze an/aus", run: () => { engine.setFreeze(!engine.frozen); render(); }, edit: true},
+    {keys: ["Primary+Shift+Backspace"], label: "Alle Einstellungen von Hand löschen", run: () => clearManual(), edit: true},
+    {keys: ["Shift+B", "T"], label: "Tap Tempo", run: () => { engine.tap(); persist(true); }},
     {keys: ["Primary+Z"], label: "Rückgängig", run: () => travel("undo"), edit: true},
     {keys: ["Primary+Shift+Z"], label: "Wiederholen", run: () => travel("redo"), edit: true},
-    {keys: ["G"], label: "Geteilte Ansicht an/aus", run: () => { tab = "live"; toggleSplit(); }},
-    {keys: ["E"], label: "Live-Seite bearbeiten an/aus", run: () => { tab = "live"; editing = !editing; chosen = new Set(); render(); }, edit: true},
-    {keys: ["Shift+Backspace"], label: "Alle Cues aus", run: () => engine.deactivateAll(), cue: true},
+    {keys: ["G"], label: "Geteilte Ansicht an/aus", run: () => toggleSplit(), when: () => !inDesign()},
+    {keys: ["Primary+Alt+J", "E"], label: "Live-Seite bearbeiten an/aus", run: () => { tab = "live"; editing = !editing; chosen = new Set(); render(); }, edit: true, when: () => !inDesign()},
+    {keys: ["Primary+J"], label: "Bühne in der Vorschau bearbeiten", run: () => stage.setEditing(!stage.editing), edit: true},
+    {keys: ["Shift+Backspace"], label: "Alle Cues aus", run: () => { engine.deactivateAll(); render(); }, cue: true, when: () => !inDesign()},
     {keys: ["Primary+Shift+L"], label: "Lichtpult sperren", run: () => { if (!lock.on) setLock(true); }},
     {keys: ["?"], label: "Diese Übersicht öffnen", run: () => showShortcuts()}
   ];
+  /** Keys that make sense right now, for the pane at the lower right: [title, [[keys, text]]]. */
+  function keysNow() {
+    const primary = mac ? "⌘" : "Strg", alt = mac ? "⌥" : "Alt", wheel = "Mausrad";
+    if (stage.editing) return ["Bühne bearbeiten", [[["Ziehen"], "Geräte verschieben"], [["↑", "↓", "←", "→"], "In kleinen Schritten"], [["⇧", "Pfeil"], "In großen Schritten"], [[primary, "Ziehen"], "Ohne Einrasten"], [["Pfeil am Gerät"], "Richtung des Lichts"], [["Rechtsklick"], "Drehen, Strahl ausblenden"], [["Esc"], "Auswahl aufheben"]]];
+    if (tab === "live" && editing) return ["Live-Seite bearbeiten", [[["Klick"], "Einstellungen zeigen"], [["⇧", "Klick"], "Mehrere wählen"], [["↑", "↓", "←", "→"], "Verschieben"], [[primary, "C"], "Kopieren"], [[primary, "V"], "Einfügen"], [[primary, "D"], "Duplizieren"], [["Entf"], "Löschen"], [["E"], "Fertig"]]];
+    if (tab === "live") return ["Live", [...(firstCuelist() ? [[["Leertaste"], "Nächster Cue"], [["⇧", "⏎"], "Voriger Cue"]] : []), [["1", "–", "9"], "Live-Seite wählen"], [["⇧", "B"], "Tempo klopfen"], [[primary, "D"], "Design öffnen"], [[primary, "B"], "Blind"], [[primary, "."], "Freeze"], [["⇧", "⌫"], "Alle Cues aus"], [["E"], "Seite bearbeiten"]]];
+    if (!selection.size) return ["Vorschau", [[["Klick"], "Gerät wählen"], [["Ziehen"], "Mehrere wählen"], [[primary, "A"], "Alle wählen"], [["P", "1", "2"], "Kurznamen tippen"], [[alt, wheel], "Zoom"], [["Leertaste", "Ziehen"], "Verschieben"], [[primary, "L"], "Live öffnen"]]];
+    const names = {dimmer: ["D", "Dimmer ändern"], color: ["C", "Farbe ändern"], position: ["P", "Position ändern"], zoom: ["Z", "Zoom ändern"], shutter: ["S", "Shutter ändern"]};
+    const change = {dimmer: [[["↑", "↓"], "Heller, dunkler"], [["0", "–", "100"], "Wert tippen"]], zoom: [[["↑", "↓"], "Größer, kleiner"], [["0", "–", "100"], "Wert tippen"]], color: [[["↑", "↓"], "Farbton"], [["←", "→"], "Sättigung"]], position: [[["←", "→"], "Pan"], [["↑", "↓"], "Tilt"], [["⇧", "Pfeil"], "10°-Schritte"]]}[design.active] ?? [];
+    return ["Design", [...change, ...design.names.filter(name => names[name]).map(name => [[names[name][0]], names[name][1]]), ...(stage.items.some(item => item.moving && selection.has(item.uuid)) ? [[["Halten"], "Position in der Vorschau"]] : []),
+      [[mac ? "⌘" : "⇧", wheel], "Dimmer"], ...(design.active ? [[["Entf"], "Wert zurücknehmen"]] : []), [["Esc"], "Auswahl aufheben"]]];
+  }
+  let keysShown = "";
+  function renderKeys() {
+    const [title, rows] = keysNow(), key = JSON.stringify([title, rows]);
+    if (key === keysShown && corner.firstElementChild?.classList.contains("dk-keys")) return;
+    keysShown = key;
+    const box = el("section", "", "dk-keys"), list = el("dl");
+    box.append(el("h3", `${localize("Tasten")} – ${localize(title)}`));
+    for (const [keys, text] of rows) { const dt = el("dt"); for (const name of keys) dt.append(name === "–" ? "–" : el("kbd", name)); list.append(dt, el("dd", text)); }
+    box.append(list);
+    corner.replaceChildren(box);
+  }
   const keyText = key => key === "?" ? "?" : shortcutLabel(key, mac);
 
   /** Keys while a live page is edited: copy, paste, duplicate, delete, nudge. */
@@ -1230,33 +997,29 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
   function onKeyDown(event) {
     if (event.defaultPrevented || event.repeat || !host.offsetParent || !visible()) return;
     if (event.target.closest?.("input,textarea,select,[contenteditable=true],dialog") || document.querySelector("dialog[open]")) return;
-    if (event.key === "Enter" && event.target.closest?.("button,a,summary")) return;
+    if (["Enter", " "].includes(event.key) && event.target.closest?.("button,a,summary,[role=button]") && !event.target.closest(".lk-cue,.lk-tabs,.lk-fixture")) return;
     if (editKey(event)) { event.preventDefault(); return; }
     const plain = !event.ctrlKey && !event.metaKey && !event.altKey;
-    const key = event.key === "?" ? "?" : plain && ["Enter", "Backspace"].includes(event.key) ? `${event.shiftKey ? "Shift+" : ""}${event.key}` : keyboardShortcut(event, mac);
+    const key = event.key === "?" ? "?" : ["Enter", "Backspace", ".", " "].includes(event.key) && !event.altKey ? `${event.ctrlKey || event.metaKey ? "Primary+" : ""}${event.shiftKey ? "Shift+" : ""}${event.key === " " ? "Space" : event.key}` : keyboardShortcut(event, mac);
     // Keys of the active PGB Light keyboard profile (for example GO or blackout) keep working.
-    if (!key || reservedKey(key)) return;
+    if (key && reservedKey(key)) return;
+    if (inDesign() && !isLocked() && selection.size && design.key(event)) { event.preventDefault(); return; }
+    if (stage.key(event)) { event.preventDefault(); return; }
+    if (inDesign() && !isLocked() && plain && event.key.length === 1 && /[\p{L}\p{N}]/u.test(event.key) && !selection.size) { if (stage.typeName(event.key)) event.preventDefault(); return; }
+    if (!key) return;
     const digit = /^Digit([1-9])$/.exec(key);
     if (digit) {
       const page = program.pages[Number(digit[1]) - 1];
       if (page) { event.preventDefault(); tab = "live"; showPage(page.id); }
       return;
     }
-    const shortcut = shortcuts.find(item => !item.range && item.keys.includes(key));
+    const shortcut = shortcuts.find(item => !item.range && item.keys.includes(key) && (item.when?.() ?? true));
     if (!shortcut) return;
     if ((shortcut.edit && isLocked()) || (shortcut.cue && cuesLocked())) { event.preventDefault(); status("Das Lichtpult ist gesperrt.", "warning"); return; }
     event.preventDefault();
     shortcut.run();
   }
   document.addEventListener("keydown", onKeyDown);
-  document.addEventListener("pointerdown", event => {
-    for (const wrap of host.querySelectorAll(".lk-page-menu-wrap")) {
-      if (wrap.contains(event.target)) continue;
-      wrap.querySelector(".lk-page-list").hidden = true;
-      wrap.querySelector("[data-page-opener]").setAttribute("aria-expanded", "false");
-    }
-  });
-
   function showShortcuts() {
     const content = el("div", "", "lk-shortcuts");
     const table = (rows, head) => {
@@ -1283,26 +1046,44 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     infoDialog("Tastenkürzel", content);
   }
 
-  // Beat and status
-  function renderBeat() {
-    bpmLabel.textContent = `${engine.bpm.toFixed(engine.bpm % 1 ? 1 : 0)} BPM`;
+  /* ---------- drawing ---------- */
+  /** Properties that are set by hand, for the field in the toolbar. */
+  function manualWords() {
+    const names = {Intensity: "Dimmer", Color: "Farbe", PanTilt: "Position", Shutter: "Shutter", Zoom: "Zoom"}, set = new Set();
+    const overrides = engine.overrides();
+    for (const entry of overrides.values()) for (const feature of entry.data.features) set.add(localize(names[feature] ?? "Funktion"));
+    return {count: overrides.size, text: [...set].join(" · ")};
+  }
+  let manualShown = "";
+  let manualTimer = 0;
+  /** Something in the engine changed: field and buttons follow a moment later, also in a window that is not drawn. */
+  const manualSoon = () => { manualTimer ||= setTimeout(() => { manualTimer = 0; if (visible() && renderManual()) { stage.refresh(); if (tab === "design") refreshDesignBar(); } }, 20); };
+  function renderManual() {
+    const {count, text} = manualWords(), key = `${count}|${text}|${engine.blind}|${engine.frozen}`;
+    if (key === manualShown) return false;
+    manualShown = key;
+    manual.dataset.set = String(count > 0);
+    manualText.textContent = count ? `${text} – ${localize(count === 1 ? "1 Gerät" : `${count} Geräte`)}` : localize(engine.blind ? "Blind: nur Vorschau" : engine.frozen ? "Ausgabe eingefroren" : "Einstellungen von Hand");
+    clearButton.disabled = !count || isLocked();
+    return true;
   }
 
   function render() {
-    const locked = isLocked();
+    const locked = isLocked(), hasFixtures = Object.keys(program.fixtures).length > 0;
     if (locked && tab !== "extras") tab = "live";
-    const editor = locked ? null : palette.editor;
-    const chosen = editor?.();
-    if (tab === "palette" && !chosen) tab = "design";
+    const editor = locked ? null : palette.editor, open = editor?.();
+    if (tab === "palette" && !open) tab = "design";
+    if (tab === "live" || tab === "design") shownPart = tab;
     const tabChanged = host.dataset.tab !== tab;
+    if (tabChanged) stage.closePosition();
     host.dataset.tab = tab;
-    for (const [key, node] of Object.entries(tabButtons)) {
-      node.setAttribute("aria-selected", String(key === tab));
-      node.disabled = locked && key !== "live";
-    }
-    tabs.hidden = locked;
-    tabButtons.palette.hidden = !chosen;
-    preview.node.hidden = divider.node.hidden = !Object.keys(program.fixtures).length || tab === "control" || tab === "extras";
+    host.dataset.locked = String(locked);
+    host.dataset.editing = String(editing && tab === "live");
+    for (const [key, node] of Object.entries(tabButtons)) node.setAttribute("aria-selected", String(key === tab));
+    designTab.disabled = locked;
+    liveTab.title = localize(tab === "live" ? "Live-Seite wählen" : "Cues, Fader und Cuelisten auf Live-Seiten auslösen");
+    const page = pageOf(activePane);
+    stage.node.hidden = divider.node.hidden = !hasFixtures || tab === "control" || tab === "extras";
     if (extras) extras.hidden = tab !== "extras";
     body.hidden = tab === "extras";
     blindButton.setAttribute("aria-pressed", String(engine.blind));
@@ -1310,34 +1091,50 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     freezeButton.setAttribute("aria-pressed", String(engine.frozen));
     undoButton.disabled = locked || !history.canUndo;
     redoButton.disabled = locked || !history.canRedo;
-    for (const node of [blindButton, cancelBlind, freezeButton, bpmButton, importButton]) node.disabled = locked;
-    masterInput.disabled = cuesLocked();
+    for (const node of [blindButton, cancelBlind, freezeButton, fixtureButton, effectButton, stageButton, addButton, searchButton]) node.disabled = locked;
     lockButton.setAttribute("aria-pressed", String(locked));
-    lockButton.lastChild.textContent = localize(locked ? "Gesperrt" : "Sperren");
-    lockButton.title = localize(locked ? "Klicken, um die Sperre aufzuheben" : "Lichtpult gegen Bearbeiten sperren");
-    reportButton.hidden = !lastReport && !program.source;
-    host.dataset.locked = String(locked);
-    renderBeat();
+    lockButton.title = localize(locked ? "Gesperrt: klicken, um die Sperre aufzuheben" : "Lichtpult gegen Bearbeiten sperren");
+    lockButton.setAttribute("aria-label", localize(locked ? "Gesperrt" : "Sperren"));
+    attachIconTo(lockButton, locked ? "lock" : "unlock");
+    manualShown = "";
+    renderManual();
+    // Head of the lower half
     tools.replaceChildren();
+    barLeft.replaceChildren();
+    if (tab === "live") {
+      if (page && panes.length === 1) { barLeft.append(named("strong", page.name, "lk-chosen")); if (page.priority) barLeft.append(el("small", `${localize("Priorität")} ${page.priority}`, "lk-badge")); }
+      if (editing && page) barLeft.append(iconButton("Seite einstellen", "settings", () => pageSettings(page), "dk-tool"));
+      liveTools();
+    } else if (tab === "design") designTools();
+    else {
+      barLeft.append(el("strong", {palette: "Preset bearbeiten", control: "Tasten und MIDI", extras: "Gruppen und iPad"}[tab], "lk-chosen"));
+      tools.append(button("Fertig", () => { if (tab === "palette") palette.close(); tab = locked ? "live" : shownPart; render(); }, "lk-primary", "check"));
+    }
+    // Lower half
     const scroll = tabChanged ? 0 : body.scrollTop;
-    if (tab === "extras") { if (locked) tools.append(button("Zurück zu Live", () => { tab = "live"; render(); }, "", "play")); body.replaceChildren(); }
-    else body.replaceChildren(tab === "live" ? livePage() : tab === "palette" ? chosen : tab === "design" ? designPanel() : control.panel());
+    if (tab === "live") {
+      const key = JSON.stringify([panes, activePane, editing, [...chosen], locked, lock.cues, touchRevision, program.pages.length]);
+      if (tabChanged || key !== pageKey || !body.firstElementChild) {
+        const old = [...body.querySelectorAll(".lk-canvas-fit")].map(node => [node.scrollLeft, node.scrollTop]);
+        pageKey = key;
+        body.replaceChildren(livePage());
+        body.querySelectorAll(".lk-canvas-fit").forEach((node, index) => { node.resize(); if (old[index] && !tabChanged) [node.scrollLeft, node.scrollTop] = old[index]; });
+      }
+    } else if (tab === "design") { const panel = designPanel(); if (panel.parentElement !== body) body.replaceChildren(panel); }
+    else if (tab === "extras") body.replaceChildren();
+    else body.replaceChildren(tab === "palette" ? open : control.panel());
     body.scrollTop = scroll;
-    const withSide = !locked && tab !== "extras" && area().side && Object.keys(program.fixtures).length > 0;
-    sideButton.hidden = locked || tab === "extras" || !Object.keys(program.fixtures).length;
-    sideButton.setAttribute("aria-pressed", String(withSide));
-    // The settings of chosen elements take the place of the palette.
-    const page = editing && tab === "live" && !locked ? pageOf(activePane) : null, picked = chosenOn(page);
-    const settings = picked.length ? inspector(page, picked) : null;
-    host.dataset.side = String(withSide || Boolean(settings));
-    if (settings) side.replaceChildren(settings);
-    else if (withSide) { const sidebar = palette.sidebar(); if (sidebar.parentElement !== side) side.replaceChildren(sidebar); }
-    side.hidden = !withSide && !settings;
-    preview.refresh();
+    // Right column: palette, below it the keys or the settings of the chosen elements.
+    const picked = editing && tab === "live" && !locked ? chosenOn(page) : [], withPalette = !locked && desk.palette && hasFixtures && tab !== "extras" && tab !== "control";
+    if (withPalette) { const sidebar = palette.sidebar(); if (sidebar.parentElement !== side) side.replaceChildren(sidebar); }
+    side.hidden = !withPalette;
+    if (picked.length) corner.replaceChildren(inspector(page, picked)); else if (desk.keys && !locked && hasFixtures) renderKeys();
+    corner.hidden = !picked.length && !(desk.keys && !locked && hasFixtures && tab !== "extras" && tab !== "control");
+    corner.dataset.kind = picked.length ? "settings" : "keys";
+    right.hidden = side.hidden && corner.hidden;
+    host.dataset.side = String(!right.hidden);
+    stage.refresh();
     divider.update();
-    footer.textContent = localize(engine.blind ? "Blind-Modus: Änderungen erscheinen nur in der Vorschau, die Bühne bleibt unverändert." :
-      engine.frozen ? "Ausgabe eingefroren." : locked ? (lock.cues ? "Gesperrt: Bedienung und Bearbeitung sind gesperrt." : "Gesperrt: Cues lassen sich auslösen, Bearbeiten ist gesperrt.")
-        : live ? "" : "Vorschau · keine DMX-Ausgabe");
     host.dataset.override = String(engine.blind || engine.frozen || cuesLocked());
     if (tabChanged) onTabChange(tab);
   }
@@ -1345,41 +1142,40 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
   function animate() {
     frame = requestAnimationFrame(animate);
     if (!visible()) return;
-    const result = engine.preview();
-    beatDot.dataset.on = String(engine.beatPhase() < .15);
-    for (const node of body.querySelectorAll(".lk-cue")) {
-      const level = engine.cueLevel(node.dataset.cue);
-      node.dataset.active = String(level > 0.001);
-      node.style.setProperty("--level", String(level));
+    const result = engine.preview(), level = engine.master * (grand ? grand.get() / 100 : 1);
+    if (!stage.node.hidden) {
+      stage.paint(result.values, level);
+      stage.label(localize(engine.blind ? "Blind: nur Vorschau" : engine.frozen ? "Ausgabe eingefroren" : grand?.dark?.() ? "Licht aus" : live ? "" : "Vorschau"));
     }
-    preview.paint(result.values, engine.master);
-    preview.label(localize(engine.blind ? "Blind-Vorschau" : engine.frozen ? "Ausgabe eingefroren" : live ? "Auf der Bühne" : "Vorschau, DMX aus"));
-    // Adaptive background like Lightkey: the desk takes on the colour that is on stage.
-    if (++ambientFrame % 12 === 0) {
-      const sum = [0, 0, 0];
-      let weight = 0;
-      for (const state of Object.values(result.values)) {
-        const level = (state.intensity ?? 0) * engine.master;
-        if (!(level > 0)) continue;
-        const color = state.color ?? [1, 1, 1];
-        for (let axis = 0; axis < 3; axis++) sum[axis] += color[axis] * level;
-        weight += level;
-      }
-      const ambient = weight > 0 ? hex(sum.map(value => value / weight * Math.min(1, weight / 2))) : "#000000";
-      if (ambient !== lastAmbient) { lastAmbient = ambient; section?.style.setProperty("--lk-ambient", ambient); }
+    if (tab === "design") design.tick(result.values);
+    if (tab === "live") {
+      livePages.tick(body);
+      grandBar.set(grand ? grand.get() / 100 : engine.master);
+      cueBar.node.hidden = !grand || engine.master > .999;
+      cueBar.set(engine.master);
+      const words = engine.bpm.toFixed(engine.bpm % 1 ? 1 : 0);
+      if (beatText.textContent !== words) beatText.textContent = words;
+      beatDot.dataset.on = String(engine.beatPhase() < .16);
     }
+    if (++ambientFrame % 10) return;
+    if (tab === "design" && !corner.hidden && corner.dataset.kind === "keys") renderKeys();
+    // The window takes on the colour that is on stage.
+    const tint = desk.tint ? stageTint(result.values, level) : null, ambient = tint ? hex(tint) : "none";
+    if (ambient !== lastAmbient) { lastAmbient = ambient; root.dataset.tinted = String(Boolean(tint)); if (tint) root.style.setProperty("--dk-light", ambient); }
   }
+  function refreshDesignBar() { tools.replaceChildren(); barLeft.replaceChildren(); designTools(); }
 
   // Start
   engine.setLocked(lock.on);
   syncFixtures();
   startHistory();
   const restored = restoreState();
-  engine.subscribe(saveStateSoon);
+  engine.subscribe(() => { manualSoon(); saveStateSoon(); });
   addEventListener("beforeunload", saveState);
   render();
   animate();
   control.reload();
+  void completeStage();
   if (restored) status("Letzter Zustand des Lichtpults wiederhergestellt.");
 
   return {
@@ -1393,15 +1189,19 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     showTab(next) {
       if (!["live", "palette", "design", "control", "extras"].includes(next) || (isLocked() && !["live", "extras"].includes(next))) return;
       tab = next;
-      if (next === "palette") desk.edit.side = true;
+      if (next === "palette") desk.palette = true;
       render();
     },
     /** Switches on the "Beim Beenden aktivieren" cues; returns their longest fade (s), or -1 if there are none. */
     shutdown() { return engine.hasShutdown ? engine.shutdown() : -1; },
     reload(next) {
       touchRevision++;
+      const before = program.settings.id;
       program = normalizeLightkey(next) ?? emptyProgram();
+      // Another project: nothing of the one before stays switched on.
+      if (before !== program.settings.id) { engine.deactivateAll(); engine.clearOverrides(); }
       engine.setProgram(program);
+      selection = new Set([...selection].filter(uuid => program.fixtures[uuid]));
       engine.setBpm(program.settings.bpm ?? 120);
       palette.reset();
       editingPreset = null;
@@ -1411,7 +1211,9 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
       syncFixtures();
       startHistory();
       control.reload();
+      pageKey = "";
       render();
+      void completeStage();
     },
     /** Lights for the DMX output while Lightkey output is switched on; null otherwise. */
     liveLights(fixtures) {
@@ -1675,7 +1477,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
         if (!(program.cues[action.target].whole ? engine.setCue(action.target, true) : engine.toggleCue(action.target)) && program.cues[action.target].requiresUnlock && isLocked()) return localize("Dieser Cue ist nur entsperrt auslösbar.");
       } else if (action.type === "lightkey-preset") engine.togglePreset(action.target);
       else if (action.type === "lightkey-page") showPage(action.target);
-      else if (action.type === "lightkey-tap") { engine.tap(); renderBeat(); persist(); }
+      else if (action.type === "lightkey-tap") { engine.tap(); persist(); }
       else if (action.type === "lightkey-off") engine.deactivateAll();
       if (visible()) render();
       return true;
@@ -1684,9 +1486,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
       if (cuesLocked()) return;
       if (type === "lightkey-master") {
         engine.setMaster(Math.min(1, Math.max(0, engine.master + amount * .02)));
-        masterInput.value = String(engine.master);
-        masterControl.querySelector("output").textContent = `${Math.round(engine.master * 100)} %`;
-      } else if (type === "lightkey-bpm") { engine.setBpm(Math.min(300, Math.max(20, Math.round(engine.bpm) + amount))); renderBeat(); persist(); }
+      } else if (type === "lightkey-bpm") { engine.setBpm(Math.min(300, Math.max(20, Math.round(engine.bpm) + amount))); persist(); }
     },
     dialFeedback(type) {
       if (type === "lightkey-master") return {text: `${Math.round(engine.master * 100)} %`, level: engine.master};
@@ -1694,9 +1494,14 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
       return {text: "–", level: 0};
     },
     get live() { return live; },
+    /** Message of the app, shown at the lower edge while the desk is open. */
+    say,
+    /** Place for the blackout button of the app. */
+    blackSlot,
     engine,
     destroy() {
       cancelAnimationFrame(frame);
+      toolbar.remove();
       saveState();
       control.destroy();
       document.removeEventListener("keydown", onKeyDown);

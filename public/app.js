@@ -204,6 +204,13 @@ function button(label, action) {
   element.addEventListener("click", action);
   return attachActionIcon(element, label);
 }
+/** The desk has no line at the bottom: interface state and blackout move to the top while it is open. */
+function dockOutput(page) {
+  const chip=field("interface-chip"), black=field("black"), slot=lightkeyWorkspace?.blackSlot, desk=page==="live" && Boolean(slot);
+  if (desk ? chip.parentElement?.classList.contains("pgb-title-status") : !chip.parentElement?.classList.contains("pgb-title-status")) return;
+  if (desk) { root.querySelector(".pgb-title-status").append(chip); slot.append(black); }
+  else { root.querySelector(".pgb-output-dock").prepend(chip); root.querySelector(".lp-transport").append(black); }
+}
 const lockedProjectViews=new Set([...liveViews,"start","settings","outputs","notices","ambient"]);
 function showView(next,{route,tab} = {}) {
   // Locked to live operation: only live views stay open.
@@ -214,6 +221,7 @@ function showView(next,{route,tab} = {}) {
   if (view !== next) root.querySelector("main").scrollTop = 0;
   view = next;
   root.dataset.page = next;
+  dockOutput(next);
   for (const page of ["start", "live", "stage", "patch", "outputs", "settings", "overview", "assistant", "notices", "incident", "events","cloud","projects","music","safety-guide","protocols","streamdeck","help","ambient-page"]) {
     field(page).hidden = page !== (next==="ambient" ? "ambient-page" : next);
   }
@@ -925,11 +933,13 @@ function reloadProject(project,save=true) {
   queueMicrotask(resetPlanEditor);
   liveKeyboardArmed = false;
   state = ensureShowIds(project);
+  // First of all the desk changes over: everything below looks at the patch, and a desk that still held
+  // the project before would write its pages and presets into the new one.
+  lightkeyWorkspace?.reload(state.lightkey);
   musicWorkspace?.reload(state.musicShow);
   selected = new Set(state.fixtures.length ? [0] : []);
   renderRig();
   renderDmx();
-  lightkeyWorkspace?.reload(state.lightkey);
   if (view === "patch") renderPatch();
   if (save) persist();
 }
@@ -1658,6 +1668,7 @@ const viewAreas={start:"Startseite",live:"Live",setup:"Bühnenansicht",patch:"Ge
   music:"Musik",protocols:"Protokolle",lightkey:"Lightkey",streamdeck:"Stream Deck",help:"Hilfe"};
 function status(label, level = "info") {
   field("dmx-status").textContent = label;
+  if (view==="live") lightkeyWorkspace?.say(label,level);
   try { recordHistory(label,{level,area:viewAreas[view] ?? "",project:state?.name ?? ""}); } catch {}
   if (notices[0]?.message !== label) {
     notices.unshift({message:label,level,time:Date.now()});
@@ -2755,10 +2766,26 @@ async function applyLightkeyImport(result) {
   patchedDevicesChanged();
   return new Set([...known, ...added.map(fixture => fixture.id)].filter(fixtureId => result.fixtures.some(fixture => fixture.id === fixtureId)));
 }
+let masterTimer=0;
+/** Projects imported before 0.32 have the room plan upside down: turns fixtures and drawings over. */
+async function flipPlan() {
+  if (!await ask(localize("Raumplan auf den Kopf stellen? Geräte und Zeichnung auf der Seite „Bühne“ werden oben und unten vertauscht. Szenen, Presets und DMX-Werte ändern sich nicht."))) return;
+  for (const fixture of state.fixtures) fixture.y=Math.round((100-fixture.y)*1000)/1000;
+  state.overlays=(state.overlays ?? []).map(item=>({...item,y:Math.max(0,Math.round((100-item.y-item.height)*1000)/1000),
+    ...(item.rotation && item.kind!=="text" ? {rotation:-item.rotation} : {}),...(item.kind==="arc" ? {start:-(item.end ?? 90),end:-(item.start ?? 0)} : {})}));
+  invalidatePatchHistory();
+  persist();
+  lightkeyWorkspace.refresh();
+  status("Raumplan umgedreht.");
+}
 lightkeyWorkspace=mountLightkeyWorkspace(field("lightkey-desk"),{
   startOutput:()=>{ if (session) lightkeyWorkspace.setLive(true); else void setOutput(true); },
   stopOutput:()=>void setOutput(false),
   extras:field("desk-extras"),
+  chrome:field("desk-toolbar"),
+  room:()=>state.room,
+  grand:{get:()=>state.master,set:value=>{ if (incidentFrames) return; state.master=clamp(0,value,100); render(); clearTimeout(masterTimer); masterTimer=setTimeout(persist,400); },dark:()=>state.blackout},
+  flipPlan,
   menuNodes:[field("ai-order"),field("ai-scene")],
   openPatch:()=>workspace.navigate("patch"),
   onTabChange:tab=>{ if (view==="live") workspace?.selectPage("live",tab==="live" || tab==="extras" ? "live" : "build"); },
