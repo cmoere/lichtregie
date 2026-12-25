@@ -123,5 +123,7 @@ test("Bühnenplan im WLAN bearbeiten und zurückgeben", async t => {
 });
 
 test("die Seiten für das WLAN entsprechen dem Quelltext (npm run local-pages)", async () => {
-  for (const [name, data] of await localPages()) assert.ok(readFileSync(join(__dirname, "..", "public", "handy", name)).equals(data), `${name} ist veraltet`);
+  // Git may check files out with other line ends on Windows.
+  const text = data => data.toString("utf8").replace(/\r\n/g, "\n");
+  for (const [name, data] of await localPages()) assert.ok(text(readFileSync(join(__dirname, "..", "public", "handy", name))) === text(data), `${name} ist veraltet`);
 });
