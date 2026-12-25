@@ -56,6 +56,15 @@ function hsvColor(hue) {
   return [[1, x, 0], [x, 1, 0], [0, 1, x], [0, x, 1], [x, 0, 1], [1, 0, x]][Math.floor(h)];
 }
 
+/** Turns a colour round the colour wheel; brightness and saturation stay. */
+export function turnHue(color, turn) {
+  const top = Math.max(...color), low = Math.min(...color), span = top - low;
+  if (span <= 0) return color;
+  const [r, g, b] = color;
+  const hue = (top === r ? ((g - b) / span + 6) % 6 : top === g ? (b - r) / span + 2 : (r - g) / span + 4) / 6;
+  return hsvColor(hue + turn).map(value => low + value * span);
+}
+
 /** Approximation of a native Lightkey effect whose parameters are not documented. */
 function applyEffect(effect, values, time, index, count, rate) {
   const phase = count > 1 ? index / count : 0;
@@ -110,6 +119,13 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
   const changed = () => { for (const listener of listeners) listener(); };
   const time = () => frozen ? frozen.time : now();
 
+  /** Live changes of a frame on top of its cues: hue, warmth, pan and tilt. */
+  function shiftSegment(segment, {hue = 0, warmth = 0, pan = 0, tilt = 0}) {
+    if (segment.color && hue) segment.color = turnHue(segment.color, hue);
+    if (segment.color && warmth) segment.color = segment.color.map((value, axis) => value * (1 - Math.abs(warmth) * (warmth > 0 ? [0, .35, .8] : [.7, .25, 0])[axis]));
+    if (segment.pan !== undefined) segment.pan += pan;
+    if (segment.tilt !== undefined) segment.tilt += tilt;
+  }
   function frameModifier(frame) {
     return {speed: 1, fadeTime: 1, intensity: 1, ...frame?.modifiers, ...frameModifiers.get(frame?.id)};
   }
@@ -249,8 +265,9 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
   function evaluate(at = time()) {
     if (frozen) return frozen.result;
     const layers = [];
-    const push = (precedence, weight, intensity, speed) => (fixtures, effects, stepWeight) => {
-      layers.push({precedence, weight: weight * stepWeight, intensity, fixtures, effects, speed});
+    const push = (precedence, weight, intensity, speed, modifier = null) => (fixtures, effects, stepWeight) => {
+      const shift = modifier && (modifier.hue || modifier.warmth || modifier.pan || modifier.tilt) ? modifier : null;
+      layers.push({precedence, weight: weight * stepWeight, intensity, fixtures, effects, speed, shift});
     };
     for (const [cueId, activation] of cues) {
       const value = level(activation, at);
@@ -272,7 +289,7 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
       }
       let ended = cue.items.length > 0;
       for (const item of cue.items) {
-        nodeContributions(item, activation.started, at, speed, push([1, page?.priority ?? 0, priority, activation.order], value, cue.intensity * modifier.intensity * fader * (cue.modifiers?.intensity ?? 1), speed));
+        nodeContributions(item, activation.started, at, speed, push([1, page?.priority ?? 0, priority, activation.order], value, cue.intensity * modifier.intensity * fader * (cue.modifiers?.intensity ?? 1), speed, modifier));
         if (item.kind !== "sequence" || !sequenceState(lightkey.sequences[item.id], activation.started, at, speed)?.ended) ended = false;
       }
       if (ended && activation.target > 0) setCue(cueId, false);
@@ -299,7 +316,7 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
           if (!values[fixtureId]) continue;
           if (!entries[fixtureId]) entries[fixtureId] = {features: [], segments: [{}]};
           offsets.set(fixtureId, total);
-          total += effect.pixels && effectFeature(effect) !== "PanTilt" ? cellsOf(fixtureId) : 1;
+          total += effect.pixels && !["PanTilt", "Zoom"].includes(effectFeature(effect)) ? cellsOf(fixtureId) : 1;
         }
         units.set(effect, {offsets, total});
       }
@@ -321,7 +338,7 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
             if (!unit?.offsets.has(fixtureId)) continue;
             const feature = effectFeature(effect);
             features.add(feature);
-            const perCell = effect.pixels && feature !== "PanTilt";
+            const perCell = effect.pixels && !["PanTilt", "Zoom"].includes(feature);
             segments.forEach((segment, cell) => {
               // Effects run on top of what lower layers already put on stage.
               for (const key of featureKeys[feature] ?? []) {
@@ -337,6 +354,7 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
             for (const segment of segments) applyEffect(effect, segment, at, Math.max(0, effect.fixtures.indexOf(fixtureId)), effect.fixtures.length, layer.speed * bpm / 60);
           }
         }
+        if (layer.shift) for (const segment of segments) shiftSegment(segment, layer.shift);
         for (const feature of features) {
           if (feature.startsWith("custom--")) {
             target.custom = {...target.custom, [feature]: mixValue(feature, feature, target.custom?.[feature], entry.custom?.[feature], layer.weight)};
@@ -422,10 +440,12 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
       if (map.tilt) put(map.tilt.channel, .5 + ((state.tilt ?? tiltZero) - tiltZero) * 180 / Math.PI / (map.tilt.range || 270) * (info.invertTilt ? -1 : 1));
       if (map.zoom && state.zoom !== undefined) put(map.zoom, state.zoom);
       if (map.shutter) {
-        const range = map.shutter.modes[String(state.shutter ?? 1)] ?? map.shutter.modes["1"];
+        // Lightkey stores "strobe" without a speed for lights that know nothing else: no speed, no flashing.
+        const flashing = state.shutter === 2 && state.strobe > 0;
+        const range = map.shutter.modes[state.shutter === 2 && !flashing && map.shutter.modes["1"] ? "1" : String(state.shutter ?? 1)] ?? map.shutter.modes["1"];
         if (range) {
           const channel = channelById.get(map.shutter.channel);
-          const fraction = state.shutter === 2 ? clamp((state.strobe ?? 8) / 20) : 0;
+          const fraction = flashing ? clamp(state.strobe / 20) : 0;
           const byte = Math.round(range[0] + (range[1] - range[0]) * fraction);
           if (channel) raw[map.shutter.channel] = channel.fine ? byte * 256 : byte;
         }
@@ -575,6 +595,17 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
     },
     deactivateAll() { for (const id of [...cues.keys()]) if (cueActive(id)) setCue(id, false); presets.clear(); sequences.clear(); changed(); },
     cuelistGo, cuelistBack: listId => cuelistGo(listId, -1), cuelistStop,
+    /** Starts one cue of the list directly. */
+    cuelistTo(listId, index) {
+      const list = cuelist(listId);
+      if (!list?.cues[index] || !lightkey.cues[list.cues[index]]) return false;
+      const state = cuelists.get(listId) ?? {index: -1};
+      if (state.index >= 0 && state.index !== index && list.cues[state.index] !== list.cues[index]) setCue(list.cues[state.index], false);
+      setCue(list.cues[index], true);
+      cuelists.set(listId, {index, running: true, changed: time()});
+      changed();
+      return true;
+    },
     cuelistState: listId => cuelists.get(listId) ?? {index: -1, running: false},
     override(fixtureUuid, feature, data, cell = null) {
       const current = overrides.get(fixtureUuid) ?? {data: {features: [], segments: [{}], custom: {}}, order: 0};

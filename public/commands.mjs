@@ -1,5 +1,5 @@
 const global = [];
-const editing = ["patch"];
+const editing = ["patch","live"];
 const live = ["live"];
 const music = ["music"];
 const primary = key => `Primary+${key}`;
@@ -20,10 +20,10 @@ const definitions = [
   ["print.preview","Druckvorschau öffnen","Öffnet das Druckzentrum für den Arbeitsbereich.",global,primary("P")],
   ["print.keyboard","Tastaturbelegung drucken","Erzeugt einen Bericht aus dem aktiven Tastaturprofil.",global],
   ["edit.new","Neues Objekt","Fügt ein Gerät im Patch hinzu.",global,primary("N")],
-  ["edit.undo","Bearbeitung rückgängig","Stellt die vorherige Patch-Fassung wieder her.",editing,primary("Z")],
-  ["edit.redo","Bearbeitung wiederherstellen","Stellt die nächste Patch-Fassung wieder her.",editing,primary("Shift+Z")],
+  ["edit.undo","Bearbeitung rückgängig","Nimmt den letzten Schritt im Lichtpult oder im Patch zurück.",editing,primary("Z")],
+  ["edit.redo","Bearbeitung wiederherstellen","Stellt den zurückgenommenen Schritt wieder her.",editing,primary("Shift+Z")],
   ["edit.duplicate","Geräte duplizieren","Dupliziert die ausgewählten Geräte im Patch.",["patch"],primary("D")],
-  ["edit.select-all","Alle Geräte auswählen","Wählt alle Geräte im Lichtpult.",live,primary("A")],
+  ["edit.select-all","Alle Geräte auswählen","Wählt im Lichtpult alle Geräte oder beim Bearbeiten alle Elemente der Seite.",live,primary("A")],
   ["workspace.live","Live-Steuerung öffnen","Wechselt zur Live-Arbeitsfläche.",global,primary("Digit1")],
   ["workspace.setup","Design öffnen","Wechselt zum Einstellen von Geräten und Presets.",global,primary("Digit2")],
   ["workspace.patch","DMX-Patch öffnen","Wechselt zur Patch-Ansicht.",global,primary("Digit3")],

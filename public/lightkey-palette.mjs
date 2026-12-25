@@ -8,10 +8,10 @@ import {curveNames, effectColorCount, effectFeature, effectTemplates, fanModes, 
    reordered, moved, duplicated and deleted; sequences get a step editor; presets carry PGB
    effects with an effect editor (templates, fanning, beat sync, movement paths). */
 
-const featureNames = {Intensity: "Dimmer", Color: "Farbe", PanTilt: "Position", Shutter: "Shutter", Speed: "Tempo", Zoom: "Zoom"};
+const featureNames = {Intensity: "Dimmer", Color: "Farbe", PanTilt: "Position", White: "Weiß", Shutter: "Shutter", Speed: "Tempo", Zoom: "Zoom"};
 const templateName = type => effectTemplates.find(item => item.type === type)?.name ?? "Effekt";
 
-export function createPaletteEditor({getProgram, engine, persist, render, status, getSelection, fixtureName, fixturePosition, cellsOf, openDesign, isLocked, dialog, onSelect = () => {}}) {
+export function createPaletteEditor({getProgram, engine, persist, render, status, getSelection, fixtureName, fixturePosition, cellsOf, openDesign, isLocked, dialog, onSelect = () => {}, contextMenu = () => {}, unused = () => new Set(), capture = () => {}, exportFile = () => {}, importFile = () => {}}) {
   let selected = null; // {kind: "preset"|"sequence"|"group"|"effect", id, index}
   let persistTimer = 0;
   const program = () => getProgram();
@@ -130,10 +130,15 @@ export function createPaletteEditor({getProgram, engine, persist, render, status
   search.setAttribute("aria-label", localize("Preset suchen …"));
   search.addEventListener("input", () => renderTree());
   const sideHead = el("header", "", "lk-side-head");
+  let onlyUnused = false;
+  const unusedBar = button("Zeigt nur Presets, die kein Cue verwendet. Alle zeigen", () => { onlyUnused = false; render(); }, "lk-unused", "close");
   const add = el("details", "", "lk-add");
   const addList = el("div", "", "lk-menu");
   const adding = run => () => { add.open = false; run(); };
-  addList.append(button("Neue Gruppe", adding(newGroup), "", "folder"), button("Neue Sequenz", adding(newSequence), "", "play"), button("Neuer Effekt", adding(chooseEffect), "", "effect"));
+  addList.append(button("Neue Gruppe", adding(newGroup), "", "folder"), button("Neue Sequenz", adding(newSequence), "", "play"), button("Neuer Effekt", adding(chooseEffect), "", "effect"),
+    button("Bühne als Preset speichern", adding(capture), "", "copy"), document.createElement("hr"),
+    button("Nicht verwendete zeigen", adding(() => { onlyUnused = true; render(); }), "", "eye"),
+    button("Presets importieren …", adding(importFile), "", "upload"), button("Alle Presets exportieren", adding(() => exportFile(flatten(program().palette).filter(node => node.kind !== "group").map(node => node.id))), "", "download"));
   const addLabel = el("summary", "Neu");
   add.append(addLabel, addList);
   document.addEventListener("pointerdown", event => { if (!add.contains(event.target)) add.open = false; });
@@ -142,7 +147,7 @@ export function createPaletteEditor({getProgram, engine, persist, render, status
     for (const node of flatten(program().palette)) { engine.setPreset(node.id, false); engine.setSequence(node.id, false); }
     render();
   }), add);
-  side.append(sideHead, search, treeColumn);
+  side.append(sideHead, search, unusedBar, treeColumn);
 
   function choose(next) {
     selected = next;
@@ -155,15 +160,72 @@ export function createPaletteEditor({getProgram, engine, persist, render, status
     const matches = node => node.kind === "group" ? node.children.some(matches) || node.name.toLocaleLowerCase().includes(words)
       : (((node.kind === "preset" ? program().presets : program().sequences)[node.id])?.name ?? "").toLocaleLowerCase().includes(words);
     const only = nodes => !words ? nodes : nodes.filter(matches).map(node => node.kind === "group" && node.children.some(matches) ? {...node, children: only(node.children)} : node);
-    const nodes = only(program().palette);
-    treeColumn.replaceChildren(...(nodes.length ? [tree(nodes, locked, Boolean(words))] : [el("p", words ? "Kein Preset gefunden." : "Noch keine Presets. Stelle Geräte in der Design-Ansicht ein und speichere sie als Preset, oder lege einen Effekt an.", "lk-empty")]));
+    unusedBar.hidden = !onlyUnused;
+    const free = onlyUnused ? unused() : null;
+    const keep = list => list.flatMap(node => node.kind !== "group" ? free.has(node.id) ? [node] : [] : keep(node.children).length ? [{...node, children: keep(node.children)}] : []);
+    const nodes = only(free ? keep(program().palette) : program().palette);
+    treeColumn.replaceChildren(...(nodes.length ? [tree(nodes, locked, Boolean(words))] : [el("p", words || onlyUnused ? "Kein Preset gefunden." : "Noch keine Presets. Stelle Geräte in der Design-Ansicht ein und speichere sie als Preset, oder lege einen Effekt an.", "lk-empty")]));
+  }
+  /** After an undo the edited entry may be gone. */
+  function prune() {
+    if (!selected) return;
+    const {kind, id, index} = selected, data = program();
+    if (!(kind === "group" ? locate(id) : kind === "sequence" ? data.sequences[id] : data.presets[id])) selected = null;
+    else if (kind === "effect" && !data.presets[id].effects?.[index]) selected = {kind: "preset", id};
   }
   function sidebar() {
     if (isLocked()) selected = null;
-    if (selected && !(selected.kind === "group" ? locate(selected.id) : selected.kind === "sequence" ? program().sequences[selected.id] : program().presets[selected.id])) selected = null;
+    prune();
     add.hidden = isLocked();
     renderTree();
     return side;
+  }
+
+  async function removeEntry(kind, id) {
+    const data = program(), item = kind === "preset" ? data.presets[id] : data.sequences[id];
+    const {cues, sequences} = usage(kind, id);
+    if (!await ask(localize(cues || sequences ? `„${item.name}“ wird in ${cues} Cues und ${sequences} Sequenzen verwendet und dort entfernt. Löschen?` : `„${item.name}“ löschen?`))) return;
+    if (kind === "preset") engine.setPreset(id, false); else engine.setSequence(id, false);
+    const found = locate(id);
+    if (found) found.list.splice(found.index, 1);
+    forget(kind, id);
+    delete (kind === "preset" ? data.presets : data.sequences)[id];
+    if (selected?.id === id) selected = null;
+    changed();
+  }
+  /** Right-click menu of an entry or a group. */
+  function entryMenu(event, node) {
+    if (isLocked()) return;
+    const kind = node.kind;
+    if (kind === "group") return contextMenu(event, [["Gruppe bearbeiten", () => choose({kind, id: node.id}), {icon: "edit"}],
+      [node.exclusive ? "Mehrere gleichzeitig erlauben" : "Nur eines aktiv", () => { locate(node.id).node.exclusive = !node.exclusive; changed(); }, {icon: "check"}],
+      ["Exportieren …", () => exportFile(flatten(node.children).filter(item => item.kind !== "group").map(item => item.id)), {icon: "download"}]]);
+    contextMenu(event, [["Bearbeiten", () => choose({kind, id: node.id}), {icon: "edit"}], ...(kind === "preset" ? [["Werte in Design bearbeiten", () => openDesign(node.id), {icon: "faders"}]] : []),
+      ["Duplizieren", () => duplicate(kind, node.id), {icon: "copy"}], ["Exportieren …", () => exportFile([node.id]), {icon: "download"}], null,
+      ["Löschen", () => void removeEntry(kind, node.id), {icon: "trash", danger: true}]]);
+  }
+  /** Sorting by dragging: onto a group goes into it, onto an entry goes before or after it. */
+  function dropTarget(target, node) {
+    const read = event => { try { return JSON.parse(event.dataTransfer.getData("application/x-pgb-preset")); } catch { return null; } };
+    const spot = event => { if (node.kind === "group") return "into"; const box = target.getBoundingClientRect(); return event.clientY < box.top + box.height / 2 ? "before" : "after"; };
+    target.addEventListener("dragover", event => {
+      if (!event.dataTransfer.types.includes("application/x-pgb-preset")) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = "copy";
+      target.dataset.drop = spot(event);
+    });
+    target.addEventListener("dragleave", () => delete target.dataset.drop);
+    target.addEventListener("drop", event => {
+      delete target.dataset.drop;
+      const id = read(event)?.id, where = spot(event), found = id && id !== node.id && locate(id);
+      if (!found) return;
+      event.preventDefault();
+      found.list.splice(found.index, 1);
+      const goal = locate(node.id);
+      if (where === "into") goal.node.children.push(found.node);
+      else goal.list.splice(goal.index + (where === "after" ? 1 : 0), 0, found.node);
+      changed();
+    });
   }
 
   /** Colours a preset sets, for the small mark in the list. */
@@ -197,6 +259,7 @@ export function createPaletteEditor({getProgram, engine, persist, render, status
         if (node.exclusive) summary.append(el("small", "nur eines aktiv", "lk-badge"));
         if (!locked) summary.append(iconButton("Gruppe bearbeiten", "edit", event => { event.preventDefault(); choose({kind: "group", id: node.id}); }, "lk-icon lk-edit"));
         if (selected?.id === node.id) summary.dataset.selected = "true";
+        if (!locked) { dropTarget(summary, node); summary.addEventListener("contextmenu", event => entryMenu(event, node)); }
         details.append(summary, tree(node.children, locked, all));
         li.append(details);
       } else {
@@ -215,13 +278,14 @@ export function createPaletteEditor({getProgram, engine, persist, render, status
           .map(feature => feature.startsWith("custom--") ? "Funktion" : featureNames[feature] ?? feature))] : [];
         const effects = (item?.effects ?? []).length;
         entry.title = (node.kind === "preset"
-          ? [count ? `${count} Geräte` : "", ...features, effects ? `${effects} Effekt${effects > 1 ? "e" : ""}` : ""].filter(Boolean).map(text => localize(text)).join(" · ") || localize("leer")
+          ? [count ? `${count} ${localize(count === 1 ? "Gerät" : "Geräte")}` : "", ...features, effects ? `${effects} Effekt${effects > 1 ? "e" : ""}` : ""].filter(Boolean).map(text => localize(text)).join(" · ") || localize("leer")
           : localize(`${count} Schritte`));
         // While a live page is being edited, a preset can be dropped there as a new cue button.
         if (!locked) { entry.draggable = true; entry.addEventListener("dragstart", event => { event.dataTransfer.setData("application/x-pgb-preset", JSON.stringify({kind: node.kind, id: node.id})); event.dataTransfer.effectAllowed = "copy"; }); }
         row.append(entry);
         if (!locked) row.append(iconButton(node.kind === "preset" ? "Preset bearbeiten" : "Sequenz bearbeiten", "edit", () => choose({kind: node.kind, id: node.id}), "lk-icon lk-edit"));
         if (selected?.id === node.id) row.dataset.selected = "true";
+        if (!locked) { dropTarget(row, node); row.addEventListener("contextmenu", event => entryMenu(event, node)); }
         li.append(row);
       }
       list.append(li);
@@ -332,18 +396,7 @@ export function createPaletteEditor({getProgram, engine, persist, render, status
     const addRow = el("div", "", "lk-inline");
     addRow.append(addType.wrap, add);
     effectList.append(addRow);
-    const {cues, sequences} = usage("preset", id);
-    const actions = commonActions(id, "preset", async () => {
-      const text = cues || sequences ? `„${preset.name}“ wird in ${cues} Cues und ${sequences} Sequenzen verwendet und dort entfernt. Löschen?` : `„${preset.name}“ löschen?`;
-      if (!await ask(localize(text))) return;
-      engine.setPreset(id, false);
-      const found = locate(id);
-      if (found) found.list.splice(found.index, 1);
-      forget("preset", id);
-      delete data.presets[id];
-      selected = null;
-      changed();
-    });
+    const actions = commonActions(id, "preset", () => removeEntry("preset", id));
     actions.prepend(button("Übernehmen", () => {
       preset.name = inputs.name.value.trim().slice(0, 60) || preset.name;
       if (inputs.group.value !== parentId(id)) moveTo(id, inputs.group.value);
@@ -450,7 +503,7 @@ export function createPaletteEditor({getProgram, engine, persist, render, status
 
     // Fixtures and their order (the order decides how the effect fans out).
     const fixtureBox = el("div", "", "lk-effect-fixtures");
-    fixtureBox.append(el("p", `${effect.fixtures.length} ${localize("Geräte")}: ${effect.fixtures.map(fixtureName).join(", ") || "–"}`, "lk-hint"));
+    fixtureBox.append(el("p", `${effect.fixtures.length} ${localize(effect.fixtures.length === 1 ? "Gerät" : "Geräte")}: ${effect.fixtures.map(fixtureName).join(", ") || "–"}`, "lk-hint"));
     const order = el("div", "", "lk-actions");
     const reorder = sorter => { effect.fixtures = [...effect.fixtures].sort(sorter); apply({save: true}); render(); };
     order.append(button("Design-Auswahl übernehmen", () => {
@@ -497,11 +550,15 @@ export function createPaletteEditor({getProgram, engine, persist, render, status
     control("Fächer-Verlauf", "select", "fanMode", {choices: fanModes});
     control("Blöcke", "number", "blocks", {min: 1, max: 64, step: 1}, value => Math.max(1, Math.trunc(value)));
     control("Richtung", "select", "direction", {choices: [["1", "Vorwärts"], ["-1", "Rückwärts"], ], display: String(effect.direction)}, value => Number(value));
-    if (["dimmer-chase", "dimmer-sparkle", "dimmer-scan", "color-chase", "color-soft-chase"].includes(effect.type)) {
-      rangeControl(effect.type === "dimmer-sparkle" ? "Dichte" : "Breite", "width", .02, 1, .01, pct);
+    if (["dimmer-chase", "dimmer-sparkle", "dimmer-scan", "color-chase", "color-soft-chase", "dimmer-meteor", "color-meteor", "dimmer-snakes", "dimmer-rain", "color-rain"].includes(effect.type)) {
+      rangeControl(["dimmer-sparkle", "dimmer-rain", "color-rain"].includes(effect.type) ? "Dichte" : "Breite", "width", .02, 1, .01, pct);
     }
     if (feature === "Intensity") rangeControl("Grundhelligkeit", "base", 0, 1, .01, pct);
-    if (feature !== "PanTilt" && effect.fixtures.some(uuid => cellsOf(uuid) > 1)) control("Über einzelne Pixel laufen", "checkbox", "pixels");
+    if (feature === "PanTilt") {
+      control("Pan spiegeln (zweite Hälfte gegenläufig)", "checkbox", "mirrorPan");
+      control("Tilt spiegeln (zweite Hälfte gegenläufig)", "checkbox", "mirrorTilt");
+    }
+    if (!["PanTilt", "Zoom"].includes(feature) && effect.fixtures.some(uuid => cellsOf(uuid) > 1)) control("Über einzelne Pixel laufen", "checkbox", "pixels");
     if (effectColorCount(effect)) {
       effect.colors.forEach((color, index) => {
         const item = field(`Farbe ${index + 1}`, "color", color);
@@ -574,6 +631,7 @@ export function createPaletteEditor({getProgram, engine, persist, render, status
     editor: () => selected ? editor() : null,
     createEffect,
     select(next) { selected = next; },
+    prune,
     reset() { selected = null; }
   };
 }

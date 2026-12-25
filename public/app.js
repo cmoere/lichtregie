@@ -40,6 +40,7 @@ import {mountRemoteWorkspace} from "./remote-workspace.mjs";
 import {mountMusicWorkspace} from "./music-workspace.mjs";
 import {mountLightkeyWorkspace} from "./lightkey-workspace.mjs";
 import {deskMode} from "./desk-convert.mjs";
+import {applyDocumentedShutter,documentedGaps} from "./documented-ranges.mjs";
 import {localize,saveLanguage,startLocalization,uiLanguage,uiLocale} from "./i18n.mjs";
 import {deviceSafetyTopicIds,mountSafetyGuide} from "./safety-guide.mjs";
 import {mountProtocols} from "./protocol-workspace.mjs";
@@ -1777,6 +1778,24 @@ function forgetSession() {
   finishTest();
   renderStageOutput();
 }
+/** Lights whose profile only lacks a shutter value that is documented elsewhere: ask once, then they can be used. */
+async function offerDocumentedRanges() {
+  const universes=new Set(state.universes.filter(item=>item.kind!=="virtual").map(item=>item.id));
+  const gaps=documentedGaps(state.fixtures.filter(fixture=>universes.has(fixture.universe) && occupied(fixture).length));
+  if (!gaps.length) return;
+  const models=[...new Map(gaps.map(item=>[item.fixture.definition.model,item])).values()];
+  const lines=models.map(item=>`${item.fixture.definition.model} (${gaps.filter(other=>other.source===item.source).map(other=>other.fixture.shortName || other.fixture.name).join(", ")}): `+
+    localize(`${item.open[0]} bis ${item.open[1]} = offen.`)+" "+localize(item.certain ? "So dokumentiert." : "Die Quelle ist sich hier nicht ganz sicher. Prüfe einmal, ob die Lampe ruhig leuchtet.")+` ${item.source}`);
+  const project=state;
+  if (!await ask(localize("Für diese Scheinwerfer fehlt im Projekt der Wert für Dauerlicht ohne Blitzen. Dokumentierte Werte übernehmen?")+"\n\n"+lines.join("\n"),"Übernehmen")) return;
+  if (state!==project || session || busy) return;
+  for (const {fixture,open} of gaps) {
+    applyDocumentedShutter(fixture.definition,open);
+    lightkeyWorkspace.setShutterRange(fixture.id,open);
+  }
+  invalidatePatchHistory();
+  persist();
+}
 async function startDmx(loginTest=false) {
   cancelLoginTest?.();
   if(loginTest && (!loginAllowed() || appLock?.locked!==false)) return;
@@ -1792,6 +1811,8 @@ async function startDmx(loginTest=false) {
       "Bestätige einmalig, dass dieser Computer das Licht steuern darf, dann „DMX starten“ erneut drücken.","warning");
     return;
   }
+  if (!loginTest) await offerDocumentedRanges();
+  if (busy || session) return;
   outputProblem = "";
   busy = true;
   renderDmx();
@@ -2427,10 +2448,10 @@ const commands = createCommands({
     "search.area":()=>workspace.openSearch("area"),"search.global":()=>workspace.openSearch(),
     "print.preview":openWorkspacePrint,"print.keyboard":()=>printCenter.open({report:"keyboard"}),
     "edit.new":()=>workspace.navigate("add-fixture"),
-    "edit.undo":()=>!session && !busy && undoPatch.length ? stepPatch(undoPatch,redoPatch) : false,
-    "edit.redo":()=>!session && !busy && redoPatch.length ? stepPatch(redoPatch,undoPatch) : false,
+    "edit.undo":()=>view==="live" ? lightkeyWorkspace.undo() : !session && !busy && undoPatch.length ? stepPatch(undoPatch,redoPatch) : false,
+    "edit.redo":()=>view==="live" ? lightkeyWorkspace.redo() : !session && !busy && redoPatch.length ? stepPatch(redoPatch,undoPatch) : false,
     "edit.duplicate":()=>!session && !busy && selected.size ? duplicateDevices([...selected].map(index=>state.fixtures[index].id)) : false,
-    "edit.select-all":()=>lightkeyWorkspace.selectFixtures(state.fixtures.map(fixture=>fixture.id)),
+    "edit.select-all":()=>lightkeyWorkspace.selectAll(),
     "workspace.live":openPlay,"workspace.setup":openBuild,"workspace.patch":()=>showView("patch"),
     "workspace.outputs":()=>showView("outputs"),"workspace.keyboard":()=>jump("settings","keyboard-settings"),
     "workspace.music":()=>showView("music"),

@@ -29,11 +29,22 @@ export const effectTemplates = Object.freeze([
   {type: "dimmer-breathe", feature: "Intensity", name: "Sanftes Atmen", speed:.125, fan:0},
   {type: "dimmer-double", feature: "Intensity", name: "Doppelwelle", speed:.25},
   {type: "dimmer-scan", feature: "Intensity", name: "Pendellauflicht", width:.35, speed:.25},
+  {type: "dimmer-fill", feature: "Intensity", name: "Füllen", speed:.25, step:true},
+  {type: "dimmer-meteor", feature: "Intensity", name: "Meteor", width:.5, speed:.25, step:true},
+  {type: "dimmer-snakes", feature: "Intensity", name: "Schlangen", width:.3, speed:.125, step:true},
+  {type: "dimmer-rain", feature: "Intensity", name: "Regen", width:.4, speed:.5},
+  {type: "dimmer-fire", feature: "Intensity", name: "Feuer", speed:.5, size:.7, fan:0},
   {type: "color-rainbow", feature: "Color", name: "Regenbogen", speed: .25},
   {type: "color-fade", feature: "Color", name: "Zwei Farben überblenden", speed: .25, colorCount:2},
   {type: "color-chase", feature: "Color", name: "Farblauf", width: .5, colorCount:2},
   {type: "color-soft-chase", feature: "Color", name: "Weicher Farblauf", width:.35, speed:.25, colorCount:2},
   {type: "color-gradient", feature: "Color", name: "Dreifarbverlauf", speed:.25, colorCount:3},
+  {type: "color-fill", feature: "Color", name: "Farbe füllen", speed:.25, colorCount:2, step:true},
+  {type: "color-meteor", feature: "Color", name: "Farb-Meteor", width:.5, speed:.25, colorCount:2, step:true},
+  {type: "color-rain", feature: "Color", name: "Farbregen", width:.4, speed:.5, colorCount:2},
+  {type: "color-fire", feature: "Color", name: "Feuerfarben", speed:.5, fan:0, colorCount:2, palette:["#ff2a00","#ffb03a"]},
+  {type: "zoom-wave", feature: "Zoom", name: "Zoom-Welle", speed:.25, fan:0, size:.5},
+  {type: "white-wave", feature: "Color", name: "Weißanteil-Welle", speed:.125, fan:0, size:.6},
   {type: "position-circle", feature: "PanTilt", name: "Kreis", speed: .25},
   {type: "position-eight", feature: "PanTilt", name: "Acht", speed: .25},
   {type: "position-pan", feature: "PanTilt", name: "Schwenken", speed: .25},
@@ -66,7 +77,7 @@ export function effectColorCount(effect) {
 }
 
 function effectColors(effect) {
-  const defaults=effectColorCount(effect)===3 ? ["#ffaf56","#58daca","#6956fa"] : ["#ff0000","#0040ff"];
+  const defaults=templateByType.get(effect?.type)?.palette ?? effectColorCount(effect)===3 ? ["#ffaf56","#58daca","#6956fa"] : ["#ff0000","#0040ff"];
   return defaults.map((fallback,index)=>{
     const color=effect.colors?.[index];
     return typeof color==="string" && /^#[0-9a-f]{6}$/i.test(color) ? color.toLowerCase() : fallback;
@@ -79,6 +90,7 @@ export function newEffect(type, fixtures, extra = {}) {
   return {engine: "pgb", id: crypto.randomUUID().toUpperCase(), type: template.type, fixtures: [...fixtures],
     speed: template.speed ?? 1, beatSync: true, size: template.size ?? 1, fan: template.fan ?? 1, fanMode: "linear", blocks: 1, direction: 1,
     width: template.width ?? .5, base: 0, pixels: true, colors: effectColors(template),
+    mirrorPan: false, mirrorTilt: false,
     points: template.type === "position-path" ? pathTemplates.square.points.map(point => [...point]) : [], ...extra};
 }
 
@@ -92,7 +104,7 @@ export function normalizeEffect(input) {
     fan: number(input.fan, 1, 0, 4), fanMode: fanModes.some(([key]) => key === input.fanMode) ? input.fanMode : "linear",
     blocks: Math.trunc(number(input.blocks, 1, 1, 64)), direction: Number(input.direction) < 0 ? -1 : 1,
     width: number(input.width, .5, .02, 1), base: number(input.base, 0, 0, 1), pixels: input.pixels !== false,
-    colors: effectColors(input),
+    colors: effectColors(input), ...(input.mirrorPan === true ? {mirrorPan: true} : {}), ...(input.mirrorTilt === true ? {mirrorTilt: true} : {}),
     points: Array.isArray(input.points) ? input.points.filter(point => Array.isArray(point) && point.length === 2)
       .slice(0, 64).map(([x, y]) => [number(x, 0, -1, 1), number(y, 0, -1, 1)]) : []};
 }
@@ -114,6 +126,15 @@ export function fanPhase(effect, index, count) {
   else if (effect.fanMode === "random") position = hash(local + 1);
   else position = local / span;
   return position * (effect.fan ?? 1) * (effect.direction < 0 ? -1 : 1);
+}
+
+/** Place of a unit in its block, counted in the direction of the effect. */
+function orderInRow(effect, unit, units) {
+  const count = Math.ceil(units / Math.max(1, Math.min(units, effect.blocks || 1)));
+  let index = unit % count;
+  if (effect.fanMode === "mirror") return {index: Math.round(Math.abs(index - (count - 1) / 2)), count: Math.max(1, Math.ceil(count / 2))};
+  if (effect.fanMode === "random") index = Array.from({length: count}, (_, at) => at).sort((a, b) => hash(a + 1) - hash(b + 1)).indexOf(index);
+  return {index: effect.direction < 0 ? count - 1 - index : index, count};
 }
 
 const hex = value => [1, 3, 5].map(offset => parseInt(value.slice(offset, offset + 2), 16) / 255);
@@ -165,6 +186,29 @@ export function dimmerWave(effect, c, cycleIndex, unit) {
   }
 }
 
+/** Smooth flicker 0..1 without flashes: neighbouring random values are blended. */
+function flicker(position, unit) {
+  const step = Math.floor(position), at = position - step, value = offset => hash((step + offset) * 7.13 + unit * 31.7);
+  return lerp(value(0), value(1), smooth(at)) * .7 + (Math.sin((position * .37 + hash(unit + 3)) * TAU) + 1) / 2 * .3;
+}
+/** Patterns that run over the ordered fixtures: value 0..1 for unit `index` of `count` at cycle position c. */
+export function patternLevel(effect, {c, position, unit, index, count}) {
+  const width = clamp(effect.width ?? .5, .02, 1), at = count > 1 ? index / count : 0;
+  switch (effect.type.replace(/^(dimmer|color)-/, "")) {
+    // One after the other comes on, then they go out in the same order.
+    case "fill": return smooth((c < .5 ? c * 2 - at : 1 - (c * 2 - 1) + at) * count);
+    // A bright head with a fading tail that leaves the row before it starts again.
+    case "meteor": { const behind = c * (1 + width) - at; return behind < 0 ? smooth(1 + behind * count) : behind < width ? (1 - behind / width) ** 2 : 0; }
+    // Two heads crawl in opposite directions and wrap around.
+    case "snakes": return Math.max(...[frac(c - at), frac(at + c)].map(behind => behind < width ? 1 - smooth(behind / width) * .85 : 0));
+    // Every fixture gets its own drops at its own time.
+    case "rain": { const own = position + hash(unit + 1), drop = Math.floor(own), age = own - drop; return hash(drop * 13.7 + unit * 5.3) < width ? Math.min(1, age * 8) * (1 - age) ** 2 : 0; }
+    case "fire": return .25 + .75 * flicker(position * 4, unit);
+    default: return 0;
+  }
+}
+const isPattern = type => /-(fill|meteor|snakes|rain|fire)$/.test(type);
+
 /**
  * Applies a PGB effect to one segment (fixture or pixel) in place.
  * time in seconds, bpm for beat sync, speed = cue/frame speed modifier.
@@ -175,9 +219,12 @@ export function applyPgbEffect(effect, segment, {time, bpm = 120, speed = 1, uni
   const c = frac(position);
   const size = clamp(effect.size ?? 1);
   const feature = effectFeature(effect);
+  // Patterns know the row themselves: the fan setting only turns the direction round.
+  const row = isPattern(effect.type) ? orderInRow(effect, unit, units) : null;
+  const pattern = row && patternLevel(effect, {c: frac(time * rate), position: time * rate, unit, ...row});
   if (feature === "Intensity") {
     const base = clamp(effect.base ?? 0);
-    let level=dimmerWave(effect,c,Math.floor(position*4),unit);
+    let level=pattern ?? dimmerWave(effect,c,Math.floor(position*4),unit);
     if (effect.type === "dimmer-scan" && units>1) {
       const step=frac(time*rate);
       const head=effect.direction<0 ? Math.abs(2*step-1) : 1-Math.abs(2*step-1);
@@ -187,6 +234,10 @@ export function applyPgbEffect(effect, segment, {time, bpm = 120, speed = 1, uni
     }
     const wave = base + (1 - base) * level;
     segment.intensity = (segment.intensity ?? 1) * (1 - size + size * wave);
+  } else if (feature === "Zoom") {
+    segment.zoom = clamp((segment.zoom ?? .5) + (hill(c) - .5) * size);
+  } else if (effect.type === "white-wave") {
+    segment.white = clamp((segment.white ?? 0) + (1 - (segment.white ?? 0)) * hill(c) * size);
   } else if (feature === "Color") {
     const colors=effectColors(effect).map(hex);
     const [first, second] = colors;
@@ -198,13 +249,16 @@ export function applyPgbEffect(effect, segment, {time, bpm = 120, speed = 1, uni
       const i=Math.floor(step);
       color=colors[i].map((value,index)=>lerp(value,colors[(i+1)%colors.length][index],smooth(step-i)));
     } else {
-      const t=effect.type==="color-soft-chase" ? smooth(1-Math.abs(2*c-1)/clamp(effect.width ?? .35,.02,1)) : hill(c);
+      const t=pattern ?? (effect.type==="color-soft-chase" ? smooth(1-Math.abs(2*c-1)/clamp(effect.width ?? .35,.02,1)) : hill(c));
       color = first.map((value,index)=>lerp(value,second[index],t));
     }
     const current = segment.color ?? [1, 1, 1];
     segment.color = color.map((value, index) => lerp(current[index], value, size));
   } else if (feature === "PanTilt") {
-    const [x, y] = movement(effect, c);
+    const [ownX, ownY] = movement(effect, c);
+    // Mirrored: the second half of the row moves the other way round.
+    const far = units > 1 && unit >= units / 2;
+    const x = effect.mirrorPan && far ? -ownX : ownX, y = effect.mirrorTilt && far ? -ownY : ownY;
     segment.pan = (segment.pan ?? 0) + x * size * Math.PI / 2;
     segment.tilt = (segment.tilt ?? tiltZero) + y * size * Math.PI / 4;
   }

@@ -82,6 +82,8 @@ PGB Light verwendet den vorhandenen Electron-Desktop, den lokalen DMX-Dienst und
 
 Der tägliche Lichttest beginnt beim Öffnen mit einer Vorschau. Beim ersten DMX-Start im Blackout wechselt er automatisch auf die Anlage und läuft 60 Sekunden. Eine konfigurierte Startszene hat Vorrang. Bewegungen bleiben innerhalb der geprüften Grenzen im Patch. Mit **Test abbrechen** beendest du den Lauf. Unter **Einstellungen → RGBW- und Bewegungstest** lässt sich der automatische Start ausschalten.
 
+Unter **Live → Bearbeiten → Neu** legst du Cue-Tasten, Fader, Cuelisten, Rahmen, Texte und Seiten an. **Strg/Cmd+Z** nimmt Änderungen an Seiten, Presets und Cues zurück, ein Rechtsklick zeigt alle Befehle. Fehlt bei einem importierten Scheinwerfer der Shutter-Wert für ruhiges Licht, bietet **DMX starten** den dokumentierten Wert mit Quelle an; ohne Quelle bleibt das Gerät gesperrt.
+
 Im Lichtpult unter **Live → Bearbeiten** ziehst du Cue-Tasten an ihren Platz und änderst Größe, Farbe und Einstellungen. Unter **Tastaturtaste** weist du einem Cue eine der neun Szenentasten im aktiven Tastaturprofil zu. Freigegeben werden sie in der lokalen Live-Sitzung unter **Gruppen und iPad → Live-Tasten freigeben**.
 
 - **iPad-Steuerung**. Starte die Showausgabe vor Ort und gib das Licht frei. Öffne im Lichtpult **Gruppen und iPad → iPad-Steuerung**, wähle die IP-Adresse für das gemeinsame WLAN und markiere die Cues und Fader. Scanne den Freigabe-QR-Code auf dem iPad. Der Lichtrechner erzeugt dafür einen lokalen HTTPS-Endpunkt mit eigenem Zertifikat und zeigt dessen Fingerabdruck. Safari muss dieses Zertifikat für die Verbindung akzeptieren. **Freigabe beenden** widerruft den Link. Die Freigabe läuft auch mit Ende der Ausgabesitzung oder nach zwei Stunden ab.
