@@ -179,7 +179,7 @@ export function mountProjectLibrary(host, {request, getProject, applyProject, em
     projects = await send("remove", {id: record.id});
   }
 
-  const describe = record => [`${record.fixtures} Geräte`, `${record.cues} Szenen/Cues`,
+  const describe = record => [`${record.fixtures} Geräte`, `${record.cues} Cues`,
     `geändert ${dateFormat.format(record.edited)}`].join(" · ");
 
   function badges(record) {
@@ -196,13 +196,13 @@ export function mountProjectLibrary(host, {request, getProject, applyProject, em
     const icon = attachIcon(element("span", "", "pgb-start-card-icon"), record?.kind === "template" ? "church" : record?.kind === "demo" ? "sparkles" : "projects");
     const text = element("div", "", "pgb-start-card-text");
     text.append(element("span", "Geöffnetes Projekt", "pgb-start-eyebrow"), element("strong", project.projectName || "Unbenanntes Projekt"),
-      element("span", record ? describe(record) : `${project.fixtures?.length ?? 0} Geräte · ${project.cues?.length ?? 0} Szenen`, "pgb-start-meta"));
+      element("span", record ? describe(record) : `${project.fixtures?.length ?? 0} Geräte · ${Object.keys(project.lightkey?.cues ?? {}).length || (project.cues?.length ?? 0)} Cues`, "pgb-start-meta"));
     if (record) text.append(badges(record));
     const actions = element("div", "", "pgb-start-actions");
     actions.append(button("Live-Steuerung öffnen", "play", async () => openLive(), "pgb-start-primary"));
     if (project.locked && record) actions.append(button("Bearbeitbare Kopie anlegen", "copy", () => copy(record.id)));
     card.append(icon, text, actions);
-    if (project.locked) card.append(element("p", "Dieses Projekt ist schreibgeschützt: Szenen und Cues lassen sich abspielen, aber Geräte, Patch, Szenen und Lightkey-Programmierung nicht ändern.", "pgb-start-note"));
+    if (project.locked) card.append(element("p", "Dieses Projekt ist schreibgeschützt: Cues lassen sich abspielen, aber Geräte, Patch, Presets und Live-Seiten nicht ändern.", "pgb-start-note"));
     currentHost.replaceChildren(element("h3", "Aktuell"), card);
   }
 

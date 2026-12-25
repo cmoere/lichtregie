@@ -2,7 +2,7 @@
 
 **Download:** https://cmoere.github.io/lichtregie/download/ · **Anleitungen:** https://cmoere.github.io/lichtregie/anleitungen/
 
-PGB Light ist ein Desktop-Lichtpult für macOS und Windows. Die deutsche und englische Oberfläche verbindet Gerätebibliothek, DMX-Patch, Geräteplan, Programmer, Szenentasten, Inventar und Druckzentrum. Bedienung und technische Grenzen beschreibt die [Dokumentation zur Arbeitsfläche und zum Drucksystem](docs/pgb-light.md).
+PGB Light ist ein Desktop-Lichtpult für macOS und Windows. Die deutsche und englische Oberfläche verbindet Gerätebibliothek, DMX-Patch, Lichtpult mit Vorschau, Presets, Cues und Live-Seiten, Bühnenplan in 2D und 3D, Inventar und Druckzentrum. Bedienung und technische Grenzen beschreibt die [Dokumentation zur Arbeitsfläche und zum Drucksystem](docs/pgb-light.md).
 
 Die Installer für Windows und macOS stehen unter [GitHub Releases](https://github.com/cmoere/lichtregie/releases/latest).
 
@@ -52,10 +52,11 @@ Neue Universen starten ohne physischen Ausgang. Öffne **Geräte und DMX → DMX
 
 Starte die Ausgabe mit **DMX starten**. Die App beginnt im Blackout und schaltet die Szenentasten nach dem ersten erfolgreich gesendeten Frame frei. **Licht einschalten** gibt die Intensität frei. Im Patch siehst du die zuletzt geschriebenen Bytes je physisch zugeordnetem Universum. Netzwerkstatus bestätigt die Übergabe an den lokalen UDP-Stack. Für Empfang und DMX-Signal am Node prüfe dessen Status oder die angeschlossenen Scheinwerfer.
 
-## Programmer, Bühne und Test
+## Lichtpult, Bühne und Test
 
-- Der Programmer erzeugt Regler und Auswahlen aus dem DMX-Modus. Er unterstützt 16-Bit-Achsen, RGB und zusätzliche Lichtfarben, dokumentierte Bereiche, Geräte übergreifende gemeinsame Funktionen, Pixel und Segmente. Nutze Namen und markierte Bereiche beim Unterscheiden etwa von Shutter, Strobe und Gobo.
-- Der Geräteplan enthält deine Geräte, Gruppen, Beschriftungen, frei positionierbare Traversen, Wände und Flächen. Ausgabefarbe und Status werden aus gesendeten DMX-Werten gelesen. Der Programmer speichert Entwürfe offline. Mit **Entwurf live ausgeben** übernimmst du einen Entwurf bewusst in die laufende Ausgabe.
+- Live und Design gehören zu einem Lichtpult, für jedes Projekt. Alle Geräte aus dem Patch stehen von selbst im Pult. Design bietet Dimmer, Farbe, Position und die dokumentierten Funktionen des DMX-Modus. Bereiche, die einen Reset oder Blitze auslösen können, werden nicht angeboten.
+- **Bühne und Raum** zeigt Geräte, Traversen, Wände und Flächen in 2D, von vorne und in 3D. Ohne DMX-Ausgabe kommt die Darstellung aus der Vorschau des Lichtpults, mit Ausgabe aus den gesendeten DMX-Werten.
+- Szenen, Cue-Listen und Presets aus Projekten vor 0.30 stehen beim Öffnen als Live-Seiten, Cues und Presets im Pult. Die ursprünglichen Szenen bleiben unverändert in der Projektdatei (`public/desk-convert.mjs`).
 - **Presets** speichern die Werte der gewählten Geräte für Intensität, Farbe, Position oder alle Eigenschaften. Szenen können Pulsieren, Farbwechsel, Kreisbewegung und Pixel-Lauflicht über dokumentierte Dimmer- oder Farbkanäle verwenden. Pixelgruppen können einzeln, gemeinsam oder mit einem Farbverlauf eingestellt werden.
 - **Gerät testen** ist für ein ausgewähltes Profilgerät mit laufender physischer Ausgabe verfügbar. Achte bei Moving Heads auf einen freien Bewegungsbereich. Der Test kann einen dokumentierten Rohwert, Feinkanal oder Standardwert senden. Geschützte Befehle brauchen eine Bestätigung und werden kurzzeitig ausgegeben. Durch **Test beenden**, Escape, Wechsel der Auswahl oder Blackout kehrt die App zur normalen Ausgabe zurück.
 - **Grand Master** und **Blackout** wirken abhängig von der Kanalrolle und den dokumentierten Werten. Positions-, Relais- und Gerätebefehle werden dabei getrennt behandelt. Halte Not- und Rettungswegbeleuchtung in ihrer eigenen Sicherheitsanlage.
@@ -113,7 +114,7 @@ Pflege jede neue Version in `public/releases.json` auf Deutsch und Englisch. Bes
 | `lib/builtin-ai.cjs`, `lib/document-reader.cjs`, `public/builtin-ai.mjs` | Eingebaute KI (llama.cpp), PDF-Text und Texterkennung |
 | `scripts/build-fixture-catalogue.cjs`, `public/fixture-catalogue-data.json` | Gerätekatalog aus der Open Fixture Library |
 | `scripts/build-qlc-catalogue.cjs`, `public/fixture-catalogue-qlc.json.gz` | Zusätzliche Geräte aus der QLC+-Bibliothek (Lizenzen in `licenses/`) |
-| `public/app.js`, `public/show-model.mjs`, `public/index.html`, `public/styles.css` | Integration in Projekt, Programmer, Bühne, Szenen und Speicherung |
+| `public/app.js`, `public/show-model.mjs`, `public/index.html`, `public/styles.css` | Integration in Projekt, Lichtpult, Bühne und Speicherung |
 | `server.cjs`, `desktop.cjs`, `preload.cjs` | Lokale Routen, Desktopstart, Quellenlinks sowie PDF und Druck |
 | `test/fixture-modes.test.mjs`, `test/multi-output.test.cjs`, `test/profile-ai.test.cjs` | Regressionstests für Profile, Patch, DMX-Ausgabe und lokale Profilanalyse |
 

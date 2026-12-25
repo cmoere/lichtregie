@@ -8,14 +8,14 @@ export default {
       summary:"Installiere PGB Light, lerne die Arbeitsbereiche kennen und bereite deine erste Szene vor.",
       sections:[
         ["Installieren und Projekt öffnen", "Wähle unter GitHub Releases den Installer für Windows x64, Mac mit Apple-Chip oder Mac mit Intel-Prozessor. Führe die EXE aus oder kopiere die App aus dem DMG in Programme. Nach dem Start zeigt die Startseite die verfügbaren Projekte. Wähle dein Projekt oder beginne mit einem Demo-Projekt."],
-        ["Die erste Szene vorbereiten", "Zum Ausprobieren kannst du im Vorbereitungsmodus arbeiten. Die Ausgabe aktivierst du erst am Veranstaltungsort.", "Öffne Geräte → Gerät hinzufügen. Wähle Profil und Gerätemodus.", "Kontrolliere unter Meine Geräte oder im Patch das Universum, die Startadresse und den tatsächlichen Modus am Gerät.", "Wähle Licht → Licht programmieren. Stelle einen Look ein und speichere eine benannte Szene oder einen Cue.", "Verbinde unter Geräte → DMX-Anschluss den vorgesehenen Ausgang. Prüfe ihn vor der Veranstaltung."],
-        ["Hilfe und Updates", "Öffne Hilfe und mehr → Hilfe. F1 öffnet die Hilfe zum aktuellen Arbeitsbereich, sofern das Tastaturprofil diese Taste frei lässt. Die Anwendung kann in den Einstellungen nach Updates suchen. Die Update-Historie zeigt, welche Funktionen sich geändert haben."]
+        ["Die erste Szene vorbereiten", "Zum Ausprobieren kannst du im Vorbereitungsmodus arbeiten. Die Ausgabe aktivierst du erst am Veranstaltungsort.", "Öffne Mehr → Gerät hinzufügen. Wähle Profil und Gerätemodus.", "Kontrolliere im Patch das Universum, die Startadresse und den tatsächlichen Modus am Gerät.", "Öffne Design. Wähle Geräte in der Vorschau, stelle Licht ein und speichere es als Preset. Unter Live machst du daraus eine Cue-Taste.", "Verbinde unter Mehr → DMX-Anschluss den vorgesehenen Ausgang. Prüfe ihn vor der Veranstaltung."],
+        ["Hilfe und Updates", "Öffne Mehr → Hilfe. F1 öffnet die Hilfe zum aktuellen Arbeitsbereich, sofern das Tastaturprofil diese Taste frei lässt. Die Anwendung kann in den Einstellungen nach Updates suchen. Die Update-Historie zeigt, welche Funktionen sich geändert haben."]
       ]},
     {id:"arbeitsplatz",group:"basis",title:"Arbeitsfläche, Suche und Monitore",keywords:"Menüleiste Inspector Fokus Zoom Vergrößern Lieblingsbereiche Übersicht",
       summary:"Finde Werkzeuge, Geräte und Befehle und trenne Lichtsteuerung von Anzeige.",
       sections:[
-        ["Einfaches Menü und Profi-Ansicht", "Die Menüleiste oben enthält Startseite und Live spielen sowie die Gruppen Licht, Geräte und Hilfe und mehr. Live spielen und Licht programmieren öffnen bei einem Lightkey-Projekt das Lichtpult. Für ein normales Projekt erscheinen Live-Ansicht und Programmer. Aktiviere Einstellungen → Profi-Ansicht für weitere Arbeitsbereiche."],
-        ["Auswahl, Suche und Darstellung", "Die Lupe findet Befehle, Geräte und Bereiche. Rechts zeigt der Inspector die Eigenschaften der Auswahl. Ziehe seine Trennlinie, um ihn zu verbreitern. Unter Einstellungen kannst du Sprache, Farbschema und Akzentfarbe wählen."],
+        ["Einfaches Menü und Profi-Ansicht", "Die Menüleiste oben enthält Projekte, Live, Design und Patch. Unter Mehr findest du Bühne und Raum, den DMX-Anschluss, Hilfe, Notfall und Einstellungen. Live und Design öffnen dasselbe Lichtpult, für jedes Projekt. Aktiviere Einstellungen → Profi-Ansicht für weitere Arbeitsbereiche."],
+        ["Auswahl, Suche und Darstellung", "Die Lupe findet Befehle, Geräte und Bereiche. Im Patch zeigt rechts der Bereich Eigenschaften die Angaben zum gewählten Gerät. Ziehe seine Trennlinie, um ihn zu verbreitern. Unter Einstellungen kannst du Sprache, Farbschema und Akzentfarbe wählen."],
         ["Fenster anordnen", "Öffne Bühne und Ausgabemonitor unter Einstellungen → Fensteranordnungen. Verschiebe und vergrößere die Fenster auf deinen Bildschirmen. Speichere die Anordnung unter einem Namen, um sie später wieder aufzurufen."]
       ]},
     {id:"desktop",group:"basis",title:"Desktop-Betrieb und Einstellungen",keywords:"PC Login Autostart Bildschirmschoner Wachhaltemodus Ruhezustand Sprache Updates",
@@ -56,7 +56,7 @@ export default {
       summary:"Wähle eine passende Schnittstelle und kontrolliere den Signalweg vom Rechner bis zum Scheinwerfer.",
       picture:["ausgabe","DMX-Ausgabeseite mit Methodenwahl, Universum und Anschlussprüfung."],
       sections:[
-        ["USB-Interface zuordnen","Öffne Geräte → DMX-Anschluss. Für das EUROLITE USB-DMX512 PRO Interface MK2 (Art.-Nr. 51860121) wählst du EUROLITE PRO. Das Interface hat einen 3-poligen DMX-Ausgang für ein Universum mit bis zu 512 Kanälen. Auf macOS stehen je nach Gerät direkter USB-Zugriff über die Seriennummer oder der serielle FTDI-Port zur Verfügung. Windows verwendet den FTDI-VCP-Treiber.",
+        ["USB-Interface zuordnen","Öffne Mehr → DMX-Anschluss. Für das EUROLITE USB-DMX512 PRO Interface MK2 (Art.-Nr. 51860121) wählst du EUROLITE PRO. Das Interface hat einen 3-poligen DMX-Ausgang für ein Universum mit bis zu 512 Kanälen. Auf macOS stehen je nach Gerät direkter USB-Zugriff über die Seriennummer oder der serielle FTDI-Port zur Verfügung. Windows verwendet den FTDI-VCP-Treiber.",
           "Der Signalweg der Philippus Gemeinde ist unter EUROLITE PRO abgebildet. Der Mac erreicht das MK2 über eine USB-Verlängerung mit Sender, CAT-Kabel und Empfänger. Die Anschlusssuche meldet separat, welche FTDI-Anschlüsse der Rechner erkennt. Unter „Fehlersuche am Mac“ findest du die Prüfung der USB-Strecke.",
           "Schließe bei belegtem Port andere Lichtprogramme und suche Anschlüsse neu.",
           "Wähle das Patch-Universum und öffne Ausgabe bearbeiten. Gib Anschluss und Protokoll an und speichere.",
@@ -64,13 +64,15 @@ export default {
         ["Art-Net und sACN","Ordne pro Universum einen Ausgang zu. Verwende die IPv4-Adresse des Nodes und die zugehörige Art-Net-Port-Adresse oder sACN-Universumsnummer. PGB Light sendet IPv4-Unicast. Der Versandstatus bestätigt die Übergabe an den Rechner oder das Interface. Den Empfang kontrollierst du am Node und am Gerät."],
         ["Ausgabe und Monitor","DMX starten öffnet die konfigurierten Ausgänge. Die Show beginnt im Blackout, bis du Licht einschalten wählst. Im DMX-Monitor wählst du das Universum und siehst die zuletzt bestätigten Kanalwerte. Sind die Werte korrekt und der Scheinwerfer bleibt dunkel, prüfe Modus, Adressierung, Shutter und die physische Verbindung vor Ort."]
       ]},
-    {id:"programmer",group:"dmx",title:"Bühnenansicht und Programmer",keywords:"Position Rotation Gruppe Pan Tilt Shutter Farbe Dimmer Geräte auswählen Entwurf Test",
-      summary:"Lege Geräte und Gruppen auf der Bühne an, bereite Werte im Programmer vor und prüfe ihre Wirkung.",
-      picture:["programmer","Programmer mit Bühnenansicht, Geräteauswahl und Bearbeitung einer Beispieldatei."],
+    {id:"programmer",group:"dmx",title:"Lichtpult: Geräte einstellen und Presets",keywords:"Design Vorschau Position Pan Tilt Shutter Farbe Dimmer Gobo Geräte auswählen Effekt Preset Palette Auffächern Test",
+      summary:"Wähle Geräte in der Vorschau aus, stelle Licht ein und speichere es als Preset.",
+      picture:["lightkey","Lichtpult mit Vorschau, Design und Presets in einem Fenster."],
       sections:[
-        ["Bühnenansicht einrichten","Öffne die Bühnenansicht im Programmer. Mit dem Layoutmodus verschiebst und drehst du Geräte. Nutze Zoom sowie beschriftete Traversen, Wände und Flächen als Orientierung. Der Inspector zeigt Eigenschaften der Auswahl. Die Darstellung beruht auf Projektwerten und Ausgaberückmeldungen. Die Lichtwirkung kontrollierst du an der Anlage."],
-        ["Werte bearbeiten","Wähle ein oder mehrere Geräte. Die Regler stehen für die dokumentierten Funktionen ihres Profilmodus. Ändere zum Beispiel Helligkeit, Farbe und Position oder bearbeite einzelne Pixelgruppen. Im Entwurf bleiben die Werte zum Vorbereiten. Zum Übernehmen in die laufende Ausgabe wählst du Entwurf live ausgeben."],
-        ["Gerätefunktionen kontrollieren","Bei laufender Ausgabe kannst du ein ausgewähltes Profilgerät über Gerät testen einzeln prüfen. Stelle vor jeder Bewegung sicher, dass der Bereich frei ist. Wenn eine Funktion im Profil als geschützt gekennzeichnet ist, fragt PGB Light gezielt nach. Test beenden, Escape und Blackout verlassen den Testmodus."]
+        ["Das Lichtpult im Überblick","Live und Design gehören zu einem Fenster. Oben siehst du die Vorschau der Bühne mit Lichtstrahlen, darunter wechselst du zwischen Live und Design, rechts blendest du die Presets ein. Den Balken unter der Vorschau ziehst du, um die Höhe zu ändern. Links oben in der Vorschau steht, ob du nur eine Vorschau siehst oder das Licht auf der Bühne. Alle Geräte aus dem Patch stehen von selbst im Pult."],
+        ["Geräte einstellen","Klicke in der Vorschau auf ein Gerät oder ziehe einen Rahmen um mehrere. Mit der Umschalttaste ergänzt du die Auswahl. Unter Design stellst du Dimmer, Farbe und Position ein. Unter Funktionen findest du, was das Geräteprofil sonst noch bietet, zum Beispiel Gobo oder Prisma. Bereiche, die einen Reset oder Blitze auslösen können, werden dort nicht angeboten. Auffächern verteilt Werte über die gewählten Geräte."],
+        ["Presets und Effekte","Als Preset speichern legt die eingestellten Werte in die Palette. Ein Klick auf ein Preset schaltet es ein oder aus, der Stift daneben öffnet die Bearbeitung. Effekt erstellen bietet fertige Bewegungen, Farbwechsel und Lauflichter; Tempo und Größe änderst du danach im Preset. Beim Dreifarbverlauf stellst du drei Farben ein. Das Pendellauflicht fährt entlang der gewählten Geräte oder Pixel hin und zurück. Prüfe Bewegungen zuerst in der Vorschau und bei der Probe."],
+        ["Blind, Freeze und Sperren","Mit Blind bereitest du etwas vor, ohne dass sich die Bühne ändert. Freeze hält die Ausgabe an. Sperren schützt Seiten, Presets und Cues vor versehentlichen Änderungen; Cues lassen sich dann weiter auslösen."],
+        ["Einzelnes Gerät testen","Öffne im Patch „Gerät testen“, wähle das Gerät und starte bei laufender Ausgabe den Test. Dort sendest du einzelne DMX-Werte. Stelle vor jeder Bewegung sicher, dass der Bereich frei ist. Bei geschützten Funktionen fragt PGB Light nach. Test beenden und Escape verlassen den Test."]
       ]},
     {
       "id": "raum",
@@ -85,7 +87,7 @@ export default {
       "sections": [
         [
           "Raum einrichten",
-          "Öffne Licht → Bühne und Raum. Wähle Raum einrichten und eine Vorlage wie Kirche, Saal mit Bühne oder Leerer Raum. Gib Breite, Länge und Höhe in Metern an. Beim Ändern der Raumgröße bleiben bestehende Positionen in Metern erhalten."
+          "Öffne Mehr → Bühne und Raum. Wähle Raum einrichten und eine Vorlage wie Kirche, Saal mit Bühne oder Leerer Raum. Gib Breite, Länge und Höhe in Metern an. Beim Ändern der Raumgröße bleiben bestehende Positionen in Metern erhalten."
         ],
         [
           "Grundriss und Raumobjekte",
@@ -93,15 +95,15 @@ export default {
         ],
         [
           "Plan bearbeiten",
-          "Der Plan ist zunächst nur zum Ansehen. Mit „Plan bearbeiten“ schaltest du Werkzeuge und Eigenschaften ein. Wähle ein Raster von 25 cm, 50 cm, 1 m oder 2 m. Objekte rasten dort ein und zeigen Hilfslinien zu anderen Objekten, mit gedrückter Alt-Taste verschiebst du frei. Shift+Klick, Shift+Ziehen oder „Rahmen ziehen“ wählt mehrere Elemente. Sie lassen sich gemeinsam verschieben, ausrichten und gleichmäßig verteilen. Unter „Ebenen“ blendest du Bereiche aus oder sperrst sie. Diese Ansicht gilt nur für diesen Computer. Szenen und DMX-Werte ändern sich dadurch nicht."
+          "Der Plan ist zunächst nur zum Ansehen. Mit „Plan bearbeiten“ schaltest du Werkzeuge und Eigenschaften ein. Wähle ein Raster von 25 cm, 50 cm, 1 m oder 2 m. Objekte rasten dort ein und zeigen Hilfslinien zu anderen Objekten, mit gedrückter Alt-Taste verschiebst du frei. Shift+Klick, Shift+Ziehen oder „Rahmen ziehen“ wählt mehrere Elemente. Sie lassen sich gemeinsam verschieben, ausrichten und gleichmäßig verteilen. Unter „Ebenen“ blendest du Bereiche aus oder sperrst sie. Diese Ansicht gilt nur für diesen Computer. Cues und DMX-Werte ändern sich dadurch nicht."
         ],
         [
           "Moving Heads und Zielpunkte",
-          "Wähle im Bearbeitungsmodus in 2D oder Vorne einen Moving Head und stelle rechts Montageart, Montagehöhe und Grundausrichtung ein. Fehlt der Pan- oder Tilt-Bereich im Geräteprofil, trage ihn aus der Anleitung ein. Lege mit „Zielpunkt hinzufügen“ zum Beispiel ein Rednerpult an. PGB Light zeigt je Gerät die berechneten Werte oder den Grund, warum der Punkt nicht erreichbar ist. „Als Positionspreset speichern“ legt die Werte im Programmer ab, ohne DMX zu senden. Prüfe die Richtung einmal an der Anlage und kehre Pan oder Tilt bei Bedarf um."
+          "Wähle im Bearbeitungsmodus in 2D oder Vorne einen Moving Head und stelle rechts Montageart, Montagehöhe und Grundausrichtung ein. Fehlt der Pan- oder Tilt-Bereich im Geräteprofil, trage ihn aus der Anleitung ein. Lege mit „Zielpunkt hinzufügen“ zum Beispiel ein Rednerpult an. PGB Light zeigt je Gerät die berechneten Werte oder den Grund, warum der Punkt nicht erreichbar ist. „Als Positionspreset speichern“ legt die Werte als Preset im Lichtpult ab, ohne DMX zu senden. Prüfe die Richtung einmal an der Anlage und kehre Pan oder Tilt bei Bedarf um."
         ],
         [
           "Mehrere Moving Heads gemeinsam ausrichten",
-          "Wähle im Bearbeitungsmodus mindestens zwei Moving Heads aus. Rechts stellst du ein, ob alle auf denselben Zielpunkt leuchten, ob eine Seite die andere spiegelt oder ob die Strahlen einen Fächer bilden. Beim Fächer bestimmst du die Breite und ob sich die Strahlen kreuzen. Der Plan zeigt die berechneten Linien und Lichtflächen. „Als Positionspreset speichern …“ legt nur Pan und Tilt ab, in Lightkey-Projekten unter „Looks (Presets)“. Nicht erreichbare Geräte werden genannt und nicht gespeichert. An die Scheinwerfer wird dabei nichts gesendet."
+          "Wähle im Bearbeitungsmodus mindestens zwei Moving Heads aus. Rechts stellst du ein, ob alle auf denselben Zielpunkt leuchten, ob eine Seite die andere spiegelt oder ob die Strahlen einen Fächer bilden. Beim Fächer bestimmst du die Breite und ob sich die Strahlen kreuzen. Der Plan zeigt die berechneten Linien und Lichtflächen. „Als Positionspreset speichern …“ legt nur Pan und Tilt als Preset im Lichtpult ab. Nicht erreichbare Geräte werden genannt und nicht gespeichert. An die Scheinwerfer wird dabei nichts gesendet."
         ],
         [
           "LED-Bars, PARs und Profilscheinwerfer",
@@ -109,11 +111,11 @@ export default {
         ],
         [
           "Plan im Browser bearbeiten",
-          "„Im Browser bearbeiten …“ zeigt einen QR-Code für Tablet, Handy oder einen anderen PC. Dort verschiebst du Geräte, Objekte und Zielpunkte, änderst Höhe, Montageart und Ausrichtung und sendest den Plan zurück. Am PC siehst du eine Liste der Änderungen und übernimmst oder verwirfst sie. Was du inzwischen am PC geändert hast, bleibt stehen. Neue Geräte, Szenen und DMX-Werte lassen sich im Browser nicht bearbeiten. Ein Finger verschiebt die Ansicht, zwei Finger vergrößern sie. Im selben WLAN geht das ohne Internet und ohne Anmeldung. Beim ersten Mal warnt der Browser, weil die Seite direkt von diesem PC kommt. Der Link gilt 90 Minuten und für eine Übertragung. Außerhalb des WLANs wählst du „Über das Internet“; dafür ist am PC eine Anmeldung im Synchronisationszentrum als Administrator oder Bearbeitung nötig."
+          "„Im Browser bearbeiten …“ zeigt einen QR-Code für Tablet, Handy oder einen anderen PC. Dort verschiebst du Geräte, Objekte und Zielpunkte, änderst Höhe, Montageart und Ausrichtung und sendest den Plan zurück. Am PC siehst du eine Liste der Änderungen und übernimmst oder verwirfst sie. Was du inzwischen am PC geändert hast, bleibt stehen. Neue Geräte, Cues und DMX-Werte lassen sich im Browser nicht bearbeiten. Ein Finger verschiebt die Ansicht, zwei Finger vergrößern sie. Im selben WLAN geht das ohne Internet und ohne Anmeldung. Beim ersten Mal warnt der Browser, weil die Seite direkt von diesem PC kommt. Der Link gilt 90 Minuten und für eine Übertragung. Außerhalb des WLANs wählst du „Über das Internet“; dafür ist am PC eine Anmeldung im Synchronisationszentrum als Administrator oder Bearbeitung nötig."
         ],
         [
           "Pan und Tilt an der Anlage prüfen",
-          "Zielen Moving Heads an der Anlage in eine andere Richtung als im Plan, wähle das Gerät unter „Plan bearbeiten“ aus und öffne „Pan und Tilt an der Anlage prüfen …“. Nach deiner Bestätigung leuchtet nur dieser Scheinwerfer und fährt nacheinander zwei Stellungen an. Du gibst jeweils an, wohin der Strahl zeigt. PGB Light berechnet daraus Drehung und Laufrichtung und trägt sie nach deiner Zustimmung ein. Gespeicherte Szenen bleiben unverändert. Dafür muss die DMX-Ausgabe laufen und der Bereich unter dem Gerät frei sein."
+          "Zielen Moving Heads an der Anlage in eine andere Richtung als im Plan, wähle das Gerät unter „Plan bearbeiten“ aus und öffne „Pan und Tilt an der Anlage prüfen …“. Nach deiner Bestätigung leuchtet nur dieser Scheinwerfer und fährt nacheinander zwei Stellungen an. Du gibst jeweils an, wohin der Strahl zeigt. PGB Light berechnet daraus Drehung und Laufrichtung und trägt sie nach deiner Zustimmung ein. Gespeicherte Presets und Cues bleiben unverändert. Dafür muss die DMX-Ausgabe laufen und der Bereich unter dem Gerät frei sein."
         ],
         [
           "Ansicht und Druck",
@@ -121,53 +123,27 @@ export default {
         ]
       ]
     },
-    {id:"szenen",group:"dmx",title:"Szenen, Cue-Listen, Presets und Effekte",keywords:"Cue GO Fade Fader Szenentaste Preset Bewegung Farbwechsel Pixel Makro",
-      summary:"Speichere Lichtstimmungen, verwende wiederkehrende Werte und plane die Reihenfolge einer Show.",
+    {id:"szenen",group:"dmx",title:"Cues, Abläufe und Live-Seiten",keywords:"Szene Cue GO Fade Fader Cuelist Szenentaste Startszene Endszene Reihenfolge Ablauf Seite Taste frühere Szenen",
+      summary:"Mache aus Presets Cue-Tasten, ordne sie auf Seiten und spiele einen Ablauf mit GO.",
       sections:[
-        ["Erste Szene speichern","Bereite im Programmer die Gerätewerte vor. Gib der Szene einen klaren Namen und eine Überblendzeit. Speichere sie und überprüfe, ob die gewünschte Szene in der Cue-Liste oder als Szenentaste angezeigt wird."],
-        ["Cue-Listen und Szenentasten","Ordne die Szenen in der vorgesehenen Reihenfolge oder verwende getrennte Cue-Listen für verschiedene Teile. In der Live-Ansicht zeigen die Tasten den aktuellen Zustand. Nutze die Vorschau zur Kontrolle eines gespeicherten Cue-Stands. Live-Befehle sind von der Vorbereitungsansicht getrennt."],
-        ["Presets und Effekte","Speichere häufig verwendete Helligkeiten, Farben oder Positionen als Preset. Wähle im Programmer unter Effekt beispielsweise Sanftes Atmen, Doppelwelle, Gold und Eisblau, Seitliches Pendel oder Achterbewegung. Stelle Tempo und Stärke ein und speichere die Szene. Prüfe Bewegungen zuerst in der Vorschau und bei der Probe."]
+        ["Cue anlegen","Öffne Live und wähle Bearbeiten. Ziehe ein Preset aus der Palette auf die Seite oder wähle Cue aus aktiven Presets. Ein Klick auf die Taste öffnet ihre Einstellungen: Name, Farbe, Ein- und Ausblendzeit, Tastaturtaste und ob der Cue beim Start oder beim Beenden eingeschaltet wird."],
+        ["Tasten ordnen","Im Bearbeiten-Modus ziehst du Tasten an ihren Platz und änderst an der Ecke ihre Größe. Tasten, die sich berühren, schalten sich gegenseitig aus. Mit „Ersetzt andere Szenen“ löst ein Cue alle anderen Cues mit dieser Einstellung ab, egal auf welcher Seite sie liegen."],
+        ["Ablauf mit GO","Eine Cueliste auf der Seite startet mit GO den nächsten Cue und geht mit Zurück einen Schritt zurück. „Ablauf einlesen …“ unter Optionen legt aus einem Text, einem PDF oder einem Foto eine Seite mit Tasten und Ablauf an."],
+        ["Szenen aus älteren Projekten","Öffnest du ein Projekt mit Szenen, Cue-Listen oder Presets aus einer früheren Version, stehen sie von selbst im Pult: je Cue-Liste eine Live-Seite mit Tasten und Ablauf, die Presets in der Palette. Helligkeit, Farbe, Position und die übrigen Werte bleiben gleich. Frühere Bewegungs- und Farbeffekte werden durch ähnliche Effekte des Pults ersetzt, prüfe sie bei der Probe. Die bisherigen Szenen bleiben zusätzlich unverändert im Projekt gespeichert."]
       ]},
-    {
-      "id": "lightkey",
-      "group": "dmx",
-      "title": "Lightkey-Import und Lichtpult",
-      "keywords": "lightkeyproj Importbericht Montage Position Pixels Presets OSC Startszene Endszene Priorität",
-      "summary": "Übernimm ein Lightkey-Projekt und prüfe Geräte, Presets und Live-Seiten vor dem Einsatz.",
-      "picture": [
-        "lightkey",
-        "Lichtpult mit Vorschau, Design und Presets in einem Fenster."
-      ],
-      "sections": [
-        [
-          "Importieren oder Vorlage öffnen",
-          "Öffne auf der Startseite Gottesdienst aus Lightkey oder importiere im Lichtpult über Optionen → Lightkey-Projekt importieren eine .lightkeyproj-Datei. Das Standardprojekt ist schreibgeschützt. Für Änderungen wählst du Bearbeitbare Kopie anlegen."
-        ],
-        [
-          "Importbericht und Patch prüfen",
-          "Öffne Optionen → Importbericht. Prüfe besonders überschneidende Adressen, Pixelreihenfolge und die Montage von Moving Heads. Importierte Spezialeffekte oder Segmente können eine Anpassung benötigen. Virtuelle Universen erlauben die Vorbereitung vor der Zuordnung zur Anlage."
-        ],
-        [
-          "Das Lichtpult im Überblick",
-          "Oben siehst du die Vorschau der Bühne mit Lichtstrahlen. Darunter wechselst du zwischen Live und Design, rechts blendest du die Presets ein. Den Balken unter der Vorschau ziehst du, um die Höhe zu ändern. Links oben in der Vorschau steht, ob du nur eine Vorschau siehst oder das Licht auf der Bühne. Ist das Pult gesperrt, bleiben nur Vorschau und Live-Seiten."
-        ],
-        [
-          "Geräte einstellen und Presets speichern",
-          "Klicke in der Vorschau auf ein Gerät oder ziehe einen Rahmen um mehrere. Mit der Umschalttaste ergänzt du die Auswahl. Unter Design stellst du Dimmer, Farbe und Position ein und wählst Als Preset speichern oder Effekt erstellen. Ein Klick auf ein Preset schaltet es ein oder aus, der Stift daneben öffnet die Bearbeitung. Beim Dreifarbverlauf stellst du drei Farben ein. Das Pendellauflicht fährt entlang der gewählten Geräte oder Pixel hin und zurück."
-        ],
-        [
-          "Live-Seiten spielen und einrichten",
-          "Unter Live schaltest du Cues, Fader und Cuelisten. Mit Bearbeiten ziehst du Tasten an ihren Platz und änderst an der Ecke ihre Größe. Ein Klick öffnet die Einstellungen der Taste. Ein Preset aus der Palette ziehst du auf die Seite, um eine neue Taste anzulegen. Für physische Ausgabe gelten dieselben Geräteschutzregeln wie im normalen Projekt."
-        ]
-      ]
-    },
-    {id:"live",group:"dmx",title:"Live-Betrieb, Gruppen und Blackout",keywords:"Master Geschwindigkeit Tasten GO Pause Stop Übergang Flash Freigabe Lichtsteuerung",
-      summary:"Bediene die Bühne während der Veranstaltung und behalte Ausgabe, aktuelle Szene und nächsten Cue im Blick.",
+    {id:"lightkey",group:"dmx",title:"Lightkey-Projekt übernehmen",keywords:"lightkeyproj Import Importbericht Montage Position Pixels Vorlage Gottesdienst",
+      summary:"Übernimm ein Lightkey-Projekt und prüfe Geräte, Presets und Live-Seiten vor dem Einsatz.",
       sections:[
-        ["Vor dem Einlass","Prüfe den Patch, den Ausgang und die ausgewählten Szenen. Stell sicher, dass du weißt, wie du die laufende Show pausierst, die Intensität reduzierst oder zum vorgesehenen Grundlicht zurückkehrst."],
-        ["Szenen und Cues abspielen","Starte DMX am freigegebenen Arbeitsplatz. Öffne Live und rufe eine benannte Szene über ihre Taste auf. GO startet den nächsten Cue. Pause und Stop steuern den laufenden Übergang. Der Inspector zeigt die aktuelle Szene und die Ausgabe."],
-        ["Gruppen, Master und Blackout","Nutze Gruppen für Frontlicht, Hintergrund oder Saal. Der Grand Master beeinflusst dokumentierte Intensitäten. Blackout wirkt auf die dafür vorgesehenen Showkanäle. Sicherheits- und Rettungsbeleuchtung hat ihre eigene unabhängige Anlage. Der lokale Notfallmodus ist ein eigener, vorher eingerichteter Ablauf."],
-        ["Tastatur im Live-Betrieb","Schalte Live-Tasten erst bewusst am Bedienplatz frei. Kontrolliere das aktive Tastaturprofil vor der Veranstaltung. Zum Bearbeiten oder zur Dienstübergabe entwaffnest du die Live-Tasten."]
+        ["Importieren oder Vorlage öffnen","Öffne auf der Startseite Gottesdienst aus Lightkey oder importiere im Lichtpult über Optionen → Lightkey-Projekt importieren eine .lightkeyproj-Datei. Vorhandene Cues und Seiten bleiben erhalten. Das Standardprojekt ist schreibgeschützt. Für Änderungen wählst du Bearbeitbare Kopie anlegen."],
+        ["Importbericht und Patch prüfen","Öffne Optionen → Importbericht. Prüfe besonders überschneidende Adressen, Pixelreihenfolge und die Montage von Moving Heads. Importierte Spezialeffekte oder Segmente können eine Anpassung benötigen. Virtuelle Universen erlauben die Vorbereitung vor der Zuordnung zur Anlage."]
+      ]},
+    {id:"live",group:"dmx",title:"Live-Betrieb, Gruppen und Blackout",keywords:"Master Tasten GO Freeze Übergang Flash Freigabe Raumlicht iPad Lichtsteuerung",
+      summary:"Bediene die Bühne während der Veranstaltung und behalte Ausgabe, aktiven und nächsten Cue im Blick.",
+      sections:[
+        ["Vor dem Einlass","Prüfe den Patch, den Ausgang und die wichtigsten Cues. Stell sicher, dass du weißt, wie du die Intensität reduzierst oder zum vorgesehenen Grundlicht zurückkehrst."],
+        ["Cues abspielen","Wähle DMX starten und danach Licht einschalten. Öffne Live und klicke auf eine Cue-Taste. GO startet den nächsten Cue im Ablauf. Leuchtende Tasten zeigen, was gerade an ist. In der Vorschau steht „Auf der Bühne“, solange das Licht an die Anlage geht. Alle Cues aus schaltet alles aus, was im Pult läuft."],
+        ["Gruppen, Raumlicht und Blackout","Unter Gruppen und iPad findest du Gruppenmaster für Frontlicht, Hintergrund oder Saal, die Raumlicht-Stufen und die iPad-Steuerung. Der Grand Master beeinflusst dokumentierte Intensitäten. Licht aus dunkelt die Showkanäle ab; Moving Heads bleiben dabei in ihrer Position. Sicherheits- und Rettungsbeleuchtung hat ihre eigene unabhängige Anlage. Der lokale Notfallmodus ist ein eigener, vorher eingerichteter Ablauf."],
+        ["Tastatur im Live-Betrieb","Schalte Live-Tasten unter Gruppen und iPad erst bewusst am Bedienplatz frei. Kontrolliere das aktive Tastaturprofil vor der Veranstaltung. Zum Bearbeiten oder zur Dienstübergabe schaltest du die Live-Tasten wieder ab."]
       ]},
     {id:"musik",group:"musik",title:"Musikshow, Audio und AutoShow",keywords:"Spotify Systemaudio Audio Mixer Pegel BPM Tap Tempo Party Musikdatei Mikrofon lokale Analyse",
       summary:"Wähle eine Audioquelle, richte Beat-Erkennung ein und bereite eine stroboskopfreie Musikshow vor.",
@@ -178,7 +154,7 @@ export default {
           "Wähle ein Veranstaltungsprofil, passende Geräte und eine Farbpalette.",
           "Kontrolliere Tempo, Helligkeitsgrenzen und Bewegungsbereiche in der Vorschau. Die physische Ausgabe wird separat gestartet."],
         ["AutoShow und Bedienung","Nutze Beat-Sync, Tap Tempo oder eine unterstützte externe Tempoquelle. Passe Geschwindigkeit und Intensität im Musikbereich an. Mit Pause oder Freeze kannst du die Effekte anhalten. Freigaben und sichere Grundzustände bleiben wirksam. Sensible Spezialeffekte müssen bewusst lokal bedient werden."],
-        ["Wellenform und Musik-Zeitachse","Lade eine zulässige lokale Datei und berechne bei Bedarf die Wellenform. Platziere Szenen, Presets oder Effektmarken auf der Zeitachse. Teste den Ablauf in der Vorschau. Projektzeitmarken werden gespeichert, während Audiodateien lokal bleiben."]
+        ["Wellenform und Musik-Zeitachse","Lade eine zulässige lokale Datei und berechne bei Bedarf die Wellenform. Platziere Cues, Presets oder Effektmarken auf der Zeitachse. Cues mit eigenen Effekten stehen dort nicht zur Wahl. Teste den Ablauf in der Vorschau. Projektzeitmarken werden gespeichert, während Audiodateien lokal bleiben."]
       ]},
     {
       "id": "ambient",
@@ -289,24 +265,24 @@ export default {
         ["Foto mit dem Handy aufnehmen", "Neben jedem Bildfeld steht „Mit Handy aufnehmen“. Scanne den QR-Code mit der Handy-Kamera, nimm das Foto auf und sende es. Es erscheint direkt im Bildfeld am PC. Der Code gilt zehn Minuten, nur für dieses Feld und nur einmal. Das Handy verkleinert das Foto und entfernt Standortdaten. Im selben WLAN geht es direkt an den PC, ohne Internet und ohne Anmeldung. Beim ersten Mal warnt der Browser, weil die Seite direkt von diesem PC kommt: auf dem iPhone „Details anzeigen“ und „diese Website besuchen“, auf Android „Erweitert“ und „Weiter“. Öffnet sich die Seite nicht, prüfe, ob das Handy im selben WLAN und nicht im Gastnetz ist. Sonst wähle „Über das Internet“. Dafür ist am PC eine Anmeldung im Synchronisationszentrum als Administrator oder Bearbeitung nötig; das Foto wird verschlüsselt übertragen und nach der Übernahme online gelöscht."],
         ["Gerät per Foto prüfen", "Im Patch liest „Gerät per Foto prüfen …“ das Typenschild oder die DMX-Anzeige. Du siehst passende Geräteprofile und den Vergleich von Adresse und Kanalzahl mit dem Patch. Vergleiche die Zahl kurz mit dem Foto und korrigiere sie bei Bedarf im Feld. Am Patch ändert sich nichts von allein."],
         ["Projekt prüfen", "Im Patch sucht „Projekt prüfen“ nach fehlenden Adressen, doppelt belegten Kanälen, fehlenden Ausgängen, gesperrten Profilen und fehlenden Montageangaben. „Öffnen“ führt zur passenden Stelle. Die Prüfung arbeitet mit festen Regeln. Mit geladener KI lässt sich das Ergebnis zusätzlich erklären."],
-        ["Szene beschreiben und Ablauf einlesen", "„Szene beschreiben …“ macht aus Worten wie „warm und ruhig für die Predigt“ einen Vorschlag für Helligkeit und Farbe je Gruppe. „Ablauf einlesen …“ macht aus Text, PDF oder Foto eine Szenenliste und schlägt vorhandene Szenen mit passendem Namen vor. Ohne geladene KI arbeiten beide mit Stichwörtern. Ändere die Werte im Fenster und übernimm sie dann. Position, Effekte, Strobe und Nebel bleiben unverändert, und nichts wird dadurch eingeschaltet. In Lightkey-Projekten entstehen Cues auf einer eigenen Seite; vorhandene Cues bleiben, wie sie sind."],
-        ["Grundriss aus Foto", "Im Geräteplan findest du unter „Plan bearbeiten“ den Knopf „Grundriss aus Foto …“. Fotografiere eine Zeichnung, zum Beispiel den Fluchtplan, ziehe die vier Punkte auf die Raumecken und trage Breite und Länge ein. PGB Light entzerrt den Plan und schlägt Wände und beschriftete Bereiche vor. Du wählst aus, was übernommen wird. „Rückgängig“ nimmt alles zurück. Ein Foto vom Saal selbst lässt sich nicht auswerten."],
+        ["Szene beschreiben und Ablauf einlesen", "„Szene beschreiben …“ macht aus Worten wie „warm und ruhig für die Predigt“ einen Vorschlag für Helligkeit und Farbe je Gruppe. „Ablauf einlesen …“ macht aus Text, PDF oder Foto eine Seite mit Ablauf und schlägt vorhandene Cues mit passendem Namen vor. Ohne geladene KI arbeiten beide mit Stichwörtern. Ändere die Werte im Fenster und übernimm sie dann. Position, Effekte, Strobe und Nebel bleiben unverändert, und nichts wird dadurch eingeschaltet. Es entstehen Cues auf einer eigenen Live-Seite; vorhandene Cues bleiben, wie sie sind."],
+        ["Grundriss aus Foto", "Unter Bühne und Raum findest du unter „Plan bearbeiten“ den Knopf „Grundriss aus Foto …“. Fotografiere eine Zeichnung, zum Beispiel den Fluchtplan, ziehe die vier Punkte auf die Raumecken und trage Breite und Länge ein. PGB Light entzerrt den Plan und schlägt Wände und beschriftete Bereiche vor. Du wählst aus, was übernommen wird. „Rückgängig“ nimmt alles zurück. Ein Foto vom Saal selbst lässt sich nicht auswerten."],
         ["Leuchtziffern lesen", "Bei „Gerät per Foto prüfen …“ werden Leuchtziffern und LCD-Ziffern Strich für Strich gelesen. Im Foto siehst du den gefundenen Bereich. Ist die Lesung unsicher, nennt PGB Light die Zahl nur als Vermutung und trägt keine Adresse ein. Ziehe dann im Foto einen Rahmen um die Ziffern oder gib die Adresse selbst ein. Am besten klappt es, wenn du nah und gerade vor der Anzeige stehst und sich nichts darin spiegelt. Während der DMX-Ausgabe werden keine Bilder ausgewertet."]
       ]},
     {id:"cloud",group:"werkzeuge",title:"Remote-Programmierung, Freigaben und Sync",keywords:"Firebase Firestore Konflikt Synchronisation Draft Offline Anmeldung Freigabe Simulation",
       summary:"Bearbeite die Show von zu Hause und übernimm geprüfte Versionen kontrolliert am Veranstaltungsort.",
       sections:[
-        ["Remote-Arbeitsplatz","Melde dich im Synchronisationszentrum mit einem berechtigten Konto an und wähle Organisations- und Projekt-ID. Firestore muss für das Projekt eingerichtet sein. Alternativ importierst du eine .pgblight-Datei als Offline-Projekt. Am Remote-Arbeitsplatz bereitest du Szenen und Effekte vor und nutzt die simulierte Vorschau."],
+        ["Remote-Arbeitsplatz","Melde dich im Synchronisationszentrum mit einem berechtigten Konto an und wähle Organisations- und Projekt-ID. Firestore muss für das Projekt eingerichtet sein. Alternativ importierst du eine .pgblight-Datei als Offline-Projekt. Am Remote-Arbeitsplatz bereitest du Cues und Effekte im Lichtpult vor und siehst sie in der Vorschau."],
         ["Versionen und Konflikte","Synchronisiere den Entwurf bewusst oder lege ihn zur Freigabe vor. Die App bestätigt den Stand nach der Übertragung. Bei zeitgleichen Änderungen vergleiche die Revisionen und wähle bei Konflikten die gewünschten Fassungen. Offline gespeicherte Änderungen können nach Wiederverbindung nachgesendet werden."],
         ["Übernahme am Veranstaltungsort","Ein berechtigtes Konto prüft und veröffentlicht eine Revision. Lade sie vor Ort herunter, vergleiche Geräte und Profilversionen und übernimm die Fassung am freigegebenen Arbeitsplatz. Starte die reale Ausgabe erst nach dem Check vor Ort."],
-        ["Gemeinsamer Szenenplan","Unter Einstellungen lädt „Lokale Szenen online speichern“ deine Szenen mit Raum, Gruppen und Geräteprofilen hoch. Im Browser siehst du jede Szene als Vorschau in 2D, von vorne oder in 3D. Helligkeit, Farbe und Weiß stellst du für eine Gruppe, mehrere angetippte oder einzelne Geräte ein. „Rückgängig“ nimmt Schritte zurück. Hat jemand den Plan inzwischen geändert, siehst du beim Speichern die Unterschiede und wählst je Szene die Fassung. Zurück in PGB Light holt „Online-Plan übernehmen“ die Szenen ab. Pan/Tilt, Effekte und Gobos bearbeitest du in PGB Light. Cues aus Lightkey sind im Online-Szenenplan nicht enthalten."]
+        ["Gemeinsamer Szenenplan","Unter Einstellungen lädt „Szenen online speichern“ die Cues deines Pults mit Raum, Gruppen und Geräteprofilen hoch. Im Browser siehst du jede Szene als Vorschau in 2D, von vorne oder in 3D. Helligkeit, Farbe und Weiß stellst du für eine Gruppe, mehrere angetippte oder einzelne Geräte ein. „Rückgängig“ nimmt Schritte zurück. Hat jemand den Plan inzwischen geändert, siehst du beim Speichern die Unterschiede und wählst je Szene die Fassung. Zurück in PGB Light holt „Online-Plan übernehmen“ die Änderungen ins Pult; neue Szenen kommen auf die Seite „Online“, gelöscht wird nichts. Pan/Tilt, Effekte und Gobos bearbeitest du in PGB Light. Cues mit Effekten oder Sequenzen sind im Online-Szenenplan nicht enthalten. Es passen höchstens 32 Szenen hinein."]
       ]},
-    {id:"tastatur",group:"werkzeuge",title:"Tastaturprofile, Befehlszeile und Makros",keywords:"F1 Kommando SELECT AT PREVIEW CUE Hotkey Shortcut Controller MIDI Key",
-      summary:"Richte wiederholbare Tastaturbefehle ein und programmiere Gerätewerte gezielt.",
+    {id:"tastatur",group:"werkzeuge",title:"Tastaturprofile und Live-Tasten",keywords:"F1 Hotkey Shortcut Controller MIDI Key Szenentaste Tasten und MIDI OSC",
+      summary:"Richte Tastaturbefehle ein und verbinde MIDI-Controller mit dem Lichtpult.",
       sections:[
         ["Tastaturprofil einrichten","Öffne Einstellungen → Tastaturprofile. Wähle oder erstelle ein Profil und prüfe Zuordnungen, bevor du sie live aktivierst. Die Befehlsübersicht lässt sich über das Druckzentrum ausgeben. Öffne mit F1 das Handbuch des aktuellen Arbeitsbereichs."],
-        ["Programmer-Befehle","Benutze die Befehlszeile im Programmer für Auswahl und Entwurfswerte. SELECT mit der Geräte-ID wählt das Gerät aus. AT 42 setzt Helligkeit auf 42 Prozent. PREVIEW CUE 1 zeigt den gespeicherten ersten Cue zur Kontrolle."],
-        ["Makros und Freigabe","Speichere häufige Programmer-Aktionen als Makro. Prüfe die Ausgabe jedes Schritts in einem Entwurf und achte auf den aktuellen Arbeitsbereich. Für Live-Tasten ist eine bewusste Freigabe nötig. Sieh bei Änderungen vor der Veranstaltung nach, ob Auswahl, Tastaturprofil und Geräte passen."]
+        ["Szenentasten 1 bis 9","In den Einstellungen einer Cue-Taste wählst du unter Tastaturtaste eine Szenentaste. Sie wirkt erst, wenn die Live-Tasten freigegeben sind und die DMX-Ausgabe läuft."],
+        ["Tasten und MIDI im Pult","Unter Tasten und MIDI ordnest du Cues, Fadern und Presets Tasten, MIDI-Regler oder OSC-Adressen zu. Diese Zuordnungen gehören zum Projekt."]
       ]},
     {
       "id": "streamdeck",
@@ -318,15 +294,15 @@ export default {
       "sections": [
         [
           "Verbinden",
-          "Beende die Elgato-Software und schließe das Stream Deck per USB an. Öffne Geräte → Stream Deck. In der App führt die geführte Anleitung Stream Deck verbinden mit Statusanzeigen durch die Einrichtung."
+          "Beende die Elgato-Software und schließe das Stream Deck per USB an. Öffne in der Profi-Ansicht Werkzeuge → Stream Deck. In der App führt die geführte Anleitung Stream Deck verbinden mit Statusanzeigen durch die Einrichtung."
         ],
         [
           "Belegen und testen",
-          "Lade einen Vorschlag oder wähle für jede Taste Aktion, Ziel, Beschriftung und Farbe. Die Belegung gehört zum Projekt. Gib die Bedienung vor Ort bewusst frei und teste Rückmeldungen für die aktive Szene und den nächsten Cue."
+          "Lade einen Vorschlag oder wähle für jede Taste Aktion, Ziel, Beschriftung und Farbe. Die Belegung gehört zum Projekt. Gib die Bedienung vor Ort bewusst frei und teste Rückmeldungen für den aktiven und den nächsten Cue."
         ],
         [
           "Bei Fehlern",
-          "Stecke das Gerät nach Beenden anderer Programme neu an. Prüfe USB, die Freigabe und den aktuellen DMX-Status. Bei Lightkey-Cues kontrolliere zusätzlich, ob die reale Ausgabe für das Lichtpult vorgesehen ist."
+          "Stecke das Gerät nach Beenden anderer Programme neu an. Prüfe USB, die Freigabe und den aktuellen DMX-Status. Cue-Tasten wirken auch ohne DMX-Ausgabe, dann aber nur in der Vorschau."
         ]
       ]
     },
@@ -355,7 +331,7 @@ export default {
       "sections": [
         [
           "Verlauf öffnen",
-          "Wähle Hilfe und mehr → Verlauf. Filtere die Liste nach Art, Funktionsbereich oder Datum. Suche nach Namen, Gerät oder Vorgang. Einträge enthalten den Bereich, den Zeitpunkt und die erfasste Person."
+          "Wähle in der Profi-Ansicht Inventar und Betrieb → Verlauf und Meldungen. Filtere die Liste nach Art, Funktionsbereich oder Datum. Suche nach Namen, Gerät oder Vorgang. Einträge enthalten den Bereich, den Zeitpunkt und die erfasste Person."
         ],
         [
           "Tabelle und Druck",

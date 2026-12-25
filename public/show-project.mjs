@@ -93,7 +93,12 @@ export function applyShowProgramming(installed,incoming) {
     for (const [source,target] of indices.entries()) lights[target]=cue.lights[source];
     return {...cue,lights};
   };
-  return restoreProject({...installed,showId:incoming.showId,cueListId:incoming.cueListId,cueListName:incoming.cueListName,
+  // The desk of the release comes along; its fixtures point to the installed ones. A release from the time
+  // of the former scene pages has none, its scenes are taken into the desk when the project opens.
+  const ids=new Map(incoming.fixtures.map((fixture,index)=>[fixture.id,installed.fixtures[indices[index]]?.id]));
+  const lightkey=incoming.lightkey ? {...incoming.lightkey,fixtures:Object.fromEntries(Object.entries(incoming.lightkey.fixtures ?? {})
+    .map(([uuid,info])=>[uuid,{...info,fixture:ids.get(info.fixture) ?? info.fixture}]))} : incoming.cues.length ? undefined : installed.lightkey;
+  return restoreProject({...installed,lightkey,showId:incoming.showId,cueListId:incoming.cueListId,cueListName:incoming.cueListName,
     cueListRevision:incoming.cueListRevision,projectName:incoming.projectName,presets:incoming.presets,cues:incoming.cues.map(remap),
     cueLists:incoming.cueLists.map(list=>({...list,cues:list.cues.map(remap)})),macros:incoming.macros,
     shortcutProfile:incoming.shortcutProfile,musicShow:incoming.musicShow,roomLight:incoming.roomLight,

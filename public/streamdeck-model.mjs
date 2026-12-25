@@ -3,18 +3,18 @@
 
 export const keyActions = Object.freeze({
   none: {label: "Leer", group: ""},
-  scene: {label: "Szene auslösen", group: "Szenen", icon: "play", target: "scene"},
-  go: {label: "GO · nächste Szene", group: "Szenen", icon: "play"},
-  back: {label: "Zurück · vorige Szene", group: "Szenen", icon: "arrowLeft"},
+  scene: {label: "Szene auslösen (frühere Belegung)", group: "Pult", icon: "play", target: "scene", former: true},
+  go: {label: "GO · nächster Cue", group: "Pult", icon: "play"},
+  back: {label: "Zurück · voriger Cue", group: "Pult", icon: "arrowLeft"},
   blackout: {label: "Licht aus / ein", group: "Ausgabe", icon: "lampOff"},
   "master-up": {short: "Master +", label: "Grand Master +10 %", group: "Ausgabe", icon: "up"},
   "master-down": {short: "Master −", label: "Grand Master −10 %", group: "Ausgabe", icon: "down"},
   dmx: {label: "DMX starten / stoppen", group: "Ausgabe", icon: "plug"},
-  "lightkey-cue": {label: "Lightkey-Cue", group: "Lightkey", icon: "bulb", target: "lightkeyCue"},
-  "lightkey-preset": {label: "Lightkey-Preset", group: "Lightkey", icon: "palette", target: "lightkeyPreset"},
-  "lightkey-page": {label: "Lightkey-Seite zeigen", group: "Lightkey", icon: "columns", target: "lightkeyPage"},
-  "lightkey-tap": {short: "Tap", label: "Lightkey Tap Tempo", group: "Lightkey", icon: "activity"},
-  "lightkey-off": {short: "Alle aus", label: "Lightkey: alle Cues aus", group: "Lightkey", icon: "close"},
+  "lightkey-cue": {label: "Cue auslösen", group: "Pult", icon: "bulb", target: "lightkeyCue"},
+  "lightkey-preset": {label: "Preset schalten", group: "Pult", icon: "palette", target: "lightkeyPreset"},
+  "lightkey-page": {label: "Live-Seite zeigen", group: "Pult", icon: "columns", target: "lightkeyPage"},
+  "lightkey-tap": {short: "Tap", label: "Tap Tempo", group: "Pult", icon: "activity"},
+  "lightkey-off": {short: "Alle aus", label: "Alle Cues aus", group: "Pult", icon: "close"},
   emergency: {short: "Notfall", label: "Notfallmodus (2 s halten)", group: "Sicherheit", icon: "siren"},
   "page-next": {short: "Weiter", label: "Stream-Deck-Seite weiter", group: "Stream Deck", icon: "arrowRight"},
   "page-prev": {short: "Zurück", label: "Stream-Deck-Seite zurück", group: "Stream Deck", icon: "arrowLeft"}
@@ -23,8 +23,8 @@ export const keyActions = Object.freeze({
 export const dialActions = Object.freeze({
   none: {label: "Leer"},
   master: {label: "Grand Master", icon: "sun"},
-  "lightkey-master": {label: "Lightkey-Master", icon: "bulb"},
-  "lightkey-bpm": {label: "Lightkey-Tempo (BPM)", icon: "activity"}
+  "lightkey-master": {label: "Cue-Master", icon: "bulb"},
+  "lightkey-bpm": {label: "Tempo (BPM)", icon: "activity"}
 });
 
 /** Holding time for the emergency key in milliseconds. */
@@ -71,35 +71,21 @@ export function normalizeStreamDeck(value) {
 }
 
 /**
- * Suggested layout for a deck with `columns` × `rows` keys: transport and master on the first
- * page, the emergency key bottom right, scenes in between; Lightkey cues on page 2.
+ * Suggested layout: transport on the first keys, page change next to the emergency key on every
+ * page, the emergency key bottom right, cues in between; more cues follow on the next pages.
  */
-export function defaultLayout({columns = 5, rows = 3, scenes = [], lightkeyCues = []} = {}) {
-  const count = columns * rows;
-  const keys = {};
-  const fixed = [{type: "go"}, {type: "back"}, {type: "blackout"}, {type: "master-down"}, {type: "master-up"}];
-  fixed.slice(0, Math.max(0, count - 2)).forEach((action, index) => { keys[index] = action; });
-  const emergency = count - 1;
-  const next = count - 2;
-  keys[emergency] = {type: "emergency"};
-  if (lightkeyCues.length && count > 6) keys[next] = {type: "page-next"};
-  let slot = fixed.length;
-  for (const scene of scenes) {
-    while (keys[slot] && slot < count) slot++;
-    if (slot >= count) break;
-    keys[slot] = {type: "scene", target: scene};
-  }
-  const pages = [{name: "Show", keys}];
-  if (lightkeyCues.length && count > 6) {
-    const second = {};
-    let position = 0;
-    for (const cue of lightkeyCues) {
-      if (position >= count - 2) break;
-      second[position++] = {type: "lightkey-cue", target: cue};
-    }
-    second[count - 2] = {type: "page-prev"};
-    second[count - 1] = {type: "emergency"};
-    pages.push({name: "Lightkey", keys: second});
-  }
+export function defaultLayout({columns = 5, rows = 3, cues = []} = {}) {
+  const count = columns * rows, waiting = [...cues], pages = [];
+  const fixed = [{type: "go"}, {type: "back"}, {type: "blackout"}, {type: "master-down"}, {type: "master-up"}].slice(0, Math.max(0, count - 1));
+  do {
+    const keys = {[count - 1]: {type: "emergency"}};
+    if (!pages.length) fixed.forEach((action, index) => { keys[index] = action; });
+    const free = Array.from({length: count}, (_, index) => index).filter(index => !keys[index]);
+    // A second page needs keys for turning the page.
+    if (count > 6 && pages.length) keys[free.pop()] = {type: "page-prev"};
+    if (count > 6 && waiting.length > free.length) keys[free.pop()] = {type: "page-next"};
+    for (const slot of free) if (waiting.length) keys[slot] = {type: "lightkey-cue", target: waiting.shift()};
+    pages.push({name: pages.length ? `Cues ${pages.length + 1}` : "Show", keys});
+  } while (count > 6 && waiting.length && pages.length < 4);
   return normalizeStreamDeck({pages, dials: [{type: "master"}, {type: "lightkey-master"}, {type: "lightkey-bpm"}, null]});
 }

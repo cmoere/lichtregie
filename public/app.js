@@ -1,7 +1,6 @@
 import {ask, tell} from "./ask-dialog.mjs";
 import {
-  changeLight, channelNames, cueLimit, deviceProfiles, effectProperties, effects, emptyChannels, fixtureLimit,
-  interpolateLights, legacyFixtures, macroCommands, moveCue, newLight, normalizeCues, normalizeFixture,
+  channelNames, cueLimit, deviceProfiles, emptyChannels, fixtureLimit, legacyFixtures, newLight, normalizeCues, normalizeFixture,
   profileChannels, restoreProject, supports, validNumber, validatePatch
 } from "./show-model.mjs";
 import {assignedUsbPort, resolveUsbRoutes, bindDefinition, cleanText, defaultUniverses, migrateLook, moveFixture, nextAddress, normalizeMovementLimits, normalizeUniverse,
@@ -25,23 +24,22 @@ import {mountHistory,recordHistory,historyEntries,formatHistoryTime,historyLevel
 import {setUserName,userName} from "./print-stand.mjs";
 import {mountUpdateSettings} from "./update-settings.mjs";
 import {mountPatchGrid} from "./patch-grid.mjs";
-import {mountProfileControls, profileChannelHazard} from "./profile-controls.mjs";
+import {profileChannelHazard} from "./profile-controls.mjs";
 import {mountWorkspace} from "./workspace.mjs";
 import {deviceAddress, inspectedDevices, workspaceCounts, workspaceSearch} from "./workspace-data.mjs";
 import {mountPrintCenter} from "./print-center.mjs";
 import {mountLocalAssistant} from "./local-assistant.mjs";
 import {mountBuiltinAi} from "./builtin-ai.mjs";
 import {mountGroupMixer} from "./live-groups.mjs";
-import {mountStageTools} from "./stage-tools.mjs";
 import {mountEvents,normalizeEventLog} from "./event-log.mjs";
 import {mountFirebaseWorkspace} from "./firebase-workspace.mjs";
 import {commandDefinitions,createCommands,keyboardShortcut,musicCommands,shortcutLabel} from "./commands.mjs";
 import {mountKeyboardSettings} from "./keyboard-settings.mjs";
-import {parseProgrammerCommand,programmerExamples,resolveProgrammerSelection} from "./programmer-command.mjs";
 import {applyShowProgramming,compareInstallation,ensureShowIds,offlineShow} from "./show-project.mjs";
 import {mountRemoteWorkspace} from "./remote-workspace.mjs";
 import {mountMusicWorkspace} from "./music-workspace.mjs";
 import {mountLightkeyWorkspace} from "./lightkey-workspace.mjs";
+import {deskMode} from "./desk-convert.mjs";
 import {localize,saveLanguage,startLocalization,uiLanguage,uiLocale} from "./i18n.mjs";
 import {deviceSafetyTopicIds,mountSafetyGuide} from "./safety-guide.mjs";
 import {mountProtocols} from "./protocol-workspace.mjs";
@@ -53,7 +51,7 @@ import {demoProject} from "./demo-project.mjs";
 import {beamAngles,createStageView,fixtureHeight} from "./stage-view.mjs";
 import {alignItems,alignModes,clampMove,distributeItems,gridSteps,layerOf,normalizePlanView,planLayers} from "./room-layout.mjs";
 import {isMovingHead,normalizeMount,targetLimit} from "./moving-head-geometry.mjs";
-import {aimFixture,movementAxes,savePositionPreset} from "./moving-head-aim.mjs";
+import {aimFixture,movementAxes} from "./moving-head-aim.mjs";
 import {groupAimSection,mountField,movingHeadSection,opticsFields,targetSection} from "./moving-head-panel.mjs";
 import {groupPoints,lightkeyPosition} from "./group-aim.mjs";
 import {fixtureOptics} from "./fixture-optics.mjs";
@@ -72,31 +70,17 @@ let updateSettings;
 const clamp = (min, value, max) => Math.min(max, Math.max(min, value));
 const cloneLight = light => ({...light, values: {...light.values}, effect: light.effect && {...light.effect},
   pixelEffect: light.pixelEffect && {...light.pixelEffect, steps: light.pixelEffect.steps.map(step => [...step])}});
-const cloneLook = lights => lights.map(cloneLight);
 function defaults() {
   return {version: 2, master: 100, blackout: false, active: -1, fixtures: [], lights: [], cues: [],
     universes: defaultUniverses(), catalogue: {}, presets: [], overlays: []};
 }
 const allCues=project=>[...project.cues,...(project.cueLists || []).flatMap(list=>list.cues)];
-function removeCue(state, index) {
-  state.cueListRevision++;
-  state.cues.splice(index, 1);
-  if (state.active > index) state.active -= 1;
-  else if (state.active === index) state.active = -1;
-}
 const root = document.getElementById("lps");
 startLocalization(document);
 window.lichtregie?.setLanguage?.(uiLanguage);
 if (window.lichtregie?.platform) root.dataset.desktop = window.lichtregie.platform;
 const isMac = window.lichtregie?.platform === "darwin" || (!window.lichtregie && /Mac/.test(navigator.platform));
 const field = name => root.querySelector("[data-" + name + "]");
-const liveStage = field("live-stage");
-let liveStageMarkers = [];
-let liveStagePaintedAt = 0;
-const form = root.querySelector(".lp-form");
-const nameInput = form.elements.cueName;
-const fadeInput = form.elements.fade;
-const progressBars = root.querySelectorAll("progress");
 const storageKey = "lichtregie-project-v2";
 const fixtureReservationsKey = "pgb-light-logical-id-reservations-v1";
 const backupKey = "lichtregie-project-backup-v1";
@@ -105,23 +89,11 @@ const legacyPatchKey = "lichtpult-dmx-patch-v1";
 const appearanceKey = "lichtregie-appearance";
 const appearanceModes = new Set(["system", "light", "dark", "contrast", "night"]);
 let loginEnabled=false;
-const swatches = [
-  ["Warmweiß", "#fff1c8"], ["Amber", "#ff914c"], ["Koralle", "#ff6d74"],
-  ["Pink", "#e464b9"], ["Violett", "#704fff"], ["Eisblau", "#59e5ff"]
-];
-const fadeFormat = new Intl.NumberFormat(uiLocale, {maximumFractionDigits: 1});
 const restoredState = readLocal();
 let state = ensureShowIds(restoredState || defaults());
 let selected = new Set(state.fixtures.length ? [0] : []);
-let fixtureButtons = [];
 let view = "live";
-let layoutMode = false;
-let draftLights = cloneLook(state.lights);
-let liveClock = performance.now();
-let editingCue = null;
-let draftDirty = false;
-let animationId = 0;
-let destination;
+const liveClock = performance.now();
 let projectLibrary;
 let librarySyncTimer;
 let onlineRevision = null;
@@ -145,10 +117,6 @@ let appLock;
 let streamDeckPersist=0;
 let cloudSignedIn=false;
 let workstation;
-let previewTimer;
-let previewFrames;
-let previewSkipped=new Map();
-let simulateDraft=false;
 let keyboard;
 let liveKeyboardArmed = false;
 let inventorySnapshot;
@@ -156,23 +124,11 @@ let currentInstallation = "active";
 let incidentFrames = null;
 let incidentMode = "show";
 let incidentPlanAvailable = false;
-let arrangingCues = false;
-let fadePlayback = null;
 const notices = [];
 const workspaceMonitor = typeof BroadcastChannel === "function" ? new BroadcastChannel("pgb-light-monitor-v1") : null;
 const undoPatch = [];
 const redoPatch = [];
 const mixer = mountGroupMixer(field("group-mix"),()=>Boolean(session) && !busy && !incidentFrames);
-const stageTools = mountStageTools(root,{
-  isArranging:()=>layoutMode,fixtures:()=>state.fixtures,selection:()=>[...selected],
-  onSelect:next=>{finishTest();selected=next;renderSelection();},
-  onPositions:indices=>{
-    for (const index of indices) placeMarker(fixtureButtons[index].stageButton,state.fixtures[index]);
-    persist();
-    renderPatchRows();
-  }
-});
-
 function readLocal() {
   try {
     const stored = restoreProject(JSON.parse(window.localStorage.getItem(storageKey)));
@@ -213,7 +169,7 @@ function persist() {
     remoteWorkspace?.schedule();
     return;
   }
-  const snapshot = {...state, lights: destination || state.lights};
+  const snapshot = state;
   try {
     const serialized = JSON.stringify(snapshot);
     const previous = window.localStorage.getItem(storageKey);
@@ -248,22 +204,17 @@ function button(label, action) {
 const lockedProjectViews=new Set([...liveViews,"start","settings","outputs","notices","ambient"]);
 function showView(next,{route,tab} = {}) {
   // Locked to live operation: only live views stay open.
-  if (appLock?.mode==="live" && !liveViews.has(next)) { next="live"; route=undefined; }
+  if (appLock?.mode==="live" && !liveViews.has(next)) { next="live"; route=undefined; tab="live"; }
   // Write-protected project (e.g. Gottesdienst from Lightkey): play only, no editing views.
-  if (state?.locked && !lockedProjectViews.has(next)) { next="live"; route=undefined; }
-  if (next !== "setup") finishTest();
+  if (state?.locked && !lockedProjectViews.has(next)) { next="live"; route=undefined; tab="live"; }
+  if (next !== "patch") finishTest();
   if (view !== next) root.querySelector("main").scrollTop = 0;
   view = next;
   root.dataset.page = next;
-  if (next !== "setup") setLayoutMode(false);
-  for (const page of ["start", "live", "setup", "patch", "outputs", "settings", "overview", "assistant", "notices", "incident", "events","cloud","projects","music","safety-guide","protocols","lightkey","streamdeck","help","ambient-page"]) {
+  for (const page of ["start", "live", "stage", "patch", "outputs", "settings", "overview", "assistant", "notices", "incident", "events","cloud","projects","music","safety-guide","protocols","streamdeck","help","ambient-page"]) {
     field(page).hidden = page !== (next==="ambient" ? "ambient-page" : next);
   }
   workspace?.selectPage(next,route);
-  field("live-inspector").hidden = next !== "live";
-  field("inspector-content").hidden = next === "live";
-  field("inspector-heading").textContent = next === "live" ? "Ablauf" : "Eigenschaften";
-  if (next === "setup" && !editingCue && !draftDirty) draftLights = cloneLook(state.lights);
   render();
   if (next === "patch") renderPatch();
   if (next === "outputs") {
@@ -272,18 +223,18 @@ function showView(next,{route,tab} = {}) {
   }
   if (next === "projects") void remoteWorkspace?.refresh();
   if (next === "music") {musicWorkspace?.refresh();void refreshInventory();}
-  if (next === "lightkey") {
+  if (next === "live") {
     if (tab) lightkeyWorkspace?.showTab(tab);
     else lightkeyWorkspace?.refresh();
     void refreshInventory();
   }
+  if (next === "stage") scheduleStageView();
   if (next === "ambient") ambient?.render();
   if (next === "overview") refreshInventory();
   if (next === "assistant") assistant.refresh();
   if (next === "notices") renderNotices();
   if (next === "incident") refreshIncidentStatus();
   if (next === "settings") { void refreshDesktopSettings(); void updateSettings?.refresh(); void loadWindowLayoutSettings(); }
-  updateLiveStage();
 }
 function openSafety(topics=[]) {
   showView("safety-guide");
@@ -341,7 +292,7 @@ function readSharedPlan(plan) {
   if (fixtures.length > fixtureLimit || new Set(fixtures.map(fixture => fixture.id)).size !== fixtures.length) return null;
   const scenes = Array.isArray(plan.scenes) ? plan.scenes.map(scene => ({...scene, lights: keep.map(index => scene?.lights?.[index] ?? newLight())})) : null;
   const cues = normalizeCues(scenes, fixtures.length);
-  return cues && {fixtures, cues: repairScenes(cues, fixtures, {scenes: state.cues, fixtures: state.fixtures})};
+  return cues && {fixtures, cues: repairScenes(cues, fixtures, {scenes: lightkeyWorkspace.scenes(), fixtures: state.fixtures})};
 }
 async function importOnline() {
   showOnlineResult("Online-Plan wird geladen …", true);
@@ -351,30 +302,26 @@ async function importOnline() {
     if (!approved) throw Error("Der Online-Plan ist ungültig.");
     const added = approved.fixtures.filter(fixture => !state.fixtures.some(local => local.id === fixture.id));
     if (state.fixtures.length + added.length > fixtureLimit) throw Error("Der Online-Plan enthält zu viele zusätzliche Geräte.");
-    if (!await ask(`${approved.cues.length} Online-Szenen übernehmen? Das ersetzt die lokale Szenenliste.`)) {
+    if (!await ask(`${approved.cues.length} Online-Szenen übernehmen? Geänderte Szenen werden im Pult angepasst, neue kommen auf die Seite „Online“. Es wird nichts gelöscht.`)) {
       showOnlineResult("Übernahme abgebrochen.");
       return;
     }
     invalidatePatchHistory();
     if (added.length) {
-      stopFade();
       state.fixtures.push(...added);
       state.lights.push(...added.map(newLight));
       if (!selected.size) selected.add(0);
       renderRig();
     }
     const sourceSlots = new Map(approved.fixtures.map((fixture, index) => [fixture.id, index]));
-    state.cues = approved.cues.map(cue => ({...cue, lights: state.fixtures.map(fixture => {
+    const taken = lightkeyWorkspace.takeScenes(approved.cues.map(cue => ({...cue, lights: state.fixtures.map(fixture => {
       const source = cue.lights[sourceSlots.get(fixture.id)];
       return source ? {...source} : newLight();
-    })}));
-    state.active = -1;
+    })})));
     onlineRevision = plan.revision;
-    resetProgrammer();
-    renderCues();
     renderTransport();
     persist();
-    showOnlineResult(added.length ? "Online-Plan übernommen. Neue Geräte kannst du im Patch zuordnen." : "Online-Plan übernommen.");
+    showOnlineResult(`Online-Plan übernommen: ${taken.changed} Szenen geändert, ${taken.added} neu.${added.length ? " Neue Geräte kannst du im Patch zuordnen." : ""}`);
   } catch (error) {
     showOnlineError(error);
   }
@@ -387,11 +334,13 @@ async function publishLocalScenes() {
     if (current.revision !== 0 && current.revision !== onlineRevision) {
       throw Error("Übernimm zuerst den aktuellen Online-Plan, bevor du Änderungen online speicherst.");
     }
-    if (!await ask("Die lokale Szenenliste als gemeinsamen Online-Plan speichern?")) {
+    const all = lightkeyWorkspace.scenes(), scenes = all.slice(0, cueLimit).map(({cue, ...scene}) => ({...scene, name: scene.name.slice(0, 32)}));
+    if (!scenes.length) throw Error("Es gibt noch keine Szene ohne Effekt, die sich online zeigen lässt.");
+    if (!await ask(`${scenes.length} Szenen aus dem Pult als gemeinsamen Online-Plan speichern? Cues mit Effekten oder Sequenzen bleiben nur im Pult.${all.length > cueLimit ? ` Es passen höchstens ${cueLimit} Szenen in den Online-Plan.` : ""}`)) {
       showOnlineResult("Speichern abgebrochen.");
       return;
     }
-    const plan = scenePlanExport({fixtures: state.fixtures, scenes: state.cues, projectName: state.projectName, room: state.room,
+    const plan = scenePlanExport({fixtures: state.fixtures, scenes, projectName: state.projectName, room: state.room,
       overlays: state.overlays, targets: state.aimTargets, typeOf: stageType, addressOf: stageAddress});
     const saved = await saveOnlinePlan({...plan, revision: current.revision});
     onlineRevision = saved.revision;
@@ -400,240 +349,24 @@ async function publishLocalScenes() {
     showOnlineError(error);
   }
 }
-function select(index, event) {
-  finishTest();
-  if (event.shiftKey || event.metaKey || event.ctrlKey) {
-    if (!selected.has(index)) selected.add(index);
-    else if (selected.size > 1) selected.delete(index);
-  } else {
-    selected = new Set([index]);
-  }
-  renderSelection();
-}
-function fixtureControls(fixture, index) {
-  const stageButton = button(fixture.shortName || fixture.name, event => select(index, event));
-  attachFixtureIcon(stageButton,fixture.definition?.type || fixture.profile);
-  stageButton.addEventListener("contextmenu", event => {
-    if (session || busy) return;
-    event.preventDefault();
-    editDevices([fixture.id]);
-  });
-  placeMarker(stageButton, fixture);
-  let pointer = null;
-  let dragged = false;
-  stageButton.addEventListener("click",event=>{
-    if (dragged) event.stopImmediatePropagation();
-    dragged = false;
-  },true);
-  stageButton.addEventListener("pointerdown", event => {
-    if (!layoutMode || event.button !== 0) return;
-    dragged = false;
-    pointer = {id:event.pointerId,x:event.clientX,y:event.clientY,
-      members:(selected.has(index)?[...selected]:[index]).map(slot=>({slot,x:state.fixtures[slot].x,y:state.fixtures[slot].y}))};
-    stageButton.setPointerCapture(pointer.id);
-  });
-  stageButton.addEventListener("pointermove", event => {
-    if (pointer?.id !== event.pointerId || !dragged && Math.hypot(event.clientX-pointer.x,event.clientY-pointer.y)<3) return;
-    dragged = true;
-    const area = field("stage-hits").getBoundingClientRect();
-    const step = field("stage-snap").checked ? 5 : 1;
-    const limit = value=>clamp(8,Math.round(value/step)*step,92);
-    for (const {slot,x,y} of pointer.members) {
-      const current = state.fixtures[slot];
-      current.x = limit(x+100*(event.clientX-pointer.x)/area.width);
-      current.y = limit(y+100*(event.clientY-pointer.y)/area.height);
-      placeMarker(fixtureButtons[slot].stageButton,current);
-    }
-  });
-  stageButton.addEventListener("lostpointercapture", () => {
-    if (pointer === null) return;
-    pointer = null;
-    if (!dragged) return;
-    persist();
-    renderPatchRows();
-  });
-  stageButton.addEventListener("keydown", event => {
-    if (!layoutMode || !["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return;
-    event.preventDefault();
-    const step = event.shiftKey || field("stage-snap").checked ? 5 : 1;
-    const x = event.key === "ArrowLeft" ? -step : event.key === "ArrowRight" ? step : 0;
-    const y = event.key === "ArrowUp" ? -step : event.key === "ArrowDown" ? step : 0;
-    fixture.x = clamp(8, fixture.x + x, 92);
-    fixture.y = clamp(8, fixture.y + y, 92);
-    placeMarker(stageButton, fixture);
-    persist();
-    renderPatchRows();
-  });
-  stageButton.setAttribute("aria-label", fixture.name + " auf der Bühne auswählen");
-  field("stage-hits").append(stageButton);
-  const patchButton = button(fixture.name, event => select(index, event));
-  patchButton.setAttribute("aria-label", fixture.name + " auswählen");
-  field("fixtures").append(patchButton);
-  return {stageButton, patchButton};
-}
-function placeMarker(marker, fixture) {
-  marker.style.left = fixture.x + "%";
-  marker.style.top = fixture.y + "%";
-  marker.style.setProperty("--device-rotation", fixture.rotation + "deg");
-}
-function setLayoutMode(enabled) {
-  layoutMode = enabled;
-  field("stage-layout").setAttribute("aria-pressed", String(enabled));
-  field("stage-hits").classList.toggle("lp-stage-arranging", enabled);
-  field("stage-tools").hidden = !enabled;
-}
-function stageObjects() {
-  return state.overlays.map(overlay=>{
-    const item = document.createElement("span");
-    item.className = "lp-stage-object";
-    item.dataset.kind = overlay.kind;
-    item.style.left = overlay.x + "%";
-    item.style.top = overlay.y + "%";
-    item.style.width = overlay.width + "%";
-    item.style.height = overlay.height + "%";
-    item.textContent = overlay.name;
-    return item;
-  });
-}
 function renderRig() {
-  field("stage-hits").replaceChildren(...stageObjects());
-  field("fixtures").replaceChildren();
-  fixtureButtons = state.fixtures.map(fixtureControls);
-  field("stage-layout").hidden = state.fixtures.length === 0;
-  field("stage-hits").hidden = state.fixtures.length === 0 && state.overlays.length === 0;
-  field("rig-empty").hidden = state.fixtures.length > 0;
-  const groups = [...new Set(state.fixtures.flatMap(fixture => fixture.groups))].sort((a, b) => a.localeCompare(b, "de"));
-  mixer.render(groups);
-  field("device-groups").replaceChildren(...groups.map(group => {
-    const control = button(group, () => {
-      finishTest();
-      selected = new Set(groupMembers("custom:" + group));
-      renderSelection();
-    });
-    control.dataset.fixtureGroup = "custom:" + group;
-    return control;
-  }));
-  liveStageMarkers = state.fixtures.map(fixture=>{
-    const marker = document.createElement("span");
-    marker.className = "pgb-live-fixture";
-    const glyph = document.createElement("span");
-    attachFixtureIcon(glyph,fixture.definition?.type || fixture.profile);
-    const label = document.createElement("span");
-    label.textContent = fixture.shortName || fixture.number || fixture.name;
-    marker.title = fixture.name;
-    marker.append(glyph,label);
-    return marker;
-  });
-  field("live-stage-plan").replaceChildren(...stageObjects(),...liveStageMarkers);
-  updateLiveStage();
+  mixer.render([...new Set(state.fixtures.flatMap(fixture => fixture.groups))].sort((a, b) => a.localeCompare(b, "de")));
+  lightkeyWorkspace?.patchChanged();
   renderStageOutput();
   renderPatchRows();
   renderSelection();
 }
-const colorButtons = swatches.map(([name, color]) => {
-  const swatch = button("", () => editLight({color}));
-  swatch.setAttribute("aria-label", name);
-  swatch.title = name;
-  swatch.style.setProperty("--swatch", color);
-  field("swatches").append(swatch);
-  return swatch;
-});
 
 function renderSelection() {
-  field("selected").textContent = selected.size === 1 ? state.fixtures[[...selected][0]].name
-    : selected.size ? `${selected.size} Geräte ausgewählt` : "Kein Gerät ausgewählt";
-  fixtureButtons.forEach(({stageButton, patchButton}, index) => {
-    const pressed = String(selected.has(index));
-    stageButton.setAttribute("aria-pressed", pressed);
-    patchButton.setAttribute("aria-pressed", pressed);
-  });
-  for (const control of root.querySelectorAll("[data-fixture-group]")) {
-    const members = groupMembers(control.dataset.fixtureGroup);
-    control.hidden = members.length === 0;
-    control.setAttribute("aria-pressed", String(members.length === selected.size && members.every(index => selected.has(index))));
-  }
-  renderLevels();
   renderTest();
-  renderPresets();
-  stageTools.selection(selected.size);
   workspace?.updateInspector();
 }
-function groupMembers(group) {
-  return state.fixtures.flatMap((fixture, index) => {
-    const matches = group === "all" || (group === "spots" && /spot/i.test(fixture.name)) ||
-      (group === "washes" && /wash/i.test(fixture.name)) || (group === "position" && supports(fixture, "position")) ||
-      (group.startsWith("custom:") && fixture.groups.includes(group.slice(7)));
-    return matches ? [index] : [];
-  });
-}
-function selectionSupports(property) {
-  return selected.size > 0 && [...selected].every(index => supports(state.fixtures[index], property));
-}
-function renderLevels() {
-  scheduleStageView();
-  const [light = newLight(), ...others] = [...selected].map(index => draftLights[index]);
-  const entries = [...selected].flatMap(index => {
-    const fixture = state.fixtures[index];
-    const mode = profileMode(fixture);
-    return mode ? [{fixture, mode, pixels: fixture.definition.pixels,
-      values: (tester?.id === fixture.id ? tester.light : draftLights[index]).values || {}}] : [];
-  });
-  const profileSelection = entries.length > 0 && entries.length === selected.size;
-  field("profile-controls").hidden = !profileSelection;
-  if (profileSelection) {
-    const pixelEffects = [...selected].flatMap(index => {
-      const pixelEffect = draftLights[index].pixelEffect;
-      return pixelEffect ? [{id: state.fixtures[index].id, ...pixelEffect}] : [];
-    });
-    profileControls.render(entries, {test: Boolean(tester), pixelEffects});
-  }
-  const properties = ["level", "pan", "tilt", "zoom", "gobo", "shutter"];
-  for (const property of properties) {
-    const control = root.querySelector(`[data-control=${property}]`);
-    control.hidden = profileSelection || !selectionSupports(property);
-    const value = Math.round(light[property]);
-    field(property).value = String(value);
-    const suffix = ["gobo", "shutter"].includes(property) ? "" : " %";
-    field(property + "-label").textContent = others.some(item => item[property] !== light[property]) ? "Gemischt" : value + suffix;
-  }
-  const hasColor = !profileSelection && selectionSupports("color");
-  root.querySelector("[data-control=color]").hidden = !hasColor;
-  field("swatches").hidden = !hasColor;
-  field("color").value = light.color;
-  colorButtons.forEach((swatch, index) => {
-    const color = swatches[index][1];
-    swatch.setAttribute("aria-pressed", String([light, ...others].every(item => item.color.toLowerCase() === color)));
-  });
-  if (tester) field("effects").hidden = true;
-  else renderEffects(light, others);
-}
-function renderEffects(light, others) {
-  const available = Object.entries(effects).filter(([id]) => selectionSupports(effectProperties[id]));
-  field("effects").hidden = available.length === 0;
-  const control = field("effect-kind");
-  const optionIds = ["", ...available.map(([id]) => id)];
-  if (Array.from(control.options, option => option.value).join(",") !== optionIds.join(",")) {
-    control.replaceChildren(new Option("Kein Effekt", ""), ...available.map(([id, name]) => new Option(name, id)));
-  }
-  const effect = light.effect;
-  const shared = effect && others.every(item => item.effect?.kind === effect.kind) && optionIds.includes(effect.kind);
-  control.value = shared ? effect.kind : "";
-  field("effect-settings").hidden = !shared;
-  field("effect-bpm").value = shared ? effect.bpm : 60;
-  field("effect-amount").value = shared ? effect.amount : 35;
-}
 function renderTransport() {
-  const active = state.cues[state.active];
-  const label = !session ? "Ausgabe aus" : state.blackout ? "Blackout aktiv" : "DMX sendet";
   const ready = Boolean(session) && !busy && !incidentFrames;
-  if (!ready || view !== "live" || arrangingCues || tester) liveKeyboardArmed = false;
-  field("live-keyboard").disabled = !ready || !window.lichtregie?.platform || arrangingCues || Boolean(tester);
+  if (!ready || view !== "live" || tester) liveKeyboardArmed = false;
+  field("live-keyboard").disabled = !ready || !window.lichtregie?.platform || Boolean(tester);
   field("live-keyboard").setAttribute("aria-pressed",String(liveKeyboardArmed));
   field("live-keyboard").textContent = liveKeyboardArmed ? "Live-Tasten freigegeben" : "Live-Tasten freigeben";
-  field("state").textContent = editingCue ? `Entwurf · ${editingCue.name}` : "Neuer Entwurf";
-  if (field("live-state").textContent !== localize(label)) field("live-state").textContent = localize(label);
-  field("live-current").textContent = session ? active?.name || "Manuelle Einstellung" : "–";
-  field("live-next").textContent = state.cues[state.active + 1]?.name || "–";
   field("master").value = String(state.master);
   if (document.activeElement!==field("master-number")) field("master-number").value = String(Math.round(state.master));
   field("master-label").textContent = state.master + " %";
@@ -647,14 +380,6 @@ function renderTransport() {
   attachIcon(field("black"), state.blackout ? "lamp" : "lampOff");
   field("black").disabled = !ready;
   field("black").title = state.blackout ? "Blackout aufheben" : "Blackout für die Showbeleuchtung";
-  field("draft-output").disabled = !ready || Boolean(tester);
-  field("draft-output").hidden = state.fixtures.length === 0;
-  field("go").disabled = !ready || state.active + 1 >= state.cues.length;
-  field("back").disabled = !ready || state.active < 1;
-  field("pause").disabled = !ready || !fadePlayback;
-  field("pause").textContent = fadePlayback?.paused ? "Fortsetzen" : "Pause";
-  attachIcon(field("pause"),fadePlayback?.paused ? "play" : "pause");
-  field("stop-fade").disabled = !ready || !fadePlayback;
   field("master").disabled = Boolean(incidentFrames);
   field("master-number").disabled = Boolean(incidentFrames);
   field("incident-toggle").disabled = !session || busy || incidentMode!=="show";
@@ -667,24 +392,10 @@ function renderTransport() {
   field("incident-state").textContent = incidentMode==="incident" ? "Zusätzlicher Notfallmodus aktiv." : incidentMode==="neutral" ?
     "Übergangsszene aktiv. Die Show muss manuell gestartet werden." : incidentFrames ? "DMX-Signal wird gehalten."
     : session ? "Live-Bedienung ist frei." : "Die DMX-Ausgabe ist aus.";
-  field("layout-cues").disabled = Boolean(incidentFrames) || !state.cues.length;
   mixer.setEnabled(ready);
   if (view==="music") musicWorkspace?.updateStatus();
-  const editingIndex = state.cues.indexOf(editingCue);
-  field("add").disabled = editingIndex === -1 && state.cues.length >= cueLimit;
-  field("add").textContent = editingIndex === -1 ? "Szene speichern" : "Änderungen speichern";
-  field("cue-up").disabled = editingIndex <= 0;
-  field("cue-down").disabled = editingIndex === -1 || editingIndex >= state.cues.length - 1;
-  field("add").title = field("add").disabled ? "Maximal " + cueLimit + " Szenen" : "";
-  Array.from(field("cues").children).forEach((row, index) => {
-    row.firstElementChild.setAttribute("aria-pressed", String(editingIndex === index));
-  });
-  Array.from(field("scene-grid").children).forEach(tile => {
-    tile.disabled = arrangingCues ? Boolean(incidentFrames) : !ready;
-    tile.setAttribute("aria-current", String(Boolean(session) && state.active === Number(tile.dataset.sceneIndex)));
-  });
-  workspace?.patchButtons(!session && !busy && (view==="patch" || view==="setup") && undoPatch.length>0,
-    !session && !busy && (view==="patch" || view==="setup") && redoPatch.length>0);
+  workspace?.patchButtons(!session && !busy && view==="patch" && undoPatch.length>0,
+    !session && !busy && view==="patch" && redoPatch.length>0);
   renderDailyTest();
   updateWorkspaceStatus();
 }
@@ -694,241 +405,6 @@ function render() {
   if (view === "patch") renderMonitor();
   if (view === "overview") workspace?.updateOverview();
 }
-function resetProgrammer() {
-  draftLights = cloneLook(state.lights);
-  editingCue = null;
-  draftDirty = false;
-  nameInput.value = "";
-  fadeInput.value = "1.5";
-  nameInput.setCustomValidity("");
-}
-const discardQuestion = "Ungespeicherte Programmer-Änderungen verwerfen?";
-async function editCue(cue) {
-  if (editingCue === cue || (draftDirty && !await ask(discardQuestion)) || !state.cues.includes(cue)) return;
-  editingCue = cue;
-  draftLights = cloneLook(cue.lights);
-  draftDirty = false;
-  nameInput.value = cue.name;
-  fadeInput.value = String(cue.fade);
-  nameInput.setCustomValidity("");
-  render();
-}
-function renderCues() {
-  const positions = state.cues.map((cue,index)=>({cue,index})).sort((a,b)=>(a.cue.tile?.order ?? a.index)-(b.cue.tile?.order ?? b.index));
-  field("scene-grid").replaceChildren(...positions.map(({cue,index}) => {
-    const tile = button("", () => arrangingCues ? editTile(cue,index) : playCue(index));
-    const name = document.createElement("span");
-    name.className = "pgb-scene-name";
-    name.textContent = cue.name;
-    const timing = document.createElement("span");
-    timing.className = "pgb-scene-time";
-    timing.textContent = [cue.fade ? fadeFormat.format(cue.fade) + " s" : "Sofort", cue.startup ? "Start" : "", cue.shutdown ? "Ende" : ""].filter(Boolean).join(" · ");
-    tile.append(name,timing);
-    const brightest = cue.lights.reduce((best, light) => light.level > best.level ? light : best, newLight());
-    tile.className = "lp-scene";
-    tile.dataset.sceneIndex = index;
-    tile.style.setProperty("--scene-color", cue.tile?.color || brightest.color);
-    tile.style.setProperty("--tile-span",String(cue.tile?.span || 1));
-    tile.style.setProperty("--tile-height",(cue.tile?.height || 92)+"px");
-    tile.draggable = arrangingCues;
-    tile.dataset.arranging = String(arrangingCues);
-    if (arrangingCues) {
-      tile.title = "Klicken zum Bearbeiten, ziehen zum Anordnen";
-      tile.addEventListener("dragstart",event=>event.dataTransfer.setData("application/x-pgb-scene",String(index)));
-      tile.addEventListener("dragover",event=>{
-        if (!event.dataTransfer.types.includes("application/x-pgb-scene")) return;
-        event.preventDefault();
-        tile.dataset.drop = "true";
-      });
-      tile.addEventListener("dragleave",()=>delete tile.dataset.drop);
-      tile.addEventListener("drop",event=>{
-        event.preventDefault();
-        delete tile.dataset.drop;
-        const from = positions.findIndex(item=>String(item.index)===event.dataTransfer.getData("application/x-pgb-scene"));
-        const to = positions.findIndex(item=>item.index===index);
-        if (from<0 || from===to) return;
-        const [item] = positions.splice(from,1);
-        positions.splice(to,0,item);
-        applyTileOrder(positions.map(entry=>entry.cue));
-      });
-    }
-    return tile;
-  }));
-  field("scene-count").textContent = `${state.cueListName} · ${state.cues.length===1?"1 Szene":state.cues.length+" Szenen"}`;
-  renderCueLists();
-  renderMacros();
-  field("live-add-cue").hidden = !state.cues.length || state.locked === true;
-  field("empty").hidden = state.cues.length > 0;
-  const hasFixtures = state.fixtures.length > 0;
-  field("empty-scene-note").textContent = hasFixtures ? "Geräte auswählen, Licht einstellen und als Szene speichern." :
-    "Füge zuerst deine Scheinwerfer im Patch hinzu.";
-  field("empty-setup").textContent = hasFixtures ? "Neue Szene" : "Patch öffnen";
-  field("cues").replaceChildren(...state.cues.map((cue, index) => {
-    const row = document.createElement("li");
-    const edit = button("", () => editCue(cue));
-    edit.className = "lp-cue";
-    edit.setAttribute("aria-label", cue.name + " bearbeiten");
-    for (const [part, value] of [String(index + 1), cue.name, fadeFormat.format(cue.fade) + " s"].entries()) {
-      const span = document.createElement("span");
-      if (part !== 1) span.className = "lp-caption";
-      span.textContent = value;
-      edit.append(span);
-    }
-    const remove = attachIcon(button("", async () => {
-      if (!await ask(`Szene „${cue.name}“ löschen?`)) return;
-      const index = state.cues.indexOf(cue);
-      if (index < 0) return;
-      if (cue === editingCue) resetProgrammer();
-      if (index === state.active) stopFade();
-      invalidatePatchHistory();
-      removeCue(state, index);
-      renderCues();
-      render();
-      persist();
-      const neighbor = field("cues").children[Math.min(index, state.cues.length - 1)];
-      if (neighbor) neighbor.firstElementChild.focus();
-      else nameInput.focus();
-    }), "close");
-    remove.setAttribute("aria-label", "Szene „" + cue.name + "“ löschen");
-    row.append(edit, remove);
-    return row;
-  }));
-}
-function applyTileOrder(ordered) {
-  ordered.forEach((cue,order)=>{
-    if (cue.tile?.order!==order) {cue.tile={...cue.tile,order};cue.revision=(cue.revision || 0)+1;}
-  });
-  state.cueListRevision++;
-  renderCues();
-  persist();
-}
-function editTile(cue,index) {
-  const slots = Array.from({length:9},(_,i)=>{
-    const slot=String(i+1);
-    const keys=keyboard?.active().bindings[`live.scene.${slot}`] || [];
-    return [slot,`Szenentaste ${slot}${keys.length?` · ${keys.map(key=>shortcutLabel(key,isMac)).join(" / ")}`:""}`];
-  });
-  showForm("Szenentaste gestalten",[
-    ["span","Breite (Spalten)",cue.tile?.span || 1,{type:"number",min:1,max:3,step:1,required:true}],
-    ["height","Höhe (Pixel)",cue.tile?.height || 92,{type:"number",min:64,max:180,step:1,required:true}],
-    ["color","Tastenfarbe",cue.tile?.color || "#88a6cc",{type:"color"}],
-    ["position","Position im Raster",(cue.tile?.order ?? index)+1,{type:"number",min:1,max:state.cues.length,step:1,required:true}],
-    ["shortcut","Zuweisung im Tastaturprofil",cue.tile?.shortcut || "",[["","Ohne Zuweisung"],...slots]],
-    ["startup","Beim Start der DMX-Ausgabe aktivieren",cue.startup===true,{type:"checkbox"}],
-    ["shutdown","Beim Beenden von PGB Light aktivieren",cue.shutdown===true,{type:"checkbox"}]
-  ],values=>{
-    if (values.shortcut && state.cues.some(other=>other!==cue && other.tile?.shortcut===values.shortcut)) {
-      throw Error("Dieses Tastaturkürzel gehört bereits zu einer anderen Szene.");
-    }
-    const ordered = [...state.cues].sort((a,b)=>(a.tile?.order ?? state.cues.indexOf(a))-(b.tile?.order ?? state.cues.indexOf(b)));
-    ordered.splice(ordered.indexOf(cue),1);
-    ordered.splice(Number(values.position)-1,0,cue);
-    cue.tile = {span:Number(values.span),height:Number(values.height),color:values.color,shortcut:values.shortcut};
-    // Only one start scene and one end scene.
-    for (const [key,on] of [["startup",values.startup],["shutdown",values.shutdown]]) {
-      if (on) for (const other of state.cues) delete other[key];
-      if (on) cue[key]=true; else delete cue[key];
-    }
-    applyTileOrder(ordered);
-  });
-}
-function showFade(ratio, visible) {
-  for (const progress of progressBars) {
-    progress.value = ratio;
-    progress.hidden = !visible;
-  }
-  const tile = field("scene-grid").querySelector(`[data-scene-index="${state.active}"]`);
-  if (tile) {
-    let progress = tile.querySelector("progress");
-    if (visible && !progress) {
-      progress = document.createElement("progress");
-      progress.className = "lp-progress pgb-tile-fade";
-      progress.max = 1;
-      progress.setAttribute("aria-label","Überblendung der Szene");
-      tile.append(progress);
-    }
-    if (visible) progress.value = ratio;
-    else progress?.remove();
-  }
-}
-function stopFade() {
-  if (animationId) cancelAnimationFrame(animationId);
-  animationId = 0;
-  fadePlayback = null;
-  destination = null;
-  showFade(0, false);
-}
-function playCue(index) {
-  const cue = state.cues[index];
-  if (!cue || !session || busy || incidentFrames) return;
-  musicWorkspace?.stop();lightkeyWorkspace?.stop();
-  finishTest();
-  invalidatePatchHistory();
-  stopFade();
-  state.active = index;
-  if (cue.fade === 0) {
-    state.lights = cloneLook(cue.lights);
-    liveClock = performance.now();
-    render();
-    persist();
-    return;
-  }
-  const from = cloneLook(state.lights);
-  const to = cloneLook(cue.lights);
-  fadePlayback = {from,to,started:performance.now(),duration:cue.fade*1000,elapsed:0,paused:false};
-  destination = to;
-  showFade(0, true);
-  renderTransport();
-  animationId = requestAnimationFrame(fadeFrame);
-}
-function fadeFrame(now) {
-  if (!fadePlayback || fadePlayback.paused) return;
-  const {from,to,started,duration} = fadePlayback;
-  const ratio = clamp(0,(now-started)/duration,1);
-  state.lights = ratio === 1 ? to : interpolateLights(from,to,ratio,state.fixtures);
-  showFade(ratio,true);
-  if (ratio < 1) animationId = requestAnimationFrame(fadeFrame);
-  else {
-    stopFade();
-    liveClock = now;
-    renderTransport();
-    persist();
-  }
-}
-function pauseFade() {
-  if (!fadePlayback) return;
-  if (fadePlayback.paused) {
-    fadePlayback.paused = false;
-    fadePlayback.started = performance.now() - fadePlayback.elapsed;
-    animationId = requestAnimationFrame(fadeFrame);
-  } else {
-    cancelAnimationFrame(animationId);
-    fadePlayback.elapsed = performance.now() - fadePlayback.started;
-    fadePlayback.paused = true;
-  }
-  renderTransport();
-}
-function editLight(patch) {
-  for (const index of selected) {
-    changeLight(draftLights[index], state.fixtures[index], patch);
-  }
-  draftDirty = true;
-  if (workstation?.mode==="remote") remoteWorkspace?.schedule();
-  render();
-  if (simulateDraft) renderPreview(draftLights);
-}
-
-for (const property of ["level", "pan", "tilt", "zoom", "gobo", "shutter"]) {
-  field(property).addEventListener("input", event => editLight({[property]: Number(event.target.value)}));
-}
-field("color").addEventListener("input", event => editLight({color: event.target.value}));
-function updateEffect() {
-  const kind = field("effect-kind").value;
-  const bpm = clamp(20, field("effect-bpm").valueAsNumber || 60, 180);
-  const amount = clamp(0, Number(field("effect-amount").value), 100);
-  editLight({effect: kind ? {kind, bpm, amount} : null});
-}
-for (const key of ["effect-kind", "effect-bpm", "effect-amount"]) field(key).addEventListener("change", updateEffect);
 field("master").addEventListener("input", event => {
   state.master = Number(event.target.value);
   render();
@@ -972,7 +448,6 @@ field("room-light-settings").addEventListener("click", () => {
     persist();
   });
 });
-field("stage-layout").addEventListener("click", () => setLayoutMode(!layoutMode));
 field("appearance").addEventListener("change", event => setAppearance(event.target.value));
 let desktopSettingsPending = false;
 async function refreshDesktopSettings(change) {
@@ -998,9 +473,6 @@ async function refreshDesktopSettings(change) {
     notice.textContent = "Die Desktop-Einstellungen konnten nicht gelesen werden.";
   } finally { desktopSettingsPending = false; }
 }
-field("stage-zoom").addEventListener("change",event=>{
-  field("stage-hits").style.width = Number(event.target.value)*100 + "%";
-});
 const windowLayoutApi = window.lichtregie?.windowLayouts;
 async function loadWindowLayoutSettings(command) {
   if (!windowLayoutApi) return;
@@ -1049,12 +521,6 @@ if (windowLayoutApi) {
 }
 field("online-import").addEventListener("click", importOnline);
 field("online-save").addEventListener("click", publishLocalScenes);
-field("layout-cues").addEventListener("click",()=>{
-  arrangingCues = !arrangingCues;
-  field("layout-cues").setAttribute("aria-pressed",String(arrangingCues));
-  renderCues();
-  renderTransport();
-});
 if (window.lichtregie) {
   field("update-setting").hidden = false;
   field("online-web").hidden = true;
@@ -1076,49 +542,6 @@ if (window.lichtregie) {
   }
 }
 setAppearance(savedAppearance());
-field("empty-setup").addEventListener("click", () => {
-  if (!state.fixtures.length) return showView("patch");
-  showView("setup",{route:"build"});
-  field("stage-hits").querySelector("button")?.focus({preventScroll:true});
-});
-field("live-add-cue").addEventListener("click", () => {
-  showView("setup",{route:"build"});
-  field("new-cue").click();
-});
-field("empty-patch").addEventListener("click", () => showView("patch"));
-for (const control of root.querySelectorAll("[data-fixture-group]")) {
-  control.addEventListener("click", () => {
-    finishTest();
-    selected = new Set(groupMembers(control.dataset.fixtureGroup));
-    renderSelection();
-  });
-}
-field("draft-output").addEventListener("click", () => {
-  if (!session || busy || tester || incidentFrames) return;
-  musicWorkspace?.stop();lightkeyWorkspace?.stop();
-  invalidatePatchHistory();
-  stopFade();
-  state.active = -1;
-  state.lights = cloneLook(draftLights);
-  liveClock = performance.now();
-  render();
-  persist();
-});
-field("new-cue").addEventListener("click", async () => {
-  if (draftDirty && !await ask(discardQuestion)) return;
-  resetProgrammer();
-  render();
-  nameInput.focus();
-});
-for (const [control, offset] of [["cue-up", -1], ["cue-down", 1]]) {
-  field(control).addEventListener("click", () => {
-    if (!moveCue(state, editingCue, offset)) return;
-    invalidatePatchHistory();
-    renderCues();
-    renderTransport();
-    persist();
-  });
-}
 field("black").addEventListener("click", () => {
   if (!session || busy || incidentFrames) return;
   if (dailyTestRun?.physical) {
@@ -1126,50 +549,12 @@ field("black").addEventListener("click", () => {
     return;
   }
   session.dailyReady = false;
-  if (!state.blackout) {
-    musicWorkspace?.stop();
-    lightkeyWorkspace?.stop();
-  }
+  if (!state.blackout) musicWorkspace?.stop();
   finishTest();
   state.blackout = !state.blackout;
   render();
   persist();
 });
-for (const [fieldId,id] of [["go","live.go"],["back","live.back"],["pause","live.pause"],["stop-fade","live.stop"]]) {
-  field(fieldId).addEventListener("click",()=>commands.run(id,"toolbar"));
-}
-nameInput.addEventListener("input", () => nameInput.setCustomValidity(""));
-form.addEventListener("input", () => { draftDirty = true; });
-function saveProgrammerCue(name,fade,lights,target) {
-  if ((!target && state.cues.length >= cueLimit) || !validNumber(fade,30)) return false;
-  const saved = {name,fade,lights:cloneLook(lights),id:target?.id || crypto.randomUUID(),revision:(target?.revision || 0)+1};
-  invalidatePatchHistory();
-  if (target) { Object.assign(target,saved); editingCue=target; }
-  else {
-    state.cues.push(saved);
-    editingCue = saved;
-  }
-  state.cueListRevision++;
-  draftDirty = false;
-  renderCues();
-  renderTransport();
-  persist();
-  return field("project-save-state").dataset.error !== "true";
-}
-form.addEventListener("submit", event => {
-  event.preventDefault();
-  const name = nameInput.value.trim();
-  if (!name) {
-    nameInput.setCustomValidity("Bitte gib einen Szenennamen ein.");
-    nameInput.reportValidity();
-    return;
-  }
-  if (!saveProgrammerCue(name,fadeInput.valueAsNumber,draftLights,editingCue)) return;
-  field("cues").scrollTop = field("cues").scrollHeight;
-  nameInput.focus();
-});
-
-
 function finishTest() {
   fixtureIdentification = null;
   if (!tester) return;
@@ -1308,10 +693,20 @@ field("daily-physical").addEventListener("click",()=>beginDailyTest(true));
 field("daily-stop").addEventListener("click",()=>endDailyTest("cancelled"));
 
 function renderTest() {
+  const list = field("test-fixture");
+  const names = state.fixtures.map(fixture => [fixture.id, fixture.name]);
+  if (list.dataset.names !== JSON.stringify(names)) {
+    list.dataset.names = JSON.stringify(names);
+    list.replaceChildren(...names.map(([id, name]) => new Option(name, id)));
+  }
   const fixture = selected.size === 1 ? state.fixtures[[...selected][0]] : null;
+  list.value = fixture?.id ?? "";
+  list.disabled = Boolean(tester);
   const mode = fixture && profileMode(fixture);
   const available = Boolean(mode && session?.destinations.some(output => output.universe === fixture.universe) && !busy);
-  field("test-tools").hidden = !available;
+  field("device-test").hidden = !names.length;
+  field("test-device").disabled = !available && !tester;
+  field("test-note").textContent = tester || available ? "" : mode || !fixture ? "Starte zuerst die DMX-Ausgabe." : "Für dieses Gerät gibt es kein Geräteprofil mit Kanalliste.";
   field("test-device").textContent = tester ? "Test beenden" : "Gerät testen";
   for (const control of root.querySelectorAll("[data-test-range], [data-test-apply], [data-test-reset], [data-test-sent]")) control.hidden = !tester;
   const select = field("test-channel");
@@ -1344,7 +739,7 @@ async function toggleTest() {
     status("Der Gerätetest wurde nicht gestartet, weil sich die Ausgabe geändert hat.", "warning");
     return;
   }
-  musicWorkspace?.stop();lightkeyWorkspace?.stop();
+  musicWorkspace?.stop();
   tester = {id: fixture.id, light: cloneLight(state.lights[index]), raw: {}, allowed: new Set(), commandTimer: null};
   tester.light.pixelEffect = null;
   render();
@@ -1366,7 +761,7 @@ async function checkHead(id) {
   const test=tester;
   if (test?.id!==id) return;
   openHeadCheck({getFixture:find,targets:()=>state.aimTargets ?? [],aim:target=>aimResult(find(),target),
-    show:light=>{ if (tester!==test) return false; test.raw={}; test.light=light; renderLevels(); return true; },
+    show:light=>{ if (tester!==test) return false; test.raw={}; test.light=light; renderTest(); return true; },
     apply:values=>applyRoomChange(`f:${id}`,values),stop:()=>{ if (tester===test) { finishTest(); render(); } }});
 }
 
@@ -1416,78 +811,20 @@ async function setRawTestValue() {
       test.allowed.clear();
       if (previous == null) delete test.raw[channel.id];
       else test.raw[channel.id] = previous;
-      renderLevels();
+      renderTest();
     }, 750);
   }
-  renderLevels();
-}
-
-function applyPhysicalControls(updates) {
-  for (const {id, values} of updates) {
-    const index = state.fixtures.findIndex(fixture => fixture.id === id);
-    if (index < 0) continue;
-    const target = tester?.id === id ? tester.light : draftLights[index];
-    target.values ||= {};
-    for (const [channel, value] of Object.entries(values)) {
-      if (tester?.id === id) delete tester.raw[channel];
-      if (value === null) delete target.values[channel];
-      else target.values[channel] = value;
-    }
-  }
-  if (!tester) draftDirty = true;
-  if (!tester && workstation?.mode==="remote") remoteWorkspace?.schedule();
-  renderLevels();
-  if (simulateDraft) renderPreview(draftLights);
-}
-
-function applyPixelEffect(effect) {
-  for (const index of selected) {
-    const entry = effect?.entries.find(item => item.id === state.fixtures[index].id);
-    if (!effect) draftLights[index].pixelEffect = null;
-    else if (entry) draftLights[index].pixelEffect = effect.kind === "off" ? null
-      : {kind: effect.kind, bpm: effect.bpm, amount: effect.amount, steps: entry.steps};
-  }
-  draftDirty = true;
-  if (workstation?.mode==="remote") remoteWorkspace?.schedule();
-  renderLevels();
+  renderTest();
 }
 
 var stageOutputs = new Map();
-function updateLiveStage() {
-  // Drafts belong to building the show, not to playing it.
-  for (const name of ["ai-scene-lightkey","ai-order-lightkey"]) if (field(name)) field(name).hidden = !lightkeyWorkspace?.inUse || lightkeyWorkspace.locked;
-  // The lighting desk of Lightkey projects has a preview of its own.
-  const slot = view === "live" ? field("classic-stage-slot") : null;
-  liveStage.hidden = root.dataset.navMode !== "simple" || !slot || !state.fixtures.length;
-  if (liveStage.hidden) return;
-  if (liveStage.parentElement !== slot) slot.append(liveStage);
-  liveStageMarkers.forEach((marker,index)=>placeMarker(marker,state.fixtures[index]));
-  renderStageOutput();
-}
-function paintLiveStage() {
-  if (liveStage.hidden || !liveStage.open) return;
-  const note = field("live-stage-status");
-  const text = localize(!session ? "DMX aus" : Object.keys(session.lastFrames).length ? "Gesendete DMX-Werte" : "DMX-Werte ausstehend");
-  if (note.textContent !== text) note.textContent = text;
-  liveStageMarkers.forEach((marker,index)=>{
-    const output = session && stageOutputs.get(state.fixtures[index].id);
-    const color = output?.color.some(Boolean) ? output.color : [248,224,172];
-    marker.style.setProperty("--live-fixture-color",`rgb(${color.join(",")})`);
-    marker.style.setProperty("--live-fixture-level",String(output?.level ?? 0));
-    marker.dataset.lit = String(Boolean(output?.level));
-  });
-}
-liveStage.addEventListener("toggle",()=>{ if (liveStage.open) paintLiveStage(); });
 function renderStageOutput() {
   stageOutputs.clear();
-  fixtureButtons.forEach(({stageButton}, index) => {
-    const fixture = state.fixtures[index];
+  for (const fixture of state.fixtures) {
     const sending = session?.destinations.some(output => output.universe === fixture.universe);
-    const simulated=workstation?.mode==="remote" && !previewSkipped.has(fixture.id) ? previewFrames?.[fixture.universe] : null;
-    const frame = simulated ?? (sending ? session.lastFrames[fixture.universe] : null);
+    const frame = sending ? session.lastFrames[fixture.universe] : null;
     let color = [0, 0, 0];
     let level = 0;
-    let details = "";
     if (frame) {
       const mode = profileMode(fixture);
       if (mode) {
@@ -1497,10 +834,6 @@ function renderStageOutput() {
         if (white) color = color.map(value=>Math.min(255,value+white));
         const dimmers = readings.filter(channel => channel.function === "dimmer");
         level = dimmers.length ? Math.max(...dimmers.map(channel => channel.value)) : Math.max(...color, 0);
-        const info = readings.filter(channel => ["pan","tilt","zoom","focus","gobo","shutter","relay","switch"].includes(channel.function));
-        const activePixels = new Set(readings.filter(channel => channel.pixel && channel.value &&
-          ["dimmer", "red", "green", "blue", "white"].includes(channel.function)).map(channel => channel.pixel));
-        details = [...info.map(channel => channel.name + " " + channel.value), activePixels.size ? activePixels.size + " aktive Pixel" : ""].filter(Boolean).join(" · ");
         const axis = key => { const channel = readings.find(item => item.function === key); return channel ? channel.value / 255 : undefined; };
         stageOutputs.set(fixture.id, {pan: axis("pan"), tilt: axis("tilt")});
       } else {
@@ -1509,96 +842,17 @@ function renderStageOutput() {
         level = dimmer ? frame[dimmer - 1] : Math.max(...color);
       }
     }
-    const indicator = level ? "rgb(" + (color.some(Boolean) ? color : [248, 224, 172]).join(",") + ")" : "transparent";
     stageOutputs.set(fixture.id, {...stageOutputs.get(fixture.id), color, level: level / 255, live: Boolean(frame)});
-    if (stageButton.style.getPropertyValue("--fixture-color") !== indicator) stageButton.style.setProperty("--fixture-color", indicator);
-    stageButton.style.setProperty("--fixture-level",String(level/255));
-    stageButton.dataset.sending = String(Boolean(frame));
-    stageButton.title = [fixture.name, fixture.location, simulated?`Simulation ${level}/255`:frame?`DMX ${level}/255`:"",
-      previewSkipped.get(fixture.id),details].filter(Boolean).join(" · ");
-  });
-  paintLiveStage();
+  }
   scheduleStageView();
+  renderTestValue();
+}
+function renderTestValue() {
   const test = state.fixtures.find(item => item.id === tester?.id);
-  if (test) {
-    const address = test.start + Number(field("test-channel").value) - 1;
-    const value = session?.lastFrames[test.universe]?.[address - 1];
-    field("test-sent").textContent = Number.isInteger(value) ? "Gesendet " + value : "Ausgabe aus";
-  }
-}
-
-function editStageObjects() {
-  const existing = [["new", "Neues Objekt"], ...state.overlays.map((item, index) => [String(index), item.name])];
-  const form = showForm("Bühnenobjekte", [
-    ["item", "Objekt", "new", existing],
-    ["name", "Beschriftung", "", {required: true, maxLength: 40}],
-    ["kind", "Element", "truss", [["truss", "Traverse"], ["wall", "Wand"], ["stage", "Bühnenfläche"]]],
-    ["x", "X (%)", 20, {type: "number", min: 0, max: 100, required: true}],
-    ["y", "Y (%)", 24, {type: "number", min: 0, max: 100, required: true}],
-    ["width", "Breite (%)", 60, {type: "number", min: 1, max: 100, required: true}],
-    ["height", "Höhe (%)", 8, {type: "number", min: 1, max: 100, required: true}]
-  ], values => {
-    const {item, ...overlay} = values;
-    if (overlay.x + overlay.width > 100 || overlay.y + overlay.height > 100) throw Error("Das Bühnenobjekt muss in den Geräteplan passen.");
-    if (item === "new") {
-      if (state.overlays.length >= 24) throw Error("Auf dem Geräteplan sind bereits 24 Elemente vorhanden.");
-      state.overlays.push(overlay);
-    } else state.overlays[Number(item)] = overlay;
-    patchedDevicesChanged();
-  }, ({actions, inputs, dialog}) => actions.append(button("Objekt löschen", () => {
-    if (inputs.item.value === "new") return;
-    state.overlays.splice(Number(inputs.item.value), 1);
-    patchedDevicesChanged();
-    dialog.close();
-  })));
-  form.item.addEventListener("change", () => {
-    const overlay = state.overlays[Number(form.item.value)];
-    if (!overlay) return;
-    for (const [key, value] of Object.entries(overlay)) form[key].value = value;
-  });
-}
-
-function applyPreset(preset) {
-  for (const index of selected) {
-    const fixture = state.fixtures[index];
-    const look = preset.lights[fixture.id];
-    if (!look) continue;
-    if (preset.kind === "all") {
-      draftLights[index] = cloneLight(look);
-      continue;
-    }
-    const traits = {level: ["level"], color: ["color"], position: ["pan", "tilt"]}[preset.kind];
-    for (const property of traits) draftLights[index][property] = look[property];
-    const mapped = {level: ["dimmer"], color: ["red", "green", "blue", "white", "warm-white", "cold-white", "color-temperature", "color-wheel"], position: ["pan", "tilt"]}[preset.kind];
-    const values = draftLights[index].values ||= {};
-    for (const channel of profileMode(fixture)?.channels ?? []) {
-      if (!mapped.includes(channel.function)) continue;
-      if (Object.hasOwn(look.values || {}, channel.id)) values[channel.id] = look.values[channel.id];
-      else delete values[channel.id];
-    }
-  }
-  draftDirty = true;
-  render();
-}
-
-function renderPresets() {
-  field("preset-add").disabled = !selected.size || state.presets.length >= 64;
-  field("presets").replaceChildren(...state.presets.map(preset => {
-    const row = document.createElement("li");
-    const apply = button(preset.name, () => applyPreset(preset));
-    const remove = attachIcon(button("", async () => {
-      if (!await ask("Preset „" + preset.name + "“ löschen?")) return;
-      const index = state.presets.indexOf(preset);
-      if (index < 0) return;
-      invalidatePatchHistory();
-      state.presets.splice(index, 1);
-      persist();
-      renderPresets();
-    }), "close");
-    remove.setAttribute("aria-label", "Preset " + preset.name + " löschen");
-    row.append(apply, remove);
-    return row;
-  }));
+  if (!test) return;
+  const address = test.start + Number(field("test-channel").value) - 1;
+  const value = session?.lastFrames[test.universe]?.[address - 1];
+  field("test-sent").textContent = Number.isInteger(value) ? "Gesendet " + value : "Ausgabe aus";
 }
 
 function exportProject() {
@@ -1646,15 +900,12 @@ function invalidatePatchHistory() {
 function reloadProject(project,save=true) {
   queueMicrotask(resetPlanEditor);
   liveKeyboardArmed = false;
-  stopSimulation();
-  stopFade();
   state = ensureShowIds(project);
   musicWorkspace?.reload(state.musicShow);
   selected = new Set(state.fixtures.length ? [0] : []);
-  resetProgrammer();
   renderRig();
-  renderCues();
   renderDmx();
+  lightkeyWorkspace?.reload(state.lightkey);
   if (view === "patch") renderPatch();
   if (save) persist();
 }
@@ -1672,7 +923,6 @@ function stepPatch(before, after) {
 function patchedDevicesChanged() {
   persist();
   renderRig();
-  renderCues();
   render();
   if (view === "patch") renderPatch();
   if (view === "outputs") renderOutputSettings();
@@ -1721,7 +971,6 @@ function addProfileDevices(options) {
   selected = new Set(proposed.slice(state.fixtures.length).map((_, index) => state.fixtures.length + index));
   for (let index = 0; index < count; index += 1) {
     state.lights.push(newLight());
-    draftLights.push(newLight());
     for (const cue of allCues(state)) cue.lights.push(newLight());
   }
   state.fixtures = proposed;
@@ -1768,7 +1017,6 @@ function duplicateDevices(ids) {
   rememberPatch();
   for (const {index} of originals) {
     state.lights.push(cloneLight(state.lights[index]));
-    draftLights.push(cloneLight(draftLights[index]));
     for (const cue of allCues(state)) cue.lights.push(cloneLight(cue.lights[index]));
   }
   selected = new Set(proposed.slice(state.fixtures.length).map((_, index) => state.fixtures.length + index));
@@ -1785,7 +1033,6 @@ function deleteDevices(ids) {
   rememberPatch();
   state.fixtures = kept.map(index => state.fixtures[index]);
   state.lights = kept.map(index => state.lights[index]);
-  draftLights = kept.map(index => draftLights[index]);
   for (const cue of allCues(state)) cue.lights = kept.map(index => cue.lights[index]);
   for (const preset of state.presets) for (const id of ids) delete preset.lights[id];
   const keys = new Set(state.fixtures.flatMap(fixture => fixture.profileRef ? [profileKey(fixture.profileRef.id, fixture.profileRef.revision)] : []));
@@ -2023,7 +1270,6 @@ function editDevices(ids) {
       const previous = profileMode(device);
       const next = profileMode(proposed[index]);
       state.lights[index] = migrateLook(state.lights[index], previous, next);
-      draftLights[index] = migrateLook(draftLights[index], previous, next);
       for (const cue of allCues(state)) cue.lights[index] = migrateLook(cue.lights[index], previous, next);
       for (const preset of state.presets) {
         if (preset.lights[device.id]) preset.lights[device.id] = migrateLook(preset.lights[device.id], previous, next);
@@ -2141,7 +1387,6 @@ function createDeviceRow(fixture, index) {
     input.addEventListener("change", () => {
       fixture[axis] = clamp(8, input.valueAsNumber || 50, 92);
       input.value = String(fixture[axis]);
-      placeMarker(fixtureButtons[index].stageButton, fixture);
       persist();
     });
     label.append(input);
@@ -2176,10 +1421,8 @@ function addFixture() {
       x: 14 + (slot % 4) * 24, y: Math.min(68, 36 + Math.floor(slot / 4) * 7)});
     checkFixturePatch([...state.fixtures, fixture]);
     rememberPatch();
-    stopFade();
     state.fixtures.push(fixture);
     state.lights.push(newLight());
-    draftLights.push(newLight());
     for (const cue of allCues(state)) cue.lights.push(newLight());
     selected = new Set([slot]);
     fixtureName.value = "";
@@ -2528,14 +1771,11 @@ function forgetSession() {
   transmission = null;
   session = null;
   if (dailyTestRun?.physical) endDailyTest("interrupted",{reason:"Die DMX-Ausgabe wurde beendet."});
-  musicWorkspace?.stop();lightkeyWorkspace?.stop();
+  musicWorkspace?.stop();
   mixer.reset();
   clearIncident();
   finishTest();
   renderStageOutput();
-  const target = destination;
-  stopFade();
-  if (target) state.lights = target;
 }
 async function startDmx(loginTest=false) {
   cancelLoginTest?.();
@@ -2586,10 +1826,10 @@ async function startDmx(loginTest=false) {
       if (modeHints.size) profileProblems.push("", ...modeHints);
       throw Error(profileProblems.join("\n"));
     }
-    if (!inventorySnapshot && (usesLightkey() || loginTest)) {
-      if (!await refreshInventory() && usesLightkey()) {
+    if (!inventorySnapshot) {
+      if (!await refreshInventory() && !loginTest) {
         nextView = "outputs";
-        throw Error("Die Anlagenfreigaben für Lightkey konnten nicht gelesen werden. Prüfe den Inventarzugriff und versuche es erneut.");
+        throw Error("Die Anlagenfreigaben konnten nicht gelesen werden. Prüfe den Inventarzugriff und versuche es erneut.");
       }
     }
     nextView = "outputs";
@@ -2616,7 +1856,7 @@ async function startDmx(loginTest=false) {
   } finally {
     busy = false;
     if (session) {
-      const startScene = state.cues.findIndex(cue => cue.startup);
+      if (!loginTest) lightkeyWorkspace.setLive(true);
       if (incidentMode !== "show" || incidentFrames) {
         status("DMX aktiv · Freigegebener Übergangs- oder Notfallzustand");
       } else if (loginTest) {
@@ -2625,14 +1865,12 @@ async function startDmx(loginTest=false) {
         if(session===owner && !busy && !incidentFrames && incidentMode==="show") {
           if(!open || !loginAllowed() || !beginDailyTest(true,true)) await stopDmx();
         }
-      } else if (startScene >= 0) {
+      } else if (lightkeyWorkspace.startScene()) {
         session.dailyReady = false;
         state.blackout = false;
-        playCue(startScene);
         status("DMX aktiv · Startszene wird ausgegeben");
       } else {
-        if (usesLightkey()) lightkeyWorkspace.setLive(true);
-        status("DMX aktiv · Blackout · Klicke auf „Licht einschalten“ und wähle eine Szene.");
+        status("DMX aktiv · Blackout · Klicke auf „Licht einschalten“ und wähle einen Cue.");
       }
     }
     renderDmx();
@@ -2646,9 +1884,9 @@ async function transmit() {
   try {
     const now=performance.now();
     const musicLights=!incidentFrames && !state.blackout ? musicWorkspace?.liveLights(now/1000) : null;
-    const lightkeyLights=!incidentFrames && !state.blackout && !musicLights ? lightkeyWorkspace?.liveLights(state.fixtures) : null;
-    const lights=musicLights || (lightkeyLights ? state.lights.map((light,index)=>lightkeyLights[index] && musicOutputApproved(state.fixtures[index])
-      ? {...light,effect:null,pixelEffect:undefined,values:lightkeyLights[index].values} : light) : null);
+    // Also during a blackout: only the brightness goes to zero, moving heads stay where the cue put them.
+    const lightkeyLights=!incidentFrames && !musicLights ? lightkeyWorkspace?.liveLights(state.fixtures) : null;
+    const lights=musicLights || (lightkeyLights ? state.lights.map((light,index)=>lightkeyLights[index] && musicOutputApproved(state.fixtures[index]) ? lightkeyLights[index] : light) : null);
     // Ambient light from the slide colours of GottesdienstRegie (only on the chosen fixtures).
     const ambientLights=!incidentFrames && !state.blackout ? ambient?.apply(lights ?? state.lights,state.fixtures,now) : null;
     const shown=ambientLights ?? lights;
@@ -2668,8 +1906,7 @@ async function transmit() {
       renderOutputStatus();
       if (sent.mode && sent.mode!==incidentMode) {
         if (dailyTestRun?.physical) endDailyTest("interrupted",{reason:"Der DMX-Dienst hat den Ausgabemodus gewechselt."});
-        musicWorkspace?.stop();lightkeyWorkspace?.stop();
-        stopFade();
+        musicWorkspace?.stop();
         finishTest();
         incidentMode=sent.mode;
         incidentFrames={};
@@ -2686,10 +1923,8 @@ async function transmit() {
         else endDailyTest("interrupted",{baseline:true,reason:"Der DMX-Dienst hat innerhalb der Testzeit keine Testframes bestätigt."});
       }
       renderMonitor();
-      if (view === "setup" || (!liveStage.hidden && liveStage.open && now-liveStagePaintedAt>=120)) {
-        liveStagePaintedAt = now;
-        renderStageOutput();
-      }
+      if (view === "stage") renderStageOutput();
+      else if (tester) renderTestValue();
     }
   } catch (error) {
     if (session === current && !busy) {
@@ -2751,8 +1986,7 @@ async function refreshIncidentStatus() {
   renderTransport();
 }
 function applyApprovedOutput(reply) {
-  musicWorkspace?.stop();lightkeyWorkspace?.stop();
-  stopFade();
+  musicWorkspace?.stop();
   finishTest();
   incidentMode=reply.mode;
   incidentFrames=reply.frames || null;
@@ -2815,8 +2049,7 @@ async function confirmHold() {
     session===current && !busy && !incidentFrames;
 }
 function holdSignal() {
-  musicWorkspace?.stop();lightkeyWorkspace?.stop();
-  stopFade();
+  musicWorkspace?.stop();
   incidentFrames = structuredClone(dailyTestRun?.physical ? dailyTestRun.baseline : session.lastFrames);
   if (dailyTestRun?.physical) endDailyTest("interrupted",{reason:"Die DMX-Ausgabe wurde gehalten."});
   root.dataset.incident = "true";
@@ -2879,18 +2112,17 @@ const library = mountFixtureLibrary(field("fixture-library"), {
   openExternal: window.lichtregie?.openSource
 });
 const patchGrid = mountPatchGrid(field("patch-grid"), {
+  // The chosen devices also stand in the properties on the right and in the device test.
+  onSelect: ids => {
+    if (tester || !ids.length) return;
+    selected = new Set(ids.map(id => state.fixtures.findIndex(fixture => fixture.id === id)).filter(index => index >= 0));
+    renderSelection();
+  },
   onMove: moveDevices, onEdit: editDevices, onIdentify:startFixtureIdentification, onDuplicate: duplicateDevices, onDelete: deleteDevices,
   openPrint: options => printCenter.open(options),
   onAdd: universe => { preferredUniverse = universe; library.open({page: "add"}); },
   onUniverse: configureUniverse,
   onUndo: () => stepPatch(undoPatch, redoPatch), onRedo: () => stepPatch(redoPatch, undoPatch)
-});
-const profileControls = mountProfileControls(field("profile-controls"), {
-  onChange: applyPhysicalControls, onPixelEffect: applyPixelEffect,
-  onDangerous: () => {
-    void tell("Verwende „Gerät testen“ und sende den dokumentierten Wert dort gezielt.");
-    return false;
-  }
 });
 const inventory = mountInventory(field("inventory"), {
   request,
@@ -2974,8 +2206,9 @@ async function applyApprovedRelease(release) {
   const incoming=restoreProject(offlineShow(release.project));
   const checked=compareInstallation(localProjectWithInventory(),incoming);
   if (checked.errors.length) throw Error(["Übernahme wegen inkompatibler Geräte blockiert.",...checked.errors].join("\n"));
+  const sizes=project=>[Object.keys(project.lightkey?.cues ?? {}).length || project.cues.length,Object.keys(project.lightkey?.presets ?? {}).length || project.presets.length];
   const programmed=applyShowProgramming(localProjectWithInventory(),incoming);
-  if (!confirm([`Freigegebene Revision ${release.revision} mit ${incoming.cues.length} Szenen und ${incoming.presets.length} Presets übernehmen?`,
+  if (!confirm([`Freigegebene Revision ${release.revision} mit ${sizes(incoming)[0]} Szenen und ${sizes(incoming)[1]} Presets übernehmen?`,
     "Die aktive Projektdatei wird vor der Übernahme gesichert. Die DMX-Ausgabe startet erst auf Anforderung.",...checked.notices].join("\n"))) return false;
   const previous=JSON.stringify(state);
   localStorage.setItem(backupKey,previous);
@@ -2997,98 +2230,6 @@ mountFirebaseWorkspace(field("cloud-content"),{
 });
 
 function projectTitle() { return state.projectName || "Unbenanntes Projekt"; }
-function renderCueLists() {
-  const control=field("show-cue-list");
-  control.replaceChildren(new Option(state.cueListName,state.cueListId),
-    ...state.cueLists.map(list=>new Option(list.name,list.id)));
-}
-function selectCueList(list) {
-  editingPatch();
-  // The DMX output is off here, so a native question cannot interrupt it.
-  if (draftDirty && !window.confirm(discardQuestion)) return false;
-  const previous={id:state.cueListId,revision:state.cueListRevision,name:state.cueListName,cues:state.cues};
-  state.cueLists=[...state.cueLists.filter(item=>item.id!==list.id),previous];
-  state.cueListId=list.id;
-  state.cueListName=list.name;
-  state.cueListRevision=list.revision;
-  state.cues=list.cues;
-  state.active=-1;
-  stopSimulation();
-  resetProgrammer();
-  invalidatePatchHistory();
-  renderCues();
-  render();
-  persist();
-  return true;
-}
-field("show-cue-list").addEventListener("change",event=>{
-  try {
-    const list=state.cueLists.find(item=>item.id===event.target.value);
-    if (list) selectCueList(list);
-  } catch(error) {field("programmer-result").textContent=error.message;}
-  finally {renderCueLists();}
-});
-field("new-cue-list").addEventListener("click",()=>{
-  showForm("Cue-Liste erstellen",[["name","Name","",{required:true,maxLength:60}]],({name})=>{
-    if (state.cueLists.length>=31) throw Error("Dieses Projekt enthält bereits 32 Cue-Listen.");
-    if (!name.trim()) throw Error("Gib der Cue-Liste einen Namen.");
-    return selectCueList({id:crypto.randomUUID(),revision:1,name:name.trim(),cues:[]});
-  });
-});
-field("rename-cue-list").addEventListener("click",()=>{
-  showForm("Cue-Liste umbenennen",[["name","Name",state.cueListName,{required:true,maxLength:60}]],({name})=>{
-    editingPatch();
-    if (!name.trim()) throw Error("Gib der Cue-Liste einen Namen.");
-    state.cueListName=name.trim();
-    state.cueListRevision++;
-    renderCues();
-    persist();
-  });
-});
-function renderPreview(lights,elapsed=0) {
-  if (workstation?.mode!=="remote") return;
-  try {
-    const {frames,skipped}=previewUniverseLevels({...state,lights,master:100,blackout:false},elapsed);
-    previewFrames=frames;
-    previewSkipped=new Map(skipped.map(item=>[item.id,item.message]));
-    const note=skipped.length ? `${skipped.length} Geräte ohne Vorschau. Details im Geräteplan.` : "";
-    if (field("preview-note").textContent!==note) field("preview-note").textContent=note;
-  }
-  catch(error) {
-    previewFrames=null;
-    field("preview-status").textContent=error.message;
-  }
-  renderStageOutput();
-}
-function stopSimulation() {
-  clearInterval(previewTimer);
-  previewTimer=null;
-  previewFrames=null;
-  previewSkipped.clear();
-  field("preview-note").textContent="";
-  simulateDraft=false;
-  field("preview-status").textContent="";
-}
-function playSimulation() {
-  if (workstation?.mode!=="remote" || !state.cues.length) return;
-  stopSimulation();
-  const cues=state.cues.map(cue=>({...cue,lights:cloneLook(cue.lights)}));
-  let from=state.fixtures.map(newLight);
-  let index=0;
-  let started=performance.now();
-  const tick=()=>{
-    if (workstation?.mode!=="remote") {stopSimulation();return;}
-    const cue=cues[index];
-    if (!cue) {clearInterval(previewTimer);previewTimer=null;field("preview-status").textContent="Cue-Vorschau abgeschlossen.";return;}
-    const now=performance.now();
-    const elapsed=(now-started)/1000;
-    const ratio=cue.fade ? Math.min(1,elapsed/cue.fade) : 1;
-    field("preview-status").textContent=`${index+1}/${cues.length} · ${cue.name}`;
-    renderPreview(ratio<1?interpolateLights(from,cue.lights,ratio,state.fixtures):cue.lights,elapsed);
-    if (elapsed>=cue.fade+1) {from=cue.lights;index++;started=now;}
-  };
-  previewTimer=setInterval(tick,50);tick();
-}
 function installationTitle() {
   return inventorySnapshot?.installations?.find(item=>item.key===currentInstallation)?.title || "Aktive Installation";
 }
@@ -3111,13 +2252,13 @@ function updateWorkspaceStatus() {
   field("status-config").textContent = `${state.universes.length} konfiguriert · ${session?.destinations.length || 0} aktiv`;
   field("status-operations").textContent = incidentMode==="incident" ? "Zusätzlicher Notfallmodus aktiv" : incidentMode==="neutral" ?
     "Übergangsszene aktiv" : incidentFrames ? "DMX-Signal manuell gehalten" :
-    state.blackout && session ? "Blackout" : draftDirty ? "Entwurf in Bearbeitung" : view === "live" ? "Live-Steuerung" : "Bearbeitung";
+    state.blackout && session ? "Blackout" : view === "live" ? "Live-Steuerung" : "Bearbeitung";
   const title = projectTitle() + " · PGB Light";
   if (document.title !== title) document.title = title;
   workspaceMonitor?.postMessage({kind:"snapshot",project:projectTitle(),installation:installationTitle(),
     status:field("dmx-status").textContent,mode:field("status-operations").textContent,active:Boolean(session),
     universes:state.universes.map(item=>({name:item.name,id:item.id,kind:item.kind,active:session?.destinations.some(output=>output.universe===item.id) || false})),
-    cues:state.cues.map((cue,index)=>({name:cue.name,active:Boolean(session) && state.active===index})),
+    cues:(lightkeyWorkspace?.monitorCues() ?? []).map(cue=>({...cue,active:Boolean(session) && cue.active})),
     frames:session?.lastFrames ?? {}});
 }
 function sendStageSnapshot() {
@@ -3180,7 +2321,7 @@ function renderNotices() {
 function openWorkspacePrint() {
   if (view === "protocols") return protocolWorkspace.print();
   if (view === "patch") return printCenter.open({report:"patch"});
-  if (view === "setup") return printCenter.open({report:"stage"});
+  if (view === "stage") return printCenter.open({report:"stage"});
   return printCenter.open();
 }
 function disarmLiveKeyboard() {
@@ -3188,196 +2329,8 @@ function disarmLiveKeyboard() {
   liveKeyboardArmed=false;
   renderTransport();
 }
-function focusProgrammerCommand() {
-  field("programmer-console").open=true;
-  field("programmer-entry").focus();
-}
-function editableProgrammerDevices(selection=selected) {
-  if (!selection.size) throw Error("Wähle zuerst Geräte aus.");
-  const fixtures=[...selection].map(index=>state.fixtures[index]);
-  assertSafeProfiles(fixtures);
-  for (const fixture of fixtures) {
-    const link=inventorySnapshot?.links?.find(item=>item.installation===currentInstallation && item.logical===fixture.id);
-    const asset=inventorySnapshot?.assets?.find(item=>item.id===link?.asset);
-    const record=inventorySnapshot?.safety?.records?.find(item=>item.kind==="logical" && item.target===fixture.id);
-    if ([link?.safety,asset?.safety,record?.effective].some(mark=>mark?.blocked || mark?.classification==="independent") ||
-        ["blocked","defective","maintenance","repair","archived"].includes(asset?.status)) {
-      throw Error(`„${fixture.name}“ ist für die Bearbeitung per Befehl gesperrt.`);
-    }
-  }
-  return fixtures;
-}
-function validateProgrammerValues(fixtures,patch) {
-  for (const fixture of fixtures) {
-    const mode=profileMode(fixture);
-    for (const [property,value] of Object.entries(patch)) {
-      if (!supports(fixture,property)) throw Error(`„${fixture.name}“ unterstützt ${property === "level"?"Helligkeit":property.toUpperCase()} nicht.`);
-      if (["pan","tilt"].includes(property) && workstation?.mode!=="remote") {
-        const bounds=fixture.movementLimits?.[property];
-        if (!bounds || value<bounds[0] || value>bounds[1]) throw Error(`„${fixture.name}“ hat für ${property.toUpperCase()} ${value} % keine bestätigte Bewegungsfreigabe.`);
-      }
-      if (!mode) continue;
-      const functions=property==="color"?["red","green","blue"]:property==="level"?["dimmer"]:[property];
-      for (const name of functions) {
-        const channels=mode.channels.filter(channel=>channel.function===name && !channel.pixel);
-        if (!channels.length || channels.some(channel=>channel.ranges.length || profileChannelHazard(channel)!==null)) {
-          throw Error(`„${fixture.name}“ benötigt die dokumentierte Detailsteuerung für ${name}.`);
-        }
-      }
-    }
-  }
-}
-function programmerSelection(terms) {
-  const assets=new Map((inventorySnapshot?.assets || []).map(item=>[item.id,item]));
-  const links=new Map((inventorySnapshot?.links || []).filter(item=>item.installation===currentInstallation).map(item=>[item.logical,item.asset]));
-  const devices=state.fixtures.map(fixture=>{
-    const asset=assets.get(links.get(fixture.id));
-    return {...fixture,inventoryIds:asset?[asset.id,asset.inventory,asset.label]:[]};
-  });
-  return new Set(resolveProgrammerSelection(terms,devices));
-}
-function editMacro(previous) {
-  showForm(previous?"Makro bearbeiten":"Makro erstellen",[
-    ["name","Name",previous?.name || "",{required:true,maxLength:60}],
-    ["steps","Programmer-Befehle, durch Semikolon getrennt",previous?.steps.join("; ") || "",
-      {required:true,maxLength:7200,placeholder:'SELECT GROUP "Frontlicht"; AT 50'}]
-  ],({name,steps})=>{
-    if (!name.trim()) throw Error("Gib dem Makro einen Namen.");
-    if (!previous && state.macros.length>=64) throw Error("Dieses Projekt enthält bereits 64 Makros.");
-    const macro={name:name.trim(),id:previous?.id || crypto.randomUUID(),revision:(previous?.revision || 0)+1,steps:macroCommands(steps)};
-    if (previous) state.macros=state.macros.map(item=>item.id===previous.id?macro:item);
-    else state.macros.push(macro);
-    invalidatePatchHistory();
-    persist();
-    renderMacros();
-  });
-}
-function runMacro(macro) {
-  if (view!=="setup" || session || incidentFrames || busy || tester) throw Error("Makros sind nur im Programmer bei ausgeschalteter Ausgabe verfügbar.");
-  let selection=selected;
-  const changes=[];
-  for (const step of macro.steps) {
-    const command=parseProgrammerCommand(step);
-    if (command.kind==="select") selection=programmerSelection(command.terms);
-    else if (command.kind==="values") {
-      validateProgrammerValues(editableProgrammerDevices(selection),command.patch);
-      changes.push({selection,patch:command.patch});
-    }
-  }
-  for (const change of changes) {selected=change.selection;editLight(change.patch);}
-  selected=selection;
-  renderSelection();
-  renderStageOutput();
-  return "Makro im Programmer angewendet.";
-}
-function renderMacros() {
-  const host=field("programmer-macros");
-  field("load-show-shortcuts").hidden=!state.shortcutProfile;
-  host.replaceChildren(...state.macros.map(macro=>{
-    const row=document.createElement("div");
-    row.className="pgb-overview-actions";
-    row.append(button(macro.name,()=>{
-      const feedback=field("macro-status");
-      try {feedback.textContent=runMacro(macro);}
-      catch(error) {feedback.textContent=error.message;}
-    }),button("Bearbeiten",()=>editMacro(macro)),button("Löschen",async()=>{
-      if (!await ask("Makro „"+macro.name+"“ löschen?")) return;
-      state.macros=state.macros.filter(item=>item.id!==macro.id);
-      persist();
-      renderMacros();
-    }));
-    return row;
-  }));
-}
-field("new-programmer-macro").addEventListener("click",()=>editMacro());
-field("copy-show-shortcuts").addEventListener("click",()=>{
-  state.shortcutProfile=keyboard.active();
-  persist();
-  renderMacros();
-  field("macro-status").textContent="Tastenprofil ins Projekt kopiert.";
-});
-field("load-show-shortcuts").addEventListener("click",async()=>{
-  if (!state.shortcutProfile || !await ask("Tastenprofil aus dem Projekt lokal importieren?")) return;
-  try {keyboard.importProfile(state.shortcutProfile);field("macro-status").textContent="Lokales Tastenprofil importiert.";}
-  catch(error) {field("macro-status").textContent=error.message;}
-});
-function programmerReady() {
-  if (view!=="setup" || incidentFrames || busy || tester) throw Error("Die Befehlszeile ist im aktuellen Zustand gesperrt.");
-}
 /** Runs at once without a question, otherwise after the confirmation. */
-function onceConfirmed(question,declined,run) {
-  if (!question) return run();
-  return ask(question).then(yes=>{
-    if (!yes) return declined;
-    programmerReady();
-    return run();
-  });
-}
 /** Returns the result text, or a promise for it if the command needs a confirmation. */
-function runProgrammerCommand(input) {
-  programmerReady();
-  const command=parseProgrammerCommand(input);
-  const preview=field("programmer-preview");
-  preview.hidden=true;
-  switch (command.kind) {
-    case "select": {
-      selected=programmerSelection(command.terms);
-      renderSelection();
-      renderStageOutput();
-      return `${selected.size} ${selected.size===1?"Gerät ausgewählt":"Geräte ausgewählt"}.`;
-    }
-    case "values": {
-      const fixtures=editableProgrammerDevices();
-      validateProgrammerValues(fixtures,command.patch);
-      editLight(command.patch);
-      return `Entwurf für ${fixtures.length} ${fixtures.length===1?"Gerät geändert":"Geräte geändert"}.`;
-    }
-    case "clear":
-      return onceConfirmed(draftDirty && discardQuestion,"Entwurf beibehalten.",()=>{
-        resetProgrammer();
-        render();
-        return "Programmer-Entwurf zurückgesetzt.";
-      });
-    case "release": {
-      const fixtures=editableProgrammerDevices();
-      return onceConfirmed(`Entwurfsänderungen für ${fixtures.length} ausgewählte Geräte verwerfen?`,"Entwurf beibehalten.",()=>{
-        for (const index of selected) draftLights[index]=cloneLight((editingCue?.lights || state.lights)[index]);
-        draftDirty=true;
-        render();
-        return "Entwurfswerte der Auswahl zurückgesetzt.";
-      });
-    }
-    case "store": {
-      editableProgrammerDevices();
-      if (command.name.length>32) throw Error("Szenennamen dürfen höchstens 32 Zeichen haben.");
-      const matches=state.cues.filter(cue=>cue.name.localeCompare(command.name,"de",{sensitivity:"accent"})===0);
-      if (matches.length>1) throw Error("Der Szenenname ist mehrdeutig. Wähle einen eindeutigen Namen.");
-      const target=matches[0];
-      return onceConfirmed(target && `Entwurfswerte der Auswahl in „${target.name}“ übernehmen?`,"Speichern abgebrochen.",()=>{
-        const base=target?.lights || state.lights;
-        const values=base.map((value,index)=>selected.has(index)?draftLights[index]:value);
-        if (!saveProgrammerCue(command.name,fadeInput.valueAsNumber,values,target)) throw Error("Die Szene konnte nicht gespeichert werden.");
-        nameInput.value=editingCue.name;
-        draftLights=cloneLook(editingCue.lights);
-        render();
-        return `Szene „${command.name}“ gespeichert.`;
-      });
-    }
-    case "preview": {
-      const cue=state.cues[command.number-1];
-      if (!cue) throw Error(`Szene ${command.number} fehlt.`);
-      preview.replaceChildren(...cue.lights.map((light,index)=>{
-        const fixture=state.fixtures[index];
-        const values=Object.entries(light.values||{}).map(([id,value])=>`${profileMode(fixture)?.channels.find(channel=>channel.id===id)?.name || id} ${value}`);
-        const item=document.createElement("li");
-        item.textContent=[fixture.name,supports(fixture,"level")?`${light.level} %`:"",supports(fixture,"color")?light.color:"",...values].filter(Boolean).join(" · ");
-        return item;
-      }));
-      preview.hidden=false;
-      return `Vorschau „${cue.name}“ · ${fadeFormat.format(cue.fade)} s Überblendung.`;
-    }
-  }
-}
 function jump(next,target,openDetails = false) {
   showView(next);
   const node = field(target);
@@ -3394,15 +2347,11 @@ const nav = [
   ["Lichtsteuerung",[
     item("start","Startseite","home",()=>{showView("start");projectLibrary?.refresh();}),
     item("overview","Übersicht","dashboard",()=>showView("overview")),
-    mainItem("live","Live","play"),
+    item("live","Live","play",()=>openPlay(),{view:"live",field:"live-tab"}),
+    item("build","Design","palette",()=>openBuild(),{view:"live",field:"design-tab"}),
     item("music","Musikshow","music",()=>showView("music")),
-    item("lightkey","Lightkey","bulb",()=>showView("lightkey")),
     item("ambient","Folienfarben","slides",()=>showView("ambient")),
-    subItem("stage","Bühnenansicht","stage","setup","stage-hits"),
-    mainItem("setup","Programmer","faders"),
-    subItem("cues","Szenen und Cue-Liste","list","setup","cues"),
-    subItem("presets","Presets","palette","setup","preset-add"),
-    subItem("effects","Effekte","effect","setup","effects")
+    item("stage","Bühne und Raum","stage",()=>showView("stage"))
   ]],
   ["Geräte und DMX",[
     mainItem("patch","Patch","patch"),
@@ -3451,21 +2400,16 @@ const nav = [
     mainItem("settings","Einstellungen","settings")
   ]]
 ];
-const usesLightkey=()=>Boolean(lightkeyWorkspace?.inUse);
-const openPlay=()=>usesLightkey() ? showView("lightkey",{route:"live",tab:"live"}) : showView("live",{route:"live"});
-const openBuild=()=>{
-  if (state.locked || appLock?.mode==="live") return openPlay();
-  if (usesLightkey()) showView("lightkey",{route:"build",tab:"design"});
-  else showView("setup",{route:"build"});
-};
+const openPlay=()=>showView("live",{route:"live",tab:"live"});
+const openBuild=()=>state.locked || appLock?.mode==="live" ? openPlay() : showView("live",{route:"build",tab:"design"});
 const simpleNav = [
   ["Mehr",[
     item("start","Projekte","projects",()=>{showView("start");projectLibrary?.refresh();}),
-    item("live","Live","play",openPlay),
-    item("build","Programmieren","faders",openBuild,{view:"setup"}),
+    item("live","Live","play",openPlay,{view:"live",field:"live-tab"}),
+    item("build","Design","palette",openBuild,{view:"live",field:"design-tab"}),
     mainItem("patch","Patch","patch"),
     modal("add-fixture","Gerät hinzufügen","plus",()=>library.open({page:"add"})),
-    subItem("stage","Bühne und Raum","stage","setup","stage-hits"),
+    item("stage","Bühne und Raum","stage",()=>showView("stage")),
     item("interfaces","DMX-Anschluss","plug",()=>showView("outputs"),{view:"outputs"}),
     item("help","Hilfe","book",()=>{showView("help");help?.refresh();}),
     item("incident","Notfall","siren",()=>showView("incident")),
@@ -3477,41 +2421,44 @@ const commands = createCommands({
   state:()=>({view, modal:Boolean(root.querySelector("dialog[open]")), learning:keyboard?.learning(),
     editing:Boolean(document.activeElement?.closest(textEntry)), interactive:Boolean(document.activeElement?.closest(`button,a,summary,${textEntry}`)),
     armed:liveKeyboardArmed, localWindow:Boolean(window.lichtregie?.platform),focused:document.hasFocus(),
-    outputReady:Boolean(session && !busy),arranging:arrangingCues,incident:Boolean(incidentFrames),testing:Boolean(tester)}),
+    outputReady:Boolean(session && !busy),incident:Boolean(incidentFrames),testing:Boolean(tester)}),
   handlers:{
     "project.save":persist,"project.copy":exportProject,
     "search.area":()=>workspace.openSearch("area"),"search.global":()=>workspace.openSearch(),
     "print.preview":openWorkspacePrint,"print.keyboard":()=>printCenter.open({report:"keyboard"}),
-    "edit.new":()=>view==="setup" ? field("new-cue").click() : workspace.navigate("add-fixture"),
+    "edit.new":()=>workspace.navigate("add-fixture"),
     "edit.undo":()=>!session && !busy && undoPatch.length ? stepPatch(undoPatch,redoPatch) : false,
     "edit.redo":()=>!session && !busy && redoPatch.length ? stepPatch(redoPatch,undoPatch) : false,
     "edit.duplicate":()=>!session && !busy && selected.size ? duplicateDevices([...selected].map(index=>state.fixtures[index].id)) : false,
-    "edit.select-all":()=>{finishTest();selected=new Set(state.fixtures.map((_,index)=>index));renderSelection();},
+    "edit.select-all":()=>lightkeyWorkspace.selectFixtures(state.fixtures.map(fixture=>fixture.id)),
     "workspace.live":openPlay,"workspace.setup":openBuild,"workspace.patch":()=>showView("patch"),
     "workspace.outputs":()=>showView("outputs"),"workspace.keyboard":()=>jump("settings","keyboard-settings"),
     "workspace.music":()=>showView("music"),
-    "workspace.lightkey":()=>showView("lightkey"),
     "app.lock":()=>appLock?.lock(),
-    "programmer.prompt":focusProgrammerCommand,
-    "live.go":()=>state.cues[state.active+1] ? playCue(state.active+1) : false,
-    "live.back":()=>state.active>0 ? playCue(state.active-1) : false,
-    "live.pause":()=>fadePlayback ? pauseFade() : false,
-    "live.stop":()=>{if (!fadePlayback) return false;stopFade();renderTransport();persist();},
+    "live.go":()=>lightkeyWorkspace.go(1),
+    "live.back":()=>lightkeyWorkspace.go(-1),
+    "live.pause":()=>lightkeyWorkspace.toggleFreeze(),
+    "live.stop":()=>lightkeyWorkspace.allOff(),
     ...Object.fromEntries(Object.keys(musicCommands).map(id=>[`music.${id}`,()=>musicWorkspace.command(id)])),
     ...Object.fromEntries(Array.from({length:9},(_,i)=>[`live.scene.${i+1}`,()=>{
-      const index=state.cues.findIndex(cue=>cue.tile?.shortcut===String(i+1));
-      return index>=0 ? playCue(index) : false;
+      const id=lightkeyWorkspace.cueOfKey(String(i+1));
+      return id ? lightkeyWorkspace.playCue(id) : false;
     }]))
   }
 });
 
 const searchAreas = {
-  live:["Szenen"],setup:["Geräte","Szenen","Presets"],patch:["Geräte","Universen","Geräteprofile"],outputs:["Universen"],
+  live:["Szenen","Presets","Geräte"],patch:["Geräte","Universen","Geräteprofile"],outputs:["Universen"],
   overview:["Geräte","Szenen","Inventar"],events:["Wartung"],notices:["Wartung"],settings:["Befehle"]
 };
+/** The project as the overview and the search see it: with the cues and presets of the desk. */
+function deskNames() {
+  const {cues,presets}=lightkeyWorkspace.catalog();
+  return {...state,cues:cues.map(([id,name])=>({id,name})),presets:presets.map(([id,name])=>({id,name}))};
+}
 workspace = mountWorkspace(root,{navigation:nav,simpleNavigation:simpleNav,simpleShortcuts:["start","live","build","patch"],
   allow:id=>(appLock?.mode!=="live" || liveRoutes.has(id)) &&
-    (!state.locked || !["build","setup","stage","patch","add-fixture","cues","presets","effects"].includes(id)),
+    (!state.locked || !["build","stage","patch","add-fixture"].includes(id)),
   actions:{
     undo:()=>commands.run("edit.undo","toolbar"),redo:()=>commands.run("edit.redo","toolbar"),
     print:()=>commands.run("print.preview","toolbar"),search:()=>commands.run("search.global","toolbar"),
@@ -3527,21 +2474,21 @@ workspace = mountWorkspace(root,{navigation:nav,simpleNavigation:simpleNav,simpl
   inspect:()=>inspectedDevices([...selected].map(index=>state.fixtures[index]).filter(Boolean),inventorySnapshot,currentInstallation,
     selected.size && !session && !busy ? ()=>editDevices([...selected].map(index=>state.fixtures[index].id)) : null),
   overview:()=>({
-    metrics:workspaceCounts(state,inventorySnapshot,library.getProfiles(),session?.destinations || [],notices),
+    metrics:workspaceCounts(deskNames(),inventorySnapshot,library.getProfiles(),session?.destinations || [],notices),
     lists:[
       ["Aktiver Zustand",[{label:field("dmx-status").textContent},
         ...(state.eventLog?.active?[{label:"Veranstaltung · "+state.eventLog.events.find(item=>item.id===state.eventLog.active)?.title}]:[]),
-        ...(state.cues[state.active] && session?[{label:"Aktive Szene · "+state.cues[state.active].name}]:[])]],
+        ...(session?lightkeyWorkspace.activeCues().slice(0,8).map(name=>({label:"Aktive Szene · "+name})):[])]],
       ["Letzte Meldungen",notices.slice(0,5).map(entry=>({label:entry.message}))]
     ]
   }),
   getCommands:()=>commandDefinitions.filter(item=>commands.available(item.id)).map(item=>({label:item.label,detail:item.description,
     search:keyboard?.active().bindings[item.id].map(key=>shortcutLabel(key,isMac)).join(" "),
     open:()=>commands.run(item.id,"palette")})),
-  find:async (_query,area)=>workspaceSearch(state,await inventory.getSnapshot().catch(()=>null),library.getProfiles(),{
-    fixture:index=>{showView("setup"); select(index,{}); field("stage-hits").scrollIntoView();},
-    cue:index=>{showView("setup"); editCue(state.cues[index]);},
-    preset:()=>jump("setup","preset-add"),
+  find:async (_query,area)=>workspaceSearch(deskNames(),await inventory.getSnapshot().catch(()=>null),library.getProfiles(),{
+    fixture:index=>{ selected=new Set([index]); if (state.locked) return openPlay(); openBuild(); lightkeyWorkspace.selectFixtures([state.fixtures[index].id]); renderSelection(); },
+    cue:index=>{ const {id}=deskNames().cues[index]; openPlay(); lightkeyWorkspace.openCue(id); },
+    preset:()=>openBuild(),
     universe:id=>{showView("patch"); patchGrid.selectUniverse?.(id); field("monitor-universe").value = id; renderMonitor();},
     profile: profile=>library.open({profileId:profile.id,revision:profile.revision}),
     asset: assetId=>inventory.open({page:"assets",assetId}),
@@ -3558,15 +2505,30 @@ function musicOutputApproved(fixture) {
   return ![link?.safety,asset?.safety,record?.effective].some(mark=>mark?.blocked || mark?.classification==="independent") &&
     !["blocked","defective","maintenance","repair","archived"].includes(asset?.status);
 }
+/** Scenes for the music show: earlier scenes keep their ID but show what the desk plays now; cues and lists of the desk come along. */
+let musicScenes={};
+function musicState() {
+  const scenes=lightkeyWorkspace?.scenes() ?? [];
+  if (musicScenes.scenes!==scenes || musicScenes.source!==state.cues || musicScenes.lists!==state.cueLists) {
+    const known=new Map(scenes.map(scene=>[scene.id,scene]));
+    const now=cues=>cues.map(cue=>known.get(cue.id) ?? cue);
+    const cues=now(state.cues),cueLists=(state.cueLists ?? []).map(list=>({...list,cues:now(list.cues)}));
+    const old=new Set([...cues,...cueLists.flatMap(list=>list.cues)].map(cue=>cue.id));
+    const more=scenes.filter(scene=>!old.has(scene.id));
+    musicScenes={scenes,source:state.cues,lists:state.cueLists,cues,
+      cueLists:[...cueLists,...(lightkeyWorkspace?.plainLists() ?? []),...(more.length ? [{id:"lichtpult",name:"Lichtpult",cues:more}] : [])]};
+  }
+  return {...state,cues:musicScenes.cues,cueLists:musicScenes.cueLists};
+}
 musicWorkspace=mountMusicWorkspace(field("music-desk"),{
-  getState:()=>state,save:musicShow=>{state.musicShow=musicShow;invalidatePatchHistory();persist();},
+  getState:musicState,save:musicShow=>{state.musicShow=musicShow;invalidatePatchHistory();persist();},
   visible:()=>view==="music",platform:window.lichtregie?.platform,systemAudioCapture:window.lichtregie?.systemAudioCapture,dialog:showForm,request,
   canLive:()=>Boolean(session && !busy && !state.blackout && !tester && !incidentFrames && incidentMode==="show" &&
     workstation?.authorized && workstation.mode==="local" && inventorySnapshot),
   hasOutput:()=>Boolean(session || busy),canBlackout:()=>Boolean(session && !busy && !incidentFrames),
   blackout:()=>field("black").click(),
   emergency:()=>{musicWorkspace.stop();showView("incident");},
-  approved:musicOutputApproved,beforeLive:()=>{stopFade();finishTest();liveKeyboardArmed=false;},
+  approved:musicOutputApproved,beforeLive:()=>{finishTest();liveKeyboardArmed=false;},
   calcPreview:(lights,live)=>live?{frames:session?.lastFrames}:previewUniverseLevels({...state,lights,master:100,blackout:false})
 });
 musicWorkspace.reload(state.musicShow);
@@ -3605,7 +2567,6 @@ function applyLightkeyImport(result) {
     checkFixturePatch([...state.fixtures, ...added], universes);
   }
   invalidatePatchHistory();
-  stopFade();
   Object.assign(state.catalogue, catalogue);
   state.universes = universes;
   state.fixtures.push(...added);
@@ -3627,29 +2588,37 @@ function applyLightkeyImport(result) {
   }
   for (const _ of added) {
     state.lights.push(newLight());
-    draftLights.push(newLight());
     for (const cue of allCues(state)) cue.lights.push(newLight());
   }
   patchedDevicesChanged();
   return new Set([...known, ...added.map(fixture => fixture.id)].filter(fixtureId => result.fixtures.some(fixture => fixture.id === fixtureId)));
 }
 lightkeyWorkspace=mountLightkeyWorkspace(field("lightkey-desk"),{
-  startOutput:()=>startDmx(),
-  menuNodes:[field("ai-order-lightkey"),field("ai-scene-lightkey")],
-  onTabChange:tab=>{
-    updateLiveStage();
-    if (view==="lightkey") workspace?.selectPage("lightkey",tab==="live" ? "live" : "build");
+  startOutput:()=>{ if (session) lightkeyWorkspace.setLive(true); else void startDmx(); },
+  stopOutput:()=>void stopDmx(),
+  extras:field("desk-extras"),
+  menuNodes:[field("ai-order"),field("ai-scene")],
+  openPatch:()=>workspace.navigate("patch"),
+  onTabChange:tab=>{ if (view==="live") workspace?.selectPage("live",tab==="live" || tab==="extras" ? "live" : "build"); },
+  onConverted:({scenes,presets})=>{
+    // The desk starts dark; the scenes themselves stay in the project as they were.
+    state.lights=state.fixtures.map(newLight);
+    state.active=-1;
+    queueMicrotask(()=>status(`${scenes} Szenen und ${presets} Presets stehen jetzt im Lichtpult. Die bisherigen Szenen bleiben zusätzlich im Projekt gespeichert.`));
   },
-  openTouch:()=>{showView("live"); if (field("touch-panel").hidden) field("show-touch").click();},
   getState:()=>state,
-  save:lightkey=>{state.lightkey=lightkey;persist();},
+  save:(lightkey,sync)=>{
+    state.lightkey=lightkey;
+    if (!sync) invalidatePatchHistory();
+    persist();
+  },
   assertImportAllowed,applyImport:applyLightkeyImport,
-  profileMode,
-  visible:()=>view==="lightkey",
+  profileMode:deskMode,
+  visible:()=>view==="live",
   dialog:showForm,
   status,
   request,
-  liveAllowed:()=>Boolean(session && !busy && !tester && !incidentFrames && incidentMode==="show" &&
+  liveAllowed:()=>Boolean(session && !busy && !incidentFrames && incidentMode==="show" &&
     workstation?.authorized && workstation.mode==="local" && inventorySnapshot),
   reservedKey:key=>Object.values(keyboard?.active().bindings ?? {}).some(keys=>keys.includes(key))
 });
@@ -3657,10 +2626,8 @@ const navLookup=new Map(nav.flatMap(([,items])=>items).map(entry=>[entry.id,entr
 safetyWorkspace=mountSafetyGuide(field("safety-guide-content"),{language:uiLanguage,openLink:window.lichtregie?.openSource,
   navigate:id=>workspace.navigate(id),describe:id=>navLookup.get(id)});
 // Elgato Stream Deck directly over USB: scenes, transport, master, blackout, Lightkey and emergency.
-const sceneIndex=target=>state.cues.findIndex((cue,index)=>(cue.id ?? `index-${index}`)===target);
 const liveRefusal=()=>!session ? "DMX-Ausgabe ist nicht gestartet." : busy ? "PGB Light ist gerade beschäftigt." :
-  incidentFrames ? "Notfallmodus aktiv – Live-Bedienung gesperrt." : tester ? "Beende zuerst den Gerätetest." :
-  arrangingCues ? "Beende zuerst das Anordnen der Szenen." : "";
+  incidentFrames ? "Notfallmodus aktiv – Live-Bedienung gesperrt." : tester ? "Beende zuerst den Gerätetest." : "";
 const openHelp=topic=>{showView("help");help?.open(topic);};
 streamDeck=mountStreamDeck(field("streamdeck-content"),{
   loadDriver:()=>import("./streamdeck-hid.mjs"),
@@ -3670,19 +2637,18 @@ streamDeck=mountStreamDeck(field("streamdeck-content"),{
   status,
   catalog:()=>{
     const lightkey=lightkeyWorkspace?.catalog() ?? {cues:[],presets:[],pages:[]};
-    return {scenes:state.cues.map((cue,index)=>[cue.id ?? `index-${index}`,cue.name,cue.tile?.color ?? null]),
-      lightkeyCues:lightkey.cues,lightkeyPresets:lightkey.presets,lightkeyPages:lightkey.pages};
+    return {lightkeyCues:lightkey.cues,lightkeyPresets:lightkey.presets,lightkeyPages:lightkey.pages};
   },
   feedback:action=>{
     const ready=!liveRefusal();
     switch (action.type) {
       case "scene": {
-        const index=sceneIndex(action.target);
-        const cue=state.cues[index];
-        return cue ? {label:cue.name,color:cue.tile?.color ?? null,active:Boolean(session) && state.active===index,ready} : {label:localize("Szene fehlt"),ready:false};
+        // Keys that were assigned to a scene of the former scene page.
+        const cue=lightkeyWorkspace?.cueInfo(lightkeyWorkspace.cueOfScene(action.target));
+        return cue ? {label:cue.name,color:cue.color,active:Boolean(session) && cue.active,ready} : {label:localize("Szene fehlt"),ready:false};
       }
-      case "go": return {label:"GO",sub:state.cues[state.active+1]?.name ?? localize("Ende"),color:"#2f8f5b",ready:ready && Boolean(state.cues[state.active+1])};
-      case "back": return {label:localize("Zurück"),sub:state.cues[state.active-1]?.name ?? "",ready:ready && state.active>0};
+      case "go": return {label:"GO",sub:lightkeyWorkspace?.goTarget(1) || localize("Ende"),color:"#2f8f5b",ready:ready && Boolean(lightkeyWorkspace?.goTarget(1))};
+      case "back": return {label:localize("Zurück"),sub:lightkeyWorkspace?.goTarget(-1) ?? "",ready:ready && Boolean(lightkeyWorkspace?.goTarget(-1))};
       case "blackout": return {label:localize(state.blackout?"Licht ein":"Licht aus"),active:state.blackout,color:"#3a3a40",ready};
       case "master-up": case "master-down": return {label:"Master",sub:`${Math.round(state.master)} %`,level:state.master/100,ready:Boolean(session) && !incidentFrames};
       case "dmx": return {label:localize(session?"DMX stoppen":"DMX starten"),active:Boolean(session),color:"#973b3d",ready:!busy};
@@ -3711,13 +2677,12 @@ streamDeck=mountStreamDeck(field("streamdeck-content"),{
     const refusal=liveRefusal();
     if (refusal) return localize(refusal);
     if (action.type==="scene") {
-      const index=sceneIndex(action.target);
-      if (index<0) return localize("Diese Szene existiert nicht mehr.");
-      playCue(index);
-      return true;
+      const id=lightkeyWorkspace.cueOfScene(action.target);
+      if (!id) return localize("Diese Szene existiert nicht mehr.");
+      return lightkeyWorkspace.playCue(id) || localize("Das Lichtpult ist gesperrt.");
     }
-    if (action.type==="go") return commands.run("live.go","streamdeck") || localize("Keine nächste Szene.");
-    if (action.type==="back") return commands.run("live.back","streamdeck") || localize("Keine vorige Szene.");
+    if (action.type==="go") return lightkeyWorkspace.go(1) || localize("Keine nächste Szene.");
+    if (action.type==="back") return lightkeyWorkspace.go(-1) || localize("Keine vorige Szene.");
     if (action.type==="blackout") { field("black").click(); return true; }
     return true;
   },
@@ -3771,12 +2736,11 @@ mountTouchPanel(field("show-touch"),field("touch-panel"),{
   request,
   snapshot:()=>{
     const groups = [...new Set(state.fixtures.flatMap(fixture=>fixture.groups))].sort();
-    const lightkeyLive = lightkeyWorkspace.live;
-    const cues = lightkeyLive ? lightkeyWorkspace.touchCues() : state.cues.map(({id,name,revision},index)=>({id,name,revision,active:state.active===index}));
+    const cues = lightkeyWorkspace.touchCues();
     return {
-      session:session ? `${session.id}:${state.showId}:${lightkeyLive ? "lightkey" : state.cueListId}` : null,
+      session:session ? `${session.id}:${state.showId}:lightkey` : null,
       ready:Boolean(session && !busy && !state.blackout && !tester && !incidentFrames && incidentMode==="show" &&
-        workstation?.mode==="local" && workstation.authorized && !appLock?.locked && !arrangingCues),
+        workstation?.mode==="local" && workstation.authorized && !appLock?.locked),
       cues,
       faders:[{id:"master",name:"Grand Master",value:Math.round(state.master)}, ...groups.slice(0,63).map(group=>({
         id:"group:"+group,name:group,value:mixer.mix.levels.get(group) ?? 100
@@ -3785,10 +2749,7 @@ mountTouchPanel(field("show-touch"),field("touch-panel"),{
     };
   },
   apply:command=>{
-    if (command.kind==="cue") {
-      if (command.id.startsWith("lk:")) lightkeyWorkspace.playTouchCue(command.id);
-      else playCue(state.cues.findIndex(cue=>cue.id===command.id));
-    }
+    if (command.kind==="cue") lightkeyWorkspace.playTouchCue(command.id);
     if (command.kind==="fader" && command.id==="master") {
       state.master = command.value;
       renderTransport();
@@ -3836,20 +2797,10 @@ field("language").addEventListener("change",async event=>{
 remoteWorkspace=mountRemoteWorkspace(field("remote-workspace"),{
   request, localAuthorization:window.lichtregie?.authorizeLocalWorkspace,
   emptyProject:()=>ensureShowIds(defaults()),applyRelease:applyApprovedRelease,
-  getProject:localProjectWithInventory,getWorking:()=>draftDirty?{lights:draftLights,dirty:true,
-    name:nameInput.value,fade:fadeInput.valueAsNumber,cue:editingCue?.id}:null,
-  activate:(project,working)=>{
+  getProject:localProjectWithInventory,getWorking:()=>null,
+  activate:project=>{
     invalidatePatchHistory();
-    const record=project ? restoreProject(project) : defaults();
-    reloadProject(record,false);
-    if (working?.dirty && Array.isArray(working.lights) && working.lights.length===state.fixtures.length) {
-      draftLights=cloneLook(working.lights);
-      draftDirty=true;
-      editingCue=state.cues.find(cue=>cue.id===working.cue) || null;
-      nameInput.value=working.name || "";
-      fadeInput.value=String(working.fade ?? 1.5);
-      renderSelection();
-    }
+    reloadProject(project ? restoreProject(project) : defaults(),false);
   },
   onStatus:({workstation:next,current,saving,problem,description})=>{
     const changed=workstation?.mode!==next?.mode || workstation?.authorized!==next?.authorized;
@@ -3857,7 +2808,6 @@ remoteWorkspace=mountRemoteWorkspace(field("remote-workspace"),{
     field("mode-banner").hidden=next?.mode!=="remote";
     field("mode-banner-leave").hidden=Boolean(next?.remoteOnly);
     field("workstation-status").textContent=description;
-    field("simulation-controls").hidden=next?.mode!=="remote";
     if (next?.mode==="remote") {
       field("project-save-state").textContent=problem?"Speicherung fehlgeschlagen":saving?"Speicherung ausstehend":current?"Lokal gespeichert":"Kein Offline-Projekt";
       field("project-save-state").dataset.error=String(Boolean(problem));
@@ -3868,19 +2818,17 @@ remoteWorkspace=mountRemoteWorkspace(field("remote-workspace"),{
     if (changed) renderDmx();
   }
 });
-// When PGB Light quits: switch on the end scene / the Lightkey cues marked "Beim Beenden aktivieren"
+// When PGB Light quits: switch on the cues marked "Beim Beenden aktivieren"
 // and keep sending for the fade (at most 1.5 s), then save.
 async function shutdownLight() {
   if (dailyTestRun) endDailyTest("interrupted",{reason:"PGB Light wurde geschlossen."});
   if (!session || incidentFrames) return;
   let fade = -1;
-  try { fade = lightkeyWorkspace?.shutdown() ?? -1; } catch {}
-  const endScene = state.cues.findIndex(cue => cue.shutdown);
-  if (endScene >= 0) {
-    state.blackout = false;
-    playCue(endScene);
-    fade = Math.max(fade, state.cues[endScene].fade);
-  }
+  try {
+    // An end scene from the former scene page also ends a blackout and the music show, as before.
+    if (lightkeyWorkspace.hasEndScene) { musicWorkspace?.stop(); state.blackout = false; lightkeyWorkspace.setLive(true); }
+    fade = lightkeyWorkspace.shutdown();
+  } catch {}
   if (fade < 0) return;
   await new Promise(resolve => setTimeout(resolve, Math.min(1500, Math.max(250, fade * 1000 + 150))));
   await transmit().catch(() => {});
@@ -3890,46 +2838,19 @@ Object.defineProperty(window,"pgbFlushShow",{value:async()=>{
   await Promise.all([dailyHistory.flush(),remoteWorkspace.flush()]);
 }});
 void remoteWorkspace.initialize().catch(error=>status(error.message,"error"));
-field("preview-draft").addEventListener("click",()=>{stopSimulation();simulateDraft=true;renderPreview(draftLights);});
-field("preview-play").addEventListener("click",playSimulation);
-field("preview-stop").addEventListener("click",()=>{stopSimulation();renderStageOutput();});
-form.addEventListener("input",()=>{if (workstation?.mode==="remote") remoteWorkspace.schedule();});
 window.lichtregie?.onCommand?.(id=>{
   const nativeEdit=new Map([["edit.undo","undo"],["edit.redo","redo"],["edit.select-all","selectAll"]]).get(id);
   if (nativeEdit && document.activeElement?.closest(textEntry)) document.execCommand(nativeEdit);
   else commands.run(id,"menu");
 });
 field("live-keyboard").addEventListener("click",event=>{
-  if (!event.isTrusted || !session || busy || incidentFrames || view!=="live" || arrangingCues || tester || !window.lichtregie?.platform) return;
+  if (!event.isTrusted || !session || busy || incidentFrames || view!=="live" || tester || !window.lichtregie?.platform) return;
   liveKeyboardArmed=!liveKeyboardArmed;
   renderTransport();
   if (liveKeyboardArmed) root.querySelector("main").focus({preventScroll:true});
 });
 window.addEventListener("blur",disarmLiveKeyboard);
 document.addEventListener("visibilitychange",()=>{ if (document.hidden) disarmLiveKeyboard(); });
-const programmerEntry=field("programmer-entry");
-programmerEntry.title="Alt + Pfeiltaste ruft zuvor ausgeführte Befehle ab.";
-const commandHistory=[];
-let commandCursor=0;
-field("programmer-examples").replaceChildren(...programmerExamples.map(example=>new Option(example)));
-field("programmer-input").addEventListener("submit",async event=>{
-  event.preventDefault();
-  if (!programmerEntry.value.trim()) return;
-  try {
-    const result=runProgrammerCommand(programmerEntry.value.trim());
-    field("programmer-result").textContent=result instanceof Promise ? await result : result;
-    if (commandHistory.at(-1)!==programmerEntry.value) commandHistory.push(programmerEntry.value);
-    if (commandHistory.length>32) commandHistory.shift();
-    commandCursor=commandHistory.length;
-    programmerEntry.value="";
-  } catch(error) { field("programmer-result").textContent=error.message; }
-});
-programmerEntry.addEventListener("keydown",event=>{
-  if (event.isComposing || !commandHistory.length || !event.altKey || !["ArrowUp","ArrowDown"].includes(event.key)) return;
-  event.preventDefault();
-  commandCursor=clamp(0,commandCursor+(event.key==="ArrowUp"?-1:1),commandHistory.length);
-  programmerEntry.value=commandHistory[commandCursor] || "";
-});
 const accent = field("accent");
 try {
   const stored = localStorage.getItem("pgb-light-accent");
@@ -3942,19 +2863,17 @@ accent.addEventListener("change",()=>{
 });
 field("project-save-state").textContent = restoredState ? "Lokal gespeichert" : "Neues Projekt";
 for (const [control, icon] of Object.entries({
-  "live-tab":"play", "setup-tab":"faders", "patch-tab":"patch", "library-open":"library",
-  "inventory-open":"box", "settings-tab":"settings", go:"play", back:"arrowLeft", "new-cue":"plus",
-  "stage-layout":"map", "dmx-refresh":"refresh", "dmx-configure":"settings", "dmx-assignment-probe":"check", update:"refresh",
+  "live-tab":"play", "design-tab":"palette", "patch-tab":"patch", "library-open":"library",
+  "inventory-open":"box", "settings-tab":"settings",
+  "dmx-refresh":"refresh", "dmx-configure":"settings", "dmx-assignment-probe":"check", update:"refresh",
   "project-export":"download", "project-import":"upload", "project-restore":"history",
-  "hardware-usb":"plug", "hardware-print":"print", "stop-fade":"stop",
-  "layout-cues":"patch", "empty-icon":"play", "empty-setup":"faders", "live-add-cue":"plus", "live-output-settings":"plug"
+  "hardware-usb":"plug", "hardware-print":"print"
 })) attachIcon(field(control), icon);
 for (const label of root.querySelectorAll("[data-dmx-path-icon]")) attachIcon(label, label.dataset.dmxPathIcon);
 field("hardware-usb").addEventListener("click", () => showView("outputs"));
-field("live-output-settings").addEventListener("click", () => showView("outputs"));
 field("hardware-print").addEventListener("click", () => printCenter.open({report:"calibration"}));
-field("stage-edit").addEventListener("click", () => { setStageMode("2d"); setPlanEditing(true); status("Raum und Bühnenobjekte bearbeitest du jetzt direkt in der 2D- oder 3D-Ansicht."); });
 field("test-device").addEventListener("click", toggleTest);
+field("test-fixture").addEventListener("change", event => { selected = new Set([state.fixtures.findIndex(fixture => fixture.id === event.target.value)]); renderSelection(); });
 field("test-apply").addEventListener("click", setRawTestValue);
 field("test-reset").addEventListener("click", async () => {
   const test = tester;
@@ -3963,21 +2882,9 @@ field("test-reset").addEventListener("click", async () => {
   tester.allowed.clear();
   tester.raw = {};
   tester.light = newLight();
-  renderLevels();
+  renderTest();
 });
 field("test-channel").addEventListener("change", renderStageOutput);
-field("preset-add").addEventListener("click", () => showForm("Preset speichern", [
-  ["name", "Presetname", "", {required: true, maxLength: 40}],
-  ["kind", "Speichern", "all", [["all", "Alle Gerätewerte"], ["level", "Helligkeit"], ["color", "Farbe"], ["position", "Position"]]]
-], ({name, kind}) => {
-  const clean = cleanText(name, 40);
-  if (!clean) throw Error("Gib einen Namen für das Preset ein.");
-  invalidatePatchHistory();
-  const lights = Object.fromEntries([...selected].map(index => [state.fixtures[index].id, cloneLight(draftLights[index])]));
-  state.presets.push({name: clean, kind, lights});
-  persist();
-  renderPresets();
-}));
 field("project-export").addEventListener("click", exportProject);
 field("project-import").addEventListener("click", () => field("project-file").click());
 field("project-file").addEventListener("change", async event => {
@@ -4000,7 +2907,7 @@ document.addEventListener("keydown", event => {
     finishTest();
     render();
   }
-  if (event.repeat && ["Enter"," "].includes(event.key) && event.target.closest?.("[data-go],[data-back],[data-black],[data-scene-index],[data-additional-incident]")) {
+  if (event.repeat && ["Enter"," "].includes(event.key) && event.target.closest?.("[data-black],[data-additional-incident]")) {
     event.preventDefault();return;
   }
   if (event.repeat || event.defaultPrevented || !event.isTrusted) return;
@@ -4008,10 +2915,10 @@ document.addEventListener("keydown", event => {
   if (!shortcut) return;
   const target=Object.entries(keyboard.active().bindings).find(([,keys])=>keys.includes(shortcut));
   if (shortcut === "F1" && !target && !keyboard.learning() && !appLock?.locked && view !== "help" && !root.querySelector("dialog[open]")) {
-    const helpChapter = {start:"start",overview:"arbeitsplatz",live:"live",setup:"programmer",patch:"patch",outputs:"ausgabe",
-      lightkey:"lightkey",ambient:"ambient",music:"musik",protocols:"protokolle",events:"veranstaltungen",settings:"desktop",
+    const helpChapter = {start:"start",overview:"arbeitsplatz",live:"live",build:"programmer",patch:"patch",outputs:"ausgabe",
+      ambient:"ambient",music:"musik",protocols:"protokolle",events:"veranstaltungen",settings:"desktop",
       projects:"projekte",cloud:"cloud",streamdeck:"streamdeck-connect",assistant:"assistent",notices:"stoerungen",
-      incident:"sicherheit","safety-guide":"sicherheit",stage:"raum",cues:"szenen",presets:"szenen",effects:"szenen"};
+      incident:"sicherheit","safety-guide":"sicherheit",stage:"raum"};
     const activeRoute = field("workspace-nav").querySelector('[aria-current="page"]')?.dataset.route;
     event.preventDefault();
     openHelp(helpChapter[activeRoute] ?? helpChapter[view] ?? "start");
@@ -4023,9 +2930,6 @@ document.addEventListener("keydown", event => {
 function setNavMode(mode) {
   root.dataset.navMode=mode;
   workspace.setSimple(mode!=="all");
-  const cueFormSlot = field(mode==="all" ? "scene-form-slot" : "quick-scene-form");
-  if (form.parentElement!==cueFormSlot) cueFormSlot.append(form);
-  updateLiveStage();
   if (field("pro-view")) field("pro-view").checked=mode==="all";
   try { localStorage.setItem("pgb-light-nav-mode",mode); } catch {}
 }
@@ -4105,28 +3009,29 @@ function groupAimRows() {
 const selectedTarget=()=>state.aimTargets?.find(item=>`t:${item.id}`===roomSelection) ?? null;
 function stageViewOutputs() {
   const live=[...stageOutputs.values()].some(item=>item.live);
-  if (live) return {outputs:withHeads(stageOutputs,fixture=>workstation?.mode==="remote" && !previewSkipped.has(fixture.id) ?
-    previewFrames?.[fixture.universe] : session?.destinations.some(output=>output.universe===fixture.universe) ? session.lastFrames[fixture.universe] : null),
-  note:"Zeigt die laufende DMX-Ausgabe."};
-  // Without DMX output: show what the programmer / current scene would send.
+  if (live) return {outputs:withHeads(stageOutputs,fixture=>session?.destinations.some(output=>output.universe===fixture.universe) ? session.lastFrames[fixture.universe] : null),
+    note:"Zeigt die laufende DMX-Ausgabe."};
+  // Without DMX output: show what the desk shows in its preview.
   try {
-    const {frames}=previewUniverseLevels({...state,lights:draftLights,master:state.master,blackout:false},0);
+    const {frames}=previewUniverseLevels({...state,lights:lightkeyWorkspace.previewLights(state.fixtures),master:state.master,blackout:false},0);
     const outputs=new Map();
     state.fixtures.forEach(fixture=>{
       const frame=frames[fixture.universe];
       if (!frame) return;
       outputs.set(fixture.id,frameOutput(fixture,frame));
     });
-    return {outputs:withHeads(outputs,fixture=>frames[fixture.universe]),note:"Vorschau aus dem Programmer – DMX-Ausgabe ist aus."};
+    return {outputs:withHeads(outputs,fixture=>frames[fixture.universe]),note:"Vorschau aus dem Lichtpult – DMX-Ausgabe ist aus."};
   } catch {
     return {outputs:new Map(),note:"Keine Vorschau möglich. Starte die DMX-Ausgabe, um die Lichtstimmung zu sehen."};
   }
 }
+// Cues with fades and effects move on while the stage page is open without DMX output.
+setInterval(()=>{ if (view==="stage" && !session) scheduleStageView(); },100);
 function scheduleStageView() {
-  if (!stageView || stageMode==="plan" || stageViewFrame) return;
+  if (!stageView || stageViewFrame) return;
   stageViewFrame=requestAnimationFrame(()=>{
     stageViewFrame=0;
-    if (stageMode==="plan" || field("setup").hidden) return;
+    if (field("stage").hidden) return;
     const fixtures=stageViewFixtures();
     const {outputs,note}=stageViewOutputs();
     const targets=state.aimTargets ?? [];
@@ -4148,20 +3053,14 @@ function scheduleStageView() {
 function setStageMode(mode) {
   stageMode=mode;
   for (const control of document.querySelectorAll("[data-stage-mode]")) control.setAttribute("aria-pressed",String(control.dataset.stageMode===mode));
-  const plan=mode==="plan";
-  if (!plan && layoutMode) setLayoutMode(false);
-  document.querySelector(".pgb-stage-scroll").hidden=!plan;
-  field("stage-view-wrap").hidden=plan;
-  field("stage-layout").disabled=!plan;
-  field("stage-zoom").disabled=!plan;
   stageViewSignature="";
   if (field("room-cameras")) field("room-cameras").hidden=mode!=="3d";
   for (const node of document.querySelectorAll("[data-plan-2d]")) node.hidden=mode!=="2d";
-  void stageView.setMode(plan ? null : mode).then(scheduleStageView);
+  void stageView.setMode(mode).then(scheduleStageView);
   try { localStorage.setItem("pgb-light-stage-mode",mode); } catch {}
 }
 for (const control of document.querySelectorAll("[data-stage-mode]")) control.addEventListener("click",()=>setStageMode(control.dataset.stageMode));
-try { const saved=localStorage.getItem("pgb-light-stage-mode"); if (["2d","front","3d"].includes(saved)) setStageMode(saved); } catch {}
+setStageMode((()=>{ try { const saved=localStorage.getItem("pgb-light-stage-mode"); return ["2d","front","3d"].includes(saved) ? saved : "2d"; } catch { return "2d"; } })());
 
 // Plan editor: view settings of this computer (grid, snapping, layers) and the editing mode.
 const planViewKey="pgb-light-plan-view";
@@ -4391,7 +3290,7 @@ function drawInterfaceRoute() {
   rememberRoom();
   roomSelection = `o:${state.overlays.length}`;
   state.overlays.push(...route);
-  showView("setup");
+  showView("stage");
   setStageMode("2d");
   setPlanEditing(true);
   roomSelection = `o:${state.overlays.length - route.length}`;
@@ -4497,17 +3396,8 @@ function savePositions(suggestion,ready) {
   showForm("Positionspreset speichern",[["name","Presetname",suggestion,{required:true,maxLength:40}]],({name})=>{
     const rows=ready();
     if (state.locked) throw Error("Dieses Projekt ist schreibgeschützt.");
-    if (usesLightkey()) {
-      // Shows from Lightkey play their own presets, so the position is stored there.
-      const saved=lightkeyWorkspace.savePositions(name,rows.map(({fixture,result})=>({fixture:fixture.id,position:info=>lightkeyPosition(result,info)})));
-      status(`Positionspreset „${saved.name}“ mit ${saved.count} Gerät(en) unter „Presets“ gespeichert. Die DMX-Ausgabe bleibt unverändert.`);
-      return;
-    }
-    invalidatePatchHistory();
-    const preset=savePositionPreset(state.presets,name,rows.map(({fixture,result})=>[fixture.id,result]));
-    persist();
-    renderPresets();
-    status(`Positionspreset „${preset.name}“ mit ${rows.length} Gerät(en) gespeichert. Die DMX-Ausgabe bleibt unverändert.`);
+    const saved=lightkeyWorkspace.savePositions(name,rows.map(({fixture,result})=>({fixture:fixture.id,position:info=>lightkeyPosition(result,info)})));
+    status(`Positionspreset „${saved.name}“ mit ${saved.count} Gerät(en) unter „Presets“ gespeichert. Die DMX-Ausgabe bleibt unverändert.`);
   },({dialog})=>{
     const note=document.createElement("p");
     note.className="lp-caption";
@@ -4813,52 +3703,29 @@ function draftAllowed() {
   if (state.locked) throw Error("Dieses Projekt ist schreibgeschützt.");
   if (incidentFrames || tester || busy) throw Error("Beende zuerst den Gerätetest oder den laufenden Vorgang.");
 }
-function applySceneDraft({name,fade,changes}) {
-  draftAllowed();
-  const keep=selected;
-  for (const {indexes,patch} of changes) { selected=new Set(indexes); editLight(patch); }
-  selected=keep;
-  renderSelection();
-  nameInput.value=name;
-  fadeInput.value=String(fade);
-  status(`Vorschlag „${name}“ steht im Programmer. Prüfe ihn und speichere ihn als Szene.`);
-}
-function applyOrderDraft({name,scenes}) {
-  draftAllowed();
-  if (state.cueLists.length>=31) throw Error("Dieses Projekt enthält bereits 32 Cue-Listen.");
-  const cues=scenes.slice(0,cueLimit).map(scene=>{
-    const existing=scene.cue===null ? null : state.cues[scene.cue];
-    if (existing) return {name:scene.name,fade:existing.fade,lights:cloneLook(existing.lights)};
-    const lights=state.fixtures.map(()=>newLight());
-    for (const {indexes,patch} of scene.changes) for (const index of indexes) changeLight(lights[index],state.fixtures[index],patch);
-    return {name:scene.name,fade:scene.fade,lights};
-  });
-  if (!selectCueList({id:crypto.randomUUID(),revision:1,name,cues})) throw Error("Die Liste wurde nicht angelegt, weil der Programmer noch ungespeicherte Werte enthält.");
-  status(`Cue-Liste „${name}“ mit ${cues.length} Szenen angelegt. Prüfe jede Szene vor dem Einsatz.`);
-}
 const lightkeyChanges=changes=>changes.map(({indexes,patch})=>({fixtures:indexes.map(index=>state.fixtures[index].id),...patch}));
-function openSceneDraft(lightkey=false) {
-  void aiDialogs.openScene({fixtures:state.fixtures,target:lightkey ? "Als Cue-Taste anlegen" : "In den Programmer übernehmen",onApply:draft=>{
-    if (!lightkey) return applySceneDraft(draft);
+function openSceneDraft() {
+  void aiDialogs.openScene({fixtures:state.fixtures,target:"Als Cue-Taste anlegen",onApply:draft=>{
     draftAllowed();
     const page=localize("Entwürfe");
     lightkeyWorkspace.addLooks({page,looks:[{name:draft.name,fade:draft.fade,cue:null,changes:lightkeyChanges(draft.changes)}]});
     status(`Cue „${draft.name}“ auf der Seite „${page}“ angelegt. Er ist noch nicht eingeschaltet.`);
   }});
 }
-function openOrderDraft(lightkey=false) {
-  const cues=lightkey ? lightkeyWorkspace.cueNames() : state.cues;
+function openOrderDraft() {
+  const cues=lightkeyWorkspace.cueNames();
   void aiDialogs.openOrder({fixtures:state.fixtures,cues,limit:cueLimit,onApply:({name,scenes})=>{
-    if (!lightkey) return applyOrderDraft({name,scenes});
     draftAllowed();
-    const created=lightkeyWorkspace.addLooks({page:name,looks:scenes.map(scene=>({name:scene.name,fade:scene.fade,
+    const created=lightkeyWorkspace.addLooks({page:name,list:true,looks:scenes.map(scene=>({name:scene.name,fade:scene.fade,
       cue:scene.cue===null ? null : cues[scene.cue].id,changes:lightkeyChanges(scene.changes)}))});
-    status(`Seite „${name}“ mit ${scenes.length} Tasten angelegt, davon ${created} neue Cues. Nichts davon ist eingeschaltet.`);
+    status(`Seite „${name}“ mit ${scenes.length} Tasten und einem Ablauf für GO angelegt, davon ${created} neue Cues. Nichts davon ist eingeschaltet.`);
   }});
 }
 function openCheckResult(action) {
-  if (action==="stage") { showView("setup"); setStageMode("2d"); return; }
-  showView({patch:"patch",outputs:"outputs"}[action] ?? "setup");
+  if (action==="stage") { showView("stage"); setStageMode("2d"); return; }
+  if (action==="cues") return openPlay();
+  if (action==="presets") return openBuild();
+  showView({patch:"patch",outputs:"outputs"}[action] ?? "stage");
 }
 function applyFloorPlan({size,background,outerWalls,objects}) {
   if (state.locked) throw Error("Dieses Projekt ist schreibgeschützt.");
@@ -4878,8 +3745,6 @@ function applyFloorPlan({size,background,outerWalls,objects}) {
 }
 field("ai-scene").addEventListener("click",()=>openSceneDraft());
 field("ai-order").addEventListener("click",()=>openOrderDraft());
-field("ai-scene-lightkey").addEventListener("click",()=>openSceneDraft(true));
-field("ai-order-lightkey").addEventListener("click",()=>openOrderDraft(true));
 field("ai-check").addEventListener("click",()=>void aiDialogs.openCheck({findings:checkProject(state),open:openCheckResult}));
 field("ai-device").addEventListener("click",()=>aiDialogs.openDevicePhoto({fixtures:state.fixtures,selected:state.fixtures[[...selected][0]]?.id,
   profiles:()=>library.getProfiles(),openProfile:profile=>library.open({page:"patch",profileId:profile.id,revision:profile.revision})}));
@@ -4933,14 +3798,13 @@ function syncProjectLock() {
 }
 function projectSnapshot() {
   ensureShowIds(state);
-  return JSON.parse(JSON.stringify({...state, lights: destination || state.lights}));
+  return JSON.parse(JSON.stringify(state));
 }
 function openLibraryProject(project,{keepView=false}={}) {
   const restored=restoreProject(project);
   if (!restored) throw Error("Das Projekt ist beschädigt und kann nicht geöffnet werden.");
   invalidatePatchHistory();
   reloadProject(ensureShowIds(restored));
-  lightkeyWorkspace?.reload(state.lightkey);
   syncProjectLock();
   updateWorkspaceStatus();
   render();
@@ -4969,7 +3833,7 @@ syncProjectLock();
 void projectLibrary.initialize().then(()=>{
   syncProjectLock();
   if (view==="live" && appLock?.mode!=="live" && !session) {
-    if (state.cues.length || usesLightkey()) openPlay();
+    if (lightkeyWorkspace.inUse) openPlay();
     else showView("start");
   }
   void syncLoginOption().then(()=>{
@@ -4979,7 +3843,6 @@ void projectLibrary.initialize().then(()=>{
 });
 renderRig();
 renderAddAddress();
-renderCues();
 renderDmx();
 refreshInventory();
 

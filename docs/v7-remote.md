@@ -4,9 +4,9 @@
 
 1. Melde dich auf dem Gemeinderechner unter **Verwaltung → Synchronisationszentrum** mit dem vorhandenen Firebase-Konto an. Verwende die Organisations- und Projekt-ID, die beim Konto hinterlegt sind.
 2. Erstelle dort eine erste Cloud-Fassung aus der vorhandenen Gemeinde-Show. Eine vorhandene Fassung kannst du bewusst als Offline-Projekt öffnen oder die eingegangene Revision mit den eigenen Änderungen vergleichen. Alternativ überträgst du eine unter **Projekte und Arbeitsplätze** exportierte `.pgblight`-Datei.
-3. Öffne zu Hause den Cloud-Entwurf, eine heruntergeladene Freigabe oder die Projektdatei. Dadurch wechselt PGB Light in die Remote-Programmierung. **Projekte und Arbeitsplätze** führt die lokal verfügbaren Projekte und ihre Revisionen. Der Programmer verwendet die echten Patch-Daten und die mitgelieferten Profilversionen.
-4. Bearbeite Szenen, Presets, Cue-Listen, Bühnenobjekte, Gerätegruppen, Effektwerte und Szenentasten. Im Programmer kannst du Helligkeit, Farbe und Position auch über die Befehlszeile oder gespeicherte Programmiermakros setzen. Ein Tastenprofil kannst du mit dem Projekt speichern und auf einem anderen Rechner bewusst lokal importieren.
-5. Die **Simulation** zeigt die mit den gespeicherten Werten berechnete 2D-Vorschau. Die Wiedergabe verwendet die gespeicherte Cue-Reihenfolge und Überblendzeit. Jeder Cue bleibt nach seiner Überblendung eine Sekunde sichtbar. Anzeige und Geräte-Tooltips beruhen auf berechneten Werten. Als Sondergeräte oder Schutzpfade klassifizierte Geräte werden in der Vorschau einzeln gekennzeichnet.
+3. Öffne zu Hause den Cloud-Entwurf, eine heruntergeladene Freigabe oder die Projektdatei. Dadurch wechselt PGB Light in die Remote-Programmierung. **Projekte und Arbeitsplätze** führt die lokal verfügbaren Projekte und ihre Revisionen. Das Lichtpult verwendet die echten Patch-Daten und die mitgelieferten Profilversionen.
+4. Bearbeite Presets, Cues, Live-Seiten, Bühnenobjekte, Gerätegruppen und Effekte im Lichtpult. Ein Tastenprofil kannst du mit dem Projekt speichern und auf einem anderen Rechner bewusst lokal importieren.
+5. Das Lichtpult zeigt die **Vorschau** der Cues mit ihren Überblendungen, **Bühne und Raum** dieselbe Stimmung in 2D, von vorne und in 3D. Physische DMX-Ausgabe ist dabei gesperrt.
 6. Speichere eine explizite Revision, dupliziere das Projekt oder importiere eine Datei als neue lokale Revision derselben Projekt-ID. Archivierte Projekte bleiben in der Liste. Für den Datenaustausch kannst du jeden gespeicherten Stand exportieren.
 
 ## Synchronisieren und freigeben

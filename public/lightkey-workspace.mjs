@@ -6,7 +6,9 @@ import {importLightkeyProject} from "./lightkey-import.mjs";
 import {createLightkeyControl} from "./lightkey-control.mjs";
 import {createPaletteEditor} from "./lightkey-palette.mjs";
 import {curveNames, effectTemplates, fanValues} from "./lightkey-effects.mjs";
-import {controllable, fixturePixels, mapFromMode} from "./lightkey-fixtures.mjs";
+import {fixturePixels, mapFromMode} from "./lightkey-fixtures.mjs";
+import {adoptPatch, convertScenes, deskLight, mergePrograms, newCue, plainCues, sceneToPreset, simpleLight} from "./desk-convert.mjs";
+import {newLight} from "./show-model.mjs";
 import {button, el, field, hex, iconButton, named, read, rgb, slider, uid} from "./lightkey-ui.mjs";
 import {attachIcon as attachIconTo} from "./icons.mjs";
 import {colorWheel, positionPad} from "./lightkey-controls.mjs";
@@ -40,7 +42,7 @@ function writeStore(key, value) {
   try { localStorage.setItem(key, JSON.stringify(value)); } catch {/* Storage full or blocked: state is not remembered. */}
 }
 
-export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowed, applyImport, profileMode, visible, dialog, status, liveAllowed, request, reservedKey = () => false, startOutput = null, openTouch, menuNodes = [], onTabChange = () => {}}) {
+export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowed, applyImport, profileMode, visible, dialog, status, liveAllowed, openPatch = () => {}, request, reservedKey = () => false, startOutput = null, stopOutput = () => {}, extras = null, menuNodes = [], onTabChange = () => {}, onConverted = () => {}}) {
   host.classList.add("lk-desk");
   let program = normalizeLightkey(getState().lightkey) ?? emptyProgram();
   const engine = createLightkeyEngine(program);
@@ -49,6 +51,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
   let activePane = 0;
   let editing = false;
   let selectedButton = null;
+  let shownButton = null;
   let selection = new Set();
   let cell = "all";
   let editingPreset = null;
@@ -62,6 +65,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
   let ambientFrame = 0;
   let lastAmbient = "";
   let touchRevision = 0;
+  let sceneCache = null;
   // How the window is divided: with palette or without, and the height of the preview.
   const desk = {live: {side: false, share: .3}, edit: {side: true, share: .46}};
   const storedDesk = readStore(deskKey);
@@ -71,7 +75,8 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
   }
   const area = () => desk[tab === "live" && !editing ? "live" : "edit"];
 
-  const persist = () => { touchRevision++; program.settings.bpm = engine.bpm; save(program); };
+  // sync: the desk only followed the patch, nobody edited anything.
+  const persist = (sync = false) => { touchRevision++; sceneCache = null; program.settings.bpm = engine.bpm; save(program, sync === true); };
   const isLocked = () => lock.on;
   const cuesLocked = () => lock.on && lock.cues;
   const control = createLightkeyControl({engine, getProgram: () => program, selectPage: id => showPage(id), request, save: () => persist(), isLocked: cuesLocked});
@@ -82,14 +87,14 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
   const fixturePosition = uuid => { const fixture = lichtregieFixture(uuid); return {x: fixture?.x ?? 0, y: fixture?.y ?? 0}; };
   const cellsOf = uuid => Math.max(1, Math.trunc(program.fixtures[uuid]?.cells ?? 1));
 
-  /** Keeps pixel counts (and maps of PGB Light fixtures) in step with the patch. */
+  /** Every fixture of the patch is in the desk; scenes of the former scene pages become cues. */
   function syncFixtures() {
-    let dirty = false;
+    let dirty = adoptPatch(program, getState().fixtures) > 0;
     for (const info of Object.values(program.fixtures)) {
       const fixture = getState().fixtures.find(item => item.id === info.fixture);
       const mode = fixture && profileMode(fixture);
       if (!mode) continue;
-      const pixels = fixturePixels(fixture, mode).length;
+      const pixels = mode.simple ? 0 : fixturePixels(fixture, mode).length;
       const cells = pixels > 1 ? pixels : 1;
       if ((info.cells ?? 1) !== cells) { info.cells = cells; dirty = true; }
       if (info.native) {
@@ -98,27 +103,13 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
       }
     }
     if (!program.settings.id) { program.settings.id = uid(); dirty = true; }
-    if (dirty) { engine.setProgram(program); persist(); }
-  }
-
-  /** Makes fixtures patched in PGB Light usable in the Lightkey area. */
-  function adoptFixtures() {
-    const used = new Set(Object.values(program.fixtures).map(info => info.fixture));
-    let added = 0;
-    for (const fixture of getState().fixtures) {
-      if (used.has(fixture.id)) continue;
-      const mode = profileMode(fixture);
-      if (!mode) continue;
-      const map = mapFromMode(mode);
-      const pixels = fixturePixels(fixture, mode).length;
-      if (!controllable(map, pixels > 1 ? [pixels] : [])) continue;
-      program.fixtures[uid()] = {fixture: fixture.id, name: fixture.name, map, cells: pixels > 1 ? pixels : 1, native: true};
-      added += 1;
+    const converted = convertScenes(getState(), program, localize);
+    if (converted.scenes || converted.presets) {
+      dirty = true;
+      if (!panes.some(id => program.pages.some(page => page.id === id))) panes = [program.pages[0]?.id ?? null];
+      onConverted(converted);
     }
-    engine.setProgram(program);
-    persist();
-    status(added ? `${added} Geräte aus dem Patch übernommen. Sie stehen jetzt in der Design-Ansicht.` : "Alle steuerbaren Geräte aus dem Patch sind bereits übernommen.");
-    render();
+    if (dirty) { engine.setProgram(program); persist(true); }
   }
 
   const palette = createPaletteEditor({getProgram: () => program, engine, persist, render: () => render(), status, getSelection: () => [...selection],
@@ -132,7 +123,8 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     ["live", "Live", "play", "Cues, Fader und Cuelisten auf Live-Seiten auslösen"],
     ["design", "Design", "stage", "Geräte einstellen, auffächern und als Preset speichern"],
     ["palette", "Preset bearbeiten", "palette", "Presets, Sequenzen und Effekte schalten und bearbeiten"],
-    ["control", "Tasten und MIDI", "keyboard", "MIDI, Tasten und OSC zuordnen"]
+    ["control", "Tasten und MIDI", "keyboard", "MIDI, Tasten und OSC zuordnen"],
+    ...(extras ? [["extras", "Gruppen und iPad", "faders", "Gruppenmaster, Raumlicht, Live-Tasten und iPad-Steuerung"]] : [])
   ].map(([key, label, icon, hint]) => {
     const node = button(label, () => { tab = key; render(); }, "", icon);
     node.setAttribute("role", "tab");
@@ -158,14 +150,10 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
   const freezeButton = button("Freeze", () => { engine.setFreeze(!engine.frozen); render(); }, "", "pause");
   freezeButton.title = localize("Hält die Ausgabe an");
   const liveButton = button("Auf DMX ausgeben", () => {
-    if (!live && !liveAllowed()) {
-      // One button instead of two: start the DMX output right here, then send the cues.
-      if (startOutput) { void startOutput().then(() => { if (liveAllowed()) { live = true; render(); } }); return; }
-      status("Starte zuerst die DMX-Ausgabe. Lightkey-Cues werden dann über die geprüfte Lichtregie-Ausgabe gesendet.", "warning");
-      return;
-    }
-    live = !live;
-    render();
+    // One button for one thing: the desk is on stage as long as the DMX output runs.
+    if (live && liveAllowed()) stopOutput();
+    else if (liveAllowed()) { live = true; render(); }
+    else startOutput?.();
   }, "lk-live-toggle", "plug");
   const lockButton = button("Sperren", async () => {
     if (appLocked) return status("PGB Light ist gesperrt. Entsperre zuerst über das Schloss oben rechts.", "warning");
@@ -174,16 +162,16 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
   }, "lk-lock", "lock");
   const keysButton = button("Tastenkürzel", () => { closeMenu(); showShortcuts(); }, "", "keyboard");
   const settingsButton = button("Einstellungen", () => { closeMenu(); showSettings(); }, "", "settings");
-  const adoptButton = button("Geräte aus dem Patch übernehmen", () => { closeMenu(); adoptFixtures(); }, "", "plus");
   // Rarely used functions live in a menu so the toolbar stays calm.
   const menu = el("div", "", "lk-menu");
   menu.hidden = true;
   menu.setAttribute("role", "menu");
-  for (const node of [importButton, reportButton, adoptButton, keysButton, settingsButton]) { node.setAttribute("role", "menuitem"); menu.append(node); }
-  if (openTouch) {
-    const tablet = button("iPad-Steuerung",()=>{closeMenu();openTouch();},"","monitor");
-    tablet.setAttribute("role","menuitem");
-    menu.append(tablet);
+  for (const node of [importButton, reportButton, keysButton, settingsButton]) { node.setAttribute("role", "menuitem"); menu.append(node); }
+  if (extras) {
+    // Also reachable while the desk is locked and the tabs are hidden.
+    const more = button("Gruppen und iPad", () => { closeMenu(); tab = "extras"; render(); }, "", "faders");
+    more.setAttribute("role", "menuitem");
+    menu.append(more);
   }
   const moreButton = button("Optionen", () => { menu.hidden ? openMenu() : closeMenu(); }, "lk-more", "more");
   moreButton.setAttribute("aria-haspopup", "menu");
@@ -228,6 +216,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
   const body = el("div", "", "lk-body");
   const pane = el("section", "", "lk-lower");
   pane.append(bar, body);
+  if (extras) pane.append(extras);
   left.append(preview.node, divider.node, pane);
   const side = el("div", "", "lk-side-slot");
   const main = el("div", "", "lk-main");
@@ -240,8 +229,8 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     lock = {...lock, on};
     writeStore(lockKey, lock);
     engine.setLocked(on);
-    if (on) { editing = false; selectedButton = null; if (tab !== "live") tab = "live"; }
-    if (!quiet) status(on ? "Lightkey-Bereich gesperrt. Zum Entsperren auf „Gesperrt“ klicken." : "Sperre aufgehoben.");
+    if (on) { editing = false; selectedButton = null; if (tab !== "extras") tab = "live"; }
+    if (!quiet) status(on ? "Lichtpult gesperrt. Zum Entsperren auf „Gesperrt“ klicken." : "Sperre aufgehoben.");
     render();
   }
 
@@ -253,10 +242,10 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     const {counts} = result.report;
     if (ask) {
       const question = `${counts.fixtures} Geräte, ${counts.presets} Presets, ${counts.sequences} Sequenzen, ${counts.cues} Cues und ${counts.pages} Live-Seiten aus „${fileName}“ übernehmen?`;
-      if (!window.confirm(localize(question) + "\n\n" + localize("Die Geräte werden mit ihren Lightkey-Adressen gepatcht. Bestehende Lichtregie-Geräte und -Szenen bleiben erhalten."))) return false;
+      if (!window.confirm(localize(question) + "\n\n" + localize("Die Geräte werden mit ihren Lightkey-Adressen gepatcht. Vorhandene Geräte, Cues und Seiten bleiben erhalten."))) return false;
     }
     const applied = applyImport(result);
-    program = normalizeLightkey(result.lightkey);
+    program = mergePrograms(program, normalizeLightkey(result.lightkey));
     const {classes, ...summary} = result.report;
     program.source = {...program.source, report: summary};
     program.fixtures = Object.fromEntries(Object.entries(program.fixtures).filter(([, item]) => applied.has(item.fixture)));
@@ -328,7 +317,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
 
   // Settings
   function showSettings() {
-    dialog("Lightkey-Bereich einstellen", [
+    dialog("Lichtpult einstellen", [
       ["restore", "Beim Start den letzten Zustand wiederherstellen (aktive Cues, Presets, Fader, Master, Tempo)", program.settings.restoreState !== false, {type: "checkbox"}],
       ["lockCues", "Beim Sperren auch Cues, Fader und externe Steuerung sperren", lock.cues === true, {type: "checkbox"}]
     ], ({restore, lockCues}) => {
@@ -338,11 +327,6 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
       persist();
       saveState();
       render();
-    }, ({actions}) => {
-      const adopt = button("Geräte aus dem Patch übernehmen", () => adoptFixtures(), "", "plus");
-      adopt.disabled = isLocked();
-      adopt.title = localize("Macht in PGB Light gepatchte Geräte im Lightkey-Bereich steuerbar, auch ohne Lightkey-Import.");
-      actions.prepend(adopt);
     });
   }
 
@@ -440,11 +424,11 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
       li.append(head, el("p", text), row);
       steps.append(li);
     };
-    step("bulb", "Geräte bereitstellen", "Importiere ein Lightkey-Projekt mit Geräten, Presets und Live-Seiten – oder nutze die Geräte, die du in PGB Light gepatcht hast.", hasFixtures,
-      button("Lightkey-Projekt importieren", () => fileInput.click(), "lk-primary", "upload"), button("Geräte aus dem Patch übernehmen", () => adoptFixtures(), "", "plus"));
+    step("bulb", "Geräte bereitstellen", "Trage deine Scheinwerfer im Patch ein, sie stehen dann sofort im Pult. Hast du schon ein Lightkey-Projekt, importiere es mit allen Geräten, Presets und Live-Seiten.", hasFixtures,
+      button("Patch öffnen", () => openPatch(), hasFixtures ? "" : "lk-primary", "patch"), button("Lightkey-Projekt importieren", () => fileInput.click(), "", "upload"));
     step("palette", "Looks bauen", "Stelle in der Design-Ansicht Farbe, Dimmer und Position ein und speichere sie als Preset. Für Bewegung gibt es fertige Effekte.", hasPresets,
       button("Design öffnen", () => { tab = "design"; render(); }, hasFixtures && !hasPresets ? "lk-primary" : "", "stage"));
-    step("play", "Live-Seite anlegen", "Lege eine Seite an und mache aus aktiven Presets Cue-Tasten. Mit „Auf DMX ausgeben“ geht das Licht an die Anlage.", false,
+    step("play", "Live-Seite anlegen", "Lege eine Seite an und mache aus aktiven Presets Cue-Tasten. Mit „DMX starten“ geht das Licht an die Anlage.", false,
       button("Neue Seite", () => {
         const created = {id: uid(), name: localize("Seite 1"), fade: .3, priority: 0, items: []};
         program.pages.push(created);
@@ -506,9 +490,16 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     pane.append(chips);
     if (!page) return pane;
     pane.append(canvas(page, index));
+    if (!selectedButton) shownButton = null;
     if (editing && selectedButton) {
       const item = page.items.find(entry => entry.id === selectedButton);
-      if (item) pane.append(cueInspector(page, item));
+      if (item) {
+        const settings = cueInspector(page, item);
+        pane.append(settings);
+        // The settings stand below the page: bring them into view for a newly chosen button.
+        if (shownButton !== selectedButton) requestAnimationFrame(() => settings.scrollIntoView({block: "nearest"}));
+        shownButton = selectedButton;
+      }
     }
     return pane;
   }
@@ -626,7 +617,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
         const node = el("section", "", "lk-cuelist");
         node.dataset.item = item.id;
         place(node, item.rect);
-        const state = engine.cuelistState(item.id);
+        const state = item.scenes ? {index: item.cues.findIndex(id => engine.cueActive(id))} : engine.cuelistState(item.id);
         const head = el("header");
         head.append(named("b", item.name));
         if (!blocked) head.append(button("GO", () => { engine.cuelistGo(item.id); render(); }, "lk-go"), button("Zurück", () => { engine.cuelistBack(item.id); render(); }), button("Stopp", () => { engine.cuelistStop(item.id); render(); }));
@@ -708,7 +699,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
   }
   function addCue(page, name, items, rect) {
     const cueId = uid();
-    program.cues[cueId] = {name: String(name).slice(0, 60), items, fadeIn: 1, fadeOut: 1, hold: -1, priority: 0, intensity: 1, curve: "linear", startup: false, shutdown: false, modifiers: {}};
+    program.cues[cueId] = {...newCue(name), items};
     page.items.push({kind: "button", id: `${page.id}-${uid().slice(0, 8)}`, cue: cueId, rect, color: null, behavior: "toggle"});
     engine.setProgram(program);
     persist();
@@ -731,6 +722,9 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     const intensity = make("Intensität (%)", "number", Math.round(cue.intensity * 100), {min: 0, max: 100, step: 1});
     const behavior = make("Verhalten", "select", item.behavior ?? "toggle", {choices: [["toggle", "Umschalten"], ["flash", "Flash (solange gedrückt)"]]});
     const color = make("Farbe", "color", item.color ?? "#5a6670");
+    const keys = [["", "Keine"], ...Array.from({length: 9}, (_, index) => [String(index + 1), `Szenentaste ${index + 1}`])];
+    const shortcut = make("Tastaturtaste", "select", cue.shortcut ?? "", {choices: keys});
+    const whole = make("Ersetzt andere Szenen", "checkbox", cue.whole === true);
     const startup = make("Beim Start aktivieren", "checkbox", cue.startup === true);
     const shutdown = make("Beim Beenden aktivieren", "checkbox", cue.shutdown === true);
     const protectedCue = make("Nur entsperrt auslösbar", "checkbox", cue.requiresUnlock === true);
@@ -746,6 +740,9 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
       cue.hold = holdValue > 0 ? holdValue : -1;
       const level = read(intensity);
       if (Number.isFinite(level)) cue.intensity = Math.min(1, Math.max(0, level / 100));
+      if (shortcut.value) for (const other of Object.values(program.cues)) if (other.shortcut === shortcut.value) delete other.shortcut;
+      if (shortcut.value) cue.shortcut = shortcut.value; else delete cue.shortcut;
+      if (whole.checked) cue.whole = true; else delete cue.whole;
       cue.startup = startup.checked;
       cue.shutdown = shutdown.checked;
       cue.requiresUnlock = protectedCue.checked;
@@ -808,8 +805,8 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     if (!Object.keys(program.fixtures).length) {
       const empty = el("div", "", "lk-empty");
       const row = el("div", "", "lk-actions");
-      row.append(button("Lightkey-Projekt importieren", () => fileInput.click(), "lk-primary", "upload"), button("Geräte aus dem Patch übernehmen", () => adoptFixtures(), "", "plus"));
-      empty.append(el("p", "Noch keine Geräte im Lightkey-Bereich."), row);
+      row.append(button("Patch öffnen", () => openPatch(), "lk-primary", "patch"), button("Lightkey-Projekt importieren", () => fileInput.click(), "", "upload"));
+      empty.append(el("p", "Noch keine Geräte. Trage sie im Patch ein, dann stehen sie hier."), row);
       wrap.append(empty);
       return wrap;
     }
@@ -943,6 +940,12 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
       label.append(select, level);
       more.append(label);
     }
+    if (first.custom?.["custom--shutter"]) {
+      const shutter = field("Shutter", "select", String(first.custom["custom--shutter"][0]), {choices: [["0", "Offen"], ["1", "Wie in der bisherigen Szene"]]});
+      const kept = first.custom["custom--shutter"][1];
+      shutter.input.addEventListener("change", () => { for (const uuid of uuids) engine.override(uuid, "custom--shutter", {value: shutter.input.value === "0" ? [0, 0] : [1, kept]}); });
+      more.append(shutter.wrap);
+    }
     if (more.children.length > 1) inspector.append(more);
     if (uuids.length > 1 || maxCells > 1) inspector.append(fanPanel(uuids, {color: hasColor, movers}));
     const actions = tools;
@@ -1052,7 +1055,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     {keys: ["G"], label: "Geteilte Ansicht an/aus", run: () => { tab = "live"; toggleSplit(); }},
     {keys: ["E"], label: "Live-Seite bearbeiten an/aus", run: () => { tab = "live"; editing = !editing; selectedButton = null; render(); }, edit: true},
     {keys: ["Shift+Backspace"], label: "Alle Cues aus", run: () => engine.deactivateAll(), cue: true},
-    {keys: ["Primary+Shift+L"], label: "Lightkey-Bereich sperren", run: () => { if (!lock.on) setLock(true); }},
+    {keys: ["Primary+Shift+L"], label: "Lichtpult sperren", run: () => { if (!lock.on) setLock(true); }},
     {keys: ["?"], label: "Diese Übersicht öffnen", run: () => showShortcuts()}
   ];
   const keyText = key => key === "?" ? "?" : shortcutLabel(key, mac);
@@ -1072,7 +1075,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     }
     const shortcut = shortcuts.find(item => !item.range && item.keys.includes(key));
     if (!shortcut) return;
-    if ((shortcut.edit && isLocked()) || (shortcut.cue && cuesLocked())) { event.preventDefault(); status("Der Lightkey-Bereich ist gesperrt.", "warning"); return; }
+    if ((shortcut.edit && isLocked()) || (shortcut.cue && cuesLocked())) { event.preventDefault(); status("Das Lichtpult ist gesperrt.", "warning"); return; }
     event.preventDefault();
     shortcut.run();
   }
@@ -1103,11 +1106,11 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
       }
       return node;
     };
-    content.append(el("h3", "Lightkey-Bereich"), table(shortcuts.map(item => [item.range ? `${keyText(item.keys[0])} … ${keyText(item.keys[1])}` : item.keys.map(keyText).join(" / "), item.label]), ["Taste", "Aktion"]),
-      el("p", "Die Kürzel wirken nur, solange der Lightkey-Bereich geöffnet ist und kein Eingabefeld den Fokus hat. Zuordnungen aus dem Projekt und Tasten des aktiven PGB-Light-Tastaturprofils haben Vorrang.", "lk-hint"));
+    content.append(el("h3", "Lichtpult"), table(shortcuts.map(item => [item.range ? `${keyText(item.keys[0])} … ${keyText(item.keys[1])}` : item.keys.map(keyText).join(" / "), item.label]), ["Taste", "Aktion"]),
+      el("p", "Die Kürzel wirken nur, solange das Lichtpult geöffnet ist und kein Eingabefeld den Fokus hat. Zuordnungen aus dem Projekt und Tasten des aktiven PGB-Light-Tastaturprofils haben Vorrang.", "lk-hint"));
     const rows = control.bindingRows();
     content.append(el("h3", "Zuordnungen aus dem Projekt"));
-    content.append(rows.length ? table(rows.map(row => [row.trigger, row.action]), ["Auslöser", "Aktion"]) : el("p", "Keine Tasten- oder MIDI-Zuordnungen. Lege sie unter „Externe Steuerung“ an.", "lk-hint"));
+    content.append(rows.length ? table(rows.map(row => [row.trigger, row.action]), ["Auslöser", "Aktion"]) : el("p", "Keine Tasten- oder MIDI-Zuordnungen. Lege sie unter „Tasten und MIDI“ an.", "lk-hint"));
     infoDialog("Tastenkürzel", content);
   }
 
@@ -1118,7 +1121,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
 
   function render() {
     const locked = isLocked();
-    if (locked && tab !== "live") tab = "live";
+    if (locked && tab !== "extras") tab = "live";
     const editor = locked ? null : palette.editor;
     const chosen = editor?.();
     if (tab === "palette" && !chosen) tab = "design";
@@ -1130,27 +1133,30 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     }
     tabs.hidden = locked;
     tabButtons.palette.hidden = !chosen;
-    preview.node.hidden = divider.node.hidden = !Object.keys(program.fixtures).length || tab === "control";
+    preview.node.hidden = divider.node.hidden = !Object.keys(program.fixtures).length || tab === "control" || tab === "extras";
+    if (extras) extras.hidden = tab !== "extras";
+    body.hidden = tab === "extras";
     blindButton.setAttribute("aria-pressed", String(engine.blind));
     cancelBlind.hidden = !engine.blind;
     freezeButton.setAttribute("aria-pressed", String(engine.frozen));
-    for (const node of [blindButton, cancelBlind, freezeButton, bpmButton, importButton, adoptButton]) node.disabled = locked;
+    for (const node of [blindButton, cancelBlind, freezeButton, bpmButton, importButton]) node.disabled = locked;
     masterInput.disabled = cuesLocked();
     liveButton.setAttribute("aria-pressed", String(live));
     liveButton.disabled = cuesLocked();
     liveButton.lastChild.textContent = localize(live ? "DMX-Ausgabe aktiv" : "Auf DMX ausgeben");
     lockButton.setAttribute("aria-pressed", String(locked));
     lockButton.lastChild.textContent = localize(locked ? "Gesperrt" : "Sperren");
-    lockButton.title = localize(locked ? "Klicken, um die Sperre aufzuheben" : "Lightkey-Bereich gegen Bearbeiten sperren");
+    lockButton.title = localize(locked ? "Klicken, um die Sperre aufzuheben" : "Lichtpult gegen Bearbeiten sperren");
     reportButton.hidden = !lastReport && !program.source;
     host.dataset.locked = String(locked);
     renderBeat();
     tools.replaceChildren();
     const scroll = tabChanged ? 0 : body.scrollTop;
-    body.replaceChildren(tab === "live" ? livePage() : tab === "palette" ? chosen : tab === "design" ? designPanel() : control.panel());
+    if (tab === "extras") { if (locked) tools.append(button("Zurück zu Live", () => { tab = "live"; render(); }, "", "play")); body.replaceChildren(); }
+    else body.replaceChildren(tab === "live" ? livePage() : tab === "palette" ? chosen : tab === "design" ? designPanel() : control.panel());
     body.scrollTop = scroll;
-    const withSide = !locked && area().side && Object.keys(program.fixtures).length > 0;
-    sideButton.hidden = locked || !Object.keys(program.fixtures).length;
+    const withSide = !locked && tab !== "extras" && area().side && Object.keys(program.fixtures).length > 0;
+    sideButton.hidden = locked || tab === "extras" || !Object.keys(program.fixtures).length;
     sideButton.setAttribute("aria-pressed", String(withSide));
     host.dataset.side = String(withSide);
     if (withSide) { const sidebar = palette.sidebar(); if (sidebar.parentElement !== side) side.replaceChildren(sidebar); }
@@ -1201,16 +1207,18 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
   render();
   animate();
   control.reload();
-  if (restored) status("Letzter Zustand des Lightkey-Bereichs wiederhergestellt.");
+  if (restored) status("Letzter Zustand des Lichtpults wiederhergestellt.");
 
   return {
     refresh: render,
     importBytes,
-    /** True when the project contains Lightkey cues or live pages (then this area is the place to play and build light). */
+    /** True when there is something to play. */
     get inUse() { return Object.keys(program.cues).length > 0 || program.pages.some(page=>page.items?.length); },
-    setLive(on) { if (on && !liveAllowed()) return; live = Boolean(on); render(); },
+    setLive(on) { live = Boolean(on); render(); },
+    /** The patch changed: take over new fixtures and forget removed ones. */
+    patchChanged() { syncFixtures(); selection = new Set([...selection].filter(uuid => program.fixtures[uuid])); render(); },
     showTab(next) {
-      if (!["live", "palette", "design", "control"].includes(next) || (isLocked() && next !== "live")) return;
+      if (!["live", "palette", "design", "control", "extras"].includes(next) || (isLocked() && !["live", "extras"].includes(next))) return;
       tab = next;
       if (next === "palette") desk.edit.side = true;
       render();
@@ -1232,9 +1240,112 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     },
     /** Lights for the DMX output while Lightkey output is switched on; null otherwise. */
     liveLights(fixtures) {
-      if (!live) return null;
-      if (!liveAllowed()) { live = false; render(); return null; }
-      return engine.lights(engine.output(), fixtures, profileMode);
+      if (!live || !liveAllowed()) return null;
+      return this.asLights(engine.output(), fixtures);
+    },
+    /** What the desk shows right now, for the stage view. */
+    previewLights(fixtures) { return this.asLights(engine.preview(), fixtures).map(light => light ?? newLight()); },
+    asLights(result, fixtures) {
+      return engine.lights(result, fixtures, profileMode).map((out, index) => !out ? null : fixtures[index].profileRef ? {...newLight(), values: out.values} : simpleLight(newLight(), out));
+    },
+    /** GO (1) or back (-1) in the cue list of the shown page, else in the first one; false without a next step. */
+    go(direction) {
+      const list = this.goList();
+      if (cuesLocked() || !list || !this.goTarget(direction)) return false;
+      if (direction > 0) engine.cuelistGo(list.id); else engine.cuelistBack(list.id);
+      if (visible()) render();
+      return true;
+    },
+    goList() { return firstCuelist() ?? program.pages.flatMap(page => page.items).find(item => item.kind === "cuelist"); },
+    /** Name of the cue that GO or back would start; "" if there is none. */
+    goTarget(direction) {
+      const list = this.goList();
+      if (!list?.cues.length) return "";
+      const at = list.scenes ? list.cues.findIndex(id => engine.cueActive(id)) : engine.cuelistState(list.id).index;
+      if (direction < 0 && at < 1) return "";
+      const next = at + direction;
+      return program.cues[list.cues[next >= list.cues.length && list.loops ? 0 : next]]?.name ?? "";
+    },
+    /** Cue made from a former scene, or the cue on a number key. */
+    cueOfScene(scene) { return Object.keys(program.cues).find(id => program.cues[id].scene === scene) ?? null; },
+    cueOfKey(key) { return Object.keys(program.cues).find(id => program.cues[id].shortcut === key) ?? null; },
+    cueInfo(id) { const cue = program.cues[id]; return cue ? {name: cue.name, active: engine.cueActive(id), color: program.pages.flatMap(page => page.items).find(item => item.cue === id)?.color ?? null} : null; },
+    /** Number keys and scene keys of the Stream Deck: a scene comes on, other cues switch on and off. */
+    playCue(id) {
+      const cue = program.cues[id];
+      if (cuesLocked() || !cue) return false;
+      const source = program.pages.flatMap(page => page.items).find(item => item.kind === "button" && item.cue === id)?.id;
+      const done = engine.setCue(id, cue.whole || !engine.cueActive(id), {source});
+      if (visible()) render();
+      return done;
+    },
+    toggleFreeze() { if (isLocked()) return false; engine.setFreeze(!engine.frozen); render(); return true; },
+    allOff() { if (cuesLocked()) return false; engine.deactivateAll(); render(); return true; },
+    /** Marks fixtures (PGB fixture IDs) in the desk. */
+    selectFixtures(ids) {
+      if (isLocked()) return false;
+      selection = new Set(ids.flatMap(id => Object.keys(program.fixtures).filter(uuid => program.fixtures[uuid].fixture === id)));
+      render();
+      return true;
+    },
+    /** Cues of the shown page for the output monitor. */
+    monitorCues() { return (pageOf(activePane)?.items ?? []).filter(item => item.kind === "button" && program.cues[item.cue]).map(item => ({name: program.cues[item.cue].name, active: engine.cueActive(item.cue)})); },
+    /** Cue lists that were built in the desk, as lists of plain scenes. */
+    plainLists() {
+      const scenes = new Map(this.scenes().map(scene => [scene.cue, scene]));
+      return program.pages.flatMap(page => page.items).filter(item => item.kind === "cuelist" && !item.scenes)
+        .map(item => ({id: item.id, name: item.name, cues: item.cues.map(id => scenes.get(id)).filter(Boolean)})).filter(list => list.cues.length);
+    },
+    get hasEndScene() { return Object.values(program.cues).some(cue => cue.shutdown && cue.scene); },
+    openCue(id) {
+      const page = program.pages.find(item => item.items.some(entry => entry.cue === id));
+      tab = "live";
+      if (page) showPage(page.id); else render();
+    },
+    activeCues() { return Object.entries(program.cues).filter(([id]) => engine.cueActive(id)).map(([, cue]) => cue.name); },
+    /** Start scene of the former scene pages: comes on together with the DMX output. */
+    startScene() {
+      const id = Object.keys(program.cues).find(key => program.cues[key].startup && program.cues[key].scene);
+      return id ? (engine.setCue(id, true, {force: true}), render(), true) : false;
+    },
+    /** Cues without effects as plain scenes, for the online scene plan and the music show. */
+    scenes() {
+      if (sceneCache) return sceneCache;
+      let clock = 0;
+      const fixtures = getState().fixtures, copy = createLightkeyEngine(program, {now: () => clock});
+      return sceneCache = plainCues(program).map(({id, cue, color}) => {
+        copy.deactivateAll();
+        clock += 1e6; // All fades of the scene before are over.
+        copy.setCue(id, true, {fade: 0, force: true});
+        const out = copy.lights(copy.output(), fixtures, profileMode);
+        return {id: cue.scene && /^[a-zA-Z0-9-]{1,60}$/.test(cue.scene) ? cue.scene : id, cue: id, name: cue.name, fade: Math.min(30, cue.fadeIn), lights: fixtures.map((fixture, index) => deskLight(out[index], fixture)), ...(color ? {tile: {color}} : {})};
+      });
+    },
+    /** Takes scenes from the online plan: changed ones update their cue, new ones get a button. */
+    takeScenes(scenes) {
+      if (isLocked()) throw Error(localize("Das Lichtpult ist gesperrt."));
+      let changedCount = 0, added = 0, page = null;
+      for (const scene of scenes) {
+        const known = this.scenes().find(item => item.id === scene.id);
+        const lights = getState().fixtures.map((_, index) => scene.lights[index] ?? newLight());
+        if (known && known.name === scene.name && known.fade === scene.fade && JSON.stringify(known.lights) === JSON.stringify(lights)) continue;
+        const preset = sceneToPreset(scene.name, lights, getState().fixtures, program);
+        const id = uid();
+        program.presets[id] = preset;
+        if (known) {
+          Object.assign(program.cues[known.cue], {name: scene.name, fadeIn: scene.fade, fadeOut: scene.fade, items: [{kind: "preset", id}], intensity: 1});
+          changedCount += 1;
+        } else {
+          page ??= program.pages.find(item => item.name === "Online") ?? (program.pages.push({id: uid(), name: "Online", fade: .3, priority: 0, items: []}), program.pages.at(-1));
+          const cue = uid();
+          program.cues[cue] = newCue(scene.name, id, {fade: scene.fade, whole: true, scene: scene.id});
+          page.items.push({kind: "button", id: `${page.id}-${cue.slice(0, 8)}`, cue, rect: freeSlot(page), color: null, behavior: "toggle"});
+          added += 1;
+        }
+        program.palette.push({kind: "preset", id});
+      }
+      if (changedCount || added) { engine.setProgram(program); persist(); render(); }
+      return {changed: changedCount, added};
     },
     stop() { live = false; render(); },
     touchCues() {
@@ -1265,7 +1376,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
      * A preset of the same name that only holds positions is updated; nothing is switched on.
      */
     savePositions(name, entries) {
-      if (isLocked()) throw Error(localize("Der Lightkey-Bereich ist gesperrt."));
+      if (isLocked()) throw Error(localize("Das Lichtpult ist gesperrt."));
       const clean = name.trim().slice(0, 60);
       if (!clean) throw Error("Gib einen Namen für das Preset ein.");
       const fixtures = {};
@@ -1273,7 +1384,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
         const entry = entries.find(item => item.fixture === info.fixture);
         if (entry && info.map?.pan && info.map?.tilt) fixtures[uuid] = {features: ["PanTilt"], custom: {}, segments: [entry.position(info)]};
       }
-      if (!Object.keys(fixtures).length) throw Error(localize("Die gewählten Geräte sind im Lightkey-Bereich noch nicht übernommen."));
+      if (!Object.keys(fixtures).length) throw Error(localize("Die gewählten Geräte lassen sich im Lichtpult nicht einstellen."));
       const existing = Object.values(program.presets).find(preset => preset.name === clean && !preset.step && !(preset.effects ?? []).length &&
         Object.values(preset.fixtures).every(item => item.features.length === 1 && item.features[0] === "PanTilt"));
       if (existing) Object.assign(existing.fixtures, fixtures);
@@ -1294,8 +1405,8 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
      * Adds a live page with one button per look. looks: [{name, fade, cue (existing cue ID or null),
      * changes: [{fixtures: [fixture IDs], level, color}]}]. Nothing is switched on by this.
      */
-    addLooks({page: pageName, looks}) {
-      if (isLocked()) throw Error(localize("Der Lightkey-Bereich ist gesperrt."));
+    addLooks({page: pageName, looks, list = false}) {
+      if (isLocked()) throw Error(localize("Das Lichtpult ist gesperrt."));
       const prepared = looks.map(look => {
         if (look.cue && program.cues[look.cue]) return {...look, preset: null};
         const fixtures = {};
@@ -1305,11 +1416,12 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
           fixtures[uuid] = {features: colored ? ["Intensity", "Color"] : ["Intensity"], custom: {}, segments: [{intensity: change.level / 100,
             ...(colored ? {color: [1, 3, 5].map(index => parseInt(change.color.slice(index, index + 2), 16) / 255)} : {})}]};
         }
-        if (!Object.keys(fixtures).length) throw Error(localize("Die gewählten Geräte sind im Lightkey-Bereich noch nicht übernommen."));
+        if (!Object.keys(fixtures).length) throw Error(localize("Die gewählten Geräte lassen sich im Lichtpult nicht einstellen."));
         return {...look, cue: null, preset: {name: look.name, fixtures, effects: []}};
       });
       let page = program.pages.find(item => item.name === pageName);
       if (!page) program.pages.push(page = {id: uid(), name: pageName, fade: .3, priority: 0, items: []});
+      const order = [];
       for (const look of prepared) {
         let cueId = look.cue;
         if (!cueId) {
@@ -1317,11 +1429,13 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
           cueId = uid();
           program.presets[presetId] = look.preset;
           program.palette.push({kind: "preset", id: presetId});
-          program.cues[cueId] = {name: look.name, items: [{kind: "preset", id: presetId}], fadeIn: look.fade, fadeOut: look.fade, hold: -1, priority: 0, intensity: 1,
-            curve: "linear", startup: false, shutdown: false, modifiers: {}};
+          program.cues[cueId] = newCue(look.name, presetId, {fade: look.fade, ...(list ? {whole: true} : {})});
         }
+        order.push(cueId);
         page.items.push({kind: "button", id: `${page.id}-${uid().slice(0, 8)}`, cue: cueId, rect: freeSlot(page), color: null, behavior: "toggle"});
       }
+      // A service order also gets a list for GO.
+      if (list && !page.items.some(item => item.kind === "cuelist")) page.items.push({kind: "cuelist", id: `${page.id}-ablauf`, name: localize("Ablauf"), rect: {x: 820, y: 20, width: 230, height: 300}, cues: order, loops: false, scenes: true});
       engine.setProgram(program);
       persist();
       tab = "live";
@@ -1364,10 +1478,10 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     },
     /** Runs a Lightkey action from the Stream Deck; returns a message if it was refused. */
     control(action) {
-      if (cuesLocked() && action.type !== "lightkey-page") return localize("Der Lightkey-Bereich ist gesperrt.");
+      if (cuesLocked() && action.type !== "lightkey-page") return localize("Das Lichtpult ist gesperrt.");
       if (action.type === "lightkey-cue") {
-        if (!program.cues[action.target]) return localize("Dieser Lightkey-Cue existiert nicht mehr.");
-        if (!engine.toggleCue(action.target) && program.cues[action.target].requiresUnlock && isLocked()) return localize("Dieser Cue ist nur entsperrt auslösbar.");
+        if (!program.cues[action.target]) return localize("Dieser Cue existiert nicht mehr.");
+        if (!(program.cues[action.target].whole ? engine.setCue(action.target, true) : engine.toggleCue(action.target)) && program.cues[action.target].requiresUnlock && isLocked()) return localize("Dieser Cue ist nur entsperrt auslösbar.");
       } else if (action.type === "lightkey-preset") engine.togglePreset(action.target);
       else if (action.type === "lightkey-page") showPage(action.target);
       else if (action.type === "lightkey-tap") { engine.tap(); renderBeat(); persist(); }

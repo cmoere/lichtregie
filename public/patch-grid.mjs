@@ -281,6 +281,7 @@ export function mountPatchGrid(container, callbacks = {}) {
   let displayed;
   let visibleDevices = [];
   let selected = new Set();
+  let reported = "";
   let rangeAnchor;
   let currentAddress = 1;
   let drag;
@@ -552,6 +553,8 @@ export function mountPatchGrid(container, callbacks = {}) {
     field("select-all").disabled = !visibleDevices.length;
     field("print-visible").disabled = !visibleDevices.length;
     field("print-selected").disabled = !devices.length;
+    const ids = devices.map(device => device.fixture.id).join(" ");
+    if (ids !== reported) { reported = ids; callbacks.onSelect?.(ids ? ids.split(" ") : []); }
     field("identify").disabled = devices.length !== 1;
     for (const action of ["edit", "duplicate", "delete"]) field(action).disabled = !devices.length || Boolean(state.locked);
     const canMove = !state.locked && movableSelection().length > 0;

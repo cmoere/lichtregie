@@ -25,7 +25,7 @@ test("ausgeblendete Seiten bleiben ausgeblendet", () => {
 test("jeder Menüpunkt hat ein eigenes Symbol", () => {
   const app = fs.readFileSync(path.join(pub, "app.js"), "utf8");
   const icons = text => [...text.matchAll(/(?:item|mainItem|subItem|modal)\("[^"]+","[^"]+","([^"]+)"/g)].map(match => match[1]);
-  const full = icons(app.slice(app.indexOf("const nav = ["), app.indexOf("const usesLightkey")));
+  const full = icons(app.slice(app.indexOf("const nav = ["), app.indexOf("const openPlay")));
   const simple = icons(app.slice(app.indexOf("const simpleNav = ["), app.indexOf("const textEntry")));
   assert.ok(full.length > 30);
   assert.ok(simple.length >= 10 && simple.length <= 16, "Die einfache Ansicht soll übersichtlich bleiben");

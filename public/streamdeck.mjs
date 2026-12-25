@@ -374,7 +374,7 @@ export function mountStreamDeck(host, {getLayout, saveLayout, catalog, feedback,
     if (openHelp) tools.append(button("Hilfe: Schritt für Schritt", () => openHelp("streamdeck-connect"), "book"));
     head.append(tools);
     wrapNode.append(head);
-    if (!settings.armed) wrapNode.append(el("p", "Szenen, Master, Licht aus und Lightkey reagieren erst nach der Freigabe. Die Notfalltaste funktioniert immer – sie muss 2 Sekunden gehalten werden.", "sd-note"));
+    if (!settings.armed) wrapNode.append(el("p", "Cues, Master und Licht aus reagieren erst nach der Freigabe. Die Notfalltaste funktioniert immer – sie muss 2 Sekunden gehalten werden.", "sd-note"));
 
     const pagesBar = el("div", "", "sd-pages");
     current.pages.forEach((item, index) => {
@@ -407,7 +407,7 @@ export function mountStreamDeck(host, {getLayout, saveLayout, catalog, feedback,
     pagesBar.append(el("span", "", "sd-spacer"), button("Vorschlag laden", async () => {
       if (current.pages.some(item => Object.keys(item.keys).length) && !await ask(localize("Die aktuelle Belegung durch einen Vorschlag ersetzen?"))) return;
       const data = catalog();
-      saveLayout(defaultLayout({columns: shape.columns, rows: shape.rows, scenes: data.scenes.map(([id]) => id), lightkeyCues: data.lightkeyCues.map(([id]) => id)}));
+      saveLayout(defaultLayout({columns: shape.columns, rows: shape.rows, cues: data.lightkeyCues.map(([id]) => id)}));
       page = 0;
       selected = null;
       faces.clear();
@@ -475,6 +475,8 @@ export function mountStreamDeck(host, {getLayout, saveLayout, catalog, feedback,
     type.setAttribute("aria-label", localize("Aktion"));
     const groups = new Map();
     for (const [key, info] of Object.entries(keyActions)) {
+      // Assigned in the time of the former scene page: stays usable, is no longer offered.
+      if (info.former && action?.type !== key) continue;
       const group = info.group || "";
       if (!groups.has(group)) {
         const node = group ? Object.assign(document.createElement("optgroup"), {label: localize(group)}) : type;
@@ -491,8 +493,9 @@ export function mountStreamDeck(host, {getLayout, saveLayout, catalog, feedback,
     let target = null;
     if (info.target) {
       target = document.createElement("select");
-      const options = {scene: data.scenes, lightkeyCue: data.lightkeyCues, lightkeyPreset: data.lightkeyPresets, lightkeyPage: data.lightkeyPages}[info.target] ?? [];
-      if (!options.length) target.add(new Option(localize("Nichts vorhanden"), ""));
+      const options = {lightkeyCue: data.lightkeyCues, lightkeyPreset: data.lightkeyPresets, lightkeyPage: data.lightkeyPages}[info.target] ?? [];
+      if (info.former) target.add(new Option(feedback(action)?.label ?? localize("Szene"), action.target));
+      else if (!options.length) target.add(new Option(localize("Nichts vorhanden"), ""));
       for (const [id, name] of options) target.add(new Option(name, id));
       target.value = action?.target ?? options[0]?.[0] ?? "";
       box.append(field("Ziel", target));

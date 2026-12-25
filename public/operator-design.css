@@ -27,7 +27,6 @@ img, svg, a { -webkit-user-drag:none; }
 /* Typography: page titles as calm as the GottesdienstRegie toolbar titles. */
 #lps h2 { font-size:20px; font-weight:600; letter-spacing:normal; }
 #lps h3 { font-weight:600; }
-#lps .lp-live-heading h2 { font-size:17px; }
 #lps .pgb-page > h2 { font-size:20px; }
 
 /* Controls */
@@ -58,21 +57,16 @@ img, svg, a { -webkit-user-drag:none; }
 /* Inspector */
 #lps .pgb-inspector-title { background:var(--sidebar); }
 #lps .pgb-inspector-title h2 { font-size:13px; font-weight:600; }
-#lps .pgb-live-inspector dt, #lps .pgb-inspector dt { color:var(--secondary); }
+#lps .pgb-inspector dt { color:var(--secondary); }
 #lps .pgb-inspector details { border-radius:var(--radius-panel); }
 
 /* Workspace and panels */
-#lps .lp-live-heading { background:var(--window); }
-#lps .lp-live-scenes, #lps .lp-stage { background-color:var(--workspace); }
+#lps .lp-stage { background-color:var(--workspace); }
 #lps :is(.lp-panel,.pgb-metrics,.pgb-event-table,.pgb-incident) { border-radius:var(--radius-panel); }
-#lps button.lp-scene { background:var(--paper); border-radius:var(--radius-panel); box-shadow:0 1px 2px #0002; }
-#lps button.lp-scene[aria-current=true] { outline:2px solid var(--accent-fill); outline-offset:-2px; }
-#lps .pgb-empty-icon { border-radius:var(--radius-panel); color:var(--accent); }
 #lps dialog { border:1px solid var(--line); border-radius:var(--radius-panel); background:var(--window); color:var(--text); box-shadow:var(--shadow-dialog); }
 #lps dialog::backdrop { background:#0008; }
 
 /* Live controls: outlined accent like "Testmodus starten", red like ON AIR while DMX runs. */
-#lps button.lp-go:not(:disabled) { font-weight:600; }
 #lps .pgb-output-dock { background:var(--window); }
 #lps .pgb-output-dock [data-dmx-toggle] { min-height:34px; padding:0 14px; border-radius:9px; font-weight:600; }
 #lps .pgb-output-dock [data-dmx-toggle]:not(:disabled) { border:1px solid var(--accent-fill); background:transparent; color:var(--text); }
@@ -162,12 +156,10 @@ img, svg, a { -webkit-user-drag:none; }
 #lps .pgb-release-build p { margin:0 0 4px; font-size:12px; line-height:1.5; }
 #lps .pgb-release-build p b { font-weight:600; }
 #lps[data-nav-mode=simple] [data-context-tools] { display:none; }
-#lps .pgb-live-options, #lps .pgb-setting-group {
+#lps .pgb-setting-group {
   margin-block:8px; padding:9px 12px; border:1px solid var(--hairline);
   border-radius:var(--radius-control); background:var(--panel);
 }
-#lps :is(.pgb-live-options,.pgb-setting-group) > summary { cursor:pointer; font-weight:600; }
-#lps .pgb-live-options > :not(summary) { margin-top:8px; }
 #lps .pgb-daily-test .pgb-test-swatch { flex:0 0 12px; height:12px; border-radius:50%; }
 #lps .pgb-daily-test [data-daily-state] { flex:1 1 100px; }
 #lps .pgb-daily-test progress { width:80px; }
@@ -276,59 +268,19 @@ img, svg, a { -webkit-user-drag:none; }
 #lps .pgb-light-test-devices td:nth-child(2) { white-space:nowrap; font-variant-numeric:tabular-nums; }
 
 /* Live desk: cue controls and a separate read-only view of the sending universes. */
-#lps .pgb-scene-desk { grid-row:3; min-height:0; overflow:auto; background:var(--workspace); }
-#lps .pgb-scene-desk .lp-live-scenes { grid-row:auto; height:100%; overflow:visible; }
 #lps .pgb-imported-desk { display:grid; min-width:0; min-height:0; }
 #lps [data-classic-stage-slot]:not(:has(details:not([hidden]))) { display:none; }
-#lps .lp-live > .pgb-live-options { grid-row:4; margin:0; border-radius:0; border-inline:0; }
-#lps .lp-live > .pgb-live-transport { grid-row:5; }
 #lps .lp-live { grid-template-rows:auto auto minmax(0,1fr) auto auto; }
-#lps [data-quick-scene-form] .lp-form { margin-top:var(--space-3); padding:var(--space-3) 0 0; }
 #lps [data-quick-scene-form] button:not(:disabled) {
   background:var(--accent-fill); color:var(--accent-text); border-color:var(--accent-fill); font-weight:600;
 }
-#lps[data-page=lightkey] .pgb-lightkey > h2 {
+#lps[data-page=live] .pgb-lightkey > h2 {
   position:absolute; width:1px; height:1px; overflow:hidden; padding:0; white-space:nowrap; clip-path:inset(50%);
 }
 /* The button in the footer starts DMX and sends the cues; the one in the desk is only needed when DMX runs without them. */
 #lps[data-nav-mode=simple] .lk-desk .lk-live-toggle[aria-pressed=true], #lps[data-nav-mode=simple]:not(:has([data-dmx-toggle][data-live=true])) .lk-desk .lk-live-toggle { display:none; }
 #lps[data-nav-mode=simple] .lk-desk .lk-status:empty { display:none; }
 #lps[data-nav-mode=simple]:not(:has([data-dmx-toggle][data-live=true])) .lk-desk:not([data-override=true]) .lk-status { display:none; }
-#lps .pgb-live-stage { margin:var(--space-3); background:var(--panel); border:1px solid var(--line); border-radius:var(--radius-control); }
-#lps .pgb-live-stage[hidden] { display:none; }
-#lps .pgb-live-stage summary { display:flex; align-items:center; gap:5px; padding:7px 9px; font-weight:600; }
-#lps .pgb-live-stage summary .lp-caption { margin-inline-start:auto; font-weight:400; }
-#lps .pgb-live-stage-plan {
-  position:relative; isolation:isolate; overflow:hidden; min-height:180px; aspect-ratio:4/3;
-  border-top:1px solid var(--line); background:var(--entry);
-  background-image:radial-gradient(var(--desk-grid) 1px, transparent 1px); background-size:14px 14px;
-}
-#lps .pgb-live-stage-plan .lp-stage-object { font-size:11px; }
-#lps .pgb-live-fixture {
-  position:absolute; z-index:1; transform:translate(-50%,-50%); display:grid; justify-items:center; gap:2px;
-  width:max-content; max-width:15ch; font:10px/1.1 var(--font-tech); color:var(--text); text-align:center;
-}
-#lps .pgb-live-fixture > span:first-child {
-  display:grid; place-items:center; width:21px; height:21px; border:1px solid var(--line);
-  border-radius:5px; background:var(--panel); color:var(--muted);
-}
-#lps .pgb-live-fixture[data-lit=true] > span:first-child {
-  color:var(--text); border-color:var(--live-fixture-color);
-  box-shadow:0 0 calc(4px + 18px * var(--live-fixture-level)) var(--live-fixture-color);
-  background:color-mix(in srgb,var(--live-fixture-color) calc(18% + var(--live-fixture-level) * 55%),var(--panel));
-}
-#lps .pgb-live-fixture svg { width:13px; height:13px; }
-#lps .pgb-live-fixture > span:last-child { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; background:var(--entry); }
-
-@container (min-width:780px) {
-  #lps .pgb-scene-desk:has(> div > .pgb-live-stage[open]:not([hidden])) {
-    display:grid; grid-template-columns:minmax(0,1fr) minmax(235px,28%); align-items:start;
-  }
-  #lps .pgb-scene-desk [data-classic-stage-slot] { border-inline-start:1px solid var(--line); min-height:100%; }
-}
-@container (max-width:620px) {
-  #lps .pgb-live-stage-plan { max-height:330px; }
-}
 
 /* Wide windows: title, areas and tools share one row, the workspace gets the height. */
 @media (min-width:1120px) {
@@ -338,3 +290,16 @@ img, svg, a { -webkit-user-drag:none; }
   #lps[data-nav-mode=simple] .pgb-toolbar { margin-inline-start:auto; }
   #lps[data-nav-mode=simple] .pgb-document-meta { overflow:hidden; }
 }
+
+/* 0.30: one desk. The stage page has the whole width, extras of the desk stand in one column. */
+#lps .pgb-stage-page { display:block; padding:0; }
+#lps .pgb-stage-page[hidden] { display:none; }
+#lps .pgb-stage-page > .lp-panel { border:0; border-radius:0; padding:var(--space-3) var(--space-4); }
+#lps .pgb-desk-extras { display:grid; gap:var(--space-4); align-content:start; padding:var(--space-4); overflow:auto; min-height:0; }
+#lps .pgb-desk-extras[hidden] { display:none; }
+#lps .pgb-desk-extras h3 { margin:0 0 var(--space-2); font-size:14px; }
+#lps .pgb-device-test { margin:var(--space-3) 0; padding:var(--space-3) var(--space-4); border:1px solid var(--line); border-radius:10px; }
+#lps .pgb-device-test[hidden] { display:none; }
+#lps .pgb-device-test > .lp-test-tools { display:flex; flex-wrap:wrap; align-items:end; gap:var(--space-2); margin-top:var(--space-3); }
+#lps .pgb-toolbar .pgb-icon-button[hidden] { display:none; }
+#lps .pgb-stage-page .pgb-stage-view > svg { max-height:calc(100dvh - 300px); min-height:360px; }

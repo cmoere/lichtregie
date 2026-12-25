@@ -79,10 +79,11 @@ export function mountWorkspace(root, {navigation: allNavigation, simpleNavigatio
     catch { /* The active workspace remains available. */ }
   }
   function applyPanes() {
-    const inspectorClosed = settings.inspector ?? (simple || narrow.matches || !["live","setup","patch"].includes(visiblePage));
+    const inspectorClosed = visiblePage!=="patch" || (settings.inspector ?? (simple || narrow.matches));
     nav.hidden = settings.navigationHidden;
     workspace.dataset.inspectorClosed = String(inspectorClosed);
     field("navigation-toggle").setAttribute("aria-expanded",String(!nav.hidden));
+    field("inspector-toggle").hidden = visiblePage!=="patch";
     field("inspector-toggle").setAttribute("aria-expanded",String(!inspectorClosed));
     if (settings.right === null) workspace.style.removeProperty("--right-pane");
     else workspace.style.setProperty("--right-pane",`min(${settings.right}px, 53vw)`);
@@ -231,10 +232,7 @@ export function mountWorkspace(root, {navigation: allNavigation, simpleNavigatio
     const previous = Object.fromEntries([...inspector.querySelectorAll("details")].map(node=>[node.firstElementChild.textContent,node.open]));
     inspector.replaceChildren();
     if (!data) {
-      inspector.append(element("p","Wähle ein Gerät im Programmer aus.","lp-caption"));
-      const button = control("Programmer öffnen",()=>navigate("setup"),"faders");
-      button.classList.add("pgb-inspect-open");
-      inspector.append(button);
+      inspector.append(element("p","Wähle im Patch ein Gerät aus.","lp-caption"));
       return;
     }
     const heading = element("div","","pgb-inspect-head");

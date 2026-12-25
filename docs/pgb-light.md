@@ -8,7 +8,7 @@ Das [bebilderte Handbuch auf der Website](https://cmoere.github.io/lichtregie/ha
 
 ## Startseite und Projekte
 
-Beim Start öffnet PGB Light die **Startseite**. Du erreichst sie über die Menüleiste oben und wechselst dort zwischen den Projekten auf diesem Rechner. Ein Projekt enthält Geräte, Patch, Szenen, Musikshow und den Lightkey-Bereich. Beim Wechsel wird das bisherige Projekt automatisch gespeichert.
+Beim Start öffnet PGB Light die **Startseite**. Du erreichst sie über die Menüleiste oben und wechselst dort zwischen den Projekten auf diesem Rechner. Ein Projekt enthält Geräte, Patch, Presets, Cues, Live-Seiten und Musikshow. Beim Wechsel wird das bisherige Projekt automatisch gespeichert.
 
 - **Leeres Projekt:** ohne Geräte und Szenen neu beginnen.
 - **Demo-Projekt:** 8 Geräte (Front, Bühnen-Wash, Kanzel, Altar) und 9 Szenen für einen Gottesdienst – zum Ausprobieren, auch ohne angeschlossene Technik.
@@ -23,8 +23,8 @@ In der Liste lassen sich Projekte öffnen, kopieren, umbenennen und löschen (da
   - **Geräte** enthält **Meine Geräte**, **Gerät hinzufügen** und **DMX-Anschluss**.
   - **Hilfe und mehr** enthält **Hilfe**, **Notfall** und **Einstellungen**.
 
-  „Live spielen“ und „Licht programmieren“ öffnen automatisch das Richtige: Bei einem Lightkey-Projekt das **Lichtpult** (Vorschau oben, darunter Live, Design oder Tasten und MIDI, rechts die Presets), sonst die Szenen und den Programmer.
-- **Profi-Ansicht:** Unter **Einstellungen → Profi-Ansicht** einschalten. Dann erscheinen zusätzlich Inventar, Protokolle, Veranstaltungen, Infrastruktur, Cloud, Arbeitsplätze, Befehlszeile, Makros und mehrere Cue-Listen.
+  **Live** und **Design** öffnen dasselbe **Lichtpult**, für jedes Projekt: Vorschau oben, darunter Live, Design, Tasten und MIDI oder Gruppen und iPad, rechts die Presets.
+- **Profi-Ansicht:** Unter **Einstellungen → Profi-Ansicht** einschalten. Dann erscheinen zusätzlich Inventar, Protokolle, Veranstaltungen, Infrastruktur, Cloud und Arbeitsplätze.
 - **Ein Knopf für das Licht:** „DMX starten“ (unten rechts) gibt bei Lightkey-Projekten auch gleich die Cues aus. Umgekehrt startet „Auf DMX ausgeben“ im Lichtpult die DMX-Ausgabe mit. Beim allerersten Start fragt der Computer einmal, ob er das echte Licht steuern darf.
 - **Vorbereitungsmodus:** Zum Vorbereiten zu Hause, ohne dass Licht angesteuert wird. Ein Hinweis oben zeigt, wenn er aktiv ist; **„Zurück zum normalen Betrieb“** beendet ihn.
 - **DMX-Interface-Status:** Unten links steht immer, ob ein DMX-Interface erkannt ist. Grün: „Interface bereit“ bzw. „DMX läuft“. Gelb: Interface erkannt, aber noch keinem Universum zugeordnet. Rot: kein Interface angeschlossen – USB-Kabel prüfen. PGB Light sucht alle 10 Sekunden neu; ein Klick öffnet die Einrichtung unter **DMX-Ausgabe**.
@@ -37,7 +37,7 @@ In der **Bühnenansicht** gibt es oben drei Ansichten:
 - **2D:** Draufsicht auf die Bühne mit Gerätesymbolen und farbigen Lichtkegeln auf dem Boden.
 - **3D:** räumliche Ansicht mit Lichtstrahlen, Traversen, Wänden und Podesten. Ziehen dreht die Ansicht, Mausrad zoomt, Doppelklick setzt sie zurück.
 
-Bei laufender DMX-Ausgabe berechnen 2D und 3D die Darstellung aus den ausgegebenen Werten. Ohne DMX-Ausgabe verwenden sie den aktuellen Programmer. Hängende Geräte werden standardmäßig auf etwa 4,5 m Höhe gezeichnet, Uplights und Nebelgeräte auf dem Boden. Moving Heads folgen den Pan- und Tilt-Werten.
+Bei laufender DMX-Ausgabe berechnen 2D und 3D die Darstellung aus den ausgegebenen Werten. Ohne DMX-Ausgabe zeigen sie die Vorschau des Lichtpults. Hängende Geräte werden standardmäßig auf etwa 4,5 m Höhe gezeichnet, Uplights und Nebelgeräte auf dem Boden. Moving Heads folgen den Pan- und Tilt-Werten.
 
 ## Raum und Gebäude nachbilden (2D/3D bearbeiten)
 
@@ -59,9 +59,9 @@ In der 2D- und 3D-Ansicht der Bühnenansicht lässt sich der ganze Raum maßstä
 
 ## Start- und Endszene, Priorität
 
-- **Lightkey-Bereich:** Im Cue-Inspektor gibt es neben **Priorität** und **Beim Start aktivieren** jetzt **Beim Beenden aktivieren**. Beim Schließen von PGB Light werden diese Cues eingeschaltet und ihre Einblendzeit (höchstens 1,5 s) noch ausgegeben – z. B. ein ruhiges Arbeitslicht statt Dunkelheit.
-- **Szenen:** Unter „Szenen anordnen“ eine Szenentaste anklicken: **Beim Start der DMX-Ausgabe aktivieren** (Startszene statt Blackout) und **Beim Beenden von PGB Light aktivieren** (Endszene). Es gibt je eine Start- und eine Endszene; die Tasten zeigen „Start“ bzw. „Ende“.
-- Priorität wirkt im Lightkey-Bereich (höhere Cue-, Taste- und Seitenpriorität gewinnt). Die klassische Szenenliste spielt immer genau eine Szene, dort gibt es deshalb keine Priorität.
+- **Cues:** In den Einstellungen einer Cue-Taste gibt es neben **Priorität** und **Beim Start aktivieren** jetzt **Beim Beenden aktivieren**. Beim Schließen von PGB Light werden diese Cues eingeschaltet und ihre Einblendzeit (höchstens 1,5 s) noch ausgegeben – z. B. ein ruhiges Arbeitslicht statt Dunkelheit.
+- Start- und Endszenen aus älteren Projekten bleiben erhalten: Ihre Cues sind im Pult entsprechend markiert. Eine übernommene Startszene kommt wie bisher beim Start der DMX-Ausgabe sofort ans Licht.
+- Höhere Cue-, Tasten- und Seitenpriorität gewinnt. Cues mit **Ersetzt andere Szenen** lösen sich gegenseitig ab, so wie früher die Szenen.
 
 ## Ausdrucke: Stand und QR-Code
 
@@ -73,8 +73,8 @@ In der 2D- und 3D-Ansicht der Bühnenansicht lässt sich der ganze Raum maßstä
 PGB Light verwendet den vorhandenen Electron-Desktop, den lokalen DMX-Dienst und die bestehende Inventardatenbank. Projekt, Bibliothek und Inventar können lokal verwendet werden. Fenstersteuerungen, Druckdialog und Dateiauswahl kommen vom Betriebssystem. Die bestehenden Projektformate und Aufrufbefehle gelten weiter.
 
 - In der oberen Menüleiste kannst du Gruppen öffnen und mit Escape schließen. Die Profi-Ansicht zeigt zusätzlich Favoriten und die zuletzt geöffneten Bereiche. Die Breite des Inspectors und die Sichtbarkeit von Menüleiste und Inspector bleiben im jeweiligen Rechnerprofil gespeichert. Persönliche Inventarkonten erhalten beim Anmelden ihren eigenen Satz an Einstellungen.
-- Der Inspector zeigt Eigenschaften der im Programmer ausgewählten Geräte. Gemeinsam bearbeitbare Felder lassen sich auf mehrere Geräte anwenden. Hersteller, Modus, Kanalfunktionen, Inventarbezug, Kabel und Wartungsdaten werden aus dem gespeicherten Projekt oder der berechtigten Inventaransicht gelesen.
-- **Cmd/Strg+F** öffnet die Suche. Pfeiltasten und Enter öffnen das gewählte Ergebnis. Bei Szenen führt die Suche zum Bearbeiten. **Cmd/Strg+P** öffnet das Druckzentrum. Patch-Rückgängig und Wiederherstellen sind in Patch und Programmer verfügbar.
+- Im Patch zeigt der Bereich Eigenschaften die Angaben zum gewählten Gerät. Gemeinsam bearbeitbare Felder lassen sich auf mehrere Geräte anwenden. Hersteller, Modus, Kanalfunktionen, Inventarbezug, Kabel und Wartungsdaten werden aus dem gespeicherten Projekt oder der berechtigten Inventaransicht gelesen.
+- **Cmd/Strg+F** öffnet die Suche. Pfeiltasten und Enter öffnen das gewählte Ergebnis. Bei Cues öffnet die Suche die passende Live-Seite. **Cmd/Strg+P** öffnet das Druckzentrum. Patch-Rückgängig und Wiederherstellen sind im Patch verfügbar.
 - Unter **Einstellungen** stehen System, Hell, Dunkel, hoher Kontrast und Nacht sowie fünf Akzentfarben zur Verfügung. Unter **Fensteranordnungen** öffnest du die Bühne und den Ausgabemonitor als eigene Fenster. Ordne sie an und speichere die Positionen unter einem Namen. Der Ausgabemonitor zeigt die vom lokalen Dienst bestätigten Werte.
 - **Herstellerlogos verwalten** akzeptiert PNG, SVG und WebP. Es speichert eine lokale PNG-Fassung je Variante sowie Herstellerquelle, Nutzungsfreigabe und Datum. Bei fehlenden Bildern zeigt die Bibliothek Herstellerkürzel. Gerätemerkmale und offizielle Logos werden ausschließlich aus vorhandenen Informationen angezeigt.
 
@@ -82,9 +82,9 @@ PGB Light verwendet den vorhandenen Electron-Desktop, den lokalen DMX-Dienst und
 
 Der tägliche Lichttest beginnt beim Öffnen mit einer Vorschau. Beim ersten DMX-Start im Blackout wechselt er automatisch auf die Anlage und läuft 60 Sekunden. Eine konfigurierte Startszene hat Vorrang. Bewegungen bleiben innerhalb der geprüften Grenzen im Patch. Mit **Test abbrechen** beendest du den Lauf. Unter **Einstellungen → RGBW- und Bewegungstest** lässt sich der automatische Start ausschalten.
 
-Unter **Anordnen** lassen sich Breite, Höhe, Farbe und Reihenfolge der Szenentasten unabhängig von der Cue-Reihenfolge ändern. Die Zuweisung einer Szene verweist auf eine der neun Szenentasten im aktiven Tastaturprofil. Freigegeben werden sie in der lokalen Live-Sitzung über **Live-Tasten freigeben**. Bei laufender Ausgabe kann eine Überblendung pausiert, fortgesetzt und auf dem aktuellen Stand beendet werden. Fader für benannte Gerätegruppen multiplizieren die Intensität mit dem Grand Master. Flash setzt den Gruppenmaster während des Haltens auf 100 Prozent. Solo senkt die Helligkeit außerhalb der gewählten Gruppen. Gemeinsam adressierte Geräte verwenden den niedrigsten beteiligten Master-Wert. [Tastaturprofile und Befehlszeile](v6-tastatur.md)
+Im Lichtpult unter **Live → Bearbeiten** ziehst du Cue-Tasten an ihren Platz und änderst Größe, Farbe und Einstellungen. Unter **Tastaturtaste** weist du einem Cue eine der neun Szenentasten im aktiven Tastaturprofil zu. Freigegeben werden sie in der lokalen Live-Sitzung unter **Gruppen und iPad → Live-Tasten freigeben**.
 
-- **iPad-Steuerung**. Starte die Showausgabe vor Ort und gib das Licht frei. Öffne **iPad-Steuerung** in Live oder beim Lightkey-Lichtpult unter **Mehr**, wähle die IP-Adresse für das gemeinsame WLAN und markiere die Szenen und Fader. Bei aktiver Lightkey-Ausgabe erscheinen die schaltbaren Lightkey-Cue-Tasten. Scanne den Freigabe-QR-Code auf dem iPad. Der Lichtrechner erzeugt dafür einen lokalen HTTPS-Endpunkt mit eigenem Zertifikat und zeigt dessen Fingerabdruck. Safari muss dieses Zertifikat für die Verbindung akzeptieren. **Freigabe beenden** widerruft den Link. Die Freigabe läuft auch mit Ende der Ausgabesitzung oder nach zwei Stunden ab.
+- **iPad-Steuerung**. Starte die Showausgabe vor Ort und gib das Licht frei. Öffne im Lichtpult **Gruppen und iPad → iPad-Steuerung**, wähle die IP-Adresse für das gemeinsame WLAN und markiere die Cues und Fader. Scanne den Freigabe-QR-Code auf dem iPad. Der Lichtrechner erzeugt dafür einen lokalen HTTPS-Endpunkt mit eigenem Zertifikat und zeigt dessen Fingerabdruck. Safari muss dieses Zertifikat für die Verbindung akzeptieren. **Freigabe beenden** widerruft den Link. Die Freigabe läuft auch mit Ende der Ausgabesitzung oder nach zwei Stunden ab.
 - **Heller Raum und Dunkler Raum**. Über **Tageslicht einstellen** legst du je Gerätegruppe zwei Werte fest, etwa 35 Prozent für Uplights bei Tageslicht und 65 Prozent für einen dunklen Saal. Die beiden Raumlicht-Szenen multiplizieren die Helligkeit der normalen Szenen über die gewählten Gruppen. **Normal** stellt den Faktor 100 Prozent wieder her.
 - **Lichtimpuls**. Wähle im Patch bei freigegebener Showausgabe einen Scheinwerfer mit eindeutigem Dimmerkanal und klicke auf **Lichtimpuls**. Die Helligkeit überblendet kurz zu einem Wert bis 20 Prozent und kehrt in die laufende Show zurück. Belegte gemeinsame Adressen sowie Stroboskop- und Spezialeffektgeräte sind für den Impuls ausgeschlossen.
 - **EUROLITE-Signalweg**. Über **Im Bühnenplan einzeichnen** in der DMX-Anschlussansicht oder **EUROLITE-Signalweg einzeichnen** in der 2D-/3D-Ansicht werden Geräte und Kabel als bearbeitbare Planobjekte eingefügt. Die Startpositionen sind schematisch gesetzt und lassen sich an die tatsächliche Installation anpassen.
@@ -134,7 +134,7 @@ Unter **Verlauf und Meldungen** steht dauerhaft, was auf diesem Computer passier
 
 ## Farben vom Bildschirm
 
-Neben jedem Farbfeld und am Farbrad im Lightkey-Bereich sitzt ein **Pipetten-Symbol**. Ein Klick darauf, dann irgendwo auf dem Bildschirm klicken – die Farbe wird übernommen (Esc bricht ab).
+Neben jedem Farbfeld und am Farbrad im Lichtpult sitzt ein **Pipetten-Symbol**. Ein Klick darauf, dann irgendwo auf dem Bildschirm klicken – die Farbe wird übernommen (Esc bricht ab).
 
 ## Sprache
 
@@ -239,7 +239,7 @@ Die Oberfläche von PGB Light selbst ist ein interner Dienst auf diesem Rechner.
 Wie bei Lightkey lässt sich PGB Light mit einem eigenen Passwort sperren.
 
 1. **Einstellungen → Sperre mit Passwort:** Passwort festlegen (mindestens 4 Zeichen) und wählen, was beim Sperren gilt:
-   - **Nur Live-Bedienung erlauben:** Live, Lightkey (ohne Bearbeiten), Notfallmodus, Sicherheitsleitfaden, Hilfe und das Stream Deck bleiben bedienbar. Patch, Programmer, Inventar, Einstellungen und alle Bearbeitungen sind gesperrt.
+   - **Nur Live-Bedienung erlauben:** Live (ohne Bearbeiten), Notfallmodus, Sicherheitsleitfaden, Hilfe und das Stream Deck bleiben bedienbar. Patch, Design, Inventar, Einstellungen und alle Bearbeitungen sind gesperrt.
    - **Alles sperren:** Ein Sperrbildschirm verdeckt PGB Light. Nur **Notfall: DMX-Signal halten** und die Notfalltaste am Stream Deck funktionieren.
 2. Auf Wunsch **Beim Start gesperrt öffnen**.
 3. Sperren über das **Schloss oben rechts** oder die Befehlssuche („PGB Light sperren“). Entsperren nur mit dem Passwort.
@@ -291,11 +291,11 @@ Weitere Funktionen:
 
 - **Preset-Palette:** Presets und Sequenzen schalten und bearbeiten. Über den Stift neben einem Eintrag lassen sich Presets, Sequenzen und Gruppen umbenennen, verschieben, sortieren, duplizieren und löschen. **Werte in Design bearbeiten** lädt ein Preset in die Design-Ansicht; **Preset aktualisieren** speichert die Änderung. Der Sequenz-Editor verwaltet Schritte mit eigener Dauer, Haltezeit, Überblendzeit und -kurve, Tempo, Beat-Steuerung, Rückwärts, Hin und zurück, Zufall, Wiederholungen und Stehenbleiben am Ende.
 - **Effekte:** **Neu → Neuer Effekt** in der Preset-Palette oder **Effekt erstellen** in der Design-Ansicht legt ein Preset mit einem Effekt an. Nutze unter anderem Sanftes Atmen, Doppelwelle, Pendellauflicht, Weichen Farblauf, Dreifarbverlauf, Ellipse oder Diagonalpendel. Wähle beim Dreifarbverlauf drei Farben und beim Pendellauflicht die Lichtbreite. Einstellbar sind außerdem Tempo, Größe, Auffächern, Blöcke, Richtung und Grundhelligkeit. Die Reihenfolge der Geräte oder Pixel bestimmt den Verlauf. Bewegungsbahnen zeichnest du per Klick oder wählst eine Vorlage wie Bogenpendel oder Abgerundetes Rechteck. Die Bewegung läuft relativ zur aktuellen Position.
-- **Aussehen:** Der Lightkey-Bereich ist weiß auf schwarz gestaltet wie Lightkey. Der Hintergrund nimmt leicht die Farbe an, die gerade leuchtet.
-- **Design-Ansicht:** zeigt die Vorschau mit virtuellen Lichtstrahlen. Farben stellst du am Farbrad ein; bis zu 25 Lieblingsfarben lassen sich speichern (Klick auf ein leeres Feld, Rechtsklick entfernt). Moving Heads ziehst du im Positionsfeld, unter **Fein einstellen** gibt es Regler, Montage und Pan-Umkehr. Pixel-Geräte zeigt sie Pixel für Pixel. Dort lassen sich Dimmer, Farbe, Pan/Tilt und Gerätefunktionen einstellen, für Pixel-Geräte auch je Pixel, und als Preset speichern. **Auffächern** verteilt Dimmer, Farbverlauf, Pan oder Tilt über die Auswahl oder über die einzelnen Pixel, von Rand zu Rand oder von der Mitte aus. **Geräte aus dem Patch übernehmen** macht in PGB Light gepatchte Geräte im Lightkey-Bereich steuerbar, auch ohne Lightkey-Import.
+- **Aussehen:** Das Lichtpult ist weiß auf schwarz gestaltet wie Lightkey. Der Hintergrund nimmt leicht die Farbe an, die gerade leuchtet.
+- **Design-Ansicht:** zeigt die Vorschau mit virtuellen Lichtstrahlen. Farben stellst du am Farbrad ein; bis zu 25 Lieblingsfarben lassen sich speichern (Klick auf ein leeres Feld, Rechtsklick entfernt). Moving Heads ziehst du im Positionsfeld, unter **Fein einstellen** gibt es Regler, Montage und Pan-Umkehr. Pixel-Geräte zeigt sie Pixel für Pixel. Dort lassen sich Dimmer, Farbe, Pan/Tilt und Gerätefunktionen einstellen, für Pixel-Geräte auch je Pixel, und als Preset speichern. **Auffächern** verteilt Dimmer, Farbverlauf, Pan oder Tilt über die Auswahl oder über die einzelnen Pixel, von Rand zu Rand oder von der Mitte aus. Alle im Patch eingetragenen Geräte stehen automatisch im Pult.
 - **Beat:** Tap, BPM, ÷2 und ×2.
 - **Blind und Freeze:** **Blind** zeigt Änderungen nur in der Vorschau. **Freeze** hält die Ausgabe an.
-- **Master:** regelt die Gesamthelligkeit der Lightkey-Ausgabe.
+- **Master:** (Cue-Master) regelt die Helligkeit des Pults, der Grand Master unten die gesamte Ausgabe.
 - **Geteilte Ansicht:** zeigt zwei Live-Seiten nebeneinander. Die zuletzt angeklickte Seite ist für Tastenkürzel und neue Cues aktiv.
 - **Seiteneinstellungen:** Im Bearbeiten-Modus öffnet das Zahnrad neben den Seiten Name, Standard-Überblendzeit, Seitenpriorität, Reihenfolge und Löschen.
 - **Überblendkurven:** Cues und Sequenzen blenden linear, mit S-Kurve, schnell oder langsam startend über.

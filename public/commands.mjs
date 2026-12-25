@@ -1,5 +1,5 @@
 const global = [];
-const editing = ["setup","patch"];
+const editing = ["patch"];
 const live = ["live"];
 const music = ["music"];
 const primary = key => `Primary+${key}`;
@@ -19,23 +19,22 @@ const definitions = [
   ["search.global","Befehlssuche öffnen","Durchsucht Befehle, Bereiche und Projektdaten.",global,primary("K")],
   ["print.preview","Druckvorschau öffnen","Öffnet das Druckzentrum für den Arbeitsbereich.",global,primary("P")],
   ["print.keyboard","Tastaturbelegung drucken","Erzeugt einen Bericht aus dem aktiven Tastaturprofil.",global],
-  ["edit.new","Neues Objekt","Legt im Programmer eine Szene an oder öffnet den Gerätemodus.",global,primary("N")],
+  ["edit.new","Neues Objekt","Fügt ein Gerät im Patch hinzu.",global,primary("N")],
   ["edit.undo","Bearbeitung rückgängig","Stellt die vorherige Patch-Fassung wieder her.",editing,primary("Z")],
   ["edit.redo","Bearbeitung wiederherstellen","Stellt die nächste Patch-Fassung wieder her.",editing,primary("Shift+Z")],
-  ["edit.duplicate","Geräte duplizieren","Dupliziert ausgewählte Geräte im Programmer.",["setup"],primary("D")],
-  ["edit.select-all","Alle Geräte auswählen","Wählt alle Geräte im Programmer.",["setup"],primary("A")],
+  ["edit.duplicate","Geräte duplizieren","Dupliziert die ausgewählten Geräte im Patch.",["patch"],primary("D")],
+  ["edit.select-all","Alle Geräte auswählen","Wählt alle Geräte im Lichtpult.",live,primary("A")],
   ["workspace.live","Live-Steuerung öffnen","Wechselt zur Live-Arbeitsfläche.",global,primary("Digit1")],
-  ["workspace.setup","Programmer öffnen","Wechselt zur Programmierung.",global,primary("Digit2")],
+  ["workspace.setup","Design öffnen","Wechselt zum Einstellen von Geräten und Presets.",global,primary("Digit2")],
   ["workspace.patch","DMX-Patch öffnen","Wechselt zur Patch-Ansicht.",global,primary("Digit3")],
   ["workspace.outputs","DMX-Ausgabe öffnen","Zeigt Interfaces und zugeordnete Universen.",global,primary("Digit4")],
   ["workspace.music","Musikshow öffnen","Wechselt zur lokalen Musik-Lichtsteuerung.",global],
   ["workspace.keyboard","Tastaturprofile öffnen","Zeigt die lokalen Tastaturbelegungen.",global],
   ["app.lock","PGB Light sperren","Sperrt PGB Light; Entsperren nur mit dem Passwort der Sperre.",global],
-  ["programmer.prompt","Befehlszeile öffnen","Fokussiert die Eingabe für Auswahl und Entwürfe.",["setup"],primary("Shift+K")],
-  ["live.go","GO · Nächste Szene","Startet die nächste Szene in der aktiven lokalen Ausgabe.",live],
-  ["live.back","BACK · Vorige Szene","Startet die vorherige Szene in der aktiven lokalen Ausgabe.",live],
-  ["live.pause","Überblendung pausieren oder fortsetzen","Hält die aktuelle Überblendung oder setzt sie fort.",live],
-  ["live.stop","Überblendung stoppen","Stoppt die Überblendung am aktuellen Stand.",live],
+  ["live.go","GO · Nächster Cue","Startet den nächsten Cue im Ablauf der Live-Seite.",live],
+  ["live.back","BACK · Voriger Cue","Startet den vorherigen Cue im Ablauf der Live-Seite.",live],
+  ["live.pause","Freeze an oder aus","Hält die Ausgabe des Lichtpults an oder setzt sie fort.",live],
+  ["live.stop","Alle Cues aus","Schaltet alle Cues des Lichtpults aus.",live],
   ...Object.entries(musicCommands).map(([id,label])=>[`music.${id}`,label,label+".",music]),
   ...Array.from({length:9},(_,i)=>[
     `live.scene.${i+1}`, `Szenentaste ${i+1}`, `Ruft die Szenentaste mit der Zuweisung ${i+1} auf.`,live,`Alt+Shift+Digit${i+1}`

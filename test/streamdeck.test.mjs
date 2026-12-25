@@ -14,23 +14,24 @@ test("Stream-Deck-Belegung wird geprüft und bereinigt", () => {
   assert.equal(normalizeStreamDeck(undefined).pages.length, 1, "leere Belegung bekommt eine Seite");
 });
 
-test("Vorschlag: Transport vorne, Notfall unten rechts, Lightkey auf Seite 2", () => {
-  const layout = defaultLayout({columns: 5, rows: 3, scenes: ["a", "b", "c"], lightkeyCues: ["x", "y"]});
-  const [show, lightkey] = layout.pages;
+test("Vorschlag: Transport vorne, Notfall unten rechts, weitere Cues auf den nächsten Seiten", () => {
+  const cues = Array.from({length: 12}, (_, index) => `c${index}`);
+  const [show, more] = defaultLayout({columns: 5, rows: 3, cues}).pages;
   assert.equal(show.keys[0].type, "go");
   assert.equal(show.keys[14].type, "emergency");
   assert.equal(show.keys[13].type, "page-next");
-  assert.deepEqual([5, 6, 7].map(slot => show.keys[slot].target), ["a", "b", "c"]);
-  assert.equal(lightkey.keys[0].target, "x");
-  assert.equal(lightkey.keys[14].type, "emergency", "Notfall auf jeder Seite");
-  const mini = defaultLayout({columns: 3, rows: 2, scenes: ["a"], lightkeyCues: ["x"]});
+  assert.deepEqual([5, 6, 7].map(slot => show.keys[slot].target), ["c0", "c1", "c2"]);
+  assert.deepEqual([more.keys[0].target, more.keys[3].target, more.keys[13].type], ["c8", "c11", "page-prev"]);
+  assert.equal(more.keys[14].type, "emergency", "Notfall auf jeder Seite");
+  assert.equal(defaultLayout({columns: 5, rows: 3, cues: cues.slice(0, 9)}).pages.length, 1, "passt auf eine Seite");
+  const mini = defaultLayout({columns: 3, rows: 2, cues});
   assert.equal(mini.pages.length, 1, "Mini: keine zweite Seite");
   assert.equal(mini.pages[0].keys[5].type, "emergency");
 });
 
 test("GO vom Stream Deck: jede Ansicht, aber nur bei laufender Ausgabe", () => {
   const go = commandDefinitions.find(item => item.id === "live.go");
-  const ready = {view: "lightkey", modal: false, outputReady: true, arranging: false, incident: false, testing: false};
+  const ready = {view: "patch", modal: false, outputReady: true, arranging: false, incident: false, testing: false};
   assert.equal(commandCanRun(go, "streamdeck", ready), true);
   assert.equal(commandCanRun(go, "keyboard", {...ready, armed: true, localWindow: true, focused: true}), false, "Tastatur bleibt an die Live-Ansicht gebunden");
   assert.equal(commandCanRun(go, "streamdeck", {...ready, outputReady: false}), false);

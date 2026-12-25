@@ -143,7 +143,12 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
           if (other !== source && button?.cue && cues.get(button.cue)?.target > 0) setCue(button.cue, false, {source: other});
         }
       }
-      cues.set(cueId, {from, target: 1, changed: at, duration: fade ?? cueFade(cueId, "in", source), order: ++order, source: source ?? current?.source ?? null,
+      const duration = fade ?? cueFade(cueId, "in", source);
+      // A complete scene replaces the other complete scenes in one crossfade.
+      if (lightkey.cues[cueId].whole) for (const [other, state] of cues) {
+        if (other !== cueId && state.target > 0 && lightkey.cues[other]?.whole) setCue(other, false, {fade: duration});
+      }
+      cues.set(cueId, {from, target: 1, changed: at, duration, order: ++order, source: source ?? current?.source ?? null,
         started: current?.target > 0 ? current.started : at, curve: lightkey.cues[cueId].curve ?? "linear"});
     } else if (current) {
       cues.set(cueId, {...current, from, target: 0, changed: at, duration: fade ?? cueFade(cueId, "out", current.source), curve: lightkey.cues[cueId].curve ?? "linear"});
@@ -370,7 +375,7 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
       if (!entry) { out.push(null); continue; }
       const [uuid, info] = entry;
       const mode = profileMode(fixture);
-      const map = info.map ?? {};
+      const map = {color: {}, ...info.map};
       const state = result.values[uuid] ?? {};
       const channelById = new Map((mode?.channels ?? []).map(channel => [channel.id, channel]));
       const raw = {};
@@ -382,6 +387,7 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
       };
       const intensity = clamp((state.intensity ?? 0) * (info.ignoresMaster ? 1 : master));
       if (map.intensity) put(map.intensity, intensity);
+      for (const id of map.dimmers ?? []) put(id, intensity);
       const gain = map.intensity ? 1 : intensity;
       const color = state.color ?? [1, 1, 1];
       if (map.color.red) put(map.color.red, color[0] * gain);
@@ -425,11 +431,13 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
         }
       }
       for (const [key, value] of Object.entries(state.custom ?? {})) {
-        const target = map.custom?.[key];
+        // Shutter value of a former scene: open again (0) or exactly as it was (1).
+        const target = key === "custom--shutter" && map.shutter ? {channel: map.shutter.channel, settings: [map.shutter.modes["1"] ?? [0, 255], [0, 255]]} : map.custom?.[key];
         const range = target?.settings[value?.[0] ?? 0] ?? target?.settings[0];
         const channel = target && channelById.get(target.channel);
         if (!range || !channel) continue;
-        const byte = Math.round(range[0] + (range[1] - range[0]) * clamp(value?.[1] ?? 0));
+        // Colour channels of fixtures without a dimmer get darker together with the others.
+        const byte = Math.round((range[0] + (range[1] - range[0]) * clamp(value?.[1] ?? 0)) * (target.gain ? intensity : 1));
         raw[target.channel] = channel.fine ? byte * 256 : byte;
       }
       out.push({values: raw, intensity, color, pan: state.pan, tilt: state.tilt, shutter: state.shutter ?? 1, cells: cellOutput});
@@ -449,6 +457,8 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
     const list = cuelist(listId);
     if (!list?.cues.length) return false;
     const state = cuelists.get(listId) ?? {index: -1, running: false};
+    // A list of scenes goes on from the scene that is on, no matter how it was started.
+    if (list.scenes) state.index = list.cues.findIndex(id => cueActive(id));
     let next = state.index + direction;
     if (next >= list.cues.length) next = list.loops ? 0 : -1;
     if (next < 0) next = direction < 0 && state.index > 0 ? 0 : -1;

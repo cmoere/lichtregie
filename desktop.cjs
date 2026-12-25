@@ -176,7 +176,7 @@ function setMenu() {
       {label: "Einfügen", role: "paste"}, {label: "Alles auswählen",click:()=>window?.webContents.send("pgb-light:command","edit.select-all")}
     ]},
     {label: "Ansicht", submenu: [
-      ...[["Live-Steuerung", "live"], ["Programmer", "setup"], ["DMX-Patch", "patch"], ["DMX-Ausgabe", "outputs"], ["Musikshow","music"]]
+      ...[["Live-Steuerung", "live"], ["Design", "setup"], ["DMX-Patch", "patch"], ["DMX-Ausgabe", "outputs"], ["Musikshow","music"]]
         .map(([label,page]) => ({label,click:()=>window?.webContents.send("pgb-light:command",`workspace.${page}`)})),
       {label:"Befehlssuche …",click:()=>window?.webContents.send("pgb-light:command","search.global")},
       {type: "separator"},
@@ -504,7 +504,18 @@ async function openWindow() {
     if (!/[A-Za-zÄÖÜäöü]{3,}/.test(recognized)) throw Error("Texterkennung (OCR) liefert keinen Text");
     await window.webContents.executeJavaScript(`(async () => {
       const field = name => document.getElementById('lps').querySelector('[data-' + name + ']');
-      const scenes = field('scene-grid');
+      const desk = field('lightkey-desk');
+      const press = (text, host = desk) => {
+        const found = [...host.querySelectorAll('button')].find(node => node.textContent.trim() === text && !node.closest('[hidden]'));
+        if (!found) throw Error('Taste „' + text + '“ fehlt');
+        found.click();
+      };
+      const fill = name => {
+        const form = field('local-dialog').querySelector('form');
+        form.querySelector('input').value = name;
+        form.requestSubmit();
+      };
+      const cues = () => [...desk.querySelectorAll('.lk-cue')];
       const expect = (condition, message) => { if (!condition) throw Error(message); };
       await document.querySelector('.lp-brand img').decode();
       // The app opens on the start page with the project list; the new project has nothing in it yet.
@@ -518,13 +529,13 @@ async function openWindow() {
       if (!proView.checked) proView.click();
       expect(document.querySelector('[data-route=protocols]'), 'Profi-Ansicht zeigt nicht alle Bereiche');
       document.querySelector('[data-route=live]').click();
-      expect(scenes.children.length === 0 && !field('empty').hidden && field('setup').hidden, 'Ein neues Projekt muss leer sein');
+      expect(!cues().length && desk.querySelector('.lk-start') && field('stage').hidden, 'Ein neues Projekt muss leer sein');
+      expect(!document.querySelector('[data-route=lightkey], [data-route=setup], [data-scene-grid]'), 'Neben dem Lichtpult gibt es noch einen zweiten Bereich für Szenen');
       expect(document.querySelector('.pgb-windowbar') && field('master').closest('.pgb-output-dock') && document.querySelector('#lps').dataset.desktop,
         'Desktop-Symbolleiste oder globale Ausgabesteuerung fehlt');
-      expect(!field('live-inspector').hidden && field('inspector-content').hidden, 'Live-Inspector verwendet den falschen Kontext');
       expect(!document.querySelector('canvas'), 'Bühnenanimation im Pult');
-      expect(field('go').disabled && field('black').disabled && field('live-progress').hidden, 'Live-Steuerung ist ohne USB aktiv');
-      expect(field('live-state').textContent === 'Ausgabe aus', 'Ausgabestatus ohne USB ist falsch');
+      expect(field('black').disabled, 'Live-Steuerung ist ohne USB aktiv');
+      expect(field('dmx-mode').textContent === 'DMX aus', 'Ausgabestatus ohne USB ist falsch');
       for (let i=0;i<30 && field('dmx-toggle').disabled;i++) await new Promise(resolve=>setTimeout(resolve,100));
       expect(!field('dmx-toggle').disabled && field('dmx-toggle').dataset.live === 'false',
         'Der DMX-Start muss die erstmalige Freigabe am Lichtrechner anbieten');
@@ -589,35 +600,29 @@ async function openWindow() {
       add.elements.fixtureProfile.value = 'dimmer';
       add.elements.fixtureStart.value = '21';
       add.requestSubmit();
-      field('setup-tab').click();
-      expect(!field('setup').hidden && field('live').hidden, 'Programmer fehlt');
-      expect(field('live-inspector').hidden && !field('inspector-content').hidden, 'Geräteeigenschaften fehlen im Programmer');
-      expect(field('pan').closest('label').hidden && field('gobo').closest('label').hidden, 'Ungepatchte Eigenschaften sind sichtbar');
-      const form = document.querySelector('.lp-form');
-      form.elements.cueName.value = 'Predigt';
-      form.elements.fade.value = '0';
-      field('level').value = '37';
-      field('level').dispatchEvent(new Event('input', {bubbles: true}));
-      form.requestSubmit();
       const project = () => JSON.parse(localStorage.getItem('lichtregie-project-v2'));
-      expect(project().cues[0].lights[0].level === 37, 'Gerätewert wurde nicht gespeichert');
-      expect(project().universes[0].kind === 'virtual', 'Ein ungepatchter Ausgang wurde gespeichert');
-      expect(project().lights[0].level === 0 && field('draft-output').disabled, 'Offline-Entwurf verändert die Live-Ausgabe');
-      const enter = value => {field('programmer-entry').value=value;field('programmer-input').requestSubmit();};
-      enter('SELECT ' + project().fixtures[0].id);
-      enter('AT 42');
-      expect(field('level').value === '42' && project().lights[0].level === 0, 'Befehlszeile ändert keinen prüfbaren Offline-Entwurf');
-      enter('AT 101');
-      expect(field('level').value === '42' && field('programmer-result').textContent.includes('0 bis 100'), 'Ungültiger Befehl verändert den Entwurf');
-      enter('AT 37');
-      enter('PREVIEW CUE 1');
-      expect(!field('programmer-preview').hidden && field('programmer-preview').textContent.includes('37 %') && project().active === -1,
-        'Szenenvorschau lädt keine bestätigten gespeicherten Werte');
+      const pult = () => project().lightkey;
+      field('design-tab').click();
+      expect(!field('live').hidden && field('stage').hidden, 'Das Lichtpult fehlt');
+      const lamp = [...desk.querySelectorAll('.lk-fixture')].find(node => node.textContent.includes('Dimmer vorne'));
+      expect(lamp, 'Ein gepatchtes Gerät steht nicht von selbst im Pult');
+      lamp.click();
+      const dimmer = desk.querySelector('.lk-prop input[type=range]');
+      dimmer.value = '0.37';
+      dimmer.dispatchEvent(new Event('input', {bubbles: true}));
+      press('Als Preset speichern');
+      fill('Predigt');
+      const stored = Object.values(pult().presets);
+      expect(stored.length === 1 && Object.values(stored[0].fixtures)[0].segments[0].intensity === 0.37, 'Gerätewert wurde nicht als Preset gespeichert');
       field('live-tab').click();
+      press('Neue Seite');
+      press('Cue aus aktiven Presets');
+      fill('Predigt');
+      press('Fertig');
+      expect(Object.values(pult().cues)[0]?.name === 'Predigt' && cues().length === 1, 'Die Cue-Taste fehlt');
+      expect(project().universes[0].kind === 'virtual', 'Ein ungepatchter Ausgang wurde gespeichert');
+      expect(project().lights[0].level === 0 && field('dmx-toggle').dataset.live === 'false', 'Die Vorschau verändert die Live-Ausgabe');
       expect(field('live-keyboard').disabled && field('live-keyboard').getAttribute('aria-pressed') === 'false', 'Offline sind Live-Tasten freigegeben');
-      expect(scenes.children[0].querySelector('.pgb-scene-name').textContent === 'Predigt' && scenes.children[0].disabled, 'Szenentaste ist offline bedienbar oder fehlt');
-      scenes.children[0].click();
-      expect(project().active === -1 && scenes.children[0].getAttribute('aria-current') === 'false', 'Offline-Szene wird als aktiv angezeigt');
       field('patch-tab').click();
       expect(project().fixtures[0].channels[0] === 21, 'DMX-Startadresse fehlt');
       add.elements.fixtureName.value = 'Proben-Head';
@@ -630,27 +635,18 @@ async function openWindow() {
         slots[index].value = String(31 + index);
         slots[index].dispatchEvent(new Event('change', {bubbles: true}));
       }
-      field('setup-tab').click();
-      expect(!field('pan').closest('label').hidden && field('gobo').closest('label').hidden, 'Geräteauswahl filtert die Eigenschaften nicht');
-      const beforeLayout = project().fixtures[1].x;
-      field('stage-layout').click();
-      field('stage-hits').lastElementChild.dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowRight', bubbles: true}));
-      const afterLayout = project().fixtures[1].x;
-      expect(afterLayout === beforeLayout + 1, 'Position im Bühnenlayout wurde nicht gespeichert');
-      field('stage-layout').click();
-      field('pan').value = '75';
-      field('pan').dispatchEvent(new Event('input', {bubbles: true}));
-      field('effect-kind').value = 'circle';
-      field('effect-kind').dispatchEvent(new Event('change', {bubbles: true}));
-      form.requestSubmit();
-      const programmedHead = project();
-      expect(programmedHead.cues[0].lights[1].pan === 75 && programmedHead.cues[0].lights[1].effect.kind === 'circle', 'Der Bewegungseffekt fehlt in der Szene');
-      expect(programmedHead.lights[1].pan === 50, 'Programmer verändert die Live-Position');
+      field('design-tab').click();
+      const head2 = [...desk.querySelectorAll('.lk-fixture')].find(node => node.textContent.includes('Proben-Head'));
+      expect(head2 && Object.keys(pult().fixtures).length === 2, 'Der neue Moving Head fehlt im Pult');
+      field('stage').hidden || expect(false, 'Bühnenplan ist im Pult sichtbar');
+      document.querySelector('[data-route=stage]').click();
+      expect(!field('stage').hidden && field('live').hidden && field('stage-view').children.length, 'Der Bühnenplan fehlt');
       field('patch-tab').click();
       window.confirm = () => true;
       field('dmx-addresses').lastElementChild.querySelector('th button').click();
-      field('setup-tab').click();
-      expect(field('pan').closest('label').hidden, 'Entfernte Geräte erscheinen weiter im Programmer');
+      field('design-tab').click();
+      expect(Object.keys(pult().fixtures).length === 1 && ![...desk.querySelectorAll('.lk-fixture')].some(node => node.textContent.includes('Proben-Head')),
+        'Entfernte Geräte erscheinen weiter im Pult');
       field('settings-tab').click();
       expect(!field('settings').hidden && !field('update-setting').hidden, 'Einstellungen fehlen');
       const wake = field('keep-awake');
@@ -676,16 +672,19 @@ async function openWindow() {
       appearance.value = 'light';
       appearance.dispatchEvent(new Event('change', {bubbles: true}));
       expect(localStorage.getItem('lichtregie-appearance') === 'light', 'Darstellung wurde nicht gespeichert');
-      localStorage.setItem('lichtpult-simulator-v1', JSON.stringify(project()));
+      // The next start opens a project from the time of the former scene pages.
+      const {lightkey, ...old} = project();
+      localStorage.setItem('lichtpult-simulator-v1', JSON.stringify({...old, cues: [{name: 'Predigt', fade: 0, lights: [{...old.lights[0], level: 37}]}]}));
       localStorage.removeItem('lichtregie-project-v2');
     })()`);
     await window.loadURL(url);
     await window.webContents.executeJavaScript(`(() => {
-      const scene = document.querySelector('[data-scene-grid] button');
+      const scene = document.querySelector('.lk-cue');
       const dimmer = document.querySelector('[data-dmx-channel="0"]');
-      if (scene?.querySelector('.pgb-scene-name')?.textContent !== 'Predigt' || !scene.disabled || dimmer?.value !== '21') {
-        throw Error('Szenenliste oder DMX-Patch aus dem bisherigen Projekt fehlt');
-      }
+      const saved = JSON.parse(localStorage.getItem('lichtregie-project-v2'));
+      const look = Object.values(saved.lightkey.presets)[0];
+      if (!scene?.textContent.includes('Predigt') || dimmer?.value !== '21') throw Error('Szene oder DMX-Patch aus dem bisherigen Projekt fehlt im Pult');
+      if (saved.cues[0].lights[0].level !== 37 || Object.values(look.fixtures)[0].segments[0].intensity !== 0.37) throw Error('Die bisherige Szene wurde nicht unverändert übernommen');
     })()`);
     const pdfPath = join(smokeInventory,"kalibrierung.pdf");
     const protocolPdfPath = join(smokeInventory,"geraeteprotokoll.pdf");
@@ -728,8 +727,8 @@ async function openWindow() {
           throw Error(reason);
         };
         document.querySelector('.pc-dialog').close();
-        document.querySelector('[data-setup-tab]').click();
-        document.querySelector('[data-stage-hits] button').click();
+        document.querySelector('[data-patch-tab]').click();
+        document.querySelector('[data-patch-grid] [data-fixture]').click();
         find(document.querySelector('[data-inspector-content]'),'Protokolle zum Gerät').click();
         const page=document.querySelector('[data-protocols-content]');
         await wait(()=>[...page.querySelectorAll('button')].find(node=>node.textContent==='Neues Protokoll' && !node.disabled),
@@ -789,29 +788,37 @@ async function openWindow() {
       await wait(()=>field('workstation-status').textContent.includes('Vorbereitungsmodus') &&
         field('workstation-status').textContent.includes('gespeichert · Stand'));
       expect(!field('mode-banner').hidden,'Hinweis zum Vorbereitungsmodus fehlt.');
-      field('setup-tab').click();
-      field('preview-play').click();
-      expect(!field('simulation-controls').hidden && field('preview-status').textContent.includes('Predigt'),
-        'Simulation verwendet nicht die vorhandene Szene.');
-      field('preview-stop').click();
+      const desk=field('lightkey-desk');
+      field('live-tab').click();
+      const cue=desk.querySelector('.lk-cue');
+      expect(cue?.textContent.includes('Predigt'),'Die Kopie enthält die vorhandene Szene nicht.');
+      cue.click();
+      await wait(()=>desk.querySelector('.lk-cue').dataset.active==='true');
       const output=await send('/outputs/start',{outputs:[{kind:'artnet',universe:1,host:'127.0.0.1',address:0}],frames:{},safeFrames:{}});
       expect(output.status===403 && (await output.json()).error.includes('Remote-Programmiermodus'),'Remote-Ausgabesperre greift nicht im Dienst.');
-      const level=field('level');
-      level.value='48';level.dispatchEvent(new Event('input',{bubbles:true}));
+      desk.querySelector('.lk-fixture').click();
+      field('design-tab').click();
+      const level=desk.querySelector('.lk-prop input[type=range]');
+      level.value='0.48';level.dispatchEvent(new Event('input',{bubbles:true}));
+      [...desk.querySelectorAll('button')].find(node=>node.textContent.trim()==='Als Preset speichern').click();
+      const form=field('local-dialog').querySelector('form');
+      form.querySelector('input').value='Entwurf';form.requestSubmit();
       await window.pgbFlushShow();
       const state=await (await send('/show-workspace',{action:'status'})).json();
       const saved=await (await send('/show-workspace',{action:'read',body:{id:state.active}})).json();
-      expect(saved.working.lights[0].level===48 && saved.project.cues[0].lights[0].level===37,'Remote-Entwurf wurde nicht getrennt gespeichert.');
+      const names=item=>Object.values(item.lightkey.presets).map(preset=>preset.name);
+      expect(names(saved.project).includes('Entwurf') && saved.project.cues[0].lights[0].level===37 &&
+        !names(JSON.parse(localStorage.getItem('lichtregie-project-v2'))).includes('Entwurf'),'Remote-Entwurf wurde nicht getrennt gespeichert.');
     })()`);
     await window.loadURL(url);
     await window.webContents.executeJavaScript(`(async () => {
-      document.querySelector('[data-setup-tab]').click();
+      document.querySelector('[data-design-tab]').click();
       for (let attempt=0;attempt<80;attempt++) {
-        if (document.querySelector('[data-level]').value==='48' &&
+        if (document.querySelector('[data-lightkey-desk]').textContent.includes('Entwurf') &&
           document.querySelector('[data-workstation-status]').textContent.includes('Vorbereitungsmodus')) return;
         await new Promise(resolve=>setTimeout(resolve,35));
       }
-      throw Error('Offline-Programmer wurde nach dem Neuladen nicht wiederhergestellt.');
+      throw Error('Der Offline-Entwurf wurde nach dem Neuladen nicht wiederhergestellt.');
     })()`);
     await window.webContents.executeJavaScript(`(async () => {
       const nav=[...document.querySelectorAll('[data-workspace-nav] button')].find(item=>item.textContent.trim()==='Musikshow');

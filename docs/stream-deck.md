@@ -31,7 +31,7 @@ Eine Taste in der Vorschau anklicken und rechts die Aktion wählen. Beschriftung
 | Notfallmodus (2 s halten) | Fortschrittsring beim Halten, rot wenn aktiv |
 | Stream-Deck-Seite weiter / zurück | wechselt die Seiten auf dem Gerät |
 
-Gesperrte Tasten zeigen ein Schloss: vor der Freigabe, ohne laufende DMX-Ausgabe, im Notfallmodus oder wenn der Lightkey-Bereich gesperrt ist.
+Gesperrte Tasten zeigen ein Schloss: vor der Freigabe, ohne laufende DMX-Ausgabe, im Notfallmodus oder wenn das Lichtpult gesperrt ist.
 
 ## Drehregler (Stream Deck +)
 

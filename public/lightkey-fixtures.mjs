@@ -2,6 +2,8 @@
    for a fixture as a whole and for each of its pixels (cells). Works for imported Lightkey
    fixtures and for fixtures patched in PGB Light. */
 
+import {profileChannelHazard} from "./profile-controls.mjs";
+
 const colorKeys = ["red", "green", "blue", "white", "warm-white", "cold-white", "amber", "uv", "lime", "cyan", "indigo"];
 
 function channelsByPixel(mode) {
@@ -58,6 +60,18 @@ export function mapFromMode(mode) {
       const open = (channel.ranges ?? []).find(range => range.function === "shutter-open");
       if (open) map.shutter = {channel: channel.id, modes: {"1": [open.min, open.max]}};
     }
+  }
+  // Everything else the profile documents (gobo, prism, macros, further whites …) can be set in Design.
+  // Ranges the safety check locks are left out.
+  const taken = new Set([map.intensity, map.color.red, map.color.green, map.color.blue, map.color.white, map.pan?.channel, map.tilt?.channel, map.zoom, map.shutter?.channel]);
+  const fine = new Set((mode?.channels ?? []).map(channel => channel.fine).filter(number => number != null));
+  for (const channel of mode?.channels ?? []) {
+    if (channel.pixel || taken.has(channel.id) || fine.has(channel.number)) continue;
+    if (channel.function === "dimmer") { (map.dimmers ??= []).push(channel.id); continue; }
+    const scale = channel.fine ? 256 : 1;
+    const settings = (channel.ranges?.length ? channel.ranges.map(range => [range.min, range.max]) : [[channel.min ?? 0, channel.max ?? 255]])
+      .filter(([low, high]) => profileChannelHazard(channel, low * scale) === null && profileChannelHazard(channel, high * scale) === null);
+    if (settings.length) map.custom[`custom--${channel.id}`] = {channel: channel.id, settings, ...(colorKeys.includes(channel.function) && !map.intensity ? {gain: true} : {})};
   }
   // Pixel fixtures without a fixture-wide colour: the first pixel stands for the fixture.
   const pixels = channelsByPixel(mode);

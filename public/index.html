@@ -109,14 +109,39 @@
     <h2 id="pgb-music-title">Musikshow</h2>
     <div data-music-desk></div>
   </section>
-  <section class="pgb-page pgb-lightkey" data-lightkey hidden aria-labelledby="pgb-lightkey-title">
+  <section class="pgb-page pgb-lightkey" id="lp-live" data-live aria-labelledby="pgb-lightkey-title">
     <h2 id="pgb-lightkey-title">Lichtpult</h2>
-    <div class="pgb-ai-toolbar" data-lightkey-ai hidden>
-      <button type="button" data-ai-scene-lightkey>Szene beschreiben …</button>
-      <button type="button" data-ai-order-lightkey>Ablauf einlesen …</button>
+    <div class="pgb-ai-toolbar" hidden>
+      <button type="button" data-ai-scene>Szene beschreiben …</button>
+      <button type="button" data-ai-order>Ablauf einlesen …</button>
     </div>
     <div class="pgb-imported-desk">
       <div data-lightkey-desk></div>
+    </div>
+    <div class="pgb-desk-extras" data-desk-extras hidden>
+      <section class="pgb-group-mix" data-group-mix hidden aria-labelledby="pgb-group-heading">
+        <h3 id="pgb-group-heading">Gruppenmaster</h3>
+        <div data-group-faders></div>
+      </section>
+      <section>
+        <h3>Raumlicht</h3>
+        <div class="lp-field pgb-room-light">
+          <div class="pgb-segmented" role="group" aria-label="Raumlicht-Szenen">
+            <button type="button" data-room-light-mode="normal" aria-pressed="true">Normal</button>
+            <button type="button" data-room-light-mode="bright" aria-pressed="false">Heller Raum</button>
+            <button type="button" data-room-light-mode="dark" aria-pressed="false">Dunkler Raum</button>
+          </div>
+          <button type="button" data-room-light-settings>Tageslicht einstellen …</button>
+        </div>
+      </section>
+      <section>
+        <h3>Tasten und iPad</h3>
+        <div class="lp-field">
+          <button type="button" data-live-keyboard aria-pressed="false" disabled>Live-Tasten freigeben</button>
+          <button type="button" data-show-touch>iPad-Steuerung</button>
+        </div>
+        <section class="pgb-touch-panel" data-touch-panel hidden aria-label="iPad-Steuerung"></section>
+      </section>
     </div>
   </section>
   <section class="pgb-page" data-projects hidden aria-labelledby="pgb-projects-title">
@@ -127,73 +152,17 @@
     <h2 id="pgb-overview-title">Lichttechnikübersicht</h2>
     <div data-overview-data></div>
   </section>
-  <section class="lp-live" id="lp-live" data-live aria-labelledby="lp-scenes-heading">
-    <header class="lp-live-heading">
-      <div><h2 id="lp-scenes-heading">Szenen</h2><p class="lp-caption" data-scene-count></p></div>
-      <div class="pgb-toolset">
-        <button type="button" data-live-add-cue hidden>Neue Szene</button>
-      </div>
-    </header>
-    <section class="pgb-touch-panel" data-touch-panel hidden aria-label="iPad-Steuerung"></section>
-    <div class="pgb-scene-desk">
-      <div class="lp-live-scenes">
-        <div class="lp-scene-grid" data-scene-grid></div>
-        <div class="lp-empty" data-empty hidden>
-          <div class="pgb-empty-icon" data-empty-icon></div>
-          <h3>Noch keine Szenen</h3>
-          <p data-empty-scene-note></p>
-          <button type="button" data-empty-setup>Programmer öffnen</button>
-        </div>
-      </div>
-      <div data-classic-stage-slot></div>
-    </div>
-    <details class="pgb-live-options">
-      <summary>Weitere Live-Bedienung</summary>
-      <div class="lp-field">
-        <button type="button" data-live-keyboard aria-pressed="false" disabled>Live-Tasten freigeben</button>
-        <button type="button" data-show-touch>iPad-Steuerung</button>
-        <button type="button" data-layout-cues aria-pressed="false">Anordnen</button>
-      </div>
-    <section class="pgb-group-mix" data-group-mix hidden aria-labelledby="pgb-group-heading">
-      <h3 id="pgb-group-heading">Gruppenmaster</h3>
-      <div data-group-faders></div>
-    </section>
-    <div class="lp-field pgb-room-light">
-      <div class="pgb-segmented" role="group" aria-label="Raumlicht-Szenen">
-        <button type="button" data-room-light-mode="normal" aria-pressed="true">Normal</button>
-        <button type="button" data-room-light-mode="bright" aria-pressed="false">Heller Raum</button>
-        <button type="button" data-room-light-mode="dark" aria-pressed="false">Dunkler Raum</button>
-      </div>
-      <button type="button" data-room-light-settings>Tageslicht einstellen …</button>
-    </div>
-    </details>
-    <div class="pgb-live-transport">
-      <div class="pgb-next-cue"><span class="lp-caption">Nächste Szene</span><strong data-live-next>–</strong></div>
-      <div class="lp-play" role="group" aria-label="Szenenablauf">
-        <button type="button" data-back disabled>Zurück</button>
-        <button type="button" data-pause disabled>Pause</button>
-        <button type="button" data-stop-fade disabled>Stopp</button>
-        <button class="lp-go" type="button" data-go disabled>GO</button>
-      </div>
-      <progress class="lp-progress lp-live-progress" max="1" value="0" hidden data-live-progress aria-label="Überblendung"></progress>
-    </div>
-  </section>
-  <div class="lp-body" id="lp-setup" data-setup hidden>
+  <div class="lp-body pgb-stage-page" id="lp-stage" data-stage hidden>
     <section class="lp-panel" aria-label="Geräteplan">
       <div class="lp-titlebar lp-stage-heading">
-        <h2>Geräteplan</h2><span class="lp-caption lp-state" data-state role="status"></span>
-        <div class="pgb-segmented" role="group" aria-label="Ansicht des Geräteplans" data-stage-modes>
-          <button type="button" data-stage-mode="plan" aria-pressed="true">Plan</button>
+        <h2>Bühne und Raum</h2>
+        <div class="pgb-segmented" role="group" aria-label="Ansicht der Bühne" data-stage-modes>
           <button type="button" data-stage-mode="2d" aria-pressed="false">2D</button>
           <button type="button" data-stage-mode="front" aria-pressed="false">Vorne</button>
           <button type="button" data-stage-mode="3d" aria-pressed="false">3D</button>
         </div>
-        <button type="button" data-stage-layout aria-pressed="false">Bühne anordnen</button>
-        <button type="button" data-stage-edit>Bühnenobjekte</button>
-        <label class="pgb-stage-zoom">Zoom <select data-stage-zoom aria-label="Bühnenzoom"><option value="1">100 %</option><option value="1.25">125 %</option><option value="1.5">150 %</option><option value="2">200 %</option></select></label>
       </div>
-      <div class="pgb-stage-scroll"><div class="lp-stage lp-stage-hits" data-stage-hits aria-label="Bühnenpositionen der Geräte aus berechneten Ausgabewerten"></div></div>
-      <div class="pgb-stage-view-wrap is-viewing" data-stage-view-wrap hidden>
+      <div class="pgb-stage-view-wrap is-viewing" data-stage-view-wrap>
         <div class="pgb-room-toolbar">
           <button type="button" data-plan-edit aria-pressed="false">Plan bearbeiten</button>
           <span class="pgb-room-size" data-room-size></span>
@@ -237,118 +206,6 @@
         </div>
         <p class="lp-caption" data-stage-view-note role="status"></p>
       </div>
-      <div class="pgb-overview-actions" data-simulation-controls hidden>
-        <strong>Simulation · keine physische Ausgabe</strong>
-        <button type="button" data-preview-draft>Programmer ansehen</button>
-        <button type="button" data-preview-play>Cue-Liste abspielen</button>
-        <button type="button" data-preview-stop>Vorschau stoppen</button>
-        <span class="lp-caption" role="status" data-preview-status></span>
-        <span class="lp-caption" data-preview-note></span>
-      </div>
-      <div class="pgb-overview-actions" aria-label="Cue-Listen verwalten" data-pro-only>
-        <label>Cue-Liste <select data-show-cue-list aria-label="Cue-Liste auswählen"></select></label>
-        <button type="button" data-new-cue-list>Neue Cue-Liste</button>
-        <button type="button" data-rename-cue-list>Cue-Liste umbenennen</button>
-      </div>
-      <details class="pgb-command-line" data-programmer-console data-pro-only>
-        <summary>Befehlszeile</summary>
-        <form data-programmer-input>
-          <label for="pgb-command-entry">Programmer-Befehl</label>
-          <input id="pgb-command-entry" data-programmer-entry type="text" maxlength="300" autocomplete="off" spellcheck="false" list="pgb-command-examples" placeholder="SELECT M01 oder AT 50">
-          <datalist id="pgb-command-examples" data-programmer-examples></datalist>
-          <button type="submit">Anwenden</button>
-        </form>
-        <p class="lp-caption" role="status" data-programmer-result></p>
-        <ul data-programmer-preview hidden aria-label="Gespeicherte Szenenwerte"></ul>
-      </details>
-      <details class="pgb-command-line" data-pro-only>
-        <summary>Programmiermakros und Tastenprofil</summary>
-        <div class="pgb-overview-actions">
-          <button type="button" data-new-programmer-macro>Makro erstellen</button>
-          <button type="button" data-copy-show-shortcuts>Aktives Tastenprofil ins Projekt kopieren</button>
-          <button type="button" data-load-show-shortcuts hidden>Projekt-Tastenprofil lokal importieren</button>
-        </div>
-        <div data-programmer-macros></div>
-        <p data-macro-status role="status"></p>
-      </details>
-      <div class="pgb-stage-tools" data-stage-tools hidden aria-label="Bühnenpositionen bearbeiten">
-        <label><input type="checkbox" data-stage-snap> Am Raster fangen</label>
-        <button type="button" data-stage-align-x>Vertikal ausrichten</button>
-        <button type="button" data-stage-align-y>Horizontal ausrichten</button>
-        <button type="button" data-stage-spread>Horizontal verteilen</button>
-        <button type="button" data-stage-rotate>15° drehen</button>
-      </div>
-      <div class="lp-rig-empty" data-rig-empty>
-        <p>Füge die Geräte deiner Anlage im Patch hinzu.</p>
-        <button type="button" data-empty-patch>Patch öffnen</button>
-      </div>
-      <div class="lp-patch" data-fixtures aria-label="Scheinwerfer"></div>
-      <div class="lp-groups" aria-label="Gerätegruppen">
-        <button type="button" data-fixture-group="all">Alle Geräte</button>
-        <button type="button" data-fixture-group="spots">Spots</button>
-        <button type="button" data-fixture-group="washes">Wash</button>
-        <button type="button" data-fixture-group="position">Positionierbare Geräte</button>
-        <span class="lp-device-groups" data-device-groups></span>
-      </div>
-    </section>
-    <section class="lp-panel lp-editor" aria-label="Scheinwerfer bearbeiten">
-      <h3 data-selected></h3>
-      <div class="lp-profile-controls" data-profile-controls></div>
-      <label for="lp-intensity" data-control="level">
-        <span class="lp-field">Intensität <output data-level-label></output></span>
-        <input id="lp-intensity" type="range" min="0" max="100" data-level>
-      </label>
-      <label class="lp-field lp-color" data-control="color">Farbe <input type="color" data-color></label>
-      <div class="lp-swatches" data-swatches></div>
-      <div class="lp-attributes">
-        <label for="lp-pan" data-control="pan"><span class="lp-field">Pan <output data-pan-label></output></span><input id="lp-pan" type="range" min="0" max="100" data-pan></label>
-        <label for="lp-tilt" data-control="tilt"><span class="lp-field">Tilt <output data-tilt-label></output></span><input id="lp-tilt" type="range" min="0" max="100" data-tilt></label>
-        <label for="lp-zoom" data-control="zoom"><span class="lp-field">Zoom <output data-zoom-label></output></span><input id="lp-zoom" type="range" min="0" max="100" data-zoom></label>
-        <label for="lp-gobo" data-control="gobo"><span class="lp-field">Gobo <output data-gobo-label></output></span><input id="lp-gobo" type="range" min="0" max="255" data-gobo></label>
-        <label for="lp-shutter" data-control="shutter"><span class="lp-field">Shutter-DMX-Wert <output data-shutter-label></output></span><input id="lp-shutter" type="range" min="0" max="255" data-shutter></label>
-      </div>
-      <fieldset class="lp-effects" data-effects>
-        <legend>Effekt</legend>
-        <select data-effect-kind aria-label="Effekt"></select>
-        <div class="lp-effect-settings" data-effect-settings hidden>
-          <label>Tempo (BPM)<input type="number" min="20" max="180" step="1" data-effect-bpm></label>
-          <label>Stärke (%)<input type="number" min="0" max="100" step="1" data-effect-amount></label>
-        </div>
-      </fieldset>
-      <div class="lp-test-tools" data-test-tools hidden>
-        <button type="button" data-test-device>Gerät testen</button>
-        <label data-test-range hidden>DMX-Kanal <select data-test-channel></select></label>
-        <label data-test-range hidden>DMX-Wert <input data-test-value type="number" min="0" max="255" value="0"></label>
-        <button type="button" data-test-apply hidden>Wert senden</button>
-        <button type="button" data-test-reset hidden>Dokumentierte Standardwerte</button>
-        <output data-test-sent hidden aria-label="Gesendeter Testwert"></output>
-      </div>
-      <button class="lp-draft-output" type="button" data-draft-output disabled>Entwurf live ausgeben</button>
-      <div data-quick-scene-form></div>
-      <button type="button" data-ai-scene>Szene beschreiben …</button>
-    </section>
-    <section class="lp-panel lp-cues" aria-label="Cue-Liste">
-      <div class="lp-titlebar">
-        <h2>Szenenfolge</h2>
-        <button type="button" data-new-cue>Neue Szene</button>
-        <button type="button" data-ai-order>Ablauf einlesen …</button>
-      </div>
-      <ol class="lp-list" data-cues></ol>
-      <div class="lp-order" aria-label="Szenenfolge sortieren">
-        <button type="button" data-cue-up disabled>Nach oben</button>
-        <button type="button" data-cue-down disabled>Nach unten</button>
-      </div>
-      <div data-scene-form-slot>
-        <form class="lp-form">
-          <input name="cueName" aria-label="Szenenname" placeholder="Szenenname" maxlength="32" required>
-          <label>Überblendung <input name="fade" type="number" step="0.1" min="0" max="30" value="1.5" required aria-label="Überblendzeit in Sekunden"> s</label>
-          <button data-add>Szene speichern</button>
-        </form>
-      </div>
-      <section class="lp-presets" aria-label="Presets">
-        <div class="lp-titlebar"><h3>Presets</h3><button type="button" data-preset-add>Preset speichern</button></div>
-        <ul data-presets></ul>
-      </section>
     </section>
   </div>
 <section class="lp-panel lp-dmx" id="lp-patch" data-patch hidden aria-labelledby="lp-patch-heading">
@@ -358,6 +215,19 @@
     <button type="button" data-ai-device>Gerät per Foto prüfen …</button>
   </div>
   <div data-patch-grid></div>
+  <details class="pgb-device-test" data-device-test>
+    <summary>Gerät testen</summary>
+    <div class="lp-test-tools">
+      <label>Gerät <select data-test-fixture></select></label>
+      <button type="button" data-test-device>Gerät testen</button>
+      <label data-test-range hidden>DMX-Kanal <select data-test-channel></select></label>
+      <label data-test-range hidden>DMX-Wert <input data-test-value type="number" min="0" max="255" value="0"></label>
+      <button type="button" data-test-apply hidden>Wert senden</button>
+      <button type="button" data-test-reset hidden>Dokumentierte Standardwerte</button>
+      <output data-test-sent hidden aria-label="Gesendeter Testwert"></output>
+    </div>
+    <p class="lp-caption" data-test-note></p>
+  </details>
   <fieldset data-manual-patch aria-label="Manuelle Kanalzuordnung">
     <details>
     <summary>Manuelle Kanalzuordnung</summary>
@@ -524,7 +394,7 @@
     <div class="lp-setting">
       <label for="pgb-pro-view">Profi-Ansicht</label>
       <label class="pgb-inline-check"><input id="pgb-pro-view" type="checkbox" data-pro-view> Alle Bereiche im Menü zeigen</label>
-      <span class="lp-caption">Aus: nur die wichtigsten Bereiche (Live spielen, Licht programmieren, Bühne, Geräte, Hilfe). An: zusätzlich Inventar, Protokolle, Cloud, Arbeitsplätze, Programmer-Details usw.</span>
+      <span class="lp-caption">Aus: nur die wichtigsten Bereiche (Live, Design, Patch, Bühne und Raum, Hilfe). An: zusätzlich Inventar, Protokolle, Cloud, Arbeitsplätze usw.</span>
     </div>
     <div class="lp-setting">
       <label for="pgb-language">Sprache <span class="lp-caption">(Neustart nötig)</span></label>
@@ -650,7 +520,7 @@
         <a data-online-web href="https://cmoere.github.io/lichtregie/szenenplan/" target="_blank" rel="noopener">Online-Szenenplan öffnen</a>
         <button type="button" data-online-signin hidden>Online-Szenenplan öffnen</button>
         <button type="button" data-online-import>Online-Plan übernehmen</button>
-        <button type="button" data-online-save>Lokale Szenen online speichern</button>
+        <button type="button" data-online-save>Szenen online speichern</button>
       </div>
       <p data-online-status role="status"></p>
     </div>
@@ -658,22 +528,10 @@
     </main>
     <div class="pgb-divider" data-inspector-divider role="separator" aria-label="Breite der Eigenschaften" aria-orientation="vertical" tabindex="0"></div>
     <aside class="pgb-inspector" data-workspace-inspector aria-label="Eigenschaften">
-      <div class="pgb-inspector-title"><h2 data-inspector-heading>Ablauf</h2><button class="pgb-icon-button" type="button" data-inspector-close aria-label="Eigenschaftenbereich schließen" title="Eigenschaftenbereich schließen"></button></div>
-      <section data-live-inspector class="pgb-live-inspector">
-        <dl><div><dt>Aktive Szene</dt><dd data-live-current>–</dd></div></dl>
-        <div class="pgb-output-detail">
-          <h3>DMX-Ausgabe</h3>
-          <p data-live-state role="status">Ausgabe aus</p>
-          <button type="button" data-live-output-settings>Ausgabe konfigurieren</button>
-        </div>
-      </section>
-      <div data-inspector-content hidden></div>
+      <div class="pgb-inspector-title"><h2 data-inspector-heading>Eigenschaften</h2><button class="pgb-icon-button" type="button" data-inspector-close aria-label="Eigenschaftenbereich schließen" title="Eigenschaftenbereich schließen"></button></div>
+      <div data-inspector-content></div>
     </aside>
   </div>
-  <details class="pgb-live-stage" data-live-stage open hidden>
-    <summary><span>Bühne</span><span class="lp-caption" data-live-stage-status>DMX aus</span></summary>
-    <div class="pgb-live-stage-plan" data-live-stage-plan aria-label="Gerätepositionen und gesendete DMX-Werte"></div>
-  </details>
   <div data-fixture-library></div>
   <div data-inventory></div>
   <div data-print-center></div>
