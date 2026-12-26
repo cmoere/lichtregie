@@ -37,7 +37,14 @@ const readActive = () => readStore(activeKey), writeActive = id => writeStore(ac
  */
 export function mountProjectLibrary(host, {request, getProject, applyProject, emptyProject, demoProject, buildService, importLightkey, readProject, blocked, away = () => false,
   picture, lightsOn, lightsOff, onClosed, form, userName = () => "", openLive, openSettings, openHelp, status, version = ""}) {
-  const send = (action, body) => request("/project-library", {action, body});
+  // Right after the start the app can be busy for a while (loading the AI, for example). What changes nothing twice is simply asked again.
+  const repeatable = new Set(["list", "read", "touch"]);
+  async function send(action, body) {
+    for (let attempt = 1; ; attempt++) {
+      try { return await request("/project-library", {action, body}); }
+      catch (error) { if (attempt === 3 || error.name !== "TimeoutError" || !repeatable.has(action)) throw error; }
+    }
+  }
   const dateFormat = new Intl.DateTimeFormat(uiLocale, {dateStyle: "medium", timeStyle: "short"}), timeFormat = new Intl.DateTimeFormat(uiLocale, {timeStyle: "short"});
   let active = readActive();
   let closed = readStore(closedKey) === "1";
