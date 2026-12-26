@@ -135,7 +135,9 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
   }
   let historyTimer = 0;
   const isLocked = () => lock.on;
-  const cuesLocked = () => lock.on && lock.cues;
+  // A closed project plays nothing, whatever MIDI, OSC or the Stream Deck send.
+  let projectClosed = false;
+  const cuesLocked = () => projectClosed || (lock.on && lock.cues);
   const control = createLightkeyControl({engine, getProgram: () => program, selectPage: id => showPage(id), request, save: () => persist(), isLocked: cuesLocked,
     canTurn: () => tab === "design" && !isLocked() && [...selection].some(uuid => program.fixtures[uuid]?.map?.pan && program.fixtures[uuid]?.map?.tilt),
     /** Joystick: every chosen head turns from where it is, within its own range. */
@@ -1460,6 +1462,18 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
       return this.selectFixtures(getState().fixtures.map(fixture => fixture.id));
     },
     toggleFreeze() { if (isLocked()) return false; engine.setFreeze(!engine.frozen); render(); return true; },
+    /** Whether something is switched on in the desk. */
+    get lit() { return Object.keys(program.cues).some(id => engine.cueActive(id)) || engine.overrides().size > 0; },
+    /** The project was closed (everything off) or opened (the cues "Beim Start aktivieren" come on). */
+    setClosed(on) {
+      if (on === projectClosed) return;
+      projectClosed = on;
+      if (on) { engine.deactivateAll(); engine.clearOverrides(); editing = false; }
+      else engine.startup();
+      render();
+    },
+    /** Small picture of the stage for the project list; null while it was never drawn or, if only lit ones count, while it is dark. */
+    picture(onlyLit) { return stage.picture(onlyLit); },
     allOff() { if (cuesLocked()) return false; engine.deactivateAll(); render(); return true; },
     /** Marks fixtures (PGB fixture IDs) in the desk. */
     selectFixtures(ids) {

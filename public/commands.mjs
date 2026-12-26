@@ -13,6 +13,10 @@ export const musicCommands={
 };
 
 const definitions = [
+  ["project.new","Neues Projekt anlegen","Fragt nach dem Namen und legt ein leeres Projekt an.",global],
+  ["project.open","Projekte zeigen","Zeigt die zuletzt verwendeten Projekte zum Öffnen.",global,primary("O")],
+  ["project.close","Projekt schließen","Schaltet das Licht aus und zeigt die Projekte.",global],
+  ["window.full-screen","Vollbild an oder aus","Wechselt zwischen Vollbild und Fenster.",global],
   ["project.save","Projekt speichern","Speichert die lokale Projektfassung.",global,primary("S")],
   ["project.copy","Projektkopie speichern","Exportiert eine Projektdatei.",global,primary("Shift+S")],
   ["search.area","Im Bereich suchen","Durchsucht den geöffneten Arbeitsbereich.",global,primary("F")],

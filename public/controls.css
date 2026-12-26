@@ -173,7 +173,7 @@
 #lps .pgb-divider { border-color:var(--seam); }
 #lps .pgb-inspector details { border-color:var(--hairline); background:var(--paper); }
 #lps :is(.pgb-page:not(.pgb-lightkey),.lp-settings) { max-width:none; }
-#lps :is(.pgb-start,.lp-settings) > :not(h2) { max-width:1000px; }
+#lps .lp-settings > :not(h2) { max-width:1000px; }
 /* Lists: quiet rows, the chosen one in the accent colour */
 #lps button:is(.fl-profile-name,.fl-star) { background:none; box-shadow:none; }
 #lps button.fl-profile-name { border-radius:6px; font-weight:500; }

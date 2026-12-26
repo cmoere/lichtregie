@@ -211,12 +211,21 @@ function dockOutput(page) {
   if (desk) { root.querySelector(".pgb-title-status").append(chip); slot.append(black); }
   else { root.querySelector(".pgb-output-dock").prepend(chip); root.querySelector(".lp-transport").append(black); }
 }
+/** Full screen of the window in the desktop app, of the page in a browser. */
+function toggleFullScreen() {
+  if (window.lichtregie?.fullScreen) void window.lichtregie.fullScreen("toggle");
+  else if (document.fullscreenElement) document.exitFullscreen().catch(()=>{});
+  else root.requestFullscreen().catch(()=>{});
+}
+// Without an open project there is only the project browser, and what belongs to the program itself.
+const closedProjectViews=new Set(["start","settings","outputs","help"]);
 const lockedProjectViews=new Set([...liveViews,"start","settings","outputs","notices","ambient"]);
 function showView(next,{route,tab} = {}) {
   // Locked to live operation: only live views stay open.
   if (appLock?.mode==="live" && !liveViews.has(next)) { next="live"; route=undefined; tab="live"; }
   // Write-protected project (e.g. Gottesdienst from Lightkey): play only, no editing views.
   if (state?.locked && !lockedProjectViews.has(next)) { next="live"; route=undefined; tab="live"; }
+  if (projectLibrary?.closed && !closedProjectViews.has(next)) { next="start"; route=undefined; }
   if (next !== "patch") finishTest();
   if (view !== next) root.querySelector("main").scrollTop = 0;
   view = next;
@@ -466,12 +475,16 @@ async function refreshDesktopSettings(change) {
   desktopSettingsPending = true;
   const wake = field("keep-awake");
   const login = field("start-at-login");
+  const full = field("open-full-screen");
   const notice = field("desktop-settings-error");
-  wake.disabled = login.disabled = true;
+  wake.disabled = login.disabled = full.disabled = true;
   try {
     const state = await window.lichtregie.desktopSettings(change);
     if (!state) return;
     wake.checked = state.wakeRequested;
+    full.checked = state.fullScreen;
+    field("open-full-screen-status").textContent = state.fullScreen ? "Aktiv" : "Aus";
+    full.disabled = false;
     login.checked = ["on","approval"].includes(state.login);
     field("keep-awake-status").textContent = state.wakeActive ? "Aktiv" : "Aus";
     field("start-at-login-status").textContent = {
@@ -540,6 +553,17 @@ if (window.lichtregie) {
     openWeb: () => window.lichtregie.openSource("https://cmoere.github.io/lichtregie/download/")});
   field("online-signin").addEventListener("click", openOnline);
   window.lichtregie.onAppearance(setAppearance);
+  // Full screen belongs to the window there: the way back stays in sight, and the space for the Mac's window buttons is free.
+  const showFullScreen=on=>{
+    const node=field("fullscreen");
+    root.dataset.fullScreen=String(on);
+    node.toggleAttribute("data-pro-only",!on);
+    attachIcon(node,on?"shrink":"expand");
+    node.title=localize(on?"Vollbild beenden":"Vollbild");
+    node.setAttribute("aria-label",node.title);
+  };
+  window.lichtregie.onFullScreen?.(showFullScreen);
+  void window.lichtregie.fullScreen?.().then(on=>{ if (on!==undefined) queueMicrotask(()=>showFullScreen(on)); });
   window.lichtregie.onSettings(section => {
     showView("settings");
     if (section === "updates") { field("update-setting").open=true; void updateSettings?.refresh(); updateSettings?.focus(); }
@@ -548,6 +572,7 @@ if (window.lichtregie) {
   if (window.lichtregie.desktopSettings) {
     field("desktop-settings").hidden = false;
     field("keep-awake").addEventListener("change",event=>refreshDesktopSettings({setting:"keepAwake",enabled:event.target.checked}));
+    field("open-full-screen").addEventListener("change",event=>refreshDesktopSettings({setting:"fullScreen",enabled:event.target.checked}));
     field("start-at-login").addEventListener("change",event=>refreshDesktopSettings({setting:"login",enabled:event.target.checked}));
     window.addEventListener("focus",()=>{if (view === "settings") void refreshDesktopSettings();});
   }
@@ -2518,7 +2543,7 @@ const subItem = (id,label,icon,page,target,details)=>item(id,label,icon,()=>jump
 const modal = (id,label,icon,open,field)=>item(id,label,icon,open,{modal:true,field});
 const nav = [
   ["Lichtsteuerung",[
-    item("start","Startseite","home",()=>{showView("start");projectLibrary?.refresh();}),
+    item("start","Projekte","folderOpen",()=>{showView("start");projectLibrary?.refresh();}),
     item("overview","Übersicht","dashboard",()=>showView("overview")),
     item("live","Live","play",()=>openPlay(),{view:"live",field:"live-tab"}),
     item("build","Design","palette",()=>openBuild(),{view:"live",field:"design-tab"}),
@@ -2566,6 +2591,7 @@ const nav = [
     ...(window.lichtregie?.openMonitor?[item("secondary","Ausgabemonitor öffnen","monitor",()=>window.lichtregie.openMonitor())]:[])
   ]],
   ["Verwaltung",[
+    modal("close-project","Projekt schließen","close",()=>void projectLibrary.close()),
     item("projects","Projekte und Arbeitsplätze","projects",()=>showView("projects")),
     item("cloud","Synchronisationszentrum","cloud",()=>showView("cloud")),
     modal("accounts","Benutzer und Rechte","team",goToInv("accounts")),
@@ -2577,7 +2603,7 @@ const openPlay=()=>showView("live",{route:"live",tab:"live"});
 const openBuild=()=>state.locked || appLock?.mode==="live" ? openPlay() : showView("live",{route:"build",tab:"design"});
 const simpleNav = [
   ["Mehr",[
-    item("start","Projekte","projects",()=>{showView("start");projectLibrary?.refresh();}),
+    item("start","Projekte","folderOpen",()=>{showView("start");projectLibrary?.refresh();}),
     item("live","Live","play",openPlay,{view:"live",field:"live-tab"}),
     item("build","Design","palette",openBuild,{view:"live",field:"design-tab"}),
     mainItem("patch","Patch","patch"),
@@ -2586,7 +2612,8 @@ const simpleNav = [
     item("interfaces","DMX-Anschluss","plug",()=>showView("outputs"),{view:"outputs"}),
     item("help","Hilfe","book",()=>{showView("help");help?.refresh();}),
     item("incident","Notfall","siren",()=>showView("incident")),
-    mainItem("settings","Einstellungen","settings")
+    mainItem("settings","Einstellungen","settings"),
+    modal("close-project","Projekt schließen","close",()=>void projectLibrary.close())
   ]]
 ];
 const textEntry = "input,textarea,select,[contenteditable=true],[role=textbox]";
@@ -2596,6 +2623,10 @@ const commands = createCommands({
     armed:liveKeyboardArmed, localWindow:Boolean(window.lichtregie?.platform),focused:document.hasFocus(),
     outputReady:Boolean(session && !busy),incident:Boolean(incidentFrames),testing:Boolean(tester)}),
   handlers:{
+    "project.new":()=>{showView("start");projectLibrary.create();},
+    "project.open":()=>{showView("start");projectLibrary.refresh();},
+    "project.close":()=>void projectLibrary.close(),
+    "window.full-screen":toggleFullScreen,
     "project.save":persist,"project.copy":exportProject,
     "search.area":()=>workspace.openSearch("area"),"search.global":()=>workspace.openSearch(),
     "print.preview":openWorkspacePrint,"print.keyboard":()=>printCenter.open({report:"keyboard"}),
@@ -2631,6 +2662,7 @@ function deskNames() {
 }
 workspace = mountWorkspace(root,{navigation:nav,simpleNavigation:simpleNav,simpleShortcuts:["start","live","build","patch"],
   allow:id=>(appLock?.mode!=="live" || liveRoutes.has(id)) &&
+    (!projectLibrary?.closed || closedProjectViews.has(id)) &&
     (!state.locked || !["build","stage","patch","add-fixture"].includes(id)),
   actions:{
     undo:()=>commands.run("edit.undo","toolbar"),redo:()=>commands.run("edit.redo","toolbar"),
@@ -2638,7 +2670,7 @@ workspace = mountWorkspace(root,{navigation:nav,simpleNavigation:simpleNav,simpl
     add:()=>workspace.navigate("add-fixture"),
     safety:openSafety,
     protocols:id=>openProtocols({kind:"fixture",id}),
-    fullscreen:()=>{if (document.fullscreenElement) document.exitFullscreen().catch(()=>{}); else root.requestFullscreen().catch(()=>{});},
+    fullscreen:toggleFullScreen,
     rename:()=>showForm("Projekt benennen",[["name","Projektname",state.projectName || "",{maxLength:80}]],({name})=>{
       state.projectName = cleanText(name,80);
       persist();
@@ -2999,7 +3031,7 @@ remoteWorkspace=mountRemoteWorkspace(field("remote-workspace"),{
       const local=readLocal();
       if (local) reloadProject(ensureShowIds(local),false);
     }
-    if (changed) renderDmx();
+    if (changed) { renderDmx(); projectLibrary?.workspaceChanged(); }
   }
 });
 // When PGB Light quits: switch on the cues marked "Beim Beenden aktivieren"
@@ -3994,6 +4026,7 @@ function openLibraryProject(project,{keepView=false}={}) {
   render();
   if (!keepView && view!=="start") showView("start");
 }
+attachIcon(field("closed-back"),"arrowLeft").addEventListener("click",()=>showView("start"));
 projectLibrary=mountProjectLibrary(field("start-content"),{
   request,
   getProject:projectSnapshot,
@@ -4009,14 +4042,38 @@ projectLibrary=mountProjectLibrary(field("start-content"),{
   blocked:()=>patchLocked() ? localize("Beende zuerst den laufenden Test oder das gehaltene Signal, dann kannst du das Projekt wechseln.") :
     workstation?.mode==="remote" ? localize("Du bist im Vorbereitungsmodus. Klicke oben auf „Zurück zum normalen Betrieb“, dann kannst du hier Projekte wechseln.") :
     appLock?.locked ? localize("PGB Light ist gesperrt.") : "",
+  async importLightkey(bytes,name) {
+    if (!await lightkeyWorkspace.importBytes(bytes,name,{ask:false,report:false})) throw Error("Die Lightkey-Datei konnte nicht übernommen werden.");
+  },
+  readProject:value=>value?.format==="lichtregie-project" || value?.fixtures ? restoreProject(value) : null,
+  picture:onlyLit=>lightkeyWorkspace.picture(onlyLit),
+  lightsOn:()=>lightkeyWorkspace.lit || Boolean(musicWorkspace?.running),
+  // As when the program quits: the cues "Beim Beenden aktivieren" run first, then everything goes dark.
+  async lightsOff() {
+    await shutdownLight();
+    musicWorkspace?.stop();
+  },
+  onClosed(closed) {
+    lightkeyWorkspace.setClosed(closed);
+    root.dataset.projectClosed=String(closed);
+    if (closed) showView("start");
+    workspace?.refreshNavigation();
+  },
+  form(title,fields,submit,label) {
+    showForm(title,fields,submit,undefined,label);
+    field("local-dialog").querySelector("input")?.select();
+  },
+  away:()=>workstation?.mode==="remote",
   openLive:openPlay,
-  openPatch:()=>showView("patch"),
+  openSettings:()=>showView("settings"),
+  openHelp:()=>workspace.navigate("help"),
+  version:fetch("/releases.json").then(answer=>answer.json()).then(history=>history.versions[0].builds[0].version).catch(()=>""),
   status
 });
 syncProjectLock();
 void projectLibrary.initialize().then(()=>{
   syncProjectLock();
-  if (view==="live" && appLock?.mode!=="live" && !session) {
+  if (view==="live" && appLock?.mode!=="live" && !session && !projectLibrary.closed) {
     if (lightkeyWorkspace.inUse) openPlay();
     else showView("start");
   }

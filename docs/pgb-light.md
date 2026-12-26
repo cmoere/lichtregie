@@ -6,19 +6,24 @@ Unter **Hilfe → Handbuch** findest du die durchsuchbare Anleitung zu den Arbei
 
 Das [bebilderte Handbuch auf der Website](https://cmoere.github.io/lichtregie/handbuch/) ist ohne Anmeldung verfügbar. Das mobile Prüfportal verlinkt auf das Kapitel zum Erfassen von Prüfprotokollen und Fotos.
 
-## Startseite und Projekte
+## Projekte
 
-Beim Start öffnet PGB Light die **Startseite**. Du erreichst sie über die Menüleiste oben und wechselst dort zwischen den Projekten auf diesem Rechner. Ein Projekt enthält Geräte, Patch, Presets, Cues, Live-Seiten und Musikshow. Beim Wechsel wird das bisherige Projekt automatisch gespeichert.
+Ohne geöffnetes Projekt zeigt PGB Light die **Projekte**: links **Neues Projekt …** und **Projekt öffnen …**, rechts die zuletzt verwendeten Projekte mit einem kleinen Bild der Bühne und darunter die Demo-Projekte. Ein Projekt enthält Geräte, Patch, Presets, Cues, Live-Seiten und Musikshow. War beim Beenden ein Projekt geöffnet, geht es beim nächsten Start dort weiter.
 
-- **Leeres Projekt:** ohne Geräte und Szenen neu beginnen.
+- **Öffnen:** Doppelklick, Eingabetaste oder **Öffnen**. Die Pfeiltasten wechseln zwischen den Projekten. Das bisherige Projekt wird vorher automatisch gespeichert.
+- **Neues Projekt …** fragt zuerst nach dem Namen. Danach führen drei Schritte zu Geräten, Looks und einer Live-Seite.
+- **Projekt öffnen …** nimmt eine gesicherte Projektdatei (`.json`) oder ein Lightkey-Projekt (`.lightkeyproj`) von der Festplatte. Du kannst die Datei auch in das Fenster ziehen. Sie wird ein eigenes Projekt; das geöffnete bleibt, wie es ist.
+- **Rechtsklick oder •••:** umbenennen (**F2**), Kopie anlegen, als Datei sichern, löschen. Das geöffnete Projekt schließt du vor dem Löschen.
+- **Pfeil neben „Zuletzt verwendet“:** wie viele Projekte gezeigt werden.
+- **Projekt schließen** (**☰ → Mehr**, im Programm auch **Cmd/Strg + W**) schaltet das Licht aus und führt zurück zu den Projekten. Ist Licht an, fragt PGB Light vorher. Cues mit **Beim Beenden aktivieren** laufen noch; Cues mit **Beim Start aktivieren** kommen beim nächsten Öffnen. Solange kein Projekt geöffnet ist, lösen auch MIDI, OSC und Stream Deck nichts aus.
 - **Demo-Projekt:** 8 Geräte (Front, Bühnen-Wash, Kanzel, Altar) und 9 Szenen für einen Gottesdienst – zum Ausprobieren, auch ohne angeschlossene Technik.
-- **Gottesdienst aus Lightkey:** erstellt das Gottesdienst-Projekt der Gemeinde aus der mitgelieferten Lightkey-Datei (46 Geräte, Presets, Cues und beide Live-Seiten). Es ist **schreibgeschützt**: Cues, Presets und Szenen lassen sich abspielen und auf DMX ausgeben, Geräte, Patch und Programmierung aber nicht ändern. Auch nach einem Neustart öffnet es sich immer im Originalzustand. Für Änderungen **Bearbeitbare Kopie anlegen**.
+- **Gottesdienst:** erstellt das Gottesdienst-Projekt der Gemeinde aus der mitgelieferten Lightkey-Datei (46 Geräte, Presets, Cues und beide Live-Seiten). Es ist **schreibgeschützt**: Cues, Presets und Szenen lassen sich abspielen und auf DMX ausgeben, Geräte, Patch und Programmierung aber nicht ändern. Für Änderungen legst du mit Rechtsklick eine Kopie an.
 
-In der Liste lassen sich Projekte öffnen, kopieren, umbenennen und löschen (das geöffnete Projekt nicht). Während die DMX-Ausgabe läuft, ist der Wechsel gesperrt. Oben rechts schaltet der Sprachschalter mit Flaggen zwischen Deutsch und Englisch um.
+**Vollbild:** Das Programm öffnet im Vollbild. **Ansicht → Vollbild** oder das Symbol rechts oben wechselt zum Fenster. Unter **Einstellungen → Desktop-Betrieb → Im Vollbild öffnen** schaltest du es dauerhaft ab.
 
 ## Übersichtlicher arbeiten
 
-- **Einfaches Menü.** Die Menüleiste oben öffnet **Startseite** und **Live spielen** direkt.
+- **Einfaches Menü.** Die Menüleiste oben öffnet **Projekte** und **Live** direkt.
   - **Licht** enthält **Licht programmieren** sowie **Bühne und Raum**.
   - **Geräte** enthält **Meine Geräte**, **Gerät hinzufügen** und **DMX-Anschluss**.
   - **Hilfe und mehr** enthält **Hilfe**, **Notfall** und **Einstellungen**.
@@ -278,7 +283,7 @@ Der Bereich **Lightkey** arbeitet wie Lightkey auf dem Mac. **Lightkey-Projekt i
 - **Bühnenzeichnung:** Texte, Linien, Bögen, Rechtecke und Bilder (z. B. Lautsprecher, Schlagzeug, Musiker) der Lightkey-Bühne werden zu Raumobjekten in 2D/3D und im gedruckten Bühnenplan. Die Geräte werden mit der Zeichnung zusammen über den Plan verteilt.
 - **Standardwerte und Lieblingsfarben:** Das Lightkey-Preset „Defaults“ gilt als unterste Ebene (was ein Gerät zeigt, wenn nichts anderes aktiv ist); die Lieblingsfarben erscheinen im Farbrad.
 
-Das mitgelieferte **Gottesdienst-Projekt** auf der Startseite ist schreibgeschützt. Mit **Kopie** bzw. **Bearbeitbare Kopie anlegen** entsteht eine Fassung, in der alles bearbeitet werden kann. **Neu erstellen** baut das geschützte Projekt nach einem Update neu aus der Lightkey-Datei auf (z. B. um die Bühnenzeichnung zu übernehmen); Kopien bleiben unverändert.
+Das mitgelieferte **Gottesdienst-Projekt** unter **Projekte** ist schreibgeschützt. Mit Rechtsklick → **Kopie anlegen** entsteht eine Fassung, in der alles bearbeitet werden kann. **Neu aus der Lightkey-Datei erstellen …** baut das geschützte Projekt nach einem Update neu aus der Lightkey-Datei auf (z. B. um die Bühnenzeichnung zu übernehmen); Kopien bleiben unverändert.
 
 Überschneiden sich die Lightkey-Adressen mit vorhandenen Geräten, legt PGB Light die neuen Geräte auf Wunsch in freie virtuelle Universen. Was PGB Light nicht vollständig nachbildet, steht im **Importbericht**.
 

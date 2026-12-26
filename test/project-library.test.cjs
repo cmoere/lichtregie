@@ -35,3 +35,36 @@ test("Demo-Projekt ist ein gültiges PGB-Light-Projekt", async () => {
   assert.equal(project.cues.length, 9);
   assert.equal(restoreProject({...demoProject(), locked: true}).locked, true);
 });
+
+test("Projekte merken sich Bild und letztes Öffnen, auch schreibgeschützte", async t => {
+  const dir = await mkdtemp(join(tmpdir(), "pgb-library-"));
+  const library = createProjectLibrary(join(dir, "projects.sqlite"));
+  t.after(async () => { library.close(); await rm(dir, {recursive: true, force: true}); });
+  const project = {projectName: "A", fixtures: [{}], cues: []}, picture = "data:image/jpeg;base64,/9j/4AAQ";
+  const first = library.run("save", {name: "A", project, picture});
+  assert.equal(first.picture, picture);
+  assert.equal(library.run("save", {id: first.id, name: "A", project}).picture, picture, "ohne neues Bild bleibt das alte");
+  assert.equal(library.run("save", {id: first.id, name: "A", project, picture: "data:image/svg+xml;base64,AAAA"}).picture, picture, "nur JPEG");
+  const locked = library.run("create", {name: "B", kind: "template", locked: true, project});
+  const opened = library.run("touch", {id: locked.id, picture, opened: true});
+  assert.equal(opened.picture, picture);
+  assert.equal(opened.edited, locked.edited, "Öffnen ändert das Projekt nicht");
+  await new Promise(resolve => setTimeout(resolve, 5));
+  library.run("touch", {id: first.id, opened: true});
+  assert.deepEqual(library.run("list").map(item => item.name), ["A", "B"], "zuletzt geöffnet zuerst");
+  assert.throws(() => library.run("touch", {id: "00000000-0000-4000-8000-000000000000", opened: true}), /nicht gefunden/);
+});
+
+test("eine Projektliste aus einer älteren Version bleibt vollständig", async t => {
+  const dir = await mkdtemp(join(tmpdir(), "pgb-library-")), file = join(dir, "projects.sqlite");
+  const {DatabaseSync} = require("node:sqlite"), old = new DatabaseSync(file);
+  old.exec(`CREATE TABLE projects (id TEXT PRIMARY KEY, name TEXT NOT NULL, kind TEXT NOT NULL, locked INTEGER NOT NULL,
+    payload TEXT NOT NULL, fixtures INTEGER NOT NULL, cues INTEGER NOT NULL, created INTEGER NOT NULL, edited INTEGER NOT NULL) STRICT;`);
+  old.prepare("INSERT INTO projects VALUES (?,?,?,?,?,?,?,?,?)").run("altes-projekt-1", "Alt", "project", 0, '{"projectName":"Alt","fixtures":[{"id":"x"}]}', 1, 0, 1000, 2000);
+  old.close();
+  const library = createProjectLibrary(file);
+  t.after(async () => { library.close(); await rm(dir, {recursive: true, force: true}); });
+  const [entry] = library.run("list");
+  assert.deepEqual([entry.name, entry.opened, entry.picture], ["Alt", 2000, ""]);
+  assert.deepEqual(library.run("read", {id: entry.id}).project.fixtures, [{id: "x"}]);
+});

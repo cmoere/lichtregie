@@ -162,6 +162,10 @@ function setMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate(localizedMenu([
     {label: process.platform === "darwin" ? "PGB Light" : "Datei", submenu: [
       {label: "Einstellungen …", click: () => window?.webContents.send("lichtregie:open-settings")},
+      {type: "separator"},
+      {label: "Neues Projekt …", click:()=>window?.webContents.send("pgb-light:command","project.new")},
+      {label: "Projekt öffnen …", accelerator:"CmdOrCtrl+O", click:()=>window?.webContents.send("pgb-light:command","project.open")},
+      {label: "Projekt schließen", accelerator:"CmdOrCtrl+W", click:()=>window?.webContents.send("pgb-light:command","project.close")},
       {label: "Projekt speichern", click:()=>window?.webContents.send("pgb-light:command","project.save")},
       {label: "Druckvorschau …", click:()=>window?.webContents.send("pgb-light:command","print.preview")},
       {label: "Nach Updates suchen …", click: checkUpdates},
@@ -195,7 +199,22 @@ function setMenu() {
     ]}
   ])));
 }
-function windowBounds(view) { return {...view.getNormalBounds(),maximized:view.isMaximized()}; }
+// In full screen the size and state of the window before it stay remembered.
+const maximizedBefore = new WeakMap();
+function windowBounds(view) {
+  if (!view.isFullScreen()) maximizedBefore.set(view,view.isMaximized());
+  return {...view.getNormalBounds(),maximized:maximizedBefore.get(view) ?? false};
+}
+/** Resolves when the window is a window again (macOS animates the way out of full screen). */
+function leaveFullScreen(view) {
+  if (!view.isFullScreen()) return Promise.resolve();
+  return new Promise(resolve => {
+    const done = () => { clearTimeout(limit); view.off("leave-full-screen",done); resolve(); };
+    const limit = setTimeout(done,2000);
+    view.on("leave-full-screen",done);
+    view.setFullScreen(false);
+  });
+}
 function workspaceBounds() {
   return Object.fromEntries([["main",window],...auxiliaryWindows].flatMap(([kind,view]) =>
     view && !view.isDestroyed() ? [[kind,windowBounds(view)]] : []));
@@ -250,7 +269,7 @@ async function openAuxiliary(kind,saved,focus = true) {
 async function applyWindowLayout(layout, {startup=false} = {}) {
   applyingWindowLayout = true;
   try {
-    if (!startup) placeWindow(window,"main",layout.main);
+    if (!startup) { await leaveFullScreen(window); placeWindow(window,"main",layout.main); }
     for (const kind of ["monitor","stage"]) {
       if (layout[kind]) await openAuxiliary(kind,layout[kind],false);
       else auxiliaryWindows.get(kind)?.close();
@@ -294,10 +313,15 @@ async function openWindow() {
   });
   trackWindow(window);
   if (!smokeTest) window.once("ready-to-show", () => {
+    maximizedBefore.set(window,Boolean(startupLayout.main?.maximized));
     if (startupLayout.main?.maximized) window.maximize();
     window.show();
+    if (desktopSettings.status().fullScreen) window.setFullScreen(true);
     updates?.workspaceReady();
     void applyWindowLayout(startupLayout,{startup:true}).catch(console.error);
+  });
+  for (const event of ["enter-full-screen","leave-full-screen"]) window.on(event,()=>{
+    if (!window.isDestroyed()) window.webContents.send("pgb-light:full-screen-state",window.isFullScreen());
   });
   window.webContents.setWindowOpenHandler(() => ({action: "deny"}));
   let canClose=false;
@@ -405,6 +429,11 @@ async function openWindow() {
     if (change == null) return desktopSettings.status();
     try {return desktopSettings.update(change.setting,change.enabled);}
     catch (error) {return {...desktopSettings.status(),error:error.message};}
+  });
+  ipcMain.handle("pgb-light:full-screen",(event,change)=>{
+    if (!isLocal(event) || quitting) return undefined;
+    if (change==="toggle") window.setFullScreen(!window.isFullScreen());
+    return window.isFullScreen();
   });
   ipcMain.on("pgb-light:language",(event,value)=>{
     if (!isLocal(event) || !["de","en"].includes(value) || value===nativeLanguage) return;
@@ -525,8 +554,14 @@ async function openWindow() {
       const expect = (condition, message) => { if (!condition) throw Error(message); };
       await document.querySelector('.lp-brand img').decode();
       // The app opens on the start page with the project list; the new project has nothing in it yet.
-      for (let i = 0; i < 50 && !field('start-content').querySelector('.pgb-start-tile'); i++) await new Promise(resolve => setTimeout(resolve, 100));
-      expect(!field('start').hidden && field('start-content').querySelectorAll('.pgb-start-tile').length === 3, 'Startseite mit Projektauswahl fehlt (ausgeblendet: ' + field('start').hidden + ', Inhalt: ' + field('start-content').textContent.slice(0, 200) + ')');
+      const library = field('start-content'), cards = () => [...library.querySelectorAll('.pgb-start-card')];
+      for (let i = 0; i < 50 && !cards().length; i++) await new Promise(resolve => setTimeout(resolve, 100));
+      expect(!field('start').hidden && cards().length === 2, 'Projektübersicht fehlt (ausgeblendet: ' + field('start').hidden + ', Inhalt: ' + library.textContent.slice(0, 200) + ')');
+      await Promise.all(cards().map(card => card.querySelector('img').decode()));
+      press('Neues Projekt …', library);
+      fill('Selbsttest');
+      for (let i = 0; i < 50 && field('live').hidden; i++) await new Promise(resolve => setTimeout(resolve, 100));
+      expect(!field('live').hidden && field('project-title').textContent === 'Selbsttest', 'Neues Projekt öffnet nicht im Lichtpult');
       // The simple menu is the default; the rest of this test uses the full menu ("Profi-Ansicht").
       expect(!document.querySelector('[data-route=protocols]') && document.querySelector('[data-route=build]'), 'Einfache Ansicht fehlt');
       expect(field('workspace-nav').closest('.pgb-top') && !document.querySelector('.pgb-workspace nav[data-workspace-nav]'),

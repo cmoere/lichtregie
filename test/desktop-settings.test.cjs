@@ -104,3 +104,26 @@ test("zeigt ausstehende macOS-Freigaben und meldet nicht bestätigte Änderungen
   assert.equal(make({app,platform:"darwin",allowLogin:false}).status().login,"unavailable");
   assert.equal(make().status().login,"unavailable");
 });
+
+test("öffnet im Vollbild, bis es abgeschaltet wird, und behält dabei den Wachhaltemodus",t=>{
+  const {make,directory} = fixture(t);
+  const first = make();
+  first.start();
+  assert.equal(first.status().fullScreen,true);
+  first.update("keepAwake",true);
+  assert.equal(first.update("fullScreen",false).fullScreen,false);
+  first.stop();
+  const second = make();
+  second.start();
+  assert.deepEqual([second.status().fullScreen,second.status().wakeRequested],[false,true]);
+  second.update("keepAwake",false);
+  second.stop();
+  const third = make();
+  third.start();
+  assert.equal(third.status().fullScreen,false);
+  // Settings from before this choice existed.
+  writeFileSync(join(directory,"desktop-settings.json"),'{"keepAwake":false}');
+  const old = make();
+  old.start();
+  assert.equal(old.status().fullScreen,true);
+});

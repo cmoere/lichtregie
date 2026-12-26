@@ -968,7 +968,7 @@ export function mountMusicWorkspace(host,{getState,save,canLive,beforeLive,appro
     runtimeProfile=selectedMusicProfile(music);
     proposal=null;acceptProposal.hidden=true;
     renderSettings();
-  },refresh:renderSettings,liveLights,stop,updateStatus,
+  },refresh:renderSettings,liveLights,stop,updateStatus,get running() { return Boolean(live); },
   command(action){
     if (action==="start") {
       try {return canLive()?startLive():startPreview();}

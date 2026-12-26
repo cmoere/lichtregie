@@ -41,6 +41,7 @@
   <div class="pgb-top">
   <header class="pgb-windowbar">
     <button class="pgb-icon-button" type="button" data-navigation-toggle aria-controls="pgb-navigation" aria-label="Menüleiste ein- oder ausblenden" title="Menüleiste ein- oder ausblenden"></button>
+    <button class="pgb-closed-back" type="button" data-closed-back>Zurück zu den Projekten</button>
     <div class="pgb-document">
       <div class="lp-brand">
         <img src="/gemeinde.png" width="25" height="25" alt="">
@@ -96,7 +97,7 @@
     <button type="button" data-daily-report-dismiss>Ausblenden</button>
   </div>
   <section class="pgb-page pgb-start" data-start hidden aria-labelledby="pgb-start-title">
-    <h2 id="pgb-start-title">Startseite</h2>
+    <h2 id="pgb-start-title">Projekte</h2>
     <div data-start-content></div>
   </section>
   <section class="pgb-page" data-protocols hidden aria-labelledby="pgb-protocols-title">
@@ -471,6 +472,16 @@
     </details>
     <details class="pgb-desktop-settings pgb-setting-group" data-desktop-settings hidden aria-labelledby="pgb-desktop-settings-title">
       <summary id="pgb-desktop-settings-title">Desktop-Betrieb</summary>
+      <div class="lp-setting pgb-desktop-option">
+        <div>
+          <label for="pgb-open-full-screen">Im Vollbild öffnen</label>
+          <p>PGB Light füllt beim Start den ganzen Bildschirm. Zwischen Vollbild und Fenster wechselst du jederzeit über „Ansicht“ → „Vollbild“.</p>
+        </div>
+        <div class="pgb-desktop-switch">
+          <input type="checkbox" role="switch" id="pgb-open-full-screen" data-open-full-screen disabled>
+          <span data-open-full-screen-status role="status"></span>
+        </div>
+      </div>
       <div class="lp-setting pgb-desktop-option">
         <div>
           <label for="pgb-keep-awake">Bildschirm wach halten</label>

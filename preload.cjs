@@ -10,6 +10,8 @@ contextBridge.exposeInMainWorld("lichtregie", {
   unlocked:()=>ipcRenderer.invoke("pgb-light:unlocked"),
   systemAudioCapture: () => ipcRenderer.invoke("pgb-light:system-audio"),
   desktopSettings: change => ipcRenderer.invoke("pgb-light:desktop-settings",change),
+  fullScreen: change => ipcRenderer.invoke("pgb-light:full-screen",change),
+  onFullScreen: callback => { ipcRenderer.on("pgb-light:full-screen-state", (_event, on) => callback(on === true)); },
   authorizeLocalWorkspace: () => ipcRenderer.invoke("pgb-light:local-workspace"),
   update: () => ipcRenderer.invoke("lichtregie:update"),
   relaunch: () => ipcRenderer.invoke("pgb-light:relaunch"),

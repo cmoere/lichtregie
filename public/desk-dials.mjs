@@ -110,9 +110,28 @@ export function colorRing({onInput}) {
     knob(leftArc[0] + (leftArc[1] - leftArc[0]) * saturation, (inner[0] + inner[1]) / 2, css(full), 11);
     knob(rightArc[0] + (rightArc[1] - rightArc[0]) * bright, (inner[0] + inner[1]) / 2, css(full.map(value => value * bright)), 11);
   }
+  // What is being changed stands in the centre: "Helligkeit 75 %". It goes a moment after the last change.
+  const say = el("div", "", "dk-ring-say"), sayName = el("span"), sayValue = el("b");
+  const parts = {hue: ["Farbton", () => `${Math.round(hue * 360) % 360}°`], saturation: ["Sättigung", () => `${Math.round(saturation * 100)} %`], bright: ["Helligkeit", () => `${Math.round(bright * 100)} %`]};
+  let sayTimer = 0;
+  say.setAttribute("aria-hidden", "true");
+  say.append(sayName, sayValue);
+  node.append(say);
+  const quiet = (after = 0) => { clearTimeout(sayTimer); sayTimer = setTimeout(() => { delete say.dataset.on; }, after); };
+  function speak(which, stay = false) {
+    if (empty || !parts[which]) return;
+    const [red, green, blue] = hsvToRgb(hue, saturation, bright);
+    clearTimeout(sayTimer);
+    sayName.textContent = localize(parts[which][0]);
+    sayValue.textContent = parts[which][1]();
+    say.dataset.dark = String(red * .299 + green * .587 + blue * .114 < .55);
+    say.dataset.on = "true";
+    if (!stay) quiet(1200);
+  }
   const words = () => node.setAttribute("aria-valuetext", empty ? "–" : `${Math.round(hue * 360)}°, ${Math.round(saturation * 100)} %, ${Math.round(bright * 100)} %`);
   const put = () => { empty = false; draw(); words(); onInput(hsvToRgb(hue, saturation, bright)); };
   const at = event => { const box = canvas.getBoundingClientRect(), x = (event.clientX - box.left) / box.width * 2 - 1, y = (event.clientY - box.top) / box.height * 2 - 1; return {radius: Math.hypot(x, y), angle: Math.atan2(y, x)}; };
+  const under = event => { const {radius, angle} = at(event); return radius > .72 ? "hue" : Math.abs(angle) > Math.PI / 2 ? "saturation" : "bright"; };
   const drag = dragging(node, event => {
     const {angle} = at(event), snap = (value, stops, reach) => event.metaKey || event.ctrlKey ? value : stops.find(stop => Math.abs(stop - value) < reach) ?? value;
     if (part === "hue") {
@@ -125,7 +144,11 @@ export function colorRing({onInput}) {
       if (part === "saturation") saturation = share; else bright = share;
     }
     put();
-  }, {start: event => { const {radius, angle} = at(event); part = radius > .72 ? "hue" : Math.abs(angle) > Math.PI / 2 ? "saturation" : "bright"; }, end: () => { part = null; }});
+    speak(part, true);
+  }, {start: event => { part = under(event); }, end: () => { part = null; quiet(1200); }});
+  // Resting on a ring names it and its value.
+  node.addEventListener("pointermove", event => { if (!drag.busy && event.pointerType === "mouse") speak(under(event), true); });
+  node.addEventListener("pointerleave", () => { if (!drag.busy) quiet(); });
   /** Changes by keys and the wheel: hue in turns, the others in shares. */
   const nudge = ({hue: turn = 0, saturation: more = 0, bright: light = 0}) => {
     hue = ((hue + turn) % 1 + 1) % 1;
@@ -133,11 +156,12 @@ export function colorRing({onInput}) {
     saturation = clamp(saturation + more);
     bright = clamp(bright + light);
     put();
+    speak(turn ? "hue" : more ? "saturation" : "bright");
   };
   node.addEventListener("wheel", event => {
     event.preventDefault();
-    const {radius, angle} = at(event), by = -Math.sign(event.deltaY);
-    nudge(radius > .72 ? {hue: by / 120} : Math.abs(angle) > Math.PI / 2 ? {saturation: by * .03} : {bright: by * .03});
+    const by = -Math.sign(event.deltaY), which = under(event);
+    nudge({[which]: which === "hue" ? by / 120 : by * .03});
   }, {passive: false});
   node.addEventListener("keydown", event => {
     const change = {ArrowUp: {hue: event.altKey ? 1 / 360 : 10 / 360}, ArrowDown: {hue: event.altKey ? -1 / 360 : -10 / 360}, ArrowRight: {saturation: event.altKey ? .01 : .1}, ArrowLeft: {saturation: event.altKey ? -.01 : -.1}}[event.key];

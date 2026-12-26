@@ -1,13 +1,16 @@
-// Start page: switch between complete projects on this computer, create an empty project,
-// the demo project or the write-protected Gottesdienst project from the Lightkey template.
+// Project browser, the first thing PGB Light shows: recently used projects with a small picture of their stage,
+// new projects, files from this computer, the demo project and the Gottesdienst project from the Lightkey file.
 import {ask} from "./ask-dialog.mjs";
+import {openContextMenu} from "./desk-inspector.mjs";
 import {attachIcon} from "./icons.mjs";
-import {uiLocale} from "./i18n.mjs";
+import {localize, uiLocale} from "./i18n.mjs";
+import {named} from "./lightkey-ui.mjs";
 
-const activeKey = "pgb-light-library-active";
-const kindLabel = {demo: "Demo", template: "Vorlage"};
+const activeKey = "pgb-light-library-active", closedKey = "pgb-light-library-closed", amountKey = "pgb-light-library-amount";
+const amounts = [6, 12, 24, 0];
 const count = value => Array.isArray(value) ? value.length : value && typeof value === "object" ? Object.keys(value).length : 0;
 const isEmpty = project => !count(project.fixtures) && !count(project.cues) && !count(project.lightkey?.cues) && !count(project.lightkey?.presets);
+const symbolOf = kind => kind === "template" ? "church" : kind === "demo" ? "sparkles" : "projects";
 
 function element(tag, text = "", className = "") {
   const node = document.createElement(tag);
@@ -16,33 +19,40 @@ function element(tag, text = "", className = "") {
   return node;
 }
 
-function readActive() {
-  try { return localStorage.getItem(activeKey) || null; } catch { return null; }
-}
-function writeActive(id) {
-  try { if (id) localStorage.setItem(activeKey, id); else localStorage.removeItem(activeKey); } catch { /* Not remembered in this browser. */ }
-}
+const readStore = key => { try { return localStorage.getItem(key) || null; } catch { return null; } };
+const writeStore = (key, value) => { try { if (value) localStorage.setItem(key, value); else localStorage.removeItem(key); } catch { /* Not remembered in this browser. */ } };
+const readActive = () => readStore(activeKey), writeActive = id => writeStore(activeKey, id);
 
 /**
  * host: container element. Callbacks from the app:
  *  getProject() current project (plain object), applyProject(project) loads one,
  *  emptyProject(name), demoProject(), buildService() imports the Lightkey template into the
- *  current (empty) project, blocked() reason why switching is not possible right now ("" = ok),
- *  openLive() jumps to live operation, openPatch() starts patching an empty show, status(text, level).
+ *  current (empty) project, importLightkey(bytes, name) another .lightkeyproj, readProject(value) checks a project file (null = not one),
+ *  away() a project from the offline workspace is on the desk (this list is not in charge then),
+ *  blocked() reason why switching is not possible right now ("" = ok), picture() small picture of the stage or null,
+ *  lightsOn() whether closing changes the light, lightsOff() ends it, onClosed(closed) a project was closed or opened,
+ *  form(title, fields, submit, label) asks for a name, openLive() jumps to live operation, openSettings(), openHelp(),
+ *  status(text, level), version text or a promise of it.
  */
-export function mountProjectLibrary(host, {request, getProject, applyProject, emptyProject, demoProject, buildService, blocked, openLive, openPatch, status}) {
+export function mountProjectLibrary(host, {request, getProject, applyProject, emptyProject, demoProject, buildService, importLightkey, readProject, blocked, away = () => false,
+  picture, lightsOn, lightsOff, onClosed, form, openLive, openSettings, openHelp, status, version = ""}) {
   const send = (action, body) => request("/project-library", {action, body});
-  const dateFormat = new Intl.DateTimeFormat(uiLocale, {dateStyle: "medium", timeStyle: "short"});
+  const dateFormat = new Intl.DateTimeFormat(uiLocale, {dateStyle: "medium", timeStyle: "short"}), timeFormat = new Intl.DateTimeFormat(uiLocale, {timeStyle: "short"});
   let active = readActive();
+  let closed = readStore(closedKey) === "1";
+  let amount = amounts.includes(Number(readStore(amountKey) ?? NaN)) ? Number(readStore(amountKey)) : 12;
   let projects = [];
   let working = false;
+  let chosen = null;
+  let serial = 0;
 
   const message = element("p", "", "pgb-start-message");
   message.setAttribute("role", "status");
-  const currentHost = element("section", "", "pgb-start-current");
-  const createHost = element("section", "", "pgb-start-create");
-  const listHost = element("section", "", "pgb-start-list");
-  host.replaceChildren(message, currentHost, listHost, createHost);
+  const fileInput = Object.assign(element("input"), {type: "file", accept: ".json,.lightkeyproj", hidden: true});
+  const side = element("aside", "", "pgb-start-side"), shelf = element("div", "", "pgb-start-shelf"), foot = element("footer", "", "pgb-start-foot");
+  const panel = element("div", "", "pgb-start-panel");
+  panel.append(side, shelf, foot);
+  host.replaceChildren(panel, fileInput);
 
   const button = (label, icon, action, className = "") => {
     const node = element("button", label, className);
@@ -68,13 +78,22 @@ export function mountProjectLibrary(host, {request, getProject, applyProject, em
     if (reason) throw Error(reason);
   }
 
+  function setClosed(next) {
+    closed = next;
+    writeStore(closedKey, next ? "1" : null);
+    onClosed(next && !away());
+  }
+  /** The desk plays: the browser is done. */
+  function enter() { setClosed(false); openLive(); }
+
   /** Stores the open project in the list (write-protected projects stay unchanged). */
   async function saveCurrent() {
     const project = getProject();
     const record = projects.find(item => item.id === active);
-    if (record?.locked) return record;
+    const image = closed ? null : picture(Boolean(record?.picture));
+    if (record?.locked) return image ? send("touch", {id: record.id, picture: image}) : record;
     if (!record && isEmpty(project)) return null;
-    const saved = await send("save", {id: active ?? undefined, name: project.projectName, kind: record?.kind ?? "project", project});
+    const saved = await send("save", {id: active ?? undefined, name: project.projectName, kind: record?.kind ?? "project", project, picture: image});
     active = saved.id;
     writeActive(active);
     return saved;
@@ -82,40 +101,102 @@ export function mountProjectLibrary(host, {request, getProject, applyProject, em
 
   async function open(id) {
     guard();
-    if (id === active) { openLive(); return; }
+    if (id === active && !closed) { openLive(); return; }
     await saveCurrent();
     const record = await send("read", {id});
     applyProject(record.project);
     active = record.id;
     writeActive(active);
+    await send("touch", {id, opened: true});
     status(`Projekt „${record.name}“ geöffnet.`);
-    openLive();
+    enter();
+  }
+
+  /** Back to the project browser. As in Lightkey the lights go off, so it asks first when some are on. */
+  async function close() {
+    guard();
+    if (closed) return;
+    if (lightsOn() && !await ask("Projekt schließen?\nDas Licht geht dabei aus.", "Projekt schließen")) return;
+    guard();
+    // Stored before anything is switched off; without a stored copy the project stays open.
+    const saved = await saveCurrent();
+    await lightsOff();
+    if (!saved) { active = null; writeActive(null); }
+    chosen = active;
+    setClosed(true);
   }
 
   async function createFrom(project, {name, kind = "project", locked = false}) {
     applyProject({...project, projectName: name, ...(locked ? {locked: true} : {})});
-    const saved = await send("create", {name, kind, locked, project: getProject()});
+    const saved = await send("create", {name, kind, locked, project: getProject(), opened: true});
     active = saved.id;
     writeActive(active);
     return saved;
   }
 
-  async function createEmpty() {
+  /** A name nobody has yet: "Neues Projekt", "Neues Projekt 2" … */
+  function freeName(name) {
+    const taken = new Set(projects.map(item => item.name));
+    for (let number = 1; ; number++) { const next = number > 1 ? `${name.slice(0, 76)} ${number}` : name; if (!taken.has(next)) return next; }
+  }
+
+  /** New project: first the name, then the first steps in the desk. */
+  function askNew() {
+    const reason = blocked();
+    if (reason) { say(reason, "error"); return; }
+    form("Neues Projekt", [["name", "Name", freeName(localize("Neues Projekt")), {maxLength: 80, required: true}]], ({name}) => { void perform(() => createEmpty(name.trim())); }, "Anlegen");
+  }
+
+  async function createEmpty(name) {
     guard();
     await saveCurrent();
-    await createFrom(emptyProject(), {name: "Neues Projekt"});
+    await createFrom(emptyProject(), {name: name || localize("Neues Projekt")});
     status("Neues leeres Projekt angelegt.");
-    openPatch();
+    enter();
+  }
+
+  /** A file from the computer becomes a project of its own; the open project stays as it is. */
+  async function openFile(file) {
+    guard();
+    const title = file.name.replace(/\.[^.]+$/, "").slice(0, 80);
+    if (/\.lightkeyproj$/i.test(file.name)) {
+      const bytes = new Uint8Array(await file.arrayBuffer()), before = getProject();
+      await saveCurrent();
+      applyProject({...emptyProject(), projectName: title});
+      // A file that cannot be read leaves everything as it was.
+      try { await importLightkey(bytes, file.name); }
+      catch (error) { applyProject(before); throw error; }
+      await createFrom(getProject(), {name: freeName(title)});
+    } else {
+      let value = null;
+      try { value = JSON.parse(await file.text()); } catch { /* Reported below. */ }
+      const project = readProject(value);
+      if (!project) throw Error("Diese Datei enthält kein Projekt von PGB Light oder Lightkey.");
+      await saveCurrent();
+      const {locked, ...rest} = project;
+      await createFrom(rest, {name: freeName((project.projectName || title).slice(0, 80))});
+    }
+    status(`Projekt „${getProject().projectName}“ geöffnet.`);
+    enter();
+  }
+
+  async function exportFile(record) {
+    if (record.id === active && !closed) await saveCurrent();
+    const {project} = await send("read", {id: record.id});
+    const link = Object.assign(element("a"), {download: `${record.name.replace(/[\\/:*?"<>|]+/g, "-")}.json`});
+    link.href = URL.createObjectURL(new Blob([JSON.stringify({format: "lichtregie-project", ...project}, null, 2)], {type: "application/json"}));
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   }
 
   async function createDemo() {
     guard();
     const existing = projects.find(item => item.kind === "demo");
-    if (existing && !await ask("Es gibt schon ein Demo-Projekt. Ein weiteres anlegen? (Abbrechen öffnet das vorhandene.)")) return open(existing.id);
+    if (existing) return open(existing.id);
     await saveCurrent();
     await createFrom(demoProject(), {name: "Demo-Projekt", kind: "demo"});
     status("Demo-Projekt angelegt: 8 Geräte und 9 Szenen für einen Gottesdienst. Zum Ausprobieren in der Live-Ansicht.");
-    openLive();
+    enter();
   }
 
   async function createService() {
@@ -128,12 +209,12 @@ export function mountProjectLibrary(host, {request, getProject, applyProject, em
     await buildService();
     const project = {...getProject(), projectName: "Gottesdienst (Lightkey)", locked: true};
     applyProject(project);
-    const saved = await send("create", {name: "Gottesdienst (Lightkey)", kind: "template", locked: true, project: getProject()});
+    const saved = await send("create", {name: "Gottesdienst (Lightkey)", kind: "template", locked: true, project: getProject(), opened: true});
     active = saved.id;
     writeActive(active);
     say("");
     status("Gottesdienst-Projekt aus der Lightkey-Datei erstellt. Es ist schreibgeschützt – für Änderungen eine Kopie anlegen.");
-    openLive();
+    enter();
   }
 
   // Rebuilds the protected Gottesdienst project from the Lightkey file (e.g. after an update brought new import features).
@@ -145,7 +226,7 @@ export function mountProjectLibrary(host, {request, getProject, applyProject, em
     applyProject({...emptyProject(), projectName: "Gottesdienst (Lightkey)"});
     await buildService();
     applyProject({...getProject(), projectName: "Gottesdienst (Lightkey)", locked: true});
-    const saved = await send("create", {name: "Gottesdienst (Lightkey)", kind: "template", locked: true, project: getProject()});
+    const saved = await send("create", {name: "Gottesdienst (Lightkey)", kind: "template", locked: true, project: getProject(), opened: true});
     active = saved.id;
     writeActive(active);
     projects = await send("remove", {id: record.id});
@@ -160,108 +241,207 @@ export function mountProjectLibrary(host, {request, getProject, applyProject, em
     const {locked, ...project} = record.project;
     await createFrom(project, {name: `${record.name} (Kopie)`.slice(0, 80)});
     status(`Bearbeitbare Kopie von „${record.name}“ angelegt und geöffnet.`);
-    openLive();
+    enter();
   }
 
-  async function rename(record) {
-    const name = prompt("Neuer Name für das Projekt:", record.name);
-    if (!name?.trim()) return;
-    projects = await send("rename", {id: record.id, name: name.trim()});
-    if (record.id === active) {
-      const project = getProject();
-      applyProject({...project, projectName: name.trim().slice(0, 80)}, {keepView: true});
-    }
+  function rename(record) {
+    form("Projekt umbenennen", [["name", "Name", record.name, {maxLength: 80, required: true}]], ({name}) => {
+      const next = name.trim();
+      if (next && next !== record.name) void perform(async () => {
+        projects = await send("rename", {id: record.id, name: next});
+        if (record.id === active) applyProject({...getProject(), projectName: next.slice(0, 80)}, {keepView: true});
+      });
+    });
   }
 
   async function remove(record) {
-    if (record.id === active) throw Error("Das geöffnete Projekt kann nicht gelöscht werden. Öffne zuerst ein anderes.");
+    if (record.id === active && !closed) throw Error("Das geöffnete Projekt kann nicht gelöscht werden. Öffne zuerst ein anderes.");
     if (!await ask(`„${record.name}“ von diesem Rechner löschen? Das lässt sich nicht rückgängig machen.`)) return;
     projects = await send("remove", {id: record.id});
+    if (record.id === active) { active = null; writeActive(null); applyProject(emptyProject()); }
   }
 
-  const describe = record => [`${record.fixtures} Geräte`, `${record.cues} Cues`,
-    `geändert ${dateFormat.format(record.edited)}`].join(" · ");
+  /** "Heute, 14:05" for today, otherwise the date. */
+  function when(time) {
+    const day = value => new Date(value).toDateString();
+    if (day(time) === day(Date.now())) return `${localize("Heute")}, ${timeFormat.format(time)}`;
+    if (day(time) === day(Date.now() - 864e5)) return `${localize("Gestern")}, ${timeFormat.format(time)}`;
+    return dateFormat.format(time);
+  }
+  const contents = record => `${record.fixtures} Geräte · ${record.cues} Cues`;
 
-  function badges(record) {
-    const wrap = element("span", "", "pgb-start-badges");
-    if (record.locked) wrap.append(Object.assign(attachIcon(element("span", "Schreibgeschützt", "pgb-start-badge is-locked"), "lock")));
-    if (kindLabel[record.kind]) wrap.append(element("span", kindLabel[record.kind], "pgb-start-badge"));
-    return wrap;
+  /* Entries of the shelf: a stored project ({record}) or a demo that is only made when it is opened ({make}). */
+  let entries = [];
+  const entryOf = key => entries.find(entry => entry.key === key) ?? null;
+  const start = entry => perform(entry.record ? () => open(entry.record.id) : entry.make);
+
+  function menuOf(entry) {
+    const {record} = entry;
+    if (!record) return [["Öffnen", () => start(entry), {icon: "arrowRight"}]];
+    const running = record.id === active && !closed;
+    return [
+      [running ? "Zurück zum Projekt" : "Öffnen", () => start(entry), {icon: "arrowRight"}],
+      running ? ["Projekt schließen", () => perform(close), {icon: "close"}] : null,
+      null,
+      ["Umbenennen …", () => rename(record), {icon: "edit", disabled: record.locked, key: "F2"}],
+      ["Kopie anlegen", () => perform(() => copy(record.id)), {icon: "copy"}],
+      ["Als Datei sichern …", () => perform(() => exportFile(record)), {icon: "download"}],
+      record.kind === "template" ? ["Neu aus der Lightkey-Datei erstellen …", () => perform(() => rebuild(record)), {icon: "refresh"}] : null,
+      null,
+      ["Löschen …", () => perform(() => remove(record)), {icon: "trash", danger: true, disabled: running}]
+    ].filter((item, index, all) => item || all[index - 1]);
   }
 
-  function renderCurrent() {
-    const project = getProject();
-    const record = projects.find(item => item.id === active);
-    const card = element("div", "", "pgb-start-card is-current");
-    const icon = attachIcon(element("span", "", "pgb-start-card-icon"), record?.kind === "template" ? "church" : record?.kind === "demo" ? "sparkles" : "projects");
-    const text = element("div", "", "pgb-start-card-text");
-    text.append(element("span", "Geöffnetes Projekt", "pgb-start-eyebrow"), element("strong", project.projectName || "Unbenanntes Projekt"),
-      element("span", record ? describe(record) : `${project.fixtures?.length ?? 0} Geräte · ${Object.keys(project.lightkey?.cues ?? {}).length || (project.cues?.length ?? 0)} Cues`, "pgb-start-meta"));
-    if (record) text.append(badges(record));
-    const actions = element("div", "", "pgb-start-actions");
-    actions.append(button("Live-Steuerung öffnen", "play", async () => openLive(), "pgb-start-primary"));
-    if (project.locked && record) actions.append(button("Bearbeitbare Kopie anlegen", "copy", () => copy(record.id)));
-    card.append(icon, text, actions);
-    if (project.locked) card.append(element("p", "Dieses Projekt ist schreibgeschützt: Cues lassen sich abspielen, aber Geräte, Patch, Presets und Live-Seiten nicht ändern.", "pgb-start-note"));
-    currentHost.replaceChildren(element("h3", "Aktuell"), card);
-  }
-
-  function renderCreate() {
-    const tile = (title, text, icon, action, extra = "") => {
-      const node = element("button", "", "pgb-start-tile " + extra);
-      node.type = "button";
-      const glyph = attachIcon(element("span", "", "pgb-start-tile-icon"), icon);
-      node.append(glyph, element("strong", title), element("span", text));
-      node.addEventListener("click", () => perform(action));
-      return node;
-    };
-    const service = projects.find(item => item.kind === "template");
-    const grid = element("div", "", "pgb-start-tiles");
-    grid.append(
-      tile("Leeres Projekt", "Ohne Geräte und Szenen neu beginnen.", "filePlus", createEmpty),
-      tile("Demo-Projekt", "8 Geräte und 9 Szenen zum Ausprobieren – ohne angeschlossene Technik.", "sparkles", createDemo),
-      tile(service ? "Gottesdienst öffnen" : "Gottesdienst aus Lightkey", "Das Gottesdienst-Projekt der Philippus-Gemeinde aus der Lightkey-Datei – schreibgeschützt, damit nichts verstellt wird.", "church", createService, "is-service")
-    );
-    createHost.replaceChildren(element("h3", "Neues Projekt"), grid);
-  }
-
-  function renderList() {
-    const rows = element("div", "", "pgb-start-rows");
-    for (const record of projects) {
-      const row = element("div", "", "pgb-start-row" + (record.id === active ? " is-active" : ""));
-      const icon = attachIcon(element("span", "", "pgb-start-row-icon"), record.kind === "template" ? "church" : record.kind === "demo" ? "sparkles" : "projects");
-      const text = element("div", "", "pgb-start-row-text");
-      const title = element("strong", record.name);
-      text.append(title, element("span", describe(record), "pgb-start-meta"));
-      if (record.locked || kindLabel[record.kind]) text.append(badges(record));
-      const actions = element("div", "", "pgb-start-actions");
-      if (record.id === active) actions.append(element("span", "Geöffnet", "pgb-start-open-label"));
-      else actions.append(button("Öffnen", "arrowRight", () => open(record.id), "pgb-start-primary"));
-      actions.append(button("Kopie", "copy", () => copy(record.id)));
-      if (record.kind === "template") actions.append(button("Neu erstellen", "refresh", () => rebuild(record)));
-      if (!record.locked) actions.append(button("Umbenennen", "edit", () => rename(record)));
-      if (record.id !== active) actions.append(button("Löschen", "trash", () => remove(record), "pgb-start-danger"));
-      row.append(icon, text, actions);
-      rows.append(row);
+  function choose(key, focus = false) {
+    chosen = key;
+    for (const card of shelf.querySelectorAll(".pgb-start-card")) {
+      const on = card.dataset.entry === key;
+      card.setAttribute("aria-selected", String(on));
+      card.tabIndex = on ? 0 : -1;
+      if (on && focus) { card.focus({preventScroll: true}); card.scrollIntoView({block: "nearest"}); }
     }
-    if (!projects.length) rows.append(element("p", "Noch keine gespeicherten Projekte.", "pgb-start-meta"));
-    listHost.replaceChildren(element("h3", `Alle Projekte auf diesem Rechner (${projects.length})`), rows);
+    if (!shelf.querySelector('.pgb-start-card[tabindex="0"]')) shelf.querySelector(".pgb-start-card")?.setAttribute("tabindex", "0");
+    renderFoot();
   }
 
-  function render() {
-    renderCurrent();
-    renderCreate();
-    renderList();
+  /** Next card in a direction, by what is seen: the nearest one in the row above or below. */
+  function neighbour(card, key) {
+    const cards = [...shelf.querySelectorAll(".pgb-start-card")], at = cards.indexOf(card);
+    if (key === "Home") return cards[0];
+    if (key === "End") return cards.at(-1);
+    if (key === "ArrowLeft") return cards[at - 1];
+    if (key === "ArrowRight") return cards[at + 1];
+    const from = card.getBoundingClientRect(), down = key === "ArrowDown";
+    const rows = cards.map(node => ({node, box: node.getBoundingClientRect()})).filter(({box}) => down ? box.top > from.top + 4 : box.top < from.top - 4);
+    const row = down ? Math.min(...rows.map(({box}) => box.top)) : Math.max(...rows.map(({box}) => box.top));
+    return rows.filter(({box}) => Math.abs(box.top - row) < 4).sort((a, b) => Math.abs(a.box.left - from.left) - Math.abs(b.box.left - from.left))[0]?.node;
   }
+
+  function cardOf(entry) {
+    const {record} = entry, card = element("div", "", "pgb-start-card"), running = record && record.id === active && !closed;
+    card.dataset.entry = entry.key;
+    card.setAttribute("role", "option");
+    card.tabIndex = -1;
+    const view = element("span", "", "pgb-start-picture");
+    if (entry.picture) view.append(Object.assign(element("img"), {src: entry.picture, alt: "", draggable: false}));
+    else attachIcon(view, symbolOf(entry.kind));
+    if (record?.locked) { const badge = attachIcon(element("i", "", "pgb-start-lock"), "lock"); badge.title = localize("Schreibgeschützt"); view.append(badge); }
+    const name = named("strong", entry.name), detail = element("span", "", "pgb-start-meta");
+    if (running) detail.append(element("em", "Geöffnet"));
+    else detail.textContent = record ? when(record.opened) : entry.text;
+    card.append(view, name, detail);
+    card.title = record ? [entry.name, localize(contents(record)), `${localize("Geändert")}: ${dateFormat.format(record.edited)}`].join("\n") : "";
+    card.addEventListener("pointerdown", event => { if (event.pointerType !== "touch") choose(entry.key, true); });
+    card.addEventListener("click", event => { if (event.pointerType === "touch") void start(entry); else choose(entry.key, true); });
+    card.addEventListener("dblclick", () => void start(entry));
+    card.addEventListener("contextmenu", event => { choose(entry.key); openContextMenu(host.closest("#lps") ?? host, event, menuOf(entry)); });
+    card.addEventListener("keydown", event => {
+      if (event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.key === "Enter" || event.key === " ") void start(entry);
+      else if (event.key === "F2" && record && !record.locked) rename(record);
+      else if (event.key === "Delete" && record && !running) void perform(() => remove(record));
+      else if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) { const next = neighbour(card, event.key); if (next) choose(next.dataset.entry, true); }
+      else return;
+      event.preventDefault();
+      event.stopPropagation();
+    });
+    return card;
+  }
+
+  function sectionOf(title, list, extra) {
+    const section = element("section"), head = element("header"), grid = element("div", "", "pgb-start-grid");
+    head.append(element("h3", title));
+    if (extra) head.append(extra);
+    grid.setAttribute("role", "listbox");
+    grid.setAttribute("aria-label", localize(title));
+    grid.append(...list.map(cardOf));
+    section.append(head, grid);
+    return section;
+  }
+
+  function renderShelf() {
+    const recent = amount ? projects.slice(0, amount) : projects;
+    const shown = recent.map(record => ({key: record.id, record, kind: record.kind, name: record.name, picture: record.picture}));
+    // The demos stay on offer until they are part of the list themselves.
+    const demos = [
+      {key: "new-demo", kind: "demo", name: localize("Demo-Projekt"), picture: "/projekt-demo.jpg", text: "8 Geräte und 9 Szenen zum Ausprobieren", make: createDemo},
+      {key: "new-template", kind: "template", name: localize("Gottesdienst"), picture: "/projekt-gottesdienst.jpg", text: "Aus der Lightkey-Datei, schreibgeschützt", make: createService}
+    ].filter(demo => !projects.some(record => record.kind === demo.kind));
+    entries = [...shown, ...demos];
+    const parts = [];
+    if (projects.length) {
+      const menu = element("button", "", "pgb-start-amount");
+      menu.type = "button";
+      menu.setAttribute("aria-label", localize("Anzahl der gezeigten Projekte"));
+      menu.title = localize("Anzahl der gezeigten Projekte");
+      attachIcon(menu, "chevron");
+      menu.addEventListener("click", event => {
+        const box = menu.getBoundingClientRect();
+        openContextMenu(host.closest("#lps") ?? host, {clientX: box.left, clientY: box.bottom + 2, preventDefault() { event.preventDefault(); }, stopPropagation() { event.stopPropagation(); }},
+          amounts.map(value => [value ? `${value} Projekte zeigen` : "Alle Projekte zeigen", () => { amount = value; writeStore(amountKey, String(value)); renderShelf(); }, {icon: value === amount ? "check" : null, gap: true}]));
+      });
+      parts.push(sectionOf("Zuletzt verwendet", shown, menu));
+      if (projects.length > recent.length) {
+        const all = element("button", `Alle ${projects.length} Projekte zeigen`, "pgb-start-all");
+        all.type = "button";
+        all.addEventListener("click", () => { amount = 0; writeStore(amountKey, "0"); renderShelf(); });
+        parts.push(all);
+      }
+    }
+    if (demos.length) parts.push(sectionOf("Demo-Projekte", demos));
+    shelf.replaceChildren(...parts);
+    choose(entryOf(chosen) ? chosen : shown[0]?.key ?? demos[0]?.key ?? null);
+  }
+
+  function renderSide() {
+    const brand = element("div", "", "pgb-start-brand"), logo = Object.assign(element("img"), {src: "/gemeinde.png", alt: "", width: 84, height: 84});
+    brand.append(logo, element("strong", "PGB Light"));
+    const number = element("span");
+    void Promise.resolve(version).then(text => { if (text) number.textContent = `Version ${text}`; });
+    brand.append(number);
+    const actions = element("div", "", "pgb-start-new");
+    const choice = (label, icon, run) => { const node = element("button", label); node.type = "button"; attachIcon(node, icon); node.addEventListener("click", run); return node; };
+    actions.append(choice("Neues Projekt …", "filePlus", askNew), choice("Projekt öffnen …", "folderOpen", () => fileInput.click()));
+    const links = element("div", "", "pgb-start-links");
+    links.append(choice("Einstellungen", "settings", openSettings), choice("Hilfe", "book", openHelp));
+    side.replaceChildren(brand, actions, links);
+  }
+
+  function renderFoot() {
+    const entry = entryOf(chosen), more = element("button", "", "pgb-start-more"), go = element("button", "Öffnen", "pgb-start-primary");
+    more.type = go.type = "button";
+    attachIcon(more, "more");
+    more.title = localize("Weitere Aktionen für das ausgewählte Projekt");
+    more.setAttribute("aria-label", more.title);
+    more.disabled = go.disabled = !entry;
+    more.addEventListener("click", event => { const box = more.getBoundingClientRect(); openContextMenu(host.closest("#lps") ?? host, {clientX: box.left, clientY: box.top - 4, preventDefault() { event.preventDefault(); }, stopPropagation() { event.stopPropagation(); }}, menuOf(entry)); });
+    go.addEventListener("click", () => void start(entry));
+    const back = [];
+    if (!closed) { const node = element("button", "Zurück zum Projekt"); node.type = "button"; node.addEventListener("click", openLive); back.push(node); }
+    foot.replaceChildren(message, ...back, more, go);
+  }
+
+  renderSide();
+
+  // Files from the computer: chosen, or dropped anywhere on the browser.
+  fileInput.addEventListener("change", () => { const file = fileInput.files?.[0]; fileInput.value = ""; if (file) void perform(() => openFile(file)); });
+  host.addEventListener("dragover", event => { if (![...event.dataTransfer?.types ?? []].includes("Files")) return; event.preventDefault(); panel.dataset.drop = "true"; });
+  host.addEventListener("dragleave", event => { if (!panel.contains(event.relatedTarget)) delete panel.dataset.drop; });
+  host.addEventListener("drop", event => { delete panel.dataset.drop; const file = event.dataTransfer?.files?.[0]; if (!file) return; event.preventDefault(); void perform(() => openFile(file)); });
 
   async function refresh() {
     projects = await send("list");
     if (active && !projects.some(item => item.id === active)) { active = null; writeActive(null); }
-    render();
+    renderShelf();
   }
 
   return {
-    refresh: () => perform(async () => { if (!blocked()) await saveCurrent(); }),
+    refresh: () => perform(async () => { if (!closed && !blocked()) await saveCurrent(); }),
+    close: () => perform(close),
+    create: askNew,
+    get closed() { return closed && !away(); },
+    /** The offline workspace was opened or left. */
+    workspaceChanged() { onClosed(closed && !away()); renderFoot(); },
     /** First start: put the open project into the list; reopen write-protected projects unchanged. */
     async initialize() {
       try {
@@ -274,14 +454,20 @@ export function mountProjectLibrary(host, {request, getProject, applyProject, em
           writeActive(null);
           await saveCurrent();
         }
+        // A project that was closed stays closed; the one that was open is the last one used.
+        // Without any content there is no open project either.
+        if (closed || !active) setClosed(true);
+        else { setClosed(false); await send("touch", {id: active, opened: true}); }
         await refresh();
       } catch (error) {
+        // Without the list nobody could open a project again: the one that is loaded stays usable.
+        setClosed(false);
         say(error.message || "Die Projektliste ist nicht erreichbar.", "error");
       }
     },
     /** Keep the list copy current (called after saving; cheap enough every few seconds). */
     async sync() {
-      if (working || blocked()) return;
+      if (working || closed || blocked()) return;
       const record = projects.find(item => item.id === active);
       if (!record || record.locked) return;
       await saveCurrent().catch(() => {});

@@ -617,6 +617,25 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
     label(text) { if (state.textContent !== text) state.textContent = text; state.hidden = !text; },
     /** Same as in the room of the other fixture: used by "same kind". */
     sameKind(uuid) { const model = byId(uuid)?.fixture; return items.filter(item => (item.fixture.profileRef?.id ?? item.fixture.profile) === (model?.profileRef?.id ?? model?.profile)).map(item => item.uuid); },
+    /** Small picture (JPEG) of what is drawn right now. */
+    picture(onlyLit = false) {
+      // Hidden: nothing to photograph, the picture from before stays.
+      if (!width || !height || !canvas.width || !items.length) return null;
+      if (onlyLit && !(last.master > .02 && items.some(item => { const value = last.values?.[item.uuid]; return value && (value.intensity ?? 0) > .05; }))) return null;
+      // A new size or other fixtures leave the canvas empty until the next picture, which only comes while the desk is shown.
+      if (dirty) { if (!map) return null; draw(last.values, last.master, performance.now() / 1000); }
+      const sheet = document.createElement("canvas"), paint = sheet.getContext("2d");
+      sheet.width = 480; sheet.height = 270;
+      paint.fillStyle = "#101013";
+      paint.fillRect(0, 0, 480, 270);
+      // The part with the fixtures and their light; a few that hang far away do not make everything small.
+      const spread = (key, low, high) => { const all = items.map(item => map[key](item[key])).sort((a, b) => a - b), cut = all.length > 20 ? Math.floor(all.length * .08) : 0; return [all[cut] - low, all[all.length - 1 - cut] + high]; };
+      const [left, right] = spread("x", width * .06, width * .06), [top, bottom] = spread("y", height * .1, height * .3);
+      const scale = Math.min(480 / Math.max(right - left, 40), 270 / Math.max(Math.min(bottom, height) - Math.max(top, 0), 40), 480 / width * 2.4);
+      paint.imageSmoothingQuality = "high";
+      paint.drawImage(canvas, 240 - (left + right) / 2 * scale, 135 - (Math.max(top, 0) + Math.min(bottom, height)) / 2 * scale, width * scale, height * scale);
+      return sheet.toDataURL("image/jpeg", .8);
+    },
     /** Called for every picture; paints only when something looks different. */
     paint(values, master, time = performance.now() / 1000) {
       if (!map || !width) return;

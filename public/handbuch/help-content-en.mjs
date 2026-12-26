@@ -7,7 +7,7 @@ export default {
     {id:"start",group:"basis",title:"Getting started",keywords:"install setup update Windows Mac quickstart first scene",
       summary:"Install PGB Light, find your way around the workspace and prepare your first scene.",
       sections:[
-        ["Install and open a project", "Choose the installer for Windows x64, an Apple silicon Mac or an Intel Mac in GitHub Releases. Run the EXE or copy the DMG app to Applications. Use the start page to select an existing project or start with a demo."],
+        ["Install and open a project", "Choose the installer for Windows x64, an Apple silicon Mac or an Intel Mac in GitHub Releases. Run the EXE or copy the DMG app to Applications. PGB Light opens in full screen and shows your projects. Double-click one to open it, create your own with New project or start with a demo."],
         ["Prepare your first scene", "Use preparation mode to learn the controls before connecting real lighting.", "Open More → Add fixture. Pick a profile and the mode configured on the fixture.", "Check the universe, address and occupied channels in the patch.", "Open Design. Select fixtures in the preview, set the light and save it as a preset. Under Live you turn it into a cue button.", "Configure the physical output under More → DMX connection. Rehearse on the actual equipment before the event."],
         ["Help and updates", "Open More → Help. F1 opens context-sensitive help when the keyboard profile leaves it available. Use Settings for update checks. The update history lists what changed."]
       ]},
@@ -30,6 +30,7 @@ export default {
       summary:"Back up your show and prepare an offline copy for the venue or a second workstation.",
       sections:[
         ["Back up the active project","Open Settings → Back up project and keep the exported file in a second location. Use Open backup to restore a file. The last automatic backup is only available after a previous project state has been saved. The profile library and inventory have their own backup tools."],
+        ["Open, create and close projects","Projects shows the recently used projects with a picture of the stage. Open one with a double-click or Enter. New project asks for the name first. Open project takes a saved project file or a .lightkeyproj file; you can also drag it into the window. Right-click a project to rename, copy, save as a file or delete it. Close project switches the lights off and goes back to the projects. Settings → Desktop operation decides whether PGB Light opens in full screen."],
         ["Offline projects and revisions","Open Projects and workstations to view existing revisions, duplicate a working copy or archive a project. Import a .pgblight file as another project or as a revision of the same project. Device IDs and attached profile revisions travel with the project."],
         ["Take a copy to the venue","Open the delivered file offline first. Review the patch, profiles and cues, then explicitly load it on the registered venue workstation. Verify the real setup before starting output."]
       ]},
@@ -142,7 +143,7 @@ export default {
     {id:"lightkey",group:"dmx",title:"Bring in a Lightkey project",keywords:"lightkeyproj import report mount position pixels template service",
       summary:"Import a Lightkey project and review fixtures, presets and live pages before running it.",
       sections:[
-        ["Open a project","On the start page, open the provided service project or use View and options → Import Lightkey project at the top right of the lighting desk. Existing cues and pages are kept. The stage with trusses, figures and the directions of the light beams is imported, too. For an older project add it with Only the stage from a Lightkey project. The provided project is read-only. Use an editable copy to change the patch or programming."],
+        ["Open a project","Under Projects, open the provided service, choose Open project for your own .lightkeyproj file or use View and options → Import Lightkey project at the top right of the lighting desk. Existing cues and pages are kept. The stage with trusses, figures and the directions of the light beams is imported, too. For an older project add it with Only the stage from a Lightkey project. The provided project is read-only. Use an editable copy to change the patch or programming."],
         ["Review the import","Open the import report under View and options. Check address overlaps, pixel ordering and mounting orientation on moving fixtures. Imported specialist effects and segments can require adjustment. If the room plan on the Stage page is upside down after an older import, turn it over with Turn the room plan upside down. Use virtual universes for preparation."]
       ]},
     {id:"live",group:"dmx",title:"Live operation, groups and blackout",keywords:"live cues grand master groups GO freeze flash room light iPad playback armed",

@@ -109,6 +109,8 @@ const publicFiles = new Map([
   ...scripts.map(name => [`/${name}.mjs`, [`${name}.mjs`, "text/javascript; charset=utf-8"]]),
   ...styles.map(name => [`/${name}.css`, [`${name}.css`, "text/css; charset=utf-8"]]),
   ["/gemeinde.png", ["gemeinde.png", "image/png"]],
+  ["/projekt-demo.jpg", ["projekt-demo.jpg", "image/jpeg"]],
+  ["/projekt-gottesdienst.jpg", ["projekt-gottesdienst.jpg", "image/jpeg"]],
   ["/fixture-catalogue-qlc.json.gz", ["fixture-catalogue-qlc.json.gz", "application/gzip"]],
   ["/fixture-catalogue-extra.json", ["fixture-catalogue-extra.json", "application/json; charset=utf-8"]],
   ["/vorlagen/gottesdienst.lightkeyproj", ["vorlagen/PGB-Gottesdienst.lightkeyproj", "application/octet-stream"]]
