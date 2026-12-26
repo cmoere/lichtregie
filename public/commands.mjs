@@ -70,6 +70,7 @@ export function canonicalShortcut(input) {
 export function keyboardShortcut(event, mac = false) {
   if (event.repeat || event.isComposing || event.keyCode === 229 || event.getModifierState?.("AltGraph")) return null;
   const key = event.code?.startsWith("Numpad") ? event.code : /^[a-z]$/i.test(event.key) ? event.key.toUpperCase()
+    : mac && event.altKey && /^Key[A-Z]$/.test(event.code ?? "") ? event.code.slice(3)
     : event.key === " " ? "Space" : /^\d$/.test(event.key) ? "Digit"+event.key
     : event.altKey && event.shiftKey && /^Digit[1-9]$/.test(event.code) ? event.code : event.key;
   return canonicalShortcut([mac ? event.metaKey && "Primary" : event.ctrlKey && "Primary",

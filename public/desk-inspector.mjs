@@ -2,6 +2,7 @@ import {decimal, button, el, field, iconButton, named, read, slider} from "./lig
 import {curveEditor} from "./desk-curves.mjs";
 import {copyCurve, fadeTemplates} from "./effect-curves.mjs";
 import {localize} from "./i18n.mjs";
+import {shortcutText} from "./menu-keys.mjs";
 import {curveNames} from "./lightkey-effects.mjs";
 
 /* Settings of the elements on a live page while the page is edited, and the menu that opens with a
@@ -16,47 +17,83 @@ export const frameShows = item => Array.isArray(item.controls) ? item.controls :
 export const elementNames = {button: "Cue-Taste", fader: "Fader", cuelist: "Cueliste", frame: "Rahmen", text: "Text"};
 
 let openedMenu = null;
-/** Menu at the pointer. entries: [label, run, {icon, danger, disabled}] or null for a line. */
-export function openContextMenu(host, event, entries) {
+const isMac = /Mac|iP(hone|ad|od)/.test(globalThis.navigator?.userAgent ?? "");
+/** Closes the open menu, if there is one. */
+export const closeContextMenu = () => openedMenu?.();
+/**
+ * Menu at the pointer. entries: [label, run, options] or null for a line. options: icon, danger, disabled, own (text of
+ * the user), gap (room for an icon), key (text at the right), combo (shortcut such as "Primary+Shift+D"), checked,
+ * sub (entries of a menu that opens at the side, or a function that returns them).
+ */
+export function openContextMenu(host, event, entries, {onClose = null, onSide = null} = {}) {
   event.preventDefault();
   event.stopPropagation();
   openedMenu?.();
-  const back = document.activeElement;
-  const menu = el("div", "", "lk-menu lk-context");
-  menu.setAttribute("role", "menu");
-  const close = () => { menu.remove(); document.removeEventListener("pointerdown", outside, true); removeEventListener("blur", close); if (openedMenu === close) openedMenu = null; };
-  const outside = other => { if (!menu.contains(other.target)) close(); };
-  for (const entry of entries) {
-    if (!entry) { if (menu.lastChild && menu.lastChild.tagName !== "HR") menu.append(document.createElement("hr")); continue; }
-    const [label, run, {icon = null, danger = false, disabled = false, own = false, gap = false, key = ""} = {}] = entry;
-    const node = button(own ? "" : label, () => { close(); run(); }, danger ? "lk-danger" : "", icon);
-    if (own) node.append(named("span", label));
-    node.setAttribute("role", "menuitem");
-    node.disabled = disabled;
-    if (gap && !icon) node.classList.add("lk-gap");
-    if (key) node.append(el("kbd", key));
-    menu.append(node);
-  }
-  if (menu.lastChild?.tagName === "HR") menu.lastChild.remove();
-  menu.addEventListener("keydown", key => {
-    const items = [...menu.querySelectorAll("button:not(:disabled)")], at = items.indexOf(document.activeElement);
-    if (key.key === "Escape") { close(); back?.focus?.(); }
-    else if (key.key === "ArrowDown") items[(at + 1) % items.length]?.focus();
-    else if (key.key === "ArrowUp") items[(at - 1 + items.length) % items.length]?.focus();
-    else return;
-    key.preventDefault();
-    key.stopPropagation();
-  });
-  host.append(menu);
-  const {width, height} = menu.getBoundingClientRect(), area = document.documentElement;
+  const back = document.activeElement, menus = [], area = document.documentElement;
+  const outside = other => { if (!menus.some(menu => menu.contains(other.target)) && !other.target.closest?.("[data-menu-title]")) close(); };
+  function close() { for (const menu of menus.splice(0)) menu.remove(); document.removeEventListener("pointerdown", outside, true); removeEventListener("blur", close); if (openedMenu === close) openedMenu = null; onClose?.(); }
+  const closeFrom = level => { for (const menu of menus.splice(level)) menu.remove(); for (const node of menus.at(-1)?.querySelectorAll("[aria-expanded=true]") ?? []) node.setAttribute("aria-expanded", "false"); };
   // Never below the pointer: a menu without room below or at the right opens above or to the left of it.
-  const place = (at, size, room) => Math.max(4, at + size + 8 <= room ? at : at - size >= 4 ? at - size : room - size - 8);
-  menu.style.left = `${place(event.clientX + 1, width, area.clientWidth)}px`;
-  menu.style.top = `${place(event.clientY + 1, height, area.clientHeight)}px`;
+  const fit = (at, size, room, other = at) => Math.max(4, at + size + 8 <= room ? at : other - size >= 4 ? other - size : room - size - 8);
+  function build(list, level) {
+    const menu = el("div", "", "lk-menu lk-context");
+    menu.setAttribute("role", "menu");
+    const usable = list.filter(entry => entry !== false && entry !== undefined);
+    for (const entry of usable) {
+      if (!entry) { if (menu.lastChild && menu.lastChild.tagName !== "HR") menu.append(document.createElement("hr")); continue; }
+      const [label, run, {icon = null, danger = false, disabled = false, own = false, key = "", combo = "", checked = false, sub = null} = {}] = entry;
+      const openSub = focus => {
+        closeFrom(level + 1);
+        node.setAttribute("aria-expanded", "true");
+        const side = build(typeof sub === "function" ? sub() : sub, level + 1), box = node.getBoundingClientRect(), size = side.getBoundingClientRect();
+        side.style.left = `${fit(box.right + 2, size.width, area.clientWidth, box.left - 2)}px`;
+        side.style.top = `${Math.max(4, Math.min(box.top - 5, area.clientHeight - size.height - 8))}px`;
+        if (focus) side.querySelector("button:not(:disabled)")?.focus({preventScroll: true});
+      };
+      const node = button(own ? "" : label, () => { if (sub) return openSub(true); close(); run(); }, danger ? "lk-danger" : "", checked ? "check" : icon);
+      if (own) node.append(named("span", label));
+      node.setAttribute("role", "menuitem");
+      node.disabled = disabled;
+      if (checked) node.setAttribute("aria-checked", "true");
+      if (!icon && !checked) node.classList.add("lk-gap");
+      const keys = key || (combo ? shortcutText(combo, isMac) : "");
+      if (keys) node.append(el("kbd", keys));
+      if (sub) { node.classList.add("lk-more"); node.setAttribute("aria-haspopup", "menu"); node.setAttribute("aria-expanded", "false"); node.openSub = openSub; }
+      node.addEventListener("pointerenter", other => { if (other.pointerType === "touch") return; if (sub && !disabled) { if (node.getAttribute("aria-expanded") !== "true") openSub(false); } else closeFrom(level + 1); });
+      menu.append(node);
+    }
+    if (menu.lastChild?.tagName === "HR") menu.lastChild.remove();
+    menu.addEventListener("keydown", press => {
+      const items = [...menu.querySelectorAll("button:not(:disabled)")], at = items.indexOf(document.activeElement);
+      if (press.key === "Escape") { if (level) { closeFrom(level); menus.at(-1)?.querySelector("[aria-haspopup]:focus, button:not(:disabled)")?.focus(); } else { close(); back?.focus?.(); } }
+      else if (press.key === "ArrowDown") items[(at + 1) % items.length]?.focus();
+      else if (press.key === "ArrowUp") items[(at - 1 + items.length) % items.length]?.focus();
+      else if (press.key === "Home") items[0]?.focus();
+      else if (press.key === "End") items.at(-1)?.focus();
+      else if (press.key === "ArrowRight" && items[at]?.openSub) items[at].openSub(true);
+      else if (press.key === "ArrowLeft" && level) { const from = menus[level - 1].querySelector("[aria-expanded=true]"); closeFrom(level); from?.focus(); }
+      else if (["ArrowLeft", "ArrowRight"].includes(press.key) && onSide) onSide(press.key === "ArrowLeft" ? -1 : 1);
+      else if (press.key.length === 1 && !press.ctrlKey && !press.metaKey && !press.altKey) {
+        // Typing a letter goes to the next entry that starts with it.
+        const next = [...items.slice(at + 1), ...items.slice(0, at + 1)].find(item => item.textContent.trim().toLocaleLowerCase().startsWith(press.key.toLocaleLowerCase()));
+        if (press.key === " ") return;
+        next?.focus();
+      } else return;
+      press.preventDefault();
+      press.stopPropagation();
+    });
+    menus.push(menu);
+    host.append(menu);
+    return menu;
+  }
+  const first = build(entries, 0), {width, height} = first.getBoundingClientRect();
+  first.style.left = `${fit(event.clientX + 1, width, area.clientWidth)}px`;
+  first.style.top = `${fit(event.clientY + 1, height, area.clientHeight)}px`;
   openedMenu = close;
   document.addEventListener("pointerdown", outside, true);
   addEventListener("blur", close);
-  menu.querySelector("button:not(:disabled)")?.focus({preventScroll: true});
+  first.querySelector("button:not(:disabled)")?.focus({preventScroll: true});
+  return close;
 }
 
 export function createInspector({getProgram, commit, palette, activeItems, openDesign, actions, persist = commit}) {

@@ -11,6 +11,7 @@ const {launchInstaller} = require("./lib/update-install.cjs");
 const {documentOutput} = require("./lib/document-output.cjs");
 const {systemAudioMode} = require("./lib/system-audio.cjs");
 const {createDesktopSettings} = require("./lib/desktop-settings.cjs");
+const {menuTemplate} = require("./lib/menu-template.cjs");
 const {createWindowLayouts,visibleBounds} = require("./lib/window-layouts.cjs");
 
 const englishMenu=require("./public/locale-en.json");
@@ -77,6 +78,7 @@ async function acceptLicense() {
 }
 let window;
 const auxiliaryWindows = new Map();
+const liveWindows = new Set();
 const previousAuxiliary = new Map();
 const windowDefaults = {
   main: {width:1250,height:850,minWidth:430,minHeight:470},
@@ -158,6 +160,16 @@ function checkUpdates() {
   return updates?.check();
 }
 
+/** First menu on a Mac, named like the program. */
+function applicationMenu() {
+  return {label:"PGB Light",submenu:localizedMenu([
+    {label:"Über PGB Light",role:"about"},{label:"Nach Updates suchen …",click:checkUpdates},{type:"separator"},
+    {label:"Einstellungen …",accelerator:"CmdOrCtrl+,",click:()=>window?.webContents.send("lichtregie:open-settings")},{type:"separator"},
+    {label:"Dienste",role:"services"},{type:"separator"},
+    {label:"PGB Light ausblenden",role:"hide"},{label:"Andere ausblenden",role:"hideOthers"},{label:"Alle einblenden",role:"unhide"},{type:"separator"},
+    {label:"PGB Light beenden",role:"quit"}
+  ])};
+}
 function setMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate(localizedMenu([
     {label: process.platform === "darwin" ? "PGB Light" : "Datei", submenu: [
@@ -323,7 +335,19 @@ async function openWindow() {
   for (const event of ["enter-full-screen","leave-full-screen"]) window.on(event,()=>{
     if (!window.isDestroyed()) window.webContents.send("pgb-light:full-screen-state",window.isFullScreen());
   });
-  window.webContents.setWindowOpenHandler(() => ({action: "deny"}));
+  // Only the empty windows for Live pages may open; the page itself fills them.
+  window.webContents.setWindowOpenHandler(({url:target,frameName}) => target==="about:blank" && /^pgb-live-[0-9a-f-]{36}$/.test(frameName) && liveWindows.size<4
+    ? {action:"allow",overrideBrowserWindowOptions:{title:"PGB Light",autoHideMenuBar:true,minWidth:360,minHeight:240,backgroundColor:"#1c1c1f",
+      webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false,backgroundThrottling:false}}} : {action:"deny"});
+  window.webContents.on("did-create-window",view => {
+    liveWindows.add(view);
+    view.setMenuBarVisibility(false);
+    view.webContents.setWindowOpenHandler(()=>({action:"deny"}));
+    view.webContents.on("will-navigate",event=>event.preventDefault());
+    view.on("closed",()=>liveWindows.delete(view));
+  });
+  // On Windows the menus are part of the window.
+  if (process.platform !== "darwin") window.setMenuBarVisibility(false);
   let canClose=false;
   let closingWindow=false;
   window.on("close", event=>{
@@ -346,7 +370,7 @@ async function openWindow() {
       dialog.showErrorBox(nativeText("Offline-Projekt konnte nicht gespeichert werden"),nativeText(error.message));
     });
   });
-  window.on("closed",()=>{for(const auxiliary of auxiliaryWindows.values()) auxiliary.close();});
+  window.on("closed",()=>{for(const auxiliary of [...auxiliaryWindows.values(),...liveWindows]) auxiliary.close();});
   window.webContents.on("will-navigate", (event, target) => {
     if (target !== `${url}/`) event.preventDefault();
   });
@@ -465,7 +489,12 @@ async function openWindow() {
     if (!["http:", "https:"].includes(target.protocol) || target.username || target.password) return;
     return shell.openExternal(target.href);
   });
-  ipcMain.handle("pgb-light:open-monitor",event=>isLocal(event)?openAuxiliary("monitor"):undefined);
+  ipcMain.handle("pgb-light:open-monitor",(event,kind)=>isLocal(event)?openAuxiliary(kind==="stage"?"stage":"monitor"):undefined);
+  ipcMain.on("pgb-light:menus",(event,menus)=>{
+    if (!isLocal(event) || process.platform!=="darwin") return;
+    const list=menuTemplate(menus,id=>window?.webContents.send("pgb-light:command",id));
+    if (list.length) Menu.setApplicationMenu(Menu.buildFromTemplate([applicationMenu(),...list]));
+  });
   ipcMain.handle("pgb-light:window-layouts",async (event,command)=>{
     if (!isLocal(event) || quitting) return null;
     if (command?.action==="open") await openAuxiliary(command.kind);

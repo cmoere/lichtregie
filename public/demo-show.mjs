@@ -1,5 +1,6 @@
 // The demo project: a small stage with real devices, looks, movements, effects and two Live pages, so that everything
 // in the desk can be tried without any connected technology. Pure function; nothing here reaches a DMX output.
+import {objectFromMeters} from "./room-model.mjs";
 import {bindDefinition, defaultUniverses, profileKey} from "./patch-model.mjs";
 import {newLight, profileChannels} from "./show-model.mjs";
 import {adoptPatch, newCue} from "./desk-convert.mjs";
@@ -11,31 +12,35 @@ const uid = () => crypto.randomUUID().toUpperCase(), degree = Math.PI / 180;
 const rgb = hex => [1, 3, 5].map(at => parseInt(hex.slice(at, at + 2), 16) / 255);
 const down = 90, up = -90;
 
-/* [name, short name, device, mode, x, y on the stage, x, y in the room plan (%), settings of the preview] */
+/* [name, short name, device, mode, x, y on the stage, settings of the preview] */
 const rig = [
-  ...[-72, -24, 24, 72].map((x, index) => [`Front ${index + 1}`, `F${index + 1}`, "front", "1ch", x, -98, 20 + index * 20, 88, {home: down}]),
-  ["Kanzel", "KA", "front", "1ch", -96, -98, 12, 88, {home: down}], ["Altar", "AL", "front", "1ch", 96, -98, 88, 88, {home: down}],
-  ...[-90, -30, 30, 90].map((x, index) => [`Moving Head ${index + 1}`, `M${index + 1}`, "wash", "16ch", x, -54, 12.5 + index * 25, 30, {home: down}]),
-  ...[-60, 60].map((x, index) => [`Spot ${index + 1}`, `S${index + 1}`, "spot", "12ch", x, -54, index ? 75 : 25, 30, {home: down}]),
-  ...[-105, -63, -21, 21, 63, 105].map((x, index) => [`PAR ${index + 1}`, `P${index + 1}`, "par", "6ch", x, 66, 8 + index * 16.8, 12, {home: up}]),
-  ["LED-Bar links", "B1", "bar", "24ch", -126, 6, 4, 45, {home: 0, rotation: 90}], ["LED-Bar rechts", "B2", "bar", "24ch", 126, 6, 96, 45, {home: 180, rotation: 90}],
-  ["LED-Bar Mitte", "B3", "bar", "24ch", 0, -54, 50, 26, {home: down}],
-  ["Blinder links", "BL", "blinder", "2ch", -114, -66, 5, 24, {home: down}], ["Blinder rechts", "BR", "blinder", "2ch", 114, -66, 95, 24, {home: down}],
-  ["Saallicht links", "H1", null, null, -168, -72, 6, 96, {home: down}], ["Saallicht rechts", "H2", null, null, 168, -72, 94, 96, {home: down}]
+  ...[-72, -24, 24, 72].map((x, index) => [`Front ${index + 1}`, `F${index + 1}`, "front", "1ch", x, -98, {home: down, depth: 5}]),
+  ["Kanzel", "KA", "front", "1ch", -96, -98, {home: down, depth: 5}], ["Altar", "AL", "front", "1ch", 96, -98, {home: down, depth: 5}],
+  ...[-90, -30, 30, 90].map((x, index) => [`Moving Head ${index + 1}`, `M${index + 1}`, "wash", "16ch", x, -54, {home: down}]),
+  ...[-60, 60].map((x, index) => [`Spot ${index + 1}`, `S${index + 1}`, "spot", "12ch", x, -54, {home: down}]),
+  ...[-105, -63, -21, 21, 63, 105].map((x, index) => [`PAR ${index + 1}`, `P${index + 1}`, "par", "6ch", x, 66, {home: up}]),
+  ["LED-Bar links", "B1", "bar", "24ch", -126, 6, {home: 0, rotation: 90}], ["LED-Bar rechts", "B2", "bar", "24ch", 126, 6, {home: 180, rotation: 90}],
+  ["LED-Bar Mitte", "B3", "bar", "24ch", 0, -54, {home: down}],
+  ["Blinder links", "BL", "blinder", "2ch", -114, -66, {home: down}], ["Blinder rechts", "BR", "blinder", "2ch", 114, -66, {home: down}],
+  ["Saallicht links", "H1", null, null, -168, -72, {home: down, depth: 8}], ["Saallicht rechts", "H2", null, null, 168, -72, {home: down, depth: 8}]
 ];
 
 /** devices: profiles from demo-geraete.json. */
 export function demoShow(devices) {
   const fixtures = [], stage = {items: {}, drawings: []}, ids = {}, places = new Map(), catalogue = {}, groups = {};
+  // The same stage as a room in metres: the middle of the drawing is the middle of the room.
+  const room = {width: 14, depth: 12, height: 6}, metre = x => 7 + x * .036, percent = value => Math.round(value * 100) / 100;
+  const spots = {front: [6.9, 4.7], wash: [1.7, 4.4], spot: [1.7, 4.4], par: [.95, .75], blinder: [1.5, 4.85], house: [9.6, 5.4]};
   let start = 1;
-  for (const [name, short, device, modeId, x, y, px, py, look] of rig) {
+  for (const [name, short, device, modeId, x, y, look] of rig) {
+    const [deep, high] = short === "B3" ? [1.7, 4.35] : device === "bar" ? [1.7, 2.4] : spots[device ?? "house"];
     const definition = devices[device], mode = definition?.modes.find(item => item.id === modeId), id = `demo-${short.toLowerCase()}`, width = mode?.footprint ?? 1;
-    fixtures.push({id, name, shortName: short, x: px, y: py, universe: 1, start, groups: [{front: "Front", wash: "Moving Heads", spot: "Moving Heads", par: "PAR", bar: "LED-Bars", blinder: "Blinder"}[device] ?? "Saal"],
+    fixtures.push({id, name, shortName: short, x: percent(metre(x) / room.width * 100), y: percent(deep / room.depth * 100), z: high, ...(look.rotation && short !== "B3" ? {rotation: look.home ? -90 : 90} : {}), universe: 1, start, groups: [{front: "Front", wash: "Moving Heads", spot: "Moving Heads", par: "PAR", bar: "LED-Bars", blinder: "Blinder"}[device] ?? "Saal"],
       ...(definition ? {profile: "custom", profileRef: {id: definition.id, revision: definition.revision, modeId}, channels: Array(9).fill(null)} : {profile: "dimmer", channels: profileChannels("dimmer", start)})});
     if (definition) bindDefinition(fixtures.at(-1), definition);
     if (definition) catalogue[profileKey(definition.id, definition.revision)] = definition;
     start += width;
-    places.set(id, [short, {x, y, home: look.home * degree, ...(look.rotation ? {rotation: look.rotation} : {})}]);
+    places.set(id, [short, {x, y, home: look.home * degree, ...(look.rotation ? {rotation: look.rotation} : {}), ...(look.depth ? {depth: look.depth} : {})}]);
     (groups[device ?? "house"] ??= []).push(short);
   }
   // The desk reads the channels of every device from its profile, as for any other patch.
@@ -50,11 +55,18 @@ export function demoShow(devices) {
   const put = (properties, x, y) => stage.drawings.push(createObject(properties, {x, y}, `demo-${stage.drawings.length + 1}`));
   const figure = (key, x, y, ratio, height) => put({kind: "figure", figure: key, width: Math.round(height * ratio * 10) / 10, height}, x, y);
   put({...shape.floor, width: 270, height: 34}, 0, 78);
-  const truss = (from, to) => put({kind: "truss", thick: 5, points: [[from[0] - (from[0] + to[0]) / 2, from[1] - (from[1] + to[1]) / 2], [to[0] - (from[0] + to[0]) / 2, to[1] - (from[1] + to[1]) / 2]], width: Math.abs(to[0] - from[0]), height: Math.abs(to[1] - from[1])}, (from[0] + to[0]) / 2, (from[1] + to[1]) / 2);
-  truss([-132, -60], [132, -60]); truss([-132, -57], [-132, 66]); truss([132, -57], [132, 66]); truss([-108, -104], [108, -104]);
+  const truss = (from, to, rest = {}) => put({kind: "truss", thick: 5, ...rest, points: [[from[0] - (from[0] + to[0]) / 2, from[1] - (from[1] + to[1]) / 2], [to[0] - (from[0] + to[0]) / 2, to[1] - (from[1] + to[1]) / 2]], width: Math.abs(to[0] - from[0]), height: Math.abs(to[1] - from[1])}, (from[0] + to[0]) / 2, (from[1] + to[1]) / 2);
+  truss([-132, -60], [132, -60]); truss([-132, -57], [-132, 66]); truss([132, -57], [132, 66]); truss([-108, -104], [108, -104], {depth: 5});
   figure("cross", 0, -14, .62, 44); figure("altar", 0, 48, 1.6, 20); figure("speech", -84, 41, .62, 34);
   figure("singer", 42, 42, .5, 34); figure("guitar", 66, 42, .82, 34); figure("keys", 96, 42, .95, 34); figure("drums", -48, 42, 1.12, 32);
-  for (const [text, x, y] of [["Front-Traverse", 0, -112], ["Saal", -168, -97], ["Saal", 168, -97]]) put({...shape.text, text, width: text.length * 4.4, height: 7}, x, y);
+  for (const [text, x, y, depth] of [["Front-Traverse", 0, -112, 5], ["Saal", -168, -97, 8], ["Saal", 168, -97, 8]]) put({...shape.text, text, depth, width: text.length * 4.4, height: 7}, x, y);
+
+  /* ---------- the same stage as a room, for "Bühne und Raum" ---------- */
+  const overlays = [["stage", "Bühne", 7, 2.6, 11, 4.6], ["steps", "Stufen", 7, 5.35, 3, .9], ["truss", "Traverse hinten", 7, 1.7, 9.6, .3, 4.5], ["trusstower", "Turm links", 2.25, 1.7, .3, .3, .6, 3.9], ["trusstower", "Turm rechts", 11.75, 1.7, .3, .3, .6, 3.9],
+    ["truss", "Front-Traverse", 7, 6.9, 8.2, .3, 4.8], ["cross", "Kreuz", 7, .5, 1.3, .15, 1.9, 2.1], ["altar", "Altar", 7, 3.1, 1.9, .9, .6, 1], ["lectern", "Kanzel", 3.9, 3.6, .8, .6, .6, 1.2], ["person", "Predigt", 3.9, 3.1, .5, .35, .6],
+    ["drumKit", "Schlagzeug", 5.2, 2.2, 2, 1.7, .6], ["person", "Gesang", 8.6, 3.7, .5, .35, .6], ["person", "Gitarre", 9.5, 3.5, .5, .35, .6], ["keyboard", "Keyboard", 10.6, 3.3, 1.35, .43, .6], ["person", "Keyboard", 10.6, 2.8, .5, .35, .6],
+    ["chairs", "Stühle links", 4.1, 9.2, 4.2, 3.6], ["chairs", "Stühle rechts", 9.9, 9.2, 4.2, 3.6], ["foh", "Technikplatz", 7, 11.4, 2.2, .8]]
+    .map(([kind, name, cx, cy, w, d, z, h]) => objectFromMeters({kind, name, cx, cy, w, d, ...(z === undefined ? {} : {z}), ...(h === undefined ? {} : {h})}, room)).filter(Boolean);
 
   /* ---------- presets ---------- */
   const program = {format: 1, source: {}, fixtures: desk.fixtures, presets: {}, sequences: {}, palette: [], cues: {}, pages: [], bindings: [], settings: {bpm: 120, id: uid(), scenesConverted: true}, stage: {width: 800, height: 600, ...stage}, raw: {}};
@@ -154,5 +166,5 @@ export function demoShow(devices) {
   for (const on of program.pages) updateFrames(on);
   program.pages[0].selected = true;
 
-  return {version: 2, projectName: "Demo-Projekt", master: 100, blackout: false, active: -1, fixtures, lights: fixtures.map(() => newLight()), universes: defaultUniverses(), catalogue, presets: [], overlays: [], cues: [], lightkey: program};
+  return {version: 2, projectName: "Demo-Projekt", master: 100, blackout: false, active: -1, fixtures, lights: fixtures.map(() => newLight()), universes: defaultUniverses(), catalogue, presets: [], room, overlays, cues: [], lightkey: program};
 }

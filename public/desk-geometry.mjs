@@ -72,7 +72,7 @@ export function stageItems(program, fixtures, {room, cellsOf = () => 1} = {}) {
     const long = isLong(kind), wide = long ? 26 : isFlat(kind) ? 13 : kind === "ring" ? 14 : iconSize, high = long ? 4 : kind === "matrix" ? 10 : isFlat(kind) ? 7 : kind === "ring" ? 14 : iconSize;
     return [{uuid, fixture, cells, moving, kind, name: fixture.shortName || fixture.name, x: spot.x, y: spot.y,
       width: at?.width > 0 && (!at.shape || at.sized) ? at.width : wide, height: at?.height > 0 && (!at.shape || at.sized) ? at.height : high, rotation: at?.rotation ?? fixture.rotation ?? 0,
-      home: Number.isFinite(at?.home) ? at.home : Math.PI / 2, flip: at?.flip === true, away: at?.away === true, spread: at?.spread > 0 ? at.spread : 0, hidden: at?.hidden === true}];
+      home: Number.isFinite(at?.home) ? at.home : Math.PI / 2, flip: at?.flip === true, away: at?.away === true, spread: at?.spread > 0 ? at.spread : 0, hidden: at?.hidden === true, side: ["top", "bottom", "left", "right"].includes(at?.label) ? at.label : undefined, gel: /^#[0-9a-f]{6}$/i.test(at?.gel ?? "") ? [1, 3, 5].map(from => parseInt(at.gel.slice(from, from + 2), 16) / 255) : null}];
   });
 }
 /** Place from the room plan. Next to an imported stage new fixtures line up below it. */
@@ -139,7 +139,8 @@ export function placeLabels(boxes, window = {width: Infinity, height: Infinity})
       right: [x + rx + gap, y - height / 2, x + rx + gap + width, y + height / 2], left: [x - rx - gap - width, y - height / 2, x - rx - gap, y + height / 2]
     };
     let best = null;
-    for (const [side, spot] of Object.entries(spots)) {
+    // A side that was chosen by hand counts more than any overlap.
+    for (const [side, spot] of Object.entries(spots).filter(([name]) => !box.side || name === box.side)) {
       let cost = 0;
       for (const other of taken) cost += overlap(spot, other) * 2;
       bodies.forEach((body, at) => { if (at !== index) cost += overlap(spot, body); });
@@ -214,3 +215,14 @@ export function snapValue(value, lines, {reach = 0, grid = 0} = {}) {
   return line ?? (grid > 0 ? Math.round(value / grid) * grid : value);
 }
 
+
+/** Gaps between two boxes {left, right, top, bottom}: next to each other, above each other or both. */
+export function distances(a, b) {
+  const list = [], middle = (low, high) => (low + high) / 2;
+  const across = (first, second, low, high) => { const from = Math.max(first[low], second[low]), to = Math.min(first[high], second[high]); return from <= to ? middle(from, to) : middle(second[low], second[high]); };
+  for (const [axis, low, high, crossLow, crossHigh] of [["x", "left", "right", "top", "bottom"], ["y", "top", "bottom", "left", "right"]]) {
+    const [from, to] = a[high] <= b[low] ? [a[high], b[low]] : b[high] <= a[low] ? [b[high], a[low]] : [0, 0];
+    if (to > from) list.push({axis, from, to, at: across(a, b, crossLow, crossHigh), size: to - from});
+  }
+  return list;
+}

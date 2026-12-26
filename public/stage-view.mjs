@@ -3,6 +3,7 @@
 // Both can be edited: drag objects and fixtures, resize objects, select to change values.
 // Plan coordinates are percent of the room: x from left to right, y from the back (altar/stage)
 // to the front (audience/entrance).
+import {beamShader} from "./desk-space.mjs";
 import {fixtureTypeIconPaths} from "./fixture-type-icons.mjs";
 import {arcPoints, dimensionLabel, normalizeRoom, objectKinds, objectMeters, objectFromMeters} from "./room-model.mjs";
 import {headDirection, isMovingHead, isUpright} from "./moving-head-geometry.mjs";
@@ -825,9 +826,12 @@ async function perspectiveView(host, controller) {
         break;
       }
       case "person": {
-        const body = add(cylinder(Math.min(m.w, m.d) / 2, m.h * 0.82, material, 14), m.z + m.h * 0.41);
-        body.scale.x = m.w / Math.min(m.w, m.d);
-        add(new THREE.Mesh(new THREE.SphereGeometry(m.h * 0.09, 14, 10), material), m.z + m.h * 0.9);
+        // Legs, trunk with arms, neck and head in the proportions of a grown-up.
+        const part = (top, bottom, high, x, y, turn = 0) => { const mesh = add(new THREE.Mesh(new THREE.CylinderGeometry(m.w * top, m.w * bottom, m.h * high, 14), material), m.z + m.h * y); mesh.position.x = m.w * x; mesh.rotation.z = turn; return mesh; };
+        for (const side of [-1, 1]) { part(.15, .11, .47, side * .17, .235); part(.09, .075, .36, side * .46, .63, side * .13); }
+        part(.36, .27, .35, 0, .645).scale.z = .62;
+        part(.09, .1, .06, 0, .84);
+        add(new THREE.Mesh(new THREE.SphereGeometry(m.h * 0.068, 16, 12), material), m.z + m.h * 0.925).scale.y = 1.2;
         break;
       }
       case "flat": add(box(m.w, Math.max(0.01, Math.min(m.h, 0.05)), m.d, material), m.z + 0.012); break;
@@ -934,9 +938,9 @@ async function perspectiveView(host, controller) {
       group.add(body);
       if (beam.beam && level > 0.01) {
         const radius = Math.tan(beam.angle * Math.PI / 360) * beam.reach;
-        const coneGeometry = new THREE.ConeGeometry(Math.max(0.05, radius), beam.reach, 32, 1, true);
+        const coneGeometry = new THREE.CylinderGeometry(0.07, Math.max(0.09, radius), beam.reach, 32, 1, true);
         coneGeometry.translate(0, -beam.reach / 2, 0);
-        const cone = new THREE.Mesh(coneGeometry, new THREE.MeshBasicMaterial({color, transparent: true, opacity: 0.035 + level * 0.09,
+        const cone = new THREE.Mesh(coneGeometry, new THREE.ShaderMaterial({...beamShader, uniforms: {color: {value: new THREE.Color(color)}, level: {value: 0.08 + level * 0.75}, fade: {value: beam.hit ? 0.06 : 0.75}}, transparent: true,
           blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide}));
         cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), aim);
         cone.raycast = () => {};

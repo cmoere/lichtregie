@@ -8,7 +8,7 @@ import {alignObjects, arcPoints, createObject, flipObject, moveObject, orderObje
 /* Right column while the stage is edited: the things to put on the stage, below them the settings of what is chosen.
    Everything here only changes the drawing of the preview. The options of a fixture say so where they reach the light. */
 
-const groups = [["people", "Personen"], ["music", "Instrumente"], ["gear", "Technik"], ["room", "Raum"]];
+export const objectGroups = [["people", "Personen"], ["music", "Instrumente"], ["gear", "Technik"], ["room", "Raum"]];
 /** Usual height on the stage for a figure (a person is about 34 units tall). */
 const tall = {people: 34, music: 20, gear: 24, room: 26};
 const heights = {keys: 34, choir: 33, micstand: 24, notes: 20, amp: 13, subwoofer: 14, monitor: 8, speaker: 26, linearray: 34, topstand: 34, screen: 38, camera: 26, desk: 19, cross: 40, altar: 20, table: 14, chairs: 15, plant: 16, tree: 38, curtain: 60, piano: 22, kit: 23, drums: 30};
@@ -111,7 +111,7 @@ export function createStageTools({stage, store, status, selection, fixtureName, 
     };
     const section = (title, nodes) => { const box = el("div", "", "dk-shelf-group"), grid = el("div", "", "dk-shelf-grid"); grid.append(...nodes); box.append(el("h4", title), grid); list.append(box); };
     section("Formen und Traversen", shapeLibrary.map(([key, name, item]) => tile(key, name, shapePicture(item))));
-    for (const [group, title] of groups) section(title, Object.entries(figures).filter(([, entry]) => entry.group === group).map(([key, entry]) => tile(key, entry.name, figurePicture(key))));
+    for (const [group, title] of objectGroups) section(title, Object.entries(figures).filter(([, entry]) => entry.group === group).map(([key, entry]) => tile(key, entry.name, figurePicture(key))));
     search.addEventListener("input", () => {
       const words = search.value.trim().toLocaleLowerCase();
       for (const box of list.children) { let any = false; for (const node of box.querySelectorAll(".dk-shelf-tile")) { node.hidden = words !== "" && !node.textContent.toLocaleLowerCase().includes(words); any ||= !node.hidden; } box.hidden = !any; }
@@ -123,6 +123,8 @@ export function createStageTools({stage, store, status, selection, fixtureName, 
 
   /* ---------- settings of what is chosen ---------- */
   const number = (label, value, set, rest = {}) => { const item = field(label, "number", Math.round(value * 10) / 10, {step: 1, ...rest}); item.input.addEventListener("change", () => { const next = read(item.input); if (Number.isFinite(next)) set(next); else if (rest.empty) set(null); }); return item.wrap; };
+  /** Distance to the audience in metres, only for the 3D view; empty: worked out from the drawing. */
+  const deep = (value, set) => { const wrap = number("Tiefe in 3D (m)", Number.isFinite(value) ? value : NaN, next => set(next === null ? null : Math.min(20, Math.max(-1, next))), {min: -1, max: 20, step: .5, empty: true, placeholder: localize("Automatisch")}); wrap.title = localize("Abstand von der hinteren Traverse nach vorn zum Publikum, nur für die 3D-Ansicht"); return wrap; };
   function arrange(many) {
     const box = el("section", "", "lk-content-box"), row = el("div", "", "dk-arrange");
     box.append(el("h4", "Ausrichten und ordnen"), row);
@@ -142,6 +144,7 @@ export function createStageTools({stage, store, status, selection, fixtureName, 
       if (item.kind === "figure") { const choice = field("Figur", "select", item.figure, {choices: Object.entries(figures).map(([key, entry]) => [key, entry.name])}); choice.input.addEventListener("change", () => change(entry => ({...entry, figure: choice.input.value, width: Math.round(entry.height * figures[choice.input.value].ratio * 10) / 10}))); panel.append(choice.wrap); }
       form.append(number("X", item.x, value => change(entry => moveObject(entry, value - entry.x, 0))), number("Y", item.y, value => change(entry => moveObject(entry, 0, value - entry.y))));
       if (!item.points) form.append(number(item.kind === "text" ? "Textbreite" : "Breite", item.width, value => change(entry => ({...entry, width: Math.max(1, value)})), {min: 1}), number(item.kind === "text" ? "Schriftgröße" : "Höhe", item.height, value => change(entry => ({...entry, height: Math.max(1, value)})), {min: 1}), number("Drehung °", item.rotation ?? 0, value => change(entry => turnObject(entry, value - (entry.rotation ?? 0)))));
+      if (!item.floor) form.append(deep(item.depth, value => change(entry => { const next = {...entry}; if (value === null) delete next.depth; else next.depth = value; return next; })));
       if (item.arc) form.append(number("Bogen von °", item.arc[0], value => change(entry => ({...entry, arc: [Math.min(value, entry.arc[1] - 5), entry.arc[1]]}))), number("Bogen bis °", item.arc[1], value => change(entry => ({...entry, arc: [entry.arc[0], Math.max(value, entry.arc[0] + 5)]}))));
       if (item.kind === "truss" || item.kind === "line") form.append(number(item.kind === "truss" ? "Dicke" : "Linienstärke", item.thick ?? 1, value => change(entry => ({...entry, thick: Math.min(40, Math.max(.2, value))})), {min: .2, step: .5}));
       panel.append(form);
@@ -179,6 +182,7 @@ export function createStageTools({stage, store, status, selection, fixtureName, 
     form.append(number(isWide(item.kind) ? "Länge" : "Größe", item.width, value => size("width", value), {min: 2}));
     if (list.every(entry => isWide(entry.kind))) form.append(number("Höhe", item.height, value => size("height", value), {min: 2}), number("Drehung °", item.rotation, value => { for (const entry of list) Object.assign(entry, {rotation: (value % 360 + 360) % 360, sized: entry.sized}); store({objects: null, items: list}); }));
     form.append(number("Abstrahlwinkel °", same(entry => look(entry.uuid).spread ?? 0) || NaN, value => setLook(all, {spread: value === null ? null : Math.min(160, Math.max(1, value))}), {min: 1, max: 160, empty: true, placeholder: localize("Automatisch")}));
+    form.append(deep(same(entry => look(entry.uuid).depth ?? null) ?? NaN, value => setLook(all, {depth: value})));
     panel.append(form);
     const hide = field("Lichtstrahl ausblenden", "checkbox", list.every(entry => entry.hidden)); hide.input.addEventListener("change", () => setLook(all, {hidden: hide.input.checked || null})); panel.append(hide.wrap);
     // Options that reach the light
@@ -202,13 +206,13 @@ export function createStageTools({stage, store, status, selection, fixtureName, 
   /** Keys while the stage is edited; true when the key was used. */
   function key(event, primary) {
     const letter = event.key.toLowerCase();
-    if (primary && !event.altKey) return letter === "c" ? copy() : letter === "x" ? copy() && remove() : letter === "v" ? paste() : letter === "d" && stage.chosenObjects.size ? duplicate() : false;
+    if (primary && !event.altKey) return event.shiftKey && letter !== "d" ? false : letter === "c" ? copy() : letter === "x" ? copy() && remove() : letter === "v" ? paste() : letter === "d" && stage.chosenObjects.size ? duplicate() : false;
     if (!primary && !event.altKey && (event.key === "Delete" || event.key === "Backspace" && !event.shiftKey)) return remove();
     if (event.key === "Enter" && picked().length === 1 && picked()[0].kind === "text") { focusText(); return true; }
     return false;
   }
   const focusText = () => { const input = document.querySelector("#lps [data-stage-text]"); input?.focus(); input?.select(); };
   const menu = () => [["Kopieren", copy, {icon: "copy"}], ["Duplizieren", duplicate, {icon: "copy"}], ["Einfügen", paste, {disabled: !clipboard.length, gap: true}], null, ["Nach vorn", () => order("front"), {icon: "toFront"}], ["Nach hinten", () => order("back"), {icon: "toBack"}], ["Waagerecht spiegeln", () => change(item => flipObject(item, "x")), {icon: "flipX"}], ["Um 90° drehen", () => change(item => turnObject(item, 90)), {icon: "rotate"}], null, ["Löschen", remove, {icon: "trash", danger: true}]];
-  return {shelf, inspector, add, addPicture, key, menu, focusText, get canPaste() { return clipboard.length > 0; }, paste};
+  return {shelf, inspector, add, addPicture, key, menu, focusText, remove, copy, duplicate, order, align, cut: () => copy() && remove(), flip: axis => change(item => flipObject(item, axis)), turn: by => change(item => turnObject(item, by)), get canPaste() { return clipboard.length > 0; }, paste};
 }
 

@@ -1,6 +1,6 @@
 import {button, el, iconButton, named} from "./lightkey-ui.mjs";
 import {localize} from "./i18n.mjs";
-import {beamOf, fitView, headAngle, iconSize, neighbour, placeLabels, planDrawings, rasterSteps, snapBox, snapValue, stageItems} from "./desk-geometry.mjs";
+import {beamOf, distances, fitView, headAngle, iconSize, neighbour, placeLabels, planDrawings, rasterSteps, snapBox, snapValue, stageItems} from "./desk-geometry.mjs";
 import {angleText, dialMenu, positionDial, rangeScale} from "./desk-dials.mjs";
 import {figure, figures, truss} from "./desk-figures.mjs";
 import {drawBody, drawMarks, isFlat, isLong, isWide} from "./desk-bodies.mjs";
@@ -72,7 +72,7 @@ export function visibleColor(value, plain = false) {
 
 /** selection() returns the ordered Set, select(Set) stores it; values are read with paint(). */
 export function createStage({host, getProgram, getFixtures, getObjects, getRoom, cellsOf, selection, select, selectable, marked = () => false,
-  onOpen = () => {}, onMenu = () => {}, onScroll = () => {}, onPosition = () => {}, onStage = () => {}, onHome = () => {}, onEditing = () => {}, onObjects = () => {}, onDrop = () => {}, onText = () => {}, onDialMenu = () => {}, raster = () => ({snap: false, show: false, step: "middle"})}) {
+  onOpen = () => {}, onMenu = () => {}, onScroll = () => {}, onPosition = () => {}, onStage = () => {}, onHome = () => {}, onEditing = () => {}, onObjects = () => {}, onDrop = () => {}, onText = () => {}, onDialMenu = () => {}, raster = () => ({snap: false, show: false, step: "middle"}), space3d = () => ({on: false}), onSpace = () => {}, onNotice = () => {}, groupOf = () => null, onSide = () => {}}) {
   const node = el("section", "", "lk-preview");
   node.setAttribute("aria-label", localize("Vorschau der Bühne"));
   const canvas = document.createElement("canvas"), context = canvas.getContext("2d");
@@ -84,13 +84,41 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
   const zoomAll = button("100 %", () => { Object.assign(view, {x: .5, y: .5}); zoomTo(1); });
   zoomAll.title = localize("Ganze Bühne zeigen");
   zoomBox.append(zoomOut, zoomAll, zoomIn);
+  // 2D | 3D at the upper right; in 3D with a menu for the camera.
+  const viewBox = el("div", "", "dk-view"), switchBox = el("div", "", "dk-view-switch");
+  switchBox.setAttribute("role", "group");
+  switchBox.setAttribute("aria-label", localize("Ansicht der Vorschau"));
+  const flatButton = button("2D", () => onSpace({on: false})), roomButton = button("3D", () => onSpace({on: true}));
+  flatButton.title = localize("Vorschau als Zeichnung"); roomButton.title = localize("Vorschau räumlich: ziehen dreht, Mausrad zoomt");
+  switchBox.append(flatButton, roomButton);
+  const cameraButton = iconButton("Kamera und Raum", "camera", () => { const box = cameraButton.getBoundingClientRect(); onSpace({menu: {clientX: box.left, clientY: box.bottom + 5, preventDefault() {}, stopPropagation() {}}}); }, "dk-camera");
+  cameraButton.setAttribute("aria-haspopup", "menu");
+  viewBox.append(zoomBox, cameraButton, switchBox);
   const arrow = el("i", "", "dk-aim");
   arrow.hidden = true;
   arrow.title = localize("Ziehen: Lichtrichtung in der Vorschau");
-  node.append(canvas, field, grips, guides, arrow, frame, state, zoomBox);
+  node.append(canvas, field, grips, guides, arrow, frame, state, viewBox);
 
   let items = [], drawings = [], signature = "", map = null, back = null, front = null, dirty = true, lastKey = "", editing = false, highlight = false, given = null, chosen = new Set(), fixedView = null;
   let width = 0, height = 0, dpr = 1, last = {values: {}, master: 1};
+  let room3 = null, loading = null;
+  /** The room is shown while the stage is not being edited. */
+  const inRoom = () => Boolean(space3d().on) && !editing;
+  const roomInfo = uuid => ({tiltZero: getProgram().fixtures[uuid]?.tiltZero ?? Math.PI / 2, depth: getProgram().stage?.items?.[uuid]?.depth});
+  function showRoom() {
+    const on = inRoom();
+    node.dataset.space = String(on && Boolean(room3));
+    flatButton.setAttribute("aria-pressed", String(!on)); roomButton.setAttribute("aria-pressed", String(on));
+    cameraButton.hidden = !on; roomButton.disabled = editing;
+    if (!on) return;
+    if (room3) { room3.set(space3d()); room3.update(items, drawings, roomInfo); return; }
+    loading ??= import("./desk-stage3d.mjs").then(module => module.createStage3d({settings: space3d(), selected: selection, selectable, picture: pictureOf,
+      onPick: (uuid, event) => { if (uuid) pick(uuid, event); else if (!event.shiftKey && selection().size) select(new Set()); },
+      onOpen: uuid => { if (selectable()) onOpen(uuid); },
+      onMenu: (event, uuid) => { if (uuid && !selection().has(uuid)) select(new Set([uuid])); onMenu(event, uuid); }}))
+      .then(made => { room3 = made; node.prepend(room3.node); room3.resize(width, height); dirty = true; refresh(); layout(); })
+      .catch(error => { loading = null; onNotice(error); onSpace({on: false}); });
+  }
   const byId = uuid => items.find(item => item.uuid === uuid);
   const px = item => clamp(item.width * map.scale, isLong(item.kind) ? 26 : 14, isWide(item.kind) || item.kind === "ring" ? 2000 : 60);
   const py = item => isLong(item.kind) ? clamp(item.height * map.scale, 7, 40) : isFlat(item.kind) ? Math.max(8, item.height * map.scale) : px(item);
@@ -121,6 +149,7 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
     dirty = true;
     placeArrow();
     placeGrips();
+    showRoom();
   }
   function build() {
     for (const item of items) {
@@ -140,6 +169,7 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
     ({clientWidth: width, clientHeight: height} = node);
     if (!width || !height) return;
     dpr = Math.min(2, globalThis.devicePixelRatio || 1);
+    room3?.resize(width, height);
     canvas.width = Math.round(width * dpr); canvas.height = Math.round(height * dpr);
     // Labels stand above the fixtures, so there is a little more room at the top.
     const boxes_ = () => [...items, ...drawings.filter(item => item.kind !== "text")].map(({x, y, width: w, height: h}) => ({x, y, width: w, height: h}));
@@ -159,7 +189,7 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
       item.rx = Math.abs(Math.cos(turn)) * w + Math.abs(Math.sin(turn)) * h; item.ry = Math.abs(Math.sin(turn)) * w + Math.abs(Math.cos(turn)) * h;
       Object.assign(item.node.style, {left: `${x - item.rx - 2}px`, top: `${y - item.ry - 2}px`, width: `${item.rx * 2 + 4}px`, height: `${item.ry * 2 + 4}px`});
       item.wide ??= item.label.offsetWidth;
-      return {x, y, rx: item.rx, ry: item.ry, width: item.wide || 24, height: 15};
+      return {x, y, rx: item.rx, ry: item.ry, width: item.wide || 24, height: 15, side: item.side};
     });
     placeLabels(boxes, {width, height}).forEach(({side, crowded}, index) => { items[index].node.dataset.side = side; items[index].node.dataset.crowded = String(crowded); });
     paintDrawings();
@@ -249,20 +279,22 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
   function glow(x, y, r, color, alpha) { context.globalAlpha = alpha; context.drawImage(tinted("glow", color), x - r, y - r, r * 2, r * 2); }
 
   const strobing = value => value.shutter === 2 && value.strobe > 0;
+  /** What every fixture shows: brightness and colour as a whole and per cell. */
+  const litOf = (values, master, time) => items.map(item => {
+    const value = highlight && selection().has(item.uuid) ? {...values[item.uuid], intensity: 1, color: [1, 1, 1], white: 0, shutter: 1, cells: null} : values[item.uuid] ?? {};
+    // Flashing light blinks slowly here, however fast the fixture does it.
+    const open = value.shutter === 0 ? 0 : strobing(value) && Math.floor(time * 4) % 2 ? .12 : 1;
+    const plain = !item.fixtureColor && !value.color && !value.cells?.some(cell => cell?.color);
+    const cells = item.cells > 1 && value.cells?.length ? Array.from({length: item.cells}, (_, index) => { const cell = value.cells[index] ?? {}; return {level: clamp(cell.intensity ?? value.intensity ?? 0) * master * open, color: plain && item.gel ? item.gel : visibleColor({...value, ...cell}, plain)}; }) : null;
+    const level = cells ? Math.max(...cells.map(cell => cell.level)) : clamp(value.intensity ?? 0) * master * open;
+    return {item, value, cells, level, color: cells ? mix(cells) : plain && item.gel ? item.gel : visibleColor(value, plain)};
+  });
   function draw(values, master, time) {
     context.setTransform(dpr, 0, 0, dpr, 0, 0);
     context.clearRect(0, 0, width, height);
     context.drawImage(back, 0, 0, width, height);
     context.globalCompositeOperation = "screen";
-    const lit = items.map(item => {
-      const value = highlight && selection().has(item.uuid) ? {...values[item.uuid], intensity: 1, color: [1, 1, 1], white: 0, shutter: 1, cells: null} : values[item.uuid] ?? {};
-      // Flashing light blinks slowly here, however fast the fixture does it.
-      const open = value.shutter === 0 ? 0 : strobing(value) && Math.floor(time * 4) % 2 ? .12 : 1;
-      const plain = !item.fixtureColor && !value.color && !value.cells?.some(cell => cell?.color);
-      const cells = item.cells > 1 && value.cells?.length ? Array.from({length: item.cells}, (_, index) => { const cell = value.cells[index] ?? {}; return {level: clamp(cell.intensity ?? value.intensity ?? 0) * master * open, color: visibleColor({...value, ...cell}, plain)}; }) : null;
-      const level = cells ? Math.max(...cells.map(cell => cell.level)) : clamp(value.intensity ?? 0) * master * open;
-      return {item, value, cells, level, color: cells ? mix(cells) : visibleColor(value, plain)};
-    });
+    const lit = litOf(values, master, time);
     for (const {item, value, cells, level, color} of lit) {
       const x = map.x(item.x), y = map.y(item.y), size = px(item), way = item.hidden ? null : beamOf(item, value, level), bright = level ** .7;
       if (level > .004 && !isLong(item.kind)) glow(x, y, size * (item.away ? 3.4 : 2.1), color, bright * (item.away ? .8 : .62));
@@ -334,6 +366,7 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
     // Cmd (Mac) or Shift with the wheel turns the dimmer, together with Alt the hue – as on the desk itself.
     const value = mac ? event.metaKey : event.shiftKey && !event.ctrlKey;
     if (value && selection().size) { event.preventDefault(); onScroll(event.altKey ? "hue" : "dimmer", -delta); return; }
+    if (inRoom() && room3) { event.preventDefault(); room3.zoom(room3.zoomed * Math.exp(-delta * (Math.abs(delta) < 40 ? .01 : .0022))); return; }
     if (event.ctrlKey || event.altKey) { event.preventDefault(); zoomTo(view.zoom * Math.exp(-delta * (Math.abs(delta) < 40 ? .012 : .003)), at); return; }
     if (view.zoom === 1) return;
     event.preventDefault();
@@ -345,20 +378,39 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
   /* ---------- pointer ---------- */
   function pick(uuid, event) {
     const more = event.shiftKey || event.metaKey || event.ctrlKey, set = more ? new Set(selection()) : new Set();
-    if (more && set.has(uuid)) set.delete(uuid); else set.add(uuid);
+    const all = groupOf(uuid) ?? [uuid];
+    if (more && set.has(uuid)) for (const id of all) set.delete(id); else for (const id of [uuid, ...all]) set.add(id);
     select(set);
   }
   let press = null, held = 0;
+  /** Alt over another object while something is chosen: distances between their edges, in the units of the stage. */
+  function measure(event) {
+    const on = editing && event.altKey && map && (chosen.size || selection().size), at = on ? local(event) : null;
+    const uuid = on ? event.target.closest?.(".lk-fixture")?.dataset.uuid : null, over = !on ? null : uuid ? byId(uuid) : objectAt(at);
+    const own = [...items.filter(item => selection().has(item.uuid)), ...drawings.filter(item => chosen.has(item.id))];
+    if (!over || own.includes(over)) { if (guides.dataset.measure) { delete guides.dataset.measure; guides.replaceChildren(); } return; }
+    const edges = list => ({left: Math.min(...list.map(item => item.x - item.width / 2)), right: Math.max(...list.map(item => item.x + item.width / 2)), top: Math.min(...list.map(item => item.y - item.height / 2)), bottom: Math.max(...list.map(item => item.y + item.height / 2))});
+    const nodes = distances(edges(own), edges([over])).map(({axis, from, to, at: across, size}) => {
+      const line = el("b", "", "dk-distance"), text = named("span", (Math.round(size * 10) / 10).toLocaleString(document.documentElement.lang || "de")), a = map[axis](from), b = map[axis](to), c = map[axis === "x" ? "y" : "x"](across);
+      line.dataset.axis = axis;
+      Object.assign(line.style, axis === "x" ? {left: `${a}px`, width: `${b - a}px`, top: `${c}px`} : {top: `${a}px`, height: `${b - a}px`, left: `${c}px`});
+      line.append(text);
+      return line;
+    });
+    guides.dataset.measure = "true";
+    guides.replaceChildren(...nodes);
+  }
   const local = event => { const box = node.getBoundingClientRect(); return {x: event.clientX - box.left, y: event.clientY - box.top}; };
   node.addEventListener("pointerdown", event => {
-    if (event.button !== 0 || event.target.closest(".lk-preview-zoom")) return;
+    if (event.button !== 0 || event.target.closest(".dk-view")) return;
     hud.close();
+    if (event.target === room3?.node) return;
     if (!selectable() && view.zoom === 1) return;
     const uuid = event.target.closest(".lk-fixture")?.dataset.uuid ?? null, at = local(event), grip = event.target.closest(".dk-grip"), object = editing && !uuid && !grip && event.target !== arrow && !space ? objectAt(at) : null;
     event.preventDefault();
     node.focus({preventScroll: true});
     node.setPointerCapture(event.pointerId);
-    press = {id: event.pointerId, uuid, at, start: at, moved: false, event, kind: grip ? "grip" : object ? "object" : event.target === arrow ? "aim" : space || !selectable() ? "pan" : uuid ? "fixture" : "area", view: {...view}};
+    press = {id: event.pointerId, uuid, at, start: at, moved: false, event, kind: editing && uuid && !event.shiftKey && event.target.closest(".lk-name") ? "name" : grip ? "grip" : object ? "object" : event.target === arrow ? "aim" : space || !selectable() ? "pan" : uuid ? "fixture" : "area", view: {...view}};
     if (press.kind === "grip") { const thing = gripThing(); press.grip = {...grip.dataset}; press.thing = thing; press.base = structuredClone(thing.item ? {x: thing.item.x, y: thing.item.y, width: thing.item.width, height: thing.item.height, rotation: thing.item.rotation} : thing.object); return; }
     if (press.kind === "object" || press.kind === "fixture" && editing) {
       const more = event.shiftKey || event.metaKey || event.ctrlKey;
@@ -375,13 +427,24 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
     } else if (press.kind === "fixture" && byId(uuid)?.moving) held = setTimeout(() => { if (press && !press.moved) { if (!selection().has(uuid)) pick(uuid, {}); press.kind = "hud"; hud.open(uuid, true); } }, 420);
   });
   node.addEventListener("pointermove", event => {
+    if (!press) measure(event);
     if (press?.id !== event.pointerId) return;
     const at = local(event), dx = at.x - press.start.x, dy = at.y - press.start.y;
     if (!press.moved && Math.hypot(dx, dy) < 4) return;
+    if (!press.moved && event.altKey && editing && chosen.size && (press.kind === "object" || press.kind === "fixture")) {
+      // Alt leaves a copy of the objects where they were.
+      drawings = drawings.flatMap(item => chosen.has(item.id) ? [{...structuredClone(item), id: crypto.randomUUID()}, item] : [item]);
+      press.objects = new Map(drawings.map(item => [item.id, item]));
+    }
     press.moved = true;
     if (press.kind === "hud") { hud.follow(event); return; }
     clearTimeout(held);
     if (press.kind === "pan") { view.x = press.view.x - dx / width / view.zoom; view.y = press.view.y - dy / height / view.zoom; limitView(); layout(); return; }
+    if (press.kind === "name") {
+      const item = byId(press.uuid), x = at.x - map.x(item.x), y = at.y - map.y(item.y), side = Math.abs(x) / (item.rx + 14) > Math.abs(y) / (item.ry + 8) ? x > 0 ? "right" : "left" : y > 0 ? "bottom" : "top";
+      if (item.side !== side) { press.side = item.side = side; layout(); }
+      return;
+    }
     if (press.kind === "aim") { const item = byId([...selection()][0]); if (item) { const angle = Math.atan2(at.y - map.y(item.y), at.x - map.x(item.x)), step = 15 * degree, stop = Math.round(angle / step) * step; press.home = event.metaKey || event.ctrlKey || Math.abs(stop - angle) > 3 * degree ? angle : stop; item.home = press.home; placeArrow(); dirty = true; } return; }
     if (press.kind === "grip") { pullGrip(at, event); return; }
     if (press.kind === "fixture" || press.kind === "object") {
@@ -418,6 +481,7 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
     if (event.type === "pointercancel") { signature = ""; refresh(); return; }
     if (done.kind === "hud") { if (done.moved) hud.close(); return; }
     if (done.kind === "pan") return;
+    if (done.kind === "name") { if (done.side) onSide(done.uuid, done.side); else pick(done.uuid, done.event); return; }
     if (done.kind === "aim") { if (done.home !== undefined) onHome([...selection()], done.home); return; }
     if (done.kind === "grip") { if (done.moved) store(done.thing.item ? [done.thing.item] : []); return; }
     if (done.kind === "fixture") {
@@ -440,7 +504,13 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
   };
   node.addEventListener("pointerup", finish);
   node.addEventListener("pointercancel", finish);
-  node.addEventListener("dblclick", event => { if (editing) { const object = event.target.closest(".lk-fixture,.dk-grip") ? null : objectAt(local(event)); if (object?.kind === "text") onText(object.id); return; } const uuid = event.target.closest(".lk-fixture")?.dataset.uuid; if (uuid && selectable() && !editing) onOpen(uuid); });
+  node.addEventListener("dblclick", event => {
+    if (event.target === room3?.node || event.target.closest(".dk-view")) return;
+    // The preview holds the pointer while it is pressed, so the fixture is looked up by its place.
+    const under = document.elementFromPoint(event.clientX, event.clientY), uuid = under?.closest(".lk-fixture")?.dataset.uuid;
+    if (uuid && selectable() && groupOf(uuid)) select(new Set([uuid]));
+    if (editing) { const object = under?.closest(".lk-fixture,.dk-grip") ? null : objectAt(local(event)); if (object?.kind === "text") onText(object.id); } else if (uuid && selectable()) onOpen(uuid);
+  });
   node.addEventListener("contextmenu", event => {
     const uuid = event.target.closest(".lk-fixture")?.dataset.uuid ?? null;
     if (!selectable()) return;
@@ -548,7 +618,14 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
   function key(event) {
     const primary = mac ? event.metaKey : event.ctrlKey;
     if (primary && ["+", "=", "-", "0"].includes(event.key)) {
+      if (inRoom() && room3) { if (event.key === "0") room3.look(""); else room3.zoom(room3.zoomed * (event.key === "-" ? 1 / 1.25 : 1.25)); return true; }
       if (event.key === "0") { if (event.shiftKey) zoomToSelection(); else { Object.assign(view, {x: .5, y: .5}); zoomTo(1); } } else zoomTo(view.zoom * (event.key === "-" ? 1 / 1.4 : 1.4));
+      return true;
+    }
+    if (event.key === "Tab" && event.ctrlKey && selectable() && items.length) {
+      // Fixture after fixture in the order of their names.
+      const sorted = [...items].sort((a, b) => a.name.localeCompare(b.name, undefined, {numeric: true})), now = sorted.findIndex(item => item.uuid === [...selection()].at(-1)), step = event.shiftKey ? -1 : 1;
+      select(new Set([sorted[now < 0 ? step > 0 ? 0 : sorted.length - 1 : (now + step + sorted.length) % sorted.length].uuid]));
       return true;
     }
     if (!selectable() || primary) return false;
@@ -558,7 +635,8 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
     if (event.key.startsWith("Arrow")) {
       const picked = [...selection()].map(byId).filter(Boolean);
       if (editing && (picked.length || chosen.size)) {
-        const by = event.altKey ? .5 : event.shiftKey ? rasterSize() || 5 : 1, [dx, dy] = {ArrowLeft: [-by, 0], ArrowRight: [by, 0], ArrowUp: [0, -by], ArrowDown: [0, by]}[event.key];
+        const by = event.altKey ? chosen.size && !picked.length ? rasterSize() || 5 : .5 : event.shiftKey ? rasterSize() || 5 : 1, [dx, dy] = {ArrowLeft: [-by, 0], ArrowRight: [by, 0], ArrowUp: [0, -by], ArrowDown: [0, by]}[event.key];
+        if (event.altKey && chosen.size && !picked.length) drawings = drawings.flatMap(item => chosen.has(item.id) ? [{...structuredClone(item), id: crypto.randomUUID()}, item] : [item]);
         for (const item of picked) { item.x += dx; item.y += dy; }
         drawings = drawings.map(item => chosen.has(item.id) ? moveObject(item, dx, dy) : item);
         store(picked);
@@ -635,6 +713,8 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
   let blink = -1;
   return {
     node, refresh, layout, key, typeName, zoomTo, zoomToSelection,
+    /** Larger, smaller or, with 0, everything: in the drawing and in 3D. */
+    step(by) { if (inRoom() && room3) { if (by) room3.zoom(room3.zoomed * by ** .7); else room3.look(""); } else if (by) zoomTo(view.zoom * by); else { Object.assign(view, {x: .5, y: .5}); zoomTo(1); } },
     get items() { return items; },
     get zoom() { return view.zoom; },
     get editing() { return editing; },
@@ -653,6 +733,8 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
       drawings = drawings.map(item => chosen.has(item.id) ? moveObject(item, at(item.x) - item.x, at(item.y) - item.y) : item);
       store(picked);
     },
+    /** Camera of the 3D view: "front", "left", "top" …; nothing: as at the start. */
+    look(name) { room3?.look(name); },
     get highlight() { return highlight; },
     setHighlight(on) { highlight = Boolean(on); dirty = true; },
     openPosition(uuid) { hud.open(uuid); },
@@ -694,6 +776,7 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
         flashing ||= strobing(value);
       }
       const step = flashing ? Math.floor(time * 4) % 2 : -1;
+      if (inRoom() && room3) { last = {values, master}; dirty = true; lastKey = ""; const seen = `${key}|${master}|${step}|${highlight}`; room3.paint(room3.needs(seen) ? litOf(values, master, time) : null, seen); return; }
       if (!dirty && key === lastKey && master === last.master && step === blink) { last.values = values; return; }
       dirty = false; lastKey = key; blink = step; last = {values, master};
       draw(values, master, time);

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {beamOf, fitView, headAngle, headPan, nearestTurn, neighbour, normalizeRaster, otherPan, otherTilt, placeLabels, planDrawings, snapBox, snapValue, stageItems, stageTint, wrapAngle} from "../public/desk-geometry.mjs";
+import {beamOf, fitView, headAngle, headPan, nearestTurn, neighbour, normalizeRaster, otherPan, otherTilt, placeLabels, planDrawings, snapBox, snapValue, stageItems, stageTint, wrapAngle, distances} from "../public/desk-geometry.mjs";
 import {closeGaps, inkOn, roundCorners} from "../public/desk-live.mjs";
 import {importLightkeyProject, readStage} from "../public/lightkey-import.mjs";
 import {mergePrograms} from "../public/desk-convert.mjs";
@@ -129,4 +129,15 @@ test("Pan und Tilt: verschiedene Winkel, gleiche Richtung", () => {
   const over = otherTilt({pan: -60 * degree, tilt: 45 * degree}, 270 * degree);
   near(over.pan, 120); near(over.tilt, -45);
   near(nearestTurn(90 * degree, -90.1 * degree, 270 * degree), 90);
+});
+
+test("distances between two boxes, side by side and above each other", () => {
+  const box = (left, top, width, height) => ({left, top, right: left + width, bottom: top + height});
+  assert.deepEqual(distances(box(0, 0, 10, 10), box(30, 0, 10, 10)), [{axis: "x", from: 10, to: 30, at: 5, size: 20}]);
+  assert.deepEqual(distances(box(0, 0, 10, 10), box(20, 40, 10, 10)).map(({axis, size}) => [axis, size]), [["x", 10], ["y", 30]]);
+  assert.deepEqual(distances(box(0, 0, 10, 10), box(5, 5, 10, 10)), []);
+});
+test("a name stays on the side it was dragged to", () => {
+  const boxes = [{x: 100, y: 100, r: 10, width: 30, height: 15, side: "left"}, {x: 200, y: 100, r: 10, width: 30, height: 15}];
+  assert.deepEqual(placeLabels(boxes).map(label => label.side), ["left", "top"]);
 });

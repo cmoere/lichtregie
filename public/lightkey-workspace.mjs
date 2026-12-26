@@ -14,7 +14,9 @@ import {button, el, hex, iconButton, named, rgb, uid} from "./lightkey-ui.mjs";
 import {attachIcon as attachIconTo} from "./icons.mjs";
 import {createDivider} from "./lightkey-desk.mjs";
 import {createStage} from "./desk-stage.mjs";
-import {createStageTools} from "./desk-stage-tools.mjs";
+import {cameraViews} from "./desk-space.mjs";
+import {createLiveWindows} from "./live-window.mjs";
+import {createStageTools, objectGroups} from "./desk-stage-tools.mjs";
 import {createDesign} from "./desk-design.mjs";
 import {normalizeCurve} from "./effect-curves.mjs";
 import {openEffectChooser} from "./desk-effects.mjs";
@@ -23,6 +25,9 @@ import {levelBar} from "./desk-dials.mjs";
 import {normalizeRaster, rasterSteps, stageTint} from "./desk-geometry.mjs";
 import {sameSize, addElement, arrangeElements, capturePreset, copyElements, createHistory, cueColor, exportPresets, importPresets, joinFrame, moveToPage, pasteElements, removeElements, unusedPresets, updateFrames} from "./desk-edit.mjs";
 import {createInspector, elementNames, openContextMenu} from "./desk-inspector.mjs";
+import {figures} from "./desk-figures.mjs";
+import {shapeLibrary} from "./desk-objects.mjs";
+import {effectKinds} from "./desk-effects.mjs";
 
 /* Lighting desk in one window: the preview with the real light on top, below it Design (properties of the
    chosen fixtures) or Live (pages with buttons, faders, frames and cue lists), on the right the Preset
@@ -60,7 +65,7 @@ function writeStore(key, value) {
   try { localStorage.setItem(key, JSON.stringify(value)); } catch {/* Storage full or blocked: state is not remembered. */}
 }
 
-export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowed, applyImport, profileMode, visible, dialog, status, liveAllowed, openPatch = () => {}, request, reservedKey = () => false, startOutput = null, stopOutput = () => {}, extras = null, menuNodes = [], chrome = null, grand = null, room = () => null, flipPlan = null, onTabChange = () => {}, onConverted = () => {}}) {
+export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowed, applyImport, profileMode, visible, dialog, status, liveAllowed, openPatch = () => {}, request, reservedKey = () => false, startOutput = null, stopOutput = () => {}, extras = null, menuNodes = [], chrome = null, grand = null, room = () => null, flipPlan = null, onTabChange = () => {}, onRender = () => {}, onConverted = () => {}}) {
   host.classList.add("lk-desk");
   let program = normalizeLightkey(getState().lightkey) ?? emptyProgram();
   const engine = createLightkeyEngine(program);
@@ -90,12 +95,15 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
   let touchRevision = 0;
   let sceneCache = null;
   // How the window is divided, which parts are shown and whether the window follows the light.
-  const desk = {share: {live: .46, design: .5}, palette: true, keys: true, tint: true, compact: true, columns: {hidden: [], order: []}, off: false, raster: {stage: normalizeRaster(), live: normalizeRaster()}};
+  const desk = {share: {live: .46, design: .5}, palette: true, keys: true, tint: true, compact: true, columns: {hidden: [], order: []}, off: false, raster: {stage: normalizeRaster(), live: normalizeRaster()}, space: {on: false, names: true, haze: .7, house: .35, wall: true}, preview: true, master: true, windows: []};
   const storedDesk = readStore(deskKey);
   for (const key of ["hidden", "order"]) if (Array.isArray(storedDesk?.columns?.[key])) desk.columns[key] = storedDesk.columns[key].filter(name => typeof name === "string").slice(0, 60);
-  for (const key of ["palette", "keys", "tint", "compact", "off"]) if (typeof storedDesk?.[key] === "boolean") desk[key] = storedDesk[key];
+  for (const key of ["palette", "keys", "tint", "compact", "off", "preview", "master"]) if (typeof storedDesk?.[key] === "boolean") desk[key] = storedDesk[key];
   for (const key of ["live", "design"]) if (storedDesk?.share?.[key] >= .15 && storedDesk.share[key] <= .75) desk.share[key] = storedDesk.share[key];
   for (const key of ["stage", "live"]) desk.raster[key] = normalizeRaster(storedDesk?.raster?.[key]);
+  for (const key of ["on", "names", "wall"]) if (typeof storedDesk?.space?.[key] === "boolean") desk.space[key] = storedDesk.space[key];
+  for (const key of ["haze", "house"]) if (storedDesk?.space?.[key] >= 0 && storedDesk.space[key] <= 1.5) desk.space[key] = storedDesk.space[key];
+  if (Array.isArray(storedDesk?.windows)) desk.windows = storedDesk.windows.filter(item => typeof item?.page === "string" && ["x", "y", "width", "height"].every(key => Number.isFinite(item[key]))).slice(0, 4);
   const part = () => tab === "live" ? "live" : "design";
   const saveDesk = () => writeStore(deskKey, desk);
 
@@ -346,9 +354,113 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     onStage: change => placeStage(change), onObjects: () => stageColumn(), onText: () => stageTools.focusText(),
     onDrop: ({key, file, x, y}) => { if (isLocked()) return; if (file) void stageTools.addPicture(file, {x, y}); else stageTools.add(key, {x, y}); },
     onHome: (uuids, home) => { ownStage(); for (const uuid of uuids) program.stage.items[uuid] = {...program.stage.items[uuid], home: Math.round(home * 1000) / 1000}; persist(); render(); },
-    raster: () => desk.raster.stage,
+    raster: () => desk.raster.stage, onSide: (uuid, side) => { ownStage(); program.stage.items[uuid] = {...program.stage.items[uuid], label: side}; persist(); render(); }, groupOf: uuid => groupsOf().find(group => group.includes(uuid)) ?? null,
+    space3d: () => desk.space, onNotice: error => status(error.message, "warning"),
+    onSpace: change => { if (change.menu) return openContextMenu(root, change.menu, cameraMenu()); setSpace(change); },
     onDialMenu: (event, entries) => { if (!isLocked()) openContextMenu(root, event, entries); },
     onEditing: on => { stageRaster.hidden = !on; stageButton.setAttribute("aria-pressed", String(on)); stageButton.lastChild.textContent = localize(on ? "Fertig" : "Bühne bearbeiten"); if (on) editing = false; else { keysShown = ""; corner.replaceChildren(); } render(); }});
+  /* ---------- what the menu bar can do ---------- */
+  const flip = key => () => { desk[key] = !desk[key]; saveDesk(); pageKey = ""; render(); };
+  const editsPage = () => tab === "live" && editing;
+  const pageChoice = () => { const page = pageOf(activePane), items = editsPage() ? chosenOn(page) : []; return {page, items, ids: items.map(item => item.id)}; };
+  /** Cut, copy, paste, duplicate, delete: for the stage, for a Live page or for settings of fixtures. */
+  function clip(what) {
+    if (isLocked()) return;
+    if (stage.editing) return void stageTools[{delete: "remove"}[what] ?? what]();
+    if (editsPage()) {
+      const {page, ids} = pageChoice();
+      if (what === "paste") return clipboard ? paste(page) : undefined;
+      if (!ids.length) return;
+      if (what === "copy" || what === "cut") clipboard = copyElements(program, page, ids);
+      if (what === "duplicate") duplicate(page, ids);
+      if (what === "cut" || what === "delete") remove(page, ids);
+      return;
+    }
+    if (!selection.size) return;
+    if (what === "paste") return void pasteSettings([...selection]);
+    if (what === "copy" || what === "cut") copySettings([...selection]);
+    if (what === "cut" || what === "delete") { for (const uuid of selection) engine.clearOverrides(uuid); render(); }
+  }
+  /** Changes how fixtures stand on the stage. */
+  function changeLook(run) { if (!selection.size || isLocked()) return; ownStage(); for (const uuid of selection) { const next = {...program.stage.items[uuid], ...run(stage.items.find(item => item.uuid === uuid) ?? {})}; for (const [key, value] of Object.entries(next)) if (value === null) delete next[key]; program.stage.items[uuid] = next; } persist(); render(); }
+  const point = angle => changeLook(() => ({home: angle * Math.PI / 180, away: null}));
+  const beamColors = [["#ffd9a0", "Warmweiß"], ["#f2f6ff", "Kaltweiß"], ["#ffb347", "Bernstein"], ["#ff2b2b", "Rot"], ["#ff4fa3", "Magenta"], ["#8a4dff", "Lila"], ["#2f6bff", "Blau"], ["#20d0ff", "Cyan"], ["#28d85a", "Grün"]];
+  const fixedColor = uuid => { const map = program.fixtures[uuid]?.map; return !Object.keys(map?.color ?? {}).length; };
+  function askBeamColor() {
+    const list = [...selection].filter(fixedColor);
+    if (!list.length) return status("Wähle zuerst Scheinwerfer ohne eigene Farbmischung, zum Beispiel einen PAR mit Farbfolie.", "warning");
+    dialog("Strahlfarbe", [["gel", "Farbe der Folie", program.stage?.items?.[list[0]]?.gel ?? "#ffd9a0", {type: "color"}]], ({gel}) => gelTo(gel, list));
+  }
+  const gelTo = (gel, list = [...selection].filter(fixedColor)) => { if (!list.length) return askBeamColor(); ownStage(); for (const uuid of list) { const next = {...program.stage.items[uuid]}; if (gel) next.gel = gel; else delete next.gel; program.stage.items[uuid] = next; } persist(); render(); };
+  /* Fixtures that belong together: a click chooses all of them, a double click a single one. */
+  const groupsOf = () => program.stage?.groups ?? [];
+  function groupFixtures() {
+    const list = [...selection];
+    if (!list.length || isLocked()) return;
+    ownStage();
+    const same = groupsOf().some(group => group.length === list.length && group.every(uuid => selection.has(uuid))), rest = groupsOf().map(group => group.filter(uuid => !selection.has(uuid))).filter(group => group.length > 1);
+    if (!same && list.length < 2) return status("Wähle mindestens zwei Geräte für eine Gruppe.", "warning");
+    program.stage.groups = same ? rest : [...rest, list];
+    if (!program.stage.groups.length) delete program.stage.groups;
+    persist(); render();
+    say(same ? "Gruppe aufgelöst." : "Gruppiert: Ein Klick wählt jetzt alle, ein Doppelklick ein einzelnes Gerät.");
+  }
+  const toggleRoom = () => { if (stage.editing) stage.setEditing(false); setSpace({on: !desk.space.on}); };
+  const editStage = run => () => { if (!stage.editing) stage.setEditing(true); run(); };
+  /** Entries of the desk for the menu bar: {file, edit, layout, control, view, pages}. */
+  function menus() {
+    const locked = isLocked(), some = selection.size > 0, open = visible(), {items, page} = pageChoice(), objects = stage.editing ? stage.chosenObjects.size : 0, things = objects + (stage.editing ? selection.size : 0);
+    const canClip = !locked && open && (stage.editing ? objects > 0 : editsPage() ? items.length > 0 : some), able = !locked && open, moving = [...selection].some(uuid => stage.items.find(item => item.uuid === uuid)?.moving);
+    const mark = (label, on, run, rest = {}) => [label, run, {checked: Boolean(on), ...rest}];
+    const align = [["Links ausrichten", "left"], ["Waagerecht mittig", "center"], ["Rechts ausrichten", "right"], ["Oben ausrichten", "top"], ["Senkrecht mittig", "middle"], ["Unten ausrichten", "bottom"], null, ["Waagerecht gleichmäßig verteilen", "spreadX"], ["Senkrecht gleichmäßig verteilen", "spreadY"]];
+    const shelves = objectGroups.map(([group, title]) => [title, Object.entries(figures).filter(([, entry]) => entry.group === group)]);
+    const rasterOf = kind => { const set = desk.raster[kind], change = values => { Object.assign(set, values); saveDesk(); stage.rasterChanged(); pageKey = ""; render(); }; return [mark("Am Raster einrasten", set.snap, () => change({snap: !set.snap})), mark("Raster zeigen", set.show, () => change({show: !set.show})), null, ...[["fine", "Fein"], ["middle", "Mittel"], ["coarse", "Grob"]].map(([step, name]) => mark(name, set.step === step, () => change({step, snap: true})))]; };
+    return {
+      file: [["Lightkey-Projekt importieren …", () => fileInput.click(), {disabled: locked}], ["Nur das Bühnenbild aus einem Lightkey-Projekt …", () => stageInput.click(), {disabled: locked}], ["Presets importieren …", () => presetInput.click(), {disabled: locked}],
+        ["Alle Presets exportieren …", () => savePresetFile(flatten(program.palette).map(node => node.id).filter(Boolean)), {disabled: !Object.keys(program.presets).length}], lastReport || program.source ? ["Importbericht", () => showReport()] : false],
+      edit: [["Ausschneiden", () => clip("cut"), {combo: "Primary+X", disabled: !canClip, role: "cut"}], ["Kopieren", () => clip("copy"), {combo: "Primary+C", disabled: !canClip, role: "copy"}],
+        ["Einfügen", () => clip("paste"), {combo: "Primary+V", disabled: !able || !(stage.editing ? stageTools.canPaste : editsPage() ? clipboard : some && settingsClip.length), role: "paste"}],
+        ["Duplizieren", () => clip("duplicate"), {combo: "Primary+Shift+D", disabled: !canClip || !stage.editing && !editsPage()}], ["Löschen", () => clip("delete"), {disabled: !canClip}], null,
+        ["Alles auswählen", () => api.selectAll(), {combo: "Primary+A", disabled: !able}], ["Auswahl aufheben", () => { chosen = new Set(); stage.chooseObjects([]); chooseFixtures(new Set()); }, {combo: "Primary+Shift+A", disabled: !able || !some && !items.length && !objects}],
+        ["Gleiche Geräte auswählen", () => chooseFixtures(new Set([...selection].flatMap(uuid => stage.sameKind(uuid)))), {combo: "Primary+Alt+A", disabled: !able || !some}], ["Auswahl umkehren", () => chooseFixtures(new Set(stage.items.map(item => item.uuid).filter(uuid => !selection.has(uuid)))), {disabled: !able}], null,
+        ["Preset suchen …", () => { desk.palette = true; saveDesk(); render(); palette.focusSearch(); }, {combo: "Primary+Alt+F", disabled: !able}]],
+      layout: [mark("Bühne bearbeiten", stage.editing, () => stage.setEditing(!stage.editing), {combo: "Primary+J", disabled: !able}), mark("Live-Seite bearbeiten", editsPage(), () => { if (stage.editing) stage.setEditing(false); const next = !editsPage(); tab = "live"; editing = next; chosen = new Set(); render(); }, {combo: "Primary+Alt+J", disabled: !able || !program.pages.length}), null,
+        ["Auf die Bühne stellen", null, {disabled: !able, sub: () => [...shapeLibrary.map(([key, name]) => [name, editStage(() => stageTools.add(key))]), null, ["Bild vom Computer …", editStage(() => pictureInput.click())], null,
+          ...shelves.map(([title, list]) => [title, null, {sub: list.map(([key, entry]) => [entry.name, editStage(() => stageTools.add(key))])}])]}],
+        ["Auf die Live-Seite legen", null, {disabled: !able || !program.pages.length, sub: () => [...Object.entries(elementNames).map(([kind, label]) => [label, () => { tab = "live"; editing = true; newElement(pageOf(activePane), kind); }]), null, ["Neue Seite", newPage]]}], null,
+        ["Reihenfolge", null, {disabled: !objects, sub: [["Nach vorn", () => stageTools.order("front")], ["Nach hinten", () => stageTools.order("back")]]}],
+        ["Ausrichten und verteilen", null, {disabled: things < 2, sub: align.map(entry => entry && [entry[0], () => stageTools.align(entry[1])])}],
+        ["Waagerecht spiegeln", () => stageTools.flip("x"), {disabled: !objects}], ["Senkrecht spiegeln", () => stageTools.flip("y"), {disabled: !objects}], ["Um 90° drehen", () => { if (objects) stageTools.turn(90); if (selection.size) changeLook(item => ({rotation: ((item.rotation ?? 0) + 90) % 360})); }, {disabled: !things}], null,
+        ["Geräte gruppieren oder Gruppe auflösen", groupFixtures, {combo: "Primary+Alt+G", disabled: !able || !some}],
+        ["Strahlrichtung", null, {disabled: !able || !some, sub: [["Licht nach oben", () => point(-90)], ["Licht nach unten", () => point(90)], ["Licht nach links", () => point(180)], ["Licht nach rechts", () => point(0)], ["Zum Publikum", () => changeLook(() => ({away: true}))], null, ["Licht umkehren", () => changeLook(item => ({home: Math.round((item.home > 0 ? item.home - Math.PI : item.home + Math.PI) * 1000) / 1000}))]]}],
+        ["Strahlfarbe", null, {disabled: !able || ![...selection].some(fixedColor), sub: () => [["Automatisch", () => gelTo(null)], null, ...beamColors.map(([value, name]) => mark(name, [...selection].filter(fixedColor).every(uuid => program.stage?.items?.[uuid]?.gel === value), () => gelTo(value))), null, ["Eigene Farbe …", askBeamColor, {combo: "Primary+Shift+Alt+C"}]]}],
+        mark("Lichtstrahl ausblenden", some && [...selection].every(uuid => stage.items.find(item => item.uuid === uuid)?.hidden), () => { const hide = ![...selection].every(uuid => stage.items.find(item => item.uuid === uuid)?.hidden); changeLook(() => ({hidden: hide || null})); }, {disabled: !able || !some}), null,
+        ["Raster der Bühne", null, {sub: () => rasterOf("stage")}], ["Raster der Live-Seiten", null, {sub: () => rasterOf("live")}]],
+      control: [mark("Blind", engine.blind, () => { engine.setBlind(engine.blind ? "exit" : "enter"); render(); }, {combo: "Primary+B", disabled: locked}), mark("Freeze", engine.frozen, () => { engine.setFreeze(!engine.frozen); render(); }, {combo: "Primary+.", disabled: locked}), null,
+        ["Einstellungen der Auswahl löschen", () => { for (const uuid of selection) engine.clearOverrides(uuid); render(); }, {combo: "Primary+Backspace", disabled: !able || !some}], ["Alle Einstellungen von Hand löschen", clearManual, {combo: "Primary+Shift+Backspace", disabled: locked || !engine.overrides().size}],
+        ["Preset aus den Einstellungen", () => presetFromManual(), {disabled: locked || !engine.overrides().size}], ["Preset vom Bühnenbild", () => storeStage(), {disabled: locked}], null,
+        ["Position einstellen", () => stage.openPosition([...selection].find(uuid => stage.items.find(item => item.uuid === uuid)?.moving)), {combo: "Primary+Shift+Alt+P", disabled: !able || !moving || desk.space.on}], mark("In der Vorschau hervorheben", stage.highlight, () => { stage.setHighlight(!stage.highlight); render(); }, {combo: "Primary+Shift+H", disabled: !able}),
+        ["Effekt hinzufügen", null, {disabled: !able || !some, sub: () => effectKinds.map(([feature, name]) => [name, () => { tab = "design"; render(); chooseEffect(feature); }, {disabled: !design.able(feature)}])}],
+        ["Ins Lager legen", () => toStorage([...selection]), {disabled: !able || !some}], null,
+        ["GO · Nächster Cue", nextCue, {key: localize("Leertaste"), disabled: cuesLocked() || !firstCuelist()}], ["Voriger Cue", () => { const list = firstCuelist(); if (list) engine.cuelistBack(list.id); }, {disabled: cuesLocked() || !firstCuelist()}], ["Alle Cues aus", () => { engine.deactivateAll(); render(); }, {disabled: cuesLocked()}], null,
+        ["Tap Tempo", () => { engine.tap(); persist(true); }, {combo: "Shift+B"}], ["Tempo setzen …", setTempo], ["Halbes Tempo", () => { engine.halveBeat(); persist(true); }], ["Doppeltes Tempo", () => { engine.doubleBeat(); persist(true); }], null,
+        ["Tasten, MIDI, DMX und Joystick …", () => { tab = "control"; render(); }, {combo: "Primary+E", disabled: locked}], ["Gruppen und iPad …", () => { tab = "extras"; render(); }, {disabled: !extras}], mark("Lichtpult sperren", lock.on, () => lockButton.click(), {combo: "Primary+Alt+L"})],
+      view: [mark("Vorschau zeigen", desk.preview, () => { desk.preview = !desk.preview; if (!desk.preview) tab = "live"; saveDesk(); render(); }, {combo: "Primary+Shift+R", disabled: locked && !desk.preview}), mark("Vorschau in 3D", desk.space.on, toggleRoom, {combo: "Primary+Shift+V", disabled: !open}), ["Kamera und Raum", null, {disabled: !desk.space.on || stage.editing, sub: cameraMenu}],
+        mark("Preset-Palette zeigen", desk.palette, flip("palette"), {combo: "Primary+Shift+P", disabled: locked}), mark("Tastenkürzel zeigen", desk.keys, flip("keys"), {disabled: locked}), mark("Master und Tempo zeigen", desk.master, flip("master"), {combo: "Primary+Shift+M"}), mark("Fenster in der Farbe des Lichts", desk.tint, () => { lastAmbient = ""; flip("tint")(); }), null,
+        ["Vorschau vergrößern", () => stage.step(1.4), {combo: "Primary++", disabled: !open}], ["Vorschau verkleinern", () => stage.step(1 / 1.4), {combo: "Primary+-", disabled: !open}], ["Ganze Bühne zeigen", () => stage.step(0), {combo: "Primary+0", disabled: !open}], ["Auf die Auswahl zoomen", () => stage.zoomToSelection(), {combo: "Primary+Shift+0", disabled: !open || !some || desk.space.on}], null,
+        ["Live-Seiten nebeneinander", null, {disabled: program.pages.length < 2, sub: [1, 2, 3].slice(0, Math.max(program.pages.length, 2)).map(count => mark(["Eine Live-Seite", "Zwei Seiten nebeneinander", "Drei Seiten nebeneinander"][count - 1], panes.length === count, () => splitTo(count)))}],
+        ["Live-Seite wählen", null, {disabled: !program.pages.length, sub: () => program.pages.map((item, index) => mark(item.name, item.id === page?.id, () => { tab = "live"; showPage(item.id); }, {own: true, key: index < 9 ? String(index + 1) : ""}))}],
+        mark("Live: Cues beim Seitenwechsel ausschalten", desk.off, flip("off")), mark("Live: leere Flächen ausblenden", desk.compact, flip("compact"))]
+    };
+  }
+  function setSpace(change) { Object.assign(desk.space, change); saveDesk(); stage.closePosition(); render(); }
+  /** Camera places and what is shown in the 3D view. */
+  function cameraMenu() {
+    const set = desk.space, level = (key, title, steps) => steps.map(([value, name]) => [`${localize(title)}: ${localize(name)}`, () => setSpace({[key]: value}), {icon: set[key] === value ? "check" : null, gap: true, own: true}]);
+    return [["Ansicht zurücksetzen", () => stage.look(""), {icon: "refresh", combo: "Primary+0"}], ...Object.entries(cameraViews).map(([key, name]) => [name, () => stage.look(key), {gap: true}]), null,
+      checked(set.names, "Namen zeigen", () => setSpace({names: !set.names})), checked(set.wall, "Rückwand zeigen", () => setSpace({wall: !set.wall})), null,
+      ...level("haze", "Nebel", [[.3, "wenig"], [.7, "mittel"], [1.2, "viel"]]), null, ...level("house", "Raumlicht", [[.08, "dunkel"], [.35, "gedimmt"], [.9, "hell"]])];
+  }
   /** Keeps a changed stage: objects of the drawing (null: unchanged) and fixtures with a new place, size or direction. */
   function placeStage({objects, items}) {
     ownStage();
@@ -449,10 +561,13 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
   const stageMenu = uuid => {
     const chosen = [...selection], known = Object.fromEntries(chosen.map(id => [id, stage.items.find(item => item.uuid === id)]));
     const change = run => { ownStage(); for (const id of chosen) program.stage.items[id] = {...program.stage.items[id], ...run(known[id])}; persist(); render(); };
-    if (!uuid) return [["Alle auswählen", () => chooseFixtures(new Set(stage.items.map(item => item.uuid)))], [stage.editing ? "Fertig" : "Bühne bearbeiten", () => stage.setEditing(!stage.editing), {icon: "edit"}], ["Ganze Bühne zeigen", () => stage.zoomTo(1)]];
-    return [["Einstellen", () => { tab = "design"; render(); }, {icon: "faders"}], ...fixtureMenu().slice(2), null,
-      checked(chosen.every(id => known[id]?.hidden), "Lichtstrahl ausblenden", () => { const hide = !chosen.every(id => known[id]?.hidden); change(() => ({hidden: hide})); }),
-      ...(stage.editing ? [["Um 90° drehen", () => change(item => ({rotation: (item.rotation + 90) % 360})), {icon: "refresh"}], ["Licht umkehren", () => change(item => ({home: Math.round((item.home > 0 ? item.home - Math.PI : item.home + Math.PI) * 1000) / 1000}))]] : [["Bühne bearbeiten", () => stage.setEditing(true), {icon: "edit"}]])];
+    const bar = menus(), from = (part, ...labels) => labels.map(label => label && bar[part].find(entry => entry && entry[0] === label)).filter(entry => entry !== undefined);
+    if (!uuid) return [...from("edit", "Alles auswählen", "Auswahl umkehren"), null, ...from("view", "Vorschau in 3D", "Kamera und Raum", "Ganze Bühne zeigen", "Vorschau zeigen"), null, ...from("layout", "Bühne bearbeiten", "Auf die Bühne stellen"), ...(stage.editing ? from("layout", "Raster der Bühne") : []), null,
+      ...from("edit", "Einfügen"), program.storage?.length ? [`${localize("Lager öffnen")} (${program.storage.length}) …`, () => openStorage(), {own: true}] : false];
+    const grouped = groupsOf().some(group => group.includes(uuid));
+    return [["In Design einstellen", () => { tab = "design"; render(); }, {icon: "faders"}], ...from("control", "Position einstellen", "Effekt hinzufügen"), null, ...from("edit", "Gleiche Geräte auswählen", "Auswahl umkehren", "Auswahl aufheben"), ...from("view", "Auf die Auswahl zoomen"), ...from("control", "In der Vorschau hervorheben"), null,
+      ...from("edit", "Kopieren", "Einfügen"), ...from("control", "Einstellungen der Auswahl löschen"), null, [grouped ? "Gruppe auflösen" : "Gruppieren", () => { if (grouped) { const group = groupsOf().find(list => list.includes(uuid)); selection = new Set(group); } groupFixtures(); }, {combo: "Primary+Alt+G", disabled: !grouped && chosen.length < 2}],
+      ...from("layout", "Strahlrichtung", "Strahlfarbe", "Lichtstrahl ausblenden", "Um 90° drehen", ...(chosen.length > 1 && stage.editing ? ["Ausrichten und verteilen"] : [])), stage.editing ? false : ["Bühne bearbeiten", () => stage.setEditing(true), {icon: "edit"}], null, ...from("control", "Ins Lager legen")];
   };
   const design = createDesign({engine, getProgram: () => program, selection: () => selection, cellsOf, modeOf: uuid => profileMode(lichtregieFixture(uuid)), stageItem: uuid => stage.items.find(item => item.uuid === uuid), isLocked, persist: () => persist(), onNothing: () => nothingChosen(),
     prefs: desk.columns, savePrefs: () => saveDesk(), menu: (event, entries) => openContextMenu(root, event, entries),
@@ -778,6 +893,11 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     if (page) pane.append(livePages.page(page, {onMenu: (event, item, spot) => elementMenu(event, page, item, spot), edit: editing && !isLocked() ? pageEditing(page, index) : null}));
     return pane;
   }
+  /* Live pages on another screen. */
+  const liveWindows = createLiveWindows({root, pages: () => projectClosed ? [] : program.pages, blocked: () => cuesLocked(), notice: text => status(text, "warning"),
+    draw: page => livePages.page(page, {onMenu: event => event.preventDefault()}), tick: node => livePages.tick(node), allOff: () => { if (!cuesLocked()) { engine.deactivateAll(); render(); } },
+    key: page => [page, desk.compact, page.items.map(item => item.cue && [program.cues[item.cue], contentColor(item.cue)]), page.items.map(item => (item.cues ?? []).map(id => program.cues[id]))],
+    remember: list => { desk.windows = list; saveDesk(); }});
   /** Step of the raster on a Live page. A large page is shown small: then the step doubles until it can be felt. */
   function liveStep(zoom = 1) {
     let step = rasterSteps.live[desk.raster.live.step];
@@ -1152,13 +1272,13 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     {keys: ["Primary+Alt+J", "E"], label: "Live-Seite bearbeiten an/aus", run: () => { tab = "live"; editing = !editing; chosen = new Set(); render(); }, edit: true, when: () => !inDesign()},
     {keys: ["Primary+J"], label: "Bühne in der Vorschau bearbeiten", run: () => stage.setEditing(!stage.editing), edit: true},
     {keys: ["Shift+Backspace"], label: "Alle Cues aus", run: () => { engine.deactivateAll(); render(); }, cue: true, when: () => !inDesign()},
-    {keys: ["Primary+Shift+L"], label: "Lichtpult sperren", run: () => { if (!lock.on) setLock(true); }},
+    {keys: ["Primary+Alt+L"], label: "Lichtpult sperren", run: () => { if (!lock.on) setLock(true); }},
     {keys: ["?"], label: "Diese Übersicht öffnen", run: () => showShortcuts()}
   ];
   /** Keys that make sense right now, for the pane at the lower right: [title, [[keys, text]]]. */
   function keysNow() {
     const primary = mac ? "⌘" : "Strg", alt = mac ? "⌥" : "Alt", wheel = "Mausrad";
-    if (stage.editing) return ["Bühne bearbeiten", [[["Ziehen"], "Geräte verschieben"], [["↑", "↓", "←", "→"], "In kleinen Schritten"], [["⇧", "Pfeil"], "In großen Schritten"], [[primary, "Ziehen"], "Ohne Einrasten"], [["Pfeil am Gerät"], "Richtung des Lichts"], [["Rechtsklick"], "Drehen, Strahl ausblenden"], [["Esc"], "Auswahl aufheben"]]];
+    if (stage.editing) return ["Bühne bearbeiten", [[["Ziehen"], "Geräte verschieben"], [["↑", "↓", "←", "→"], "In kleinen Schritten"], [["⇧", "Pfeil"], "In großen Schritten"], [[primary, "Ziehen"], "Ohne Einrasten"], [[alt, "Ziehen"], "Kopie eines Objekts"], [[alt, "Zeigen"], "Abstand messen"], [["Pfeil am Gerät"], "Richtung des Lichts"], [["Rechtsklick"], "Drehen, Strahl ausblenden"], [["Esc"], "Auswahl aufheben"]]];
     if (tab === "palette") return ["Effekt", [[["Klick"], "Farbe oder Vorlage ändern"], [["Ziehen"], "Punkt oder Farbe verschieben"], [["Doppelklick"], "Punkt hinzufügen, Regler zurücksetzen"], [["Entf"], "Punkt oder Farbe löschen"], [[primary, "D"], "Design öffnen"], [[primary, "L"], "Live öffnen"]]];
     if (tab === "live" && editing) return ["Live-Seite bearbeiten", [[["Klick"], "Einstellungen zeigen"], [["⇧", "Klick"], "Mehrere wählen"], [["↑", "↓", "←", "→"], "Verschieben"], [[primary, "C"], "Kopieren"], [[primary, "V"], "Einfügen"], [[primary, "D"], "Duplizieren"], [["Entf"], "Löschen"], [["E"], "Fertig"]]];
     if (tab === "live") return ["Live", [...(firstCuelist() ? [[["Leertaste"], "Nächster Cue"], [["⇧", "⏎"], "Voriger Cue"]] : []), [["1", "–", "9"], "Live-Seite wählen"], [["⇧", "B"], "Tempo klopfen"], [[primary, "D"], "Design öffnen"], [[primary, "B"], "Blind"], [[primary, "."], "Freeze"], [["⇧", "⌫"], "Alle Cues aus"], [["E"], "Seite bearbeiten"]]];
@@ -1300,7 +1420,10 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     designTab.disabled = locked;
     liveTab.title = localize(tab === "live" ? "Live-Seite wählen" : "Cues, Fader und Cuelisten auf Live-Seiten auslösen");
     const page = pageOf(activePane);
-    stage.node.hidden = divider.node.hidden = !hasFixtures || tab === "control" || tab === "extras";
+    // Without the preview nothing could be chosen in Design, so only Live can hide it.
+    stage.node.hidden = divider.node.hidden = !hasFixtures || tab === "control" || tab === "extras" || !desk.preview && tab === "live" && !stage.editing;
+    host.dataset.preview = String(!stage.node.hidden);
+    masterColumn.hidden = !desk.master;
     if (extras) extras.hidden = tab !== "extras";
     body.hidden = tab === "extras";
     blindButton.setAttribute("aria-pressed", String(engine.blind));
@@ -1362,6 +1485,8 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     divider.update();
     host.dataset.override = String(engine.blind || engine.frozen || cuesLocked());
     if (tabChanged) onTabChange(tab);
+    liveWindows.refresh();
+    onRender();
   }
 
   function animate() {
@@ -1405,7 +1530,13 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
   noteForeign();
   if (restored) status("Letzter Zustand des Lichtpults wiederhergestellt.");
 
-  return {
+  const api = {
+    menus, clip, showShortcuts,
+    openWindow: () => liveWindows.open(pageOf(activePane)?.id),
+    /** Windows with Live pages that were open the last time. */
+    restoreWindows() { const places = desk.windows; if (places.length && !liveWindows.count) liveWindows.restore(places); },
+    hasPages: () => program.pages.length > 0,
+    get part() { return tab; },
     refresh: render,
     importBytes,
     /** True when there is something to play. */
@@ -1507,9 +1638,10 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     setClosed(on) {
       if (on === projectClosed) return;
       projectClosed = on;
-      if (on) { engine.deactivateAll(); engine.clearOverrides(); editing = false; }
+      if (on) { liveWindows.closeAll(); engine.deactivateAll(); engine.clearOverrides(); editing = false; }
       else engine.startup();
       render();
+      if (!on && globalThis.lichtregie?.platform) this.restoreWindows();
     },
     /** Small picture of the stage for the project list; null while it was never drawn or, if only lit ones count, while it is dark. */
     picture(onlyLit) { return stage.picture(onlyLit); },
@@ -1741,6 +1873,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     engine,
     destroy() {
       cancelAnimationFrame(frame);
+      liveWindows.closeAll();
       toolbar.remove();
       saveState();
       control.destroy();
@@ -1748,4 +1881,5 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
       removeEventListener("beforeunload", saveState);
     }
   };
+  return api;
 }

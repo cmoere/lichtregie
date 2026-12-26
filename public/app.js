@@ -33,6 +33,7 @@ import {mountBuiltinAi} from "./builtin-ai.mjs";
 import {mountGroupMixer} from "./live-groups.mjs";
 import {mountEvents,normalizeEventLog} from "./event-log.mjs";
 import {mountFirebaseWorkspace} from "./firebase-workspace.mjs";
+import {createMenuBar} from "./menu-bar.mjs";
 import {commandDefinitions,createCommands,keyboardShortcut,musicCommands,shortcutLabel} from "./commands.mjs";
 import {mountKeyboardSettings} from "./keyboard-settings.mjs";
 import {applyShowProgramming,compareInstallation,ensureShowIds,offlineShow} from "./show-project.mjs";
@@ -113,6 +114,7 @@ let workspace;
 let remoteWorkspace;
 let musicWorkspace;
 let lightkeyWorkspace;
+let menuBar;
 let ambient;
 let safetyWorkspace;
 let streamDeck;
@@ -2837,6 +2839,7 @@ lightkeyWorkspace=mountLightkeyWorkspace(field("lightkey-desk"),{
   },
   assertImportAllowed,applyImport:applyLightkeyImport,
   profileMode:deskMode,
+  onRender:()=>menuBar?.changed(),
   visible:()=>view==="live",
   dialog:showForm,
   status,
@@ -3058,7 +3061,58 @@ Object.defineProperty(window,"pgbFlushShow",{value:async()=>{
   await Promise.all([dailyHistory.flush(),remoteWorkspace.flush()]);
 }});
 void remoteWorkspace.initialize().catch(error=>status(error.message,"error"));
+/* ---------- menu bar: in the window on Windows and in the browser, at the top of the screen on a Mac ---------- */
+const nativeMenus=Boolean(window.lichtregie?.setMenus) && isMac, menuBarKey="pgb-light-menu-bar";
+const menuBarWanted=()=>{ try { return localStorage.getItem(menuBarKey)!=="off"; } catch { return true; } };
+function editText(what) {
+  const entry=document.activeElement?.closest?.(textEntry);
+  if (entry) document.execCommand(what);
+  return Boolean(entry);
+}
+function appMenus() {
+  const closed=Boolean(projectLibrary?.closed), locked=Boolean(appLock?.locked), on=(id,label,rest={})=>[label,()=>commands.run(id,"menu"),rest];
+  const go=(id,label,rest={})=>[label,()=>workspace.navigate(id),{disabled:closed && !closedProjectViews.has(id),...rest}];
+  const desk=closed ? {file:[],edit:[],layout:[],control:[],view:[]} : lightkeyWorkspace.menus(), undo=view==="live" ? lightkeyWorkspace.canUndo : !patchLocked() && undoPatch.length>0, redo=view==="live" ? lightkeyWorkspace.canRedo : !patchLocked() && redoPatch.length>0;
+  const native=Boolean(window.lichtregie?.platform);
+  return [
+    ["Datei",[on("project.new","Neues Projekt …"),on("project.open","Projekt öffnen …",{combo:"Primary+O"}),on("project.close","Projekt schließen",{disabled:closed,...(native?{combo:"Primary+W"}:{})}),null,
+      on("project.save","Projekt speichern",{combo:"Primary+S",disabled:closed}),on("project.copy","Projektkopie speichern …",{combo:"Primary+Shift+S",disabled:closed}),null,...desk.file,null,
+      on("print.preview","Druckvorschau …",{combo:"Primary+P",disabled:closed}),null,["Einstellungen …",()=>showView("settings"),{combo:"Primary+,",disabled:locked}],["PGB Light sperren",()=>commands.run("app.lock","menu"),{disabled:locked || !appLock?.lock}],
+      ...(native && !isMac ? [null,["PGB Light beenden",()=>window.close()]] : [])]],
+    ["Bearbeiten",[["Rückgängig",()=>editText("undo") || commands.run("edit.undo","menu"),{combo:"Primary+Z",disabled:!undo && !document.activeElement?.closest?.(textEntry)}],["Wiederholen",()=>editText("redo") || commands.run("edit.redo","menu"),{combo:"Primary+Shift+Z",disabled:!redo && !document.activeElement?.closest?.(textEntry)}],null,
+      ...desk.edit.map(entry=>entry && entry[2]?.role ? [entry[0],()=>editText(entry[2].role) || entry[1](),{...entry[2],disabled:entry[2].disabled && !document.activeElement?.closest?.(textEntry)}] : entry),null,on("search.global","Befehlssuche …",{combo:"Primary+K"})]],
+    ...(closed ? [] : [["Layout",desk.layout]]),
+    ...(closed ? [] : [["Steuerung",[go("patch","Geräte verwalten …",{combo:"Primary+Shift+ArrowDown"}),["DMX-Anschluss …",()=>showView("outputs")],...(window.lichtregie?.openMonitor ? [["DMX-Monitor",()=>window.lichtregie.openMonitor(),{combo:"Primary+Shift+Alt+O"}]] : []),null,...desk.control]]]),
+    ["Ansicht",[["Live",openPlay,{combo:"Primary+L",disabled:closed,checked:view==="live" && lightkeyWorkspace.part==="live"}],["Design",openBuild,{combo:"Primary+D",disabled:closed,checked:view==="live" && lightkeyWorkspace.part==="design"}],go("stage","Bühne und Raum",{checked:view==="stage"}),go("music","Musikshow",{checked:view==="music"}),null,
+      ...desk.view,null,
+      ["Darstellung",null,{sub:()=>[["system","Automatisch"],["light","Hell"],["dark","Dunkel"]].map(([value,label])=>[label,()=>setAppearance(value),{checked:field("appearance").value===value}])}],
+      ...(nativeMenus ? [] : [["Menüleiste zeigen",()=>{ try { localStorage.setItem(menuBarKey,menuBarWanted()?"off":"on"); } catch {} showMenuBar(); },{checked:menuBarWanted()}]]),
+      ["Vollbild",toggleFullScreen,{combo:isMac ? "Primary+Ctrl+F" : "F11",checked:Boolean(document.fullscreenElement) || root.dataset.fullScreen==="true"}]]],
+    ["Fenster",[["Neues Live-Fenster",()=>lightkeyWorkspace.openWindow(),{combo:"Primary+Shift+L",disabled:closed || !lightkeyWorkspace.hasPages()}],null,...(isMac && native ? [["Im Dock ablegen",()=>{},{role:"minimize",combo:"Primary+M"}],["Zoomen",()=>{},{role:"zoom"}],null] : []),
+      ...(window.lichtregie?.openMonitor ? [["Ausgabemonitor öffnen",()=>window.lichtregie.openMonitor()]] : []),...(window.lichtregie?.windowLayouts ? [["Bühnenfenster öffnen",()=>window.lichtregie.openMonitor("stage")],["Fensteranordnungen …",()=>{ showView("settings"); openWindowLayoutSettings(); }]] : [])]],
+    ["Hilfe",[["Handbuch",()=>openHelp("start"),{key:"F1"}],["Tastenkürzel",()=>{ openPlay(); lightkeyWorkspace.showShortcuts(); },{key:"?",disabled:closed}],["Sicherheitsleitfaden",()=>showView("safety-guide")],null,
+      ...(window.lichtregie?.updates ? [["Nach Updates suchen …",()=>window.lichtregie.update()]] : []),["Version und Updates",()=>{ showView("settings"); field("update-setting").open=true; void updateSettings?.refresh(); updateSettings?.focus(); }]]]
+  ].filter(([,entries])=>entries.some(Boolean));
+}
+menuBar=createMenuBar({host:field("menu-bar"),root,menus:appMenus,mac:isMac,native:nativeMenus ? menus=>window.lichtregie.setMenus(menus) : null,
+  blocked:()=>Boolean(appLock?.mode==="full" && appLock.locked || root.querySelector("dialog[open]")),onError:error=>status(error.message,"error")});
+function showMenuBar() {
+  const on=!nativeMenus && menuBarWanted();
+  field("menu-bar").hidden=!on;
+  root.dataset.menus=String(on);
+  if (on) menuBar.draw();
+}
+showMenuBar();
+menuBar.changed();
+addEventListener("focus",()=>menuBar.changed());
+// Copy, cut and paste chosen with the mouse in the menu bar of macOS arrive as events of the page.
+for (const what of ["copy","cut","paste"]) document.addEventListener(what,event=>{
+  if (view!=="live" || event.target?.closest?.(textEntry) || String(getSelection() ?? "")) return;
+  lightkeyWorkspace.clip(what);
+  event.preventDefault();
+});
 window.lichtregie?.onCommand?.(id=>{
+  if (id.startsWith("[")) return menuBar.run(id);
   const nativeEdit=new Map([["edit.undo","undo"],["edit.redo","redo"],["edit.select-all","selectAll"]]).get(id);
   if (nativeEdit && document.activeElement?.closest(textEntry)) document.execCommand(nativeEdit);
   else commands.run(id,"menu");

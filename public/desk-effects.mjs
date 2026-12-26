@@ -4,7 +4,7 @@ import {applyPgbEffect, effectChoices, effectFeature, newEffect} from "./lightke
 
 /* Chooser for effects: every template runs as a small picture, calculated by the same code as on stage. */
 
-const groups = [["Intensity", "Dimmer"], ["Color", "Farbe"], ["PanTilt", "Bewegung"], ["Zoom", "Zoom"]];
+export const effectKinds = [["Intensity", "Dimmer"], ["Color", "Farbe"], ["PanTilt", "Bewegung"], ["Zoom", "Zoom"]];
 const lamps = 8, names = Array.from({length: lamps}, (_, index) => String(index));
 
 /** State of the eight lamps of a picture at a moment. Pure, for tests. */
@@ -28,7 +28,7 @@ export function openEffectChooser(root, anchor, {able, choose, count, only = nul
   head.append(el("b", replace ? "Vorlage wählen" : count ? "Effekt hinzufügen" : "Wähle zuerst Geräte in der Vorschau aus."), search);
   box.append(head, list);
   const tiles = [], feature_ = tile => tile.feature === "PanTilt";
-  for (const [feature, title] of groups.filter(([feature]) => !only || feature === only)) {
+  for (const [feature, title] of effectKinds.filter(([feature]) => !only || feature === only)) {
     const section = el("section"), grid = el("div", "", "dk-effects-grid"), ready = able(feature);
     section.append(el("h4", title), grid);
     if (count && !ready) section.append(el("p", "Die gewählten Geräte können das nicht.", "lk-hint"));
