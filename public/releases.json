@@ -6,6 +6,217 @@
   ],
   "versions": [
     {
+      "line": "0.34",
+      "builds": [
+        {
+          "version": "0.34.0",
+          "releaseDate": "2026-12-26",
+          "overview": {
+            "label": {
+              "de": "3D-Bühne, Ablauf-Seiten und 259 Objekte",
+              "en": "3D stage, cuelist pages and 259 objects"
+            },
+            "text": {
+              "de": "Die Vorschau im Lichtpult gibt es jetzt auch in 3D, Live-Seiten gibt es als Tasten oder als Ablauf, und die Bühne füllst du mit 259 Objekten. Projekte, Geräte, Szenen und Werte bleiben erhalten.",
+              "en": "The preview in the light desk is now also available in 3D, Live pages come as buttons or as a cuelist, and 259 objects fill your stage. Projects, fixtures, scenes and values are kept."
+            }
+          },
+          "sections": {
+            "new": [
+              {
+                "label": {
+                  "de": "Vorschau in 2D und 3D",
+                  "en": "Preview in 2D and 3D"
+                },
+                "text": {
+                  "de": "Oben rechts in der Vorschau schaltest du zwischen 2D und 3D um. In 3D siehst du Bühne, Traversen, Personen und Lichtstrahlen im Raum und drehst die Ansicht mit der Maus.",
+                  "en": "Switch between 2D and 3D at the top right of the preview. In 3D you see the stage, trusses, people and beams in the room and turn the view with the mouse."
+                }
+              },
+              {
+                "label": {
+                  "de": "Tasten-Seite und Ablauf-Seite",
+                  "en": "Button page and cuelist page"
+                },
+                "text": {
+                  "de": "Eine Ablauf-Seite zeigt Cues in fester Reihenfolge im ganzen Fenster, weiter geht es mit GO oder der Leertaste. Du kannst Cues gruppieren, suchen, überspringen, umsortieren und mit Haltezeit von selbst weiterlaufen lassen. Tasten-Seiten lassen sich in einen Ablauf umwandeln und umgekehrt.",
+                  "en": "A cuelist page shows cues in a fixed order across the whole window; GO or the space bar continues. You can group, search, skip and reorder cues and let them continue by themselves with a hold time. Button pages can be turned into a cuelist and the other way round."
+                }
+              },
+              {
+                "label": {
+                  "de": "259 Objekte mit 3D-Form",
+                  "en": "259 objects with a 3D body"
+                },
+                "text": {
+                  "de": "Personen, Instrumente, Technik, Bühnenbau, Kirche, Möbel, Pflanzen, Dekoration und Kulissen in echter Größe, mit Suche und Filter. Es gibt sie in der Vorschau, unter „Bühne und Raum“ und im Ausdruck.",
+                  "en": "People, instruments, equipment, stage building, church, furniture, plants, decoration and scenery in real size, with search and filter. They are available in the preview, under “Stage and room” and in print."
+                }
+              },
+              {
+                "label": {
+                  "de": "Menüleiste",
+                  "en": "Menu bar"
+                },
+                "text": {
+                  "de": "Datei, Bearbeiten, Layout, Live, Steuerung, Ansicht, Fenster und Hilfe stehen oben, mit den passenden Tastenkürzeln.",
+                  "en": "File, Edit, Layout, Live, Control, View, Window and Help are at the top, with their keyboard shortcuts."
+                }
+              },
+              {
+                "label": {
+                  "de": "Live-Fenster und Gerätegruppen",
+                  "en": "Live windows and fixture groups"
+                },
+                "text": {
+                  "de": "Live-Seiten öffnest du in einem eigenen Fenster, zum Beispiel für einen zweiten Bildschirm. Geräte fasst du zu Gruppen zusammen und wählst sie gemeinsam aus.",
+                  "en": "Open Live pages in a window of their own, for example for a second screen. Combine fixtures into groups and select them together."
+                }
+              },
+              {
+                "label": {
+                  "de": "Neue Startseite",
+                  "en": "New start page"
+                },
+                "text": {
+                  "de": "Die Projekte stehen übersichtlich auf der Startseite. Sie begrüßt dich mit Vornamen und zeigt eine Animation passend zur Jahreszeit.",
+                  "en": "Your projects are clearly arranged on the start page. It greets you by first name and shows an animation that fits the season."
+                }
+              }
+            ],
+            "improved": [
+              {
+                "label": {
+                  "de": "Pan und Tilt",
+                  "en": "Pan and tilt"
+                },
+                "text": {
+                  "de": "Moving Heads lassen sich genauer und einfacher ausrichten.",
+                  "en": "Moving heads are easier to aim and more precise."
+                }
+              },
+              {
+                "label": {
+                  "de": "Farbring mit Werten",
+                  "en": "Colour ring with values"
+                },
+                "text": {
+                  "de": "Beim Ziehen steht dabei, was du gerade änderst, zum Beispiel „Helligkeit 75 %“.",
+                  "en": "While you drag, the ring shows what you are changing, for example “Brightness 75 %”."
+                }
+              },
+              {
+                "label": {
+                  "de": "Größeres Demo-Projekt",
+                  "en": "Larger demo project"
+                },
+                "text": {
+                  "de": "25 Geräte, Effekte und drei Live-Seiten zum Ausprobieren.",
+                  "en": "25 fixtures, effects and three Live pages to try out."
+                }
+              },
+              {
+                "label": {
+                  "de": "Start im Vollbild",
+                  "en": "Starts in full screen"
+                },
+                "text": {
+                  "de": "Die App öffnet sich von Anfang an im Vollbild.",
+                  "en": "The app opens in full screen from the start."
+                }
+              }
+            ],
+            "fixed": [
+              {
+                "label": {
+                  "de": "Raster und Einrasten",
+                  "en": "Grid and snapping"
+                },
+                "text": {
+                  "de": "Geräte, Objekte und Tasten rasten jetzt richtig ein.",
+                  "en": "Fixtures, objects and buttons now snap correctly."
+                }
+              },
+              {
+                "label": {
+                  "de": "Name mit Umlauten",
+                  "en": "Names with umlauts"
+                },
+                "text": {
+                  "de": "Unter Windows wurden Umlaute im Namen falsch übernommen.",
+                  "en": "Umlauts in the name were read incorrectly on Windows."
+                }
+              },
+              {
+                "label": {
+                  "de": "Leertaste nach einem Klick in die Vorschau",
+                  "en": "Space bar after a click into the preview"
+                },
+                "text": {
+                  "de": "Die Leertaste startet auf Live-Seiten jetzt immer den nächsten Cue.",
+                  "en": "On Live pages the space bar now always starts the next cue."
+                }
+              },
+              {
+                "label": {
+                  "de": "Live-Seite löschen",
+                  "en": "Deleting a Live page"
+                },
+                "text": {
+                  "de": "Dabei konnten Cues verschwinden, die auf anderen Seiten noch gebraucht wurden.",
+                  "en": "This could remove cues that were still needed on other pages."
+                }
+              },
+              {
+                "label": {
+                  "de": "Projektliste auf langsamen Computern",
+                  "en": "Project list on slow computers"
+                },
+                "text": {
+                  "de": "Die Startseite konnte beim Öffnen abbrechen, bevor die Projekte geladen waren.",
+                  "en": "The start page could give up before the projects were loaded."
+                }
+              }
+            ],
+            "known": [
+              {
+                "label": {
+                  "de": "Noch nicht an echter Technik geprüft",
+                  "en": "Not yet tested on real equipment"
+                },
+                "text": {
+                  "de": "Die DMX-Werte wurden mit simulierter Ausgabe verglichen, nicht an echten Scheinwerfern.",
+                  "en": "The DMX values were compared with a simulated output, not on real fixtures."
+                }
+              },
+              {
+                "label": {
+                  "de": "Reihenfolge übernommener Effekte",
+                  "en": "Order of imported effects"
+                },
+                "text": {
+                  "de": "Bei Effekten aus Lightkey kann die Reihenfolge der Geräte abweichen. Prüfe sie einmal und ändere sie bei Bedarf unter „Reihenfolge“.",
+                  "en": "The order of the fixtures can differ for effects from Lightkey. Check it once and change it under “Order” if needed."
+                }
+              }
+            ],
+            "practice": [
+              {
+                "label": {
+                  "de": "Vor dem nächsten Einsatz",
+                  "en": "Before the next event"
+                },
+                "text": {
+                  "de": "Öffne dein Projekt und schalte die wichtigsten Cues und Effekte einmal am echten Licht durch.",
+                  "en": "Open your project and switch through the most important cues and effects once with the real light."
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
       "line": "0.33",
       "builds": [
         {

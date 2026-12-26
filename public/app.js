@@ -1678,7 +1678,7 @@ function renderOutputSettings() {
 async function request(path, data, {signal} = {}) {
   const headers = {"X-Lichtpult-Key": dmxKey};
   const timeout = AbortSignal.timeout(["/profiles/ai/analyze","/local-assistant/chat"].includes(path) ? 900000 :
-    ["/outputs/start","/inventory","/show-workspace","/inspection-portal"].includes(path) ? 15000 :
+    ["/outputs/start","/inventory","/show-workspace","/inspection-portal","/project-library"].includes(path) ? 15000 :
     path === "/firebase/workspace" ? (String(data?.action).startsWith("inventory-") ? 300000 : 28000) :
     ["/usb-devices", "/eurolite-usb", "/probe"].includes(path) ? 13500 : path === "/ports" ? 5000 : 2500);
   const options = {headers, signal: signal ? AbortSignal.any([signal, timeout]) : timeout};
