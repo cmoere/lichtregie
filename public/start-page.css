@@ -2,11 +2,21 @@
 #lps[data-page=start] .pgb-workspace > main { background:light-dark(#d9d9de,#141416); }
 #lps[data-page=start] :is(.pgb-navigation,[data-navigation-toggle]) { display:none; }
 #lps[data-page=start] .pgb-toolbar :is([data-context-tools],[data-inspector-toggle],[data-workspace-search]) { display:none; }
-#lps .pgb-start:not([hidden]) { box-sizing:border-box; display:grid; place-items:center; min-height:100%; max-width:none; margin:0; padding:20px; }
+#lps .pgb-page.pgb-start:not([hidden]) { position:relative; box-sizing:border-box; overflow:hidden; display:grid; place-items:center; min-height:100%; max-width:none; margin:0; padding:20px; }
 #lps .pgb-start > h2 { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
-#lps .pgb-start > div { width:100%; max-width:1060px; }
+#lps .pgb-start > div { position:relative; width:100%; max-width:1060px; }
+#lps .pgb-season { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+#lps .pgb-start-hello { margin:0 0 20px; text-align:center; font-size:25px; font-weight:300; letter-spacing:-.01em; }
+#lps .pgb-start-hello b { font-weight:600; }
+/* The colour of the room behind the window follows the time of year */
+#lps .pgb-page.pgb-start[data-time=snow] { background:radial-gradient(120% 90% at 50% 0,light-dark(#b9cde6,#22344f),light-dark(#dde6f0,#0f141d) 75%); }
+#lps .pgb-page.pgb-start[data-time=blossoms] { background:radial-gradient(120% 90% at 50% 0,light-dark(#d9ead2,#2a3a2c),light-dark(#f1f1ea,#141713) 75%); }
+#lps .pgb-page.pgb-start[data-time=fireflies] { background:linear-gradient(light-dark(#ccdcf0,#141d33),light-dark(#f3e6cf,#1c2418) 90%); }
+#lps .pgb-page.pgb-start[data-time=leaves] { background:radial-gradient(120% 90% at 50% 0,light-dark(#f0dcc0,#3a2a1c),light-dark(#f3eee6,#17130f) 75%); }
+#lps .pgb-page.pgb-start[data-time=fireworks] { background:linear-gradient(light-dark(#26304f,#0b0f1f),light-dark(#4a5578,#141826)); }
+#lps .pgb-page.pgb-start[data-time=fireworks] .pgb-start-hello { color:#fff; }
 #lps .pgb-start > div[aria-busy=true] { cursor:progress; }
-#lps .pgb-start-panel { display:grid; grid-template:minmax(0,1fr) auto / 250px minmax(0,1fr); height:min(680px,calc(100dvh - 150px)); min-height:380px; overflow:hidden; border-radius:12px;
+#lps .pgb-start-panel { display:grid; grid-template:minmax(0,1fr) auto / 250px minmax(0,1fr); height:min(680px,calc(100dvh - 210px)); min-height:380px; overflow:hidden; border-radius:12px;
   background:light-dark(#fff,#242427); border:1px solid light-dark(#0000001f,#ffffff1a); box-shadow:0 24px 70px #0006,0 2px 8px #0003; }
 #lps .pgb-start-panel[data-drop] { border-color:var(--brand-accent); box-shadow:0 0 0 3px var(--brand-accent); }
 #lps .pgb-start-side { grid-row:1 / -1; display:flex; flex-direction:column; gap:30px; padding:0 18px 14px; background:light-dark(#f1f1f4,#1c1c1f); border-right:1px solid light-dark(#00000014,#ffffff12); }
@@ -50,7 +60,7 @@
 #lps .pgb-start-message { flex:1; min-width:0; margin:0; font-size:12.5px; line-height:1.35; color:var(--secondary); }
 #lps .pgb-start-message[data-level=error] { color:var(--danger); }
 @media (max-width:760px) {
-  #lps .pgb-start:not([hidden]) { padding:10px; place-items:start stretch; }
+  #lps .pgb-page.pgb-start:not([hidden]) { padding:10px; place-items:start stretch; }
   #lps .pgb-start-panel { grid-template:auto auto auto / minmax(0,1fr); height:auto; }
   #lps .pgb-start-side { grid-row:auto; flex-direction:row; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; padding:14px; margin:0; border-right:0; border-bottom:1px solid light-dark(#00000014,#ffffff12); }
   #lps .pgb-start-brand img { width:44px; height:44px; margin:0; }

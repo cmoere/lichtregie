@@ -11,7 +11,7 @@ import {outputUniverseLevels} from "../public/universe-output.mjs";
 import {importLightkeyProject} from "../public/lightkey-import.mjs";
 import {fixtureBeam, fixtureHeight} from "../public/stage-view.mjs";
 import {normalizeRoom, resizeRoom} from "../public/room-model.mjs";
-import {demoProject} from "../public/demo-project.mjs";
+import {demoProject} from "./demo-project.mjs";
 import {packShow} from "../public/show-project.mjs";
 import {localize} from "../public/i18n.mjs";
 

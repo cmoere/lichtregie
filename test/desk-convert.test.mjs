@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {adoptPatch, convertScenes, deskLight, deskMode, dropDoubles, mergePrograms, plainCues, sceneToPreset, simpleLight} from "../public/desk-convert.mjs";
 import {applyShowProgramming, ensureShowIds} from "../public/show-project.mjs";
-import {demoProject} from "../public/demo-project.mjs";
+import {demoProject} from "./demo-project.mjs";
 import {createLightkeyEngine} from "../public/lightkey-engine.mjs";
 import {bindDefinition} from "../public/patch-model.mjs";
 import {genericProfiles, normalizeProfile} from "../public/profile-model.mjs";

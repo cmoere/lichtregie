@@ -1,7 +1,8 @@
 import {localize} from "./i18n.mjs";
 import {attachIcon} from "./icons.mjs";
 import {button, el, field, hex, iconButton, read, rgb, slider} from "./lightkey-ui.mjs";
-import {angleText, colorRing, levelBar, positionDial} from "./desk-dials.mjs";
+import {colorRing, dialMenu, levelBar, positionDial, rangeScale} from "./desk-dials.mjs";
+import {headAngle, headPan, nearestTurn} from "./desk-geometry.mjs";
 import {fanValues} from "./lightkey-effects.mjs";
 import {channelTopic, rangeTile, tilePicture} from "./desk-tiles.mjs";
 import {pickScreenColor} from "./eyedropper.mjs";
@@ -31,7 +32,7 @@ export function createDesign({engine, getProgram, selection, cellsOf, modeOf, st
     const list = event.target.closest(".dk-colors,.dk-tile-grid,.dk-fan-box,.dk-pixel-grid,.dk-stack");
     if (list && list.scrollHeight > list.clientHeight + 1) return;
     event.preventDefault(); strip.scrollLeft += event.deltaY; }, {passive: false});
-  let every = [], signature = "", parts = [], active = null, cell = "all", relative = false, values = {}, digits = "", digitsAt = 0;
+  let every = [], signature = "", parts = [], active = null, cell = "all", relative = false, aim = "home", values = {}, digits = "", digitsAt = 0;
   const uuids = () => { const known = getProgram().fixtures; return [...selection()].filter(uuid => known[uuid]); };
   const mapOf = uuid => getProgram().fixtures[uuid]?.map ?? {};
   const can = {
@@ -73,7 +74,7 @@ export function createDesign({engine, getProgram, selection, cellsOf, modeOf, st
   function propertyMenu(part) {
     const kind = kindOf(part), many = kind && able(kind).length > 1, shown = shownParts(), at = shown.indexOf(part);
     const move = by => () => { const names = shown.map(item => item.name); names.splice(at + by, 0, names.splice(at, 1)[0]); prefs.order = names; savePrefs(); refresh(true); };
-    return [...(kind ? [["Absolut: alle Geräte bekommen denselben Wert", () => setRelative(false), {icon: relative ? null : "check", gap: true}], ["Relativ: Unterschiede bleiben", () => setRelative(true), {icon: relative ? "check" : null, gap: true, disabled: !many}], null] : []),
+    return [...(kind === "PanTilt" ? [...aimMenu(), null, ...(part.dial ? dialMenu(part.dial) : []), null] : kind ? [["Absolut: alle Geräte bekommen denselben Wert", () => setRelative(false), {icon: relative ? null : "check", gap: true}], ["Relativ: Unterschiede bleiben", () => setRelative(true), {icon: relative ? "check" : null, gap: true, disabled: !many}], null] : []),
       ...(kind && addEffect ? [["Effekt hinzufügen", () => addEffect(kind), {icon: "effect", gap: true}]] : []),
       ...(part.features.length ? [["Wert zurücknehmen", () => part.dot.click(), {icon: "undo", gap: true, disabled: !part.features.some(defined)}]] : []), null,
       ["Nach links", move(-1), {icon: "arrowLeft", gap: true, disabled: at < 1}], ["Nach rechts", move(1), {icon: "arrowRight", gap: true, disabled: at < 0 || at === shown.length - 1}],
@@ -190,40 +191,58 @@ export function createDesign({engine, getProgram, selection, cellsOf, modeOf, st
   }
   const named_ = text => { const node = document.createElement("small"); node.textContent = text; return node; };
 
+  /** How one position reaches several heads, as in the menu of the column. */
+  const aims = [["home", "Zur Grundstellung: gleiche Winkel für alle"], ["absolute", "Absolut: alle zeigen in dieselbe Richtung"], ["current", "Zur jetzigen Position: Unterschiede bleiben"]];
+  const rangeOf = uuid => { const map = mapOf(uuid); return {pan: (map.pan?.range || 540) / 2 * Math.PI / 180, tilt: Math.max(135, (map.tilt?.range || 270) / 2) * Math.PI / 180}; };
+  function sendPosition(value) {
+    const list = able("PanTilt"), before = {pan: now("PanTilt", "pan") ?? 0, tilt: now("PanTilt", "tilt") ?? Math.PI / 2}, lead = stageItem(list[0]);
+    const within = (uuid, pan, tilt) => { const range = rangeOf(uuid); return {pan: clamp(pan, -range.pan, range.pan), tilt: clamp(tilt, -range.tilt, range.tilt)}; };
+    if (list.length < 2 || aim === "home") return apply("PanTilt", uuid => within(uuid, value.pan, value.tilt));
+    if (aim === "current") return apply("PanTilt", uuid => within(uuid, (values[uuid]?.pan ?? 0) + value.pan - before.pan, (values[uuid]?.tilt ?? Math.PI / 2) + value.tilt - before.tilt));
+    // The same direction in the preview, whatever the home direction and the turning sense of the head.
+    const direction = headAngle(lead ?? {home: Math.PI / 2}, value.pan);
+    apply("PanTilt", uuid => { const item = stageItem(uuid); return within(uuid, uuid === list[0] || !item ? value.pan : nearestTurn(headPan(item, direction), values[uuid]?.pan ?? 0, rangeOf(uuid).pan), value.tilt); });
+  }
+
   function position() {
     const part = column("position", "Position", null, "PanTilt", "dk-position"), first = able("PanTilt")[0], info = getProgram().fixtures[first], row = el("div", "", "dk-row");
-    const limit = {pan: (info.map.pan.range || 540) / 2 * Math.PI / 180, tilt: Math.max(135, (info.map.tilt.range || 270) / 2) * Math.PI / 180};
-    const send = value => {
-      const before = {pan: now("PanTilt", "pan") ?? 0, tilt: now("PanTilt", "tilt") ?? Math.PI / 2};
-      if (relative && able("PanTilt").length > 1) apply("PanTilt", uuid => ({pan: (values[uuid]?.pan ?? 0) + value.pan - before.pan, tilt: (values[uuid]?.tilt ?? Math.PI / 2) + value.tilt - before.tilt}));
-      else apply("PanTilt", {pan: value.pan, tilt: value.tilt});
+    const limit = rangeOf(first), dial = positionDial({onInput: sendPosition, limits: limit}), side = el("div", "", "dk-position-side");
+    dial.node.title = localize("Ziehen: ausrichten · Umschalt: nur Pan · Alt oder Cmd: nur Tilt · Strg: ohne Rasten · Rechtsklick: umdrehen");
+    dial.node.addEventListener("contextmenu", event => { if (!isLocked() && menu) menu(event, dialMenu(dial)); });
+    const axis = (name, key) => {
+      const wrap = el("div", "", "dk-axis"), input = Object.assign(document.createElement("input"), {type: "number", step: .5, min: Math.round(-limit[key] * 180 / Math.PI), max: Math.round(limit[key] * 180 / Math.PI)});
+      const only = value => dial.put(...["pan", "tilt"].map(part_ => part_ === key ? value : dial.value[part_])), scale = rangeScale({label: name, limit: limit[key], onInput: only});
+      input.setAttribute("aria-label", `${name} °`);
+      input.addEventListener("change", () => { if (Number.isFinite(input.valueAsNumber)) only(input.valueAsNumber * Math.PI / 180); });
+      input.addEventListener("keydown", event => { event.stopPropagation(); if (event.key === "Enter") input.blur(); });
+      wrap.append(el("small", name), scale.node, input);
+      return {wrap, show(value) { scale.set(value, limit[key]); const text = String(Math.round(value * 1800 / Math.PI) / 10); if (document.activeElement !== input && input.value !== text) input.value = text; }};
     };
-    const dial = positionDial({onInput: send, limits: limit}), side = el("div", "", "dk-position-side");
-    const number = (label, key) => {
-      const wrap = el("label"), input = Object.assign(document.createElement("input"), {type: "number", step: .5, min: Math.round(-limit[key] * 180 / Math.PI), max: Math.round(limit[key] * 180 / Math.PI)});
-      wrap.append(el("small", label), input);
-      input.addEventListener("change", () => { if (Number.isFinite(input.valueAsNumber)) dial.put(...["pan", "tilt"].map(name => name === key ? input.valueAsNumber * Math.PI / 180 : dial.value[name])); });
-      input.addEventListener("keydown", event => event.stopPropagation());
-      return {wrap, input};
-    };
-    const pan = number("Pan °", "pan"), tilt = number("Tilt °", "tilt");
-    const flip = button("Kippen", () => dial.put(dial.value.pan, -dial.value.tilt)), home = button("Grundstellung", () => dial.put(0, 0));
-    flip.title = localize("Kopf auf die andere Seite kippen, gleiche Richtung wie Pan 180°");
+    const pan = axis("Pan", "pan"), tilt = axis("Tilt", "tilt"), quick = el("div", "", "dk-position-quick");
+    const half = button("180°", () => dial.put(dial.value.pan > 0 ? dial.value.pan - Math.PI : dial.value.pan + Math.PI, dial.value.tilt)), flip = button("Kippen", () => dial.put(dial.value.pan, -dial.value.tilt)), home = button("Mitte", () => dial.put(0, 0));
+    half.title = localize("Pan um eine halbe Drehung"); flip.title = localize("Kopf auf die andere Seite kippen, gleiche Richtung wie Pan 180°"); home.title = localize("Grundstellung: Pan 0° und Tilt 0°");
+    quick.append(half, flip, home);
     const mounting = field("Montage", "select", info.tiltZero < 0 ? "hanging" : "standing", {choices: [["standing", "stehend"], ["hanging", "hängend"]]});
     mounting.input.addEventListener("change", () => { for (const uuid of able("PanTilt")) getProgram().fixtures[uuid].tiltZero = mounting.input.value === "hanging" ? -Math.PI / 2 : Math.PI / 2; engine.setProgram(getProgram()); persist(); });
     const invert = field("Pan umkehren", "checkbox", info.invertPan === true);
     invert.input.addEventListener("change", () => { for (const uuid of able("PanTilt")) getProgram().fixtures[uuid].invertPan = invert.input.checked; engine.setProgram(getProgram()); persist(); });
-    side.append(pan.wrap, tilt.wrap, flip, home, mounting.wrap, invert.wrap);
+    side.append(pan.wrap, tilt.wrap, quick, mounting.wrap, invert.wrap);
     row.append(dial.node, side);
     part.box.append(row);
-    if (able("PanTilt").length > 1) part.head.append(relativeButton());
+    if (able("PanTilt").length > 1) {
+      const node = iconButton("Wie mehrere Geräte ausgerichtet werden", "target", event => menu?.(event, aimMenu()), "dk-mini dk-aims");
+      node.setAttribute("aria-haspopup", "menu");
+      node.setAttribute("aria-pressed", String(aim !== "home"));
+      part.head.append(node);
+    }
     part.dial = dial;
     part.tick = () => {
       const value = {pan: now("PanTilt", "pan") ?? 0, tilt: now("PanTilt", "tilt") ?? Math.PI / 2}, item = stageItem(first);
       dial.set(value, {home: item?.home, flip: item?.flip});
-      for (const [input, angle] of [[pan.input, value.pan], [tilt.input, value.tilt]]) { const text = String(Math.round(angle * 1800 / Math.PI) / 10); if (document.activeElement !== input && input.value !== text) input.value = text; }
+      pan.show(value.pan); tilt.show(value.tilt);
     };
   }
+  const aimMenu = () => aims.map(([key, name]) => [name, () => { aim = key; for (const node of strip.querySelectorAll(".dk-aims")) node.setAttribute("aria-pressed", String(aim !== "home")); }, {icon: aim === key ? "check" : null, gap: true, disabled: able("PanTilt").length < 2 && key !== "home"}]);
 
   function shutter() {
     const modes = new Set(able("Shutter").flatMap(uuid => Object.keys(mapOf(uuid).shutter?.modes ?? {}))), offered = [["1", "Offen"], ["0", "Geschlossen"], ["2", "Strobe"]].filter(([mode]) => modes.has(mode) || mode === "1");
@@ -425,4 +444,4 @@ export function createDesign({engine, getProgram, selection, cellsOf, modeOf, st
     }
   };
 }
-export {angleText, attachIcon};
+export {attachIcon};

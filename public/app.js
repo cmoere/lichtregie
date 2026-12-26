@@ -50,7 +50,8 @@ import {mountStreamDeck} from "./streamdeck.mjs";
 import {mountHelp} from "./help.mjs";
 import {mountAppLock,liveViews,liveRoutes} from "./app-lock.mjs";
 import {mountProjectLibrary} from "./project-library.mjs";
-import {demoProject} from "./demo-project.mjs";
+import {demoShow} from "./demo-show.mjs";
+import {seasonMode,setSeasonMode} from "./start-season.mjs";
 import {beamAngles,createStageView,fixtureHeight} from "./stage-view.mjs";
 import {alignItems,alignModes,clampMove,distributeItems,gridSteps,layerOf,normalizePlanView,planLayers} from "./room-layout.mjs";
 import {isMovingHead,normalizeMount,targetLimit} from "./moving-head-geometry.mjs";
@@ -241,6 +242,7 @@ function showView(next,{route,tab} = {}) {
     renderOutputSettings();
     if (!session && !busy) void refreshInterfaces();
   }
+  projectLibrary?.season.show(next === "start");
   if (next === "projects") void remoteWorkspace?.refresh();
   if (next === "music") {musicWorkspace?.refresh();void refreshInventory();}
   if (next === "live") {
@@ -2982,6 +2984,7 @@ mountTouchPanel(field("show-touch"),field("touch-panel"),{
 field("user-name").value=userName();
 field("user-name").addEventListener("change",event=>{
   setUserName(event.currentTarget.value);
+  projectLibrary?.greet();
   status(userName()?`Name gespeichert: ${userName()}`:"Name entfernt.");
 });
 // Versions up to 0.33 stored the Windows name with broken umlauts ("M\ufffdrchen"): ask the system again.
@@ -3068,6 +3071,12 @@ field("live-keyboard").addEventListener("click",event=>{
 });
 window.addEventListener("blur",disarmLiveKeyboard);
 document.addEventListener("visibilitychange",()=>{ if (document.hidden) disarmLiveKeyboard(); });
+const season = field("season");
+season.value = seasonMode();
+season.addEventListener("change",()=>{
+  setSeasonMode(season.value);
+  projectLibrary?.season.refresh();
+});
 const accent = field("accent");
 try {
   const stored = localStorage.getItem("pgb-light-accent");
@@ -4033,7 +4042,11 @@ projectLibrary=mountProjectLibrary(field("start-content"),{
   getProject:projectSnapshot,
   applyProject:openLibraryProject,
   emptyProject:()=>ensureShowIds(defaults()),
-  demoProject,
+  async demoProject() {
+    const response=await fetch("/demo-geraete.json");
+    if (!response.ok) throw Error("Die Geräte des Demo-Projekts fehlen in dieser Installation.");
+    return JSON.parse(JSON.stringify(demoShow((await response.json()).profiles)));
+  },
   async buildService() {
     const response=await fetch("/vorlagen/gottesdienst.lightkeyproj",{cache:"no-store"});
     if (!response.ok) throw Error("Die Lightkey-Vorlage für den Gottesdienst fehlt in dieser Installation.");
@@ -4065,6 +4078,7 @@ projectLibrary=mountProjectLibrary(field("start-content"),{
     field("local-dialog").querySelector("input")?.select();
   },
   away:()=>workstation?.mode==="remote",
+  userName,
   openLive:openPlay,
   openSettings:()=>showView("settings"),
   openHelp:()=>workspace.navigate("help"),
@@ -4072,6 +4086,7 @@ projectLibrary=mountProjectLibrary(field("start-content"),{
   status
 });
 syncProjectLock();
+projectLibrary.season.show(view==="start");
 void projectLibrary.initialize().then(()=>{
   syncProjectLock();
   if (view==="live" && appLock?.mode!=="live" && !session && !projectLibrary.closed) {

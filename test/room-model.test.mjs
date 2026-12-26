@@ -4,7 +4,7 @@ import {buildRoomTemplate, createObject, normalizeObject, objectMeters, objectFr
 import {roomProps, propFootprint} from "../public/room-props.mjs";
 import {localize} from "../public/i18n.mjs";
 import {restoreProject} from "../public/show-model.mjs";
-import {demoProject} from "../public/demo-project.mjs";
+import {demoProject} from "./demo-project.mjs";
 import {fixtureHeight} from "../public/stage-view.mjs";
 
 test("Kirchen-Vorlage baut einen maßstäblichen Raum", () => {

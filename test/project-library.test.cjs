@@ -27,7 +27,7 @@ test("Projektliste: speichern, wechseln, schreibgeschützte Vorlagen bleiben unv
 });
 
 test("Demo-Projekt ist ein gültiges PGB-Light-Projekt", async () => {
-  const {demoProject} = await import("../public/demo-project.mjs");
+  const {demoProject} = await import("./demo-project.mjs");
   const {restoreProject} = await import("../public/show-model.mjs");
   const project = restoreProject(demoProject());
   assert.ok(project);

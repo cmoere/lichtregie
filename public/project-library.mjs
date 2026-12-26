@@ -5,6 +5,7 @@ import {openContextMenu} from "./desk-inspector.mjs";
 import {attachIcon} from "./icons.mjs";
 import {localize, uiLocale} from "./i18n.mjs";
 import {named} from "./lightkey-ui.mjs";
+import {createSeason, greeting} from "./start-season.mjs";
 
 const activeKey = "pgb-light-library-active", closedKey = "pgb-light-library-closed", amountKey = "pgb-light-library-amount";
 const amounts = [6, 12, 24, 0];
@@ -32,10 +33,10 @@ const readActive = () => readStore(activeKey), writeActive = id => writeStore(ac
  *  blocked() reason why switching is not possible right now ("" = ok), picture() small picture of the stage or null,
  *  lightsOn() whether closing changes the light, lightsOff() ends it, onClosed(closed) a project was closed or opened,
  *  form(title, fields, submit, label) asks for a name, openLive() jumps to live operation, openSettings(), openHelp(),
- *  status(text, level), version text or a promise of it.
+ *  status(text, level), version text or a promise of it, userName() for the greeting.
  */
 export function mountProjectLibrary(host, {request, getProject, applyProject, emptyProject, demoProject, buildService, importLightkey, readProject, blocked, away = () => false,
-  picture, lightsOn, lightsOff, onClosed, form, openLive, openSettings, openHelp, status, version = ""}) {
+  picture, lightsOn, lightsOff, onClosed, form, userName = () => "", openLive, openSettings, openHelp, status, version = ""}) {
   const send = (action, body) => request("/project-library", {action, body});
   const dateFormat = new Intl.DateTimeFormat(uiLocale, {dateStyle: "medium", timeStyle: "short"}), timeFormat = new Intl.DateTimeFormat(uiLocale, {timeStyle: "short"});
   let active = readActive();
@@ -52,7 +53,12 @@ export function mountProjectLibrary(host, {request, getProject, applyProject, em
   const side = element("aside", "", "pgb-start-side"), shelf = element("div", "", "pgb-start-shelf"), foot = element("footer", "", "pgb-start-foot");
   const panel = element("div", "", "pgb-start-panel");
   panel.append(side, shelf, foot);
-  host.replaceChildren(panel, fileInput);
+  const hello = element("p", "", "pgb-start-hello"), season = createSeason({page: host.closest(".pgb-start") ?? host, panel});
+  host.replaceChildren(hello, panel, fileInput);
+  function greet() {
+    const [text, name] = greeting(new Date(), userName());
+    hello.replaceChildren(element("span", text), ...(name ? [document.createTextNode(", "), named("b", name)] : []));
+  }
 
   const button = (label, icon, action, className = "") => {
     const node = element("button", label, className);
@@ -194,8 +200,8 @@ export function mountProjectLibrary(host, {request, getProject, applyProject, em
     const existing = projects.find(item => item.kind === "demo");
     if (existing) return open(existing.id);
     await saveCurrent();
-    await createFrom(demoProject(), {name: "Demo-Projekt", kind: "demo"});
-    status("Demo-Projekt angelegt: 8 Geräte und 9 Szenen für einen Gottesdienst. Zum Ausprobieren in der Live-Ansicht.");
+    await createFrom(await demoProject(), {name: "Demo-Projekt", kind: "demo"});
+    status("Demo-Projekt angelegt: 25 Geräte, Effekte und zwei Live-Seiten zum Ausprobieren.");
     enter();
   }
 
@@ -360,11 +366,12 @@ export function mountProjectLibrary(host, {request, getProject, applyProject, em
   }
 
   function renderShelf() {
+    greet();
     const recent = amount ? projects.slice(0, amount) : projects;
     const shown = recent.map(record => ({key: record.id, record, kind: record.kind, name: record.name, picture: record.picture}));
     // The demos stay on offer until they are part of the list themselves.
     const demos = [
-      {key: "new-demo", kind: "demo", name: localize("Demo-Projekt"), picture: "/projekt-demo.jpg", text: "8 Geräte und 9 Szenen zum Ausprobieren", make: createDemo},
+      {key: "new-demo", kind: "demo", name: localize("Demo-Projekt"), picture: "/projekt-demo.jpg", text: "25 Geräte, Effekte und zwei Live-Seiten", make: createDemo},
       {key: "new-template", kind: "template", name: localize("Gottesdienst"), picture: "/projekt-gottesdienst.jpg", text: "Aus der Lightkey-Datei, schreibgeschützt", make: createService}
     ].filter(demo => !projects.some(record => record.kind === demo.kind));
     entries = [...shown, ...demos];
@@ -439,6 +446,9 @@ export function mountProjectLibrary(host, {request, getProject, applyProject, em
     refresh: () => perform(async () => { if (!closed && !blocked()) await saveCurrent(); }),
     close: () => perform(close),
     create: askNew,
+    greet,
+    /** The start page is shown or left; mode: which animation (settings). */
+    season,
     get closed() { return closed && !away(); },
     /** The offline workspace was opened or left. */
     workspaceChanged() { onClosed(closed && !away()); renderFoot(); },

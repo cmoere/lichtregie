@@ -1,7 +1,7 @@
 import {localize, uiLanguage} from "./i18n.mjs";
 import {el} from "./lightkey-ui.mjs";
 import {hsvToRgb, rgbToHsv} from "./lightkey-controls.mjs";
-import {nearestTurn} from "./desk-geometry.mjs";
+import {nearestTurn, otherPan, otherTilt} from "./desk-geometry.mjs";
 
 /* Controls of the Design view: tall bars, the colour ring and the position dial. Every control keeps its
    nodes for good; set() only moves the hands, so dragging stays smooth while the light changes. */
@@ -193,70 +193,138 @@ export function colorRing({onInput}) {
 const svg = (tag, attributes = {}) => { const node = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value); return node; };
 export const angleText = value => { const text = (value / degree).toFixed(1).replace(/^-0\.0$/, "0.0"); return `${value > .0008 ? "+" : ""}${uiLanguage === "en" ? text : text.replace(".", ",")}°`; };
 
+/** Red for turns to the negative side, green for the positive one, as on the scale of the dial. */
+const sideOf = value => value < -.0005 ? "minus" : value > .0005 ? "plus" : "zero";
+const stopAt = (value, step, reach) => { const stop = Math.round(value / step) * step; return Math.abs(value - stop) < reach ? stop : value; };
+
+/** Scale from one end of the range to the other with a triangle to drag: changes only pan or only tilt. */
+export function rangeScale({label, onInput, limit = Math.PI}) {
+  const node = el("div", "", "dk-range"), fill = el("i", "", "dk-range-fill"), grip = el("i", "", "dk-range-grip"), marks = el("i", "", "dk-range-marks");
+  node.append(marks, fill, grip);
+  node.tabIndex = 0;
+  node.setAttribute("role", "slider");
+  node.setAttribute("aria-label", localize(label));
+  let value = 0, most = limit;
+  const show = () => {
+    const at = (value / most + 1) / 2 * 100;
+    grip.style.left = `${at}%`;
+    Object.assign(fill.style, {left: `${Math.min(at, 50)}%`, width: `${Math.abs(at - 50)}%`});
+    node.style.setProperty("--range-step", `${45 * degree / most * 50}%`);
+    node.dataset.side = sideOf(value);
+    node.setAttribute("aria-valuemin", String(Math.round(-most / degree))); node.setAttribute("aria-valuemax", String(Math.round(most / degree)));
+    node.setAttribute("aria-valuenow", String(Math.round(value / degree))); node.setAttribute("aria-valuetext", angleText(value));
+  };
+  const put = next => { value = clamp(next, -most, most); show(); onInput(value); };
+  const drag = dragging(node, event => {
+    const box = node.getBoundingClientRect(), wanted = (clamp((event.clientX - box.left) / box.width) * 2 - 1) * most;
+    put(event.ctrlKey ? wanted : stopAt(wanted, 45 * degree, most * .025));
+  });
+  node.addEventListener("keydown", event => {
+    const step = event.shiftKey ? 10 : event.altKey || event.ctrlKey || event.metaKey ? .1 : 1, by = {ArrowLeft: -step, ArrowDown: -step, ArrowRight: step, ArrowUp: step}[event.key];
+    if (by === undefined && event.key !== "Home") return;
+    event.preventDefault(); event.stopPropagation();
+    put(event.key === "Home" ? 0 : value + by * degree);
+  });
+  node.addEventListener("wheel", event => { event.preventDefault(); put(value - Math.sign(event.deltaY || event.deltaX) * (event.altKey ? .2 : event.shiftKey ? 10 : 2) * degree); }, {passive: false});
+  node.addEventListener("dblclick", () => put(0));
+  show();
+  return {node, get busy() { return drag.busy; }, set(next, range = most) { if (drag.busy || next === value && range === most) return; value = next; most = range; show(); }};
+}
+
 /**
  * Position dial: the direction is pan, the distance from the centre is tilt; the shaded edge lies beyond 90°.
+ * The dot is red on the negative side of pan and green on the positive one, lighter while the head is tilted to its other side.
  * home: direction of pan 0 on the screen (radians, clockwise from the right).
  */
 export function positionDial({onInput, className = "", limits = {pan: 270 * degree, tilt: 135 * degree}}) {
-  const node = el("div", "", `dk-dial ${className}`), face = svg("svg", {viewBox: "-110 -110 220 220"});
-  const reach = 100, right = 90 / 135 * reach;
-  face.append(svg("circle", {r: reach, class: "dk-dial-edge"}), svg("circle", {r: right, class: "dk-dial-face"}));
-  const marks = svg("g", {class: "dk-dial-marks"});
-  for (let step = 0; step < 72; step++) {
-    const long = step % 9 === 0, angle = step * 5 * degree, from = long ? reach - 11 : step % 2 ? reach - 4 : reach - 6;
-    marks.append(svg("line", {x1: Math.cos(angle) * from, y1: Math.sin(angle) * from, x2: Math.cos(angle) * reach, y2: Math.sin(angle) * reach}));
-  }
-  const cross = svg("path", {d: `M-${reach} 0H${reach}M0 -${reach}V${reach}`, class: "dk-dial-cross"});
-  const homeMark = svg("path", {d: `M${reach + 1} 0l8 -5v10z`, class: "dk-dial-home"});
-  const cone = svg("path", {class: "dk-dial-cone"}), hand = svg("circle", {r: 7, class: "dk-dial-hand"});
-  face.append(marks, cross, homeMark, cone, hand);
+  const node = el("div", "", `dk-dial ${className}`), face = svg("svg", {viewBox: "-112 -112 224 224"});
+  const reach = 100, radius = tilt => Math.min(1, Math.abs(tilt) / (135 * degree)) * reach;
+  face.append(svg("circle", {r: reach, class: "dk-dial-edge"}), svg("circle", {r: radius(90 * degree), class: "dk-dial-face"}));
+  // Spokes every 30° of pan, rings every 30° of tilt; they turn with the home direction.
+  const grid = svg("g", {class: "dk-dial-grid"});
+  for (let step = 0; step < 12; step++) { const angle = step * 30 * degree; grid.append(svg("line", {x1: Math.cos(angle) * 9, y1: Math.sin(angle) * 9, x2: Math.cos(angle) * reach, y2: Math.sin(angle) * reach})); }
+  for (const tilt of [30, 60, 90, 120]) grid.append(svg("circle", {r: radius(tilt * degree)}));
+  grid.append(svg("circle", {r: 9, class: "dk-dial-hub"}), svg("line", {x1: 9, y1: 0, x2: reach, y2: 0, class: "dk-dial-axis"}), svg("path", {d: `M${reach + 1.5} 0l9 -5.5v11z`, class: "dk-dial-home"}));
+  const sweep = svg("path", {class: "dk-dial-sweep"}), cone = svg("path", {class: "dk-dial-cone"}), hand = svg("circle", {r: 7.5, class: "dk-dial-hand"});
+  face.append(grid, sweep, cone, hand);
   node.append(face);
   node.tabIndex = 0;
   node.setAttribute("role", "slider");
   node.setAttribute("aria-label", localize("Position: Richtung ist Pan, Abstand zur Mitte ist Tilt"));
   let pan = null, tilt = null, home = Math.PI / 2, flip = false, limit = limits;
-  const screen = () => home + (flip ? pan : -pan) + (tilt < 0 ? Math.PI : 0);
+  const way = value => home + (flip ? value : -value), screen = () => way(pan) + (tilt < 0 ? Math.PI : 0);
   const show = () => {
-    homeMark.setAttribute("transform", `rotate(${home / degree})`);
+    grid.setAttribute("transform", `rotate(${home / degree})`);
     node.dataset.empty = String(pan === null);
-    if (pan === null) { cone.setAttribute("d", ""); hand.setAttribute("cx", 0); hand.setAttribute("cy", 0); return; }
-    const angle = screen(), far = Math.min(1, Math.abs(tilt) / (135 * degree)) * reach, x = Math.cos(angle) * far, y = Math.sin(angle) * far, wide = Math.max(5, far * .2);
+    if (pan === null) { cone.setAttribute("d", ""); sweep.setAttribute("d", ""); hand.setAttribute("cx", 0); hand.setAttribute("cy", 0); return; }
+    const angle = screen(), far = radius(tilt), x = Math.cos(angle) * far, y = Math.sin(angle) * far, wide = Math.max(5, far * .2);
     cone.setAttribute("d", far < 2 ? "" : `M0 0L${x + Math.sin(angle) * wide} ${y - Math.cos(angle) * wide}A${wide} ${wide} 0 0 1 ${x - Math.sin(angle) * wide} ${y + Math.cos(angle) * wide}Z`);
     hand.setAttribute("cx", x); hand.setAttribute("cy", y);
-    node.dataset.beyond = String(tilt < 0);
+    // The way the yoke has turned from its home position, on the rim: +300° and -60° look different.
+    const steps = Math.max(1, Math.ceil(Math.abs(pan) / (6 * degree)));
+    sweep.setAttribute("d", Math.abs(pan) < .5 * degree ? "" : "M" + Array.from({length: steps + 1}, (_, step) => { const at = way(pan * step / steps), rim = reach - 3 - (Math.abs(pan) * step / steps > Math.PI * 2 ? 4 : 0); return `${(Math.cos(at) * rim).toFixed(1)} ${(Math.sin(at) * rim).toFixed(1)}`; }).join("L"));
+    node.dataset.side = sideOf(pan);
+    node.dataset.other = String(tilt < 0);
     node.setAttribute("aria-valuetext", `Pan ${angleText(pan)}, Tilt ${angleText(tilt)}`);
   };
   const put = (nextPan, nextTilt) => { pan = clamp(nextPan, -limit.pan, limit.pan); tilt = clamp(nextTilt, -limit.tilt, limit.tilt); show(); onInput({pan, tilt}); };
+  const panAt = angle => nearestTurn(flip ? angle - home : home - angle, pan ?? 0, limit.pan);
   const move = event => {
-    const box = face.getBoundingClientRect(), x = (event.clientX - box.left) / box.width * 220 - 110, y = (event.clientY - box.top) / box.height * 220 - 110;
-    let angle = Math.atan2(y, x), far = Math.min(reach, Math.hypot(x, y)) / reach * 135 * degree;
-    if (!(event.metaKey || event.ctrlKey)) {
-      // Stops at every 45° and at 0° and 90° of tilt; Ctrl or Cmd moves freely.
-      const nearHome = Math.round((angle - home) / (45 * degree)) * 45 * degree + home;
-      if (Math.abs(angle - nearHome) < 2.4 * degree) angle = nearHome;
-      if (Math.abs(far - 90 * degree) < 3 * degree) far = 90 * degree; else if (far < 5 * degree) far = 0;
+    const box = face.getBoundingClientRect(), x = (event.clientX - box.left) / box.width * 224 - 112, y = (event.clientY - box.top) / box.height * 224 - 112;
+    // Ctrl: without stops. Cmd or Alt: only tilt. Shift: only pan.
+    const free = event.ctrlKey, onlyTilt = event.altKey || event.metaKey, onlyPan = event.shiftKey && !onlyTilt, scale = 135 * degree / reach;
+    let angle = Math.atan2(y, x), far = Math.min(reach, Math.hypot(x, y)) * scale;
+    if (onlyTilt) {
+      // Along the direction of pan; across the centre the head tilts to its other side.
+      const along = way(pan ?? 0), signed = clamp((x * Math.cos(along) + y * Math.sin(along)) * scale, -limit.tilt, limit.tilt);
+      return put(pan ?? 0, free ? signed : stopAt(signed, 45 * degree, 3 * degree));
     }
-    const wanted = flip ? angle - home : home - angle;
-    put(far < .001 ? pan ?? 0 : event.shiftKey ? pan ?? 0 : nearestTurn(wanted, pan ?? 0, limit.pan), event.altKey && tilt !== null ? tilt : far);
+    if (!free) {
+      // Stops at every 45° of pan and at 0°, 45° and 90° of tilt.
+      angle = stopAt(angle - home, 45 * degree, 2.4 * degree) + home;
+      far = far < 5 * degree ? 0 : stopAt(far, 45 * degree, 2.5 * degree);
+    }
+    // The head stays on the side it is tilted to, so nothing jumps while dragging.
+    const other = (tilt ?? 0) < 0;
+    if (far < .001 && !onlyPan) return put(pan ?? 0, 0);
+    put(panAt(other ? angle + Math.PI : angle), onlyPan ? tilt ?? 0 : other ? -far : far);
   };
   const drag = dragging(node, move);
   const nudge = (dPan, dTilt) => put((pan ?? 0) + dPan * degree, (tilt ?? 90 * degree) + dTilt * degree);
   node.addEventListener("keydown", event => {
-    const step = event.shiftKey ? 10 : event.altKey ? .1 : 1, by = {ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, step], ArrowDown: [0, -step]}[event.key];
-    if (!by) return;
+    // Keys of the number pad: the direction in which they lie. 5 is the middle.
+    const pad = {Numpad8: -90, Numpad9: -45, Numpad6: 0, Numpad3: 45, Numpad2: 90, Numpad1: 135, Numpad4: 180, Numpad7: -135}[event.code];
+    const step = event.shiftKey ? 10 : event.altKey || event.ctrlKey || event.metaKey ? .1 : 1, by = {ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, step], ArrowDown: [0, -step]}[event.key];
+    if (pad === undefined && event.code !== "Numpad5" && !by) return;
     event.preventDefault();
     event.stopPropagation();
-    nudge(...by);
+    if (event.code === "Numpad5") put(pan ?? 0, 0);
+    else if (pad !== undefined) put(panAt(pad * degree), Math.abs(tilt ?? 0) < 5 * degree ? 45 * degree : Math.abs(tilt));
+    else nudge(...by);
   });
-  node.addEventListener("wheel", event => { event.preventDefault(); const step = event.altKey ? .2 : 2; nudge(event.shiftKey ? -Math.sign(event.deltaY || event.deltaX) * step : 0, event.shiftKey ? 0 : -Math.sign(event.deltaY) * step); }, {passive: false});
+  // The wheel turns pan, with Ctrl or Cmd tilt; Shift is faster, Alt slower.
+  node.addEventListener("wheel", event => { event.preventDefault(); const step = -Math.sign(event.deltaY || event.deltaX) * (event.altKey ? .2 : event.shiftKey ? 10 : 2); nudge(event.ctrlKey || event.metaKey ? 0 : step, event.ctrlKey || event.metaKey ? step : 0); }, {passive: false});
   show();
-  return {node, nudge, put, move, get busy() { return drag.busy; }, get value() { return {pan: pan ?? 0, tilt: tilt ?? 90 * degree}; },
+  const read = () => ({pan: pan ?? 0, tilt: tilt ?? 90 * degree});
+  return {node, nudge, put, move, get busy() { return drag.busy; }, get value() { return read(); }, get limits() { return limit; },
+    /** Same direction, a full turn of pan further. */
+    get otherPan() { return otherPan(read().pan, limit.pan); },
+    /** Same direction with the head tilted to its other side. */
+    turnOver() { const next = otherTilt(read(), limit.pan); put(next.pan, next.tilt); },
     set(next, view = {}) {
+      if (view.limits) limit = view.limits;
       if (drag.busy) return;
       const same = (next?.pan ?? null) === pan && (next?.tilt ?? null) === tilt && (view.home ?? home) === home && Boolean(view.flip) === flip;
-      if (view.limits) limit = view.limits;
       if (same) return;
       pan = next?.pan ?? null; tilt = next?.tilt ?? null; home = view.home ?? home; flip = Boolean(view.flip);
       show();
     }};
 }
+/** Entries for the right-click menu of a position dial. */
+export const dialMenu = dial => [
+  ["Pan-Vorzeichen wechseln (gleiche Richtung)", () => dial.put(dial.otherPan, dial.value.tilt), {disabled: dial.otherPan === null}],
+  ["Tilt-Vorzeichen wechseln (gleiche Richtung)", () => dial.turnOver()],
+  null,
+  ["Auf die andere Seite kippen", () => dial.put(dial.value.pan, -dial.value.tilt)],
+  ["Grundstellung", () => dial.put(0, 0)]
+];

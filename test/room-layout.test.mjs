@@ -3,7 +3,7 @@ import {test} from "node:test";
 import {alignItems, clampMove, distributeItems, groupBounds, itemBounds, itemsInside, layerOf, normalizePlanView, planLayers, snapMove} from "../public/room-layout.mjs";
 import {createObject, interfaceRouteObjects, normalizeRoom, objectKindIds, objectMeters, searchRoomObjects} from "../public/room-model.mjs";
 import {localize} from "../public/i18n.mjs";
-import {demoProject} from "../public/demo-project.mjs";
+import {demoProject} from "./demo-project.mjs";
 import {newLight, restoreProject} from "../public/show-model.mjs";
 import {outputUniverseLevels} from "../public/universe-output.mjs";
 

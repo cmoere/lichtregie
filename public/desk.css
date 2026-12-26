@@ -193,18 +193,29 @@
 #lps .dk-dial svg { display:block; width:100%; height:100%; }
 #lps .dk-position .dk-dial { height:100%; max-height:clamp(150px,18vh,200px); }
 #lps .dk-dial:focus-visible .dk-dial-edge { stroke:#5cb0ff; stroke-width:2; }
+#lps .dk-dial { --turn:#c9c9d1; }
+#lps :is(.dk-dial,.dk-range)[data-side=plus] { --turn:#30d158; } #lps :is(.dk-dial,.dk-range)[data-side=minus] { --turn:#ff5147; }
+#lps .dk-dial[data-other=true] { --turn:#dcdce4; } #lps .dk-dial[data-other=true][data-side=plus] { --turn:#a4efb8; } #lps .dk-dial[data-other=true][data-side=minus] { --turn:#ffb5af; }
 #lps .dk-dial-edge { fill:#0b0b0e; fill-opacity:.62; stroke:#ffffff40; stroke-width:1; }
-#lps .dk-dial-face { fill:#45454d; fill-opacity:.55; }
-#lps .dk-dial-marks line { stroke:#ffffff8c; stroke-width:1; }
-#lps .dk-dial-cross { stroke:#ffffff2e; stroke-width:1; fill:none; }
-#lps .dk-dial-home { fill:#ffffffb3; }
-#lps .dk-dial-cone { fill:#30d158; fill-opacity:.5; }
-#lps .dk-dial[data-beyond=true] .dk-dial-cone { fill:#9fe8b2; fill-opacity:.5; }
-#lps .dk-dial-hand { fill:#30d158; stroke:#fff; stroke-width:2; }
+#lps .dk-dial-face { fill:#4c4c55; fill-opacity:.6; }
+#lps .dk-dial-grid { stroke:#ffffff30; stroke-width:1; fill:none; }
+#lps .dk-dial-grid .dk-dial-axis { stroke:#fffc; stroke-width:1.6; }
+#lps .dk-dial-grid .dk-dial-hub { fill:#0b0b0e; stroke:#ffffff80; }
+#lps .dk-dial-grid .dk-dial-home { fill:#fff; stroke:none; }
+#lps .dk-dial-sweep { fill:none; stroke:var(--turn); stroke-width:3.5; stroke-linecap:round; opacity:.85; }
+#lps .dk-dial-cone { fill:var(--turn); fill-opacity:.42; }
+#lps .dk-dial-hand { fill:var(--turn); stroke:#fff; stroke-width:2; }
+#lps .dk-range { --turn:#c9c9d1; position:relative; height:18px; min-width:0; touch-action:none; cursor:ew-resize; outline:none; }
+#lps .dk-range::before { content:""; position:absolute; inset:5px 0 9px; border-radius:2px; background:light-dark(#00000024,#ffffff26); }
+#lps .dk-range-marks { position:absolute; inset:5px 0 9px; background:repeating-linear-gradient(to right,light-dark(#00000059,#ffffff59) 0 1px,transparent 1px var(--range-step)); background-position:50% 0; }
+#lps .dk-range-fill { position:absolute; top:5px; height:4px; background:var(--turn); }
+#lps .dk-range-grip { position:absolute; top:8px; width:0; height:0; margin-left:-6px; border:6px solid transparent; border-top:0; border-bottom:9px solid var(--turn); filter:drop-shadow(0 0 1px #000a); }
+#lps .dk-range:focus-visible { box-shadow:0 0 0 2px light-dark(#0a7aff99,#5cb0ffb3); border-radius:4px; }
+#lps .dk-axis { display:grid; grid-template-columns:22px minmax(0,1fr) 62px; align-items:center; gap:7px; font-size:12px; }
+#lps .dk-axis input { width:62px; min-width:0; padding:0 7px; text-align:right; appearance:textfield; } #lps .dk-axis input::-webkit-inner-spin-button { display:none; }
+#lps .dk-position-quick { display:flex; gap:5px; } #lps .dk-position-quick button { flex:1; min-width:0; padding:0 5px; }
 #lps .dk-dial[data-empty=true] .dk-dial-hand { opacity:.3; }
-#lps .dk-position-side { display:grid; align-content:start; gap:7px; width:122px; overflow:auto; }
-#lps .dk-position-side > label:not(.lk-check,.lk-field) { display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:12px; }
-#lps .dk-position-side input[type=number] { width:74px; text-align:right; }
+#lps .dk-position-side { display:grid; align-content:start; gap:7px; width:196px; overflow:hidden auto; }
 #lps .dk-narrow { min-width:62px; }
 #lps .dk-narrow > header { justify-content:flex-start; }
 #lps .dk-shutter { width:206px; align-content:start; }
@@ -480,7 +491,7 @@
   #lps .dk-color > .dk-row { display:grid; grid-template-columns:repeat(3,auto); grid-template-rows:auto minmax(0,1fr); gap:12px 9px; justify-content:start; }
   #lps .dk-color .dk-ring { height:auto; width:clamp(150px,20vh,230px); } #lps .dk-color .dk-slim-wrap { grid-row:1/-1; } #lps .dk-color .dk-slim-wrap:nth-child(2) { grid-column:2; } #lps .dk-color .dk-slim-wrap:nth-child(3) { grid-column:3; }
   #lps .dk-color .dk-colors { grid-column:1; grid-row:2; grid-template-columns:repeat(auto-fill,22px); grid-auto-rows:22px; width:clamp(150px,20vh,230px); } #lps .dk-color button.lk-swatch { width:22px; height:22px; }
-  #lps .dk-position > .dk-row { display:grid; grid-template-rows:auto minmax(0,1fr); justify-items:center; } #lps .dk-position .dk-dial { height:auto; width:clamp(150px,18vh,200px); } #lps .dk-position-side { width:196px; grid-template-columns:repeat(2,minmax(0,1fr)); overflow:hidden auto; } #lps .dk-position-side > :is(.lk-check,.lk-field) { grid-column:1/-1; } #lps .dk-position-side > label:not(.lk-check,.lk-field) { gap:4px; } #lps .dk-position-side input[type=number] { width:58px; padding:0 3px 0 5px; } #lps .dk-position-side > label small { white-space:nowrap; } #lps .dk-position-side > button { padding:0 4px; font-size:11.5px; }
+  #lps .dk-position > .dk-row { display:grid; grid-template-rows:auto minmax(0,1fr); justify-items:center; } #lps .dk-position .dk-dial { height:auto; width:clamp(150px,18vh,200px); } #lps .dk-position .dk-dial { width:clamp(170px,21vh,230px); max-height:none; }
 }
 
 /* Live: controls on single buttons, cue list with skip marks, times and a fader by hand */

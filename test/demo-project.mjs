@@ -1,8 +1,8 @@
 // Demo project for the start page: a small church setup with front light, stage washes and
 // two dimmer channels, plus scenes for a typical service. Built from the simple built-in
 // profiles so it runs without any device library.
-import {newLight, profileChannels} from "./show-model.mjs";
-import {defaultUniverses} from "./patch-model.mjs";
+import {newLight, profileChannels} from "../public/show-model.mjs";
+import {defaultUniverses} from "../public/patch-model.mjs";
 
 const rig = [
   ["Front links", "dimmerRgb", 1, 14, 70], ["Front Mitte links", "dimmerRgb", 5, 38, 74], ["Front Mitte rechts", "dimmerRgb", 9, 62, 74],

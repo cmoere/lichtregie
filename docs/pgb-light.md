@@ -16,8 +16,10 @@ Ohne geöffnetes Projekt zeigt PGB Light die **Projekte**: links **Neues Projekt
 - **Rechtsklick oder •••:** umbenennen (**F2**), Kopie anlegen, als Datei sichern, löschen. Das geöffnete Projekt schließt du vor dem Löschen.
 - **Pfeil neben „Zuletzt verwendet“:** wie viele Projekte gezeigt werden.
 - **Projekt schließen** (**☰ → Mehr**, im Programm auch **Cmd/Strg + W**) schaltet das Licht aus und führt zurück zu den Projekten. Ist Licht an, fragt PGB Light vorher. Cues mit **Beim Beenden aktivieren** laufen noch; Cues mit **Beim Start aktivieren** kommen beim nächsten Öffnen. Solange kein Projekt geöffnet ist, lösen auch MIDI, OSC und Stream Deck nichts aus.
-- **Demo-Projekt:** 8 Geräte (Front, Bühnen-Wash, Kanzel, Altar) und 9 Szenen für einen Gottesdienst – zum Ausprobieren, auch ohne angeschlossene Technik.
+- **Demo-Projekt:** 25 Geräte nach echten Geräteprofilen (Frontlicht, Moving Heads, PARs, LED-Bars, Blinder, Saallicht), gezeichnete Bühne, Farben, Positionen, Gobos, Effekte und zwei Live-Seiten – zum Ausprobieren, auch ohne angeschlossene Technik.
 - **Gottesdienst:** erstellt das Gottesdienst-Projekt der Gemeinde aus der mitgelieferten Lightkey-Datei (46 Geräte, Presets, Cues und beide Live-Seiten). Es ist **schreibgeschützt**: Cues, Presets und Szenen lassen sich abspielen und auf DMX ausgeben, Geräte, Patch und Programmierung aber nicht ändern. Für Änderungen legst du mit Rechtsklick eine Kopie an.
+
+**Begrüßung und Jahreszeit:** Über den Projekten begrüßt dich PGB Light mit deinem Vornamen aus **Einstellungen → Dein Name**. Im Hintergrund läuft eine ruhige Animation: Schnee im Winter mit Lichterkette bis Dreikönig, Feuerwerk an Silvester und Neujahr, Blüten im Frühling, Glühwürmchen im Sommer, Laub im Herbst. Unter **Einstellungen → Animation auf der Startseite** wählst du eine feste oder schaltest sie aus. Ist im Betriebssystem **Bewegung reduzieren** an, bleibt sie aus.
 
 **Vollbild:** Das Programm öffnet im Vollbild. **Ansicht → Vollbild** oder das Symbol rechts oben wechselt zum Fenster. Unter **Einstellungen → Desktop-Betrieb → Im Vollbild öffnen** schaltest du es dauerhaft ab.
 
@@ -335,3 +337,16 @@ Grenzen:
 - **Cuelisten:** Ihr Dateiformat ist nicht dokumentiert. Prüfe Reihenfolge und Zeiten nach dem Import.
 
 Grundlage des Imports ist die inoffizielle Formatbeschreibung [Lightkey-Skill](https://github.com/jimhoggey/Lightkey-Skill) (MIT-Lizenz).
+
+## Raster und Moving Heads im Lichtpult
+
+**Raster:** Beim Bearbeiten der Bühne und der Live-Seiten zeigt das Raster-Symbol Punkte, an denen beim Ziehen alles einrastet: Geräte, Objekte, Ecken und Größen. Liegt eine Kante oder Mitte eines Nachbarn ganz nah, rastet es dort ein. Im Menü wählst du **Fein**, **Mittel** oder **Grob**, schaltest das Einrasten ab oder setzt die Auswahl aufs Raster. **Strg/Cmd** beim Ziehen bewegt frei, **Umschalt** auf der Bühne nur gerade. Unter **Bühne und Raum** gilt das Raster auch beim Ändern der Größe und in 3D; dort bewegt **Alt** frei.
+
+**Position (Pan und Tilt):** Im Kreis ist die Richtung Pan und der Abstand zur Mitte Tilt. Der weiße Strich zeigt die Grundstellung, der Bogen am Rand, wie weit sich der Kopf gedreht hat. Rot steht für negatives, Grün für positives Pan, hell für negatives Tilt.
+
+- Ziehen richtet aus und rastet alle 45° ein. **Umschalt:** nur Pan. **Alt/Cmd:** nur Tilt, auch über die Mitte hinweg. **Strg:** ohne Rasten.
+- Die Skalen darunter ändern nur Pan oder nur Tilt; Doppelklick setzt auf 0°.
+- **Pfeiltasten** 1°, mit **Umschalt** 10°, mit **Alt** 0,1°. **Nummernblock:** Richtung wie die Lage der Taste. **Mausrad:** Pan, mit **Strg/Cmd** Tilt.
+- **Rechtsklick:** Vorzeichen von Pan oder Tilt wechseln (gleiche Richtung, andere Drehung), kippen, Grundstellung.
+- Bei mehreren Köpfen wählt das Zielsymbol, ob alle dieselben Winkel bekommen, in dieselbe Richtung zeigen oder ihre Unterschiede behalten.
+- Ausgewählte Köpfe zeigen in der Vorschau mit gestrichelten Linien, wohin sie zeigen, auch wenn ihr Licht aus ist.

@@ -347,6 +347,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     onDrop: ({key, file, x, y}) => { if (isLocked()) return; if (file) void stageTools.addPicture(file, {x, y}); else stageTools.add(key, {x, y}); },
     onHome: (uuids, home) => { ownStage(); for (const uuid of uuids) program.stage.items[uuid] = {...program.stage.items[uuid], home: Math.round(home * 1000) / 1000}; persist(); render(); },
     raster: () => desk.raster.stage,
+    onDialMenu: (event, entries) => { if (!isLocked()) openContextMenu(root, event, entries); },
     onEditing: on => { stageRaster.hidden = !on; stageButton.setAttribute("aria-pressed", String(on)); stageButton.lastChild.textContent = localize(on ? "Fertig" : "Bühne bearbeiten"); if (on) editing = false; else { keysShown = ""; corner.replaceChildren(); } render(); }});
   /** Keeps a changed stage: objects of the drawing (null: unchanged) and fixtures with a new place, size or direction. */
   function placeStage({objects, items}) {
@@ -1162,7 +1163,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     if (tab === "live" && editing) return ["Live-Seite bearbeiten", [[["Klick"], "Einstellungen zeigen"], [["⇧", "Klick"], "Mehrere wählen"], [["↑", "↓", "←", "→"], "Verschieben"], [[primary, "C"], "Kopieren"], [[primary, "V"], "Einfügen"], [[primary, "D"], "Duplizieren"], [["Entf"], "Löschen"], [["E"], "Fertig"]]];
     if (tab === "live") return ["Live", [...(firstCuelist() ? [[["Leertaste"], "Nächster Cue"], [["⇧", "⏎"], "Voriger Cue"]] : []), [["1", "–", "9"], "Live-Seite wählen"], [["⇧", "B"], "Tempo klopfen"], [[primary, "D"], "Design öffnen"], [[primary, "B"], "Blind"], [[primary, "."], "Freeze"], [["⇧", "⌫"], "Alle Cues aus"], [["E"], "Seite bearbeiten"]]];
     if (!selection.size) return ["Vorschau", [[["Klick"], "Gerät wählen"], [["Ziehen"], "Mehrere wählen"], [[primary, "A"], "Alle wählen"], [["P", "1", "2"], "Kurznamen tippen"], [[alt, wheel], "Zoom"], [["Leertaste", "Ziehen"], "Verschieben"], [[primary, "L"], "Live öffnen"]]];
-    const change = {dimmer: [[["↑", "↓"], "Heller, dunkler"], [["0", "–", "100"], "Wert tippen"]], zoom: [[["↑", "↓"], "Größer, kleiner"], [["0", "–", "100"], "Wert tippen"]], color: [[["↑", "↓"], "Farbton"], [["←", "→"], "Sättigung"]], position: [[["←", "→"], "Pan"], [["↑", "↓"], "Tilt"], [["⇧", "Pfeil"], "10°-Schritte"]]}[design.active] ?? [];
+    const change = {dimmer: [[["↑", "↓"], "Heller, dunkler"], [["0", "–", "100"], "Wert tippen"]], zoom: [[["↑", "↓"], "Größer, kleiner"], [["0", "–", "100"], "Wert tippen"]], color: [[["↑", "↓"], "Farbton"], [["←", "→"], "Sättigung"]], position: [[["←", "→"], "Pan"], [["↑", "↓"], "Tilt"], [["⇧", "Pfeil"], "10°-Schritte"], [["Nummernblock"], "Richtung"], [["⇧", "Ziehen"], "Nur Pan"], [[alt, "Ziehen"], "Nur Tilt"]]}[design.active] ?? [];
     return ["Design", [...change, ...design.keys.map(([letter, title]) => [[letter], title]), ...(stage.items.some(item => item.moving && selection.has(item.uuid)) ? [[["Halten"], "Position in der Vorschau"]] : []),
       [[mac ? "⌘" : "⇧", wheel], "Dimmer"], ...(design.active ? [[["Entf"], "Wert zurücknehmen"]] : []), [["Esc"], "Auswahl aufheben"]]];
   }

@@ -6,7 +6,7 @@ import {describeRig, draftChanges, keywordDraft, moodOf, normalizeDraft} from ".
 import {cleanItems, parseOrder, planScenes} from "../public/service-order.mjs";
 import {checkProject} from "../public/project-check.mjs";
 import {boxAround, findLabels, findWalls, straighten} from "../public/floor-plan.mjs";
-import {demoProject as demo} from "../public/demo-project.mjs";
+import {demoProject as demo} from "./demo-project.mjs";
 import {restoreProject} from "../public/show-model.mjs";
 
 const demoProject = () => restoreProject(demo());

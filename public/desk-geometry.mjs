@@ -17,9 +17,22 @@ export function nearestTurn(angle, current, limit) {
   for (let k = -3; k <= 3; k++) {
     const value = angle + k * turn;
     if (Math.abs(value) > limit + 1e-9) continue;
-    if (best === null || Math.abs(value - current) < Math.abs(best - current)) best = value;
+    // About equally far both ways: the one closer to the home position.
+    const gain = best === null ? turn : Math.abs(best - current) - Math.abs(value - current);
+    if (Math.abs(gain) < .07 ? Math.abs(value) < Math.abs(best) : gain > 0) best = value;
   }
   return best ?? clamp(current, -limit, limit);
+}
+
+/** The other pan that points the same way, a full turn further (-60° and +300°); null when the head cannot turn that far. */
+export function otherPan(pan, limit) {
+  const next = pan > 0 ? pan - turn : pan + turn;
+  return Math.abs(next) <= limit + 1e-9 ? next : null;
+}
+/** The same direction with the head tilted to its other side: half a turn of pan and the opposite tilt. */
+export function otherTilt({pan, tilt}, limit) {
+  const next = pan > 0 ? pan - Math.PI : pan + Math.PI;
+  return {pan: Math.abs(next) <= limit + 1e-9 ? next : pan - Math.sign(next) * Math.PI, tilt: -tilt};
 }
 
 /** Bodies the preview can draw. */
@@ -201,12 +214,3 @@ export function snapValue(value, lines, {reach = 0, grid = 0} = {}) {
   return line ?? (grid > 0 ? Math.round(value / grid) * grid : value);
 }
 
-export function snapPoint(point, others, reach) {
-  const result = {...point, guides: []};
-  for (const axis of ["x", "y"]) {
-    let best = null;
-    for (const other of others) { const gap = Math.abs(other[axis] - point[axis]); if (gap <= reach && (!best || gap < best.gap)) best = {gap, value: other[axis]}; }
-    if (best) { result[axis] = best.value; result.guides.push([axis, best.value]); }
-  }
-  return result;
-}

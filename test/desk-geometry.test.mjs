@@ -1,12 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {beamOf, fitView, headAngle, headPan, nearestTurn, neighbour, placeLabels, planDrawings, snapPoint, stageItems, stageTint, wrapAngle} from "../public/desk-geometry.mjs";
+import {beamOf, fitView, headAngle, headPan, nearestTurn, neighbour, normalizeRaster, otherPan, otherTilt, placeLabels, planDrawings, snapBox, snapValue, stageItems, stageTint, wrapAngle} from "../public/desk-geometry.mjs";
 import {closeGaps, inkOn, roundCorners} from "../public/desk-live.mjs";
 import {importLightkeyProject, readStage} from "../public/lightkey-import.mjs";
 import {mergePrograms} from "../public/desk-convert.mjs";
 import {createLightkeyEngine} from "../public/lightkey-engine.mjs";
 
+const degree = Math.PI / 180;
 const near = (a, b, message) => assert.ok(Math.abs(a - b) < 1e-6, `${message ?? ""} ${a} ≠ ${b}`);
 const bytes = new Uint8Array(readFileSync(new URL("../public/vorlagen/PGB-Gottesdienst.lightkeyproj", import.meta.url)));
 
@@ -82,7 +83,6 @@ test("Namen, Nachbarn, Einrasten und Fensterfarbe", () => {
   assert.equal(neighbour(items, items[0], "ArrowRight"), items[1]);
   assert.equal(neighbour(items, items[0], "ArrowDown"), items[3]);
   assert.equal(neighbour(items, items[0], "ArrowLeft"), null);
-  assert.deepEqual(snapPoint({x: 11, y: 50}, [{x: 10, y: 0}, {x: 12.5, y: 90}], 3), {x: 10, y: 50, guides: [["x", 10]]});
   assert.equal(stageTint({a: {intensity: 1, color: [1, 1, 1]}}), null, "Weiß färbt das Fenster nicht");
   assert.deepEqual(stageTint({a: {intensity: 1, color: [0, 0, .5]}, b: {intensity: 0, color: [1, 0, 0]}}), [0, 0, 1]);
 });
@@ -107,4 +107,26 @@ test("Eine Eigenschaft zurücknehmen lässt die anderen stehen", () => {
   assert.deepEqual([engine.preview().values.A.intensity, engine.preview().values.A.color], [undefined, [1, 0, 0]]);
   engine.clearOverride("A", "Color");
   assert.equal(engine.overrides().size, 0);
+});
+
+test("Raster: neben einem Nachbarn einrasten, sonst auf dem Raster", () => {
+  const others = [{x: 100, y: 50, point: true}, {x: 200, y: 80, width: 40, height: 10}];
+  assert.deepEqual(snapBox({x: 98, y: 13, point: true}, others, {reach: 3, grid: 6}), {dx: 2, dy: -1, guides: [["x", 100]]});
+  assert.deepEqual(snapBox({x: 91, y: 13, point: true}, others, {reach: 3, grid: 6}), {dx: -1, dy: -1, guides: []});
+  // Edge to edge: 160 + 20 = 180 is the left edge of the bar.
+  assert.equal(snapBox({x: 159, y: 80, width: 40, height: 10}, others, {reach: 3, grid: 0}).dx, 1);
+  assert.deepEqual(snapBox({x: 98, y: 400, point: true}, others, {reach: 3, near: 50, grid: 0}), {dx: 0, dy: 0, guides: []}, "weit entfernte zählen nicht");
+  assert.equal(snapValue(17, [18], {reach: 2, grid: 6}), 18);
+  assert.equal(snapValue(16, [], {grid: 6}), 18);
+  assert.deepEqual(normalizeRaster({step: "riesig", snap: false}), {snap: false, show: true, step: "middle"});
+});
+
+test("Pan und Tilt: verschiedene Winkel, gleiche Richtung", () => {
+  const near = (value, wanted) => assert.ok(Math.abs(value - wanted * degree) < 1e-9, `${value / degree} statt ${wanted}`);
+  near(otherPan(-120 * degree, 270 * degree), 240);
+  assert.equal(otherPan(-60 * degree, 270 * degree), null, "300° sind mehr, als der Kopf kann");
+  near(otherPan(-60 * degree, 315 * degree), 300);
+  const over = otherTilt({pan: -60 * degree, tilt: 45 * degree}, 270 * degree);
+  near(over.pan, 120); near(over.tilt, -45);
+  near(nearestTurn(90 * degree, -90.1 * degree, 270 * degree), 90);
 });

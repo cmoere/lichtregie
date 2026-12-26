@@ -1,7 +1,7 @@
 import {button, el, iconButton, named} from "./lightkey-ui.mjs";
 import {localize} from "./i18n.mjs";
 import {beamOf, fitView, headAngle, iconSize, neighbour, placeLabels, planDrawings, rasterSteps, snapBox, snapValue, stageItems} from "./desk-geometry.mjs";
-import {angleText, positionDial} from "./desk-dials.mjs";
+import {angleText, dialMenu, positionDial, rangeScale} from "./desk-dials.mjs";
 import {figure, figures, truss} from "./desk-figures.mjs";
 import {drawBody, drawMarks, isFlat, isLong, isWide} from "./desk-bodies.mjs";
 import {arcPoints, bendObject, hitObject, moveObject, normalizeObjects, resizeObject, toLocal, turnObject} from "./desk-objects.mjs";
@@ -72,7 +72,7 @@ export function visibleColor(value, plain = false) {
 
 /** selection() returns the ordered Set, select(Set) stores it; values are read with paint(). */
 export function createStage({host, getProgram, getFixtures, getObjects, getRoom, cellsOf, selection, select, selectable, marked = () => false,
-  onOpen = () => {}, onMenu = () => {}, onScroll = () => {}, onPosition = () => {}, onStage = () => {}, onHome = () => {}, onEditing = () => {}, onObjects = () => {}, onDrop = () => {}, onText = () => {}, raster = () => ({snap: false, show: false, step: "middle"})}) {
+  onOpen = () => {}, onMenu = () => {}, onScroll = () => {}, onPosition = () => {}, onStage = () => {}, onHome = () => {}, onEditing = () => {}, onObjects = () => {}, onDrop = () => {}, onText = () => {}, onDialMenu = () => {}, raster = () => ({snap: false, show: false, step: "middle"})}) {
   const node = el("section", "", "lk-preview");
   node.setAttribute("aria-label", localize("Vorschau der Bühne"));
   const canvas = document.createElement("canvas"), context = canvas.getContext("2d");
@@ -266,6 +266,8 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
     for (const {item, value, cells, level, color} of lit) {
       const x = map.x(item.x), y = map.y(item.y), size = px(item), way = item.hidden ? null : beamOf(item, value, level), bright = level ** .7;
       if (level > .004 && !isLong(item.kind)) glow(x, y, size * (item.away ? 3.4 : 2.1), color, bright * (item.away ? .8 : .62));
+      // A chosen moving head shows where it points even while its light is off.
+      if (!way && item.moving && !item.hidden && selection().has(item.uuid)) aimLine(x, y, beamOf(item, value, 1) ?? beamOf(item, {...value, shutter: 1}, 1), size);
       if (!way) continue;
       const length = way.length * Math.max(iconSize * 8.5 * map.scale, size * 5.5);
       if (isLong(item.kind) || isFlat(item.kind) && cells) {
@@ -285,6 +287,14 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
   }
   const mix = cells => { const sum = [0, 0, 0]; let weight = 0; for (const {level, color} of cells) { for (let axis = 0; axis < 3; axis++) sum[axis] += color[axis] * level; weight += level; } return weight > 0 ? sum.map(value => value / weight) : cells[0].color; };
 
+  function aimLine(x, y, way, size) {
+    const far = way.length * Math.max(iconSize * 8.5 * map.scale, size * 5.5), wide = way.spread / 2, from = size * .55;
+    context.save();
+    context.globalCompositeOperation = "source-over"; context.globalAlpha = .75; context.strokeStyle = "#fff"; context.lineWidth = 1.2; context.setLineDash([5, 4]);
+    for (const side of [-wide, wide]) { context.beginPath(); context.moveTo(x + Math.cos(way.angle) * from, y + Math.sin(way.angle) * from); context.lineTo(x + Math.cos(way.angle + side) * far, y + Math.sin(way.angle + side) * far); context.stroke(); }
+    context.setLineDash([]); context.beginPath(); context.arc(x, y, far, way.angle - wide, way.angle + wide); context.globalAlpha = .5; context.stroke();
+    context.restore();
+  }
   /** Lens in the colour of the light: dark glass when the light is off. */
   const lens = (color, level) => css([.2, .2, .23].map((dark, axis) => dark + (color[axis] - dark) * clamp(level ** .55)));
   function body({item, value, cells, level, color}) {
@@ -574,6 +584,7 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
   }
 
   /* ---------- position in the preview ---------- */
+  const limitsOf = uuid => { const map = getProgram().fixtures[uuid]?.map ?? {}; return {pan: (map.pan?.range || 540) / 2 * degree, tilt: Math.max(135, (map.tilt?.range || 270) / 2) * degree}; };
   const hud = (() => {
     const box = el("div", "", "dk-hud"), panel = el("div", "", "dk-hud-panel"), pan = el("output"), tilt = el("output");
     box.hidden = true;
@@ -581,12 +592,14 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
     const reading = (label, output) => { const row = el("span"); row.append(el("small", label), output); return row; };
     const set = change => { const value = {...dial.value, ...change(dial.value)}; dial.put(value.pan, value.tilt); };
     const row = el("div", "", "dk-hud-row");
+    const scales = {pan: rangeScale({label: "Pan", onInput: value => set(() => ({pan: value}))}), tilt: rangeScale({label: "Tilt", onInput: value => set(() => ({tilt: value}))})};
+    dial.node.addEventListener("contextmenu", event => onDialMenu(event, dialMenu(dial)));
     row.append(button("0°", () => set(() => ({pan: 0}))), button("180°", () => set(({pan}) => ({pan: pan > 0 ? pan - Math.PI : pan + Math.PI}))), button("Kippen", () => set(({tilt}) => ({tilt: -tilt}))));
     row.children[0].title = localize("Pan auf die Grundstellung"); row.children[1].title = localize("Pan um eine halbe Drehung"); row.children[2].title = localize("Kopf auf die andere Seite kippen, gleiche Richtung wie Pan 180°");
-    panel.append(el("b", "Position"), reading("Pan", pan), reading("Tilt", tilt), row);
+    panel.append(el("b", "Position"), reading("Pan", pan), scales.pan.node, reading("Tilt", tilt), scales.tilt.node, row);
     box.append(dial.node, panel);
     host.append(box);
-    const show = value => { pan.textContent = angleText(value.pan); pan.dataset.sign = String(Math.sign(Math.round(value.pan * 100))); tilt.textContent = angleText(value.tilt); };
+    const show = value => { pan.textContent = angleText(value.pan); pan.dataset.sign = String(Math.sign(Math.round(value.pan * 100))); tilt.textContent = angleText(value.tilt); tilt.dataset.sign = String(Math.sign(Math.round(value.tilt * 100))); scales.pan.set(value.pan, dial.limits.pan); scales.tilt.set(value.tilt, dial.limits.tilt); };
     document.addEventListener("pointerdown", event => { if (!box.hidden && !box.contains(event.target) && !node.contains(event.target)) api.close(); });
     box.addEventListener("keydown", event => { if (event.key === "Escape" || event.key === "Enter") { event.preventDefault(); event.stopPropagation(); api.close(); node.focus({preventScroll: true}); } });
     const api = {
@@ -595,7 +608,7 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
         const item = byId(uuid);
         if (!item?.moving || !map) return;
         const value = last.values[uuid] ?? {}, now = {pan: value.pan ?? 0, tilt: value.tilt ?? Math.PI / 2};
-        dial.set(now, {home: item.home, flip: item.flip});
+        dial.set(now, {home: item.home, flip: item.flip, limits: limitsOf(uuid)});
         show(now);
         const outer = host.getBoundingClientRect(), inner = node.getBoundingClientRect(), half = 100;
         const x = clamp(inner.left - outer.left + map.x(item.x), half + 4, outer.width - half - 4), y = clamp(inner.top - outer.top + map.y(item.y), half + 4, outer.height - half - 4);
