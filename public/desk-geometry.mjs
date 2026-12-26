@@ -170,6 +170,37 @@ export function stageTint(values, master = 1) {
 }
 
 /** Lines up a dragged point with other points: {x, y, guides: [["x"|"y", value]]}. */
+/** Steps of the raster in the desk: the stage in its own units, a Live page in its points. */
+export const rasterSteps = Object.freeze({stage: {fine: 3, middle: 6, coarse: 12}, live: {fine: 5, middle: 10, coarse: 20}});
+/** Settings of a raster; anything unknown falls back to a visible raster of middle size. */
+export const normalizeRaster = value => ({snap: value?.snap !== false, show: value?.show !== false, step: Object.hasOwn(rasterSteps.stage, value?.step ?? "") ? value.step : "middle"});
+
+/**
+ * Correction for something that is being moved. box: where it would lie {x, y, width, height} (x, y is the middle),
+ * others: what it can line up with (the same, point: only its middle counts), reach: how close a line has to be,
+ * near: only things this close count, grid: size of the raster (0: none). A neighbour within reach goes first, else the raster.
+ */
+export function snapBox(box, others, {reach = 0, near = Infinity, grid = 0, anchor = box} = {}) {
+  const result = {dx: 0, dy: 0, guides: []};
+  const lines = (item, axis, size) => item.point || !item[size] ? [item[axis]] : [item[axis], item[axis] - item[size] / 2, item[axis] + item[size] / 2];
+  const close = others.filter(other => Math.abs(other.x - box.x) - (other.width ?? 0) / 2 - (box.width ?? 0) / 2 <= near && Math.abs(other.y - box.y) - (other.height ?? 0) / 2 - (box.height ?? 0) / 2 <= near);
+  for (const [axis, size, key] of [["x", "width", "dx"], ["y", "height", "dy"]]) {
+    let best = null;
+    for (const other of close) for (const line of lines(other, axis, size)) for (const own of lines(box, axis, size)) {
+      const gap = line - own;
+      if (Math.abs(gap) <= reach && (!best || Math.abs(gap) < Math.abs(best.gap) - 1e-6)) best = {gap, line};
+    }
+    if (best) { result[key] = best.gap; result.guides.push([axis, best.line]); }
+    else if (grid > 0) result[key] = Math.round(anchor[axis] / grid) * grid - anchor[axis];
+  }
+  return result;
+}
+/** A single edge or point on the raster, or on a line of a neighbour within reach. */
+export function snapValue(value, lines, {reach = 0, grid = 0} = {}) {
+  const line = lines.filter(item => Math.abs(item - value) <= reach).sort((a, b) => Math.abs(a - value) - Math.abs(b - value))[0];
+  return line ?? (grid > 0 ? Math.round(value / grid) * grid : value);
+}
+
 export function snapPoint(point, others, reach) {
   const result = {...point, guides: []};
   for (const axis of ["x", "y"]) {

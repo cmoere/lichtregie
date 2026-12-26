@@ -1,6 +1,6 @@
 import {el} from "./lightkey-ui.mjs";
 import {localize} from "./i18n.mjs";
-import {elementsIn, guideLines, snapToNeighbours} from "./desk-edit.mjs";
+import {elementsIn, guideLines, neighbourPull} from "./desk-edit.mjs";
 
 /* Parts of the lighting desk window: the divider below the preview, labels that fit into their
    buttons, and moving live elements with the mouse. */
@@ -51,28 +51,28 @@ export function fitLabels(nodes, size = 13) {
   }
 }
 
-const snap = value => Math.round(value / 5) * 5;
-/** New rectangles while moving or resizing; members of a frame and other chosen elements move along. Pure, for tests. */
-export function movedItems(items, id, {dx, dy, resize = false, chosen = []}) {
+/**
+ * New rectangles while moving or resizing; members of a frame and other chosen elements move along.
+ * Edges within reach of a neighbour stick to it, otherwise the element goes to the raster (grid 0: free). Pure, for tests.
+ */
+export function movedItems(items, id, {dx, dy, resize = false, chosen = [], grid = 5, reach = 6}) {
   const item = items.find(entry => entry.id === id);
   if (!item?.rect) return new Map();
-  const {x, y, width, height} = item.rect;
+  const {x, y, width, height} = item.rect, cents = value => Math.round(value * 100) / 100, snap = value => grid ? Math.round(value / grid) * grid : Math.round(value);
   if (resize) {
-    const next = {x, y, width: Math.max(30, snap(width + dx)), height: Math.max(20, snap(height + dy))};
-    // The right and lower edge stick to neighbours, too.
-    const edge = {x: x + next.width, y: y + next.height, width: 0, height: 0};
-    const pull = snapToNeighbours([edge], items.filter(entry => entry !== item && entry.rect && entry.kind !== "frame").map(entry => entry.rect));
-    return new Map([[id, {...next, width: Math.max(30, next.width + pull.dx), height: Math.max(20, next.height + pull.dy)}]]);
+    // The right and lower edge stick to neighbours or to the raster.
+    const edge = {x: x + width + dx, y: y + height + dy, width: 0, height: 0};
+    const pull = neighbourPull([edge], items.filter(entry => entry !== item && entry.rect && entry.kind !== "frame").map(entry => entry.rect), reach);
+    const right = pull.dx === null ? snap(edge.x) : edge.x + pull.dx, low = pull.dy === null ? snap(edge.y) : edge.y + pull.dy;
+    return new Map([[id, {x, y, width: Math.max(30, cents(right - x)), height: Math.max(20, cents(low - y))}]]);
   }
   const ids = new Set([id, ...(chosen.includes(id) ? chosen : [])]);
   for (const entry of items) if (entry.kind === "frame" && ids.has(entry.id)) for (const member of entry.members ?? []) ids.add(member);
   const group = items.filter(entry => entry.rect && ids.has(entry.id));
   const left = Math.min(...group.map(entry => entry.rect.x)), top = Math.min(...group.map(entry => entry.rect.y));
-  const move = [snap(x + dx) - x, snap(y + dy) - y];
-  const pull = snapToNeighbours(group.filter(entry => entry.kind !== "frame").map(entry => ({...entry.rect, x: entry.rect.x + dx, y: entry.rect.y + dy})),
-    items.filter(entry => entry.rect && entry.kind !== "frame" && !ids.has(entry.id)).map(entry => entry.rect));
-  if (pull.dx) move[0] = Math.round((dx + pull.dx) * 100) / 100;
-  if (pull.dy) move[1] = Math.round((dy + pull.dy) * 100) / 100;
+  const pull = neighbourPull(group.filter(entry => entry.kind !== "frame").map(entry => ({...entry.rect, x: entry.rect.x + dx, y: entry.rect.y + dy})),
+    items.filter(entry => entry.rect && entry.kind !== "frame" && !ids.has(entry.id)).map(entry => entry.rect), reach);
+  const move = [pull.dx === null ? snap(x + dx) - x : cents(dx + pull.dx), pull.dy === null ? snap(y + dy) - y : cents(dy + pull.dy)];
   move[0] = Math.max(-left, move[0]); move[1] = Math.max(-top, move[1]);
   return new Map(group.map(entry => [entry.id, {...entry.rect, x: entry.rect.x + move[0], y: entry.rect.y + move[1]}]));
 }
@@ -80,7 +80,7 @@ export function movedItems(items, id, {dx, dy, resize = false, chosen = []}) {
 // The page is drawn anew after a click, so a double click is recognised here.
 let lastClick = {};
 /** Lets the elements of a live page be moved and resized while editing. */
-export function makeMovable(canvas, items, {zoom, chosen = () => new Set(), onSelect, onArea = () => {}, onDone, onRename = () => {}}) {
+export function makeMovable(canvas, items, {zoom, raster = () => 5, chosen = () => new Set(), onSelect, onArea = () => {}, onDone, onRename = () => {}}) {
   let drag = null, area = null, guides = [];
   /** Thin lines where the moved elements stand exactly in line with others. */
   const guide = rects => {
@@ -122,7 +122,9 @@ export function makeMovable(canvas, items, {zoom, chosen = () => new Set(), onSe
     if (drag?.id !== event.pointerId) return;
     const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
     if (!drag.rects && Math.hypot(dx, dy) < 4) return;
-    drag.rects = movedItems(items(), drag.item, {dx: dx / zoom(), dy: dy / zoom(), resize: drag.resize, chosen: [...chosen()]});
+    drag.rects = movedItems(items(), drag.item, {dx: dx / zoom(), dy: dy / zoom(), resize: drag.resize, chosen: [...chosen()],
+      // Ctrl or Cmd: without snapping.
+      ...(event.ctrlKey || event.metaKey ? {grid: 0, reach: 0} : {grid: raster(), reach: (raster() ? 4 : 7) / zoom()})});
     show(drag.rects);
     guide(drag.rects);
   });

@@ -447,7 +447,9 @@ function topView(host, controller) {
       controller.preview(drag.key, {rotation: ((angle % 360) + 360) % 360});
       return;
     }
-    if (drag.resize) controller.preview(drag.key, {w: Math.max(0.1, snap(o.w + dx * 2)), d: Math.max(0.1, snap(o.d + dy * 2))});
+    // The size follows the raster, too (both sides move, so the edges lie on half steps at the finest).
+    const {grid: size, snap: sticks} = controller.options(), sized = value => event.altKey ? value : sticks === false || !size ? snap(value) : Math.round(value / size) * size;
+    if (drag.resize) controller.preview(drag.key, {w: Math.max(0.1, sized(o.w + dx * 2)), d: Math.max(0.1, sized(o.d + dy * 2))});
     // The tolerance of the alignment guides is constant on screen.
     else controller.moveBy(drag.move, dx, dy, {free: event.altKey, tolerance: 7 * (base[2] / zoom) / (svg.clientWidth || 800) / scale});
   });
@@ -1003,7 +1005,8 @@ async function perspectiveView(host, controller) {
     if (drag?.id === event.pointerId) {
       const point = floorPoint(event, 0);
       if (!point) return;
-      const snap = value => event.altKey ? value : Math.round(value * 10) / 10;
+      const {grid: size, snap: sticks} = controller.options(), step = sticks === false || !size ? .1 : size;
+      const snap = value => event.altKey ? value : Math.round(value / step) * step;
       drag.moved = true;
       controller.preview(drag.key, {cx: snap(drag.original.cx + point[0] - drag.start[0]), cy: snap(drag.original.cy + point[1] - drag.start[1])});
       return;
@@ -1153,7 +1156,7 @@ export function createStageView(host, {onError, editable = false, onSelect, onCh
     },
     moveBy({items, others}, dx, dy, {free = false, tolerance = 0.1} = {}) {
       const {grid, snap} = last.options;
-      const result = free || snap === false ? {guides: []} : snapMove({items, others, dx, dy, grid, tolerance, room: last.room});
+      const result = free || snap === false ? {guides: []} : snapMove({items, others, dx, dy, grid, tolerance: tolerance * .55, near: 1, room: last.room});
       const [x, y] = free || snap === false ? clampMove(items, dx, dy, last.room) : [result.dx, result.dy];
       preview = {moves: items.map(item => roundMove({key: item.key, cx: item.cx + x, cy: item.cy + y})), guides: result.guides};
       renderer?.render(merged());

@@ -1,6 +1,6 @@
 import {button, el, iconButton, named} from "./lightkey-ui.mjs";
 import {localize} from "./i18n.mjs";
-import {beamOf, fitView, headAngle, iconSize, neighbour, placeLabels, planDrawings, snapPoint, stageItems} from "./desk-geometry.mjs";
+import {beamOf, fitView, headAngle, iconSize, neighbour, placeLabels, planDrawings, rasterSteps, snapBox, snapValue, stageItems} from "./desk-geometry.mjs";
 import {angleText, positionDial} from "./desk-dials.mjs";
 import {figure, figures, truss} from "./desk-figures.mjs";
 import {drawBody, drawMarks, isFlat, isLong, isWide} from "./desk-bodies.mjs";
@@ -72,7 +72,7 @@ export function visibleColor(value, plain = false) {
 
 /** selection() returns the ordered Set, select(Set) stores it; values are read with paint(). */
 export function createStage({host, getProgram, getFixtures, getObjects, getRoom, cellsOf, selection, select, selectable, marked = () => false,
-  onOpen = () => {}, onMenu = () => {}, onScroll = () => {}, onPosition = () => {}, onStage = () => {}, onHome = () => {}, onEditing = () => {}, onObjects = () => {}, onDrop = () => {}, onText = () => {}}) {
+  onOpen = () => {}, onMenu = () => {}, onScroll = () => {}, onPosition = () => {}, onStage = () => {}, onHome = () => {}, onEditing = () => {}, onObjects = () => {}, onDrop = () => {}, onText = () => {}, raster = () => ({snap: false, show: false, step: "middle"})}) {
   const node = el("section", "", "lk-preview");
   node.setAttribute("aria-label", localize("Vorschau der Bühne"));
   const canvas = document.createElement("canvas"), context = canvas.getContext("2d");
@@ -166,6 +166,7 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
     dirty = true;
     placeArrow();
     placeGrips();
+    placeRaster();
   }
   const layer = () => { const sheet = document.createElement("canvas"); sheet.width = canvas.width; sheet.height = canvas.height; const paint = sheet.getContext("2d"); paint.scale(dpr, dpr); return [sheet, paint]; };
 
@@ -376,9 +377,12 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
     if (press.kind === "fixture" || press.kind === "object") {
       if (!press.lead) return;
       let x = press.lead.x + dx / map.scale, y = press.lead.y + dy / map.scale;
+      if (event.shiftKey) { if (Math.abs(dx) > Math.abs(dy)) y = press.lead.y; else x = press.lead.x; }
       const moving = new Set(press.chosen.map(entry => entry.item)), others = [...items.filter(item => !moving.has(item)), ...(editing ? drawings.filter(item => !chosen.has(item.id)) : [])];
-      const snapped = event.metaKey || event.ctrlKey ? {x, y, guides: []} : snapPoint({x, y}, others, 4 / map.scale);
-      ({x, y} = snapped);
+      // Ctrl or Cmd: without snapping. What is dragged lines up with its neighbours, otherwise with the raster.
+      const lead = press.kind === "object" ? {x, y, width: press.objects.get(press.object).width, height: press.objects.get(press.object).height} : {x, y, ...reachOf(press.lead.item)};
+      const snapped = event.metaKey || event.ctrlKey ? {dx: 0, dy: 0, guides: []} : snapBox(lead, others.map(item => item.uuid ? {x: item.x, y: item.y, ...reachOf(item)} : item), snapping());
+      x += snapped.dx; y += snapped.dy;
       guides.replaceChildren(...snapped.guides.map(([axis, value]) => { const line = el("i"); line.dataset.axis = axis; line.style[axis === "x" ? "left" : "top"] = `${map[axis](value)}px`; return line; }));
       for (const entry of press.chosen) { entry.item.x = entry.x + x - press.lead.x; entry.item.y = entry.y + y - press.lead.y; Object.assign(entry.item.node.style, {left: `${map.x(entry.item.x) - entry.item.rx - 2}px`, top: `${map.y(entry.item.y) - entry.item.ry - 2}px`}); }
       if (chosen.size) { drawings = [...press.objects.values()].map(item => chosen.has(item.id) ? moveObject(item, x - press.lead.x, y - press.lead.y) : item); paintDrawings(); }
@@ -437,6 +441,20 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
   });
 
   /* ---------- objects of the stage ---------- */
+  /** Round fixtures count with their middle, bars and panels with their edges, too. */
+  const reachOf = item => isWide(item.kind) && !(item.rotation % 90) ? item.rotation % 180 ? {width: item.height, height: item.width} : {width: item.width, height: item.height} : {point: true};
+  const rasterSize = () => { const set = raster(); return editing && set.snap ? rasterSteps.stage[set.step] : 0; };
+  const snapping = () => { const grid = rasterSize(); return {grid, reach: (grid ? 4 : 7) / map.scale, near: 45 / map.scale}; };
+  /** Dots of the raster, always where things really snap. */
+  function placeRaster() {
+    const set = raster(), on = editing && map && set.show;
+    node.dataset.raster = String(Boolean(on));
+    if (!on) return;
+    let step = rasterSteps.stage[set.step] * map.scale;
+    while (step < 9) step *= 2;
+    node.style.backgroundSize = `${step}px ${step}px`;
+    node.style.backgroundPosition = `${map.x(0) - step / 2}px ${map.y(0) - step / 2}px`;
+  }
   const objectAt = at => [...drawings].reverse().find(item => hitObject(item, map.worldX(at.x), map.worldY(at.y), 4 / map.scale)) ?? null;
   /** Objects whose centre lies in a frame of the window. */
   const objectsIn = (a, b) => drawings.filter(item => { const x = map.x(item.x), y = map.y(item.y); return x >= Math.min(a.x, b.x) && x <= Math.max(a.x, b.x) && y >= Math.min(a.y, b.y) && y <= Math.max(a.y, b.y); }).map(item => item.id);
@@ -467,12 +485,16 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
     if (!round) { const [x, y] = onScreen(object?.points ? {...box, rotation: 0} : box, 0, -h - 20); add(x, y, {turn: "1"}, "Ziehen: drehen"); }
   }
   function pullGrip(at, event) {
-    const {grip, base, thing} = press, x = map.worldX(at.x), y = map.worldY(at.y), change = next => {
+    const {grip, base, thing} = press, free = event.metaKey || event.ctrlKey, size = free ? 0 : rasterSize(), change = next => {
       if (thing.item) { Object.assign(thing.item, {x: next.x, y: next.y, width: next.width, height: next.height, rotation: next.rotation ?? 0}); const turned = thing.item.rotation * degree, w = px(thing.item) / 2, h = py(thing.item) / 2; thing.item.rx = Math.abs(Math.cos(turned)) * w + Math.abs(Math.sin(turned)) * h; thing.item.ry = Math.abs(Math.sin(turned)) * w + Math.abs(Math.cos(turned)) * h; Object.assign(thing.item.node.style, {left: `${map.x(thing.item.x) - thing.item.rx - 2}px`, top: `${map.y(thing.item.y) - thing.item.ry - 2}px`, width: `${thing.item.rx * 2 + 4}px`, height: `${thing.item.ry * 2 + 4}px`}); thing.item.sized = true; }
       else { drawings = drawings.map(item => item.id === base.id ? next : item); paintDrawings(); }
       dirty = true; placeArrow();
       placeGrips();
     };
+    // Edges and points stick to the raster or to the edges of neighbours, unless the thing is turned.
+    const straight = !((base.rotation ?? 0) % 90), partners = grip.turn || !straight ? [] : [...items.filter(item => item !== thing.item), ...drawings.filter(item => item.id !== base.id)];
+    const stick = (value, axis, side) => free || grip.turn || !straight ? value : snapValue(value, partners.flatMap(item => item.uuid && !isWide(item.kind) ? [item[axis]] : [item[axis] - item[side] / 2, item[axis], item[axis] + item[side] / 2]), {grid: size, reach: (size ? 3 : 5) / map.scale});
+    const x = stick(map.worldX(at.x), "x", "width"), y = stick(map.worldY(at.y), "y", "height");
     if (grip.turn) {
       const from = Math.atan2(map.worldY(press.start.y) - base.y, map.worldX(press.start.x) - base.x), to = Math.atan2(y - base.y, x - base.x);
       let by = (to - from) / degree; const full = (base.rotation ?? 0) + by, stop = Math.round(full / 15) * 15;
@@ -504,7 +526,7 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
     const key = event.dataTransfer.getData("application/x-pgb-object"), file = [...event.dataTransfer.files].find(item => item.type.startsWith("image/")), at = local(event);
     if (!key && !file) return;
     event.preventDefault();
-    onDrop({key, file, x: map.worldX(at.x), y: map.worldY(at.y)});
+    onDrop({key, file, x: snapValue(map.worldX(at.x), [], {grid: rasterSize()}), y: snapValue(map.worldY(at.y), [], {grid: rasterSize()})});
   });
 
   /* ---------- keys ---------- */
@@ -526,7 +548,7 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
     if (event.key.startsWith("Arrow")) {
       const picked = [...selection()].map(byId).filter(Boolean);
       if (editing && (picked.length || chosen.size)) {
-        const by = event.shiftKey ? 5 : 1, [dx, dy] = {ArrowLeft: [-by, 0], ArrowRight: [by, 0], ArrowUp: [0, -by], ArrowDown: [0, by]}[event.key];
+        const by = event.altKey ? .5 : event.shiftKey ? rasterSize() || 5 : 1, [dx, dy] = {ArrowLeft: [-by, 0], ArrowRight: [by, 0], ArrowUp: [0, -by], ArrowDown: [0, by]}[event.key];
         for (const item of picked) { item.x += dx; item.y += dy; }
         drawings = drawings.map(item => chosen.has(item.id) ? moveObject(item, dx, dy) : item);
         store(picked);
@@ -608,7 +630,16 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
     get chosenObjects() { return chosen; },
     chooseObjects(ids) { chosen = new Set(ids); if (chosen.size && selection().size) select(new Set()); refresh(); onObjects(); },
     /** Middle of what is visible, for new objects. */
-    centre: () => map ? {x: map.worldX(width / 2), y: map.worldY(height / 2)} : {x: 0, y: 0},
+    centre: () => map ? {x: snapValue(map.worldX(width / 2), [], {grid: rasterSize()}), y: snapValue(map.worldY(height / 2), [], {grid: rasterSize()})} : {x: 0, y: 0},
+    /** The raster was switched. */
+    rasterChanged() { placeRaster(); },
+    /** Puts what is chosen onto the raster. */
+    toRaster() {
+      const grid = rasterSteps.stage[raster().step], picked = items.filter(item => selection().has(item.uuid)), at = value => snapValue(value, [], {grid});
+      for (const item of picked) { item.x = at(item.x); item.y = at(item.y); }
+      drawings = drawings.map(item => chosen.has(item.id) ? moveObject(item, at(item.x) - item.x, at(item.y) - item.y) : item);
+      store(picked);
+    },
     get highlight() { return highlight; },
     setHighlight(on) { highlight = Boolean(on); dirty = true; },
     openPosition(uuid) { hud.open(uuid); },

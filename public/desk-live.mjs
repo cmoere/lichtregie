@@ -266,6 +266,10 @@ export function createLivePage({engine, getProgram, color, isBlocked, isLocked, 
       // The page fills the window; more zoom scrolls it.
       zoom = Math.max(.3, Math.min(1.5, roomX / wide, Math.max(roomY / high, roomX / wide * .62))) * zoomOf(data.id);
       sheet.style.zoom = String(zoom);
+      // While editing, the page with its raster covers the whole space.
+      const step = editing ? edit.rasterShown(zoom) : 0;
+      if (step) { sheet.dataset.raster = "true"; sheet.style.backgroundSize = `${step}px ${step}px`; sheet.style.backgroundPosition = `${-step / 2}px ${-step / 2}px`; }
+      if (editing) Object.assign(sheet.style, {width: `${Math.max(wide, Math.floor(roomX / zoom))}px`, height: `${Math.max(high, Math.floor(roomY / zoom))}px`});
       // Small buttons keep their name: the symbols show up when the pointer is over them or when they are set.
       for (const [node, mods, rect] of withMods) { const count = mods.children.length, tall = count > 1 && rect.height * zoom >= 34, need = 58 + (tall ? Math.ceil(count / 2) : count) * 17; node.dataset.mods = mods.dataset.mods = rect.width * zoom < need ? "hover" : tall ? "column" : String(Math.min(4, count)); }
       // The same size on screen, no matter how much the page had to shrink.
@@ -274,11 +278,11 @@ export function createLivePage({engine, getProgram, color, isBlocked, isLocked, 
     };
     new ResizeObserver(resize).observe(fit);
     fit.addEventListener("wheel", event => { if (!event.ctrlKey && !event.altKey) return; event.preventDefault(); onZoom(data.id, zoomOf(data.id) * Math.exp(-(event.deltaY || event.deltaX) * (Math.abs(event.deltaY) < 40 ? .012 : .003))); resize(); }, {passive: false});
-    const near = value => Math.max(0, Math.round(value / 5) * 5);
+    const near = value => Math.max(0, Math.round(value / (edit?.raster(zoom) || 5)) * (edit?.raster(zoom) || 5));
     const spot = event => { const box = sheet.getBoundingClientRect(); return [near((event.clientX - box.left) / zoom + left), near((event.clientY - box.top) / zoom + top), zoom]; };
     if (editing) {
       sheet.dataset.editing = "true";
-      makeMovable(sheet, () => data.items, {zoom: () => zoom, chosen: () => edit.chosen, onSelect: edit.choose, onArea: edit.area, onDone: edit.done, onRename: edit.rename});
+      makeMovable(sheet, () => data.items, {zoom: () => zoom, raster: () => edit.raster(zoom), chosen: () => edit.chosen, onSelect: edit.choose, onArea: edit.area, onDone: edit.done, onRename: edit.rename});
       fit.addEventListener("dragover", event => { if (!event.dataTransfer.types.includes("application/x-pgb-preset")) return; event.preventDefault(); event.dataTransfer.dropEffect = "copy"; const over = event.target.closest(".lk-cue,.lk-fader"); for (const item of sheet.querySelectorAll("[data-over]")) if (item !== over) delete item.dataset.over; if (over) over.dataset.over = "true"; });
       fit.addEventListener("dragleave", () => { for (const item of sheet.querySelectorAll("[data-over]")) delete item.dataset.over; });
       fit.addEventListener("drop", event => {

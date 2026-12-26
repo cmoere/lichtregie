@@ -61,13 +61,17 @@ export function clampMove(items, dx, dy, room) {
 
 /**
  * Snaps a move of items (the first one is the dragged item). others: items to align with.
- * Alignment within the tolerance goes first, then the grid. Returns {dx, dy, guides}.
+ * Alignment within the tolerance goes first, then the grid. near: only items this close (metres) count as
+ * partners, so that the grid stays noticeable in a full plan. Returns {dx, dy, guides}.
  */
-export function snapMove({items, others = [], dx, dy, grid = defaultGrid, tolerance = 0.1, room}) {
+export function snapMove({items, others = [], dx, dy, grid = defaultGrid, tolerance = 0.1, near = Infinity, room}) {
   const box = groupBounds(items);
   const anchor = itemBounds(items[0]);
   const lines = {x: [0, room.width / 2, room.width], y: [0, room.depth / 2, room.depth]};
+  const apart = (a, b, low, high) => Math.max(0, b[low] - a[high], a[low] - b[high]);
   for (const other of others.map(itemBounds)) {
+    const moved = {left: box.left + dx, right: box.right + dx, top: box.top + dy, bottom: box.bottom + dy};
+    if (Math.max(apart(moved, other, "left", "right"), apart(moved, other, "top", "bottom")) > near) continue;
     lines.x.push(other.left, other.cx, other.right);
     lines.y.push(other.top, other.cy, other.bottom);
   }

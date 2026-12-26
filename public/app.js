@@ -2984,8 +2984,9 @@ field("user-name").addEventListener("change",event=>{
   setUserName(event.currentTarget.value);
   status(userName()?`Name gespeichert: ${userName()}`:"Name entfernt.");
 });
-if (!userName() && window.lichtregie?.systemUserName) window.lichtregie.systemUserName().then(name=>{
-  if (name && !userName()) { setUserName(name); field("user-name").value=name; }
+// Versions up to 0.33 stored the Windows name with broken umlauts ("M\ufffdrchen"): ask the system again.
+if ((!userName() || userName().includes("\ufffd")) && window.lichtregie?.systemUserName) window.lichtregie.systemUserName().then(name=>{
+  if (name && (!userName() || userName().includes("\ufffd"))) { setUserName(name); field("user-name").value=name; projectLibrary?.greet(); }
 }).catch(()=>{});
 field("language").value=uiLanguage;
 // The language is changed only here in the settings; it takes effect after a restart.

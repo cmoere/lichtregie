@@ -165,16 +165,20 @@ export function arrangeElements(items, direction) {
   }));
 }
 
-/** Correction so that moved elements stick to the edges of their neighbours. */
-export function snapToNeighbours(rects, others, distance = 6) {
+/** Correction for each axis so that moved elements stick to the edges of their neighbours; null: no neighbour is close enough. */
+export function neighbourPull(rects, others, distance = 6) {
   const pull = (own, foreign) => {
-    let best = 0, near = distance + 0.001;
+    let best = null, near = distance + 0.001;
     for (const a of own) for (const b of foreign) if (Math.abs(b - a) < near) { near = Math.abs(b - a); best = b - a; }
     return best;
   };
   const edges = (list, start, size) => list.flatMap(rect => [rect[start], rect[start] + rect[size]]);
   const close = others.filter(other => rects.some(rect => rect.x < other.x + other.width + 60 && other.x < rect.x + rect.width + 60 && rect.y < other.y + other.height + 60 && other.y < rect.y + rect.height + 60));
   return {dx: pull(edges(rects, "x", "width"), edges(close, "x", "width")), dy: pull(edges(rects, "y", "height"), edges(close, "y", "height"))};
+}
+export function snapToNeighbours(rects, others, distance = 6) {
+  const {dx, dy} = neighbourPull(rects, others, distance);
+  return {dx: dx ?? 0, dy: dy ?? 0};
 }
 
 /** Lines where edges or centres of the moved elements meet those of others: [{x} or {y}, from, to]. Pure, for tests. */

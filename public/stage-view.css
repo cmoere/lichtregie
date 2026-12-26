@@ -169,3 +169,8 @@
 .pgb-stage-top .lit-area { fill:#ffe2aa1f; stroke:#ffd27a; stroke-width:1.4; stroke-dasharray:7 4; pointer-events:none; }
 .pgb-stage-top .aim-point { fill:#ffb347; stroke:none; pointer-events:none; }
 .pgb-stage-top .aim-point.is-unreachable { fill:#ff6d74; }
+
+/* While the plan is edited the raster is easy to see: that is where things snap. */
+.pgb-stage-view:not(.is-viewing) .pgb-stage-top .grid.fine, .pgb-stage-top.is-editing .grid.fine { stroke:#39404a; }
+.pgb-stage-view:not(.is-viewing) .pgb-stage-top .grid:not(.fine,.major,.coarse), .pgb-stage-top.is-editing .grid:not(.fine,.major,.coarse) { stroke:#465060; }
+.pgb-stage-view:not(.is-viewing) .pgb-stage-top .grid:is(.major,.coarse), .pgb-stage-top.is-editing .grid:is(.major,.coarse) { stroke:#66748a; }

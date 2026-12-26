@@ -20,7 +20,7 @@ import {normalizeCurve} from "./effect-curves.mjs";
 import {openEffectChooser} from "./desk-effects.mjs";
 import {createLivePage} from "./desk-live.mjs";
 import {levelBar} from "./desk-dials.mjs";
-import {stageTint} from "./desk-geometry.mjs";
+import {normalizeRaster, rasterSteps, stageTint} from "./desk-geometry.mjs";
 import {sameSize, addElement, arrangeElements, capturePreset, copyElements, createHistory, cueColor, exportPresets, importPresets, joinFrame, moveToPage, pasteElements, removeElements, unusedPresets, updateFrames} from "./desk-edit.mjs";
 import {createInspector, elementNames, openContextMenu} from "./desk-inspector.mjs";
 
@@ -90,11 +90,12 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
   let touchRevision = 0;
   let sceneCache = null;
   // How the window is divided, which parts are shown and whether the window follows the light.
-  const desk = {share: {live: .46, design: .5}, palette: true, keys: true, tint: true, compact: true, columns: {hidden: [], order: []}, off: false};
+  const desk = {share: {live: .46, design: .5}, palette: true, keys: true, tint: true, compact: true, columns: {hidden: [], order: []}, off: false, raster: {stage: normalizeRaster(), live: normalizeRaster()}};
   const storedDesk = readStore(deskKey);
   for (const key of ["hidden", "order"]) if (Array.isArray(storedDesk?.columns?.[key])) desk.columns[key] = storedDesk.columns[key].filter(name => typeof name === "string").slice(0, 60);
   for (const key of ["palette", "keys", "tint", "compact", "off"]) if (typeof storedDesk?.[key] === "boolean") desk[key] = storedDesk[key];
   for (const key of ["live", "design"]) if (storedDesk?.share?.[key] >= .15 && storedDesk.share[key] <= .75) desk.share[key] = storedDesk.share[key];
+  for (const key of ["stage", "live"]) desk.raster[key] = normalizeRaster(storedDesk?.raster?.[key]);
   const part = () => tab === "live" ? "live" : "design";
   const saveDesk = () => writeStore(deskKey, desk);
 
@@ -300,7 +301,35 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
   const blackSlot = el("div", "", "dk-black");
   const pill = (...nodes) => { const box = el("div", "", "dk-pill"); box.append(...nodes); return box; };
   const manageButton = iconButton("Geräte verwalten (Patch)", "manage", () => openPatch(), "dk-tool");
-  toolbar.append(pill(manageButton, lockButton), manual, pill(fixtureButton, effectButton), stageButton, el("span", "", "lk-spacer"), blackSlot, pill(undoButton, redoButton), pill(addButton, searchButton, viewButton), fileInput, stageInput, presetInput);
+  /** Raster of the stage or of the Live pages: on or off, its size, and putting things onto it. */
+  function rasterButton(kind) {
+    const node = iconButton("Raster", "raster", () => {
+      const box = node.getBoundingClientRect(), set = desk.raster[kind];
+      const change = values => { Object.assign(set, values); saveDesk(); if (kind === "stage") { stage.rasterChanged(); node.setAttribute("aria-pressed", String(set.snap)); } else { pageKey = ""; render(); } };
+      const some = kind === "stage" ? selection.size || stage.chosenObjects.size : chosen.size;
+      openContextMenu(root, {clientX: box.left, clientY: box.bottom + 5, preventDefault() {}, stopPropagation() {}}, [
+        ["Am Raster einrasten", () => change({snap: !set.snap}), {icon: set.snap ? "check" : null, gap: true}],
+        ["Raster zeigen", () => change({show: !set.show}), {icon: set.show ? "check" : null, gap: true}],
+        null,
+        ...[["fine", "Fein"], ["middle", "Mittel"], ["coarse", "Grob"]].map(([step, name]) => [name, () => change({step, snap: true}), {icon: set.step === step ? "check" : null, gap: true}]),
+        null,
+        ["Auswahl aufs Raster setzen", () => { if (kind === "stage") stage.toRaster(); else pageToRaster(); }, {disabled: !some}]
+      ]);
+    }, "dk-tool");
+    node.title = localize("Raster und Einrasten · Strg oder Cmd beim Ziehen: ohne Einrasten");
+    node.setAttribute("aria-haspopup", "menu");
+    node.setAttribute("aria-pressed", String(desk.raster[kind].snap));
+    return node;
+  }
+  function pageToRaster() {
+    const step = rasterSteps.live[desk.raster.live.step], at = value => Math.max(0, Math.round(value / step) * step);
+    for (const item of pageOf(activePane)?.items ?? []) if (item.rect && chosen.has(item.id)) item.rect = {...item.rect, x: at(item.rect.x), y: at(item.rect.y), width: Math.max(30, at(item.rect.width)), height: Math.max(20, at(item.rect.height))};
+    persist();
+    render();
+  }
+  const stageRaster = rasterButton("stage");
+  stageRaster.hidden = true;
+  toolbar.append(pill(manageButton, lockButton), manual, pill(fixtureButton, effectButton), stageButton, stageRaster, el("span", "", "lk-spacer"), blackSlot, pill(undoButton, redoButton), pill(addButton, searchButton, viewButton), fileInput, stageInput, presetInput);
 
   /* ---------- preview, controls, palette ---------- */
   const chooseFixtures = next => {
@@ -317,7 +346,8 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     onStage: change => placeStage(change), onObjects: () => stageColumn(), onText: () => stageTools.focusText(),
     onDrop: ({key, file, x, y}) => { if (isLocked()) return; if (file) void stageTools.addPicture(file, {x, y}); else stageTools.add(key, {x, y}); },
     onHome: (uuids, home) => { ownStage(); for (const uuid of uuids) program.stage.items[uuid] = {...program.stage.items[uuid], home: Math.round(home * 1000) / 1000}; persist(); render(); },
-    onEditing: on => { stageButton.setAttribute("aria-pressed", String(on)); stageButton.lastChild.textContent = localize(on ? "Fertig" : "Bühne bearbeiten"); if (on) editing = false; else { keysShown = ""; corner.replaceChildren(); } render(); }});
+    raster: () => desk.raster.stage,
+    onEditing: on => { stageRaster.hidden = !on; stageButton.setAttribute("aria-pressed", String(on)); stageButton.lastChild.textContent = localize(on ? "Fertig" : "Bühne bearbeiten"); if (on) editing = false; else { keysShown = ""; corner.replaceChildren(); } render(); }});
   /** Keeps a changed stage: objects of the drawing (null: unchanged) and fixtures with a new place, size or direction. */
   function placeStage({objects, items}) {
     ownStage();
@@ -685,7 +715,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     if (!program.pages.length) return;
     if (editing && !locked) {
       const add = kind => iconButton(`${elementNames[kind]} anlegen`, elementIcons[kind], () => newElement(page, kind), "dk-tool");
-      const box = pill(...Object.keys(elementNames).map(add));
+      const box = pill(...Object.keys(elementNames).map(add), rasterButton("live"));
       tools.append(button("Cue aus aktiven Presets", () => cueFromPalette(page), "dk-tool dk-text", "plus"), box);
     } else if (!cuesLocked()) tools.append(button("Alle Cues aus", () => { engine.deactivateAll(); render(); }, "dk-tool dk-text"));
     if (locked) return;
@@ -747,9 +777,17 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     if (page) pane.append(livePages.page(page, {onMenu: (event, item, spot) => elementMenu(event, page, item, spot), edit: editing && !isLocked() ? pageEditing(page, index) : null}));
     return pane;
   }
+  /** Step of the raster on a Live page. A large page is shown small: then the step doubles until it can be felt. */
+  function liveStep(zoom = 1) {
+    let step = rasterSteps.live[desk.raster.live.step];
+    while (step * zoom < {fine: 4, middle: 8, coarse: 14}[desk.raster.live.step]) step *= 2;
+    return step;
+  }
   /** What the page may do while it is edited. */
   const pageEditing = (page, index) => ({
     chosen,
+    raster: zoom => desk.raster.live.snap ? liveStep(zoom) : 0,
+    rasterShown: zoom => desk.raster.live.show ? liveStep(zoom) : 0,
     choose(id, more) {
       const next = new Set(more ? chosen : []);
       if (id) { if (more && next.has(id)) next.delete(id); else next.add(id); }

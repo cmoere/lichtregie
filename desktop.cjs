@@ -410,13 +410,7 @@ async function openWindow() {
     const os=require("node:os");
     let login="";
     try { login=os.userInfo().username; } catch {}
-    const run=(command,args)=>new Promise(resolve=>require("node:child_process").execFile(command,args,{timeout:3000,windowsHide:true},
-      (error,stdout)=>resolve(error?"":String(stdout).trim())));
-    let full="";
-    if (process.platform==="darwin" && login) full=await run("id",["-F",login]);
-    else if (process.platform==="win32") full=await run("powershell.exe",["-NoProfile","-Command",
-      "([adsi]\"WinNT://$env:USERDOMAIN/$env:USERNAME,user\").FullName"]);
-    return (full || login).slice(0,80);
+    return require("./lib/account-name.cjs").accountName({platform:process.platform,login});
   });
   ipcMain.handle("pgb-light:relaunch",event=>{
     if (!isLocal(event) || quitting || smokeTest) return false;
