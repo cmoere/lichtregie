@@ -9,7 +9,12 @@ import {localize} from "./i18n.mjs";
 import {qrMatrix} from "./qr-code.mjs";
 import {arcPoints, dimensionLabel, normalizeRoom, objectKinds, objectMeters} from "./room-model.mjs";
 import {propFootprint} from "./room-props.mjs";
+import {outlinePaths, tones as modelTones} from "./desk-models.mjs";
+import {modelSizes} from "./desk-model-sizes.mjs";
 import {testReportDevices,testReportFacts,testReportLimitation} from "./daily-test-report.mjs";
+
+/** Light grey for paper, by the brightness of the part. */
+const paperTone = hex => { const [red, green, blue] = [1, 3, 5].map(at => parseInt((hex ?? "#888888").slice(at, at + 2), 16)), light = Math.round(150 + (red * .3 + green * .59 + blue * .11) * .38); return `rgb(${light},${light},${light})`; };
 
 const collator = new Intl.Collator("de", {numeric: true});
 const numberFormat = new Intl.NumberFormat("de", {maximumFractionDigits: 2});
@@ -264,7 +269,12 @@ function stageGraphic(document, fixtures, overlays, link, roomValue) {
     const round = ["cylinder", "font", "plant", "tree", "candle", "stand", "camera", "person"].includes(info.shape);
     const fill = overlay.color ?? (dark ? "#8b938a" : info.material === "truss" ? "#ffffff" : info.material === "area" ? "#e3f1fb" : "#dce4da");
     const name = overlay.name || info.label || overlayNames[overlay.kind] || "";
-    if (info.shape === "prop") {
+    if (info.shape === "model") {
+      const [wide, , deep] = modelSizes[info.model], inner = node("g", {transform: `scale(${W / wide} ${D / deep})`});
+      for (const {tone, d} of outlinePaths(info.model, "top")) inner.append(node("path", {d, fill: overlay.color ?? paperTone(modelTones[tone]), stroke: "#4a574b", "stroke-width": 1.3, "vector-effect": "non-scaling-stroke", "paint-order": "stroke"}));
+      group.append(inner);
+      if (W > 18 && name) group.append(node("text", {x: 0, y: D / 2 + 10, "text-anchor": "middle", fill: "#172b19", "font-family": "sans-serif", "font-size": 10}, name));
+    } else if (info.shape === "prop") {
       const tones = {frame:"#a4afaa",dark:"#4a574f",face:"#f4f6f1",accent:"#d3a53e"};
       for (const {tag,attrs,tone} of propFootprint(info.parts,W,D)) {
         group.append(node(tag,{...attrs,fill:tones[tone] ?? fill,stroke:"#4a574b","stroke-width":0.65}));

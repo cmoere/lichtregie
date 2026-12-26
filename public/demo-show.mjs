@@ -1,4 +1,4 @@
-// The demo project: a small stage with real devices, looks, movements, effects and two Live pages, so that everything
+// The demo project: a small stage with real devices, looks, movements, effects and three Live pages, so that everything
 // in the desk can be tried without any connected technology. Pure function; nothing here reaches a DMX output.
 import {objectFromMeters} from "./room-model.mjs";
 import {bindDefinition, defaultUniverses, profileKey} from "./patch-model.mjs";
@@ -7,6 +7,8 @@ import {adoptPatch, newCue} from "./desk-convert.mjs";
 import {addElement, updateFrames} from "./desk-edit.mjs";
 import {createObject, shapeLibrary} from "./desk-objects.mjs";
 import {newEffect} from "./lightkey-effects.mjs";
+import {modelSizes} from "./desk-model-sizes.mjs";
+import {unitsPerMetre} from "./desk-space.mjs";
 
 const uid = () => crypto.randomUUID().toUpperCase(), degree = Math.PI / 180;
 const rgb = hex => [1, 3, 5].map(at => parseInt(hex.slice(at, at + 2), 16) / 255);
@@ -53,12 +55,16 @@ export function demoShow(devices) {
   /* ---------- the drawing of the stage ---------- */
   const shape = Object.fromEntries(shapeLibrary.map(([key, , properties]) => [key, properties]));
   const put = (properties, x, y) => stage.drawings.push(createObject(properties, {x, y}, `demo-${stage.drawings.length + 1}`));
-  const figure = (key, x, y, ratio, height) => put({kind: "figure", figure: key, width: Math.round(height * ratio * 10) / 10, height}, x, y);
+  const figure = (key, x, y, ratio, height, rest = {}) => put({kind: "figure", figure: key, width: Math.round(height * ratio * 10) / 10, height, ...rest}, x, y);
+  /** Something from the list in its real size, standing on the floor at x. */
+  const stand = (key, x, rest = {}) => { const [w, h] = modelSizes[key].map(value => value * unitsPerMetre); figure(key, x, 59 - h / 2, w / h, Math.round(h * 10) / 10, rest); };
   put({...shape.floor, width: 270, height: 34}, 0, 78);
   const truss = (from, to, rest = {}) => put({kind: "truss", thick: 5, ...rest, points: [[from[0] - (from[0] + to[0]) / 2, from[1] - (from[1] + to[1]) / 2], [to[0] - (from[0] + to[0]) / 2, to[1] - (from[1] + to[1]) / 2]], width: Math.abs(to[0] - from[0]), height: Math.abs(to[1] - from[1])}, (from[0] + to[0]) / 2, (from[1] + to[1]) / 2);
   truss([-132, -60], [132, -60]); truss([-132, -57], [-132, 66]); truss([132, -57], [132, 66]); truss([-108, -104], [108, -104], {depth: 5});
+  stand("riser", -48, {depth: .75}); stand("palm", -116, {depth: .6}); stand("palm", 118, {depth: .6}); stand("flowers", -24, {depth: 2.1}); stand("paschal", 25, {depth: 1.6}); stand("ampstack", 72, {depth: .1});
+  for (const [x, turn] of [[44, 180], [68, 190], [-66, 170]]) stand("monitor", x, {depth: 3.4, turn});
   figure("cross", 0, -14, .62, 44); figure("altar", 0, 48, 1.6, 20); figure("speech", -84, 41, .62, 34);
-  figure("singer", 42, 42, .5, 34); figure("guitar", 66, 42, .82, 34); figure("keys", 96, 42, .95, 34); figure("drums", -48, 42, 1.12, 32);
+  figure("singer", 42, 42, .5, 34); figure("guitar", 66, 42, .82, 34); figure("keys", 96, 42, .95, 34); figure("drums", -48, 35, 1.12, 32, {depth: .75, lift: .42});
   for (const [text, x, y, depth] of [["Front-Traverse", 0, -112, 5], ["Saal", -168, -97, 8], ["Saal", 168, -97, 8]]) put({...shape.text, text, depth, width: text.length * 4.4, height: 7}, x, y);
 
   /* ---------- the same stage as a room, for "Bühne und Raum" ---------- */
@@ -163,6 +169,17 @@ export function demoShow(devices) {
   button(band, "Spots an", 440, 310, 66, 44, "#d8d8e0"); grid(band, ["Ohne Gobo", "Gobo 2", "Gobo 3", "Gobo 5"], 516, 310, 2, 80, 44, "#9a9aa8"); grid(band, ["Spots weiß", "Spots blau"], 440, 404, 2, 118, 36, "#7a8ad0"); frame(band, "Spots", 430, 280, 256, 170);
   button(band, "Blinder", 700, 310, 90, 60, "#ffffff", ["Blinder voll"], {behavior: "flash", fadeIn: 0, fadeOut: .3}); button(band, "Blinder Puls", 700, 380, 90, 60, "#d8d0b0");
   ["Front", "Saal"].forEach((name, index) => fader(band, name, 760 + index * 68, 40));
+  /* The third page is a list: the same evening as an order with groups, times and an opening that runs by itself. */
+  const evening = {id: uid(), kind: "list", name: "Ablauf", fade: .5, priority: 0, items: []}, order = {kind: "cuelist", id: `${evening.id}-liste`, name: "Gottesdienst", cues: [], loops: false, groups: [], rect: {x: 10, y: 10, width: 620, height: 460}};
+  const step = (name, list, fade, hold = -1, rest = {}) => { const id = uid(); program.cues[id] = {...newCue(name, null, {fade}), items: items(list), hold, ...rest}; order.cues.push(id); return id; };
+  const part = (name, ...cues) => order.groups.push({id: uid(), name, cues});
+  part("Ankommen", step("001 Einlass", ["Bernstein", "Atmen", "Saal"], 4), step("002 Countdown", ["Blau", "Saal"], 3, 6), step("003 Saal dunkel", ["Blau"], 5));
+  part("Lobpreis", step("004 Lied 1 – Strophe", ["Blau", "Front", "Fächer außen", "Spots an", "Gobo 3"], 3), step("005 Lied 1 – Refrain", ["Cyan", "Front", "Fächer innen", "Spots an", "Gobo 5"], 1.5), step("006 Lied 2", ["Lila", "Front", "Gekreuzt"], 3), step("007 Lied 3 mit Lauflicht", ["Regenbogen", "Front", "Kreisen"], 2));
+  part("Wort", step("008 Begrüßung", ["Warmweiß", "Front", "Gerade"], 3), step("009 Lesung", ["Warmweiß", "Kanzel", "Zur Kanzel"], 3), step("010 Predigt", ["Kanzel", "Front", "Sonnenuntergang"], 4), step("011 Gebet", ["Blau", "Altar"], 5));
+  part("Abschluss", step("012 Abendmahl", ["Bernstein", "Altar", "Zum Altar"], 5), step("013 Segen", ["Warmweiß", "Front", "Altar", "Fächer innen"], 4), step("014 Auszug", ["Regenbogen", "Saal", "Fächer außen"], 4));
+  evening.items.push(order);
+  program.pages.push(evening);
+
   for (const on of program.pages) updateFrames(on);
   program.pages[0].selected = true;
 

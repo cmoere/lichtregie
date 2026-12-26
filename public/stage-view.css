@@ -174,3 +174,4 @@
 .pgb-stage-view:not(.is-viewing) .pgb-stage-top .grid.fine, .pgb-stage-top.is-editing .grid.fine { stroke:#39404a; }
 .pgb-stage-view:not(.is-viewing) .pgb-stage-top .grid:not(.fine,.major,.coarse), .pgb-stage-top.is-editing .grid:not(.fine,.major,.coarse) { stroke:#465060; }
 .pgb-stage-view:not(.is-viewing) .pgb-stage-top .grid:is(.major,.coarse), .pgb-stage-top.is-editing .grid:is(.major,.coarse) { stroke:#66748a; }
+.pgb-stage-top .object .model-parts,.pgb-stage-front .object .model-parts { pointer-events:none; }

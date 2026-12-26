@@ -91,6 +91,7 @@ export function planDrawings(objects, room) {
     if (["truss", "trusstower", "pipe"].includes(item.kind)) return [{...base, kind: "truss"}];
     if (["stage", "steps", "platform", "riser", "altar"].includes(item.kind)) return [{...base, kind: "area", soft: true}];
     if (item.kind === "line") return [{...base, kind: "line", thick: 1}];
+    if (item.kind?.startsWith("model_")) return [{...base, kind: "figure", figure: item.kind.slice(6)}];
     if (item.kind === "text" && item.text) return [{...base, kind: "text", text: item.text}];
     const figure = item.kind === "person" && /gitar|guitar|bass/i.test(item.name) ? "guitar" : figures[item.kind];
     return figure ? [{...base, kind: "figure", figure}] : [];

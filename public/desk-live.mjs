@@ -327,7 +327,7 @@ export function createLivePage({engine, getProgram, color, isBlocked, isLocked, 
       node.style.setProperty("--level", text);
       node.dataset.full = String(level > .5);
     }
-    for (const node of root.querySelectorAll(".lk-fader,.lk-cuelist")) node.show?.();
+    for (const node of root.querySelectorAll(".lk-fader,.lk-cuelist,.dk-list")) node.show?.();
   }
   return {page, tick, rename};
 }

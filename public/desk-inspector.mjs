@@ -41,7 +41,7 @@ export function openContextMenu(host, event, entries, {onClose = null, onSide = 
     const usable = list.filter(entry => entry !== false && entry !== undefined);
     for (const entry of usable) {
       if (!entry) { if (menu.lastChild && menu.lastChild.tagName !== "HR") menu.append(document.createElement("hr")); continue; }
-      const [label, run, {icon = null, danger = false, disabled = false, own = false, key = "", combo = "", checked = false, sub = null} = {}] = entry;
+      const [label, run, {icon = null, danger = false, disabled = false, own = false, key = "", combo = "", checked = false, current = false, sub = null} = {}] = entry;
       const openSub = focus => {
         closeFrom(level + 1);
         node.setAttribute("aria-expanded", "true");
@@ -55,6 +55,7 @@ export function openContextMenu(host, event, entries, {onClose = null, onSide = 
       node.setAttribute("role", "menuitem");
       node.disabled = disabled;
       if (checked) node.setAttribute("aria-checked", "true");
+      if (current) node.dataset.current = "true";
       if (!icon && !checked) node.classList.add("lk-gap");
       const keys = key || (combo ? shortcutText(combo, isMac) : "");
       if (keys) node.append(el("kbd", keys));
@@ -148,7 +149,7 @@ export function createInspector({getProgram, commit, palette, activeItems, openD
     const box = el("section", "", "lk-content-box");
     box.append(el("h4", "Inhalt"));
     if (cue.items.length) box.append(orderedList(cue.items, nameOf, {missing: "Preset fehlt", edit: item => item.kind === "preset" && getProgram().presets[item.id] ? () => openDesign(item.id) : null}));
-    else box.append(el("p", "Dieser Cue ist noch leer. Füge Presets oder Sequenzen hinzu, auch durch Ziehen aus der Palette auf die Taste.", "lk-hint"));
+    else box.append(el("p", "Dieser Cue ist noch leer. Füge Presets oder Sequenzen hinzu, auch durch Ziehen aus der Palette.", "lk-hint"));
     const row = chooser("Preset oder Sequenz hinzufügen", palette().map(node => [`${node.kind}:${node.id}`, nameOf(node) ?? ""]), value => {
       const [kind, id] = value.split(":");
       if (!cue.items.some(item => item.id === id)) cue.items.push({kind, id});
@@ -167,12 +168,12 @@ export function createInspector({getProgram, commit, palette, activeItems, openD
     const form = el("div", "", "lk-form"), drawn = [];
     const number = (key, label, value, options, store) => control(form, key, label, "number", value, options, store);
     control(form, "name", "Name", "text", cue.name, {maxLength: 60}, value => { cue.name = value.trim().slice(0, 60) || cue.name; });
-    if (item.kind === "button") {
+    if (item.kind === "button" || item.kind === "line") {
       number("fadeIn", "Einblendzeit (s)", cue.fadeIn, {min: 0, step: .1}, value => { cue.fadeIn = Math.max(0, value); });
       number("fadeOut", "Ausblendzeit (s)", cue.fadeOut, {min: 0, step: .1}, value => { cue.fadeOut = Math.max(0, value); });
       drawn.push(fadeCurve(form, "curve", "Kurve beim Einblenden", [cue], "linear"), fadeCurve(form, "curveOut", "Kurve beim Ausblenden", [cue], "same"));
       number("hold", "Haltezeit (s, leer = bis zum Ausschalten)", cue.hold > 0 ? cue.hold : "", {min: 0, step: .1, empty: true}, value => { cue.hold = value > 0 ? value : -1; });
-      control(form, "behavior", "Verhalten", "select", item.behavior ?? "toggle", {choices: [["toggle", "Umschalten"], ["flash", "Flash (solange gedrückt)"]]}, value => { item.behavior = value; });
+      if (item.kind === "button") control(form, "behavior", "Verhalten", "select", item.behavior ?? "toggle", {choices: [["toggle", "Umschalten"], ["flash", "Flash (solange gedrückt)"]]}, value => { item.behavior = value; });
     } else control(form, "vertical", "Ausrichtung", "select", item.vertical ? "1" : "0", {choices: [["1", "Senkrecht"], ["0", "Waagerecht"]]}, value => {
       const upright = value === "1";
       if (upright !== (item.vertical === true)) Object.assign(item.rect, {width: item.rect.height, height: item.rect.width});
@@ -180,6 +181,7 @@ export function createInspector({getProgram, commit, palette, activeItems, openD
     });
     number("priority", "Priorität", cue.priority, {step: 1}, value => { cue.priority = Math.trunc(value); });
     number("intensity", "Intensität (%)", Math.round(cue.intensity * 100), {min: 0, max: 100, step: 1}, value => { cue.intensity = Math.min(1, Math.max(0, value / 100)); });
+    if (item.kind === "line") { control(form, "note", "Notiz", "text", cue.note ?? "", {maxLength: 200}, value => { if (value.trim()) cue.note = value.trim().slice(0, 200); else delete cue.note; }); control(form, "protected", "Nur entsperrt auslösbar", "checkbox", cue.requiresUnlock === true, {}, value => { cue.requiresUnlock = value; }); }
     if (item.kind === "button") {
       control(form, "color", "Farbe", "color", item.color ?? "#5a6670", {}, value => { item.color = value; });
       control(form, "auto", "Farbe aus dem Inhalt", "checkbox", !item.color, {}, value => { item.color = value ? null : "#5a6670"; });
@@ -227,6 +229,7 @@ export function createInspector({getProgram, commit, palette, activeItems, openD
     };
     number("fadeIn", "Einblendzeit (s)", cue => cue.fadeIn, {min: 0, step: .1}, (cue, value) => { cue.fadeIn = Math.max(0, value); });
     number("fadeOut", "Ausblendzeit (s)", cue => cue.fadeOut, {min: 0, step: .1}, (cue, value) => { cue.fadeOut = Math.max(0, value); });
+    if (items.every(item => item.kind === "line")) number("hold", "Haltezeit (s, 0 = bis GO)", cue => cue.hold > 0 ? cue.hold : 0, {min: 0, step: .1}, (cue, value) => { cue.hold = value > 0 ? value : -1; });
     fadeCurve(form, "curve", "Kurve beim Einblenden", cues, "linear");
     fadeCurve(form, "curveOut", "Kurve beim Ausblenden", cues, "same");
     number("priority", "Priorität", cue => cue.priority, {step: 1}, (cue, value) => { cue.priority = Math.trunc(value); });
@@ -239,7 +242,7 @@ export function createInspector({getProgram, commit, palette, activeItems, openD
       check("whole", "Ersetzt andere Szenen", cue => cue.whole, (cue, value) => { if (value) cue.whole = true; else delete cue.whole; });
       check("protected", "Nur entsperrt auslösbar", cue => cue.requiresUnlock, (cue, value) => { cue.requiresUnlock = value; });
     }
-    panel.append(el("p", "Eine Änderung gilt für alle gewählten Tasten.", "lk-hint"), form);
+    panel.append(el("p", items[0].kind === "line" ? "Eine Änderung gilt für alle gewählten Cues." : "Eine Änderung gilt für alle gewählten Tasten.", "lk-hint"), form);
     if (buttons.length) panel.append(liveControls(buttons));
   }
 
@@ -279,6 +282,24 @@ export function createInspector({getProgram, commit, palette, activeItems, openD
 
   return function inspector(page, items) {
     const panel = el("aside", "", "lk-inspector");
+    // Cues of a list page: {kind: "line", cue}; the list itself with what its page shows.
+    if (items[0].kind === "line") {
+      panel.append(el("h3", items.length > 1 ? `${items.length} Cues ausgewählt` : "Cue"));
+      if (items.length > 1) commonSettings(panel, items); else cueSettings(panel, page, items[0]);
+      return panel;
+    }
+    if (items[0].list) {
+      const {list} = items[0], form = el("div", "", "lk-form");
+      panel.append(el("h3", "Cueliste"));
+      control(form, "name", "Name", "text", list.name, {maxLength: 60}, value => { list.name = value.trim().slice(0, 60); });
+      control(form, "size", "Schrift", "select", list.size === "large" ? "large" : "normal", {choices: [["normal", "Normal"], ["large", "Groß"]]}, value => { if (value === "large") list.size = value; else delete list.size; });
+      control(form, "priority", "Seitenpriorität (höher gewinnt)", "number", page.priority ?? 0, {step: 1}, value => { page.priority = Math.trunc(Math.min(100, Math.max(-100, value))); });
+      control(form, "loops", "Nach dem letzten Cue von vorn beginnen", "checkbox", list.loops === true, {}, value => { list.loops = value; });
+      control(form, "tools", "Plus und Minus in den Zeilen", "checkbox", list.tools !== false, {}, value => { if (value) delete list.tools; else list.tools = false; });
+      control(form, "xfade", "Regler zum Überblenden von Hand", "checkbox", list.xfade !== false, {}, value => { if (value) delete list.xfade; else list.xfade = false; });
+      panel.append(form);
+      return panel;
+    }
     const head = el("div", "", "lk-inspector-head");
     const [item] = items;
     head.append(el("h3", items.length > 1 ? `${items.length} Elemente ausgewählt` : elementNames[item.kind] ?? "Element"));

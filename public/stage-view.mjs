@@ -5,7 +5,7 @@
 // to the front (audience/entrance).
 import {beamShader} from "./desk-space.mjs";
 import {fixtureTypeIconPaths} from "./fixture-type-icons.mjs";
-import {arcPoints, dimensionLabel, normalizeRoom, objectKinds, objectMeters, objectFromMeters} from "./room-model.mjs";
+import {arcPoints, dimensionLabel, normalizeRoom, objectKinds, objectMeters, objectFromMeters, roomBodies} from "./room-model.mjs";
 import {headDirection, isMovingHead, isUpright} from "./moving-head-geometry.mjs";
 import {headKindNames, movingHeadSymbol} from "./moving-head-symbols.mjs";
 import {barSymbol, hasOwnSymbol, spotSymbol} from "./fixture-symbols.mjs";
@@ -13,6 +13,9 @@ import {isBar, litArea} from "./fixture-optics.mjs";
 import {frontView} from "./stage-front-view.mjs";
 import {clampMove, itemsInside, layerOf, roundMove, snapMove} from "./room-layout.mjs";
 import {propFootprint, propFootprintPart} from "./room-props.mjs";
+import {modelGeometry} from "./model-mesh.mjs";
+import {drawOutline} from "./model-outline.mjs";
+import {modelSizes} from "./desk-model-sizes.mjs";
 
 const svgNS = "http://www.w3.org/2000/svg";
 const floorTypes = new Set(["uplight", "fog", "hazer", "fazer", "low-fog"]);
@@ -211,6 +214,10 @@ function topView(host, controller) {
         const d = shape === "line" ? `M${-W / 2} 0H${W / 2}` : arcPoints(m).map(([x, y], index) => `${index ? "L" : "M"}${x * scale} ${y * scale}`).join("");
         const path = add(group, "path", {d, class: "drawing-line"});
         if (m.color) path.style.setProperty("stroke", m.color);
+      } else if (shape === "model") {
+        add(group, "rect", {x: -W / 2, y: -D / 2, width: W, height: D, class: "hit"});
+        drawOutline(add, group, info.model, "top", W, D, m.color);
+        if (item.name && (selected === key || W >= 48)) add(group, "text", {x: 0, y: D / 2 + 13, class: "object-name prop-name"}, item.name);
       } else if (shape === "prop") {
         add(group, "rect", {x:-W/2,y:-D/2,width:W,height:D,class:"hit"});
         for (const {tag,attrs,tone} of propFootprint(info.parts,W,D)) {
@@ -544,6 +551,7 @@ async function perspectiveView(host, controller) {
     stage: keep(new THREE.MeshStandardMaterial({color: 0x4a4038, roughness: 0.9})),
     wood: keep(new THREE.MeshStandardMaterial({color: 0x6b4f37, roughness: 0.8})),
     stone: keep(new THREE.MeshStandardMaterial({color: 0x8a8580, roughness: 0.9})),
+    model: keep(new THREE.MeshStandardMaterial({vertexColors: true, roughness: 0.75, side: THREE.DoubleSide})),
     screen: keep(new THREE.MeshStandardMaterial({color: 0xe8e8e8, roughness: 0.6})),
     window: keep(new THREE.MeshStandardMaterial({color: 0x7fa6c9, roughness: 0.2, transparent: true, opacity: 0.45})),
     door: keep(new THREE.MeshStandardMaterial({color: 0x2b2320, roughness: 0.8})),
@@ -572,7 +580,7 @@ async function perspectiveView(host, controller) {
   function clear(group) {
     for (const child of [...group.children]) {
       group.remove(child);
-      child.traverse?.(item => { item.geometry?.dispose(); if (item.material && !disposables.includes(item.material)) item.material.dispose?.(); });
+      child.traverse?.(item => { if (!item.geometry?.userData.kept) item.geometry?.dispose(); if (item.material && !disposables.includes(item.material)) item.material.dispose?.(); });
     }
   }
   function buildShell() {
@@ -669,7 +677,13 @@ async function perspectiveView(host, controller) {
       ...(info.material === "area" ? {transparent: true, opacity: 0.25, depthWrite: false} : {})});
     const cylinder = (radius, height, mat = material, segments = 20) => new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, Math.max(0.01, height), segments), mat);
     const top = m.z + m.h;
-    switch (info.shape) {
+    const body = info.model ?? roomBodies[item.kind];
+    if (body) {
+      const [w, h, d] = modelSizes[body], mesh = add(new THREE.Mesh(modelGeometry(THREE, body, m.color), materials.model), m.z);
+      mesh.scale.set(m.w / w, m.h / h, m.d / d);
+      // A stage monitor plays towards the people on the stage.
+      if (item.kind === "wedge") mesh.rotation.y = Math.PI;
+    } else switch (info.shape) {
       case "prop": {
         const tones = {frame:materials.body, dark:materials.speaker, face:materials.screen, accent:materials.socket};
         for (const part of info.parts) {

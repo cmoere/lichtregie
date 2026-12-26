@@ -135,7 +135,12 @@ export function pasteElements(program, page, clip, {offset = 20, keepCues = fals
     item.id = itemIds.get(item.id);
     if (item.rect) item.rect = {...item.rect, x: item.rect.x + shift, y: item.rect.y + shift};
     if (item.cue) item.cue = cueIds.get(item.cue) ?? item.cue;
-    if (item.kind === "cuelist") item.cues = item.cues.map(id => cueIds.get(id) ?? id).filter(id => program.cues[id]);
+    if (item.kind === "cuelist") {
+      const own = ids => ids.map(id => cueIds.get(id) ?? id).filter(id => program.cues[id]);
+      item.cues = own(item.cues);
+      if (item.skip) item.skip = own(item.skip);
+      if (item.groups) item.groups = item.groups.map(({before, ...group}) => ({...group, id: uid(), cues: own(group.cues ?? []), ...(before ? {before: cueIds.get(before) ?? before} : {})}));
+    }
     if (item.kind === "frame") item.members = item.members.map(id => itemIds.get(id)).filter(Boolean);
     page.items.push(item);
   }

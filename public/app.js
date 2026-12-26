@@ -3072,7 +3072,7 @@ function editText(what) {
 function appMenus() {
   const closed=Boolean(projectLibrary?.closed), locked=Boolean(appLock?.locked), on=(id,label,rest={})=>[label,()=>commands.run(id,"menu"),rest];
   const go=(id,label,rest={})=>[label,()=>workspace.navigate(id),{disabled:closed && !closedProjectViews.has(id),...rest}];
-  const desk=closed ? {file:[],edit:[],layout:[],control:[],view:[]} : lightkeyWorkspace.menus(), undo=view==="live" ? lightkeyWorkspace.canUndo : !patchLocked() && undoPatch.length>0, redo=view==="live" ? lightkeyWorkspace.canRedo : !patchLocked() && redoPatch.length>0;
+  const desk=closed ? {file:[],edit:[],layout:[],live:[],control:[],view:[]} : lightkeyWorkspace.menus(), undo=view==="live" ? lightkeyWorkspace.canUndo : !patchLocked() && undoPatch.length>0, redo=view==="live" ? lightkeyWorkspace.canRedo : !patchLocked() && redoPatch.length>0;
   const native=Boolean(window.lichtregie?.platform);
   return [
     ["Datei",[on("project.new","Neues Projekt …"),on("project.open","Projekt öffnen …",{combo:"Primary+O"}),on("project.close","Projekt schließen",{disabled:closed,...(native?{combo:"Primary+W"}:{})}),null,
@@ -3082,6 +3082,7 @@ function appMenus() {
     ["Bearbeiten",[["Rückgängig",()=>editText("undo") || commands.run("edit.undo","menu"),{combo:"Primary+Z",disabled:!undo && !document.activeElement?.closest?.(textEntry)}],["Wiederholen",()=>editText("redo") || commands.run("edit.redo","menu"),{combo:"Primary+Shift+Z",disabled:!redo && !document.activeElement?.closest?.(textEntry)}],null,
       ...desk.edit.map(entry=>entry && entry[2]?.role ? [entry[0],()=>editText(entry[2].role) || entry[1](),{...entry[2],disabled:entry[2].disabled && !document.activeElement?.closest?.(textEntry)}] : entry),null,on("search.global","Befehlssuche …",{combo:"Primary+K"})]],
     ...(closed ? [] : [["Layout",desk.layout]]),
+    ...(closed ? [] : [["Live",desk.live]]),
     ...(closed ? [] : [["Steuerung",[go("patch","Geräte verwalten …",{combo:"Primary+Shift+ArrowDown"}),["DMX-Anschluss …",()=>showView("outputs")],...(window.lichtregie?.openMonitor ? [["DMX-Monitor",()=>window.lichtregie.openMonitor(),{combo:"Primary+Shift+Alt+O"}]] : []),null,...desk.control]]]),
     ["Ansicht",[["Live",openPlay,{combo:"Primary+L",disabled:closed,checked:view==="live" && lightkeyWorkspace.part==="live"}],["Design",openBuild,{combo:"Primary+D",disabled:closed,checked:view==="live" && lightkeyWorkspace.part==="design"}],go("stage","Bühne und Raum",{checked:view==="stage"}),go("music","Musikshow",{checked:view==="music"}),null,
       ...desk.view,null,

@@ -1,6 +1,9 @@
 import {el} from "./lightkey-ui.mjs";
 import {localize} from "./i18n.mjs";
-import {figure} from "./desk-figures.mjs";
+import {figures} from "./desk-figures.mjs";
+import {models} from "./desk-models.mjs";
+import {modelSizes} from "./desk-model-sizes.mjs";
+import {lampsPerModel, lightModel, litMaterial, modelGeometry} from "./model-mesh.mjs";
 import {isLong, isWide} from "./desk-bodies.mjs";
 import {beamShader, beamEnd, cameraDistance, fixturePlace, isHanging, lightDirection, linePoints, objectPlace, stageSpace, unitsPerMetre} from "./desk-space.mjs";
 
@@ -36,7 +39,7 @@ export async function createStage3d({onPick = () => {}, onMenu = () => {}, onOpe
   const floorMaterial = new THREE.MeshStandardMaterial({color: 0x2a2c33, roughness: .9}), podium = new THREE.MeshStandardMaterial({color: 0x34363f, roughness: .82}), wallMaterial = new THREE.MeshStandardMaterial({color: 0x23252c, roughness: 1});
   const cone = new THREE.CylinderGeometry(1, 1, 1, 28, 1, true), tubeShape = new THREE.CylinderGeometry(1, 1, 1, 8), spotEnd = new Vector3();
   const shared = new Set([tubeShape, poolTexture, metal, dark, floorMaterial, podium, wallMaterial, cone]);
-  const dispose = group => { for (const child of [...group.children]) { group.remove(child); child.traverse(node => { if (node.geometry && !shared.has(node.geometry)) node.geometry.dispose(); const material = node.material; if (material && !shared.has(material)) { for (const map of [material.map, material.alphaMap]) if (map && !shared.has(map)) map.dispose(); material.dispose(); } }); } };
+  const dispose = group => { for (const child of [...group.children]) { group.remove(child); child.traverse(node => { if (node.geometry && !shared.has(node.geometry) && !node.geometry.userData.kept) node.geometry.dispose(); const material = node.material; if (material && !shared.has(material)) { for (const map of [material.map, material.alphaMap]) if (map && !shared.has(map)) map.dispose(); material.dispose(); } }); } };
   const box = (w, h, d, material) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
   /** Tube between two points. */
   const rod = (from, to, radius, material = metal) => { const a = new Vector3(...from), b = new Vector3(...to), long = a.distanceTo(b), mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, Math.max(.01, long), 8), material); mesh.position.copy(a).add(b).multiplyScalar(.5); mesh.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), b.sub(a).normalize()); return mesh; };
@@ -77,12 +80,25 @@ export async function createStage3d({onPick = () => {}, onMenu = () => {}, onOpe
   }
   const flat = (texture, w, h, color = 0xffffff, opacity = 1) => new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({map: texture, color, transparent: true, opacity, side: THREE.DoubleSide, alphaTest: .04}));
 
-  /** Drawing of a person or thing as a mask, so that its edges stay clean. */
-  function silhouette(name, w) {
-    const drawing = figure(name, w, 256), sheet = document.createElement("canvas"), paint = sheet.getContext("2d");
-    sheet.width = drawing.width; sheet.height = drawing.height;
-    paint.fillStyle = "#000"; paint.fillRect(0, 0, sheet.width, sheet.height); paint.drawImage(drawing, 0, 0);
-    return new THREE.CanvasTexture(sheet);
+  /** A person or thing with its real body; a size changed by hand stretches it. */
+  function modelMesh(item, place) {
+    const key = modelSizes[item.figure] ? item.figure : "person", real = modelSizes[key], entry = figures[key];
+    const high = entry.lying ? place.width / real[0] * real[1] : place.people && real[1] > 1.3 ? Math.max(1.45, place.height) : place.height, stretch = entry.lying ? 1 : clamp(item.width / item.height / entry.ratio, .2, 5), scale = high / real[1];
+    const node = new THREE.Group(), mesh = new THREE.Mesh(modelGeometry(THREE, key, item.color?.slice(0, 7) ?? null), litMaterial(THREE)), tilt = -(item.rotation ?? 0) * Math.PI / 180;
+    mesh.scale.set(scale * stretch * (item.mirror ? -1 : 1), scale * (item.flipped ? -1 : 1), scale * Math.sqrt(stretch));
+    mesh.position.y = high / 2 * (item.flipped ? 1 : -1);
+    mesh.rotation.y = (item.turn ?? 0) * Math.PI / 180;
+    node.add(mesh);
+    node.rotation.z = tilt;
+    const stands = !models[key].hang, above = clamp(item.lift ?? 0, 0, 8), wide = real[0] * scale * stretch, lift = (Math.abs(Math.cos(tilt)) * high + Math.abs(Math.sin(tilt)) * wide) / 2;
+    node.position.set(place.x, stands ? lift + above : place.y, place.z);
+    fixed.add(node);
+    if (stands) {
+      const shade = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({map: poolTexture, color: 0x000000, transparent: true, opacity: .55, depthWrite: false}));
+      shade.rotation.set(-Math.PI / 2, 0, (item.turn ?? 0) * Math.PI / 180); shade.scale.set(wide * 1.35 + .15, real[2] * scale * 1.35 + .15, 1); shade.position.set(place.x, above + .008, place.z); shade.renderOrder = 1;
+      fixed.add(shade);
+    }
+    people.push({mesh, at: node.position, reach: Math.hypot(wide, high) / 2});
   }
   function buildStage(drawings) {
     dispose(fixed);
@@ -103,11 +119,7 @@ export async function createStage3d({onPick = () => {}, onMenu = () => {}, onOpe
         if (item.kind === "truss") fixed.add(trussMesh(points, clamp((item.thick ?? 5) / unitsPerMetre, .16, .5)));
         else for (let index = 1; index < points.length; index++) fixed.add(rod(points[index - 1], points[index], .02, new THREE.MeshStandardMaterial({color: new THREE.Color(item.color ?? "#aab2be")})));
       } else if (item.kind === "figure") {
-        const high = place.people ? Math.max(1.45, place.height) : place.height, w = place.width * high / place.height, mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, high), new THREE.MeshBasicMaterial({alphaMap: silhouette(item.figure, 256 * w / high), color: item.color ? new THREE.Color(item.color) : 0x6f7480, transparent: true, side: THREE.DoubleSide, alphaTest: .04}));
-        mesh.position.set(place.x, item.figure && place.y === place.height / 2 ? high / 2 : place.y, place.z);
-        if (item.mirror) mesh.scale.x = -1;
-        fixed.add(mesh);
-        people.push({mesh, base: new THREE.Color(item.color ?? "#6f7480"), at: mesh.position});
+        modelMesh(item, place);
       } else if (item.kind === "image") {
         const image = picture(item.src);
         if (!image) continue;
@@ -223,15 +235,14 @@ export async function createStage3d({onPick = () => {}, onMenu = () => {}, onOpe
         }
       }
     }
-    // People and things take on the colour of the light that meets them.
-    for (const {mesh, base, at} of people) {
-      const sum = [0, 0, 0];
+    // People and things are lit by the beams that meet them; the strongest ones count.
+    for (const {mesh, at, reach} of people) {
+      const near = [];
       for (const {place, direction, color, level, spread} of rays) {
-        const x = at.x - place.x, y = at.y - place.y, z = at.z - place.z, far = Math.hypot(x, y, z) || 1, off = Math.acos(clamp((x * direction[0] + y * direction[1] + z * direction[2]) / far, -1, 1)) - Math.atan2(.7, far), share = level * clamp(1.25 - off / Math.max(.12, spread / 2)) * clamp(1.6 - far * .09, .3, 1);
-        if (share > 0) for (let axis = 0; axis < 3; axis++) sum[axis] += color[axis] * share;
+        const x = at.x - place.x, y = at.y - place.y, z = at.z - place.z, far = Math.hypot(x, y, z) || 1, off = Math.acos(clamp((x * direction[0] + y * direction[1] + z * direction[2]) / far, -1, 1)) - Math.atan2(reach, far);
+        if (off < spread / 2) near.push({weight: level * clamp(1.3 - off / Math.max(.1, spread / 2), .1, 2) / (1 + far * .09), at: [place.x, place.y, place.z], way: direction, color: color.map(part => part ** 2.2 * level), edge: Math.cos(spread / 2)});
       }
-      const house = .28 + option.house * .8;
-      mesh.material.color.setRGB(...[base.r, base.g, base.b].map((part, axis) => clamp(part * house + (1 - Math.exp(-sum[axis] * .7)) * .92)));
+      lightModel(mesh.material, near.sort((a, b) => b.weight - a.weight).slice(0, lampsPerModel), .12 + option.house * .8);
     }
   }
 

@@ -1,4 +1,6 @@
 import {roomProps} from "./room-props.mjs";
+import {models} from "./desk-models.mjs";
+import {modelSizes} from "./desk-model-sizes.mjs";
 
 // Room model in metres: the size of the room and the objects in it (walls, platforms, trusses,
 // pillars, balcony, pews …). Positions are stored in percent of the room (as the flat plan does),
@@ -14,9 +16,12 @@ const kind = (label, group, w, d, z, h, shape = "box", material = "box") => ({la
 export const objectGroups = Object.freeze({
   building: "Gebäude", stage: "Bühne und Technik", rigging: "Traversen, Strom und DMX", audio: "Ton und Instrumente",
   event: "Veranstaltungsausstattung", church: "Kirche", furniture: "Möbel und Ausstattung", people: "Personen und Pflanzen",
-  notes: "Beschriftung und Maße"
+  decor: "Dekoration und Kulissen", notes: "Beschriftung und Maße"
 });
-export const objectKinds = Object.freeze({
+/** Kinds that already existed and take the body of a model in 3D. */
+export const roomBodies = Object.freeze({speaker: "speaker", sub: "subwoofer", wedge: "monitor", camera: "camera", lectern: "desk", altar: "altar", cross: "cross", font: "font", candle: "candle",
+  christmastree: "tree", chair: "chair", piano: "piano", person: "person", plant: "plant", drumKit: "kit"});
+const simpleKinds = {
   // Building
   wall: kind("Wand", "building", 4, 0.25, 0, null, "wall", "wall"),
   pillar: kind("Säule", "building", 0.6, 0.6, 0, null, "cylinder", "stone"),
@@ -80,7 +85,15 @@ export const objectKinds = Object.freeze({
   arc: kind("Bogen", "notes", 2, 2, 0, 0.01, "arc", "box"),
   area: kind("Bereich markieren", "notes", 3, 3, 0, 0.01, "flat", "area"),
   ...roomProps
-});
+};
+/** Everything from the list of the light desk, with its real size and body. The kind is stored in projects as "model_…". */
+const modelGroups = {people: "people", music: "audio", gear: "stage", build: "stage", church: "church", furniture: "furniture", nature: "people", deco: "decor", scenery: "decor"};
+const known = new Set(Object.values(simpleKinds).map(({label}) => label.toLowerCase())), used = new Set(Object.values(roomBodies));
+const modelKinds = Object.fromEntries(Object.entries(models).filter(([key, {name}]) => !used.has(key) && !known.has(name.toLowerCase())).map(([key, {name, group, hang, words}]) => {
+  const [w, h, d] = modelSizes[key];
+  return [`model_${key}`, {...kind(name, modelGroups[group], Math.max(.05, w), Math.max(.05, d), hang ? 2.2 : 0, h, "model", "model"), model: key, keywords: words}];
+}));
+export const objectKinds = Object.freeze({...simpleKinds, ...modelKinds});
 export const objectKindIds = Object.keys(objectKinds);
 
 export function searchRoomObjects(query, translate = text => text) {

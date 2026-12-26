@@ -695,6 +695,14 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
       return true;
     },
     cuelistState: listId => cuelists.get(listId) ?? {index: -1, running: false},
+    /** The running cue of a list with its times; elapsed counts from GO. */
+    cuelistTiming(listId) {
+      const list = cuelist(listId), state = cuelists.get(listId);
+      const index = !list ? -1 : list.scenes ? list.cues.findIndex(id => cueActive(id)) : state?.index ?? -1, cue = lightkey.cues[list?.cues[index]];
+      return {index, elapsed: cue && state?.running && state.index === index ? Math.max(0, time() - state.changed) : Infinity, fade: cue?.fadeIn ?? 0, hold: cue?.hold > 0 ? cue.hold : 0};
+    },
+    /** The order of a list was edited while it runs: the running cue has another place now. Changes no light. */
+    cuelistSeek(listId, index) { const state = cuelists.get(listId); if (state) { state.index = index; if (index < 0) state.running = false; } },
     override(fixtureUuid, feature, data, cell = null) {
       const current = overrides.get(fixtureUuid) ?? {data: {features: [], segments: [{}], custom: {}}, order: 0};
       const next = structuredClone(current);
@@ -755,6 +763,8 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
       return live;
     },
     preview: at => evaluate(at ?? time()),
+    /** Without DMX output nobody asks for output(): lists with hold times go on in the preview too. */
+    follow: cuelistAutoFollow,
     /** Running state for "restore last state on start" (no fades, no Design overrides). */
     exportState() {
       const ids = map => [...map.keys()];

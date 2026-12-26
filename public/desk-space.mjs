@@ -1,6 +1,7 @@
 // The stage of the preview as a room: the drawing is seen from the front, this adds the depth. Pure functions in metres:
 // x to the right, y up, z towards the audience. Everything only for the picture, nothing here reaches the light.
 import {figures} from "./desk-figures.mjs";
+import {models} from "./desk-models.mjs";
 import {arcPoints} from "./desk-objects.mjs";
 
 /** Places of the camera, also the entries of its menu. */
@@ -9,7 +10,8 @@ export const cameraViews = Object.freeze({front: "Von vorn", left: "Schräg von 
 /** Units of the drawing for one metre: a person is about 34 units tall. */
 export const unitsPerMetre = 19;
 const degree = Math.PI / 180, clamp = (value, low, high) => Math.min(high, Math.max(low, value));
-const floating = new Set(["cross", "screen", "linearray"]);
+/** What hangs keeps its height; everything else stands on the floor. */
+const floating = {has: key => models[key]?.hang === true};
 
 /** Where the floor is, the middle and the size of the stage. */
 export function stageSpace(items, drawings) {
@@ -35,7 +37,7 @@ export function objectPlace(item, space) {
   const width = item.width / unitsPerMetre, height = item.height / unitsPerMetre, stands = item.kind === "figure" && !floating.has(item.figure);
   const lifted = (space.ground - (item.y + item.height / 2)) / unitsPerMetre;
   const depth = Number.isFinite(item.depth) ? item.depth : stands ? clamp(1.8 - Math.max(0, lifted) * .5, .5, 3) : item.floor ? 1.6 : ["area", "image"].includes(item.kind) ? -.35 : item.kind === "figure" ? -.2 : 0;
-  return {x: toX(space, item.x), y: stands ? height / 2 : (space.ground - item.y) / unitsPerMetre, z: depth, width, height, people: figures[item.figure]?.group === "people"};
+  return {x: toX(space, item.x), y: stands ? height / 2 + clamp(item.lift ?? 0, 0, 8) : (space.ground - item.y) / unitsPerMetre, z: depth, width, height, people: figures[item.figure]?.group === "people"};
 }
 /** Points of a truss or line in the room. */
 export function linePoints(item, space) {

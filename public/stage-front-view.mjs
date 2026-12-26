@@ -1,8 +1,9 @@
 // Front view (seen from the audience, true to scale): shows and edits mounting heights of
 // fixtures and aiming points. Room objects are drawn for orientation and can be selected.
-import {objectKinds, objectMeters} from "./room-model.mjs";
+import {objectKinds, objectMeters, roomBodies} from "./room-model.mjs";
 import {fixtureTypeIconPaths} from "./fixture-type-icons.mjs";
 import {isMovingHead, isUpright} from "./moving-head-geometry.mjs";
+import {drawOutline} from "./model-outline.mjs";
 import {hull, isBar} from "./fixture-optics.mjs";
 
 const svgNS = "http://www.w3.org/2000/svg";
@@ -62,10 +63,11 @@ export function frontView(host, controller, {fixtureHeight, fixtureBeam, fixture
         const w = (Math.abs(m.w * Math.cos(angle)) + Math.abs(m.d * Math.sin(angle))) * scale;
         const key = `o:${index}`;
         if (controller.layer(key).hidden) return;
-        const group = add(svg, "g", {class: `object ${item.kind} m-${info.material}${mark(key)}`, "data-key": key,
+        const body = info.model ?? roomBodies[item.kind], group = add(svg, "g", {class: `object ${item.kind} m-${info.material}${mark(key)}`, "data-key": key,
           transform: `translate(${m.cx * scale} ${-m.z * scale})`});
         add(group, "title", {}, `${item.name || info.label} · ${metres(m.z)}–${metres(m.z + m.h)}`);
-        add(group, "rect", {x: -w / 2, y: -m.h * scale, width: w, height: Math.max(2, m.h * scale), class: "body"});
+        add(group, "rect", {x: -w / 2, y: -m.h * scale, width: w, height: Math.max(2, m.h * scale), class: body ? "hit" : "body"});
+        if (body) drawOutline(add, group, body, "front", w, m.h * scale, m.color);
         if (selected === key) add(group, "text", {x: 0, y: -m.h * scale - 6, class: "object-name"}, item.name || info.label);
       });
     for (const target of targets) {

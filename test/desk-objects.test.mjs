@@ -51,7 +51,7 @@ test("Gerätesymbole: Raster, genauere Formen und eigene Wahl", () => {
   assert.equal(refineBody("spot", "led-par"), "par"); assert.equal(refineBody("head", "moving-head-wash"), "wash"); assert.equal(refineBody("panel", "matrix", 25), "matrix"); assert.equal(refineBody("bar", "pixel-bar"), "bar");
   const program = {fixtures: {u: {fixture: "f", map: {}}}, stage: {items: {u: {x: 1, y: 2, body: "spot", shape: "ring"}}}}, [item] = stageItems(program, [{id: "f", name: "P1", definition: {type: "led-par"}}], {});
   assert.equal(item.kind, "ring"); assert.ok(Object.keys(bodyNames).includes("ring") && !isWide("ring"));
-  for (const entry of Object.values(figures)) assert.ok(entry.name && entry.ratio > 0 && typeof entry.draw === "function");
+  for (const entry of Object.values(figures)) assert.ok(entry.name && entry.ratio > 0 && (typeof entry.draw === "function" || entry.tall > 0));
   for (const key of ["singer", "guitar", "drums", "keys", "desk", "speaker"]) assert.ok(figures[key], `${key} aus älteren Projekten`);
 });
 test("Geräteoptionen: Dimmerbereich und Versatz ändern die DMX-Werte, der Master schaltet weiter ganz aus", () => {

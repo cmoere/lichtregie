@@ -16,6 +16,8 @@ import {createDivider} from "./lightkey-desk.mjs";
 import {createStage} from "./desk-stage.mjs";
 import {cameraViews} from "./desk-space.mjs";
 import {createLiveWindows} from "./live-window.mjs";
+import {createListPage} from "./desk-list.mjs";
+import {clipLines, copyLines, groupLines, insertCues, isListPage, linesOf, listOf, numberAfter, pasteLines, removeLines, renumber, stripNumbers, treeOf, ungroupLines} from "./cue-list.mjs";
 import {createStageTools, objectGroups} from "./desk-stage-tools.mjs";
 import {createDesign} from "./desk-design.mjs";
 import {normalizeCurve} from "./effect-curves.mjs";
@@ -286,7 +288,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
   const addButton = dropdown("Neu", "plus", () => [
     ["Preset aus den Einstellungen", () => presetFromManual(), {icon: "save", disabled: !engine.overrides().size}], ["Preset vom Bühnenbild", () => storeStage(), {icon: "copy"}],
     ["Neue Sequenz", () => palette.newSequence(), {icon: "play"}], ["Neue Gruppe", () => palette.newGroup(), {icon: "group"}], null,
-    ...Object.entries(elementNames).map(([kind, label]) => [label, () => { tab = "live"; editing = true; newElement(pageOf(activePane), kind); }, {icon: elementIcons[kind], disabled: !program.pages.length}]), ["Neue Seite", newPage, {icon: "filePlus"}]
+    ...Object.entries(elementNames).map(([kind, label]) => [label, () => { tab = "live"; editing = true; newElement(pageOf(activePane), kind); }, {icon: elementIcons[kind], disabled: !program.pages.length || isListPage(pageOf(activePane))}]), null, ["Neue Tasten-Seite …", () => newPage("buttons"), {icon: "pageButtons"}], ["Neue Ablauf-Seite …", () => newPage("list"), {icon: "pageList"}]
   ]);
   const searchButton = iconButton("Preset suchen …", "find", () => { desk.palette = true; saveDesk(); render(); palette.focusSearch(); }, "dk-tool");
   const splitTo = count => { if (count < panes.length) { panes = [panes[activePane] ?? panes[0], ...panes.filter((_, index) => index !== activePane)].slice(0, count); activePane = 0; } else while (panes.length < count) panes.push(program.pages.find(page => !panes.includes(page.id))?.id ?? program.pages[0]?.id ?? null); tab = "live"; pageKey = ""; saveStateSoon(); render(); };
@@ -361,12 +363,13 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     onEditing: on => { stageRaster.hidden = !on; stageButton.setAttribute("aria-pressed", String(on)); stageButton.lastChild.textContent = localize(on ? "Fertig" : "Bühne bearbeiten"); if (on) editing = false; else { keysShown = ""; corner.replaceChildren(); } render(); }});
   /* ---------- what the menu bar can do ---------- */
   const flip = key => () => { desk[key] = !desk[key]; saveDesk(); pageKey = ""; render(); };
-  const editsPage = () => tab === "live" && editing;
+  const editsPage = () => tab === "live" && editing && !onList();
   const pageChoice = () => { const page = pageOf(activePane), items = editsPage() ? chosenOn(page) : []; return {page, items, ids: items.map(item => item.id)}; };
   /** Cut, copy, paste, duplicate, delete: for the stage, for a Live page or for settings of fixtures. */
   function clip(what) {
     if (isLocked()) return;
     if (stage.editing) return void stageTools[{delete: "remove"}[what] ?? what]();
+    if (onList()) return listClip(what);
     if (editsPage()) {
       const {page, ids} = pageChoice();
       if (what === "paste") return clipboard ? paste(page) : undefined;
@@ -410,7 +413,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
   /** Entries of the desk for the menu bar: {file, edit, layout, control, view, pages}. */
   function menus() {
     const locked = isLocked(), some = selection.size > 0, open = visible(), {items, page} = pageChoice(), objects = stage.editing ? stage.chosenObjects.size : 0, things = objects + (stage.editing ? selection.size : 0);
-    const canClip = !locked && open && (stage.editing ? objects > 0 : editsPage() ? items.length > 0 : some), able = !locked && open, moving = [...selection].some(uuid => stage.items.find(item => item.uuid === uuid)?.moving);
+    const rows = onList() ? lineChoice(page) : null, canClip = !locked && open && (stage.editing ? objects > 0 : rows ? rows.size > 0 : editsPage() ? items.length > 0 : some), able = !locked && open, moving = [...selection].some(uuid => stage.items.find(item => item.uuid === uuid)?.moving);
     const mark = (label, on, run, rest = {}) => [label, run, {checked: Boolean(on), ...rest}];
     const align = [["Links ausrichten", "left"], ["Waagerecht mittig", "center"], ["Rechts ausrichten", "right"], ["Oben ausrichten", "top"], ["Senkrecht mittig", "middle"], ["Unten ausrichten", "bottom"], null, ["Waagerecht gleichmäßig verteilen", "spreadX"], ["Senkrecht gleichmäßig verteilen", "spreadY"]];
     const shelves = objectGroups.map(([group, title]) => [title, Object.entries(figures).filter(([, entry]) => entry.group === group)]);
@@ -419,15 +422,15 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
       file: [["Lightkey-Projekt importieren …", () => fileInput.click(), {disabled: locked}], ["Nur das Bühnenbild aus einem Lightkey-Projekt …", () => stageInput.click(), {disabled: locked}], ["Presets importieren …", () => presetInput.click(), {disabled: locked}],
         ["Alle Presets exportieren …", () => savePresetFile(flatten(program.palette).map(node => node.id).filter(Boolean)), {disabled: !Object.keys(program.presets).length}], lastReport || program.source ? ["Importbericht", () => showReport()] : false],
       edit: [["Ausschneiden", () => clip("cut"), {combo: "Primary+X", disabled: !canClip, role: "cut"}], ["Kopieren", () => clip("copy"), {combo: "Primary+C", disabled: !canClip, role: "copy"}],
-        ["Einfügen", () => clip("paste"), {combo: "Primary+V", disabled: !able || !(stage.editing ? stageTools.canPaste : editsPage() ? clipboard : some && settingsClip.length), role: "paste"}],
-        ["Duplizieren", () => clip("duplicate"), {combo: "Primary+Shift+D", disabled: !canClip || !stage.editing && !editsPage()}], ["Löschen", () => clip("delete"), {disabled: !canClip}], null,
-        ["Alles auswählen", () => api.selectAll(), {combo: "Primary+A", disabled: !able}], ["Auswahl aufheben", () => { chosen = new Set(); stage.chooseObjects([]); chooseFixtures(new Set()); }, {combo: "Primary+Shift+A", disabled: !able || !some && !items.length && !objects}],
+        ["Einfügen", () => clip("paste"), {combo: "Primary+V", disabled: !able || !(stage.editing ? stageTools.canPaste : rows || editsPage() ? clipboard : some && settingsClip.length), role: "paste"}],
+        ["Duplizieren", () => clip("duplicate"), {combo: "Primary+Shift+D", disabled: !canClip || !stage.editing && !editsPage() && !rows}], ["Löschen", () => clip("delete"), {disabled: !canClip}], null,
+        ["Alles auswählen", () => api.selectAll(), {combo: "Primary+A", disabled: !able}], ["Auswahl aufheben", () => { chosen = new Set(); lines.ids = new Set(); stage.chooseObjects([]); chooseFixtures(new Set()); }, {combo: "Primary+Shift+A", disabled: !able || !some && !items.length && !objects && !rows?.size}],
         ["Gleiche Geräte auswählen", () => chooseFixtures(new Set([...selection].flatMap(uuid => stage.sameKind(uuid)))), {combo: "Primary+Alt+A", disabled: !able || !some}], ["Auswahl umkehren", () => chooseFixtures(new Set(stage.items.map(item => item.uuid).filter(uuid => !selection.has(uuid)))), {disabled: !able}], null,
         ["Preset suchen …", () => { desk.palette = true; saveDesk(); render(); palette.focusSearch(); }, {combo: "Primary+Alt+F", disabled: !able}]],
-      layout: [mark("Bühne bearbeiten", stage.editing, () => stage.setEditing(!stage.editing), {combo: "Primary+J", disabled: !able}), mark("Live-Seite bearbeiten", editsPage(), () => { if (stage.editing) stage.setEditing(false); const next = !editsPage(); tab = "live"; editing = next; chosen = new Set(); render(); }, {combo: "Primary+Alt+J", disabled: !able || !program.pages.length}), null,
+      layout: [mark("Bühne bearbeiten", stage.editing, () => stage.setEditing(!stage.editing), {combo: "Primary+J", disabled: !able}), mark("Live-Seite bearbeiten", editsPage(), () => { if (stage.editing) stage.setEditing(false); const next = !editsPage(); tab = "live"; editing = next; chosen = new Set(); render(); }, {combo: "Primary+Alt+J", disabled: !able || !program.pages.length || Boolean(rows)}), null,
         ["Auf die Bühne stellen", null, {disabled: !able, sub: () => [...shapeLibrary.map(([key, name]) => [name, editStage(() => stageTools.add(key))]), null, ["Bild vom Computer …", editStage(() => pictureInput.click())], null,
           ...shelves.map(([title, list]) => [title, null, {sub: list.map(([key, entry]) => [entry.name, editStage(() => stageTools.add(key))])}])]}],
-        ["Auf die Live-Seite legen", null, {disabled: !able || !program.pages.length, sub: () => [...Object.entries(elementNames).map(([kind, label]) => [label, () => { tab = "live"; editing = true; newElement(pageOf(activePane), kind); }]), null, ["Neue Seite", newPage]]}], null,
+        ["Auf die Live-Seite legen", null, {disabled: !able || !program.pages.length || Boolean(rows), sub: () => Object.entries(elementNames).map(([kind, label]) => [label, () => { tab = "live"; editing = true; newElement(pageOf(activePane), kind); }])}], null,
         ["Reihenfolge", null, {disabled: !objects, sub: [["Nach vorn", () => stageTools.order("front")], ["Nach hinten", () => stageTools.order("back")]]}],
         ["Ausrichten und verteilen", null, {disabled: things < 2, sub: align.map(entry => entry && [entry[0], () => stageTools.align(entry[1])])}],
         ["Waagerecht spiegeln", () => stageTools.flip("x"), {disabled: !objects}], ["Senkrecht spiegeln", () => stageTools.flip("y"), {disabled: !objects}], ["Um 90° drehen", () => { if (objects) stageTools.turn(90); if (selection.size) changeLook(item => ({rotation: ((item.rotation ?? 0) + 90) % 360})); }, {disabled: !things}], null,
@@ -442,9 +445,9 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
         ["Position einstellen", () => stage.openPosition([...selection].find(uuid => stage.items.find(item => item.uuid === uuid)?.moving)), {combo: "Primary+Shift+Alt+P", disabled: !able || !moving || desk.space.on}], mark("In der Vorschau hervorheben", stage.highlight, () => { stage.setHighlight(!stage.highlight); render(); }, {combo: "Primary+Shift+H", disabled: !able}),
         ["Effekt hinzufügen", null, {disabled: !able || !some, sub: () => effectKinds.map(([feature, name]) => [name, () => { tab = "design"; render(); chooseEffect(feature); }, {disabled: !design.able(feature)}])}],
         ["Ins Lager legen", () => toStorage([...selection]), {disabled: !able || !some}], null,
-        ["GO · Nächster Cue", nextCue, {key: localize("Leertaste"), disabled: cuesLocked() || !firstCuelist()}], ["Voriger Cue", () => { const list = firstCuelist(); if (list) engine.cuelistBack(list.id); }, {disabled: cuesLocked() || !firstCuelist()}], ["Alle Cues aus", () => { engine.deactivateAll(); render(); }, {disabled: cuesLocked()}], null,
         ["Tap Tempo", () => { engine.tap(); persist(true); }, {combo: "Shift+B"}], ["Tempo setzen …", setTempo], ["Halbes Tempo", () => { engine.halveBeat(); persist(true); }], ["Doppeltes Tempo", () => { engine.doubleBeat(); persist(true); }], null,
         ["Tasten, MIDI, DMX und Joystick …", () => { tab = "control"; render(); }, {combo: "Primary+E", disabled: locked}], ["Gruppen und iPad …", () => { tab = "extras"; render(); }, {disabled: !extras}], mark("Lichtpult sperren", lock.on, () => lockButton.click(), {combo: "Primary+Alt+L"})],
+      live: liveMenu(),
       view: [mark("Vorschau zeigen", desk.preview, () => { desk.preview = !desk.preview; if (!desk.preview) tab = "live"; saveDesk(); render(); }, {combo: "Primary+Shift+R", disabled: locked && !desk.preview}), mark("Vorschau in 3D", desk.space.on, toggleRoom, {combo: "Primary+Shift+V", disabled: !open}), ["Kamera und Raum", null, {disabled: !desk.space.on || stage.editing, sub: cameraMenu}],
         mark("Preset-Palette zeigen", desk.palette, flip("palette"), {combo: "Primary+Shift+P", disabled: locked}), mark("Tastenkürzel zeigen", desk.keys, flip("keys"), {disabled: locked}), mark("Master und Tempo zeigen", desk.master, flip("master"), {combo: "Primary+Shift+M"}), mark("Fenster in der Farbe des Lichts", desk.tint, () => { lastAmbient = ""; flip("tint")(); }), null,
         ["Vorschau vergrößern", () => stage.step(1.4), {combo: "Primary++", disabled: !open}], ["Vorschau verkleinern", () => stage.step(1 / 1.4), {combo: "Primary+-", disabled: !open}], ["Ganze Bühne zeigen", () => stage.step(0), {combo: "Primary+0", disabled: !open}], ["Auf die Auswahl zoomen", () => stage.zoomToSelection(), {combo: "Primary+Shift+0", disabled: !open || !some || desk.space.on}], null,
@@ -575,6 +578,11 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
   const livePages = createLivePage({engine, getProgram: () => program, color: id => contentColor(id), isBlocked: () => cuesLocked(), isLocked: () => isLocked(), status, render: () => render(), compact: () => desk.compact,
     saved: () => { engine.setProgram(program); persist(); }, openCue: id => { if (isLocked()) return; const at = program.pages.findIndex(page => page.items.some(item => item.id === id)); if (at < 0) return; editing = true; tab = "live"; activePane = Math.max(0, panes.indexOf(program.pages[at].id)); chosen = new Set([id]); render(); },
     zoomOf: id => pageZoom[id] ?? 1, onZoom: (id, value) => { pageZoom[id] = Math.min(4, Math.max(1, value)); }});
+
+  const listPages = createListPage({engine, getProgram: () => program, color: id => contentColor(id), content: cue => contentWords(cue), isBlocked: () => cuesLocked(), isLocked: () => isLocked(), status,
+    chosen: page => lineChoice(page), choose: (page, ids) => { const pane = panes.indexOf(page.id); if (pane >= 0) activePane = pane; Object.assign(lines, {page: page.id, ids: new Set(ids)}); if (ids.length) lines.panel = false; render(); },
+    saved: (item, running, quiet) => { if (quiet) { save(program, true); touchRevision++; render(); } else savedList(item, running); }, menu: (event, page, line) => listMenu(event, page, line), newCue: (page, place) => newLine(page, place), copyCue: (page, ids, place) => copyInList(page, ids, place),
+    removeCues: (page, ids) => removeFromList(page, ids), drop: (page, entry, place) => dropOnList(page, entry, place), settings: page => listSettings(page)});
 
   const left = el("div", "", "lk-left");
   const divider = createDivider(left, {share: () => desk.share[part()], onChange: value => { desk.share[part()] = value; saveDesk(); }});
@@ -726,8 +734,8 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
   function pageMenu(anchor, index) {
     const box = anchor.getBoundingClientRect();
     openContextMenu(root, {clientX: box.left, clientY: box.bottom + 5, preventDefault() {}, stopPropagation() {}}, [
-      ...program.pages.map((page, position) => [page.name, () => { activePane = index; tab = "live"; showPage(page.id, index); }, {icon: page.id === pageOf(index)?.id ? "check" : null, gap: true, own: true, key: position < 9 ? String(position + 1) : ""}]),
-      ...(isLocked() ? [] : [null, ["Neue Seite", newPage, {icon: "plus"}], pageOf(index) ? ["Seite einstellen", () => pageSettings(pageOf(index)), {icon: "settings"}] : false])].filter(entry => entry !== false));
+      ...program.pages.map((page, position) => [page.name, () => { activePane = index; tab = "live"; showPage(page.id, index); }, {icon: isListPage(page) ? "pageList" : "pageButtons", current: page.id === pageOf(index)?.id, own: true, key: position < 9 ? String(position + 1) : ""}]),
+      ...(isLocked() ? [] : [null, ["Neue Tasten-Seite …", () => newPage("buttons"), {icon: "plus"}], ["Neue Ablauf-Seite …", () => newPage("list"), {icon: "plus"}], pageOf(index) ? ["Seite einstellen …", () => pageSettings(pageOf(index)), {icon: "settings"}] : false, ["Seiten verwalten …", managePages, {icon: "list"}]])].filter(entry => entry !== false));
   }
 
   /** Shows content in the app dialog without a submit button. */
@@ -835,6 +843,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
       tools.append(button("Cue aus aktiven Presets", () => cueFromPalette(page), "dk-tool dk-text", "plus"), box);
     } else if (!cuesLocked()) tools.append(button("Alle Cues aus", () => { engine.deactivateAll(); render(); }, "dk-tool dk-text"));
     if (locked) return;
+    if (isListPage(page)) return;
     const edit = button(editing ? "Fertig" : "Bearbeiten", () => { editing = !editing; if (editing && stage.editing) stage.setEditing(false); chosen = new Set(); render(); }, "dk-tool dk-text");
     edit.setAttribute("aria-pressed", String(editing));
     tools.append(edit);
@@ -890,12 +899,12 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
       opener.setAttribute("aria-label", `${localize("Live-Seite")}: ${page?.name ?? ""}`);
       pane.append(opener);
     }
-    if (page) pane.append(livePages.page(page, {onMenu: (event, item, spot) => elementMenu(event, page, item, spot), edit: editing && !isLocked() ? pageEditing(page, index) : null}));
+    if (page && isListPage(page)) pane.append(listPages.page(page)); else if (page) pane.append(livePages.page(page, {onMenu: (event, item, spot) => elementMenu(event, page, item, spot), edit: editing && !isLocked() ? pageEditing(page, index) : null}));
     return pane;
   }
   /* Live pages on another screen. */
   const liveWindows = createLiveWindows({root, pages: () => projectClosed ? [] : program.pages, blocked: () => cuesLocked(), notice: text => status(text, "warning"),
-    draw: page => livePages.page(page, {onMenu: event => event.preventDefault()}), tick: node => livePages.tick(node), allOff: () => { if (!cuesLocked()) { engine.deactivateAll(); render(); } },
+    draw: page => isListPage(page) ? listPages.page(page, {plain: true, onMenu: event => event.preventDefault()}) : livePages.page(page, {onMenu: event => event.preventDefault()}), tick: node => livePages.tick(node), allOff: () => { if (!cuesLocked()) { engine.deactivateAll(); render(); } },
     key: page => [page, desk.compact, page.items.map(item => item.cue && [program.cues[item.cue], contentColor(item.cue)]), page.items.map(item => (item.cues ?? []).map(id => program.cues[id]))],
     remember: list => { desk.windows = list; saveDesk(); }});
   /** Step of the raster on a Live page. A large page is shown small: then the step doubles until it can be felt. */
@@ -952,9 +961,15 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     dialog("Live-Seite einstellen", [
       ["name", "Name", page.name, {required: true, maxLength: 60}],
       ["fade", "Standard-Überblendzeit (s)", page.fade ?? .3, {type: "number", min: 0, max: 600, step: .1, required: true}],
-      ["priority", "Seitenpriorität (höher gewinnt)", page.priority ?? 0, {type: "number", min: -100, max: 100, step: 1, required: true}]
-    ], ({name, fade, priority}) => {
+      ["priority", "Seitenpriorität (höher gewinnt)", page.priority ?? 0, {type: "number", min: -100, max: 100, step: 1, required: true}],
+      ["kind", "Art der Seite", isListPage(page) ? "list" : "buttons", [["buttons", "Tasten"], ["list", "Ablauf"]]]
+    ], ({name, fade, priority, kind}) => {
       if (!Number.isFinite(fade) || !Number.isFinite(priority)) throw Error(localize("Prüfe Überblendzeit und Priorität."));
+      if (kind === "list" && !isListPage(page)) {
+        if (page.items.some(item => item.kind !== "cuelist") || page.items.length > 1) throw Error(localize("Auf dieser Seite liegen noch Tasten. Nimm im Menü Live „Ablauf-Seite aus diesen Tasten“."));
+        if (!page.items.length) page.items.push(newList(page));
+      }
+      page.kind = kind;
       page.name = name.trim().slice(0, 60) || page.name;
       page.fade = Math.max(0, fade);
       page.priority = Math.trunc(Math.min(100, Math.max(-100, priority)));
@@ -971,33 +986,221 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
         modal.close();
         render();
       };
-      const remove = button("Seite löschen", async () => {
-        if (!await ask(localize(`Live-Seite „${page.name}“ mit allen Tasten löschen? Cues, die nur hier liegen, werden ebenfalls entfernt.`))) return;
-        program.pages = program.pages.filter(item => item !== page);
-        const used = new Set(program.pages.flatMap(item => item.items.map(entry => entry.cue).filter(Boolean)));
-        for (const item of page.items) if (item.cue && !used.has(item.cue)) { engine.setCue(item.cue, false, {force: true}); delete program.cues[item.cue]; }
-        panes = panes.map(id => id === page.id ? program.pages[0]?.id ?? null : id);
-        engine.setProgram(program);
-        persist();
-        modal.close();
-        render();
+      const remove = button("Seite löschen", async () => { if (await deletePage(page)) modal.close();
       }, "lk-danger", "trash");
       actions.prepend(iconButton("Seite nach links", "arrowLeft", () => move(-1)), button("Nach rechts", () => move(1)), remove);
       queueMicrotask(() => modal.querySelector("form label:last-of-type")?.after(el("p", "Cues auf Seiten mit höherer Priorität setzen sich gegen gleichzeitig aktive Cues anderer Seiten durch. Innerhalb gleicher Priorität gewinnt der zuletzt gestartete Cue.", "lk-hint")));
     });
   }
 
-  function newPage() {
-    dialog("Neue Live-Seite", [["name", "Name", `Seite ${program.pages.length + 1}`, {required: true, maxLength: 60}]], ({name}) => {
-      const created = {id: uid(), name: name.trim(), fade: .3, priority: 0, items: []};
-      program.pages.push(created);
-      panes[activePane] = created.id;
-      chosen = new Set();
-      engine.setProgram(program);
-      persist();
-      render();
+  const newList = page => ({kind: "cuelist", id: `${page.id}-${uid().slice(0, 8)}`, name: localize("Ablauf"), cues: [], loops: false, rect: {x: 10, y: 10, width: 620, height: 460}});
+  function addPage(name, kind, fill = () => {}) {
+    const created = {id: uid(), kind, name: name.trim().slice(0, 60), fade: .3, priority: 0, items: []};
+    if (kind === "list") created.items.push(newList(created));
+    fill(created);
+    program.pages.splice(program.pages.indexOf(pageOf(activePane)) + 1 || program.pages.length, 0, created);
+    panes[Math.min(activePane, panes.length - 1)] = created.id;
+    chosen = new Set();
+    // An empty button page opens ready for its first buttons.
+    tab = "live"; editing = kind !== "list" && !created.items.length;
+    engine.setProgram(program);
+    persist();
+    render();
+    return created;
+  }
+  /** Two kinds of pages: buttons and faders placed freely, or one cuelist over the whole page. */
+  function newPage(kind = "buttons") {
+    let type = kind;
+    const suggested = key => localize(key === "list" ? "Ablauf" : `Seite ${program.pages.length + 1}`);
+    dialog("Neue Live-Seite", [["name", "Name", suggested(kind), {required: true, maxLength: 60}]], ({name}) => { addPage(name, type); }, ({dialog: modal}) => queueMicrotask(() => {
+      const box = el("div", "", "dk-kinds"), input = modal.querySelector("input"), tiles = [["buttons", "Tasten", "Tasten, Fader und Rahmen frei anordnen und spontan auslösen"], ["list", "Ablauf", "Cues in fester Reihenfolge, weiter mit GO oder der Leertaste"]].map(([key, title, text]) => {
+        const tile = button("", () => { type = key; paint(); if (["buttons", "list"].map(suggested).includes(input.value)) input.value = suggested(key); }, "dk-kind"), picture = el("i", "", `dk-kind-${key}`);
+        for (let part = 0; part < (key === "list" ? 5 : 12); part++) picture.append(el("i"));
+        tile.dataset.kind = key;
+        tile.append(picture, el("b", title), el("small", text));
+        return tile;
+      }), paint = () => { for (const tile of tiles) tile.setAttribute("aria-pressed", String(tile.dataset.kind === type)); };
+      paint();
+      box.append(...tiles);
+      input?.closest("label")?.before(box);
+      input?.select();
+    }));
+  }
+  /** Removes a page; cues that are nowhere else go too. */
+  async function deletePage(page) {
+    if (!await ask(localize(`Live-Seite „${page.name}“ löschen? Cues, die nur hier liegen, werden ebenfalls entfernt.`))) return false;
+    for (const cue of removeElements(program, page, page.items.map(item => item.id))) engine.setCue(cue, false, {force: true});
+    program.pages = program.pages.filter(item => item !== page);
+    panes = panes.map(id => id === page.id ? program.pages[0]?.id ?? null : id);
+    engine.setProgram(program);
+    persist();
+    render();
+    return true;
+  }
+  function duplicatePage(page) {
+    const taken = new Set(program.pages.map(item => item.name));
+    const created = {id: uid(), ...(page.kind ? {kind: page.kind} : {}), name: freeName(page.name.slice(0, 55), taken), fade: page.fade ?? .3, priority: page.priority ?? 0, items: []};
+    pasteElements(program, created, copyElements(program, page, page.items.map(item => item.id)), {offset: 0});
+    program.pages.splice(program.pages.indexOf(page) + 1, 0, created);
+    engine.setProgram(program);
+    persist();
+    render();
+  }
+  /** All pages in one list: order, name, times, copies. */
+  function managePages() {
+    const content = el("div", "", "dk-pages");
+    const done = () => { engine.setProgram(program); persist(); render(); draw(); };
+    function draw() {
+      const list = el("ol"), add = el("div", "", "lk-actions");
+      program.pages.forEach((page, index) => {
+        const row = el("li"), name = Object.assign(document.createElement("input"), {type: "text", value: page.name, maxLength: 60}), kind = el("span", "", "dk-pages-kind"), move = by => { program.pages.splice(index, 1); program.pages.splice(index + by, 0, page); done(); };
+        attachIconTo(kind, isListPage(page) ? "pageList" : "pageButtons");
+        kind.title = localize(isListPage(page) ? "Ablauf" : "Tasten");
+        name.setAttribute("aria-label", localize("Name"));
+        name.addEventListener("change", () => { const value = name.value.trim(); if (value) page.name = value; done(); });
+        const number = (key, label, rest) => { const input = Object.assign(document.createElement("input"), {type: "number", value: page[key] ?? (key === "fade" ? .3 : 0), ...rest}); input.title = localize(label); input.setAttribute("aria-label", `${page.name}: ${localize(label)}`); input.addEventListener("change", () => { if (Number.isFinite(input.valueAsNumber)) page[key] = Math.min(Number(rest.max), Math.max(Number(rest.min), key === "priority" ? Math.trunc(input.valueAsNumber) : input.valueAsNumber)); done(); }); return input; };
+        const up = iconButton("Nach oben", "up", () => move(-1), "dk-tool"), down = iconButton("Nach unten", "down", () => move(1), "dk-tool");
+        up.disabled = index === 0; down.disabled = index === program.pages.length - 1;
+        row.append(kind, name, number("fade", "Überblendzeit in Sekunden", {min: 0, max: 600, step: .1}), number("priority", "Priorität", {min: -100, max: 100, step: 1}), up, down, iconButton("Duplizieren", "copy", () => { duplicatePage(page); draw(); }, "dk-tool"), iconButton("Seite löschen", "trash", async () => { if (await deletePage(page)) draw(); }, "dk-tool lk-danger"));
+        list.append(row);
+      });
+      const titles = el("p", "", "dk-pages-titles");
+      titles.append(el("span", "Name"), el("span", "Überblenden (s)"), el("span", "Priorität"));
+      const make = kind => button(kind === "list" ? "Ablauf-Seite" : "Tasten-Seite", () => { content.closest("dialog")?.close(); newPage(kind); }, "", "plus");
+      add.append(make("buttons"), make("list"));
+      content.replaceChildren(...(program.pages.length ? [titles, list] : []), add);
+    }
+    draw();
+    infoDialog("Live-Seiten verwalten", content);
+  }
+
+  /* ---------- list pages: one cuelist over the whole page ---------- */
+  const lines = {page: null, ids: new Set(), panel: false}; // chosen lines of the page in front
+  const onList = () => tab === "live" && isListPage(pageOf(activePane));
+  const lineChoice = page => page && lines.page === page.id ? lines.ids : new Set();
+  /** What the settings at the right are for: the chosen cues, or the list itself. */
+  function pickedLines(page) {
+    const item = listOf(page), cues = [...lineChoice(page)].filter(id => item.cues.includes(id) && program.cues[id]);
+    return cues.length ? cues.map(id => ({kind: "line", id, cue: id})) : lines.panel ? [{list: item}] : [];
+  }
+  /** Stores a changed list. running: the cue that was on keeps being the running one at its new place. */
+  function savedList(item, running = null) {
+    engine.setProgram(program);
+    engine.cuelistSeek(item.id, running === null ? engine.cuelistState(item.id).index : item.cues.indexOf(running));
+    persist();
+    render();
+  }
+  function changeList(page, run, choose = null) {
+    const item = listOf(page), running = item.cues[engine.cuelistState(item.id).index] ?? null, result = run(item);
+    const next = choose?.(result);
+    if (next) Object.assign(lines, {page: page.id, ids: new Set(next)});
+    savedList(item, running);
+    return result;
+  }
+  const contentWords = cue => cue.items.map(item => (item.kind === "sequence" ? program.sequences : program.presets)[item.id]?.name).filter(Boolean);
+  /** New cue in a list with everything that is on: presets, sequences and the values set by hand. */
+  function newLine(page, place = {}) {
+    if (isLocked()) return;
+    const items = activeItems(), own = storeOverrides("Design"), id = uid();
+    if (own) items.push({kind: "preset", id: own});
+    program.cues[id] = {...newCue(freeName(localize("Neuer Cue"), new Set(Object.values(program.cues).map(cue => cue.name)))), items};
+    listPages.nameNext(id);
+    changeList(page, item => { insertCues(item, [id], place); numberAfter(program, item, [id]); return [id]; }, ids => ids);
+  }
+  /** Cues that no page uses any more leave the project. */
+  function forgetCues(ids) {
+    const used = new Set(program.pages.flatMap(page => page.items.flatMap(item => item.kind === "cuelist" ? item.cues : item.cue ? [item.cue] : [])));
+    for (const id of ids) if (!used.has(id)) { engine.setCue(id, false, {force: true}); delete program.cues[id]; }
+  }
+  const removeFromList = (page, ids) => changeList(page, item => { const order = linesOf(item).map(line => line.id), at = order.findIndex(id => ids.includes(id)), gone = removeLines(item, ids); forgetCues(gone); const left = linesOf(item).map(line => line.id); return left.length ? [left[Math.min(at, left.length - 1)]] : []; }, next => next);
+  const copyInList = (page, ids, place = null) => changeList(page, item => copyLines(program, item, ids, place), added => added);
+  function dropOnList(page, entry, place) {
+    const source = entry?.kind === "sequence" ? program.sequences[entry.id] : entry?.kind === "preset" ? program.presets[entry.id] : null;
+    if (!source || isLocked()) return;
+    if (place.side === "on" && program.cues[place.near]) return void changeList(page, () => { const {items} = program.cues[place.near]; if (!items.some(item => item.id === entry.id)) items.push({kind: entry.kind, id: entry.id}); return [place.near]; }, ids => ids);
+    const id = uid();
+    program.cues[id] = {...newCue(source.name), items: [{kind: entry.kind, id: entry.id}]};
+    changeList(page, item => { insertCues(item, [id], place); numberAfter(program, item, [id]); return [id]; }, ids => ids);
+  }
+  const groupChoice = page => { let made = null; changeList(page, item => { made = groupLines(item, localize("Neue Gruppe"), [...lineChoice(page)].filter(id => item.cues.includes(id))); listPages.nameNext(made); return [made]; }, ids => ids); };
+  function listMenu(event, page, line) {
+    const ids = [...lineChoice(page)], item = listOf(page), cues = ids.filter(id => item.cues.includes(id)), locked = isLocked(), groups = ids.filter(id => item.groups?.some(group => group.id === id)), one = cues.length === 1 ? program.cues[cues[0]] : null;
+    const all = groups.length ? [...cues, ...treeOf(item).filter(node => node.group && groups.includes(node.group.id)).flatMap(node => node.cues)] : cues, preset = one?.items.find(entry => entry.kind === "preset" && program.presets[entry.id]);
+    openContextMenu(root, event, [
+      line?.kind === "cue" ? ["Diesen Cue jetzt starten", () => engine.cuelistTo(item.id, line.index), {icon: "play", combo: "Primary+Enter", disabled: cuesLocked()}] : false,
+      line && !locked ? ["Umbenennen", () => activeList()?.rename(line.id), {icon: "edit", key: "F2"}] : false, preset && !locked ? ["Werte in Design bearbeiten", () => editPresetInDesign(preset.id)] : false, null,
+      ...(locked ? [] : [["Neuer Cue", () => newLine(page, line ? {near: line.id, side: line.kind === "group" ? "inside" : "after"} : {}), {icon: "plus"}], ["Neue Gruppe", () => { let made; changeList(page, entry => { made = groupLines(entry, localize("Neue Gruppe"), [], line ? {near: line.id, side: "after"} : {}); listPages.nameNext(made); return [made]; }, next => next); }, {icon: "group"}],
+        ["Gruppe aus der Auswahl", () => groupChoice(page), {disabled: !cues.length}], ["Gruppe auflösen", () => changeList(page, entry => { ungroupLines(entry, groups); return []; }, next => next), {disabled: !groups.length}], null,
+        ["Ausschneiden", () => listClip("cut"), {combo: "Primary+X", disabled: !ids.length}], ["Kopieren", () => listClip("copy"), {combo: "Primary+C", icon: "copy", disabled: !ids.length}], ["Einfügen", () => listClip("paste"), {combo: "Primary+V", disabled: !clipboard}], ["Duplizieren", () => listClip("duplicate"), {combo: "Primary+Shift+D", disabled: !ids.length}], null,
+        ["Beim GO überspringen", () => changeList(page, entry => { const left = new Set(entry.skip ?? []), skip = !all.every(id => left.has(id)); for (const id of all) if (skip) left.add(id); else left.delete(id); if (left.size) entry.skip = [...left]; else delete entry.skip; }), {disabled: !all.length, checked: all.length > 0 && all.every(id => item.skip?.includes(id))}],
+        ["Neu nummerieren", () => changeList(page, entry => renumber(program, entry, all)), {disabled: !all.length}], ["Nummern entfernen", () => changeList(page, entry => stripNumbers(program, entry, all)), {disabled: !all.length}], null,
+        ["Löschen", () => removeFromList(page, ids), {icon: "trash", danger: true, disabled: !ids.length}], ["Cueliste einstellen", () => listSettings(page), {icon: "settings"}]])]);
+  }
+  function listSettings(page) { Object.assign(lines, {page: page.id, ids: new Set(), panel: !lines.panel || lines.ids.size > 0}); render(); }
+  /** Cut, copy, paste, duplicate and delete in a list. Cues can go from buttons into a list and back. */
+  function listClip(what) {
+    const page = pageOf(activePane), ids = [...lineChoice(page)], item = listOf(page);
+    if (isLocked()) return false;
+    if (what === "paste") {
+      const clip = clipboard?.lines ?? (clipboard?.items ? {nodes: clipboard.items.flatMap(entry => entry.cue ? [{cue: entry.cue}] : entry.kind === "cuelist" ? entry.cues.map(cue => ({cue})) : []), cues: clipboard.cues} : null);
+      if (!clip?.nodes.length) return false;
+      const last = linesOf(item).filter(line => ids.includes(line.id)).at(-1);
+      changeList(page, entry => pasteLines(program, entry, clip, last ? {near: last.id, side: "after"} : {}), added => added);
+      return true;
+    }
+    if (!ids.length) return false;
+    if (what === "copy" || what === "cut") { const clip = clipLines(program, item, ids); clipboard = {items: [], cues: clip.cues, lines: clip}; }
+    if (what === "duplicate") copyInList(page, ids);
+    if (what === "cut" || what === "delete") removeFromList(page, ids);
+    return true;
+  }
+  const activeList = () => body.querySelectorAll(".lk-pane")[Math.min(activePane, panes.length - 1)]?.querySelector(".dk-list") ?? body.querySelector(".dk-list");
+  function listKey(event) {
+    const primary = mac ? event.metaKey : event.ctrlKey, letter = event.key.toLowerCase();
+    if (primary && !event.altKey && !event.shiftKey && ["c", "x", "v"].includes(letter)) return listClip({c: "copy", x: "cut", v: "paste"}[letter]);
+    return activeList()?.key(event, primary) ?? false;
+  }
+  /** A list with the cues of a page of buttons (frames become groups), or the other way round. Every cue is a copy. */
+  function listFromButtons(page) {
+    const sorted = [...page.items].filter(item => item.cue && program.cues[item.cue]).sort((a, b) => a.rect.y - b.rect.y || a.rect.x - b.rect.x), frames = page.items.filter(item => item.kind === "frame"), used = new Set(), nodes = [];
+    for (const item of sorted) {
+      if (used.has(item.id)) continue;
+      const frame = frames.find(entry => entry.members?.includes(item.id)), inside = frame ? sorted.filter(entry => frame.members.includes(entry.id)) : [item];
+      for (const entry of inside) used.add(entry.id);
+      nodes.push(...(frame && frame.name ? [{group: {id: uid(), name: frame.name}, cues: inside.map(entry => entry.cue)}] : inside.map(entry => ({cue: entry.cue}))));
+    }
+    const cues = Object.fromEntries(sorted.map(item => [item.cue, program.cues[item.cue]]));
+    addPage(freeName(localize("Ablauf"), new Set(program.pages.map(item => item.name))), "list", created => pasteLines(program, created.items[0], {nodes, cues}, {}));
+  }
+  function buttonsFromList(page) {
+    const item = listOf(page), clip = clipLines(program, item, linesOf(item).map(line => line.id).concat(item.cues));
+    if (!clip) return;
+    addPage(freeName(`${page.name.slice(0, 50)} – ${localize("Tasten")}`, new Set(program.pages.map(entry => entry.name))), "buttons", created => {
+      let top = 10;
+      for (const node of clip.nodes) {
+        const ids = node.group ? node.cues : [node.cue], from = top, inset = node.group ? 26 : 0;
+        const loose = !node.group && created.last ? created.last : null;
+        if (loose && loose.count % 6) top = loose.top;
+        ids.forEach((id, index) => { const cueId = uid(), copy = structuredClone(clip.cues[id]), place = loose && loose.count % 6 ? loose.count % 6 : index % 6; delete copy.shortcut; delete copy.scene; program.cues[cueId] = copy; created.items.push({kind: "button", id: `${created.id}-${uid().slice(0, 8)}`, cue: cueId, color: null, behavior: "toggle", rect: {x: 20 + place * 130, y: top + inset + Math.floor(index / 6) * 50, width: 130, height: 50}}); });
+        if (node.group) { const high = Math.ceil(ids.length / 6) * 50 + 36; created.items.push({kind: "frame", id: `${created.id}-${uid().slice(0, 8)}`, name: node.group.name, members: [], rect: {x: 10, y: from, width: 800, height: high}}); top = from + high + 10; created.last = null; }
+        else { created.last = {top, count: loose ? loose.count + 1 : 1}; if (created.last.count % 6 === 0) { top += 60; created.last = null; } else top = created.last.top + 60; }
+      }
+      delete created.last;
+      updateFrames(created);
     });
   }
+  /** Menu "Live": pages, the order of the evening and starting it. */
+  function liveMenu() {
+    const locked = isLocked(), page = pageOf(activePane), listed = onList(), ids = listed ? [...lineChoice(page)] : [], cues = listed ? ids.filter(id => listOf(page).cues.includes(id)) : [], step = by => { const at = program.pages.indexOf(page); tab = "live"; showPage(program.pages[(at + by + program.pages.length) % program.pages.length].id); };
+    const list = firstCuelist(), off = cuesLocked() || !list;
+    return [["GO · Nächster Cue", nextCue, {key: localize("Leertaste"), disabled: off}], ["Voriger Cue", () => engine.cuelistBack(list.id), {combo: "Shift+Enter", disabled: off}], ["Ablauf anhalten", () => engine.cuelistStop(list.id), {disabled: off}], ["Gewählten Cue starten", () => activeList()?.key({key: "Enter"}, true), {combo: "Primary+Enter", disabled: off || !cues.length}], ["Alle Cues aus", () => { engine.deactivateAll(); render(); }, {combo: "Shift+Backspace", disabled: cuesLocked()}], null,
+      ["Neuer Cue", () => listed ? newLine(page, ids.length ? {near: ids.at(-1), side: "after"} : {}) : cueFromPalette(page), {combo: "Primary+Alt+N", disabled: locked || !page}], ["Neue Gruppe", () => cues.length ? groupChoice(page) : activeList() && changeList(page, item => { const made = groupLines(item, localize("Neue Gruppe"), [], ids.length ? {near: ids.at(-1), side: "after"} : {}); listPages.nameNext(made); return [made]; }, next => next), {combo: "Primary+Shift+N", disabled: locked || !listed}],
+      ["Neu nummerieren", () => changeList(page, item => renumber(program, item, cues.length > 1 ? cues : item.cues)), {disabled: locked || !listed}], ["Nummern entfernen", () => changeList(page, item => stripNumbers(program, item, cues.length > 1 ? cues : [...item.cues])), {disabled: locked || !listed}], null,
+      ["Vorige Seite", () => step(-1), {combo: "Primary+ArrowUp", disabled: program.pages.length < 2}], ["Nächste Seite", () => step(1), {combo: "Primary+ArrowDown", disabled: program.pages.length < 2}], null,
+      ["Neue Tasten-Seite …", () => newPage("buttons"), {disabled: locked}], ["Neue Ablauf-Seite …", () => newPage("list"), {disabled: locked}], listed ? ["Tasten-Seite aus diesem Ablauf", () => buttonsFromList(page), {disabled: locked || !listOf(page).cues.length}] : ["Ablauf-Seite aus diesen Tasten", () => listFromButtons(page), {disabled: locked || !page?.items.some(item => item.cue)}],
+      ["Seite einstellen …", () => pageSettings(page), {disabled: locked || !page}], ["Seiten verwalten …", managePages, {combo: "Primary+Shift+Alt+L", disabled: locked}]];
+  }
+
   const freeName = (base, taken) => { let name = base; for (let number = 2; taken.has(name); number++) name = `${base} ${number}`; return name; };
   function newElement(page, kind, rect) {
     if (!page) return status("Lege zuerst eine Live-Seite an.", "warning");
@@ -1033,7 +1236,14 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     change(page, () => moveToPage(program, page, to, items.map(item => item.id)), added => added);
     if (!panes.includes(to.id)) showPage(to.id);
   }
-  const paste = page => { if (clipboard && page) change(page, () => pasteElements(program, page, clipboard), added => added); };
+  const paste = page => {
+    if (clipboard?.lines && page) return change(page, () => {
+      const added = [];
+      for (const node of clipboard.lines.nodes) for (const id of node.group ? node.cues : [node.cue]) { if (!clipboard.cues[id]) continue; const cue = uid(), copy = structuredClone(clipboard.cues[id]), item = {kind: "button", id: `${page.id}-${uid().slice(0, 8)}`, cue, rect: freeSlot(page), color: null, behavior: "toggle"}; delete copy.shortcut; delete copy.scene; program.cues[cue] = copy; page.items.push(item); added.push(item.id); }
+      return added;
+    }, added => added);
+    if (clipboard && page) change(page, () => pasteElements(program, page, clipboard), added => added);
+  };
   /** Commands for chosen elements, used by the settings panel and the right-click menu. */
   const elementActions = (page, items) => {
     const ids = items.map(item => item.id);
@@ -1269,7 +1479,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     {keys: ["Primary+Z"], label: "Rückgängig", run: () => travel("undo"), edit: true},
     {keys: ["Primary+Shift+Z"], label: "Wiederholen", run: () => travel("redo"), edit: true},
     {keys: ["G"], label: "Geteilte Ansicht an/aus", run: () => toggleSplit(), when: () => !inDesign()},
-    {keys: ["Primary+Alt+J", "E"], label: "Live-Seite bearbeiten an/aus", run: () => { tab = "live"; editing = !editing; chosen = new Set(); render(); }, edit: true, when: () => !inDesign()},
+    {keys: ["Primary+Alt+J", "E"], label: "Live-Seite bearbeiten an/aus", run: () => { if (onList()) return; tab = "live"; editing = !editing; chosen = new Set(); render(); }, edit: true, when: () => !inDesign()},
     {keys: ["Primary+J"], label: "Bühne in der Vorschau bearbeiten", run: () => stage.setEditing(!stage.editing), edit: true},
     {keys: ["Shift+Backspace"], label: "Alle Cues aus", run: () => { engine.deactivateAll(); render(); }, cue: true, when: () => !inDesign()},
     {keys: ["Primary+Alt+L"], label: "Lichtpult sperren", run: () => { if (!lock.on) setLock(true); }},
@@ -1281,6 +1491,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     if (stage.editing) return ["Bühne bearbeiten", [[["Ziehen"], "Geräte verschieben"], [["↑", "↓", "←", "→"], "In kleinen Schritten"], [["⇧", "Pfeil"], "In großen Schritten"], [[primary, "Ziehen"], "Ohne Einrasten"], [[alt, "Ziehen"], "Kopie eines Objekts"], [[alt, "Zeigen"], "Abstand messen"], [["Pfeil am Gerät"], "Richtung des Lichts"], [["Rechtsklick"], "Drehen, Strahl ausblenden"], [["Esc"], "Auswahl aufheben"]]];
     if (tab === "palette") return ["Effekt", [[["Klick"], "Farbe oder Vorlage ändern"], [["Ziehen"], "Punkt oder Farbe verschieben"], [["Doppelklick"], "Punkt hinzufügen, Regler zurücksetzen"], [["Entf"], "Punkt oder Farbe löschen"], [[primary, "D"], "Design öffnen"], [[primary, "L"], "Live öffnen"]]];
     if (tab === "live" && editing) return ["Live-Seite bearbeiten", [[["Klick"], "Einstellungen zeigen"], [["⇧", "Klick"], "Mehrere wählen"], [["↑", "↓", "←", "→"], "Verschieben"], [[primary, "C"], "Kopieren"], [[primary, "V"], "Einfügen"], [[primary, "D"], "Duplizieren"], [["Entf"], "Löschen"], [["E"], "Fertig"]]];
+    if (onList()) return ["Ablauf", [[["Leertaste"], "Nächster Cue"], [["⇧", "⏎"], "Voriger Cue"], [["Doppelklick"], "Diesen Cue starten"], [["↑", "↓"], "Cue wählen"], [["⏎"], "Umbenennen"], [["Ziehen"], "Reihenfolge ändern"], [[alt, "Ziehen"], "Kopieren"], [["Entf"], "Löschen"], [["1", "–", "9"], "Live-Seite wählen"]]];
     if (tab === "live") return ["Live", [...(firstCuelist() ? [[["Leertaste"], "Nächster Cue"], [["⇧", "⏎"], "Voriger Cue"]] : []), [["1", "–", "9"], "Live-Seite wählen"], [["⇧", "B"], "Tempo klopfen"], [[primary, "D"], "Design öffnen"], [[primary, "B"], "Blind"], [[primary, "."], "Freeze"], [["⇧", "⌫"], "Alle Cues aus"], [["E"], "Seite bearbeiten"]]];
     if (!selection.size) return ["Vorschau", [[["Klick"], "Gerät wählen"], [["Ziehen"], "Mehrere wählen"], [[primary, "A"], "Alle wählen"], [["P", "1", "2"], "Kurznamen tippen"], [[alt, wheel], "Zoom"], [["Leertaste", "Ziehen"], "Verschieben"], [[primary, "L"], "Live öffnen"]]];
     const change = {dimmer: [[["↑", "↓"], "Heller, dunkler"], [["0", "–", "100"], "Wert tippen"]], zoom: [[["↑", "↓"], "Größer, kleiner"], [["0", "–", "100"], "Wert tippen"]], color: [[["↑", "↓"], "Farbton"], [["←", "→"], "Sättigung"]], position: [[["←", "→"], "Pan"], [["↑", "↓"], "Tilt"], [["⇧", "Pfeil"], "10°-Schritte"], [["Nummernblock"], "Richtung"], [["⇧", "Ziehen"], "Nur Pan"], [[alt, "Ziehen"], "Nur Tilt"]]}[design.active] ?? [];
@@ -1302,7 +1513,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
 
   /** Keys while a live page is edited: copy, paste, duplicate, delete, nudge. */
   function editKey(event) {
-    if (!editing || tab !== "live" || isLocked()) return false;
+    if (!editing || tab !== "live" || isLocked() || onList()) return false;
     const page = pageOf(activePane), items = chosenOn(page), ids = items.map(item => item.id);
     const primary = mac ? event.metaKey : event.ctrlKey, key = event.key.toLowerCase();
     if (primary && !event.altKey && !event.shiftKey) {
@@ -1329,6 +1540,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     if (event.defaultPrevented || event.repeat || !host.offsetParent || !visible()) return;
     if (event.target.closest?.("input,textarea,select,[contenteditable=true],dialog") || document.querySelector("dialog[open]")) return;
     if (["Enter", " "].includes(event.key) && event.target.closest?.("button,a,summary,[role=button]") && !event.target.closest(".lk-cue,.lk-tabs,.lk-fixture")) return;
+    if (onList() && listKey(event)) { event.preventDefault(); return; }
     if (editKey(event)) { event.preventDefault(); return; }
     const plain = !event.ctrlKey && !event.metaKey && !event.altKey;
     const key = event.key === "?" ? "?" : ["Enter", "Backspace", ".", " "].includes(event.key) && !event.altKey ? `${event.ctrlKey || event.metaKey ? "Primary+" : ""}${event.shiftKey ? "Shift+" : ""}${event.key === " " ? "Space" : event.key}` : keyboardShortcut(event, mac);
@@ -1337,7 +1549,8 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     if (!stage.editing && !editing && !isLocked() && selection.size && (mac ? event.metaKey : event.ctrlKey) && !event.shiftKey && !event.altKey && ["c", "v"].includes(event.key.toLowerCase())) { if (event.key.toLowerCase() === "c" ? copySettings([...selection]) : pasteSettings([...selection])) event.preventDefault(); return; }
     if (inDesign() && !stage.editing && !isLocked() && selection.size && design.key(event)) { event.preventDefault(); return; }
     if (stage.editing && !isLocked() && stageTools.key(event, mac ? event.metaKey : event.ctrlKey)) { event.preventDefault(); return; }
-    if (stage.key(event)) { event.preventDefault(); return; }
+    // On the Live page the space bar always means GO, also after a click into the preview. Elsewhere it moves the picture while it is held.
+    if (!(event.key === " " && !inDesign() && !stage.editing) && stage.key(event)) { event.preventDefault(); return; }
     if (inDesign() && !isLocked() && plain && event.key.length === 1 && /[\p{L}\p{N}]/u.test(event.key) && !selection.size) { if (stage.typeName(event.key)) event.preventDefault(); return; }
     if (!key) return;
     const digit = /^Digit([1-9])$/.exec(key);
@@ -1353,6 +1566,8 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     shortcut.run();
   }
   document.addEventListener("keydown", onKeyDown);
+  // A button clicked with the mouse does not keep the keyboard, otherwise the space bar would press it again instead of starting the next cue.
+  host.addEventListener("click", event => { const pressed = event.detail && event.target.closest?.("button"); if (pressed && !pressed.closest("dialog") && !inDesign() && document.activeElement === pressed) pressed.blur(); });
   function showShortcuts() {
     const content = el("div", "", "lk-shortcuts");
     const table = (rows, head) => {
@@ -1419,7 +1634,10 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     if (openEffect) { effectTab.replaceChildren(el("span", openEffect.title)); effectTab.setAttribute("aria-selected", "true"); effectTab.setAttribute("aria-haspopup", "menu"); }
     designTab.disabled = locked;
     liveTab.title = localize(tab === "live" ? "Live-Seite wählen" : "Cues, Fader und Cuelisten auf Live-Seiten auslösen");
-    const page = pageOf(activePane);
+    const page = pageOf(activePane), listed = tab === "live" && isListPage(page);
+    if (listed && editing) { editing = false; host.dataset.editing = "false"; }
+    if (lines.page !== page?.id) Object.assign(lines, {page: page?.id ?? null, ids: new Set(), panel: false});
+    host.dataset.listed = String(listed);
     // Without the preview nothing could be chosen in Design, so only Live can hide it.
     stage.node.hidden = divider.node.hidden = !hasFixtures || tab === "control" || tab === "extras" || !desk.preview && tab === "live" && !stage.editing;
     host.dataset.preview = String(!stage.node.hidden);
@@ -1471,7 +1689,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     else body.replaceChildren(tab === "palette" ? open : control.panel());
     body.scrollTop = scroll;
     // Right column: palette, below it the keys or the settings of the chosen elements.
-    const picked = editing && tab === "live" && !locked ? chosenOn(page) : [], withPalette = !locked && desk.palette && hasFixtures && tab !== "extras" && tab !== "control";
+    const picked = listed && !locked ? pickedLines(page) : editing && tab === "live" && !locked ? chosenOn(page) : [], withPalette = !locked && desk.palette && hasFixtures && tab !== "extras" && tab !== "control";
     if (withPalette) { const sidebar = palette.sidebar(); if (sidebar.parentElement !== side) side.replaceChildren(sidebar); }
     side.hidden = !withPalette;
     if (picked.length) corner.replaceChildren(inspector(page, picked)); else if (desk.keys && !locked && hasFixtures) renderKeys();
@@ -1492,6 +1710,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
   function animate() {
     frame = requestAnimationFrame(animate);
     if (!visible()) return;
+    if (!live) engine.follow();
     const result = engine.preview(), level = engine.master * (grand ? grand.get() / 100 : 1);
     if (!stage.node.hidden) {
       stage.paint(result.values, level);
@@ -1628,6 +1847,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     /** Everything on the edited page, otherwise every fixture. */
     selectAll() {
       if (isLocked()) return false;
+      if (onList()) { lines.ids = new Set(linesOf(listOf(pageOf(activePane))).map(line => line.id)); render(); return true; }
       if (editing && tab === "live") { chosen = new Set(pageOf(activePane)?.items.map(item => item.id)); render(); return true; }
       return this.selectFixtures(getState().fixtures.map(fixture => fixture.id));
     },

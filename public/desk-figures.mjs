@@ -1,6 +1,9 @@
 /* Own drawings for the preview: people, instruments and stage equipment as smooth silhouettes. Everything fits
    into a box from -.5 to .5; the caller scales it to the size on the stage. `ratio` is width : height. */
 
+import {glowing, models, outlines, tones} from "./desk-models.mjs";
+import {modelSizes} from "./desk-model-sizes.mjs";
+
 const turn = Math.PI * 2;
 /** Limb with changing thickness: a chain of [x, y, radius]. */
 function limb(context, ...chain) {
@@ -90,7 +93,7 @@ function speaker(context, cones) {
 }
 
 /** name → {name, group, ratio, draw}. The keys are stored in projects. */
-export const figures = Object.freeze({
+const drawings = {
   singer: {name: "Sängerin", group: "people", ratio: .5, draw(c) {
     leg(c, -.035, .03, -.055, .24, -.075, .48, -1); leg(c, .04, .03, .075, .24, .09, .48, 1);
     torso(c, {waist: .052, hips: .076, shoulder: .088}); head(c, .012, -.43, .06, {hair: "long"});
@@ -201,8 +204,35 @@ export const figures = Object.freeze({
     c.save(); c.translate(0, -.42); shape(c, p => { for (let tip = 0; tip < 10; tip++) { const r = tip % 2 ? .028 : .07, a = tip * Math.PI / 5 - Math.PI / 2; p[tip ? "lineTo" : "moveTo"](Math.cos(a) * r * 1.2, Math.sin(a) * r); } }); c.restore();
     cut(c, () => { for (const [x, y] of [[-.08, -.13], [.09, -.03], [-.14, .07], [.03, .12], [.2, .2], [-.24, .27], [-.04, .27], [.14, .32]]) dot(c, x, y, .024, .017); });
   }},
+  // Seen from the front these would only be a line.
+  carpet: {ratio: 6, draw(c) { const lay = (w, h, lift) => shape(c, p => { p.moveTo(-.4 * w, -.5 * h + lift); p.lineTo(.4 * w, -.5 * h + lift); p.lineTo(.5 * w, .5 * h + lift); p.lineTo(-.5 * w, .5 * h + lift); }); c.globalAlpha = .6; lay(1, .98, 0); cut(c, () => { c.globalAlpha = 1; lay(.92, .76, 0); }); c.globalAlpha = .85; lay(.9, .68, 0); c.globalAlpha = 1; }},
+  cable: {ratio: 6, draw(c) { shape(c, p => { p.moveTo(-.46, -.42); p.lineTo(.46, -.42); p.lineTo(.5, .48); p.lineTo(-.5, .48); }); cut(c, () => { for (let at = -6; at <= 6; at++) box(c, at * .072 - .012, -.14, .024, .34); }); }},
   curtain: {name: "Vorhang", group: "room", ratio: 1.3, draw(c) { box(c, -.49, -.49, .98, .06, .01); for (const side of [-1, 1]) for (let fold = 0; fold < 5; fold++) { const x = side * (.46 - fold * .07); c.globalAlpha = fold % 2 ? .6 : .9; shape(c, p => { p.moveTo(x - .035, -.43); p.lineTo(x + .035, -.43); p.bezierCurveTo(x + .035 + side * .02 * fold, 0, x + .035 + side * .03 * fold, .2, x + .035 + side * .012 * fold, .48); p.lineTo(x - .035 + side * .012 * fold, .48); p.bezierCurveTo(x - .035 + side * .03 * fold, .2, x - .035 + side * .02 * fold, 0, x - .035, -.43); }); } c.globalAlpha = 1; }}
-});
+};
+/** Everything that can stand on the stage. The first ones have a drawing of their own, the others are drawn from their body. */
+export const figures = Object.freeze(Object.fromEntries(Object.entries(models).map(([key, {name, group, words}]) => {
+  const own = drawings[key], [w, h] = modelSizes[key];
+  return [key, Object.freeze({name, group, words, ratio: own?.ratio ?? w / h, tall: own && !own.name ? w / own.ratio : h, lying: Boolean(own && !own.name), ...(own ? {draw: own.draw} : {})})];
+})));
+const light = hex => { const [red, green, blue] = [1, 3, 5].map(at => parseInt(hex.slice(at, at + 2), 16) / 255); return red * .3 + green * .59 + blue * .11; };
+let sheet = null;
+/** Front view of a body: bright parts strong, dark ones weaker, with a thin gap between them. One unit is one pixel. */
+function drawModel(context, key, w, h) {
+  const [wide, high] = modelSizes[key], sx = w / wide, sy = h / high, gap = Math.max(.7, Math.min(w, h) * .012), {width, height} = context.canvas;
+  sheet ??= document.createElement("canvas");
+  // Every part is drawn in full on a sheet of its own first, so that its pieces leave no seams.
+  for (const {tone, polygons} of outlines(key)) {
+    sheet.width = width; sheet.height = height;
+    const part = sheet.getContext("2d"), stamp = (mode, alpha) => { context.save(); context.setTransform(1, 0, 0, 1, 0, 0); context.globalCompositeOperation = mode; context.globalAlpha = alpha; context.drawImage(sheet, 0, 0); context.restore(); };
+    part.translate(width / 2, height / 2); part.fillStyle = part.strokeStyle = "#fff"; part.lineJoin = "round";
+    const paint = line => { part.lineWidth = line; for (const polygon of polygons) { part.beginPath(); polygon.forEach(([x, y], index) => part[index ? "lineTo" : "moveTo"](x * sx, h / 2 - y * sy)); part.closePath(); part.fill(); part.stroke(); } };
+    // Faces get no line around them.
+    const bare = models[key].group === "people" && ["skin", "hair", "blond", "silver"].includes(tone);
+    paint(bare ? .6 : gap * 2 + .6); stamp("destination-out", 1);
+    part.save(); part.setTransform(1, 0, 0, 1, 0, 0); part.clearRect(0, 0, width, height); part.restore();
+    paint(.6); stamp("source-over", glowing.has(tone) ? 1 : .55 + .45 * light(tones[tone] ?? "#888888") ** .7);
+  }
+}
 const people = new Set(Object.keys(figures).filter(key => figures[key].group === "people"));
 
 const cache = new Map();
@@ -214,13 +244,21 @@ export function figure(name, width, height) {
   canvas.width = w; canvas.height = h;
   context.translate(w / 2, h / 2);
   // People keep their shape: the smaller side decides. Their drawings use the height as unit in both directions.
+  if (!entry.draw) {
+    const real = people.has(name) ? Math.min(w / entry.ratio, h) : 0;
+    context.fillStyle = context.strokeStyle = "#fff"; context.lineJoin = "round";
+    drawModel(context, name, (real ? real * entry.ratio : w) * .985, (real || h) * .985);
+    if (cache.size > 400) cache.clear();
+    cache.set(key, canvas);
+    return canvas;
+  }
   if (people.has(name) || !figures[name]) { const side = Math.min(w / entry.ratio, h) * .965; context.translate(0, h * .017); context.scale(["drums", "choir", "dj", "keys"].includes(name) ? side * entry.ratio : side, side); } else context.scale(w, h);
   // Circles stay round in boxes that are not square.
   context.flat = w / h;
   context.fillStyle = context.strokeStyle = "#fff";
   context.lineCap = context.lineJoin = "round";
   entry.draw(context);
-  if (cache.size > 90) cache.clear();
+  if (cache.size > 400) cache.clear();
   cache.set(key, canvas);
   return canvas;
 }

@@ -2,15 +2,16 @@ import {button, el, field, iconButton, named, read, uid} from "./lightkey-ui.mjs
 import {localize} from "./i18n.mjs";
 import {bodyNames, drawBody, isWide} from "./desk-bodies.mjs";
 import {figure, figures, truss} from "./desk-figures.mjs";
+import {unitsPerMetre} from "./desk-space.mjs";
+import {models} from "./desk-models.mjs";
 import {paramBar} from "./desk-effect-editor.mjs";
 import {alignObjects, arcPoints, createObject, flipObject, moveObject, orderObjects, shapeLibrary, turnObject} from "./desk-objects.mjs";
 
 /* Right column while the stage is edited: the things to put on the stage, below them the settings of what is chosen.
    Everything here only changes the drawing of the preview. The options of a fixture say so where they reach the light. */
 
-export const objectGroups = [["people", "Personen"], ["music", "Instrumente"], ["gear", "Technik"], ["room", "Raum"]];
-/** Usual height on the stage for a figure (a person is about 34 units tall). */
-const tall = {people: 34, music: 20, gear: 24, room: 26};
+export const objectGroups = [["people", "Personen"], ["music", "Instrumente"], ["gear", "Technik"], ["build", "Bühnenbau"], ["church", "Kirche"], ["furniture", "Möbel und Raum"], ["nature", "Pflanzen und Natur"], ["deco", "Fest und Dekoration"], ["scenery", "Kulissen"]];
+/** Height on the stage for the first figures; all others get their real size (a person is about 34 units tall). */
 const heights = {keys: 34, choir: 33, micstand: 24, notes: 20, amp: 13, subwoofer: 14, monitor: 8, speaker: 26, linearray: 34, topstand: 34, screen: 38, camera: 26, desk: 19, cross: 40, altar: 20, table: 14, chairs: 15, plant: 16, tree: 38, curtain: 60, piano: 22, kit: 23, drums: 30};
 
 function sheet(width, height, draw) {
@@ -41,7 +42,7 @@ export function objectFrom(key) {
   if (shape) return structuredClone(shape[2]);
   const entry = figures[key];
   if (!entry) return null;
-  const height = heights[key] ?? tall[entry.group];
+  const real = entry.tall * unitsPerMetre, height = heights[key] ?? Math.round(real * Math.max(1, 9 / Math.max(real, real * entry.ratio)) * 10) / 10;
   return {kind: "figure", figure: key, width: Math.round(height * entry.ratio * 10) / 10, height};
 }
 
@@ -69,7 +70,10 @@ export function createStageTools({stage, store, status, selection, fixtureName, 
   function add(key, at = null, extra = {}) {
     const properties = {...objectFrom(key), ...extra};
     if (!properties.kind) return;
-    const item = createObject(properties, at ?? stage.centre(), uid());
+    const place = at ?? stage.centre(), floor = stage.objects.find(item => item.floor);
+    // A click puts what stands onto the floor of the stage; dragging puts it where it is dropped.
+    if (!at && floor && properties.kind === "figure" && !models[properties.figure]?.hang) place.y = floor.y - floor.height / 2 - properties.height / 2;
+    const item = createObject(properties, place, uid());
     // The floor lies below everything.
     write(properties.floor ? [item, ...stage.objects] : [...stage.objects, item], [item.id]);
   }
@@ -100,7 +104,10 @@ export function createStageTools({stage, store, status, selection, fixtureName, 
     library = el("section", "", "dk-shelf");
     const head = el("header"), search = Object.assign(document.createElement("input"), {type: "search", placeholder: localize("Objekt suchen …")}), list = el("div", "", "dk-shelf-list");
     search.setAttribute("aria-label", localize("Objekt suchen …"));
-    head.append(search, iconButton("Bild vom Computer einfügen", "picture", () => pickFile(), "dk-tool"));
+    const kinds = document.createElement("select");
+    kinds.append(...["Alle Objekte", "Formen und Traversen", ...objectGroups.map(([, title]) => title)].map((title, index) => new Option(localize(title), index ? title : "")));
+    kinds.setAttribute("aria-label", localize("Art der Objekte"));
+    head.append(search, iconButton("Bild vom Computer einfügen", "picture", () => pickFile(), "dk-tool"), kinds);
     const tile = (key, name, picture) => {
       const node = button("", () => add(key), "dk-shelf-tile");
       node.append(picture, el("span", name));
@@ -109,13 +116,17 @@ export function createStageTools({stage, store, status, selection, fixtureName, 
       node.addEventListener("dragstart", event => { event.dataTransfer.setData("application/x-pgb-object", key); event.dataTransfer.effectAllowed = "copy"; });
       return node;
     };
-    const section = (title, nodes) => { const box = el("div", "", "dk-shelf-group"), grid = el("div", "", "dk-shelf-grid"); grid.append(...nodes); box.append(el("h4", title), grid); list.append(box); };
+    const section = (title, nodes) => { const box = el("div", "", "dk-shelf-group"); box.dataset.kind = title; const grid = el("div", "", "dk-shelf-grid"); grid.append(...nodes); box.append(el("h4", title), grid); list.append(box); };
     section("Formen und Traversen", shapeLibrary.map(([key, name, item]) => tile(key, name, shapePicture(item))));
-    for (const [group, title] of objectGroups) section(title, Object.entries(figures).filter(([, entry]) => entry.group === group).map(([key, entry]) => tile(key, entry.name, figurePicture(key))));
-    search.addEventListener("input", () => {
+    // The pictures are drawn when their tile comes into view, so the long list opens at once.
+    const watch = new IntersectionObserver(entries => { for (const {isIntersecting, target} of entries) if (isIntersecting) { watch.unobserve(target); target.querySelector(".dk-shelf-wait")?.replaceWith(figurePicture(target.dataset.figure)); } }, {root: list, rootMargin: "300px"});
+    for (const [group, title] of objectGroups) section(title, Object.entries(figures).filter(([, entry]) => entry.group === group).map(([key, entry]) => { const node = tile(key, entry.name, el("span", "", "dk-shelf-wait")); node.dataset.figure = key; node.dataset.words = `${entry.words} ${entry.words.split(" ").filter(Boolean).map(word => localize(word)).join(" ")} ${title} ${localize(title)}`; watch.observe(node); return node; }));
+    const sift = () => {
       const words = search.value.trim().toLocaleLowerCase();
-      for (const box of list.children) { let any = false; for (const node of box.querySelectorAll(".dk-shelf-tile")) { node.hidden = words !== "" && !node.textContent.toLocaleLowerCase().includes(words); any ||= !node.hidden; } box.hidden = !any; }
-    });
+      for (const box of list.children) { let any = false; for (const node of box.querySelectorAll(".dk-shelf-tile")) { node.hidden = words !== "" && !`${node.textContent} ${node.dataset.words ?? ""}`.toLocaleLowerCase().includes(words); any ||= !node.hidden; } box.hidden = !any || kinds.value !== "" && box.dataset.kind !== kinds.value; }
+    };
+    search.addEventListener("input", sift);
+    kinds.addEventListener("change", () => { sift(); list.scrollTop = 0; });
     search.addEventListener("keydown", event => { event.stopPropagation(); if (event.key === "Escape") { search.value = ""; search.dispatchEvent(new Event("input")); stage.node.focus({preventScroll: true}); } });
     library.append(head, list);
     return library;
@@ -141,10 +152,12 @@ export function createStageTools({stage, store, status, selection, fixtureName, 
     if (row) panel.append(row);
     if (list.length === 1) {
       if (item.kind === "text") { const text = field("Text", "text", item.text, {maxLength: 200}); text.input.dataset.stageText = "true"; text.input.addEventListener("change", () => change(entry => ({...entry, text: text.input.value || "Text"}))); panel.append(text.wrap); }
-      if (item.kind === "figure") { const choice = field("Figur", "select", item.figure, {choices: Object.entries(figures).map(([key, entry]) => [key, entry.name])}); choice.input.addEventListener("change", () => change(entry => ({...entry, figure: choice.input.value, width: Math.round(entry.height * figures[choice.input.value].ratio * 10) / 10}))); panel.append(choice.wrap); }
+      if (item.kind === "figure") { const choice = field("Figur", "select", item.figure, {choices: Object.entries(figures).filter(([, entry]) => entry.group === figures[item.figure]?.group).map(([key, entry]) => [key, entry.name])}); choice.input.addEventListener("change", () => change(entry => ({...entry, figure: choice.input.value, width: Math.round(entry.height * figures[choice.input.value].ratio * 10) / 10}))); panel.append(choice.wrap); }
       form.append(number("X", item.x, value => change(entry => moveObject(entry, value - entry.x, 0))), number("Y", item.y, value => change(entry => moveObject(entry, 0, value - entry.y))));
       if (!item.points) form.append(number(item.kind === "text" ? "Textbreite" : "Breite", item.width, value => change(entry => ({...entry, width: Math.max(1, value)})), {min: 1}), number(item.kind === "text" ? "Schriftgröße" : "Höhe", item.height, value => change(entry => ({...entry, height: Math.max(1, value)})), {min: 1}), number("Drehung °", item.rotation ?? 0, value => change(entry => turnObject(entry, value - (entry.rotation ?? 0)))));
       if (!item.floor) form.append(deep(item.depth, value => change(entry => { const next = {...entry}; if (value === null) delete next.depth; else next.depth = value; return next; })));
+      if (item.kind === "figure") { const round = number("In 3D drehen °", item.turn ?? 0, value => change(entry => { const next = {...entry, turn: Math.round(((value + 180) % 360 + 360) % 360 - 180)}; if (!next.turn) delete next.turn; return next; }), {step: 15}); round.title = localize("Dreht das Objekt um seine senkrechte Achse, nur für die 3D-Ansicht"); form.append(round);
+        if (!models[item.figure]?.hang) { const above = number("Über dem Boden (m)", item.lift ?? 0, value => change(entry => { const next = {...entry, lift: Math.min(8, Math.max(0, value))}; if (!next.lift) delete next.lift; return next; }), {step: .1, min: 0, max: 8}); above.title = localize("Zum Beispiel für ein Schlagzeug auf einem Podest, nur für die 3D-Ansicht"); form.append(above); } }
       if (item.arc) form.append(number("Bogen von °", item.arc[0], value => change(entry => ({...entry, arc: [Math.min(value, entry.arc[1] - 5), entry.arc[1]]}))), number("Bogen bis °", item.arc[1], value => change(entry => ({...entry, arc: [entry.arc[0], Math.max(value, entry.arc[0] + 5)]}))));
       if (item.kind === "truss" || item.kind === "line") form.append(number(item.kind === "truss" ? "Dicke" : "Linienstärke", item.thick ?? 1, value => change(entry => ({...entry, thick: Math.min(40, Math.max(.2, value))})), {min: .2, step: .5}));
       panel.append(form);

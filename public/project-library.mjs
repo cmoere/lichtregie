@@ -201,7 +201,7 @@ export function mountProjectLibrary(host, {request, getProject, applyProject, em
     if (existing) return open(existing.id);
     await saveCurrent();
     await createFrom(await demoProject(), {name: "Demo-Projekt", kind: "demo"});
-    status("Demo-Projekt angelegt: 25 Geräte, Effekte und zwei Live-Seiten zum Ausprobieren.");
+    status("Demo-Projekt angelegt: 25 Geräte, Effekte und drei Live-Seiten zum Ausprobieren.");
     enter();
   }
 
@@ -371,7 +371,7 @@ export function mountProjectLibrary(host, {request, getProject, applyProject, em
     const shown = recent.map(record => ({key: record.id, record, kind: record.kind, name: record.name, picture: record.picture}));
     // The demos stay on offer until they are part of the list themselves.
     const demos = [
-      {key: "new-demo", kind: "demo", name: localize("Demo-Projekt"), picture: "/projekt-demo.jpg", text: "25 Geräte, Effekte und zwei Live-Seiten", make: createDemo},
+      {key: "new-demo", kind: "demo", name: localize("Demo-Projekt"), picture: "/projekt-demo.jpg", text: "25 Geräte, Effekte und drei Live-Seiten", make: createDemo},
       {key: "new-template", kind: "template", name: localize("Gottesdienst"), picture: "/projekt-gottesdienst.jpg", text: "Aus der Lightkey-Datei, schreibgeschützt", make: createService}
     ].filter(demo => !projects.some(record => record.kind === demo.kind));
     entries = [...shown, ...demos];
