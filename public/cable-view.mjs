@@ -1,7 +1,7 @@
 // Operating the cable plan: bar with the cable types, side panel with cable, device, findings and
 // packing list. The same code runs in the app and on the web page; the host stores the plan.
 import {localize} from "./i18n.mjs";
-import {addCable, cableEnds, cableLength, cablePath, cableTypeIds, cableTypes, changeCable, checkPlan, circuits, connectable, connectProblem, emptyPlan, hasOutlets, isSupply, newId, removeCables,
+import {addCable, cableEnds, cableLength, cablePath, cableTypeIds, cableTypes, changeCable, checkPlan, circuits, connectable, connectProblem, dmxDevices, emptyPlan, hasOutlets, isSupply, newId, removeCables,
   roles, setFree, setWatts, shoppingList, suggestDmx} from "./cable-plan.mjs";
 import {normalizeRoom, objectKinds} from "./room-model.mjs";
 
@@ -163,11 +163,16 @@ export function createCableDesk({getScene, commit, heightOf, addObject, changeOb
     return list;
   }
   function propose(key = null) {
-    const {data, ids} = withIds(scene(), key ? [key] : scene().overlays.flatMap((item, index) => roles[item?.kind]?.dmx ? [`o:${index}`] : [])), ends = endsOf(data);
+    const {data, ids} = withIds(scene(), [...(key ? [key] : []), ...scene().overlays.flatMap((item, index) => roles[item?.kind]?.dmx && `o:${index}` !== key ? [`o:${index}`] : [])]), ends = endsOf(data);
     const all = [...ends.values()], source = key ? ends.get(refOf(data, key)) : all.find(end => roles[end.kind]?.dmx === "split") ?? all.find(end => roles[end.kind]?.dmx === "source");
     if (!source) return tell("Stelle zuerst ein DMX-Interface oder einen DMX-Splitter in den Plan.", "warning");
     let plan = data.plan, added = 0;
-    const left = [];
+    const left = [], split = roles[source.kind].dmx === "split";
+    const wired = new Set(plan.cables.filter(({type}) => type === "dmx").flatMap(({from, to}) => [from, to]));
+    const crowded = split ? null : [...new Set(all.filter(end => end.fixture).map(end => end.universe))].map(universe => [universe, all.filter(end => end.fixture && end.universe === universe && !wired.has(end.ref) && !plan.free?.dmx?.includes(end.ref)).length]).find(([, count]) => count > dmxDevices);
+    if (crowded) return tell(`Universum ${crowded[0]} hat ${crowded[1]} Geräte, an eine DMX-Linie passen 32. Stelle einen DMX-Splitter in den Plan und schlage die Kabel noch einmal vor.`, "warning");
+    const feed = split && !wired.has(source.ref) && all.find(end => roles[end.kind]?.dmx === "source" && !wired.has(end.ref));
+    if (feed) { plan = addCable(plan, {type: "dmx", from: feed.ref, to: source.ref}); added++; }
     for (const universe of [...new Set(all.filter(end => end.fixture).map(end => end.universe))].sort((a, b) => a - b)) {
       // An interface has one output; several universes need a splitter or node for each.
       if (added && roles[source.kind].dmx === "source" && source.kind !== "dmxNode") { left.push(universe); continue; }

@@ -37,3 +37,14 @@
 .plan-inspector .pgb-overview-actions { display:flex; flex-wrap:wrap; gap:6px; }
 .plan-inspector .lp-caption { font-size:13px; opacity:.8; }
 .plan-inspector .pgb-cable-list button, .plan-inspector .pgb-cable-findings button { min-height:40px; }
+/* Phones: one row per tool bar that moves sideways, so that the plan stays in sight */
+@media (max-width:700px) {
+  .plan-editor .plan-tools, .plan-editor .pgb-cable-bar { flex-wrap:nowrap; overflow-x:auto; margin:6px -16px; padding:2px 16px 6px; scrollbar-width:thin; }
+  .plan-editor .plan-tools > *, .plan-editor .pgb-cable-bar > * { flex:none; }
+  .plan-editor .plan-tools select { max-width:170px; }
+  .plan-editor .pgb-cable-types { flex-wrap:nowrap; }
+  .plan-editor #edit .primary { order:-1; }
+  .plan-editor .plan-layers[open], .plan-editor .pgb-cable-bar .pgb-plan-layers[open] { min-width:260px; }
+  .plan-editor .pgb-cable-bar .pgb-plan-layers > div { position:static; }
+  .plan-editor .pgb-stage-view { min-height:min(52vh,460px); }
+}

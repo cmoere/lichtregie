@@ -12,6 +12,7 @@ export const auth = getAuth(app);
 const orgKey = "pgb-plan-org";
 const stored = () => { try { return localStorage.getItem(orgKey) || ""; } catch { return ""; } };
 const store = value => { try { localStorage.setItem(orgKey, value); } catch { /* Only for this visit. */ } };
+const phone = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || (/Mac/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 const expired = "Diese Anmeldung ist abgelaufen oder wurde schon benutzt. Drücke noch einmal auf „Mit PGB Light Software anmelden“.";
 
 /** Reads the hand-over named in the address, signs in with it and deletes it. */
@@ -66,6 +67,8 @@ export function startAccount({host, page, say, open, close}) {
       location.href = `pgb-light://anmelden/${page}`;
     }, "primary"), hint);
     hint.textContent = "Du brauchst kein Passwort. PGB Light muss auf diesem Computer installiert und angemeldet sein.";
+    // The program does not run on phones; there its QR code does the same.
+    if (phone) { program.firstChild.remove(); hint.textContent = "Ohne Passwort: Öffne am Computer in PGB Light „Bühne und Raum“, dann „Online-Plan …“ und „Auf dem Handy öffnen“, und scanne den Code."; }
     const login = el("form");
     const email = Object.assign(document.createElement("input"), {type: "email", required: true, autocomplete: "username", value: mail});
     const password = Object.assign(document.createElement("input"), {type: "password", required: true, autocomplete: "current-password"});
@@ -83,8 +86,7 @@ export function startAccount({host, page, say, open, close}) {
       catch { form("Anmeldung fehlgeschlagen. Prüfe E-Mail und Passwort.", email.value); }
     });
     const other = document.createElement("details");
-    // Phones have no PGB Light program; there the other way is the usual one.
-    other.open = byMail || matchMedia("(pointer:coarse)").matches;
+    other.open = byMail || phone;
     other.append(el("summary", "Mit E-Mail und Passwort anmelden"), login);
     card.append(el("h2", "Anmelden"), ...(error ? [Object.assign(el("p", error, "error"), {role: "alert"})] : []), program, other);
     host.replaceChildren(card);

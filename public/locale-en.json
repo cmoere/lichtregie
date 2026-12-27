@@ -6550,5 +6550,7 @@
   "Du brauchst kein Passwort. PGB Light muss auf diesem Computer installiert und angemeldet sein.": "You need no password. PGB Light must be installed and signed in on this computer.",
   "Mit E-Mail und Passwort anmelden": "Sign in with e-mail and password",
   "Bühne, Geräte, Steckdosen und Kabel gemeinsam planen. Mit PGB Light auf dem Computer meldest du dich ohne Passwort an.": "Plan stage, devices, sockets and cables together. With PGB Light on your computer you sign in without a password.",
-  "Bühnen- und Kabelplan online": "Stage and cable plan online"
+  "Bühnen- und Kabelplan online": "Stage and cable plan online",
+  "Ohne Passwort: Öffne am Computer in PGB Light „Bühne und Raum“, dann „Online-Plan …“ und „Auf dem Handy öffnen“, und scanne den Code.": "Without a password: on the computer, open “Stage and room” in PGB Light, then “Online plan …” and “Open on the phone”, and scan the code.",
+  "Universum [#0#] hat [#1#] Geräte, an eine DMX-Linie passen 32. Stelle einen DMX-Splitter in den Plan und schlage die Kabel noch einmal vor.": "Universe [#0#] has [#1#] devices, one DMX line takes 32. Place a DMX splitter in the plan and suggest the cables again."
 }

@@ -13,7 +13,8 @@ export const cableLimit = 600;
 export const defaultReserve = 10;
 /** Lengths cables are usually sold in (metres). */
 export const usualLengths = Object.freeze([0.5, 1, 1.5, 2, 3, 5, 7.5, 10, 15, 20, 25, 30, 40, 50, 75, 100]);
-const dmxDevices = 32, dmxMetres = 300, voltage = 230;
+export const dmxDevices = 32;
+const dmxMetres = 300, voltage = 230;
 
 /** What an object does in the plan: supply (socket, fuse box), split (hands on), source (sends DMX). */
 export const roles = Object.freeze({
