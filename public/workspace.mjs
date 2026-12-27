@@ -13,12 +13,11 @@ function element(tag,text = "",className = "") {
   return node;
 }
 
-const groupIcons = {"Lichtsteuerung":"bulb","Geräte und DMX":"patch","Infrastruktur":"cable","Inventar und Betrieb":"box",
+const groupIcons = {"Lichtsteuerung":"bulb","Geräte und DMX":"patch","Inventar und Betrieb":"box",
   "Sicherheit":"shield","Werkzeuge":"wrench","Verwaltung":"settings"};
 const groupHints = {
   "Lichtsteuerung":"Szenen abrufen, programmieren, Musikshow und Lightkey-Pult.",
   "Geräte und DMX":"Geräte patchen, Profile verwalten, DMX-Ausgabe einrichten und prüfen.",
-  "Infrastruktur":"Kabel, Anlagenplan, Strom und Netzwerk der Lichttechnik.",
   "Inventar und Betrieb":"Bestand, Prüfungen, Ausleihe, Veranstaltungen und Störungen.",
   "Sicherheit":"Leitfaden, Notfallmodus und Sicherheitsbeleuchtung.",
   "Werkzeuge":"Hilfe, Assistent, Etiketten, Druckzentrum und Stream Deck.",

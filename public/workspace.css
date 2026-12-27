@@ -476,3 +476,9 @@ body { padding: 0; background: var(--canvas); }
 #lps .pgb-desktop-settings-error { color:var(--danger); font-size:var(--font-label); }
 #lps .pgb-desktop-settings-error:empty { display:none; }
 #lps .pgb-page[hidden] { display:none !important; }
+#lps .pgb-firebase-account { display:flex; flex-wrap:wrap; align-items:end; gap:8px 12px; margin:0 0 12px; padding:12px; border:1px solid var(--line); border-radius:var(--radius-panel,10px); }
+#lps .pgb-firebase-account[hidden], #lps .pgb-firebase-request[hidden] { display:none; }
+#lps .pgb-firebase-account :is(h4,p,span) { flex:1 1 100%; margin:0; } #lps .pgb-firebase-account p { color:var(--secondary); font-size:12px; }
+#lps .pgb-firebase-account label, #lps .pgb-firebase-request label { display:grid; gap:4px; font-size:12px; }
+#lps .pgb-firebase-request { grid-column:2; display:grid; gap:8px; }
+#lps .pgb-member-row input { width:150px; min-width:0; }

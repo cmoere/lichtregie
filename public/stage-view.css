@@ -182,6 +182,13 @@
 .pgb-stage-top .cable-hit { stroke:transparent; stroke-width:16; }
 .pgb-stage-top .cable-shade { stroke:#0b0d12; stroke-width:5.5; stroke-opacity:.75; }
 .pgb-stage-top .cable-line { stroke:var(--cable); stroke-width:2.6; }
+.pgb-stage-top .cable-casing, .pgb-way-sample .cable-casing { fill:none; stroke:#cfd6e0; stroke-width:9; stroke-opacity:.32; stroke-linecap:butt; }
+.pgb-stage-top .cable-line[stroke-dasharray] { stroke-linecap:butt; }
+.pgb-stage-top .cable-line[stroke-dasharray="3 5"], .pgb-stage-top .cable-line[stroke-dasharray="1 6"] { stroke-linecap:round; }
+.pgb-stage-top .cable-fixed { stroke:#fff; stroke-width:1.1; stroke-opacity:.95; }
+.pgb-stage-top .cable-plug { fill:#0f1217; stroke:var(--cable); stroke-width:2; }
+.pgb-stage-top .way-body { fill:var(--way); fill-opacity:.24; stroke:var(--way); stroke-width:1.4; }
+.pgb-stage-top .is-selected .way-body { stroke:#4fb3ff; stroke-width:2.4; }
 .pgb-stage-top .cable-tag { fill:#0f1217; stroke:var(--cable); stroke-width:1.2; }
 .pgb-stage-top .cable-name { fill:#fff; font:600 10.5px system-ui, sans-serif; text-anchor:middle; }
 .pgb-stage-top .cable.is-selected .cable-line { stroke-width:4.5; }
@@ -213,3 +220,31 @@
 .pgb-cable-findings .is-error button { border-inline-start-color:#ff5f57 !important; } .pgb-cable-findings .is-warning button { border-inline-start-color:#ffb020 !important; }
 .pgb-cable-total { font-weight:600; margin:0; } .pgb-cable-fine::before { content:"✓ "; color:#3fc48a; }
 .pgb-cable-all summary { cursor:pointer; padding:4px 0; }
+/* Side panel of the wiring: folded parts, connectors with pictures, stretches of a cable */
+.pgb-panel-part { border-top:1px solid var(--hairline,var(--line,#8884)); padding:4px 0 8px; }
+.pgb-panel-part > summary { cursor:pointer; padding:6px 0; font-weight:600; font-size:13px; }
+.pgb-panel-body { display:grid; gap:9px; min-width:0; } .pgb-panel-body > * { margin:0; min-width:0; }
+.pgb-plug-icon { flex:none; }
+.pgb-plug-icon .plug-body { fill:#2a3038; stroke:#aab3bf; stroke-width:1.4; } .pgb-plug-icon .plug-inner { fill:#12151a; stroke:#5d6673; stroke-width:.8; }
+.pgb-plug-icon .plug-pin { fill:#e9d18a; } .pgb-plug-icon .plug-gap { fill:#0a0c0f; } .pgb-plug-icon .plug-blue { fill:#2f7fd6; stroke:#aab3bf; stroke-width:.8; }
+.pgb-plug-icon .plug-grey { fill:#aeb6c0; stroke:#5d6673; stroke-width:.8; } .pgb-plug-icon .plug-red { fill:#d0342c; stroke:#f0b0ab; stroke-width:.8; } .pgb-plug-icon .plug-yellow { fill:#e6b422; stroke:#7a5d08; stroke-width:.8; }
+.pgb-plug-icon .plug-open { fill:none; stroke:currentColor; stroke-width:1.6; stroke-dasharray:4 3; opacity:.6; } .pgb-plug-icon .plug-text { fill:#fff; font:700 7.5px system-ui,sans-serif; text-anchor:middle; }
+.pgb-plug-icon :is(.plug-wire-a,.plug-wire-b,.plug-wire-c) { fill:none; stroke-width:2.2; stroke:#8a5a2b; } .pgb-plug-icon .plug-wire-b { stroke:#5fae4b; } .pgb-plug-icon .plug-wire-c { stroke:#3b82d8; }
+.pgb-plug-field { display:grid; gap:4px; min-width:0; } .pgb-plug-label { font-size:12px; opacity:.85; overflow-wrap:anywhere; }
+.pgb-plug { display:flex !important; align-items:center; gap:8px; width:100%; height:auto !important; min-height:40px; padding:4px 8px !important; text-align:start; white-space:normal; line-height:1.25; }
+.pgb-plug span { min-width:0; overflow-wrap:break-word; hyphens:auto; } .pgb-plug.is-current::after { content:"▾"; margin-inline-start:auto; opacity:.7; }
+.pgb-plug-choice { display:grid; grid-template-columns:repeat(auto-fill,minmax(126px,1fr)); gap:5px; max-height:330px; overflow:auto; padding:6px; border:1px solid var(--hairline,var(--line,#8884)); border-radius:10px; }
+.pgb-plug-choice .pgb-plug { font-size:11.5px; } .pgb-plug-choice .pgb-plug[aria-pressed="true"] { outline:2px solid #4fb3ff; outline-offset:-2px; }
+.pgb-cable-legs { list-style:none; margin:0; padding:0; display:grid; gap:8px; } .pgb-cable-legs li { display:grid; grid-template-columns:minmax(0,1fr) 64px; gap:4px 6px; font-size:12px; }
+.pgb-cable-legs li > span { grid-column:1 / -1; opacity:.85; overflow-wrap:anywhere; } .pgb-cable-legs :is(select,input) { width:100%; min-width:0; box-sizing:border-box; }
+.pgb-lead { display:grid; gap:7px; padding:8px 10px; border:1px solid var(--hairline,var(--line,#8884)); border-inline-start:4px solid var(--cable); border-radius:8px; }
+.pgb-pack-list, .pgb-way-legend { list-style:none; margin:0; padding:0; display:grid; gap:5px; font-size:12.5px; }
+.pgb-pack-list li { display:grid; grid-template-columns:34px minmax(0,1fr); gap:2px 6px; align-items:center; border-inline-start:4px solid var(--cable); padding:3px 0 3px 8px; } .pgb-pack-plugs { grid-column:2; display:flex; align-items:center; gap:4px; } .pgb-pack-plugs small { opacity:.85; overflow-wrap:anywhere; }
+.pgb-way-legend li { display:flex; align-items:center; gap:10px; } .pgb-way-sample { width:46px; height:14px; flex:none; } .pgb-way-sample .cable-line { fill:none; stroke:#9b7bff; stroke-width:2.6; }
+.pgb-cable-shown { display:grid; grid-template-columns:repeat(2,auto); gap:4px 14px; justify-content:start; }
+.pgb-cable-pick[aria-pressed="true"] { outline:2px solid #4fb3ff; outline-offset:-2px; }
+#lps .pgb-plan-tools { display:grid; gap:8px; }
+#lps .pgb-plan-more > div { width:300px; } #lps .pgb-plan-more button { width:100%; }
+#lps .pgb-plan-layers > div > .pgb-plan-layer-list { display:grid; gap:6px; } #lps .pgb-plan-layers > div > .pgb-plan-layer-list + .pgb-plan-layer-list { border-top:1px solid var(--hairline); padding-top:8px; font-size:12px; }
+/* The side panel scrolls by itself, so that the plan stays in sight. */
+@media (min-width:1000px) { #lps .pgb-room-inspector, .plan-work > .plan-inspector { align-self:start; position:sticky; top:0; max-height:max(420px,calc(100dvh - 300px)); overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; } .plan-work > .plan-inspector { top:calc(var(--menu-height,56px) + 8px); max-height:calc(100dvh - var(--menu-height,56px) - 24px); } }

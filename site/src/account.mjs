@@ -5,6 +5,7 @@ import {getAuth, initializeAuth, onAuthStateChanged, signInWithEmailAndPassword,
 import {deleteDoc, doc, getDoc} from "firebase/firestore/lite";
 import {localize} from "../../public/i18n.mjs";
 import {openText, photoToken} from "../../public/photo-envelope.mjs";
+import {cleanLoginName, isEmail, nameEntry} from "../../public/login-name.mjs";
 import {app, db, firebaseConfig, sha256} from "./firebase-web.mjs";
 import {button, el} from "./plan-tools.mjs";
 
@@ -14,6 +15,16 @@ const stored = () => { try { return localStorage.getItem(orgKey) || ""; } catch 
 const store = value => { try { localStorage.setItem(orgKey, value); } catch { /* Only for this visit. */ } };
 const phone = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || (/Mac/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 const expired = "Diese Anmeldung ist abgelaufen oder wurde schon benutzt. Drücke noch einmal auf „Mit PGB Light Software anmelden“.";
+
+/** The address behind a user name; the directory entry is found through organisation and name. */
+async function mailOf(value, organization) {
+  const text = value.trim(), name = cleanLoginName(text);
+  if (text.includes("@")) return text;
+  const entry = name && (await getDoc(doc(db, "pgbLightRelay", await sha256(nameEntry(organization, name))))).data();
+  const {email = ""} = entry ? JSON.parse(entry.open) : {};
+  if (!isEmail(email)) throw Error("Unbekannter Benutzername");
+  return email;
+}
 
 /** Reads the hand-over named in the address, signs in with it and deletes it. */
 async function takeHandover(token) {
@@ -68,26 +79,26 @@ export function startAccount({host, page, say, open, close}) {
     }, "primary"), hint);
     hint.textContent = "Du brauchst kein Passwort. PGB Light muss auf diesem Computer installiert und angemeldet sein.";
     // The program does not run on phones; there its QR code does the same.
-    if (phone) { program.firstChild.remove(); hint.textContent = "Ohne Passwort: Öffne am Computer in PGB Light „Bühne und Raum“, dann „Online-Plan …“ und „Auf dem Handy öffnen“, und scanne den Code."; }
+    if (phone) { program.firstChild.remove(); hint.textContent = "Ohne Passwort: Öffne am Computer in PGB Light „Bühne und Kabel“, dann „Online-Plan …“ und „Auf dem Handy öffnen“, und scanne den Code."; }
     const login = el("form");
-    const email = Object.assign(document.createElement("input"), {type: "email", required: true, autocomplete: "username", value: mail});
+    const email = Object.assign(document.createElement("input"), {type: "text", required: true, maxLength: 254, autocomplete: "username", autocapitalize: "none", spellcheck: false, value: mail});
     const password = Object.assign(document.createElement("input"), {type: "password", required: true, autocomplete: "current-password"});
     const org = Object.assign(document.createElement("input"), {type: "text", required: true, value: organization, pattern: "[A-Za-z0-9_-]{1,80}"});
     const submit = el("button", "Anmelden");
     submit.type = "submit";
-    login.append(el("p", "Mit demselben Konto wie im Synchronisationszentrum von PGB Light.", "hint"), field("E-Mail", email), field("Passwort", password), field("Organisations-ID", org), submit);
+    login.append(el("p", "Mit demselben Konto wie im Synchronisationszentrum von PGB Light.", "hint"), field("Benutzername oder E-Mail", email), field("Passwort", password), field("Organisations-ID", org), submit);
     login.addEventListener("submit", async event => {
       event.preventDefault();
       submit.disabled = true;
       problem = "";
       organization = org.value.trim();
       store(organization);
-      try { await signInWithEmailAndPassword(auth, email.value, password.value); }
-      catch { form("Anmeldung fehlgeschlagen. Prüfe E-Mail und Passwort.", email.value); }
+      try { await signInWithEmailAndPassword(auth, await mailOf(email.value, organization), password.value); }
+      catch { form("Anmeldung fehlgeschlagen. Prüfe Benutzername oder E-Mail, Passwort und Organisations-ID.", email.value); }
     });
     const other = document.createElement("details");
     other.open = byMail || phone;
-    other.append(el("summary", "Mit E-Mail und Passwort anmelden"), login);
+    other.append(el("summary", "Mit Benutzername oder E-Mail und Passwort anmelden"), login);
     card.append(el("h2", "Anmelden"), ...(error ? [Object.assign(el("p", error, "error"), {role: "alert"})] : []), program, other);
     host.replaceChildren(card);
   }

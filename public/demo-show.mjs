@@ -67,7 +67,7 @@ export function demoShow(devices) {
   figure("singer", 42, 42, .5, 34); figure("guitar", 66, 42, .82, 34); figure("keys", 96, 42, .95, 34); figure("drums", -48, 35, 1.12, 32, {depth: .75, lift: .42});
   for (const [text, x, y, depth] of [["Front-Traverse", 0, -112, 5], ["Saal", -168, -97, 8], ["Saal", 168, -97, 8]]) put({...shape.text, text, depth, width: text.length * 4.4, height: 7}, x, y);
 
-  /* ---------- the same stage as a room, for "Bühne und Raum" ---------- */
+  /* ---------- the same stage as a room, for "Bühne und Kabel" ---------- */
   const overlays = [["stage", "Bühne", 7, 2.6, 11, 4.6], ["steps", "Stufen", 7, 5.35, 3, .9], ["truss", "Traverse hinten", 7, 1.7, 9.6, .3, 4.5], ["trusstower", "Turm links", 2.25, 1.7, .3, .3, .6, 3.9], ["trusstower", "Turm rechts", 11.75, 1.7, .3, .3, .6, 3.9],
     ["truss", "Front-Traverse", 7, 6.9, 8.2, .3, 4.8], ["cross", "Kreuz", 7, .5, 1.3, .15, 1.9, 2.1], ["altar", "Altar", 7, 3.1, 1.9, .9, .6, 1], ["lectern", "Kanzel", 3.9, 3.6, .8, .6, .6, 1.2], ["person", "Predigt", 3.9, 3.1, .5, .35, .6],
     ["drumKit", "Schlagzeug", 5.2, 2.2, 2, 1.7, .6], ["person", "Gesang", 8.6, 3.7, .5, .35, .6], ["person", "Gitarre", 9.5, 3.5, .5, .35, .6], ["keyboard", "Keyboard", 10.6, 3.3, 1.35, .43, .6], ["person", "Keyboard", 10.6, 2.8, .5, .35, .6],

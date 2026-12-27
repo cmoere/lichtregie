@@ -6,7 +6,7 @@
 2. Erstelle dort eine erste Cloud-Fassung aus der vorhandenen Gemeinde-Show. Eine vorhandene Fassung kannst du bewusst als Offline-Projekt öffnen oder die eingegangene Revision mit den eigenen Änderungen vergleichen. Alternativ überträgst du eine unter **Projekte und Arbeitsplätze** exportierte `.pgblight`-Datei.
 3. Öffne zu Hause den Cloud-Entwurf, eine heruntergeladene Freigabe oder die Projektdatei. Dadurch wechselt PGB Light in die Remote-Programmierung. **Projekte und Arbeitsplätze** führt die lokal verfügbaren Projekte und ihre Revisionen. Das Lichtpult verwendet die echten Patch-Daten und die mitgelieferten Profilversionen.
 4. Bearbeite Presets, Cues, Live-Seiten, Bühnenobjekte, Gerätegruppen und Effekte im Lichtpult. Ein Tastenprofil kannst du mit dem Projekt speichern und auf einem anderen Rechner bewusst lokal importieren.
-5. Das Lichtpult zeigt die **Vorschau** der Cues mit ihren Überblendungen, **Bühne und Raum** dieselbe Stimmung in 2D, von vorne und in 3D. Physische DMX-Ausgabe ist dabei gesperrt.
+5. Das Lichtpult zeigt die **Vorschau** der Cues mit ihren Überblendungen, **Bühne und Kabel** dieselbe Stimmung in 2D, von vorne und in 3D. Physische DMX-Ausgabe ist dabei gesperrt.
 6. Speichere eine explizite Revision, dupliziere das Projekt oder importiere eine Datei als neue lokale Revision derselben Projekt-ID. Archivierte Projekte bleiben in der Liste. Für den Datenaustausch kannst du jeden gespeicherten Stand exportieren.
 
 ## Synchronisieren und freigeben

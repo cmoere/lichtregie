@@ -24,7 +24,7 @@ startAccount({host, page: "kabelplan", say,
       editor?.destroy();
       editor = null;
       info.textContent = `${latest.plan.stage?.name || localize("Kein Plan")} · ${localize("Stand")} ${stand(latest.updatedAt)} · ${organization} · ${email}`;
-      if (!latest.plan.stage) return say("Hier liegt noch kein Bühnenplan. Öffne in PGB Light „Bühne und Raum“, dann „Online-Plan …“ und „Plan hochladen“.");
+      if (!latest.plan.stage) return say("Hier liegt noch kein Bühnenplan. Öffne in PGB Light „Bühne und Kabel“, dann „Online-Plan …“ und „Plan hochladen“.");
       // Plain data, as it comes back from the store: comparing works on the same form.
       const plain = plan => JSON.parse(JSON.stringify(readPlan(plan)));
       editor = editPlanPage({id: `${organization}-${latest.revision}`, sent: plain(latest.plan.stage), online: true, readonly: !editable,

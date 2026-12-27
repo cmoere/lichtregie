@@ -56,7 +56,7 @@ import {demoShow} from "./demo-show.mjs";
 import {seasonMode,setSeasonMode} from "./start-season.mjs";
 import {beamAngles,createStageView,fixtureHeight} from "./stage-view.mjs";
 import {documentedWatts,normalizeCablePlan,prunePlan} from "./cable-plan.mjs";
-import {createCableDesk} from "./cable-view.mjs";
+import {createCableDesk, wiringGroups} from "./cable-view.mjs";
 import {mergedObjects} from "./plan-edit.mjs";
 import {createWebPlan} from "./web-plan.mjs";
 import {alignItems,alignModes,clampMove,distributeItems,gridSteps,layerOf,normalizePlanView,planLayers} from "./room-layout.mjs";
@@ -2608,7 +2608,7 @@ const nav = [
     item("build","Design","palette",()=>openBuild(),{view:"live",field:"design-tab"}),
     item("music","Musikshow","music",()=>showView("music")),
     item("ambient","Folienfarben","slides",()=>showView("ambient")),
-    item("stage","Bühne und Raum","stage",()=>showView("stage"))
+    item("stage","Bühne und Kabel","stage",()=>showView("stage"))
   ]],
   ["Geräte und DMX",[
     mainItem("patch","Patch","patch"),
@@ -2617,13 +2617,6 @@ const nav = [
     modal("manufacturers","Hersteller","factory",()=>library.open({page:"manufacturers"})),
     item("interfaces", "DMX-Ausgabe", "plug", () => showView("outputs"), {view:"outputs"}),
     subItem("dmx-monitor","DMX-Monitor","activity","patch","monitor-universe")
-  ]],
-  ["Infrastruktur",[
-    item("cableplan","Kabelplan","route",()=>{showView("stage");setStageMode("2d");if (!cableMode) setCableMode(true);}),
-    modal("cables","Verkabelung","cable",goToInv("cables")),
-    modal("planning","Anlagenplan","map",goToInv("planning","map")),
-    modal("power","Stromversorgung","power",goToInv("planning","power")),
-    modal("network","Lichttechnik-Netzwerk","node",goToInv("planning","network"))
   ]],
   ["Inventar und Betrieb",[
     modal("inventory","Inventar","box",goToInv("assets"),"inventory-open"),
@@ -2668,7 +2661,7 @@ const simpleNav = [
     item("build","Design","palette",openBuild,{view:"live",field:"design-tab"}),
     mainItem("patch","Patch","patch"),
     modal("add-fixture","Gerät hinzufügen","plus",()=>library.open({page:"add"})),
-    item("stage","Bühne und Raum","stage",()=>showView("stage")),
+    item("stage","Bühne und Kabel","stage",()=>showView("stage")),
     item("interfaces","DMX-Anschluss","plug",()=>showView("outputs"),{view:"outputs"}),
     item("help","Hilfe","book",()=>{showView("help");help?.refresh();}),
     item("incident","Notfall","siren",()=>showView("incident")),
@@ -3141,7 +3134,7 @@ function appMenus() {
     ...(closed ? [] : [["Layout",desk.layout]]),
     ...(closed ? [] : [["Live",desk.live]]),
     ...(closed ? [] : [["Steuerung",[go("patch","Geräte verwalten …",{combo:"Primary+Shift+ArrowDown"}),["DMX-Anschluss …",()=>showView("outputs")],...(window.lichtregie?.openMonitor ? [["DMX-Monitor",()=>window.lichtregie.openMonitor(),{combo:"Primary+Shift+Alt+O"}]] : []),null,...desk.control]]]),
-    ["Ansicht",[["Live",openPlay,{combo:"Primary+L",disabled:closed,checked:view==="live" && lightkeyWorkspace.part==="live"}],["Design",openBuild,{combo:"Primary+D",disabled:closed,checked:view==="live" && lightkeyWorkspace.part==="design"}],go("stage","Bühne und Raum",{checked:view==="stage"}),go("music","Musikshow",{checked:view==="music"}),null,
+    ["Ansicht",[["Live",openPlay,{combo:"Primary+L",disabled:closed,checked:view==="live" && lightkeyWorkspace.part==="live"}],["Design",openBuild,{combo:"Primary+D",disabled:closed,checked:view==="live" && lightkeyWorkspace.part==="design"}],go("stage","Bühne und Kabel",{checked:view==="stage"}),go("music","Musikshow",{checked:view==="music"}),null,
       ...desk.view,null,
       ["Darstellung",null,{sub:()=>[["system","Automatisch"],["light","Hell"],["dark","Dunkel"]].map(([value,label])=>[label,()=>setAppearance(value),{checked:field("appearance").value===value}])}],
       ...(nativeMenus ? [] : [["Menüleiste zeigen",()=>{ try { localStorage.setItem(menuBarKey,menuBarWanted()?"off":"on"); } catch {} showMenuBar(); },{checked:menuBarWanted()}]]),
@@ -3281,7 +3274,7 @@ try { setNavMode(localStorage.getItem("pgb-light-nav-mode")==="all" ? "all" : "s
 // Geräteplan views: flat plan (editable), 2D top view and 3D view with beams.
 const legacyTypes={dimmer:"halogen",dimmerRgb:"led-par",rgb:"led-par",rgbw:"led-par",movingHead:"moving-head"};
 var planEditing=false;
-var cableMode=false;
+const wiredKinds=new Set(Object.values(wiringGroups).flat());
 const cableDesk=createCableDesk({
   getScene:()=>({room:state.room,fixtures:stageViewFixtures(),overlays:state.overlays ?? [],plan:state.cablePlan}),
   heightOf:fixture=>fixtureHeight(fixture,normalizeRoom(state.room),state.overlays ?? []),
@@ -3307,9 +3300,9 @@ const cableDesk=createCableDesk({
 });
 field("cable-bar").replaceWith(cableDesk.bar);
 cableDesk.bar.dataset.cableBar="";
-cableDesk.bar.hidden=true;
+field("cable-shown").replaceChildren(...cableDesk.displayNodes());
 var stageView=createStageView(field("stage-view"),{editable:()=>planEditing,cables:cableDesk.hooks,
-  onSelect:(key,keys)=>{if (key) cableDesk.dropChoice();roomSelection=key;roomKeys=keys;scheduleStageView();renderRoomInspector();},
+  onSelect:(key,keys)=>{cableDesk.dropChoice();roomSelection=key;roomKeys=keys;scheduleStageView();renderRoomInspector();},
   onChange:(key,values)=>applyRoomChange(key,values),
   onMove:moves=>applyRoomMoves(moves),
   onKey:(event,key)=>roomKey(event,key)});
@@ -3320,9 +3313,10 @@ const selectedKeys=()=>roomKeys.length>1 && roomKeys.includes(roomSelection) ? r
 var stageMode="plan";
 var stageViewFrame=0;
 var stageViewSignature="";
+var inspectorSignature="";
 function stageViewFixtures() {
   return state.fixtures.map(fixture=>({id:fixture.id,name:fixture.name,short:fixture.shortName || fixture.number || "",x:fixture.x,y:fixture.y,
-    rotation:fixture.rotation || 0,z:fixture.z,aim:fixture.aim,mount:fixture.mount,type:stageType(fixture),address:stageAddress(fixture),universe:fixture.universe,...(documentedWatts(fixture) ? {watts:documentedWatts(fixture)} : {}),
+    rotation:fixture.rotation || 0,z:fixture.z,aim:fixture.aim,mount:fixture.mount,type:stageType(fixture),address:stageAddress(fixture),universe:fixture.universe,profile:String(fixture.profileRef?.id ?? fixture.profile ?? "").slice(0,80),...(documentedWatts(fixture) ? {watts:documentedWatts(fixture)} : {}),
     ...(({angle,length,segments})=>({angle,length,segments}))(fixtureOptics(fixture,stageType(fixture)))}));
 }
 // The built-in profile key is "moving"; "movingHead" stays for older projects.
@@ -3398,8 +3392,10 @@ function scheduleStageView() {
     stageViewFrame=0;
     if (field("stage").hidden) return;
     const fixtures=stageViewFixtures();
-    const {outputs,note}=cableMode ? {outputs:new Map(),note:"Kabelplan: nur Planung, die DMX-Ausgabe bleibt unverändert."} : stageViewOutputs();
-    const cables=cableMode || state.cablePlan?.cables.length && !planView.layers.cables?.hidden ? cableDesk.drawing() : null;
+    // While a cable is laid or looked at, the light beams would only be in the way.
+    const cabling=planEditing && Boolean(cableDesk.tool || cableDesk.chosen);
+    const {outputs,note}=cabling ? {outputs:new Map(),note:"Kabel: nur Planung, die DMX-Ausgabe bleibt unverändert."} : stageViewOutputs();
+    const cables=(planEditing || state.cablePlan) && !planView.layers.cables?.hidden ? cableDesk.drawing() : null;
     const targets=state.aimTargets ?? [];
     const target=selectedTarget();
     const group=planEditing ? groupAimRows() : null;
@@ -3408,12 +3404,14 @@ function scheduleStageView() {
         to:{x:point[0]/normalizeRoom(state.room).width*100,y:point[2]/normalizeRoom(state.room).depth*100}}));
     const options={addresses:field("aim-addresses").checked,grid:planView.grid,snap:planView.snap,layers:planView.layers,frame:planFrame,edit:planEditing};
     const selection=selectedKeys();
-    const signature=JSON.stringify([fixtures,state.overlays,state.room,roomSelection,selection,[...outputs],targets,aims,options,cables,cableMode && state.cablePlan]);
+    const plan=JSON.stringify([fixtures,state.overlays,state.room,roomSelection,selection,targets,aims,options,cables,planEditing && state.cablePlan]),signature=plan+JSON.stringify([...outputs]);
     if (field("stage-view-note").textContent!==note) field("stage-view-note").textContent=note;
     if (signature===stageViewSignature) return;
     stageViewSignature=signature;
-    stageView.update({room:state.room,fixtures,overlays:state.overlays,outputs,targets,aims,options,cables:cableMode ? cables : cables && {...cables,tool:null,selected:null,color:""},selected:roomSelection,selection:selection.length>1 ? selection : []});
-    renderRoomInspector();
+    stageView.update({room:state.room,fixtures,overlays:state.overlays,outputs,targets,aims,options,cables:planEditing ? cables : cables && {...cables,tool:null,selected:null,color:"",loose:[]},selected:roomSelection,selection:selection.length>1 ? selection : []});
+    // Running effects change the light all the time; that must not take a field away while it is used.
+    if (plan!==inspectorSignature || roomSelection?.startsWith("f:") && !field("room-inspector").contains(document.activeElement)) renderRoomInspector();
+    inspectorSignature=plan;
   });
 }
 function setStageMode(mode) {
@@ -3440,27 +3438,13 @@ function setPlanEditing(editing) {
   if (editing && state.locked) return status("Dieses Projekt ist schreibgeschützt.","warning");
   planEditing=editing;
   if (!editing) { roomSelection=null; setPlanFrame(false); }
-  if (!editing && cableMode) return setCableMode(false);
+  cableDesk.clear();
+  cableDesk.renderBar();
   field("plan-edit").setAttribute("aria-pressed",String(editing));
-  field("plan-edit").textContent=editing ? "Bearbeiten beenden" : "Plan bearbeiten";
-  field("plan-tools").hidden=!editing || cableMode;
+  field("plan-edit").textContent=editing ? "Bearbeiten beenden" : "Bearbeiten";
+  field("plan-tools").hidden=!editing;
   field("stage-view-wrap").classList.toggle("is-viewing",!editing);
   field("stage-view").classList.toggle("is-viewing",!editing);
-  stageViewSignature="";
-  scheduleStageView();
-  renderRoomInspector();
-}
-/** Cable plan: draws and checks the cables on the same plan. Without write access it can only be looked at. */
-function setCableMode(on) {
-  cableMode=on;
-  cableDesk.clear();
-  field("cable-mode").setAttribute("aria-pressed",String(on));
-  field("cable-mode").textContent=on ? "Kabelplan beenden" : "Kabelplan";
-  field("plan-edit").hidden=on;
-  field("cable-bar").hidden=!on;
-  if (on) { roomSelection=null; roomKeys=[]; }
-  if (planEditing!==(on && !state.locked)) setPlanEditing(on && !state.locked); else field("plan-tools").hidden=!planEditing || on;
-  cableDesk.renderBar();
   stageViewSignature="";
   scheduleStageView();
   renderRoomInspector();
@@ -3502,7 +3486,6 @@ field("plan-grid").addEventListener("change",event=>{planView=normalizePlanView(
 field("plan-snap").addEventListener("change",event=>{planView=normalizePlanView({...planView,snap:event.currentTarget.checked});savePlanView();});
 field("plan-frame").addEventListener("click",()=>setPlanFrame(!planFrame));
 field("plan-edit").addEventListener("click",()=>setPlanEditing(!planEditing));
-field("cable-mode").addEventListener("click",()=>setCableMode(!cableMode));
 // Room editor: realistic room in metres (size, walls, platforms, trusses, pews …) edited in 2D and 3D.
 const roomEditable=()=>!state.locked && workstation?.mode!=="remote" ? true : workstation?.mode==="remote";
 const fmt=value=>Math.round(value*100)/100;
@@ -3621,7 +3604,7 @@ function changeRoomItem(key,values) {
   }
 }
 function roomKey(event,key) {
-  if (cableMode && !event.metaKey && !event.ctrlKey) {
+  if (planEditing && !event.metaKey && !event.ctrlKey) {
     if (event.key==="Escape" && cableDesk.escape()) { event.preventDefault(); return; }
     if (["Delete","Backspace"].includes(event.key) && cableDesk.removeChosen()) { event.preventDefault(); return; }
   }
@@ -3667,7 +3650,7 @@ function addRoomObject(kind) {
   const item=createObject(kind,room,[room.width/2+(step-2.5)*Math.min(1,room.width/12),room.depth/2+(step%3-1)*Math.min(1,room.depth/12)]);
   if (!item) return;
   if (item.name) item.name=localize(item.name);
-  if (cableMode) item.name=freeName(item.name);
+  if (wiredKinds.has(kind)) item.name=freeName(item.name);
   rememberRoom();
   state.overlays.push(item);
   recordHistory(`Raumobjekt hinzugefügt: ${objectKinds[kind].label}`,{level:"change",area:"Raum"});
@@ -3828,14 +3811,16 @@ function renderRoomInspector() {
   const room=normalizeRoom(state.room);
   field("room-size").textContent=`${fmt(room.width)} × ${fmt(room.depth)} m · Höhe ${fmt(room.height)} m · ${state.overlays.length} Objekte`;
   const key=roomSelection;
-  if (cableMode && !selectedKeys().length) { host.replaceChildren(...(cableDesk.cableNodes() ?? cableDesk.overviewNodes())); return; }
+  const cable=selectedKeys().length ? null : cableDesk.cableNodes();
+  if (cable) { host.replaceChildren(...cable); return; }
   const title=document.createElement("h3");
   if (!key) {
     title.textContent="Nichts ausgewählt";
     const hint=document.createElement("p");
     hint.className="lp-caption";
     hint.textContent="Klicke auf ein Objekt oder einen Scheinwerfer, um Lage, Größe und Höhe in Metern einzustellen. Mit „Raum einrichten …“ erzeugst du Kirche oder Saal aus einer Vorlage, statt alles einzeln zu zeichnen.";
-    host.replaceChildren(title,hint);
+    const stock=button("Kabelbestand im Inventar",goToInv("cables"));
+    host.replaceChildren(title,hint,...cableDesk.overviewNodes(),stock);
     return;
   }
   if (selectedKeys().length>1) return renderGroupInspector(host,title);
@@ -3900,7 +3885,8 @@ function renderRoomInspector() {
     const actions=document.createElement("div");
     actions.className="pgb-overview-actions";
     if (!state.locked) actions.append(button("Duplizieren",()=>duplicateRoomObject(index)),button("Löschen",()=>removeRoomObject(index)));
-    host.replaceChildren(title,...(cableMode ? cableDesk.deviceNodes(key) : []),...fields,align,actions);
+    const wiring=cableDesk.deviceNodes(key);
+    host.replaceChildren(title,...(wiredKinds.has(item.kind) ? [...wiring,...fields] : [...fields,...wiring]),align,actions);
     return;
   }
   if (key.startsWith("t:")) {
@@ -3944,8 +3930,7 @@ function renderRoomInspector() {
   hint.textContent=mover ? "Grundausrichtung: 0° = zum Publikum, 90° = nach rechts im Plan. Montagehöhe = Drehpunkt des Kopfs über dem Boden." :
     "Neigung: 0° = senkrecht nach unten, 90° = waagrecht, 180° = nach oben. Moving Heads folgen im Betrieb Pan und Tilt.";
   fields.push(...opticsFields(fixture,fixtureOptics(fixture,info.type),{drawnAngle:beamAngles[info.type] ?? 24,numberField,onMount:mount=>applyRoomChange(key,{mount})}));
-  if (cableMode) { host.replaceChildren(title,...cableDesk.deviceNodes(key),...fields.slice(0,4)); return; }
-  host.replaceChildren(title,...fields,hint,...movingHeadSection(fixture,{type:info.type,locked:Boolean(state.locked),head:stageViewOutputs().outputs.get(fixture.id)?.head,
+  host.replaceChildren(title,...fields,hint,...cableDesk.deviceNodes(key),...movingHeadSection(fixture,{type:info.type,locked:Boolean(state.locked),head:stageViewOutputs().outputs.get(fixture.id)?.head,
     targets:(state.aimTargets ?? []).map(target=>({target,result:aimResult(fixture,target)})),numberField,
     onMount:mount=>applyRoomChange(key,{mount}),onCheck:()=>void checkHead(fixture.id),onSelect:next=>{roomSelection=next;stageView.select(next);scheduleStageView();renderRoomInspector();}}));
 }
@@ -3956,8 +3941,9 @@ function renderRoomInspector() {
     const matches=searchRoomObjects(search.value,localize);
     select.replaceChildren(new Option(localize(matches.length ? "Objekt wählen …" : "Keine Objekte gefunden"),""));
     select.disabled=!matches.length;
-    for (const [group,label] of Object.entries(objectGroups)) {
-      const items=matches.filter(id=>objectKinds[id].group===group);
+    // The wiring comes first: that is what is added most often once the room stands.
+    for (const [label,items] of [...Object.entries(wiringGroups).map(([label,kinds])=>[label,kinds.filter(id=>matches.includes(id))]),
+      ...Object.entries(objectGroups).map(([group,label])=>[label,matches.filter(id=>objectKinds[id].group===group && !wiredKinds.has(id))])]) {
       if (!items.length) continue;
       const optgroup=document.createElement("optgroup");
       optgroup.label=localize(label);

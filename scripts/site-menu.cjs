@@ -4,7 +4,7 @@
 const links = [
   ["", "Startseite", "Home"],
   ["szenenplan", "Szenenplan", "Scene plan"],
-  ["kabelplan", "Kabelplan", "Cable plan"],
+  ["kabelplan", "Bühne und Kabel", "Stage and cables"],
   ["handbuch", "Handbuch", "Handbook"],
   ["anleitungen", "Anleitungen", "Guides"],
   ["download", "Download", "Download"]

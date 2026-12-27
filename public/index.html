@@ -159,7 +159,7 @@
   <div class="lp-body pgb-stage-page" id="lp-stage" data-stage hidden>
     <section class="lp-panel" aria-label="Geräteplan">
       <div class="lp-titlebar lp-stage-heading">
-        <h2>Bühne und Raum</h2>
+        <h2>Bühne und Kabel</h2>
         <div class="pgb-segmented" role="group" aria-label="Ansicht der Bühne" data-stage-modes>
           <button type="button" data-stage-mode="2d" aria-pressed="false">2D</button>
           <button type="button" data-stage-mode="front" aria-pressed="false">Vorne</button>
@@ -168,12 +168,11 @@
       </div>
       <div class="pgb-stage-view-wrap is-viewing" data-stage-view-wrap>
         <div class="pgb-room-toolbar">
-          <button type="button" data-plan-edit aria-pressed="false">Plan bearbeiten</button>
-          <button type="button" data-cable-mode aria-pressed="false">Kabelplan</button>
+          <button type="button" data-plan-edit aria-pressed="false">Bearbeiten</button>
           <span class="pgb-room-size" data-room-size></span>
           <details class="pgb-plan-layers" data-plan-layers>
             <summary>Ebenen</summary>
-            <div data-plan-layer-list></div>
+            <div><div class="pgb-plan-layer-list" data-plan-layer-list></div><div class="pgb-plan-layer-list" data-cable-shown></div></div>
           </details>
           <label class="pgb-room-check"><input type="checkbox" data-aim-addresses> DMX-Adressen</label>
           <span class="pgb-room-tools">
@@ -192,20 +191,27 @@
             <button type="button" class="pgb-icon-button" data-room-image title="Ansicht als Bild speichern" aria-label="Ansicht als Bild speichern"></button>
           </span>
         </div>
-        <div data-cable-bar hidden></div>
-        <div class="pgb-room-toolbar pgb-plan-tools" data-plan-tools hidden>
-          <button type="button" data-room-settings>Raum einrichten …</button>
-          <input type="search" data-room-object-search placeholder="Objekte suchen" aria-label="Bühnenobjekte suchen" aria-controls="pgb-room-add">
+        <div class="pgb-plan-tools" data-plan-tools hidden>
+         <div class="pgb-room-toolbar">
           <label>Hinzufügen <select id="pgb-room-add" data-room-add aria-label="Objekt hinzufügen"></select></label>
+          <input type="search" data-room-object-search placeholder="Objekte suchen" aria-label="Bühnenobjekte suchen" aria-controls="pgb-room-add">
+          <button type="button" data-web-plan>Online-Plan …</button>
+          <details class="pgb-plan-layers pgb-plan-more" data-plan-more>
+           <summary>Mehr</summary>
+           <div>
+          <button type="button" data-room-settings>Raum einrichten …</button>
           <button type="button" data-aim-add>Zielpunkt hinzufügen</button>
           <button type="button" data-ai-floorplan>Grundriss aus Foto …</button>
-          <button type="button" data-web-plan>Online-Plan …</button>
           <button type="button" data-plan-browser>Im Browser bearbeiten …</button>
           <button type="button" data-dmx-draw-route>EUROLITE-Signalweg einzeichnen</button>
           <label data-plan-2d>Raster <select data-plan-grid aria-label="Rasterweite"><option value="0.25">25 cm</option><option value="0.5">50 cm</option><option value="1">1 m</option><option value="2">2 m</option></select></label>
           <label class="pgb-room-check" data-plan-2d><input type="checkbox" data-plan-snap> Am Raster ausrichten</label>
           <button type="button" data-plan-2d data-plan-frame aria-pressed="false">Rahmen ziehen</button>
           <span class="lp-caption" data-plan-2d>Shift+Klick oder Rahmen wählt mehrere aus · Alt verschiebt frei ohne Raster · leere Fläche ziehen bewegt die Ansicht · Mausrad zoomt · Pfeiltasten 10 cm · Entf löscht Objekte · Strg/Cmd+Z rückgängig</span>
+           </div>
+          </details>
+         </div>
+         <div data-cable-bar></div>
         </div>
         <div class="pgb-room-editor">
           <div class="pgb-stage-view is-viewing" data-stage-view></div>
@@ -403,7 +409,7 @@
     <div class="lp-setting">
       <label for="pgb-pro-view">Profi-Ansicht</label>
       <label class="pgb-inline-check"><input id="pgb-pro-view" type="checkbox" data-pro-view> Alle Bereiche im Menü zeigen</label>
-      <span class="lp-caption">Aus: nur die wichtigsten Bereiche (Live, Design, Patch, Bühne und Raum, Hilfe). An: zusätzlich Inventar, Protokolle, Cloud, Arbeitsplätze usw.</span>
+      <span class="lp-caption">Aus: nur die wichtigsten Bereiche (Live, Design, Patch, Bühne und Kabel, Hilfe). An: zusätzlich Inventar, Protokolle, Cloud, Arbeitsplätze usw.</span>
     </div>
     <div class="lp-setting">
       <label for="pgb-language">Sprache <span class="lp-caption">(Neustart nötig)</span></label>

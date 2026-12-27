@@ -14,7 +14,7 @@ export default {
     {id:"arbeitsplatz",group:"basis",title:"Workspace, search and monitors",keywords:"menu bar inspector zoom selection overview favourites",
       summary:"Find tools, devices and commands and keep the output display on a separate screen.",
       sections:[
-        ["Simple navigation and Pro view", "The top menu bar provides Projects, Live, Design and Patch. Under More you find Stage and room, the DMX connection, help, emergency and settings. Live and Design open the same lighting desk for every project. Enable Settings → Pro view to show the other workspaces."],
+        ["Simple navigation and Pro view", "The top menu bar provides Projects, Live, Design and Patch. Under More you find Stage and cables, the DMX connection, help, emergency and settings. Live and Design open the same lighting desk for every project. Enable Settings → Pro view to show the other workspaces."],
         ["Search, selection and appearance", "Use the magnifying glass to look up devices, commands or workspaces. In the patch, the Properties pane on the right describes the selected fixture. Drag its divider to make it wider. Choose language, colour scheme and accent in Settings."],
         ["Arrange windows", "Open the stage window and output monitor from Settings → Window layouts. Move and resize the windows across your displays. Save the layout with a name so you can recall it later."]
       ]},
@@ -86,7 +86,7 @@ export default {
     {
       "id": "raum",
       "group": "dmx",
-      "title": "Stage and room in 2D and 3D",
+      "title": "Stage and cables in 2D and 3D",
       "keywords": "room editor stage plan 2d 3d template church floor plan pan zoom dimensions",
       "summary": "Build a room to scale and annotate the floor plan with objects and measurements.",
       "picture": [
@@ -96,7 +96,7 @@ export default {
       "sections": [
         [
           "Set up the room",
-          "Open More → Stage and room, choose a room template, and set width, length and height in metres. Existing positions remain in metres when you change the room dimensions."
+          "Open More → Stage and cables, choose a room template, and set width, length and height in metres. Existing positions remain in metres when you change the room dimensions."
         ],
         [
           "Floor plan and objects",
@@ -104,7 +104,7 @@ export default {
         ],
         [
           "Edit the plan",
-          "The plan opens for viewing only. Edit plan shows the tools and properties. Choose a grid of 25 cm, 50 cm, 1 m or 2 m. Objects snap to it and show guides to other objects. Hold Alt to move freely. Shift+click, Shift+drag or Draw selection frame selects several items, which you can move, align and distribute together. Use Layers to hide or lock parts of the plan. These view settings apply to this computer only. Scenes and DMX values do not change."
+          "The plan opens for viewing only. “Edit” shows the tools and properties. Choose a grid of 25 cm, 50 cm, 1 m or 2 m. Objects snap to it and show guides to other objects. Hold Alt to move freely. Shift+click, Shift+drag or Draw selection frame selects several items, which you can move, align and distribute together. Use Layers to hide or lock parts of the plan. These view settings apply to this computer only. Scenes and DMX values do not change."
         ],
         [
           "Moving heads and aiming points",
@@ -119,8 +119,16 @@ export default {
           "Bars are drawn at their length, with one field for every segment the selected DMX mode controls individually. PARs, Fresnels and profile spots show their light direction. Select a fixture to see its computed lit area in 2D, Front and 3D. Beam angle and length come from the fixture profile. If they are marked as assumed, enter the values from the manual."
         ],
         [
-          "Cable plan: what stands where, which cable goes where",
-          "Open “Stage and room” and press “Cable plan”, or choose it in the Infrastructure menu. With “+ Socket, distributor …” you place sockets, floor boxes, CEE sockets, fuse boxes, power strips, DMX interfaces, splitters and network outlets in the plan. Then choose a cable type at the top and click two devices one after the other. Clicks on the floor in between set bends, which you can drag later. The right side shows the length with reserve, connector, laying height and note."
+          "Drawing cables: what stands where, which cable goes where",
+          "Everything is on one page: open “Stage and cables” and press “Edit”. “Add” lists sockets, distributors, DMX interface, splitters and cable routes first, then all other objects. Then choose a cable type and click two devices one after the other. Clicks on the floor in between set bends, which you can drag later. “Select” ends drawing. Click a cable to see its length, connectors and laying on the right."
+        ],
+        [
+          "Cable routes: duct, ceiling, truss and floor",
+          "Place a cable duct, floor duct, cable tray, cable ramp, opening or truss in the plan and set length, rotation and height above the floor. Drag a bend onto it and the cable snaps in and runs along it. “Lead along cable routes” finds the way by itself, “Lead all cables along cable routes” does so for the whole plan. Walls are only crossed at a door or an opening. Under “Laying” you choose for the whole cable or for each stretch: on the floor, in the cable duct, on the wall, on the ceiling, on the truss, under the stage or hung freely. Each kind has its own line in the plan, and heights count towards the length. Click a duct or a truss to see all cables on it."
+        ],
+        [
+          "Connectors and fixed device cables",
+          "For both ends of each cable you choose the connector from pictures, for example XLR, Schuko, powerCON, CEE or RJ45. “Use for all cables of this type” sets it everywhere. If a device has a permanently attached cable, click the device and choose “+ Fixed cable on the device …”. Enter length and connector, and for two cables input and output. One click applies this to identical devices. The fixed cable appears in the plan and is deducted from the length needed. If it is long enough by itself, no extra cable is on the packing list."
         ],
         [
           "Cable plan: hints, packing list and printing",
@@ -128,7 +136,7 @@ export default {
         ],
         [
           "Online plan: stage and cables on the web",
-          "“Online plan …” uploads the plan to the web page “Cable plan” of your organisation. For this you sign in once at the sync centre. Anyone with edit rights can move fixtures there, add or delete objects and sockets, and draw cables. Read-only accounts can view the plan. “Fetch changes” shows a list in the app, which you apply or leave. If two people change the plan at the same time, both changes are kept; for the same device, whoever saved first counts."
+          "“Online plan …” uploads the plan to the web page “Stage and cables” of your organisation. For this you sign in once at the sync centre. Anyone with edit rights can move fixtures there, add or delete objects and sockets, and draw cables. Read-only accounts can view the plan. “Fetch changes” shows a list in the app, which you apply or leave. If two people change the plan at the same time, both changes are kept; for the same device, whoever saved first counts."
         ],
         [
           "Edit the plan in the browser",
@@ -136,7 +144,7 @@ export default {
         ],
         [
           "Check pan and tilt at the rig",
-          "If moving heads point in a different direction at the rig than in the plan, select the fixture under “Edit plan” and open “Check pan and tilt at the rig …”. After you confirm, only this fixture lights up and moves to two positions one after the other. Each time you state where the beam points. PGB Light works out rotation and direction of travel from this and enters them once you agree. Saved scenes stay unchanged. DMX output must be running and the area below the fixture must be clear."
+          "If moving heads point in a different direction at the rig than in the plan, select the fixture under “Edit” and open “Check pan and tilt at the rig …”. After you confirm, only this fixture lights up and moves to two positions one after the other. Each time you state where the beam points. PGB Light works out rotation and direction of travel from this and enters them once you agree. Saved scenes stay unchanged. DMX output must be running and the area below the fixture must be clear."
         ],
         [
           "View and print",
@@ -157,7 +165,7 @@ export default {
       summary:"Import a Lightkey project and review fixtures, presets and live pages before running it.",
       sections:[
         ["2D and 3D in the preview","At the upper right of the preview you switch between 2D and 3D, also with Ctrl or Cmd + Shift + V. In 3D, dragging turns the stage, the wheel zooms, Shift and dragging moves it. A click chooses a fixture, a double-click on an empty area resets the view. The camera symbol offers fixed views, names, back wall, haze and room light. PGB Light works out the depth from the drawing; under Edit stage you can enter it yourself at Depth in 3D, for example 5 m for the front truss."],
-        ["Objects on the stage","Under Edit stage there are more than 250 objects on the right: people, instruments, equipment, stage building, church, furniture, plants, decoration and scenery. Choose a kind at the top or search for a word such as Christmas or Easter. A click puts the object on the stage floor in its real size; when you drag it, it stays where you drop it. In 3D every object has a real body that is lit by the beams. Turn in 3D turns it around its vertical axis, Above the floor puts it on a riser, for example. The same objects are available under Stage and room."],
+        ["Objects on the stage","Under Edit stage there are more than 250 objects on the right: people, instruments, equipment, stage building, church, furniture, plants, decoration and scenery. Choose a kind at the top or search for a word such as Christmas or Easter. A click puts the object on the stage floor in its real size; when you drag it, it stays where you drop it. In 3D every object has a real body that is lit by the beams. Turn in 3D turns it around its vertical axis, Above the floor puts it on a riser, for example. The same objects are available under Stage and cables."],
         ["Menu bar and Live windows","All commands are in the menus File, Edit, Layout, Control, View, Window and Help: at the top of the screen on a Mac, at the top of the window on Windows and in the browser. The shortcut stands next to each entry. Window › New Live window shows a Live page in a window of its own, for example on a second screen. View shows or hides the preview, palette, keys and master."],
         ["Group fixtures and build the stage precisely","Layout › Group fixtures combines the chosen fixtures: a click chooses all of them, a double-click a single one. Beam direction and beam colour only change the preview, the colour for lights that cannot mix colours. While you edit the stage, Alt and dragging copies an object, Alt and pointing measures the distance to the selection, and names can be dragged to another side of the fixture."],
         ["Grid and moving heads in the lighting desk","While you edit the stage or Live pages, fixtures, objects and buttons snap to the visible grid dots or to neighbours. The grid symbol offers fine, medium and coarse; Ctrl or Cmd while dragging moves freely. In the position circle the direction is pan and the distance from the centre is tilt. Shift changes only pan, Alt only tilt, Ctrl turns snapping off. The scales below, arrow keys, number pad and mouse wheel set exact values. A right-click flips the sign while keeping the direction. With several heads the target symbol decides how they are aimed together."],
@@ -237,10 +245,10 @@ export default {
         ["Link or replace a fixture","Patch assignment connects a physical asset to a position in the project. Verify the profile and mode on the real device. When swapping equipment, record the replacement and confirm the patch before bringing the position back into use."],
         ["Read inventory labels","Open Scan QR code in the app and use a camera or a saved image. You can also enter the printed identifier. A permanent inventory label identifies the asset. A separate time-limited link lets someone submit an inspection from a phone."]
       ]},
-    {id:"infrastruktur",group:"betrieb",title:"Cabling and infrastructure planning",keywords:"power circuit patch network IP VLAN truss connections cable plan",
+    {id:"infrastruktur",group:"betrieb",title:"Cable stock and site plan in the inventory",keywords:"power circuit patch network IP VLAN truss connections cable plan",
       summary:"Document cable paths, physical positions, power circuits and network endpoints.",
       sections:[
-        ["Record connections","Create device ports and cable ends in the inventory. Attach the correct signal type and verify both endpoints. Label the cable to match its recorded route."],
+        ["Record connections","You plan cables under “Stage and cables”. The inventory records which cables and devices you really own. Open “Cabling” or “Site plan” there. Create device ports and cable ends in the inventory. Attach the correct signal type and verify both endpoints. Label the cable to match its recorded route."],
         ["Site plan","Place objects in the plan and compare their positions, trusses and cable runs with the site. Keep planned changes separate from the active installation. Have a qualified person check the actual installation and loads."],
         ["Power and network","Record circuits and their loads, then review the power overview. The network view holds IP assignments and VLAN information as relevant. For a network fault also check the actual switch and node settings."]
       ]},
@@ -297,7 +305,7 @@ export default {
         ["Check a fixture by photo", "In the patch, “Check fixture by photo …” reads the name plate or the DMX display. You see matching fixture profiles and a comparison of address and channel count with the patch. Briefly compare the number with the photo and correct it in the field if needed. The patch never changes by itself."],
         ["Check the project", "In the patch, “Check project” looks for missing addresses, channels used twice, missing outputs, blocked profiles and missing mounting details. “Open” takes you to the right place. The check uses fixed rules. If the AI has been downloaded, it can also explain the result."],
         ["Describe a scene and read an order of service", "“Describe a scene …” turns words such as “warm and calm for the sermon” into a suggestion for brightness and colour per group. “Read order of service …” turns text, a PDF or a photo into a page with a running order and suggests existing cues with a matching name. Without the AI, both work with keywords. Change the values in the window and then apply them. Position, effects, strobe and fog stay unchanged, and nothing is switched on. The cues are created on a separate live page; existing cues stay as they are."],
-        ["Floor plan from a photo", "Under Stage and room, “Edit plan” shows the “Floor plan from photo …” button. Photograph a drawing, for example the escape plan, drag the four points onto the corners of the room and enter width and length. PGB Light straightens the plan and suggests walls and labelled areas. You choose what is applied. “Undo” takes everything back. A photo of the hall itself cannot be evaluated."],
+        ["Floor plan from a photo", "Under Stage and cables, “Edit” shows the “Floor plan from photo …” button. Photograph a drawing, for example the escape plan, drag the four points onto the corners of the room and enter width and length. PGB Light straightens the plan and suggests walls and labelled areas. You choose what is applied. “Undo” takes everything back. A photo of the hall itself cannot be evaluated."],
         ["Read segment digits", "“Check fixture by photo …” reads LED and LCD digits segment by segment. The photo shows the area that was found. If the reading is uncertain, PGB Light only shows the number as a guess and does not enter an address. In that case, drag a frame around the digits in the photo or enter the address yourself. It works best when you stand close to and straight in front of the display and nothing is reflected in it. Images are not evaluated while DMX output is running."]
       ]},
     {id:"cloud",group:"werkzeuge",title:"Remote programming, approvals and sync",keywords:"Firebase Firestore draft conflict release cloud online offline remote login workspace",
@@ -307,7 +315,8 @@ export default {
         ["Sync and resolve edits","Sync a draft explicitly or submit it for approval. PGB Light reports synchronisation after receiving confirmation. Compare revised versions and choose the intended edits if both sides changed the same data. The local queue can retry when a connection returns."],
         ["Load a reviewed version at the venue","An authorised reviewer approves a specific revision. Download it on the venue workstation, compare fixture identities and profiles, then accept the project intentionally. Check the site before starting output."],
         ["Shared scene planner","In Settings, “Save scenes online” uploads the cues of your desk with the room, groups and fixture profiles. In the browser every scene has a preview in 2D, from the front or in 3D. You set intensity, colour and white for a group, for several tapped fixtures or for a single one. “Undo” takes steps back. If someone has changed the plan in the meantime, saving shows the differences and you choose the version for each scene. Back in PGB Light, “Apply online plan” brings the changes into the desk; new scenes go to the page “Online” and nothing is deleted. Edit pan/tilt, effects and gobos in PGB Light. Cues with effects or sequences are not part of the online scene plan. It holds at most 32 scenes."],
-        ["Sign in on web pages","On the web pages “Scene plan” and “Cable plan” press “Sign in with the PGB Light software”. PGB Light opens and asks you. If you confirm, the page opens signed in in your default browser, without a password. The hand-over is encrypted, valid for three minutes and only once. Only confirm if you pressed the button yourself. For the phone, “Online plan …” shows a QR code. Read-only accounts sign in with e-mail and password. “Sign out” on the web page ends the sign-in in the browser."]
+        ["Sign in with a user name","Besides the e-mail address there is a user name. Sign in at the sync centre and enter your user name under “Your account”. After that, user name, password and organisation ID are enough, in the app and on the web pages. The administration can set user names for others in the member list, including read-only accounts. Upper and lower case do not matter. Anyone who knows the organisation ID and the user name can look up the e-mail address behind it, but not the password."],
+        ["Sign in on web pages","On the web pages “Scene plan” and “Stage and cables” press “Sign in with the PGB Light software”. PGB Light opens and asks you. If you confirm, the page opens signed in in your default browser, without a password. The hand-over is encrypted, valid for three minutes and only once. Only confirm if you pressed the button yourself. For the phone, “Online plan …” shows a QR code. Read-only accounts sign in with user name or e-mail and password. “Sign out” on the web page ends the sign-in in the browser."]
       ]},
     {id:"tastatur",group:"werkzeuge",title:"Keyboard profiles and live keys",keywords:"F1 shortcut controller MIDI key scene key OSC profile DMX input console joystick gamepad",
       summary:"Set up shortcuts and connect MIDI controllers with the lighting desk.",

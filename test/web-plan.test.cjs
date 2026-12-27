@@ -5,13 +5,14 @@ const assert = require("node:assert/strict");
 const {createFirebaseWorkspace, relayId} = require("../lib/firebase-workspace.cjs");
 
 const user = {uid: "u1", email: "a@example.test", stsTokenManager: {refreshToken: "geheim", accessToken: "x", expirationTime: 1}};
-function cloud(role = "admin") {
-  const docs = new Map(), time = {now: Date.now()};
+function cloud(role = "admin", docs = new Map()) {
+  const time = {now: Date.now()}, signIns = [];
   const client = {uid: "u1", email: user.email, read: async path => structuredClone(docs.get(path) ?? null), close: async () => {}, stamp: () => "stamp", time: ms => ({ms}),
-    account: async () => user, write: async (path, data) => { docs.set(path, structuredClone(data)); }, remove: async path => { docs.delete(path); }, list: async () => [],
+    account: async () => user, write: async (path, data) => { docs.set(path, structuredClone(data)); }, remove: async path => { docs.delete(path); }, list: async path => [...docs].filter(([key]) => key.startsWith(`${path}/`) && !key.slice(path.length + 1).includes("/")).map(([key, value]) => ({id: key.split("/").at(-1), ...value})),
+    batch: async entries => { for (const [path, data] of entries) { if (data === null) docs.delete(path); else { if (docs.has(path)) throw Object.assign(Error("rules"), {code: "permission-denied"}); docs.set(path, structuredClone(data)); } } },
     roles: async () => ({organization: role, project: "lead"}), observe: (_path, next) => { next(null, true); return () => {}; }, observeLatest: (_path, next) => { next(null); return () => {}; }};
-  const service = createFirebaseWorkspace({openClient: async () => client, verifyAccess: async () => {}, now: () => time.now});
-  return {docs, time, service, login: () => service.run("login", {organization: "org", project: "show", email: user.email, password: "geheim"})};
+  const service = createFirebaseWorkspace({openClient: async credentials => { signIns.push(credentials.email); return client; }, verifyAccess: async () => {}, now: () => time.now, readEntry: async path => docs.get(path)?.open ?? null});
+  return {docs, time, service, signIns, login: (email = user.email) => service.run("login", {organization: "org", project: "show", email, password: "geheim"})};
 }
 const room = {width: 10, depth: 8, height: 5};
 const table = name => ({kind: "table", name, x: 10, y: 10, width: 10, height: 10});
@@ -94,4 +95,41 @@ test("Zwei Personen ändern den Plan gleichzeitig", async () => {
   const project = {fixtures, overlays: base.overlays, aimTargets: []}, merged = mergePlan(project, planChanges(base, JSON.parse(JSON.stringify(plan))));
   const objects = mergedObjects(project, merged);
   assert.deepEqual([objects.overlays.map(item => item.name), objects.cablePlan.cables[0].name, merged.skipped], [["B", "Neu 1", "Neu 2"], "D1", []]);
+});
+
+test("Anmelden mit Benutzername: anlegen, benutzen, ändern, doppelte ablehnen", async () => {
+  const {cleanLoginName} = await import("../public/login-name.mjs");
+  assert.deepEqual(["Corbin", " jörg.m ", "a", "zwei worte", "x@y.de", "-kurz", "<b>"].map(cleanLoginName), ["corbin", "jörg.m", "", "", "", "", ""]);
+  const {service, login, docs, signIns} = cloud();
+  docs.set("pgbLightV7/org/members/u2", {role: "viewer", email: "leser@example.test"});
+  docs.set("pgbLightV7/org/members/u3", {role: "viewer"});
+  try {
+    const {token, loginName} = await login();
+    assert.equal(loginName, "");
+    assert.deepEqual(await service.run("set-login-name", {token, name: "Corbin"}), {uid: "u1", loginName: "corbin"});
+    assert.equal((await service.run("status", {token})).loginName, "corbin");
+    assert.equal((await login("CORBIN")).loginName, "corbin", "Groß- und Kleinschreibung ist egal");
+    assert.deepEqual(signIns, [user.email, user.email], "Firebase bekommt immer die E-Mail-Adresse");
+    await assert.rejects(login("unbekannt"), {status: 401, message: /Anmeldung fehlgeschlagen/});
+    await assert.rejects(login("zwei worte"), {status: 401});
+    await assert.rejects(service.run("login", {organization: "andere", project: "show", email: "corbin", password: "geheim"}), {status: 401});
+    await assert.rejects(service.run("set-login-name", {token, uid: "u2", name: "corbin"}), {status: 409, message: /schon vergeben/});
+    await assert.rejects(service.run("set-login-name", {token, uid: "u3", name: "ohne.mail"}), {status: 409});
+    await assert.rejects(service.run("set-login-name", {token, name: "a b"}), {status: 400});
+    await service.run("set-login-name", {token, uid: "u2", name: "leser"});
+    assert.deepEqual((await service.run("members", {token})).organization.map(item => [item.uid, item.loginName]), [["u2", "leser"], ["u3", ""]]);
+    await service.run("set-login-name", {token, name: "corbin.m"});
+    await assert.rejects(login("corbin"), {status: 401}, "der alte Name gilt nicht mehr");
+    await login("corbin.m");
+    await service.run("set-role", {token, level: "organization", uid: "u2", role: null});
+    await assert.rejects(login("leser"), {status: 401}, "mit dem Mitglied verschwindet sein Benutzername");
+    await service.run("set-login-name", {token, name: ""});
+    assert.equal([...docs.keys()].filter(path => path.startsWith("pgbLightRelay/")).length, 0);
+    assert.ok(![...docs.values()].some(value => JSON.stringify(value).includes("geheim")));
+  } finally { await service.close(); }
+  const other = cloud("viewer", docs);
+  try {
+    const {token} = await other.login();
+    await assert.rejects(other.service.run("set-login-name", {token, name: "leser"}), {status: 403});
+  } finally { await other.service.close(); }
 });

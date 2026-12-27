@@ -48,7 +48,7 @@ export function mountFirebaseWorkspace(host,{request,getProject,openDraft,onStat
   const fields={};
   for (const [key,label,type,completion,length] of [
     ["organization","Organisations-ID","text","off",80],["project","Projekt-ID","text","off",80],
-    ["email","Firebase-E-Mail-Adresse","email","username",254],["password","Passwort","password","current-password",256]
+    ["email","Benutzername oder E-Mail-Adresse","text","username",254],["password","Passwort","password","current-password",256]
   ]) {
     const control=element("input");
     Object.assign(control,{type,autocomplete:completion,maxLength:length,required:true});
@@ -65,11 +65,23 @@ export function mountFirebaseWorkspace(host,{request,getProject,openDraft,onStat
   const rememberRow=element("div");
   rememberRow.className="pgb-firebase-remember";
   rememberRow.append(rememberBox,rememberLabel);
+  fields.email.autocapitalize="none";
+  fields.email.spellcheck=false;
   const signIn=element("button","Bei Firebase anmelden");
   const requestAccess=element("button","Zugang beantragen");
   requestAccess.type="button";
-  requestAccess.hidden=true;
-  login.append(rememberRow,signIn,requestAccess);
+  // Shown when the account is right but not yet a member.
+  const requestFields=element("div");
+  requestFields.className="pgb-firebase-request";
+  const requestName=Object.assign(element("input"),{type:"text",maxLength:80}),requestNote=Object.assign(element("input"),{type:"text",maxLength:300});
+  for (const [label,control] of [["Dein Name für die Anfrage",requestName],["Kurze Nachricht an die Verwaltung (optional)",requestNote]]) {
+    const wrap=element("label",label);
+    wrap.append(control);
+    requestFields.append(wrap);
+  }
+  const offerRequest=on=>{requestAccess.hidden=requestFields.hidden=!on;};
+  offerRequest(false);
+  login.append(rememberRow,signIn,requestFields,requestAccess);
   let rememberAvailable=false;
   let lastAttempt=null;
   const membersView=element("details");
@@ -104,11 +116,13 @@ export function mountFirebaseWorkspace(host,{request,getProject,openDraft,onStat
     finally {
       token="";workspace=null;offlineScope="";journal={};remoteDraft=null;downloaded=0;
       localStorage.removeItem("pgb-last-sync-workspace");
-      summary.replaceChildren();renderConflicts();membersView.replaceChildren();inventoryView.replaceChildren();
+      summary.replaceChildren();renderConflicts();renderAccount();membersView.replaceChildren();inventoryView.replaceChildren();
     }
   });
   actions.append(review,stage,ready,retry,cancel,releases,logout);
-  panel.append(details,note,actions,summary,open,approve,conflictView,inventoryView,membersView);
+  const accountView=element("section");
+  accountView.className="pgb-firebase-account";
+  panel.append(accountView,details,note,actions,summary,open,approve,conflictView,inventoryView,membersView);
   host.append(login,connection,panel,message);
 
   function key() {
@@ -309,17 +323,18 @@ export function mountFirebaseWorkspace(host,{request,getProject,openDraft,onStat
       membersView.open=false;inventoryView.open=false;
       renderMembers(null);
       renderInventory(null);
+      renderAccount();
   }
   login.addEventListener("submit",event=>{
     event.preventDefault();
     const body={...Object.fromEntries(Object.entries(fields).map(([field,node])=>[field,node.value])),remember:rememberAvailable && rememberBox.checked};
     fields.password.value="";
-    requestAccess.hidden=true;
+    offerRequest(false);
     void command(async()=>{
       try {await adopt(await send("login",body));lastAttempt=null;}
       catch (error) {
         lastAttempt=error.canRequest ? body : null;
-        requestAccess.hidden=!error.canRequest;
+        offerRequest(error.canRequest===true);
         throw error;
       }
     });
@@ -327,15 +342,35 @@ export function mountFirebaseWorkspace(host,{request,getProject,openDraft,onStat
   requestAccess.addEventListener("click",()=>{
     const attempt=lastAttempt;
     if (!attempt) return;
-    const name=prompt("Dein Name für die Anfrage:", "") ?? "";
-    const note_=prompt("Kurze Nachricht an die Verwaltung (optional):", "") ?? "";
     void command(async()=>{
-      await send("request-access",{...attempt,name,message:note_});
+      await send("request-access",{...attempt,name:requestName.value,message:requestNote.value});
       lastAttempt=null;
-      requestAccess.hidden=true;
+      offerRequest(false);
       message.textContent="Zugang beantragt. Eine Administratorin oder ein Administrator schaltet dich im Synchronisationszentrum frei.";
     });
   });
+
+  // User name for the sign-in, next to the e-mail address
+  const nameField=(value,label)=>{
+    const control=Object.assign(element("input"),{type:"text",maxLength:30,value:value || "",placeholder:"Benutzername",autocapitalize:"none",spellcheck:false,autocomplete:"off"});
+    control.setAttribute("aria-label",label);
+    return control;
+  };
+  function renderAccount() {
+    accountView.hidden=!workspace;
+    if (!workspace) return accountView.replaceChildren();
+    const field=nameField(workspace.loginName,"Dein Benutzername"),mail=element("span",workspace.email),wrap=element("label","Dein Benutzername");
+    mail.dataset.localized="";
+    wrap.append(field);
+    const mayWrite=workspace.roles?.organization!=="viewer";
+    field.disabled=!mayWrite;
+    accountView.replaceChildren(element("h4","Dein Konto"),mail,wrap,...(mayWrite ? [button("Benutzername speichern",async()=>{
+      const {loginName}=await send("set-login-name",{name:field.value});
+      workspace.loginName=loginName;
+      message.textContent=loginName ? `Du kannst dich jetzt auch mit „${loginName}“ und deinem Passwort anmelden.` : "Benutzername entfernt.";
+      renderAccount();
+    })] : []),element("p",mayWrite ? "Damit meldest du dich in der App und auf den Webseiten ohne E-Mail-Adresse an. Organisations-ID und Passwort bleiben gleich." : "Deinen Benutzernamen legt die Administration der Organisation fest."));
+  }
 
   // Members and roles
   async function loadMembers() {
@@ -385,7 +420,16 @@ export function mountFirebaseWorkspace(host,{request,getProject,openDraft,onStat
         row.className="pgb-member-row";
         const select=roleSelect(names,member.role,`Rolle von ${member.email || member.uid}`);
         select.addEventListener("change",()=>void change(level,member,select.value));
-        row.append(element("span",(member.name || member.email || member.uid)+(member.uid===data.self ? " (du)" : "")+(member.email && member.name ? " · "+member.email : "")),select);
+        const people=[select];
+        if (level==="organization") {
+          const field=nameField(member.loginName,`Benutzername von ${member.email || member.uid}`);
+          field.addEventListener("change",()=>void command(async()=>{
+            try { await send("set-login-name",{uid:member.uid,name:field.value}); message.textContent="Benutzername gespeichert."; }
+            finally { renderMembers(await send("members")); }
+          }));
+          people.unshift(field);
+        }
+        row.append(element("span",(member.name || member.email || member.uid)+(member.uid===data.self ? " (du)" : "")+(member.email && member.name ? " · "+member.email : "")),...people);
         membersView.append(row);
       }
     }

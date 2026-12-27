@@ -55,7 +55,7 @@ Die Ausgabe startet von selbst, sobald das zugeordnete Interface angeschlossen i
 ## Lichtpult, Bühne und Test
 
 - Live und Design gehören zu einem Lichtpult, für jedes Projekt. Alle Geräte aus dem Patch stehen von selbst im Pult. Design bietet Dimmer, Farbe, Position und die dokumentierten Funktionen des DMX-Modus. Bereiche, die einen Reset oder Blitze auslösen können, werden nicht angeboten.
-- **Bühne und Raum** zeigt Geräte, Traversen, Wände und Flächen in 2D, von vorne und in 3D. Ohne DMX-Ausgabe kommt die Darstellung aus der Vorschau des Lichtpults, mit Ausgabe aus den gesendeten DMX-Werten.
+- **Bühne und Kabel** zeigt Geräte, Traversen, Wände und Flächen in 2D, von vorne und in 3D. Ohne DMX-Ausgabe kommt die Darstellung aus der Vorschau des Lichtpults, mit Ausgabe aus den gesendeten DMX-Werten.
 - Szenen, Cue-Listen und Presets aus Projekten vor 0.30 stehen beim Öffnen als Live-Seiten, Cues und Presets im Pult. Die ursprünglichen Szenen bleiben unverändert in der Projektdatei (`public/desk-convert.mjs`).
 - **Presets** speichern die Werte der gewählten Geräte für Intensität, Farbe, Position oder alle Eigenschaften. Szenen können Pulsieren, Farbwechsel, Kreisbewegung und Pixel-Lauflicht über dokumentierte Dimmer- oder Farbkanäle verwenden. Pixelgruppen können einzeln, gemeinsam oder mit einem Farbverlauf eingestellt werden.
 - **Gerät testen** ist für ein ausgewähltes Profilgerät mit laufender physischer Ausgabe verfügbar. Achte bei Moving Heads auf einen freien Bewegungsbereich. Der Test kann einen dokumentierten Rohwert, Feinkanal oder Standardwert senden. Geschützte Befehle brauchen eine Bestätigung und werden kurzzeitig ausgegeben. Durch **Test beenden**, Escape, Wechsel der Auswahl oder Blackout kehrt die App zur normalen Ausgabe zurück.

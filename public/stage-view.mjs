@@ -3,6 +3,7 @@
 // Both can be edited: drag objects and fixtures, resize objects, select to change values.
 // Plan coordinates are percent of the room: x from left to right, y from the back (altar/stage)
 // to the front (audience/entrance).
+import {cableWays} from "./cable-ways.mjs";
 import {beamShader} from "./desk-space.mjs";
 import {fixtureTypeIconPaths} from "./fixture-type-icons.mjs";
 import {arcPoints, dimensionLabel, normalizeRoom, objectKinds, objectMeters, objectFromMeters, roomBodies} from "./room-model.mjs";
@@ -99,7 +100,10 @@ const metres = value => `${(Math.round(value * 100) / 100).toLocaleString("de-DE
 
 /** Signs of the small boxes on the plan: [drawing, colour]. */
 const power = "#ff9d3c", signal = "#9b7bff", net = "#37b6e6";
+/** Colour of the bands that stand for ducts and trays. */
+export const wayLines = {cableDuct: "#b9c2cf", floorDuct: "#8d97a5", cableTray: "#d6b06a"};
 export const powerSigns = {
+  cablePass: ["M-6.5 0a6.5 6.5 0 1 0 13 0a6.5 6.5 0 1 0 -13 0M-2.5 0a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0", "#b9c2cf"],
   powerSocket: ["M-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0M-3 0h.1M3 0h.1", power], floorSocket: ["M-7-7h14v14h-14zM-3 0h.1M3 0h.1", power], ceeSocket: ["M-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0M0-3h.1M-3 2h.1M3 2h.1", "#ff5f57"],
   fuseBox: ["M-7-7h14v14h-14zM1-5l-4 6h6l-4 5", power], multiSocket: ["M-8-4h16v8h-16zM-4 0h.1M0 0h.1M4 0h.1", power], dimmerPack: ["M-8-5h16v10h-16zM-4-1v3M0-2v3M4 0v2", power],
   dmxWall: ["M-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0M-3-1h.1M3-1h.1M0 3h.1", signal], wirelessDmx: ["M0 1v6M-4-3a5.5 5.5 0 0 1 8 0M-7-6a10 10 0 0 1 14 0M0 0h.1", signal],
@@ -230,6 +234,13 @@ function topView(host, controller) {
         add(group, "rect", {x: -W / 2, y: -D / 2, width: W, height: D, class: "hit"});
         drawOutline(add, group, info.model, "top", W, D, m.color);
         if (item.name && (selected === key || W >= 48)) add(group, "text", {x: 0, y: D / 2 + 13, class: "object-name prop-name"}, item.name);
+      } else if (shape === "prop" && wayLines[item.kind] && Math.min(W, D) < 12) {
+        // Ducts are only a few centimetres wide: a band with rails keeps them visible.
+        const flatWay = W >= D, long = flatWay ? W : D, wide = Math.max(9, Math.min(W, D)), band = add(group, "g", {class: "way-band", ...(flatWay ? {} : {transform: "rotate(90)"})});
+        band.style.setProperty("--way", m.color ?? wayLines[item.kind]);
+        add(band, "rect", {x: -long / 2, y: -Math.max(wide, 16) / 2, width: long, height: Math.max(wide, 16), class: "hit"});
+        add(band, "rect", {x: -long / 2, y: -wide / 2, width: long, height: wide, rx: 2, class: "way-body"});
+        if (item.name && (selected === key || long > 90)) add(group, "text", {x: 0, y: flatWay ? 17 : 0, class: "object-name prop-name", "data-localized": ""}, item.name);
       } else if (shape === "prop" && powerSigns[item.kind] && Math.max(W, D) < 34) {
         // Sockets are tiny: a clear sign stands for them, the real size is kept.
         const [label, tone] = powerSigns[item.kind];
@@ -380,8 +391,19 @@ function topView(host, controller) {
 
   /* Cables: lines between the devices. While a cable type is chosen, clicks connect devices. */
   let laying = null, bending = null;
-  const cableShift = type => (["dmx", "power", "network", "audio", "video", "usb", "other"].indexOf(type) - .5) * 2.6;
+  const cableShift = (type, lane = 0) => lane * 3 + (["dmx", "power", "network", "audio", "video", "usb", "other"].indexOf(type) - .5) * 2.6;
   const flat = (points, shift = 0) => points.map(([x, y], index) => `${index ? "L" : "M"}${(x * scale + shift).toFixed(1)} ${(y * scale + shift).toFixed(1)}`).join("");
+  /** The first metres of a line. */
+  function cutPath(points, length) {
+    const cut = [points[0]];
+    let left = length;
+    for (let index = 1; index < points.length && left > 0; index++) {
+      const [a, b] = [points[index - 1], points[index]], far = Math.hypot(b[0] - a[0], b[1] - a[1]), part = far ? Math.min(1, left / far) : 0;
+      cut.push([a[0] + (b[0] - a[0]) * part, a[1] + (b[1] - a[1]) * part]);
+      left -= far;
+    }
+    return cut;
+  }
   /** Middle of a device, also while it is being dragged. */
   const middle = ({room, fixtures, overlays}, key) => {
     if (key.startsWith("o:")) { const m = objectMeters(overlays[Number(key.slice(2))], room); return [m.cx, m.cy]; }
@@ -391,14 +413,28 @@ function topView(host, controller) {
   function renderCables(data) {
     const {cables} = data;
     const layer = add(svg, "g", {class: "cables"});
+    for (const lead of cables.loose ?? []) {
+      const [x, y] = middle(data, lead.key).map(value => value * scale), out = 13 + lead.index * 9, group = add(layer, "g", {class: "cable is-loose"});
+      group.style.setProperty("--cable", lead.color);
+      add(group, "title", {}, lead.title);
+      add(group, "path", {d: `M${x + out - 6} ${y + 8}c0 9 9 6 9 14`, class: "cable-line"});
+      add(group, "circle", {cx: x + out + 3, cy: y + 25, r: 3.4, class: "cable-plug"});
+    }
     for (const item of cables.items) {
-      const bends = bending?.id === item.id ? bending.points : item.bends, points = [middle(data, item.from), ...bends, middle(data, item.to)], shift = cableShift(item.type), d = flat(points, shift);
+      const bends = bending?.id === item.id ? bending.points : item.bends, points = [middle(data, item.from), ...bends, middle(data, item.to)], shift = cableShift(item.type, item.lane), d = flat(points, shift);
       const group = add(layer, "g", {class: "cable" + (item.id === cables.selected ? " is-selected" : ""), "data-cable": item.id});
       group.style.setProperty("--cable", item.color);
       add(group, "title", {}, item.title);
       add(group, "path", {d, class: "cable-hit"});
       add(group, "path", {d, class: "cable-shade"});
-      add(group, "path", {d, class: "cable-line"});
+      // Every stretch shows how it is laid: in a casing (duct, bridge) or with its own dashes.
+      points.slice(1).forEach((point, index) => {
+        const look = cableWays[item.ways?.[index]], piece = flat([points[index], point], shift);
+        if (look?.cover) add(group, "path", {d: piece, class: "cable-casing"});
+        add(group, "path", {d: piece, class: "cable-line", ...(look?.dash ? {"stroke-dasharray": look.dash} : {})});
+      });
+      // The part that is fixed to the device carries a light core.
+      for (const [length, way] of [[item.fixed?.from, points], [item.fixed?.to, [...points].reverse()]]) if (length) add(group, "path", {d: flat(cutPath(way, length), shift), class: "cable-fixed"});
       if (!item.label) continue;
       // The name stands in the middle of the longest straight part.
       let best = 0, long = -1;
@@ -413,7 +449,7 @@ function topView(host, controller) {
     const {cables} = data;
     const item = !cables.tool && controller.editable && cables.items.find(({id}) => id === cables.selected);
     if (item) {
-      const bends = bending?.id === item.id ? bending.points : item.bends, points = [middle(data, item.from), ...bends, middle(data, item.to)], shift = cableShift(item.type);
+      const bends = bending?.id === item.id ? bending.points : item.bends, points = [middle(data, item.from), ...bends, middle(data, item.to)], shift = cableShift(item.type, item.lane);
       const group = add(svg, "g", {class: "cable-bends"});
       group.style.setProperty("--cable", item.color);
       for (let index = 1; index < points.length; index++) if (Math.hypot(points[index][0] - points[index - 1][0], points[index][1] - points[index - 1][1]) * scale > 40) {

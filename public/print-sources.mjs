@@ -8,8 +8,10 @@ import {protocolTypes,protocolStates,protocolOutcomes,displayProtocolDay,protoco
 import {localize} from "./i18n.mjs";
 import {qrMatrix} from "./qr-code.mjs";
 import {arcPoints, dimensionLabel, normalizeRoom, objectKinds, objectMeters} from "./room-model.mjs";
-import {cableEnds, cableLength, cablePath, cableTypes, checkPlan, circuits, documentedWatts, shoppingList} from "./cable-plan.mjs";
-import {fixtureHeight, powerSigns} from "./stage-view.mjs";
+import {cableEnds, cableLength, cableRun, cableTypes, checkPlan, circuits, documentedWatts, shoppingList} from "./cable-plan.mjs";
+import {plugLabel, plugPair} from "./cable-plugs.mjs";
+import {cableWays} from "./cable-ways.mjs";
+import {fixtureHeight, powerSigns, wayLines} from "./stage-view.mjs";
 import {propFootprint} from "./room-props.mjs";
 import {outlinePaths, tones as modelTones} from "./desk-models.mjs";
 import {modelSizes} from "./desk-model-sizes.mjs";
@@ -214,16 +216,18 @@ function printCablePlan(state, fixtures) {
   const typed = fixtures.map(fixture => ({...fixture, type: fixture.definition?.type ?? "", watts: documentedWatts(fixture)})), ends = cableEnds({room, fixtures: typed, overlays, heightOf});
   const metres = value => `${(Math.round(value * 10) / 10).toLocaleString("de-DE")} m`;
   const cables = plan.cables.map(cable => {
-    const {needed, usual} = cableLength(cable, ends, room, plan.reserve);
-    return record(cable.id, {name: cable.name, type: cableTypes[cable.type].label, from: ends.get(cable.from)?.name, to: ends.get(cable.to)?.name, needed: metres(needed), length: metres(cable.length ?? usual),
-      height: cable.z === undefined ? "" : metres(cable.z), plug: cable.plug, note: cable.note});
+    const {needed, usual, fixed} = cableLength(cable, ends, room, plan), ways = [...new Set((cableRun(cable, ends, room)?.legs ?? []).map(({way}) => way).filter(Boolean))];
+    return record(cable.id, {name: cable.name, type: cableTypes[cable.type].label, from: ends.get(cable.from)?.name, to: ends.get(cable.to)?.name, needed: needed ? metres(needed) : "–", length: cable.length || usual ? metres(cable.length ?? usual) : "–",
+      way: ways.map(way => localize(cableWays[way].label)).join(", "), fixed: fixed ? metres(fixed) : "", plug: plugPair(cable.plugs, localize), note: cable.note});
   });
   const {rows: power} = circuits(plan, ends);
+  const leads = Object.entries(plan.leads ?? {}).flatMap(([ref, list]) => list.map((lead, index) => record(`${ref}-${index}`, {name: ends.get(ref)?.name, type: cableTypes[lead.type].label, length: metres(lead.length), plug: localize(plugLabel(lead.plug)), count: lead.count ?? 1})));
   return report("Kabelplan", "cable", [
-    section("cable-map", "", [], [], {graphic: document => stageGraphic(document, fixtures, overlays, null, room, plan.cables.flatMap(cable => { const path = cablePath(cable, ends, room); return path ? [{path: path.map(([x, y]) => [x, y]), color: cableTypes[cable.type].color, name: cable.name}] : []; }))}),
+    section("cable-map", "", [], [], {graphic: document => stageGraphic(document, fixtures, overlays, null, room, plan.cables.flatMap(cable => { const run = cableRun(cable, ends, room); return run ? [{path: run.points, ways: run.legs.map(({way}) => way), shift: Object.keys(cableTypes).indexOf(cable.type) * 2.6, color: cableTypes[cable.type].color, name: cable.name}] : []; }))}),
     section("cable-list", "Kabelliste", [column("name", "Kabel"), column("type", "Art"), column("from", "Von"), column("to", "Nach"), column("needed", "Bedarf mit Reserve"), column("length", "Kabellänge"),
-      column("height", "Verlegehöhe", {optional:true}), column("plug", "Stecker"), column("note", "Notiz", {optional:true})], cables),
-    section("cable-pack", "Packliste", [column("type", "Art"), column("length", "Länge"), column("count", "Anzahl")], shoppingList(plan, ends, room).map((item, index) => record(String(index), {type: cableTypes[item.type].label, length: metres(item.length), count: item.count}))),
+      column("fixed", "Davon fest am Gerät"), column("way", "Verlegung"), column("plug", "Stecker"), column("note", "Notiz", {optional:true})], cables),
+    section("cable-pack", "Packliste", [column("type", "Art"), column("length", "Länge"), column("plug", "Stecker"), column("count", "Anzahl")], shoppingList(plan, ends, room).map((item, index) => record(String(index), {type: cableTypes[item.type].label, length: metres(item.length), plug: plugPair(item.plugs, localize), count: item.count}))),
+    ...(leads.length ? [section("cable-leads", "Feste Kabel an Geräten", [column("name", "Gerät"), column("type", "Art"), column("length", "Länge"), column("plug", "Stecker"), column("count", "Anzahl")], leads)] : []),
     section("cable-circuits", "Stromkreise", [column("name", "Stromkreis"), column("amps", "Absicherung"), column("watts", "Eingetragene Leistung"), column("open", "Ohne Leistungsangabe"), column("users", "Geräte")],
       power.filter(item => item.users.length || item.named).map((item, index) => record(String(index), {name: item.name, amps: item.amps ? `${item.amps} A` : "", watts: `${item.watts.toLocaleString("de-DE")} W`, open: item.open.length || "", users: item.users.map(({name}) => name).join(", ")}))),
     section("cable-findings", "Hinweise", [column("text", "Hinweis")], checkPlan(plan, ends, room).map((item, index) => record(String(index), {text: item.text})))
@@ -304,6 +308,10 @@ function stageGraphic(document, fixtures, overlays, link, roomValue, cables = []
       for (const {tone, d} of outlinePaths(info.model, "top")) inner.append(node("path", {d, fill: overlay.color ?? paperTone(modelTones[tone]), stroke: "#4a574b", "stroke-width": 1.3, "vector-effect": "non-scaling-stroke", "paint-order": "stroke"}));
       group.append(inner);
       if (W > 18 && name) group.append(node("text", {x: 0, y: D / 2 + 10, "text-anchor": "middle", fill: "#172b19", "font-family": "sans-serif", "font-size": 10}, name));
+    } else if (wayLines[overlay.kind] && Math.min(W, D) < 9) {
+      const wide = W >= D, long = Math.max(W, D);
+      group.append(node("rect", {x: wide ? -long / 2 : -4.5, y: wide ? -4.5 : -long / 2, width: wide ? long : 9, height: wide ? 9 : long, rx: 1.5, fill: "#eceff3", stroke: "#7b8593", "stroke-width": 1}));
+      if (long > 60 && name) group.append(node("text", {x: 0, y: wide ? 16 : 0, "text-anchor": "middle", fill: "#172b19", "font-family": "sans-serif", "font-size": 10}, name));
     } else if (powerSigns[overlay.kind] && Math.max(W, D) < 34) {
       const [sign, tone] = powerSigns[overlay.kind], upright = node("g", {transform: `rotate(${-m.rotation})`});
       upright.append(node("rect", {x: -11, y: -11, width: 22, height: 22, rx: 5, fill: "#ffffff", stroke: tone, "stroke-width": 1.8}), node("path", {d: sign, fill: "none", stroke: tone, "stroke-width": 1.8, "stroke-linecap": "round", "stroke-linejoin": "round"}));
@@ -326,9 +334,13 @@ function stageGraphic(document, fixtures, overlays, link, roomValue, cables = []
     }
     graphic.append(group);
   }
-  for (const {path, color, name} of cables) {
-    const points = path.map(([x, y]) => [x0 + x * scale, y0 + y * scale]);
-    graphic.append(node("polyline", {points: points.map(point => point.map(value => value.toFixed(1)).join(",")).join(" "), fill: "none", stroke: color, "stroke-width": 2.4, "stroke-linejoin": "round"}));
+  for (const {path, ways, shift, color, name} of cables) {
+    const points = path.map(([x, y]) => [x0 + x * scale + shift, y0 + y * scale + shift]);
+    points.slice(1).forEach((point, index) => {
+      const look = cableWays[ways[index]], d = `M${points[index].map(value => value.toFixed(1)).join(" ")}L${point.map(value => value.toFixed(1)).join(" ")}`;
+      if (look?.cover) graphic.append(node("path", {d, fill: "none", stroke: "#c9d0d9", "stroke-width": 8}));
+      graphic.append(node("path", {d, fill: "none", stroke: color, "stroke-width": 2.4, ...(look?.dash ? {"stroke-dasharray": look.dash} : {"stroke-linecap": "round"})}));
+    });
     let best = 1, long = 0;
     for (let index = 1; index < points.length; index++) { const far = Math.hypot(points[index][0] - points[index - 1][0], points[index][1] - points[index - 1][1]); if (far > long) { long = far; best = index; } }
     if (long > 26) graphic.append(node("text", {x: (points[best][0] + points[best - 1][0]) / 2, y: (points[best][1] + points[best - 1][1]) / 2 + 3.5, "text-anchor": "middle", fill: "#20242a", stroke: "#ffffff", "stroke-width": 3.5, "paint-order": "stroke", "font-family": "sans-serif", "font-size": 10, "font-weight": 700}, name));

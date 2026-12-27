@@ -20,7 +20,7 @@ export function planCopy({projectName = "", room, fixtures = [], overlays = [], 
   const {width, depth, height} = normalizeRoom(room);
   return {v: 1, name: String(projectName).slice(0, 60), room: {width, depth, height},
     fixtures: fixtures.map(item => ({...geometry(item), name: item.name, short: item.short || undefined, type: item.type, address: item.address || undefined,
-      angle: item.angle, length: item.length, segments: item.segments || undefined, universe: item.universe, watts: item.watts})),
+      angle: item.angle, length: item.length, segments: item.segments || undefined, universe: item.universe, watts: item.watts, profile: item.profile})),
     overlays: overlays.map(normalizeObject), targets: normalizeTargets(targets), ...(cables ? {cablePlan: cables} : {})};
 }
 
@@ -69,7 +69,7 @@ export function withCables(plan, cablePlan) {
   if (clean) next.cablePlan = clean; else delete next.cablePlan;
   return next;
 }
-const cableRest = plan => ({reserve: plan.reserve, watts: plan.watts ?? {}, free: {dmx: plan.free?.dmx ?? [], power: plan.free?.power ?? []}});
+const cableRest = plan => ({reserve: plan.reserve, watts: plan.watts ?? {}, leads: plan.leads ?? {}, free: {dmx: plan.free?.dmx ?? [], power: plan.free?.power ?? []}});
 
 /** What differs between the handed out copy and the returned plan. */
 export function planChanges(sent, edited) {

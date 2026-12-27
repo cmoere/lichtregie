@@ -20,7 +20,7 @@ export function layerOf(key, overlays = []) {
   const kind = overlays[Number(key.slice(2))]?.kind;
   if (riggingKinds.has(kind)) return "rigging";
   const group = objectKinds[kind]?.group;
-  if (group === "power") return "rigging";
+  if (group === "power" || group === "ways") return "rigging";
   return ["building", "rigging", "notes"].includes(group) ? group : "stage";
 }
 

@@ -26,12 +26,12 @@ Ohne geöffnetes Projekt zeigt PGB Light die **Projekte**: links **Neues Projekt
 ## Übersichtlicher arbeiten
 
 - **Einfaches Menü.** Die Menüleiste oben öffnet **Projekte** und **Live** direkt.
-  - **Licht** enthält **Licht programmieren** sowie **Bühne und Raum**.
+  - **Licht** enthält **Licht programmieren** sowie **Bühne und Kabel**.
   - **Geräte** enthält **Meine Geräte**, **Gerät hinzufügen** und **DMX-Anschluss**.
   - **Hilfe und mehr** enthält **Hilfe**, **Notfall** und **Einstellungen**.
 
   **Live** und **Design** öffnen dasselbe **Lichtpult**, für jedes Projekt: Vorschau oben, darunter Design oder Live, rechts die Preset-Palette und die passenden Tasten. Tasten, MIDI, DMX und Joystick sowie Gruppen und iPad stehen rechts oben unter **Ansicht und Optionen**. Im Lichtpult öffnet **☰** die Menüleiste mit den anderen Bereichen.
-- **Profi-Ansicht:** Unter **Einstellungen → Profi-Ansicht** einschalten. Dann erscheinen zusätzlich Inventar, Protokolle, Veranstaltungen, Infrastruktur, Cloud und Arbeitsplätze.
+- **Profi-Ansicht:** Unter **Einstellungen → Profi-Ansicht** einschalten. Dann erscheinen zusätzlich Inventar, Protokolle, Veranstaltungen, Cloud und Arbeitsplätze.
 - **DMX läuft von selbst:** Sobald ein passendes Interface angeschlossen ist, folgt das Licht dem Pult. Patch und Projekt lassen sich dabei ändern; die Ausgänge werden neu geöffnet und halten so lange das letzte Bild. Unter **DMX-Anschluss → DMX automatisch ausgeben** schaltest du die Ausgabe auf diesem Computer ab. Beim allerersten Start fragt der Computer einmal, ob er das echte Licht steuern darf.
 - **Vorbereitungsmodus:** Zum Vorbereiten zu Hause, ohne dass Licht angesteuert wird. Ein Hinweis oben zeigt, wenn er aktiv ist; **„Zurück zum normalen Betrieb“** beendet ihn.
 - **DMX-Interface-Status:** Unten links steht immer, ob ein DMX-Interface erkannt ist. Grün: „Interface bereit“ bzw. „DMX läuft“. Gelb: Interface erkannt, aber noch keinem Universum zugeordnet. Rot: kein Interface angeschlossen – USB-Kabel prüfen. PGB Light sucht alle 10 Sekunden neu; ein Klick öffnet die Einrichtung unter **DMX-Ausgabe**.
@@ -233,16 +233,18 @@ Alle Webseiten laufen über HTTPS und ohne IP-Adressen. Das Menü oben bleibt be
 | --- | --- |
 | Startseite | https://cmoere.github.io/lichtregie/ |
 | Online-Szenenplan | https://cmoere.github.io/lichtregie/szenenplan/ |
-| Bühnen- und Kabelplan online | https://cmoere.github.io/lichtregie/kabelplan/ |
+| Bühne und Kabel online | https://cmoere.github.io/lichtregie/kabelplan/ |
 | Prüfprotokoll am Handy | https://cmoere.github.io/lichtregie/pruefung/ (öffnet sich über den Prüf-Link) |
 | Download (Windows und macOS) | https://cmoere.github.io/lichtregie/download/ |
 | Anleitungen (lesen und als PDF) | https://cmoere.github.io/lichtregie/anleitungen/ |
 
 Der **Online-Szenenplan** nutzt dieselben Konten wie das Synchronisationszentrum. Administratoren und Bearbeitung ändern Szenen (Name, Überblendzeit, Reihenfolge, Helligkeit, Farbe und Weiß je Gruppe oder Gerät) mit Vorschau im Bühnenplan, Leser sehen den Plan. Bei gleichzeitigen Änderungen zeigt die Seite die Unterschiede und führt beide Fassungen zusammen. Cues aus Lightkey sind nicht enthalten. In PGB Light holen **Online-Plan übernehmen** und **Lokale Szenen online speichern** unter Einstellungen den Plan ab bzw. laden ihn hoch.
 
-Der **Bühnen- und Kabelplan online** zeigt Bühne, Geräte, Steckdosen und Kabel der Organisation. PGB Light lädt ihn unter **Bühne und Raum → Online-Plan …** hoch und holt dort auch die Änderungen aus dem Web. Übernommen wird erst nach deiner Bestätigung.
+**Bühne und Kabel online** zeigt Bühne, Geräte, Steckdosen und Kabel der Organisation. PGB Light lädt ihn unter **Bühne und Kabel → Online-Plan …** hoch und holt dort auch die Änderungen aus dem Web. Übernommen wird erst nach deiner Bestätigung.
 
-**Mit PGB Light Software anmelden:** Der Knopf auf beiden Seiten öffnet PGB Light (`pgb-light://`). Die App fragt nach und öffnet die Seite danach selbst im Standardbrowser, angemeldet mit dem Konto dieses Computers. Die Anmeldung wird dafür mit einem neuen Einmalschlüssel verschlüsselt, liegt höchstens drei Minuten im Relay der Gemeinde und wird nach dem Öffnen gelöscht. Der Schlüssel steht nur in der Adresse hinter `#` und geht an keinen Server. Ist PGB Light gesperrt, wartet die Frage bis zum Entsperren. Nötig ist die Rolle Administrator oder Bearbeitung; Konten mit Leserecht melden sich mit E-Mail und Passwort an.
+**Mit PGB Light Software anmelden:** Der Knopf auf beiden Seiten öffnet PGB Light (`pgb-light://`). Die App fragt nach und öffnet die Seite danach selbst im Standardbrowser, angemeldet mit dem Konto dieses Computers. Die Anmeldung wird dafür mit einem neuen Einmalschlüssel verschlüsselt, liegt höchstens drei Minuten im Relay der Gemeinde und wird nach dem Öffnen gelöscht. Der Schlüssel steht nur in der Adresse hinter `#` und geht an keinen Server. Ist PGB Light gesperrt, wartet die Frage bis zum Entsperren. Nötig ist die Rolle Administrator oder Bearbeitung; Konten mit Leserecht melden sich mit Benutzername oder E-Mail und Passwort an.
+
+**Benutzername:** Unter **Synchronisationszentrum → Dein Konto** legst du einen Benutzernamen fest, die Administration auch für andere Mitglieder. Er gilt in der App und auf den Webseiten statt der E-Mail-Adresse. PGB Light speichert dafür zwei kleine Einträge in der Sammlung `pgbLightRelay`; sie lassen sich nicht auflisten, sondern nur mit Organisations-ID und Benutzername finden. Neue Firestore-Regeln sind nicht nötig.
 
 Die Seiten veröffentlicht der Workflow `.github/workflows/pages.yml` bei jeder Änderung auf `main`. Falls GitHub Pages noch nicht eingeschaltet ist: im Repository **Settings → Pages → Source: GitHub Actions** wählen. Die neuen Firestore-Regeln spielt ein Firebase-Administrator ein (`firebase deploy --project pgb-light --config firebase.firestore.json --only firestore`).
 
@@ -318,7 +320,7 @@ Weitere Funktionen:
 - **Aussehen:** Das Fenster nimmt die Farbe des Lichts an (abschaltbar unter **Ansicht und Optionen**), in heller und dunkler Darstellung.
 - **Vorschau:** zeigt jedes Gerät mit Lichtstrahl in Richtung, Farbe, Helligkeit und Abstrahlwinkel, dazu Traversen, Flächen und Figuren. Übernommene Lightkey-Projekte stehen wie dort gezeichnet; andere Projekte folgen dem Raumplan. **Bühne bearbeiten** öffnet den Bühnenbau: Geräte verschieben, Symbol und Größe wählen, Traversen, Formen, Personen, Instrumente, eigene Bilder und Texte platzieren, drehen, verformen und ausrichten. Das gilt nur für die Vorschau. Die **Geräteoptionen** (Dimmerbereich, Pan-/Tilt-Versatz, Master ignorieren) ändern dagegen die DMX-Werte. Klick, Rahmen, Pfeiltasten oder der getippte Kurzname wählen Geräte. Ein gedrückt gehaltener Moving Head öffnet das Positionsrad auf der Bühne. Alt+Mausrad vergrößert, Umschalt+Mausrad (Mac: Cmd) ändert den Dimmer. Schnelles Blitzen zeigt die Vorschau absichtlich langsam.
 - **2D und 3D:** Oben rechts in der Vorschau wechselst du die Ansicht. In 3D: Ziehen dreht, Mausrad zoomt, Umschalt + Ziehen verschiebt, Klick wählt ein Gerät. Das Kamera-Symbol zeigt feste Blickwinkel, Namen, Rückwand, Nebel und Raumlicht. Die Tiefe eines Geräts oder Objekts trägst du unter **Bühne bearbeiten → Tiefe in 3D (m)** ein, sonst rechnet PGB Light sie aus der Zeichnung.
-- **Objekte:** Über 250 Objekte in echter Größe, alle mit 3D-Körper: Personen, Instrumente, Technik, Bühnenbau, Kirche, Möbel, Pflanzen, Dekoration und Kulissen. **In 3D drehen °** und **Über dem Boden (m)** gelten nur für die 3D-Ansicht. Dieselben Objekte stehen unter **Bühne und Raum** zum Hinzufügen bereit.
+- **Objekte:** Über 250 Objekte in echter Größe, alle mit 3D-Körper: Personen, Instrumente, Technik, Bühnenbau, Kirche, Möbel, Pflanzen, Dekoration und Kulissen. **In 3D drehen °** und **Über dem Boden (m)** gelten nur für die 3D-Ansicht. Dieselben Objekte stehen unter **Bühne und Kabel** zum Hinzufügen bereit.
 - **Menüleiste:** Datei, Bearbeiten, Layout, Live, Steuerung, Ansicht, Fenster und Hilfe enthalten alle Befehle mit ihren Tastenkürzeln. Am Mac steht sie oben am Bildschirm, unter Windows und im Browser im Fenster (abschaltbar unter **Ansicht → Menüleiste zeigen**).
 - **Live-Fenster:** **Fenster → Neues Live-Fenster** zeigt eine Live-Seite in einem eigenen Fenster, zum Beispiel auf einem zweiten Bildschirm. Die Desktop-App öffnet sie beim nächsten Start wieder.
 - **Gruppen und Strahl:** **Layout → Geräte gruppieren** lässt einen Klick alle Geräte der Gruppe wählen, ein Doppelklick wählt eines. **Strahlrichtung** und **Strahlfarbe** (für Scheinwerfer ohne Farbmischung) ändern nur die Vorschau.
@@ -352,7 +354,7 @@ Grundlage des Imports ist die inoffizielle Formatbeschreibung [Lightkey-Skill](h
 
 ## Raster und Moving Heads im Lichtpult
 
-**Raster:** Beim Bearbeiten der Bühne und der Live-Seiten zeigt das Raster-Symbol Punkte, an denen beim Ziehen alles einrastet: Geräte, Objekte, Ecken und Größen. Liegt eine Kante oder Mitte eines Nachbarn ganz nah, rastet es dort ein. Im Menü wählst du **Fein**, **Mittel** oder **Grob**, schaltest das Einrasten ab oder setzt die Auswahl aufs Raster. **Strg/Cmd** beim Ziehen bewegt frei, **Umschalt** auf der Bühne nur gerade. Unter **Bühne und Raum** gilt das Raster auch beim Ändern der Größe und in 3D; dort bewegt **Alt** frei.
+**Raster:** Beim Bearbeiten der Bühne und der Live-Seiten zeigt das Raster-Symbol Punkte, an denen beim Ziehen alles einrastet: Geräte, Objekte, Ecken und Größen. Liegt eine Kante oder Mitte eines Nachbarn ganz nah, rastet es dort ein. Im Menü wählst du **Fein**, **Mittel** oder **Grob**, schaltest das Einrasten ab oder setzt die Auswahl aufs Raster. **Strg/Cmd** beim Ziehen bewegt frei, **Umschalt** auf der Bühne nur gerade. Unter **Bühne und Kabel** gilt das Raster auch beim Ändern der Größe und in 3D; dort bewegt **Alt** frei.
 
 **Position (Pan und Tilt):** Im Kreis ist die Richtung Pan und der Abstand zur Mitte Tilt. Der weiße Strich zeigt die Grundstellung, der Bogen am Rand, wie weit sich der Kopf gedreht hat. Rot steht für negatives, Grün für positives Pan, hell für negatives Tilt.
 

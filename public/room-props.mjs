@@ -104,7 +104,7 @@ export const roomProps = Object.freeze({
   usbDmxInterface: prop("USB-DMX-Interface", "rigging", .16, .11, .04, .045, "desk", [
     box(1,1,1,0,.5,0), box(.2,.6,.12,-.32,.5,.46,"face"), cylinder(.32,.12,.42,.2,1,-.05,"dark"), box(.08,.06,.1,-.3,1,-.2,"accent")
   ], "EUROLITE DMX512 Interface Adapter"),
-  cableBridge: prop("Kabelbrücke", "rigging", 1, .55, 0, .065, "socket", [
+  cableBridge: prop("Kabelbrücke", "ways", 1, .55, 0, .065, "socket", [
     box(1,.4,1,0,.2,0,"dark"), box(.97,.6,.54,0,.7,0),
     box(.98,.1,.11,0,.44,-.38,"frame"), box(.98,.1,.11,0,.44,.38,"frame")
   ], "Kabelschutz"),
@@ -183,6 +183,13 @@ export const roomProps = Object.freeze({
   router: prop("Router / WLAN-Zugangspunkt", "power", .24, .16, 1, .04, "screen", [
     box(1,1,1,0,.5,0), ...[-.4,.4].map(x=>cylinder(.05,4,.07,x,2.4,-.42,"dark")), box(.5,.1,.08,0,1,.3,"accent")
   ], "WLAN Access Point Fritzbox Netzwerk"),
+  // Cable ways: their length is the width of the object.
+  cableDuct: prop("Kabelkanal", "ways", 3, .06, .1, .06, "screen", [box(1,1,1,0,.5,0,"face"), box(1,.12,.12,0,.94,.3,"dark")], "Kabel Wandkanal Leitungskanal Brüstungskanal"),
+  cableTray: prop("Kabelrinne / Kabelpritsche", "ways", 4, .2, 3.8, .06, "metal", [
+    box(1,.12,1,0,.06,0), ...[-.47,.47].map(z=>box(1,1,.06,0,.5,z,"frame")), ...Array.from({length:12},(_,index)=>box(.02,.16,.94,-.46+index*.084,.1,0,"dark"))
+  ], "Kabel Kabeltrasse Kabelbahn Gitterrinne Decke"),
+  floorDuct: prop("Bodenkanal", "ways", 3, .15, 0, .012, "metal", [box(1,1,1,0,.5,0), box(1,.3,.1,0,1,0,"dark")], "Kabel Unterflurkanal Estrichkanal"),
+  cablePass: prop("Durchbruch (Wand oder Decke)", "ways", .12, .3, 2.4, .12, "desk", [cylinder(1,1,1,0,.5,0,"frame"), cylinder(.7,1.04,.7,0,.5,0,"dark")], "Kabel Wanddurchbruch Deckendurchbruch Durchführung Loch Kernbohrung"),
   communionTable: prop("Abendmahlstisch", "church", 1.65, .72, 0, .76, "wood", desk([
     box(1,.13,1,0,.935,0), box(.33,.03,.99,0,.985,0,"face")
   ]), "Altartisch")

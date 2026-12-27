@@ -6,7 +6,7 @@ import {planChanges, planCopy, readPlan} from "./plan-edit.mjs";
 const el = (tag, text = "", className = "") => Object.assign(document.createElement(tag), {textContent: text, ...(className ? {className} : {})});
 const named = (tag, text) => { const node = el(tag, text); node.dataset.localized = ""; return node; };
 const button = (label, run, className = "") => { const node = el("button", label, className); node.type = "button"; node.addEventListener("click", run); return node; };
-const pages = {kabelplan: "Bühnen- und Kabelplan", szenenplan: "Online-Szenenplan"};
+const pages = {kabelplan: "Bühne und Kabel", szenenplan: "Online-Szenenplan"};
 const stamp = time => new Date(time).toLocaleString(document.documentElement.lang === "en" ? "en-GB" : "de-DE", {dateStyle: "short", timeStyle: "short"});
 
 /**
@@ -60,7 +60,7 @@ export function createWebPlan({request, getProject, review, openPage, openCloud,
       view.status.textContent = "Eine Webseite von PGB Light möchte dich mit dem Konto dieses Computers anmelden. Bestätige nur, wenn du gerade selbst dort auf „Mit PGB Light Software anmelden“ gedrückt hast.";
       const rows = [["Seite", localize(pages[page])]];
       if (signedIn) rows.push(["Konto", email ?? ""], ["Organisation", organization ?? ""]);
-      view.body.append(facts(rows), el("p", editor || !signedIn ? "Danach öffnet sich die Seite in deinem Standardbrowser. Du bleibst dort angemeldet, bis du dich abmeldest." : "Dein Konto darf nur lesen. Melde dich auf der Webseite mit E-Mail und Passwort an.", "lp-caption"));
+      view.body.append(facts(rows), el("p", editor || !signedIn ? "Danach öffnet sich die Seite in deinem Standardbrowser. Du bleibst dort angemeldet, bis du dich abmeldest." : "Dein Konto darf nur lesen. Melde dich auf der Webseite mit Benutzername oder E-Mail und Passwort an.", "lp-caption"));
       const accept = button("Anmelden", () => void openWeb(page), "lk-primary");
       if (editor || !signedIn) view.actions.append(accept);
       view.actions.firstElementChild.focus();

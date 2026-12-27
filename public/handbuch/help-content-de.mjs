@@ -14,7 +14,7 @@ export default {
     {id:"arbeitsplatz",group:"basis",title:"Arbeitsfläche, Suche und Monitore",keywords:"Menüleiste Inspector Fokus Zoom Vergrößern Lieblingsbereiche Übersicht",
       summary:"Finde Werkzeuge, Geräte und Befehle und trenne Lichtsteuerung von Anzeige.",
       sections:[
-        ["Einfaches Menü und Profi-Ansicht", "Die Menüleiste oben enthält Projekte, Live, Design und Patch. Unter Mehr findest du Bühne und Raum, den DMX-Anschluss, Hilfe, Notfall und Einstellungen. Live und Design öffnen dasselbe Lichtpult, für jedes Projekt. Aktiviere Einstellungen → Profi-Ansicht für weitere Arbeitsbereiche."],
+        ["Einfaches Menü und Profi-Ansicht", "Die Menüleiste oben enthält Projekte, Live, Design und Patch. Unter Mehr findest du Bühne und Kabel, den DMX-Anschluss, Hilfe, Notfall und Einstellungen. Live und Design öffnen dasselbe Lichtpult, für jedes Projekt. Aktiviere Einstellungen → Profi-Ansicht für weitere Arbeitsbereiche."],
         ["Auswahl, Suche und Darstellung", "Die Lupe findet Befehle, Geräte und Bereiche. Im Patch zeigt rechts der Bereich Eigenschaften die Angaben zum gewählten Gerät. Ziehe seine Trennlinie, um ihn zu verbreitern. Unter Einstellungen kannst du Sprache, Farbschema und Akzentfarbe wählen."],
         ["Fenster anordnen", "Öffne Bühne und Ausgabemonitor unter Einstellungen → Fensteranordnungen. Verschiebe und vergrößere die Fenster auf deinen Bildschirmen. Speichere die Anordnung unter einem Namen, um sie später wieder aufzurufen."]
       ]},
@@ -86,7 +86,7 @@ export default {
     {
       "id": "raum",
       "group": "dmx",
-      "title": "Bühne und Raum in 2D und 3D",
+      "title": "Bühne und Kabel in 2D und 3D",
       "keywords": "Raumeditor Grundriss 2D 3D Kamera Export Maße Vorlage Gebäude Kirche Objekt",
       "summary": "Richte den Raum in Metern ein und ergänze den Plan mit Grundriss, Objekten und Beschriftungen.",
       "picture": [
@@ -96,7 +96,7 @@ export default {
       "sections": [
         [
           "Raum einrichten",
-          "Öffne Mehr → Bühne und Raum. Wähle Raum einrichten und eine Vorlage wie Kirche, Saal mit Bühne oder Leerer Raum. Gib Breite, Länge und Höhe in Metern an. Beim Ändern der Raumgröße bleiben bestehende Positionen in Metern erhalten."
+          "Öffne Mehr → Bühne und Kabel. Wähle Raum einrichten und eine Vorlage wie Kirche, Saal mit Bühne oder Leerer Raum. Gib Breite, Länge und Höhe in Metern an. Beim Ändern der Raumgröße bleiben bestehende Positionen in Metern erhalten."
         ],
         [
           "Grundriss und Raumobjekte",
@@ -104,7 +104,7 @@ export default {
         ],
         [
           "Plan bearbeiten",
-          "Der Plan ist zunächst nur zum Ansehen. Mit „Plan bearbeiten“ schaltest du Werkzeuge und Eigenschaften ein. Wähle ein Raster von 25 cm, 50 cm, 1 m oder 2 m. Objekte rasten dort ein und zeigen Hilfslinien zu anderen Objekten, mit gedrückter Alt-Taste verschiebst du frei. Shift+Klick, Shift+Ziehen oder „Rahmen ziehen“ wählt mehrere Elemente. Sie lassen sich gemeinsam verschieben, ausrichten und gleichmäßig verteilen. Unter „Ebenen“ blendest du Bereiche aus oder sperrst sie. Diese Ansicht gilt nur für diesen Computer. Cues und DMX-Werte ändern sich dadurch nicht."
+          "Der Plan ist zunächst nur zum Ansehen. Mit „Bearbeiten“ schaltest du Werkzeuge und Eigenschaften ein. Wähle ein Raster von 25 cm, 50 cm, 1 m oder 2 m. Objekte rasten dort ein und zeigen Hilfslinien zu anderen Objekten, mit gedrückter Alt-Taste verschiebst du frei. Shift+Klick, Shift+Ziehen oder „Rahmen ziehen“ wählt mehrere Elemente. Sie lassen sich gemeinsam verschieben, ausrichten und gleichmäßig verteilen. Unter „Ebenen“ blendest du Bereiche aus oder sperrst sie. Diese Ansicht gilt nur für diesen Computer. Cues und DMX-Werte ändern sich dadurch nicht."
         ],
         [
           "Moving Heads und Zielpunkte",
@@ -119,8 +119,16 @@ export default {
           "Leisten erscheinen in ihrer Länge, mit einem Feld für jedes Segment, das der eingestellte DMX-Modus einzeln steuert. PARs, Stufenlinsen- und Profilscheinwerfer zeigen ihre Lichtrichtung. Wählst du ein Gerät aus, siehst du seine berechnete Ausleuchtungsfläche in 2D, Vorne und 3D. Abstrahlwinkel und Länge kommen aus dem Geräteprofil. Steht dort „angenommen“, trage die Werte aus der Anleitung ein."
         ],
         [
-          "Kabelplan: was steht wo, welches Kabel läuft wohin",
-          "Öffne „Bühne und Raum“ und drücke „Kabelplan“, oder wähle ihn im Menü Infrastruktur. Über „+ Steckdose, Verteiler …“ stellst du Steckdosen, Bodentanks, CEE-Steckdosen, Sicherungskästen, Mehrfachsteckdosen, DMX-Interfaces, Splitter und Netzwerkdosen in den Plan. Wähle dann oben eine Kabelart und klicke nacheinander auf zwei Geräte. Klicks auf den Boden dazwischen setzen Knicke, die du später ziehen kannst. Rechts stehen Länge mit Reserve, Stecker, Verlegehöhe und Notiz."
+          "Kabel ziehen: was steht wo, welches Kabel läuft wohin",
+          "Alles liegt auf einer Seite: Öffne „Bühne und Kabel“ und drücke „Bearbeiten“. Unter „Hinzufügen“ stehen zuerst Steckdosen, Verteiler, DMX-Interface, Splitter und Kabelwege, danach alle anderen Objekte. Wähle dann eine Kabelart und klicke nacheinander auf zwei Geräte. Klicks auf den Boden dazwischen setzen Knicke, die du später ziehen kannst. „Auswählen“ beendet das Kabelziehen. Klickst du ein Kabel an, stehen rechts Länge, Stecker und Verlegung."
+        ],
+        [
+          "Kabelwege: Kabelkanal, Decke, Traverse und Boden",
+          "Stelle Kabelkanal, Bodenkanal, Kabelrinne, Kabelbrücke, Durchbruch oder Traverse in den Plan und gib Länge, Drehung und Höhe über Boden an. Ziehst du einen Knick darauf, rastet das Kabel ein und läuft darin entlang. „Über Kabelwege führen“ sucht den Weg selbst, „Alle Kabel über Kabelwege führen“ macht das für den ganzen Plan. Wände werden nur an einer Tür oder einem Durchbruch gequert. Unter „Verlegung“ wählst du für das ganze Kabel oder für jeden Abschnitt einzeln: auf dem Boden, im Kabelkanal, an der Wand, an der Decke, an der Traverse, unter der Bühne oder frei gehängt. Im Plan hat jede Art ihre eigene Linie, und die Höhen zählen bei der Länge mit. Klickst du einen Kabelkanal oder eine Traverse an, siehst du alle Kabel darin."
+        ],
+        [
+          "Stecker und feste Gerätekabel",
+          "Bei jedem Kabel wählst du für beide Enden den Stecker aus Bildern, zum Beispiel XLR, Schuko, powerCON, CEE oder RJ45. „Für alle Kabel dieser Art übernehmen“ setzt ihn überall. Hat ein Gerät ein fest angeschlossenes Kabel, klicke das Gerät an und wähle „+ Festes Kabel am Gerät …“. Trage Länge und Stecker ein, bei zwei Kabeln auch Eingang und Ausgang. Für gleiche Geräte übernimmst du das mit einem Klick. Das feste Kabel erscheint im Plan und wird von der nötigen Länge abgezogen. Reicht es allein, steht kein Zusatzkabel auf der Packliste."
         ],
         [
           "Kabelplan: Hinweise, Packliste und Druck",
@@ -128,7 +136,7 @@ export default {
         ],
         [
           "Online-Plan: Bühne und Kabel im Web",
-          "„Online-Plan …“ lädt den Plan auf die Webseite „Kabelplan“ deiner Organisation. Dafür meldest du dich einmal im Synchronisationszentrum an. Wer bearbeiten darf, kann dort Geräte verschieben, Objekte und Steckdosen hinzufügen oder löschen und Kabel ziehen. Konten mit Leserecht sehen den Plan. Mit „Änderungen holen“ siehst du in der App eine Liste und übernimmst sie oder lässt es. Ändern zwei Personen gleichzeitig, bleiben beide Änderungen erhalten; bei demselben Gerät gilt, wer zuerst gespeichert hat."
+          "„Online-Plan …“ lädt den Plan auf die Webseite „Bühne und Kabel“ deiner Organisation. Dafür meldest du dich einmal im Synchronisationszentrum an. Wer bearbeiten darf, kann dort Geräte verschieben, Objekte und Steckdosen hinzufügen oder löschen und Kabel ziehen. Konten mit Leserecht sehen den Plan. Mit „Änderungen holen“ siehst du in der App eine Liste und übernimmst sie oder lässt es. Ändern zwei Personen gleichzeitig, bleiben beide Änderungen erhalten; bei demselben Gerät gilt, wer zuerst gespeichert hat."
         ],
         [
           "Plan im Browser bearbeiten",
@@ -136,7 +144,7 @@ export default {
         ],
         [
           "Pan und Tilt an der Anlage prüfen",
-          "Zielen Moving Heads an der Anlage in eine andere Richtung als im Plan, wähle das Gerät unter „Plan bearbeiten“ aus und öffne „Pan und Tilt an der Anlage prüfen …“. Nach deiner Bestätigung leuchtet nur dieser Scheinwerfer und fährt nacheinander zwei Stellungen an. Du gibst jeweils an, wohin der Strahl zeigt. PGB Light berechnet daraus Drehung und Laufrichtung und trägt sie nach deiner Zustimmung ein. Gespeicherte Presets und Cues bleiben unverändert. Dafür muss die DMX-Ausgabe laufen und der Bereich unter dem Gerät frei sein."
+          "Zielen Moving Heads an der Anlage in eine andere Richtung als im Plan, wähle das Gerät unter „Bearbeiten“ aus und öffne „Pan und Tilt an der Anlage prüfen …“. Nach deiner Bestätigung leuchtet nur dieser Scheinwerfer und fährt nacheinander zwei Stellungen an. Du gibst jeweils an, wohin der Strahl zeigt. PGB Light berechnet daraus Drehung und Laufrichtung und trägt sie nach deiner Zustimmung ein. Gespeicherte Presets und Cues bleiben unverändert. Dafür muss die DMX-Ausgabe laufen und der Bereich unter dem Gerät frei sein."
         ],
         [
           "Ansicht und Druck",
@@ -157,7 +165,7 @@ export default {
       summary:"Übernimm ein Lightkey-Projekt und prüfe Geräte, Presets und Live-Seiten vor dem Einsatz.",
       sections:[
         ["2D und 3D in der Vorschau","Oben rechts in der Vorschau wechselst du zwischen 2D und 3D, auch mit Strg oder Cmd + Umschalt + V. In 3D dreht Ziehen die Bühne, das Mausrad zoomt, Umschalt und Ziehen verschiebt. Ein Klick wählt ein Gerät, ein Doppelklick auf freie Fläche setzt die Ansicht zurück. Das Kamera-Symbol zeigt feste Blickwinkel, Namen, Rückwand, Nebel und Raumlicht. Die Tiefe rechnet PGB Light aus der Zeichnung; unter Bühne bearbeiten trägst du sie bei „Tiefe in 3D“ selbst ein, zum Beispiel 5 m für die vordere Traverse."],
-        ["Objekte auf der Bühne","Unter Bühne bearbeiten stehen rechts über 250 Objekte: Personen, Instrumente, Technik, Bühnenbau, Kirche, Möbel, Pflanzen, Dekoration und Kulissen. Wähle oben eine Art oder suche nach einem Wort wie Weihnachten oder Ostern. Ein Klick stellt das Objekt in echter Größe auf den Bühnenboden, beim Ziehen liegt es dort, wo du loslässt. Alle Objekte haben in 3D einen echten Körper, den die Lichtstrahlen beleuchten. In 3D drehen dreht sie um die senkrechte Achse, Über dem Boden stellt sie zum Beispiel auf ein Podest. Dieselben Objekte gibt es unter Bühne und Raum."],
+        ["Objekte auf der Bühne","Unter Bühne bearbeiten stehen rechts über 250 Objekte: Personen, Instrumente, Technik, Bühnenbau, Kirche, Möbel, Pflanzen, Dekoration und Kulissen. Wähle oben eine Art oder suche nach einem Wort wie Weihnachten oder Ostern. Ein Klick stellt das Objekt in echter Größe auf den Bühnenboden, beim Ziehen liegt es dort, wo du loslässt. Alle Objekte haben in 3D einen echten Körper, den die Lichtstrahlen beleuchten. In 3D drehen dreht sie um die senkrechte Achse, Über dem Boden stellt sie zum Beispiel auf ein Podest. Dieselben Objekte gibt es unter Bühne und Kabel."],
         ["Menüleiste und Live-Fenster","Alle Befehle stehen in den Menüs Datei, Bearbeiten, Layout, Steuerung, Ansicht, Fenster und Hilfe: am Mac oben am Bildschirm, unter Windows und im Browser oben im Fenster. Neben den Einträgen steht das Tastenkürzel. Fenster › Neues Live-Fenster zeigt eine Live-Seite in einem eigenen Fenster, zum Beispiel auf einem zweiten Bildschirm. Ansicht blendet Vorschau, Palette, Tasten und Master ein oder aus."],
         ["Geräte gruppieren und Bühne genauer aufbauen","Layout › Geräte gruppieren fasst gewählte Geräte zusammen: Ein Klick wählt alle, ein Doppelklick eines. Strahlrichtung und Strahlfarbe gelten nur für die Vorschau, die Farbe für Scheinwerfer ohne eigene Farbmischung. Beim Bearbeiten der Bühne kopiert Alt und Ziehen ein Objekt, Alt und Zeigen misst den Abstand zur Auswahl, und Namen lassen sich an eine andere Seite des Geräts ziehen."],
         ["Raster und Moving Heads im Lichtpult","Beim Bearbeiten der Bühne und der Live-Seiten rasten Geräte, Objekte und Tasten an den sichtbaren Rasterpunkten oder an Nachbarn ein. Das Raster-Symbol wählt Fein, Mittel oder Grob; Strg oder Cmd beim Ziehen bewegt frei. Im Positions-Kreis ist die Richtung Pan und der Abstand zur Mitte Tilt. Umschalt ändert nur Pan, Alt nur Tilt, Strg schaltet das Rasten ab. Die Skalen darunter, Pfeiltasten, Nummernblock und Mausrad stellen genau ein. Ein Rechtsklick wechselt das Vorzeichen bei gleicher Richtung. Bei mehreren Köpfen legt das Zielsymbol fest, wie sie gemeinsam ausgerichtet werden."],
@@ -237,10 +245,10 @@ export default {
         ["Gerät zuordnen oder austauschen","Patch-Zuordnung verbindet ein physisches Gerät mit einer Geräteposition im Projekt. Gleiche vorher Profil und realen Modus ab. Beim Austausch dokumentierst du, welches Objekt übernommen wurde. Prüfe anschließend das Gerät und seinen zugeordneten Patch."],
         ["Etikett scannen","Öffne in der Software QR-Code scannen und wähle Kamera oder Bilddatei. Du kannst einen aufgedruckten Code auch eingeben. Ein dauerhaftes Inventaretikett führt zur Geräteinformation in der App. Für eine Handyprüfung erzeugst du separat einen befristeten Prüf-Link."]
       ]},
-    {id:"infrastruktur",group:"betrieb",title:"Verkabelung und Anlagenplanung",keywords:"Kabel Stromkreis Schaltplan Stromversorgung Netzwerk IP VLAN Position Traverse",
+    {id:"infrastruktur",group:"betrieb",title:"Kabelbestand und Anlagenplan im Inventar",keywords:"Kabel Stromkreis Schaltplan Stromversorgung Netzwerk IP VLAN Position Traverse",
       summary:"Dokumentiere Kabelverbindungen, Positionen, Stromkreise und Netzwerkteilnehmer im Plan.",
       sections:[
-        ["Verbindungen dokumentieren","Erfasse Geräteanschlüsse und Kabelenden im Inventar. Ordne Signalart und Verbindung zu. Kontrolliere die beiden Endpunkte und beschrifte das Kabel passend zum Plan."],
+        ["Verbindungen dokumentieren","Kabel planst du unter „Bühne und Kabel“. Das Inventar hält fest, welche Kabel und Geräte du wirklich besitzt. Öffne dort „Verkabelung“ oder „Anlagenplan“. Erfasse Geräteanschlüsse und Kabelenden im Inventar. Ordne Signalart und Verbindung zu. Kontrolliere die beiden Endpunkte und beschrifte das Kabel passend zum Plan."],
         ["Anlagenplan","Platziere Objekte in der Planansicht und vergleiche Lage, Traversen und Kabelwege mit dem Aufbau. Nutze getrennte Planstände für Vorschläge und aktive Installation. Der Plan ist eine Dokumentation. Lasten und Aufbau müssen fachlich vor Ort geprüft werden."],
         ["Strom und Lichttechnik-Netzwerk","Erfasse Stromkreise, zugeordnete Verbraucher und technische Angaben. Nutze die Stromübersicht für die Plausibilitätskontrolle. In der Netzwerkansicht dokumentierst du unter anderem IP-Zuordnungen und bei Bedarf VLANs. Prüfe bei Netzwerkausfall auch die tatsächliche Konfiguration am Switch und Node."]
       ]},
@@ -297,7 +305,7 @@ export default {
         ["Gerät per Foto prüfen", "Im Patch liest „Gerät per Foto prüfen …“ das Typenschild oder die DMX-Anzeige. Du siehst passende Geräteprofile und den Vergleich von Adresse und Kanalzahl mit dem Patch. Vergleiche die Zahl kurz mit dem Foto und korrigiere sie bei Bedarf im Feld. Am Patch ändert sich nichts von allein."],
         ["Projekt prüfen", "Im Patch sucht „Projekt prüfen“ nach fehlenden Adressen, doppelt belegten Kanälen, fehlenden Ausgängen, gesperrten Profilen und fehlenden Montageangaben. „Öffnen“ führt zur passenden Stelle. Die Prüfung arbeitet mit festen Regeln. Mit geladener KI lässt sich das Ergebnis zusätzlich erklären."],
         ["Szene beschreiben und Ablauf einlesen", "„Szene beschreiben …“ macht aus Worten wie „warm und ruhig für die Predigt“ einen Vorschlag für Helligkeit und Farbe je Gruppe. „Ablauf einlesen …“ macht aus Text, PDF oder Foto eine Seite mit Ablauf und schlägt vorhandene Cues mit passendem Namen vor. Ohne geladene KI arbeiten beide mit Stichwörtern. Ändere die Werte im Fenster und übernimm sie dann. Position, Effekte, Strobe und Nebel bleiben unverändert, und nichts wird dadurch eingeschaltet. Es entstehen Cues auf einer eigenen Live-Seite; vorhandene Cues bleiben, wie sie sind."],
-        ["Grundriss aus Foto", "Unter Bühne und Raum findest du unter „Plan bearbeiten“ den Knopf „Grundriss aus Foto …“. Fotografiere eine Zeichnung, zum Beispiel den Fluchtplan, ziehe die vier Punkte auf die Raumecken und trage Breite und Länge ein. PGB Light entzerrt den Plan und schlägt Wände und beschriftete Bereiche vor. Du wählst aus, was übernommen wird. „Rückgängig“ nimmt alles zurück. Ein Foto vom Saal selbst lässt sich nicht auswerten."],
+        ["Grundriss aus Foto", "Unter Bühne und Kabel findest du unter „Bearbeiten“ im Menü „Mehr“ den Knopf „Grundriss aus Foto …“. Fotografiere eine Zeichnung, zum Beispiel den Fluchtplan, ziehe die vier Punkte auf die Raumecken und trage Breite und Länge ein. PGB Light entzerrt den Plan und schlägt Wände und beschriftete Bereiche vor. Du wählst aus, was übernommen wird. „Rückgängig“ nimmt alles zurück. Ein Foto vom Saal selbst lässt sich nicht auswerten."],
         ["Leuchtziffern lesen", "Bei „Gerät per Foto prüfen …“ werden Leuchtziffern und LCD-Ziffern Strich für Strich gelesen. Im Foto siehst du den gefundenen Bereich. Ist die Lesung unsicher, nennt PGB Light die Zahl nur als Vermutung und trägt keine Adresse ein. Ziehe dann im Foto einen Rahmen um die Ziffern oder gib die Adresse selbst ein. Am besten klappt es, wenn du nah und gerade vor der Anzeige stehst und sich nichts darin spiegelt. Während der DMX-Ausgabe werden keine Bilder ausgewertet."]
       ]},
     {id:"cloud",group:"werkzeuge",title:"Remote-Programmierung, Freigaben und Sync",keywords:"Firebase Firestore Konflikt Synchronisation Draft Offline Anmeldung Freigabe Simulation",
@@ -307,7 +315,8 @@ export default {
         ["Versionen und Konflikte","Synchronisiere den Entwurf bewusst oder lege ihn zur Freigabe vor. Die App bestätigt den Stand nach der Übertragung. Bei zeitgleichen Änderungen vergleiche die Revisionen und wähle bei Konflikten die gewünschten Fassungen. Offline gespeicherte Änderungen können nach Wiederverbindung nachgesendet werden."],
         ["Übernahme am Veranstaltungsort","Ein berechtigtes Konto prüft und veröffentlicht eine Revision. Lade sie vor Ort herunter, vergleiche Geräte und Profilversionen und übernimm die Fassung am freigegebenen Arbeitsplatz. Starte die reale Ausgabe erst nach dem Check vor Ort."],
         ["Gemeinsamer Szenenplan","Unter Einstellungen lädt „Szenen online speichern“ die Cues deines Pults mit Raum, Gruppen und Geräteprofilen hoch. Im Browser siehst du jede Szene als Vorschau in 2D, von vorne oder in 3D. Helligkeit, Farbe und Weiß stellst du für eine Gruppe, mehrere angetippte oder einzelne Geräte ein. „Rückgängig“ nimmt Schritte zurück. Hat jemand den Plan inzwischen geändert, siehst du beim Speichern die Unterschiede und wählst je Szene die Fassung. Zurück in PGB Light holt „Online-Plan übernehmen“ die Änderungen ins Pult; neue Szenen kommen auf die Seite „Online“, gelöscht wird nichts. Pan/Tilt, Effekte und Gobos bearbeitest du in PGB Light. Cues mit Effekten oder Sequenzen sind im Online-Szenenplan nicht enthalten. Es passen höchstens 32 Szenen hinein."],
-        ["Auf Webseiten anmelden","Auf den Webseiten „Szenenplan“ und „Kabelplan“ drückst du „Mit PGB Light Software anmelden“. PGB Light öffnet sich und fragt nach. Bestätigst du, öffnet sich die Seite angemeldet in deinem Standardbrowser, ohne Passwort. Die Übergabe ist verschlüsselt, gilt drei Minuten und nur einmal. Bestätige nur, wenn du selbst auf den Knopf gedrückt hast. Für das Handy zeigt „Online-Plan …“ einen QR-Code. Konten mit Leserecht melden sich mit E-Mail und Passwort an. „Abmelden“ auf der Webseite beendet die Anmeldung im Browser."]
+        ["Mit Benutzername anmelden","Neben der E-Mail-Adresse gibt es einen Benutzernamen. Melde dich im Synchronisationszentrum an und trage unter „Dein Konto“ deinen Benutzernamen ein. Danach reichen Benutzername, Passwort und Organisations-ID, in der App und auf den Webseiten. Die Administration kann in der Mitgliederliste Benutzernamen für andere festlegen, auch für Konten mit Leserecht. Groß- und Kleinschreibung ist egal. Wer die Organisations-ID und den Benutzernamen kennt, kann die zugehörige E-Mail-Adresse abfragen, aber nicht das Passwort."],
+        ["Auf Webseiten anmelden","Auf den Webseiten „Szenenplan“ und „Bühne und Kabel“ drückst du „Mit PGB Light Software anmelden“. PGB Light öffnet sich und fragt nach. Bestätigst du, öffnet sich die Seite angemeldet in deinem Standardbrowser, ohne Passwort. Die Übergabe ist verschlüsselt, gilt drei Minuten und nur einmal. Bestätige nur, wenn du selbst auf den Knopf gedrückt hast. Für das Handy zeigt „Online-Plan …“ einen QR-Code. Konten mit Leserecht melden sich mit Benutzername oder E-Mail und Passwort an. „Abmelden“ auf der Webseite beendet die Anmeldung im Browser."]
       ]},
     {id:"tastatur",group:"werkzeuge",title:"Tastaturprofile und Live-Tasten",keywords:"F1 Hotkey Shortcut Controller MIDI Key Szenentaste Tasten und MIDI OSC DMX-Eingang Lichtpult Joystick Gamepad",
       summary:"Richte Tastaturbefehle ein und verbinde MIDI-Controller mit dem Lichtpult.",

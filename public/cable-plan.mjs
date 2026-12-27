@@ -1,6 +1,8 @@
 // Cable plan: which cable runs where, how long it is and what is wrong with it. Pure data and
 // maths; nothing here touches scenes or the DMX output. Cables hang on fixtures ("f:<id>") and
 // room objects ("o:<object id>"); bends are percent of the room like every other plan position.
+import {cablePlugs} from "./cable-plugs.mjs";
+import {cableLegs, cableRoutes, cableWays, legPath, routeCable, routeKinds} from "./cable-ways.mjs";
 import {normalizeObject, normalizeRoom, objectKinds, objectMeters} from "./room-model.mjs";
 
 export const cableTypes = Object.freeze({
@@ -31,7 +33,7 @@ const solidKinds = new Set(["wall", "stage", "balcony", "truss", "steps", "ramp"
 /** Walls, platforms, lines and texts are no devices. */
 export const connectable = item => {
   const info = objectKinds[item?.kind];
-  return Boolean(info) && info.group !== "notes" && !solidKinds.has(item.kind) && (info.group !== "building" || Boolean(roles[item.kind]));
+  return Boolean(info) && info.group !== "notes" && info.group !== "ways" && !routeKinds[item.kind] && !solidKinds.has(item.kind) && (info.group !== "building" || Boolean(roles[item.kind]));
 };
 
 const idPattern = /^[A-Za-z0-9_-]{1,64}$/;
@@ -44,12 +46,20 @@ const cents = value => Math.round(value * 100) / 100;
 export function normalizeCable(value) {
   if (!value || !idPattern.test(value.id ?? "") || !cableTypes[value.type] || !refPattern.test(value.from ?? "") || !refPattern.test(value.to ?? "") || value.from === value.to) return null;
   const points = (Array.isArray(value.points) ? value.points : []).slice(0, 40).filter(point => within(point?.x, 0, 100) && within(point?.y, 0, 100)).map(({x, y}) => ({x: share(x), y: share(y)}));
-  const plug = text(value.plug, 40), note = text(value.note, 200);
+  const note = text(value.note, 200), plugs = Object.fromEntries(["from", "to"].filter(end => Object.hasOwn(cablePlugs, value.plugs?.[end] ?? "")).map(end => [end, value.plugs[end]]));
+  // How it is laid: for the whole cable, and for single stretches between two bends.
+  const laid = item => ({...(cableWays[item?.way] ? {way: item.way} : {}), ...(within(item?.z, 0, 60) ? {z: cents(item.z)} : {})});
+  const ways = Array.from({length: points.length + 1}, (_, index) => { const own = laid(value.ways?.[index]); return Object.keys(own).length ? own : null; });
   return {id: value.id, type: value.type, name: text(value.name, 30) || cableTypes[value.type].letter, from: value.from, to: value.to, points,
-    ...(within(value.z, 0, 60) ? {z: cents(value.z)} : {}), ...(within(value.length, 0.1, 1000) ? {length: cents(value.length)} : {}), ...(plug ? {plug} : {}), ...(note ? {note} : {})};
+    ...laid(value), ...(ways.some(Boolean) ? {ways} : {}), ...(within(value.length, 0.1, 1000) ? {length: cents(value.length)} : {}), ...(Object.keys(plugs).length ? {plugs} : {}), ...(note ? {note} : {})};
 }
 
 const refs = value => [...new Set((Array.isArray(value) ? value : []).filter(item => refPattern.test(item)))].slice(0, 1000);
+/** A cable that is fixed to its device: kind, length, connector at its end, and how many of them. */
+export function normalizeLead(value) {
+  if (!cableTypes[value?.type] || !within(value.length, 0.05, 100)) return null;
+  return {type: value.type, length: cents(value.length), ...(Object.hasOwn(cablePlugs, value.plug ?? "") ? {plug: value.plug} : {}), ...(value.count === 2 ? {count: 2} : {})};
+}
 /** Checks a stored plan; null when there is nothing in it. */
 export function normalizeCablePlan(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
@@ -57,9 +67,10 @@ export function normalizeCablePlan(value) {
   const cables = (Array.isArray(value.cables) ? value.cables : []).slice(0, cableLimit).map(normalizeCable).filter(cable => cable && !seen.has(cable.id) && seen.add(cable.id));
   const watts = Object.fromEntries(Object.entries(value.watts && typeof value.watts === "object" ? value.watts : {}).filter(([ref, amount]) => refPattern.test(ref) && within(amount, 1, 100000)).slice(0, 1000).map(([ref, amount]) => [ref, Math.round(amount)]));
   const free = {dmx: refs(value.free?.dmx), power: refs(value.free?.power)};
+  const leads = Object.fromEntries(Object.entries(value.leads && typeof value.leads === "object" ? value.leads : {}).filter(([ref, list]) => refPattern.test(ref) && Array.isArray(list)).slice(0, 1000).map(([ref, list]) => [ref, list.slice(0, 8).map(normalizeLead).filter(Boolean)]).filter(([, list]) => list.length));
   const plan = {cables, reserve: within(value.reserve, 0, 100) ? Math.round(value.reserve) : defaultReserve,
-    ...(Object.keys(watts).length ? {watts} : {}), ...(free.dmx.length || free.power.length ? {free} : {})};
-  return cables.length || plan.watts || plan.free || plan.reserve !== defaultReserve ? plan : null;
+    ...(Object.keys(watts).length ? {watts} : {}), ...(Object.keys(leads).length ? {leads} : {}), ...(free.dmx.length || free.power.length ? {free} : {})};
+  return cables.length || plan.watts || plan.leads || plan.free || plan.reserve !== defaultReserve ? plan : null;
 }
 export const emptyPlan = () => ({cables: [], reserve: defaultReserve});
 
@@ -71,8 +82,9 @@ export function prunePlan(plan, {fixtures = [], overlays = []}) {
   const known = new Set([...fixtures.map(item => `f:${item.id}`), ...overlays.filter(item => item?.id).map(item => `o:${item.id}`)]);
   const cables = plan.cables.filter(cable => known.has(cable.from) && known.has(cable.to));
   const watts = Object.fromEntries(Object.entries(plan.watts ?? {}).filter(([ref]) => known.has(ref)));
+  const leads = Object.fromEntries(Object.entries(plan.leads ?? {}).filter(([ref]) => known.has(ref)));
   const free = Object.fromEntries(Object.entries(plan.free ?? {}).map(([type, list]) => [type, list.filter(ref => known.has(ref))]));
-  const next = normalizeCablePlan({...plan, cables, watts, free});
+  const next = normalizeCablePlan({...plan, cables, watts, leads, free});
   return JSON.stringify(next) === JSON.stringify(normalizeCablePlan(plan)) ? plan : next;
 }
 
@@ -87,25 +99,34 @@ export function cableEnds({room: roomValue, fixtures = [], overlays = [], height
   });
   for (const fixture of fixtures) ends.set(`f:${fixture.id}`, {ref: `f:${fixture.id}`, key: `f:${fixture.id}`, name: fixture.name, short: fixture.short || "", fixture: true, universe: fixture.universe ?? null, watts: fixture.watts ?? null,
     x: (fixture.x ?? 50) / 100 * room.width, y: (fixture.y ?? 50) / 100 * room.depth, z: heightOf(fixture)});
+  // Ducts, trays and trusses belong to the same picture of the room.
+  ends.routes = cableRoutes(overlays, room);
+  ends.overlays = overlays;
   return ends;
 }
 
-/** The way of a cable in metres as [x, y, height]; null when an end is missing. */
-export function cablePath(cable, ends, roomValue) {
+/** The way of a cable: {path: [[x, y, height]] in metres, tags: stretch of every piece, legs}; null when an end is missing. */
+export function cableRun(cable, ends, roomValue) {
   const room = normalizeRoom(roomValue), a = ends.get(cable.from), b = ends.get(cable.to);
   if (!a || !b) return null;
-  const bends = cable.points.map(({x, y}) => [x / 100 * room.width, y / 100 * room.depth]);
-  if (cable.z === undefined) {
-    // Without a height of its own the cable changes its height evenly along the way.
-    const flat = [[a.x, a.y], ...bends, [b.x, b.y]], lengths = flat.slice(1).map((point, index) => Math.hypot(point[0] - flat[index][0], point[1] - flat[index][1]));
-    const total = lengths.reduce((sum, value) => sum + value, 0) || 1;
-    let gone = 0;
-    // The lower end goes straight up first: cables climb at the wall or stand, not through the room.
-    const high = Math.max(a.z, b.z), low = Math.min(a.z, b.z);
-    if (high - low > 1) return [[a.x, a.y, a.z], ...(a.z < b.z ? [[a.x, a.y, high]] : []), ...bends.map(([x, y]) => [x, y, high]), ...(b.z < a.z ? [[b.x, b.y, high]] : []), [b.x, b.y, b.z]];
-    return flat.map(([x, y], index) => { if (index) gone += lengths[index - 1]; return [x, y, a.z + (b.z - a.z) * gone / total]; });
-  }
-  return [[a.x, a.y, a.z], [a.x, a.y, cable.z], ...bends.map(([x, y]) => [x, y, cable.z]), [b.x, b.y, cable.z], [b.x, b.y, b.z]];
+  const points = [[a.x, a.y], ...cable.points.map(({x, y}) => [x / 100 * room.width, y / 100 * room.depth]), [b.x, b.y]];
+  const legs = cableLegs(cable, points, ends.routes ?? [], room);
+  return {...legPath(a, b, points, legs), legs, points};
+}
+export const cablePath = (cable, ends, room) => cableRun(cable, ends, room)?.path ?? null;
+/** What lies in a duct or on a truss: Map key of the object → cables. */
+export function cablesOnRoutes(plan, ends, room) {
+  const map = new Map((ends.routes ?? []).map(({key}) => [key, []]));
+  for (const cable of plan.cables) for (const key of new Set(cableRun(cable, ends, room)?.legs.flatMap(({route}) => route ? [route.key] : []) ?? [])) map.get(key).push(cable);
+  return map;
+}
+/** Leads a cable through ducts and along trusses; the same cable when the straight way is best. */
+export function layOverRoutes(cable, ends, roomValue) {
+  const room = normalizeRoom(roomValue), a = ends.get(cable.from), b = ends.get(cable.to);
+  if (!a || !b || !ends.routes?.length) return cable;
+  const bends = routeCable(a, b, {routes: ends.routes, overlays: ends.overlays, room});
+  const {ways: _ways, way: _way, z: _z, ...rest} = cable;
+  return normalizeCable({...rest, points: bends.map(([x, y]) => ({x: share(x / room.width * 100), y: share(y / room.depth * 100)}))}) ?? cable;
 }
 /** Pure way along the plan, without reserve. */
 export function pathLength(path) {
@@ -113,10 +134,28 @@ export function pathLength(path) {
   for (let index = 1; index < (path?.length ?? 0); index++) sum += Math.hypot(...path[index].map((value, axis) => value - path[index - 1][axis]));
   return cents(sum);
 }
-/** What is needed: way plus reserve, and the next usual length. */
-export function cableLength(cable, ends, room, reserve = defaultReserve) {
-  const way = pathLength(cablePath(cable, ends, room)), needed = cents(way * (1 + reserve / 100));
-  return {way, needed, usual: usualLengths.find(value => value >= needed - 0.001) ?? Math.ceil(needed / 10) * 10};
+const leadCache = new WeakMap();
+/** Which fixed cables of the devices serve which cable of the plan: Map cable id → [{ref, length, plug}]. */
+export function fixedLeads(plan) {
+  if (leadCache.has(plan)) return leadCache.get(plan);
+  const map = new Map();
+  for (const [ref, leads] of Object.entries(plan.leads ?? {})) for (const type of new Set(leads.map(lead => lead.type))) {
+    const own = leads.filter(lead => lead.type === type).flatMap(lead => Array(lead.count ?? 1).fill(lead));
+    // The incoming cable gets the first one, the cable to the next device the second.
+    plan.cables.filter(cable => cable.type === type && (cable.from === ref || cable.to === ref)).sort((a, b) => Number(b.to === ref) - Number(a.to === ref)).slice(0, own.length)
+      .forEach((cable, index) => map.set(cable.id, [...(map.get(cable.id) ?? []), {ref, length: own[index].length, plug: own[index].plug ?? ""}]));
+  }
+  leadCache.set(plan, map);
+  return map;
+}
+/** What is needed: way plus reserve, less the fixed cables of the devices, and the next usual length. options: reserve or the whole plan. */
+export function cableLength(cable, ends, room, options = defaultReserve) {
+  const plan = typeof options === "object" ? options : null, reserve = plan ? plan.reserve : options;
+  const fixed = plan ? cents((fixedLeads(plan).get(cable.id) ?? []).reduce((sum, lead) => sum + lead.length, 0)) : 0;
+  const way = pathLength(cablePath(cable, ends, room)), whole = cents(way * (1 + reserve / 100)), needed = fixed ? Math.max(0, cents(whole - fixed)) : whole;
+  // The fixed cable alone is enough when it covers the way, even without the whole reserve.
+  const enough = fixed > 0 && fixed >= way;
+  return {way, needed: enough ? 0 : needed, usual: enough ? 0 : usualLengths.find(value => value >= needed - 0.001) ?? Math.ceil(needed / 10) * 10, ...(fixed ? {fixed} : {})};
 }
 
 const letters = plan => type => {
@@ -148,6 +187,32 @@ export function changeCable(plan, id, values) {
     for (const [key, value] of Object.entries(values)) if (value === null) delete next[key];
     return normalizeCable(next) ?? cable;
   })};
+}
+/** New bends; the settings of the stretches stay with their stretch when a bend comes or goes. */
+export function bendCable(plan, id, points) {
+  return {...plan, cables: plan.cables.map(cable => {
+    if (cable.id !== id) return cable;
+    const ways = cable.ways ? [...cable.ways] : null, old = cable.points, differs = (list, other) => { const at = list.findIndex((point, index) => !other[index] || Math.abs(point.x - other[index].x) + Math.abs(point.y - other[index].y) > 0.002); return at < 0 ? list.length - 1 : at; };
+    if (ways && points.length === old.length + 1) { const at = differs(points, old); ways.splice(at, 0, ways[at]); }
+    if (ways && points.length === old.length - 1) ways.splice(differs(old, points) + 1, 1);
+    return normalizeCable({...cable, points, ...(ways ? {ways} : {})}) ?? cable;
+  })};
+}
+/** Settings of one stretch ({way, z}, null clears), or of the whole cable without index. */
+export function setWay(plan, id, values, index = null) {
+  return {...plan, cables: plan.cables.map(cable => {
+    if (cable.id !== id) return cable;
+    if (index === null) { const {ways: _ways, way: _way, z: _z, ...rest} = cable; return normalizeCable({...rest, ...values}) ?? cable; }
+    const ways = Array.from({length: cable.points.length + 1}, (_, leg) => cable.ways?.[leg] ?? (cable.way || cable.z !== undefined ? {way: cable.way, z: cable.z} : null));
+    ways[index] = values;
+    const {way: _way, z: _z, ...rest} = cable;
+    return normalizeCable({...rest, ways}) ?? cable;
+  })};
+}
+export function setLeads(plan, ref, leads) {
+  const next = {...plan.leads}, clean = leads.map(normalizeLead).filter(Boolean);
+  if (clean.length) next[ref] = clean; else delete next[ref];
+  return {...plan, leads: next};
 }
 export const removeCables = (plan, ids) => ({...plan, cables: plan.cables.filter(cable => !ids.includes(cable.id))});
 export function setWatts(plan, ref, watts) {
@@ -215,9 +280,15 @@ export function checkPlan(plan, ends, room) {
   const found = [], tell = (level, message, refs = [], cables = []) => found.push({level, text: message, refs, cables: cables.map(cable => cable.id)});
   const label = ref => ends.get(ref)?.short || ends.get(ref)?.name || "?";
   const fixtures = [...ends.values()].filter(end => end.fixture);
-  const lengthOf = new Map(plan.cables.map(cable => [cable, cableLength(cable, ends, room, plan.reserve)]));
+  const lengthOf = new Map(plan.cables.map(cable => [cable, cableLength(cable, ends, room, plan)]));
   const metres = value => String(Math.round(value * 10) / 10).replace(".", ",");
-  for (const [cable, {way}] of lengthOf) if (cable.length !== undefined && cable.length < way) tell("error", `Kabel ${cable.name} ist zu kurz: ${metres(cable.length)} m vorhanden, der Weg ist ${metres(way)} m lang.`, [], [cable]);
+  for (const [cable, {way, fixed = 0}] of lengthOf) if (cable.length !== undefined && cable.length + fixed < way) tell("error", `Kabel ${cable.name} ist zu kurz: ${metres(cable.length + fixed)} m vorhanden, der Weg ist ${metres(way)} m lang.`, [], [cable]);
+  for (const [key, cables] of cablesOnRoutes(plan, ends, room)) {
+    const route = ends.routes.find(item => item.key === key), signal = cables.filter(cable => ["dmx", "network", "audio", "video"].includes(cable.type));
+    if (["duct", "floorDuct", "tray"].includes(route.way) && signal.length && signal.length < cables.length && cables.some(cable => cable.type === "power")) tell("info", `In „${route.name}“ liegen Strom und Signalkabel zusammen. Getrennte Kammern oder etwas Abstand vermeiden Störungen.`, [], cables);
+  }
+  const open = plan.cables.filter(cable => cableRun(cable, ends, room)?.legs.some(({way}) => way === "floor"));
+  if (open.length) tell("info", `Offen auf dem Boden: ${names(open.map(({name}) => name))}. Auf Laufwegen gehören sie unter eine Kabelbrücke oder eine Kabelmatte.`, [], open);
 
   const dmx = plan.cables.filter(cable => cable.type === "dmx");
   if (dmx.length) {
@@ -263,12 +334,16 @@ export function checkPlan(plan, ends, room) {
   return found.sort((a, b) => order[a.level] - order[b.level]);
 }
 
-/** Cables to pack: [{type, length, count}] in usual lengths, own lengths count as entered. */
+/** Cables to pack: [{type, length, count, plugs}] in usual lengths, own lengths count as entered. */
 export function shoppingList(plan, ends, room) {
   const rows = new Map();
   for (const cable of plan.cables) {
-    const length = cable.length ?? cableLength(cable, ends, room, plan.reserve).usual, key = `${cable.type}|${length}`;
-    rows.set(key, {type: cable.type, length, count: (rows.get(key)?.count ?? 0) + 1});
+    const length = cable.length ?? cableLength(cable, ends, room, plan).usual;
+    // The fixed cable of the device is long enough: nothing to pack.
+    if (!length) continue;
+    // Schuko → powerCON is the same cable as powerCON → Schuko.
+    const {from = "", to = ""} = cable.plugs ?? {}, plugs = to && (!from || to < from) ? {from: to, to: from} : {from, to}, key = [cable.type, length, plugs.from, plugs.to].join("|");
+    rows.set(key, {type: cable.type, length, count: (rows.get(key)?.count ?? 0) + 1, ...(from || to ? {plugs} : {})});
   }
   return [...rows.values()].sort((a, b) => cableTypeIds.indexOf(a.type) - cableTypeIds.indexOf(b.type) || a.length - b.length);
 }
@@ -278,7 +353,13 @@ export function shoppingList(plan, ends, room) {
  * always on to the nearest one, then smoothed. Returns {plan, added, left (names without a free source)}.
  */
 export function suggestDmx(plan, ends, {source, universe = null} = {}) {
-  const start = ends.get(source);
+  let start = ends.get(source), before = 0;
+  // An interface with one output: go on at the end of the line that already hangs on it.
+  if (start && roles[start.kind]?.dmx === "source" && start.kind !== "dmxNode") {
+    const wires = neighbours(plan.cables.filter(cable => cable.type === "dmx")), seen = new Set([source]);
+    for (let next; (next = (wires.get(start.ref) ?? []).map(({to}) => ends.get(to)).find(end => end?.fixture && !seen.has(end.ref)));) { seen.add(next.ref); start = next; before++; }
+    if (start.fixture && universe !== null && start.universe !== universe) return {plan, added: 0, left: []};
+  }
   if (!start) return {plan, added: 0, left: []};
   const links = neighbours(plan.cables.filter(cable => cable.type === "dmx"));
   const open = [...ends.values()].filter(end => end.fixture && !links.has(end.ref) && !plan.free?.dmx?.includes(end.ref) && (universe === null || end.universe === universe));
@@ -287,7 +368,7 @@ export function suggestDmx(plan, ends, {source, universe = null} = {}) {
   const lines = [], rest = [...open];
   while (rest.length && (splitter || !lines.length)) {
     const line = [start];
-    while (rest.length && line.length <= dmxDevices) {
+    while (rest.length && line.length + before <= dmxDevices) {
       const here = line.at(-1);
       let best = 0;
       rest.forEach((end, index) => { if (far(here, end) < far(here, rest[best])) best = index; });

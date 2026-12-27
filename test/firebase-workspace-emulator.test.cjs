@@ -331,6 +331,13 @@ test("Online-Szenenplan: Bearbeiter speichern mit Revision, Leser nur lesen",{sk
   const handover=await service.webLogin({page:"kabelplan"});
   assert.match(handover.url,/\/kabelplan\/#pgb=[A-Za-z0-9_-]{43}$/);
   await service.relay.remove(handover.url.split("#pgb=")[1]);
+  // User names live in the same collection: created once, readable before the sign-in, removed with the change.
+  const name="licht-"+randomUUID().slice(0,8);
+  assert.equal((await service.run("set-login-name",{token:session.token,name})).loginName,name);
+  const second=await service.run("login",{...scope,email:name.toUpperCase(),password});
+  assert.equal(second.loginName,name);
+  await service.run("set-login-name",{token:session.token,name:""});
+  await assert.rejects(service.run("login",{...scope,email:name,password}),{status:401});
   await assert.rejects(service.plan.save({revision:0,fixtures:[],scenes:[]}),{status:409});
   const plan=await service.plan.read();
   assert.equal(plan.revision,1);

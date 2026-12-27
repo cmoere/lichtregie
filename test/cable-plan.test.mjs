@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {addCable, cableEnds, cableLength, cablePath, changeCable, checkPlan, circuits, connectable, connectProblem, documentedWatts, emptyPlan, normalizeCable, normalizeCablePlan, pathLength, prunePlan,
+import {addCable, bendCable, cableEnds, cableLength, cablePath, cableRun, cablesOnRoutes, changeCable, fixedLeads, layOverRoutes, setLeads, setWay, checkPlan, circuits, connectable, connectProblem, documentedWatts, emptyPlan, normalizeCable, normalizeCablePlan, pathLength, prunePlan,
   removeCables, setFree, setWatts, shoppingList, suggestDmx} from "../public/cable-plan.mjs";
+import {cablePlugs, plugPair, plugsFor} from "../public/cable-plugs.mjs";
 import {createObject, normalizeObject, objectFromMeters, objectMeters, resizeRoom} from "../public/room-model.mjs";
 import {restoreProject} from "../public/show-model.mjs";
 import {fixtureHeight} from "../public/stage-view.mjs";
@@ -81,6 +82,11 @@ test("Der DMX-Vorschlag verbindet jedes Gerät genau einmal und bleibt unter 32 
   const single = suggestDmx(emptyPlan(), ends, {source: "o:usb"});
   assert.deepEqual([single.added, single.left.length], [32, 8], "ohne Splitter nur eine Linie");
   assert.equal(suggestDmx(plan, ends, {source: "o:split"}).added, 0, "vorhandene Kabel bleiben");
+  // An interface has one output: the suggestion goes on at the end of the line that is there.
+  const begun = links(emptyPlan(), "dmx", ["o:usb", "f:g0"], ["f:g0", "f:g1"]), more = suggestDmx(begun, ends, {source: "o:usb"});
+  assert.equal(more.added, 30);
+  assert.equal(more.plan.cables.filter(cable => [cable.from, cable.to].includes("o:usb")).length, 1);
+  assert.equal(more.plan.cables[2].from, "f:g1");
 });
 
 test("Kabel, Steckdosen und Leistungen bleiben im Projekt; ältere Projekte bleiben unverändert", () => {
@@ -107,4 +113,80 @@ test("Die Packliste zählt übliche Längen je Kabelart", () => {
   const ends = cableEnds(scene([lamp("a", 1, 1), lamp("b", 4, 1), lamp("c", 7, 1)], []));
   assert.deepEqual(shoppingList(links(emptyPlan(), "dmx", ["f:a", "f:b"], ["f:b", "f:c"]), ends, room), [{type: "dmx", length: 5, count: 2}]);
   assert.equal(fixtureHeight({x: 10, y: 10, z: 3}, room, []), 3);
+});
+
+test("Kabelwege: Kanal, Traverse und Decke bestimmen Verlauf und Länge", () => {
+  const overlays = [thing("usbDmxInterface", "usb", 1, 9), thing("cableDuct", "kanal", 1, 5, {name: "Kanal"}), thing("truss", "trav", 5, 2, {name: "Traverse"})];
+  Object.assign(overlays[1], objectFromMeters({...objectMeters(overlays[1], room), w: 8, rotation: 90}, room));
+  Object.assign(overlays[2], objectFromMeters({...objectMeters(overlays[2], room), w: 9, cx: 5}, room));
+  const lamps = [lamp("a", 3, 2, 4), lamp("b", 8, 2, 4)], ends = cableEnds(scene(lamps, overlays));
+  assert.ok(!ends.has("o:kanal") && !ends.has("o:trav"), "Kabelwege sind keine Geräte");
+  assert.deepEqual(ends.routes.map(({way}) => way), ["duct", "truss"]);
+  let plan = links(emptyPlan(), "dmx", ["o:usb", "f:a"], ["f:a", "f:b"]);
+  // Two lamps on the same truss: recognised without any setting.
+  assert.equal(cableRun(plan.cables[1], ends, room).legs[0].way, "truss");
+  const led = layOverRoutes(plan.cables[0], ends, room), run = cableRun(led, ends, room);
+  assert.ok(led.points.length && run.legs.some(({way}) => way === "duct") && run.legs.some(({way}) => way === "truss"), "erst Kanal, dann Traverse");
+  plan = {...plan, cables: [led, plan.cables[1]]};
+  assert.deepEqual([...cablesOnRoutes(plan, ends, room).values()].map(list => list.map(({name}) => name)), [["D1"], ["D1", "D2"]]);
+  const straight = {...plan.cables[1], points: []}, flat = cableEnds(scene([lamp("a", 1, 1, 1), lamp("b", 5, 1, 1)], []));
+  assert.equal(pathLength(cablePath({...straight, way: "ceiling"}, flat, room)), 12, "4 m hinauf, 4 m hinüber, 4 m hinunter");
+  assert.equal(pathLength(cablePath({...straight, way: "floor"}, flat, room)), 6);
+  assert.equal(pathLength(cablePath({...straight, way: "wall", z: 2}, flat, room)), 6, "eigene Höhe");
+});
+
+test("Jeder Abschnitt behält seine Verlegung, wenn Knicke dazukommen oder verschwinden", () => {
+  const ends = cableEnds(scene([lamp("a", 1, 1, 1), lamp("b", 9, 1, 1)], [])), spot = (x, y) => ({x, y});
+  let plan = links(emptyPlan(), "dmx", ["f:a", "f:b"]);
+  const id = plan.cables[0].id, ways = () => cableRun(plan.cables[0], ends, room).legs.map(({way}) => way);
+  plan = setWay(plan, id, {way: "floor"});
+  plan = bendCable(plan, id, [spot(50, 10)]);
+  assert.deepEqual(ways(), ["floor", "floor"]);
+  plan = setWay(plan, id, {way: "ceiling"}, 1);
+  assert.deepEqual(ways(), ["floor", "ceiling"]);
+  plan = bendCable(plan, id, [spot(30, 20), spot(50, 10)]);
+  assert.deepEqual(ways(), ["floor", "floor", "ceiling"]);
+  plan = bendCable(plan, id, [spot(30, 20)]);
+  assert.deepEqual(ways(), ["floor", "floor"], "der Abschnitt hinter dem gelöschten Knick geht im vorigen auf");
+  plan = setWay(plan, id, {});
+  assert.deepEqual(ways(), ["", ""]);
+  assert.equal(normalizeCable({...plan.cables[0], ways: [{way: "tunnel", z: 900}, {way: "floor"}, {way: "wall"}]}).ways.length, 2, "nur gültige Abschnitte");
+});
+
+test("Feste Gerätekabel verkürzen das Zusatzkabel, Stecker stehen auf der Packliste", () => {
+  const overlays = [thing("powerSocket", "dose", 0, 1), thing("powerSocket", "nah", 4, 1.5)], ends = cableEnds(scene([lamp("a", 4, 1, .3), lamp("b", 8, 1, .3)], overlays));
+  let plan = links(emptyPlan(), "power", ["o:dose", "f:a"], ["f:a", "f:b"]);
+  const free = cableLength(plan.cables[0], ends, room, plan);
+  plan = setLeads(plan, "f:a", [{type: "power", length: 1.5, plug: "schuko"}, {type: "gas", length: 2}, {type: "dmx", length: 900}]);
+  assert.deepEqual(plan.leads, {"f:a": [{type: "power", length: 1.5, plug: "schuko"}]});
+  const with_ = cableLength(plan.cables[0], ends, room, plan);
+  assert.deepEqual([with_.fixed, Math.round((free.needed - with_.needed) * 100) / 100, cableLength(plan.cables[1], ends, room, plan).fixed], [1.5, 1.5, undefined], "nur die Zuleitung ist fest");
+  assert.equal(fixedLeads(setLeads(plan, "f:a", [{type: "power", length: 1.5, count: 2}])).size, 2, "zwei feste Kabel: Zuleitung und Weiterleitung");
+  const near = setLeads(links(emptyPlan(), "power", ["o:nah", "f:a"]), "f:a", [{type: "power", length: 1.5}]);
+  assert.deepEqual([cableLength(near.cables[0], ends, room, near).needed, shoppingList(near, ends, room)], [0, []], "das feste Kabel reicht");
+  assert.ok(!texts(changeCable(plan, plan.cables[0].id, {length: 3}), ends).some(text => /zu kurz/.test(text)), "3 m und 1,5 m fest reichen für 4 m");
+  plan = {...plan, cables: [{...plan.cables[0], plugs: {from: "schuko", to: "powerconIn"}}, {...plan.cables[1], plugs: {from: "powerconIn", to: "schuko", mitte: "x"}}].map(normalizeCable)};
+  plan = changeCable(changeCable(plan, plan.cables[0].id, {length: 5}), plan.cables[1].id, {length: 5});
+  assert.deepEqual(shoppingList(plan, ends, room), [{type: "power", length: 5, count: 2, plugs: {from: "powerconIn", to: "schuko"}}], "Richtung ist egal");
+  assert.equal(plugPair({from: "schuko", to: "powerconIn"}), "Schuko → powerCON blau (Eingang)");
+  assert.equal(normalizeCable({...plan.cables[0], plugs: {from: "constructor", to: "unbekannt"}}).plugs, undefined);
+  for (const type of ["dmx", "power", "network", "audio", "video", "usb", "other"]) assert.ok(plugsFor(type).length >= 5, type);
+  assert.ok(Object.values(cablePlugs).every(({shape, types}) => shape.length && types.length));
+  assert.equal(prunePlan(plan, {fixtures: [{id: "b"}], overlays}), null, "mit dem Gerät verschwinden seine festen Kabel");
+  assert.deepEqual(normalizeCablePlan(JSON.parse(JSON.stringify(plan))), plan);
+});
+
+test("Hinweise: Strom und Signal im selben Kanal, offene Kabel auf dem Boden, Wand nur am Durchbruch", () => {
+  const overlays = [thing("powerSocket", "dose", 1, 5), thing("usbDmxInterface", "usb", 1, 5.2), thing("cableDuct", "kanal", 5, 5, {name: "Kanal"})];
+  Object.assign(overlays[2], objectFromMeters({...objectMeters(overlays[2], room), w: 8}, room));
+  const ends = cableEnds(scene([lamp("a", 9, 5, 1)], overlays));
+  let plan = addCable(links(emptyPlan(), "power", ["o:dose", "f:a"]), {type: "dmx", from: "o:usb", to: "f:a"});
+  plan = {...plan, cables: plan.cables.map(cable => layOverRoutes(cable, ends, room))};
+  assert.ok(cableRun(plan.cables[0], ends, room).legs.some(({way}) => way === "duct"));
+  assert.ok(texts(plan, ends, "info").some(text => /In „Kanal“ liegen Strom und Signalkabel zusammen/.test(text)));
+  assert.ok(texts(setWay(plan, plan.cables[0].id, {way: "floor"}), ends, "info").some(text => /Offen auf dem Boden: S1/.test(text)));
+  // A wall in the way: the cable goes through the opening.
+  const wall = objectFromMeters({...objectMeters(thing("wall", "wand", 5, 4), room), w: 6, d: .2}, room), hole = thing("cablePass", "loch", 7, 4);
+  const behind = cableEnds(scene([lamp("a", 5, 1, 1), lamp("b", 5, 7, 1)], [wall, hole, thing("cableDuct", "k", 9, 9)])), cable = links(emptyPlan(), "dmx", ["f:a", "f:b"]).cables[0];
+  assert.deepEqual(layOverRoutes(cable, behind, room).points.map(({x, y}) => [Math.round(x), Math.round(y)]), [[70, 40]]);
 });

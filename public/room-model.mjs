@@ -14,7 +14,7 @@ export const defaultRoom = Object.freeze({width: 12, depth: 8, height: 6});
  */
 const kind = (label, group, w, d, z, h, shape = "box", material = "box") => ({label, group, w, d, z, h, shape, material});
 export const objectGroups = Object.freeze({
-  building: "Gebäude", stage: "Bühne und Technik", rigging: "Traversen, Strom und DMX", power: "Steckdosen, Strom und Netzwerk", audio: "Ton und Instrumente",
+  building: "Gebäude", stage: "Bühne und Technik", rigging: "Traversen, Strom und DMX", power: "Steckdosen, Strom und Netzwerk", ways: "Kabelwege", audio: "Ton und Instrumente",
   event: "Veranstaltungsausstattung", church: "Kirche", furniture: "Möbel und Ausstattung", people: "Personen und Pflanzen",
   decor: "Dekoration und Kulissen", notes: "Beschriftung und Maße"
 });

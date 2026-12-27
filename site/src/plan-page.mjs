@@ -2,7 +2,8 @@
    senden" returns it. The page is the same for the internet and the local network. */
 import {localize} from "../../public/i18n.mjs";
 import {createStageView, fixtureHeight} from "../../public/stage-view.mjs";
-import {createCableDesk} from "../../public/cable-view.mjs";
+import {createCableDesk, wiringGroups} from "../../public/cable-view.mjs";
+import {routeKinds} from "../../public/cable-ways.mjs";
 import {mountTypes, targetLimit} from "../../public/moving-head-geometry.mjs";
 import {addPlanObject, editPlan, packPlan, planChanges, readPlan, removePlanObject, unpackPlan, withCables} from "../../public/plan-edit.mjs";
 import {alignItems, alignModes, distributeItems, gridSteps, defaultGrid} from "../../public/room-layout.mjs";
@@ -33,7 +34,7 @@ export function editPlanPage({id: relayId, sent, handOver, online = false, reado
   let plan = sent;
   try { const draft = sessionStorage.getItem(draftKey); if (draft) plan = readPlan(JSON.parse(draft)); } catch { plan = sent; }
   const undo = [], redo = [];
-  let selected = null, keys = [], done = readonly, cabling = false;
+  let selected = null, keys = [], done = readonly;
   for (const host of ["tools", "edit", "view", "inspector"]) at(host).replaceChildren();
   const options = {grid: defaultGrid, snap: true, frame: false};
   const chosen = () => keys.length > 1 && keys.includes(selected) ? keys : selected ? [selected] : [];
@@ -79,26 +80,16 @@ export function editPlanPage({id: relayId, sent, handOver, online = false, reado
     keys = [];
     change(list.reduce((next, key) => removePlanObject(next, Number(key.slice(2))), plan));
   };
-  function setCabling(on) {
-    cabling = on;
-    cables.clear();
-    cables.renderBar();
-    cables.bar.hidden = !on;
-    cableMode.setAttribute("aria-pressed", String(on));
-    if (on) { selected = null; keys = []; if (tools.mode() !== "2d") void tools.select("2d"); }
-    draw();
-    inspect();
-  }
 
   const view = createStageView(at("view"), {editable: () => !done, cables: cables.hooks,
-    onSelect: (key, all) => { if (key) cables.dropChoice(); selected = key; keys = all; draw(); inspect(); },
+    onSelect: (key, all) => { cables.dropChoice(); selected = key; keys = all; draw(); inspect(); },
     onChange: (key, values) => change(editPlan(plan, key, values)), onMove: move,
     onKey: (event, key) => {
       const command = event.ctrlKey || event.metaKey;
       if (command && event.key.toLowerCase() === "z") { event.preventDefault(); step(event.shiftKey ? redo : undo, event.shiftKey ? undo : redo); return; }
       if (command && event.key.toLowerCase() === "a") { event.preventDefault(); view.selectAll(); return; }
-      if (cabling && event.key === "Escape" && cables.escape()) return event.preventDefault();
-      if (event.key === "Delete" || event.key === "Backspace") { event.preventDefault(); if (!(cabling && cables.removeChosen())) removeObjects(); return; }
+      if (event.key === "Escape" && cables.escape()) return event.preventDefault();
+      if (event.key === "Delete" || event.key === "Backspace") { event.preventDefault(); if (!cables.removeChosen()) removeObjects(); return; }
       const arrow = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]}[event.key];
       if (!key || !arrow) return;
       event.preventDefault();
@@ -108,8 +99,8 @@ export function editPlanPage({id: relayId, sent, handOver, online = false, reado
   const items = () => chosen().map(key => ({...view.itemMeters(key), key})).filter(item => !item.locked);
   const tools = planTools(at("tools"), {view, editing: true, onChange: draw});
   function draw() {
-    const wires = cabling || plan.cablePlan && !tools?.settings.layers.cables?.hidden ? cables.drawing() : null;
-    view.update({room: plan.room, fixtures: plan.fixtures, overlays: objects(), cables: cabling ? wires : wires && {...wires, tool: null, selected: null},
+    const wires = tools?.settings.layers.cables?.hidden ? null : cables.drawing();
+    view.update({room: plan.room, fixtures: plan.fixtures, overlays: objects(), cables: wires,
       outputs: new Map(), targets: plan.targets, options: {...options, addresses: tools?.settings.addresses, layers: tools?.settings.layers ?? {}, edit: true},
       selected, selection: chosen().length > 1 ? chosen() : []});
     back.disabled = done || !undo.length;
@@ -147,6 +138,7 @@ export function editPlanPage({id: relayId, sent, handOver, online = false, reado
     if (online) {
       // Nothing can be changed while the plan is on its way; it may come back with the changes of others.
       done = true;
+      cables.clear();
       say("Wird gespeichert …");
       draw();
       try {
@@ -155,7 +147,7 @@ export function editPlanPage({id: relayId, sent, handOver, online = false, reado
         plan = sent = saved;
         try { sessionStorage.removeItem(draftKey); } catch { /* Nothing stored. */ }
         say(skipped.length ? `Gespeichert. Nicht übernommen, weil inzwischen von jemand anderem geändert: ${skipped.join(", ")}.`
-          : merged ? "Gespeichert, zusammen mit Änderungen, die inzwischen dazugekommen sind." : "Gespeichert. In PGB Light holst du die Änderungen unter „Bühne und Raum“ mit „Online-Plan …“.");
+          : merged ? "Gespeichert, zusammen mit Änderungen, die inzwischen dazugekommen sind." : "Gespeichert. In PGB Light holst du die Änderungen unter „Bühne und Kabel“ mit „Online-Plan …“.");
       } catch (error) { say(error.message); }
       done = false;
       draw();
@@ -171,20 +163,24 @@ export function editPlanPage({id: relayId, sent, handOver, online = false, reado
     draw();
     inspect();
   }, "primary");
-  const cableMode = button("Kabelplan", () => setCabling(!cabling));
-  cableMode.setAttribute("aria-pressed", "false");
   const add = document.createElement("select");
   add.setAttribute("aria-label", localize("Objekt hinzufügen"));
-  add.append(new Option(localize("+ Objekt …"), ""), ...Object.entries(objectGroups).map(([group, label]) => {
+  const wired = new Set(Object.values(wiringGroups).flat());
+  add.append(new Option(localize("+ Hinzufügen …"), ""), ...[...Object.entries(wiringGroups), ...Object.entries(objectGroups).map(([group, label]) => [label, objectKindIds.filter(kind => objectKinds[kind].group === group && !wired.has(kind))])].filter(([, kinds]) => kinds.length).map(([label, kinds]) => {
     const box = document.createElement("optgroup");
     box.label = localize(label);
-    box.append(...objectKindIds.filter(kind => objectKinds[kind].group === group).map(kind => new Option(localize(objectKinds[kind].label), kind)));
+    box.append(...kinds.map(kind => new Option(localize(objectKinds[kind].label), kind)));
     return box;
   }));
   add.addEventListener("change", () => { const kind = add.value; add.value = ""; if (kind) addObject(kind); });
-  at("edit").append(cableMode, ...(readonly ? [] : [add, back, again, frame, snap, target, send]));
+  const more = el("details", "", "plan-layers");
+  more.append(el("summary", "Mehr"), ...[frame, target, snap].map(node => { const line = el("div", "", "plan-layer"); line.append(node); return line; }));
+  at("edit").append(...(readonly ? [] : [add, back, again, more, send]));
   at("edit").after(cables.bar);
-  cables.bar.hidden = true;
+  cables.renderBar();
+  const kinds = el("div", "", "plan-layer");
+  kinds.append(...cables.displayNodes());
+  at("tools").querySelector(".plan-layers").append(kinds);
 
   function field(label, value, {min = 0, max, stepSize = 0.1, unit = "m", hint = ""} = {}, apply) {
     const wrap = document.createElement("label");
@@ -196,8 +192,7 @@ export function editPlanPage({id: relayId, sent, handOver, online = false, reado
   function inspect() {
     const host = at("inspector");
     const all = chosen();
-    if (!all.length && cabling) return host.replaceChildren(...(cables.cableNodes() ?? cables.overviewNodes()));
-    if (!all.length) return host.replaceChildren(el("h2", "Nichts ausgewählt"), el("p", "Tippe auf ein Gerät, ein Objekt oder einen Zielpunkt. Ziehen verschiebt es.", "hint"));
+    if (!all.length) return host.replaceChildren(...(cables.cableNodes() ?? [el("h2", "Nichts ausgewählt"), el("p", "Tippe auf ein Gerät, ein Objekt oder einen Zielpunkt. Ziehen verschiebt es.", "hint"), ...cables.overviewNodes()]));
     if (all.length > 1) {
       const list = items();
       const grid = el("div", "", "plan-buttons");
@@ -245,7 +240,8 @@ export function editPlanPage({id: relayId, sent, handOver, online = false, reado
       if (item.locked) for (const node of nodes.slice(1)) node.querySelector("input").disabled = true;
     }
     if (key.startsWith("o:") && !plan.overlays[Number(key.slice(2))].locked && !done) nodes.push(button("Objekt löschen", removeObjects));
-    host.replaceChildren(named("h2", title), ...(cabling ? cables.deviceNodes(key) : []), ...nodes);
+    const wiring = cables.deviceNodes(key), kind = key.startsWith("o:") ? plan.overlays[Number(key.slice(2))].kind : "";
+    host.replaceChildren(named("h2", title), ...(wired.has(kind) || routeKinds[kind] ? [...wiring, ...nodes] : [...nodes, ...wiring]));
   }
 
   for (const id of ["tools", "edit", "work", "help"]) at(id).hidden = false;
