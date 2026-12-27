@@ -13,7 +13,7 @@ function versionDifferences(previous,current) {
   const rows=[];
   const fields={projectName:"Projektname",fixtures:"Geräte und Patch",universes:"Universen",catalogue:"Profilversionen",
     cues:"Szenen der gewählten Cue-Liste",cueLists:"Weitere Cue-Listen",cueListName:"Cue-Liste",presets:"Presets",
-    overlays:"Bühnenobjekte",macros:"Programmiermakros",shortcutProfile:"Tastenprofil",musicShow:"Musikshow und Zeitachse"};
+    overlays:"Bühnenobjekte",cablePlan:"Kabelplan",macros:"Programmiermakros",shortcutProfile:"Tastenprofil",musicShow:"Musikshow und Zeitachse"};
   const text=value=>value===undefined?"Nicht vorhanden":JSON.stringify(value,null,2);
   for (const [field,label] of Object.entries(fields)) {
     const before=previous[field],after=current[field];

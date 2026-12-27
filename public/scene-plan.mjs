@@ -1,6 +1,7 @@
 // Online scene plan: what the app hands to the web page, how a fixture's basic values are read and
 // changed there, what a scene looks like, and how two versions of a plan are brought together.
 // Used by the app and by site/szenenplan. Never writes DMX.
+import {documentedWatts} from "./cable-plan.mjs";
 import {fixtureOptics, frameDetails} from "./fixture-optics.mjs";
 import {headReading} from "./moving-head-aim.mjs";
 import {bindDefinition, profileKey, profileMode} from "./patch-model.mjs";
@@ -149,7 +150,7 @@ export function applyLook(light, fixture, patch) {
 const profileId = fixture => `${profileKey(fixture.profileRef.id, fixture.profileRef.revision)}:${fixture.profileRef.modeId}`;
 
 /** Upload from the app: scenes as before, plus groups, room and the used modes for the preview. */
-export function scenePlanExport({fixtures, scenes, projectName = "", room, overlays = [], targets = [], typeOf, addressOf = () => ""}) {
+export function scenePlanExport({fixtures, scenes, projectName = "", room, overlays = [], targets = [], cablePlan = null, typeOf, addressOf = () => ""}) {
   const profiles = {};
   for (const fixture of fixtures) {
     const mode = fixture.profileRef && profileMode(fixture);
@@ -159,12 +160,12 @@ export function scenePlanExport({fixtures, scenes, projectName = "", room, overl
   }
   const drawing = fixtures.map(fixture => {
     const {angle, length, segments} = fixtureOptics(fixture, typeOf(fixture));
-    return {...fixture, short: fixture.shortName || fixture.number || "", type: typeOf(fixture), address: addressOf(fixture), angle, length, segments};
+    return {...fixture, short: fixture.shortName || fixture.number || "", type: typeOf(fixture), address: addressOf(fixture), angle, length, segments, universe: fixture.universe, watts: documentedWatts(fixture) ?? undefined};
   });
   return {
     fixtures: fixtures.map(fixture => ({id: fixture.id, name: fixture.name, profile: fixture.profile, ...(fixture.profileRef ? {profileRef: fixture.profileRef} : {}), x: fixture.x, y: fixture.y,
       groups: fixture.groups ?? [], capabilities: ["level", "color", "pan", "tilt", "zoom", "gobo", "shutter"].filter(property => supports(fixture, property))})),
-    scenes, profiles, stage: planCopy({projectName, room, fixtures: drawing, overlays, targets})
+    scenes, profiles, stage: planCopy({projectName, room, fixtures: drawing, overlays, targets, cablePlan})
   };
 }
 

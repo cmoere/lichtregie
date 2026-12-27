@@ -39,7 +39,7 @@ export function frontView(host, controller, {fixtureHeight, fixtureBeam, fixture
     return [point.x / scale, -point.y / scale];
   };
 
-  function render({room, fixtures, overlays, outputs, selected, targets = [], aims = [], options = {}}) {
+  function render({room, fixtures, overlays, outputs, selected, targets = [], aims = [], options = {}, cables = null}) {
     const chosen = new Set(controller.selection());
     const mark = key => (chosen.has(key) ? " is-selected" : "") + (controller.layer(key).locked ? " is-layer-locked" : "");
     scale = 1000 / Math.max(room.width, room.height * 1.6);
@@ -58,7 +58,7 @@ export function frontView(host, controller, {fixtureHeight, fixtureBeam, fixture
     // Farther objects first; fixtures are always on top.
     overlays.map((item, index) => ({item, index, m: objectMeters(item, room), info: objectKinds[item.kind] ?? objectKinds.box}))
       // The wall on the audience side would hide the whole room.
-      .filter(({info, m}) => info.group !== "notes" && !(info.group === "building" && m.cy > room.depth - 1)).sort((a, b) => a.m.cy - b.m.cy).forEach(({item, index, m, info}) => {
+      .filter(({item, info, m}) => !item.ghost && info.group !== "notes" && !(info.group === "building" && m.cy > room.depth - 1)).sort((a, b) => a.m.cy - b.m.cy).forEach(({item, index, m, info}) => {
         const angle = m.rotation * Math.PI / 180;
         const w = (Math.abs(m.w * Math.cos(angle)) + Math.abs(m.d * Math.sin(angle))) * scale;
         const key = `o:${index}`;
@@ -95,6 +95,14 @@ export function frontView(host, controller, {fixtureHeight, fixtureBeam, fixture
         const outline = hull([[x - half, up], [x + half, up], ...light.area.points.map(([right]) => [right, 0])]);
         add(layer, "polygon", {points: outline.map(([right, top]) => `${((right + room.width / 2) * scale).toFixed(1)},${(-top * scale).toFixed(1)}`).join(" "), class: "lit-area"});
       }
+    }
+    for (const item of cables?.items ?? []) {
+      const line = add(svg, "g", {class: "cable" + (item.id === cables.selected ? " is-selected" : ""), "data-cable": item.id});
+      line.style.setProperty("--cable", item.color);
+      const d = item.path.map(([x, , z], index) => `${index ? "L" : "M"}${(x * scale).toFixed(1)} ${(-z * scale).toFixed(1)}`).join("");
+      add(line, "title", {}, item.title);
+      add(line, "path", {d, class: "cable-shade"});
+      add(line, "path", {d, class: "cable-line"});
     }
     for (const fixture of fixtures) {
       const key = `f:${fixture.id}`;

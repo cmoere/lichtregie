@@ -97,6 +97,17 @@ const colorOf = output => {
 const css = rgb => `rgb(${rgb.map(value => Math.round(value)).join(",")})`;
 const metres = value => `${(Math.round(value * 100) / 100).toLocaleString("de-DE")} m`;
 
+/** Signs of the small boxes on the plan: [drawing, colour]. */
+const power = "#ff9d3c", signal = "#9b7bff", net = "#37b6e6";
+export const powerSigns = {
+  powerSocket: ["M-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0M-3 0h.1M3 0h.1", power], floorSocket: ["M-7-7h14v14h-14zM-3 0h.1M3 0h.1", power], ceeSocket: ["M-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0M0-3h.1M-3 2h.1M3 2h.1", "#ff5f57"],
+  fuseBox: ["M-7-7h14v14h-14zM1-5l-4 6h6l-4 5", power], multiSocket: ["M-8-4h16v8h-16zM-4 0h.1M0 0h.1M4 0h.1", power], dimmerPack: ["M-8-5h16v10h-16zM-4-1v3M0-2v3M4 0v2", power],
+  dmxWall: ["M-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0M-3-1h.1M3-1h.1M0 3h.1", signal], wirelessDmx: ["M0 1v6M-4-3a5.5 5.5 0 0 1 8 0M-7-6a10 10 0 0 1 14 0M0 0h.1", signal],
+  powerDistro: ["M-8-6h16v12h-16zM-4-2h.1M0-2h.1M4-2h.1M-4 2h8", power], usbDmxInterface: ["M-8-5h16v10h-16zM-4-2v4M0 0h.1M4-2v4", signal], dmxNode: ["M-8-5h16v10h-16zM-5 0h2M-1 0h2M3 0h2", signal],
+  dmxSplitter: ["M-8 0h5M-3 0l5-6h6M-3 0h11M-3 0l5 6h6", signal], usbExtenderSender: ["M-7 0h12M1-4l4 4-4 4", "#c98a5e"], usbExtenderReceiver: ["M7 0h-12M-1-4l-4 4 4 4", "#c98a5e"], lightComputer: ["M-7-6h14v9h-14zM-3 7h6", "#a7afba"],
+  networkSocket: ["M-7-7h14v14h-14zM-4 4v-6h2v-2h4v2h2v6z", net], networkSwitch: ["M-8-4h16v8h-16zM-5 1h2M-1 1h2M3 1h2", net], router: ["M-8 1h16v6h-16zM-5 1v-7M5 1v-7M-4 4h.1", net]
+};
+
 /* ---------- 2D: true-to-scale top view ---------- */
 function topView(host, controller) {
   const svg = document.createElementNS(svgNS, "svg");
@@ -186,6 +197,7 @@ function topView(host, controller) {
     add(svg, "text", {x: width / 2, y: depth + 30, class: "edge"}, `Vorne / Publikum · Raum ${metres(room.width)} × ${metres(room.depth)} · Höhe ${metres(room.height)}`);
     add(svg, "text", {x: width / 2, y: -26, class: "edge"}, "Hinten / Altar · Bühne");
     overlays.forEach((item, index) => {
+      if (item.ghost) return;
       const m = objectMeters(item, room);
       const key = `o:${index}`;
       if (!shown(key)) return;
@@ -218,6 +230,14 @@ function topView(host, controller) {
         add(group, "rect", {x: -W / 2, y: -D / 2, width: W, height: D, class: "hit"});
         drawOutline(add, group, info.model, "top", W, D, m.color);
         if (item.name && (selected === key || W >= 48)) add(group, "text", {x: 0, y: D / 2 + 13, class: "object-name prop-name"}, item.name);
+      } else if (shape === "prop" && powerSigns[item.kind] && Math.max(W, D) < 34) {
+        // Sockets are tiny: a clear sign stands for them, the real size is kept.
+        const [label, tone] = powerSigns[item.kind];
+        const sign = add(group, "g", {transform: `rotate(${-m.rotation})`, class: "power-sign"});
+        sign.style.setProperty("--cable", tone);
+        add(sign, "rect", {x: -12, y: -12, width: 24, height: 24, rx: 6});
+        add(sign, "path", {d: label});
+        if (item.name && selected === key || item.circuit) add(sign, "text", {x: 0, y: 25, class: "object-name prop-name", "data-localized": ""}, item.circuit || item.name);
       } else if (shape === "prop") {
         add(group, "rect", {x:-W/2,y:-D/2,width:W,height:D,class:"hit"});
         for (const {tag,attrs,tone} of propFootprint(info.parts,W,D)) {
@@ -282,6 +302,9 @@ function topView(host, controller) {
         ry: radius * (beam.hit ? Math.min(1.6, 1 / Math.max(0.4, -beam.dir[1])) : 1), fill: `url(#pgb-pool-${index})`});
     });
     const size = Math.max(14, Math.min(22, scale * 0.35));
+    host.classList.toggle("is-cabling", Boolean(data.cables && controller.cables && controller.editable));
+    host.classList.toggle("is-laying", Boolean(data.cables?.tool));
+    if (data.cables) renderCables(data);
     // Lit area of the selected fixtures, computed from height, direction and beam angle (preview only).
     if (options.lit !== false) {
       const lit = fixtures.filter(fixture => chosen.has(`f:${fixture.id}`) && shown(`f:${fixture.id}`)).slice(0, 24);
@@ -344,6 +367,7 @@ function topView(host, controller) {
       add(group, "text", {y: below + 13, class: "label", "data-localized": ""}, fixture.short || fixture.name);
       if (options.addresses && fixture.address) add(group, "text", {y: below + 25, class: "label address"}, fixture.address);
     });
+    if (data.cables) renderCableTools(data);
     for (const {axis, at} of data.guides ?? []) {
       add(svg, "line", axis === "x" ? {x1: at * scale, y1: 0, x2: at * scale, y2: depth, class: "guide"} : {x1: 0, y1: at * scale, x2: width, y2: at * scale, class: "guide"});
     }
@@ -354,6 +378,124 @@ function topView(host, controller) {
     }
   }
 
+  /* Cables: lines between the devices. While a cable type is chosen, clicks connect devices. */
+  let laying = null, bending = null;
+  const cableShift = type => (["dmx", "power", "network", "audio", "video", "usb", "other"].indexOf(type) - .5) * 2.6;
+  const flat = (points, shift = 0) => points.map(([x, y], index) => `${index ? "L" : "M"}${(x * scale + shift).toFixed(1)} ${(y * scale + shift).toFixed(1)}`).join("");
+  /** Middle of a device, also while it is being dragged. */
+  const middle = ({room, fixtures, overlays}, key) => {
+    if (key.startsWith("o:")) { const m = objectMeters(overlays[Number(key.slice(2))], room); return [m.cx, m.cy]; }
+    const fixture = fixtures.find(item => `f:${item.id}` === key);
+    return [fixture.x / 100 * room.width, fixture.y / 100 * room.depth];
+  };
+  function renderCables(data) {
+    const {cables} = data;
+    const layer = add(svg, "g", {class: "cables"});
+    for (const item of cables.items) {
+      const bends = bending?.id === item.id ? bending.points : item.bends, points = [middle(data, item.from), ...bends, middle(data, item.to)], shift = cableShift(item.type), d = flat(points, shift);
+      const group = add(layer, "g", {class: "cable" + (item.id === cables.selected ? " is-selected" : ""), "data-cable": item.id});
+      group.style.setProperty("--cable", item.color);
+      add(group, "title", {}, item.title);
+      add(group, "path", {d, class: "cable-hit"});
+      add(group, "path", {d, class: "cable-shade"});
+      add(group, "path", {d, class: "cable-line"});
+      if (!item.label) continue;
+      // The name stands in the middle of the longest straight part.
+      let best = 0, long = -1;
+      for (let index = 1; index < points.length; index++) { const far = Math.hypot(points[index][0] - points[index - 1][0], points[index][1] - points[index - 1][1]); if (far > long) { long = far; best = index; } }
+      if (long * scale < 34 && item.id !== cables.selected) continue;
+      const x = (points[best][0] + points[best - 1][0]) / 2 * scale + shift, y = (points[best][1] + points[best - 1][1]) / 2 * scale + shift, wide = item.label.length * 6.2 + 8;
+      add(group, "rect", {x: x - wide / 2, y: y - 7.5, width: wide, height: 15, rx: 4, class: "cable-tag"});
+      add(group, "text", {x, y: y + 3.6, class: "cable-name", "data-localized": ""}, item.label);
+    }
+  }
+  function renderCableTools(data) {
+    const {cables} = data;
+    const item = !cables.tool && controller.editable && cables.items.find(({id}) => id === cables.selected);
+    if (item) {
+      const bends = bending?.id === item.id ? bending.points : item.bends, points = [middle(data, item.from), ...bends, middle(data, item.to)], shift = cableShift(item.type);
+      const group = add(svg, "g", {class: "cable-bends"});
+      group.style.setProperty("--cable", item.color);
+      for (let index = 1; index < points.length; index++) if (Math.hypot(points[index][0] - points[index - 1][0], points[index][1] - points[index - 1][1]) * scale > 40) {
+        add(group, "circle", {cx: (points[index][0] + points[index - 1][0]) / 2 * scale + shift, cy: (points[index][1] + points[index - 1][1]) / 2 * scale + shift, r: 6, class: "cable-new", "data-new-bend": index - 1});
+      }
+      bends.forEach(([x, y], index) => add(group, "circle", {cx: x * scale + shift, cy: y * scale + shift, r: 7, class: "cable-bend", "data-bend": index}));
+    }
+    if (laying) {
+      const type = cables.tool, start = controller.itemMeters(laying.from), group = add(svg, "g", {class: "cable is-laying"});
+      group.style.setProperty("--cable", laying.color);
+      add(group, "path", {d: flat([[start.cx, start.cy], ...laying.points, laying.over ? [controller.itemMeters(laying.over).cx, controller.itemMeters(laying.over).cy] : laying.at], cableShift(type)), class: "cable-line"});
+      for (const key of [laying.from, laying.over].filter(Boolean)) { const m = controller.itemMeters(key); add(group, "circle", {cx: m.cx * scale, cy: m.cy * scale, r: 20, class: "cable-end"}); }
+    }
+  }
+  const deviceAt = event => document.elementsFromPoint(event.clientX, event.clientY).map(node => node.closest?.("[data-key]")?.dataset.key).find(key => key && controller.cables.can(key)) ?? null;
+  const gridPoint = event => {
+    const [x, y] = toPoint(event), {grid: size, snap: sticks} = controller.options(), step = event.altKey || sticks === false || !size ? .05 : Math.min(size, .5), {room} = controller.data();
+    return [Math.min(room.width, Math.max(0, Math.round(x / step) * step)), Math.min(room.depth, Math.max(0, Math.round(y / step) * step))];
+  };
+  const stopLaying = () => { if (laying || bending) { laying = null; bending = null; controller.redraw(); } };
+  svg.addEventListener("pointerdown", event => {
+    const {cables} = controller.data();
+    if (!cables || !controller.cables || event.button !== 0 || !controller.editable || event.pointerType === "touch" && !event.isPrimary) return;
+    const own = () => { event.stopImmediatePropagation(); event.preventDefault(); svg.focus({preventScroll: true}); };
+    if (!cables.tool) {
+      const bend = event.target.closest("[data-bend],[data-new-bend]"), line = event.target.closest("[data-cable]");
+      const item = cables.items.find(({id}) => id === (bend ? cables.selected : line?.dataset.cable));
+      if (!item) return;
+      own();
+      if (!bend) { controller.cables.choose(item.id); return; }
+      const points = item.bends.map(point => [...point]);
+      let index = Number(bend.dataset.bend);
+      if (bend.dataset.newBend !== undefined) { index = Number(bend.dataset.newBend); points.splice(index, 0, gridPoint(event)); }
+      bending = {id: item.id, points, index, pointer: event.pointerId, moved: false, fresh: bend.dataset.newBend !== undefined};
+      svg.setPointerCapture(event.pointerId);
+      return;
+    }
+    const key = deviceAt(event);
+    if (!laying && !key) return;
+    own();
+    if (!laying) { laying = {from: key, points: [], at: toPoint(event), over: null, pointer: event.pointerId, down: [event.clientX, event.clientY], color: cables.color}; svg.setPointerCapture(event.pointerId); controller.redraw(); return; }
+    if (key && key !== laying.from) { const done = laying; laying = null; controller.cables.connect(done.from, key, done.points); return; }
+    if (!key) laying.points.push(gridPoint(event));
+    laying.at = toPoint(event);
+    controller.redraw();
+  });
+  svg.addEventListener("pointermove", event => {
+    if (bending?.pointer === event.pointerId) {
+      event.stopImmediatePropagation();
+      bending.points[bending.index] = gridPoint(event);
+      bending.moved = true;
+      controller.redraw();
+      return;
+    }
+    if (!laying) return;
+    if (!controller.data().cables?.tool) { laying = null; return; }
+    event.stopImmediatePropagation();
+    laying.at = toPoint(event);
+    const over = deviceAt(event);
+    laying.over = over && over !== laying.from ? over : null;
+    if (laying.down && Math.hypot(event.clientX - laying.down[0], event.clientY - laying.down[1]) > 8) laying.dragged = true;
+    controller.redraw();
+  });
+  svg.addEventListener("pointerup", event => {
+    if (bending?.pointer === event.pointerId) {
+      event.stopImmediatePropagation();
+      const done = bending;
+      bending = null;
+      // A click on a bend removes it.
+      if (!done.moved && !done.fresh) done.points.splice(done.index, 1);
+      controller.cables.bend(done.id, done.points);
+      return;
+    }
+    if (!laying || laying.pointer !== event.pointerId || !laying.down) return;
+    event.stopImmediatePropagation();
+    const key = deviceAt(event), dragged = laying.dragged;
+    laying.down = null;
+    if (!dragged) return;
+    if (key && key !== laying.from) { const done = laying; laying = null; controller.cables.connect(done.from, key, done.points); }
+    else if (!key) { laying.points.push(gridPoint(event)); controller.redraw(); }
+  });
+  svg.addEventListener("pointercancel", stopLaying);
   // Two fingers move and zoom the view, also above objects; a started drag is taken back.
   const fingers = new Map();
   let pinch = null;
@@ -485,6 +627,8 @@ function topView(host, controller) {
   }, {passive: false});
   svg.addEventListener("dblclick", event => { if (!event.target.closest("[data-key]")) { zoom = 1; pan = [0, 0]; applyView(); } });
   svg.addEventListener("keydown", event => {
+    if (event.key === "Escape" && (laying || bending)) { event.preventDefault(); event.stopPropagation(); stopLaying(); return; }
+    if (event.key === "Backspace" && laying?.points.length) { event.preventDefault(); laying.points.pop(); controller.redraw(); return; }
     if ((event.key === "+" || event.key === "=") && !event.metaKey && !event.ctrlKey) { event.preventDefault(); zoomAt(1.25); return; }
     if (event.key === "-" && !event.metaKey && !event.ctrlKey) { event.preventDefault(); zoomAt(0.8); return; }
     if (event.key === "0" && !event.metaKey && !event.ctrlKey) { event.preventDefault(); zoom = 1; pan = [0, 0]; applyView(); return; }
@@ -887,7 +1031,7 @@ async function perspectiveView(host, controller) {
     if (nextKey !== roomKey) { roomKey = nextKey; buildShell(); view = home(); }
     clear(dynamic);
     data.overlays.forEach((item, index) => {
-      if (item.hidden3d || controller.layer(`o:${index}`).hidden) return;
+      if (item.hidden3d || item.ghost || controller.layer(`o:${index}`).hidden) return;
       const group = objectMesh(item);
       if (!controller.layer(`o:${index}`).locked) group.userData.key = `o:${index}`;
       if (data.selected === `o:${index}`) {
@@ -971,6 +1115,17 @@ async function perspectiveView(host, controller) {
         }
       }
       dynamic.add(group);
+    }
+    for (const item of data.cables?.items ?? []) {
+      const chosen = item.id === data.cables.selected, wire = new THREE.MeshStandardMaterial({color: new THREE.Color(item.color), emissive: new THREE.Color(item.color), emissiveIntensity: chosen ? .9 : .35, roughness: .6});
+      const way = item.path.map(([x, y, z]) => new THREE.Vector3(x - room.width / 2, Math.max(.02, z), y - room.depth / 2)).filter((point, index, all) => !index || point.distanceTo(all[index - 1]) > .001);
+      for (let index = 1; index < way.length; index++) {
+        const long = way[index].distanceTo(way[index - 1]), piece = new THREE.Mesh(new THREE.CylinderGeometry(chosen ? .035 : .02, chosen ? .035 : .02, long + .02, 8), wire);
+        piece.position.lerpVectors(way[index - 1], way[index], .5);
+        piece.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), way[index].clone().sub(way[index - 1]).normalize());
+        piece.raycast = () => {};
+        dynamic.add(piece);
+      }
     }
     for (const target of data.targets ?? []) {
       const key = `t:${target.id}`;
@@ -1092,7 +1247,7 @@ async function perspectiveView(host, controller) {
  * With editable: true (or a function that returns true) objects and fixtures can be selected and
  * dragged; onSelect(key, keys), onChange(key, metres) and onMove([{key, cx, cy}]) report it (key "o:<index>" for objects, "f:<fixture id>" for fixtures, "t:<target id>" for aiming points).
  */
-export function createStageView(host, {onError, editable = false, onSelect, onChange, onMove, onKey} = {}) {
+export function createStageView(host, {onError, editable = false, onSelect, onChange, onMove, onKey, cables = null} = {}) {
   let mode = null;
   let renderer = null;
   let last = {room: normalizeRoom(), fixtures: [], overlays: [], outputs: new Map(), targets: [], aims: [], options: {}, selected: null};
@@ -1138,6 +1293,9 @@ export function createStageView(host, {onError, editable = false, onSelect, onCh
   const controller = {
     get editable() { return typeof editable === "function" ? editable() : editable; },
     options: () => last.options,
+    /** Cable plan: {can(key), connect(from, to, points), bend(id, points), choose(id)}; the drawing data comes with update(). */
+    cables,
+    data: () => last,
     layer,
     selection,
     select(key) { setSelection(key ? [key] : []); },
@@ -1212,7 +1370,7 @@ export function createStageView(host, {onError, editable = false, onSelect, onCh
     update(data) {
       last = {room: normalizeRoom(data.room), fixtures: data.fixtures ?? [], overlays: data.overlays ?? [], outputs: data.outputs ?? new Map(),
         targets: data.targets ?? [], aims: data.aims ?? [], options: data.options ?? {}, selected: data.selected === undefined ? last.selected : data.selected,
-        selection: data.selection ?? (data.selected === undefined ? last.selection : [])};
+        selection: data.selection ?? (data.selected === undefined ? last.selection : []), cables: data.cables ?? null};
       if (!preview) renderer?.render(last);
     },
     select(key, keys = []) { last = {...last, selected: key, selection: keys}; renderer?.render(last); },

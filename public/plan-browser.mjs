@@ -105,7 +105,7 @@ export function createPlanBrowser({request, getProject, apply, openCloud, notify
     }, 3000);
   }
 
-  function review(current, plan) {
+  function review(current, plan, applied = () => {}) {
     const {status, body, actions} = shell("Änderungen aus dem Browser");
     const {project} = getProject();
     let merged;
@@ -121,14 +121,15 @@ export function createPlanBrowser({request, getProject, apply, openCloud, notify
     status.textContent = merged.count ? "Prüfe die Liste. Szenen und DMX-Werte bleiben unverändert." : "Es gibt nichts zu übernehmen.";
     const list = el("ul", "", "pgb-ai-findings");
     const row = (kind, name) => { const item = el("li"); const label = el("strong", name); label.dataset.localized = ""; item.append(label, el("small", kind)); return item; };
-    list.append(...merged.fixtures.map(item => row("Gerät", item.name)), ...merged.overlays.map(item => row("Objekt", item.to.name || item.to.kind)),
+    list.append(...merged.fixtures.map(item => row("Gerät", item.name)), ...merged.overlays.map(item => row(item.to ? "Objekt" : "Objekt gelöscht", (item.to ?? item.from).name || (item.to ?? item.from).kind)),
+      ...merged.added.map(item => row("Neues Objekt", item.name || item.kind)), ...merged.cables.map(({from, to}) => row(!to ? "Kabel gelöscht" : from ? "Kabel" : "Neues Kabel", (to ?? from).name)), ...(merged.cableData ? [row("Kabelplan", "Leistungen und Reserve")] : []),
       ...merged.targets.map(item => row(item.from ? "Zielpunkt" : "Neuer Zielpunkt", item.to.name)));
     body.append(list);
     if (merged.skipped.length) body.append(el("p", `Nicht übernommen, weil inzwischen am PC geändert: ${merged.skipped.join(", ")}.`));
     actions.append(button(merged.count ? "Verwerfen" : "Schließen", hide));
     if (merged.count) actions.append(button("Übernehmen", () => {
-      try { apply(merged); hide(); } catch (error) { status.textContent = error.message; }
+      try { apply(merged); hide(); applied(); } catch (error) { status.textContent = error.message; }
     }, "lk-primary"));
   }
-  return {open, close() { stop(); hide(); }};
+  return {open, review, close() { stop(); hide(); }};
 }

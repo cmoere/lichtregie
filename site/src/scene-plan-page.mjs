@@ -120,7 +120,7 @@ export function openScenePlan(host, message, transport) {
       frame = 0;
       if (!view.mode) return;
       const keys = chosen.group === "all" ? [] : members().map(({fixture}) => `f:${fixture.id}`);
-      view.update({room: plan.stage?.room, fixtures, overlays: plan.stage?.overlays ?? [], targets: [], outputs: scene() ? sceneOutputs(fixtures, scene().lights) : new Map(),
+      view.update({room: plan.stage?.room, fixtures, overlays: (plan.stage?.overlays ?? []).filter(Boolean), targets: [], outputs: scene() ? sceneOutputs(fixtures, scene().lights) : new Map(),
         selected: keys[0] ?? null, selection: keys.length > 1 ? keys : []});
     });
   }

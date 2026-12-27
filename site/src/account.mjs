@@ -1,0 +1,126 @@
+/* Sign-in for the pages with an account: "Mit PGB Light Software anmelden" hands over the sign-in of
+   the app on this computer, e-mail and password work everywhere. */
+import {deleteApp, initializeApp} from "firebase/app";
+import {getAuth, initializeAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, updateCurrentUser} from "firebase/auth";
+import {deleteDoc, doc, getDoc} from "firebase/firestore/lite";
+import {localize} from "../../public/i18n.mjs";
+import {openText, photoToken} from "../../public/photo-envelope.mjs";
+import {app, db, firebaseConfig, sha256} from "./firebase-web.mjs";
+import {button, el} from "./plan-tools.mjs";
+
+export const auth = getAuth(app);
+const orgKey = "pgb-plan-org";
+const stored = () => { try { return localStorage.getItem(orgKey) || ""; } catch { return ""; } };
+const store = value => { try { localStorage.setItem(orgKey, value); } catch { /* Only for this visit. */ } };
+const expired = "Diese Anmeldung ist abgelaufen oder wurde schon benutzt. Drücke noch einmal auf „Mit PGB Light Software anmelden“.";
+
+/** Reads the hand-over named in the address, signs in with it and deletes it. */
+async function takeHandover(token) {
+  const reference = doc(db, "pgbLightRelay", await sha256(token));
+  let head;
+  try { head = (await getDoc(reference)).data(); } catch { throw Error("Keine Verbindung. Prüfe die Internetverbindung und versuche es erneut."); }
+  if (!head || head.expiresAt?.toMillis() < Date.now()) throw Error(expired);
+  let user, organization;
+  try { ({user, organization} = JSON.parse(await openText(token, JSON.parse(head.open).account, "account"))); } catch { throw Error(expired); }
+  if (auth.currentUser && auth.currentUser.uid !== user.uid && !confirm(localize(`Hier ist ${auth.currentUser.email} angemeldet. Zu ${user.email} wechseln?`))) return;
+  // A second Firebase app reads the account like a stored sign-in; the page's own one then takes the user over.
+  const second = initializeApp(firebaseConfig, `handover-${Date.now()}`);
+  try {
+    class Handover {
+      static type = "NONE";
+      type = "NONE";
+      async _isAvailable() { return true; }
+      async _set() {}
+      async _get(key) { return /:authUser:/.test(key) ? user : null; }
+      async _remove() {}
+      _addListener() {}
+      _removeListener() {}
+    }
+    const other = initializeAuth(second, {persistence: Handover});
+    await other.authStateReady();
+    if (!other.currentUser) throw Error(expired);
+    store(organization);
+    await updateCurrentUser(auth, other.currentUser);
+  } finally { await deleteApp(second).catch(() => {}); }
+  await deleteDoc(reference).catch(() => {});
+}
+
+/**
+ * host: element for the sign-in form. open({organization, role, editable, email, signOut}) fills the page and may
+ * throw; close() empties it again.
+ */
+export function startAccount({host, page, say, open, close}) {
+  const address = new URLSearchParams(location.hash.slice(1));
+  const token = address.get("pgb") ?? "";
+  let organization = address.get("org") || stored(), taking = photoToken.test(token), problem = "", turn = 0;
+  // The secret does not stay in the address or in the history.
+  if (address.has("pgb")) history.replaceState(null, "", location.pathname + location.search);
+
+  const field = (label, control) => { const wrap = el("label", "", "field"); wrap.append(el("span", label), control); return wrap; };
+  function form(error = "", mail = "", byMail = Boolean(mail)) {
+    const card = el("section", "", "card login");
+    const program = el("div", "", "app-login"), hint = el("p", "", "hint");
+    hint.setAttribute("role", "status");
+    program.append(button("Mit PGB Light Software anmelden", () => {
+      hint.replaceChildren(el("span", "PGB Light fragt jetzt nach. Bestätige dort, dann öffnet sich diese Seite angemeldet. Passiert nichts, fehlt PGB Light auf diesem Computer oder ist zu alt:"), " ", Object.assign(el("a", "aktuelle Version laden"), {href: "../download/"}));
+      location.href = `pgb-light://anmelden/${page}`;
+    }, "primary"), hint);
+    hint.textContent = "Du brauchst kein Passwort. PGB Light muss auf diesem Computer installiert und angemeldet sein.";
+    const login = el("form");
+    const email = Object.assign(document.createElement("input"), {type: "email", required: true, autocomplete: "username", value: mail});
+    const password = Object.assign(document.createElement("input"), {type: "password", required: true, autocomplete: "current-password"});
+    const org = Object.assign(document.createElement("input"), {type: "text", required: true, value: organization, pattern: "[A-Za-z0-9_-]{1,80}"});
+    const submit = el("button", "Anmelden");
+    submit.type = "submit";
+    login.append(el("p", "Mit demselben Konto wie im Synchronisationszentrum von PGB Light.", "hint"), field("E-Mail", email), field("Passwort", password), field("Organisations-ID", org), submit);
+    login.addEventListener("submit", async event => {
+      event.preventDefault();
+      submit.disabled = true;
+      problem = "";
+      organization = org.value.trim();
+      store(organization);
+      try { await signInWithEmailAndPassword(auth, email.value, password.value); }
+      catch { form("Anmeldung fehlgeschlagen. Prüfe E-Mail und Passwort.", email.value); }
+    });
+    const other = document.createElement("details");
+    // Phones have no PGB Light program; there the other way is the usual one.
+    other.open = byMail || matchMedia("(pointer:coarse)").matches;
+    other.append(el("summary", "Mit E-Mail und Passwort anmelden"), login);
+    card.append(el("h2", "Anmelden"), ...(error ? [Object.assign(el("p", error, "error"), {role: "alert"})] : []), program, other);
+    host.replaceChildren(card);
+  }
+
+  async function show(user) {
+    const mine = ++turn;
+    close();
+    host.replaceChildren();
+    if (taking) return say("Anmeldung wird übernommen …");
+    organization = organization || stored();
+    if (!user || !organization) { say(""); form(problem); return; }
+    say("Wird geladen …");
+    const leave = () => signOut(auth);
+    try {
+      const role = (await getDoc(doc(db, "pgbLightV7", organization, "members", user.uid))).data()?.role ?? null;
+      if (!role) throw Error("Dein Konto ist für diese Organisation nicht freigeschaltet. Beantrage den Zugang in PGB Light.");
+      if (mine === turn) await open({organization, role, editable: role === "admin" || role === "editor", email: user.email, uid: user.uid, signOut: leave});
+      if (problem && mine === turn) say(problem);
+      problem = "";
+    } catch (error) {
+      if (mine !== turn) return;
+      say("");
+      host.replaceChildren(Object.assign(el("p", error.code ? "Keine Verbindung oder keine Berechtigung. Prüfe die Internetverbindung und versuche es erneut." : error.message, "error"), {role: "alert"}), button("Erneut versuchen", () => void show(auth.currentUser)), button("Abmelden", leave));
+    }
+  }
+  let started = "";
+  onAuthStateChanged(auth, user => {
+    // Signed in from another tab: the organisation comes along.
+    if (user && !organization) organization = stored();
+    started = user?.uid ?? "";
+    void show(user);
+  });
+  if (taking) void takeHandover(token).catch(error => { problem = error.message; }).finally(() => {
+    taking = false;
+    organization = stored() || organization;
+    if (started === (auth.currentUser?.uid ?? "")) void show(auth.currentUser);
+  });
+}

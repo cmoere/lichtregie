@@ -9,7 +9,7 @@ export const defaultGrid = 0.5;
 /** Layers of the plan. Objects follow their group in the object library, with a few exceptions. */
 export const planLayers = Object.freeze([
   {id: "fixtures", label: "Scheinwerfer"}, {id: "targets", label: "Zielpunkte"}, {id: "building", label: "Gebäude"},
-  {id: "stage", label: "Bühne und Ausstattung"}, {id: "rigging", label: "Traversen, Strom und DMX"}, {id: "notes", label: "Beschriftung und Maße"}
+  {id: "stage", label: "Bühne und Ausstattung"}, {id: "rigging", label: "Traversen, Strom und DMX"}, {id: "cables", label: "Kabel"}, {id: "notes", label: "Beschriftung und Maße"}
 ]);
 const riggingKinds = new Set(["truss", "trusstower", "pipe", "stand", "socket"]);
 
@@ -20,6 +20,7 @@ export function layerOf(key, overlays = []) {
   const kind = overlays[Number(key.slice(2))]?.kind;
   if (riggingKinds.has(kind)) return "rigging";
   const group = objectKinds[kind]?.group;
+  if (group === "power") return "rigging";
   return ["building", "rigging", "notes"].includes(group) ? group : "stage";
 }
 

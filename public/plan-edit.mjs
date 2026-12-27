@@ -2,6 +2,7 @@
 // geometry, the browser returns it, and the desktop applies only what was really changed. The copy
 // contains positions, mounting data and aiming points – no scenes, no DMX values, no profiles.
 import {normalizeMount, normalizeTargets} from "./moving-head-geometry.mjs";
+import {emptyPlan, normalizeCablePlan, prunePlan} from "./cable-plan.mjs";
 import {normalizeObject, normalizeRoom, objectFromMeters, objectMeters} from "./room-model.mjs";
 
 export const planTransferLimit = 14000;
@@ -14,21 +15,22 @@ const geometry = item => ({id: item.id, x: share(item.x ?? 50), y: share(item.y 
   rotation: within(item.rotation, 0, 360) ? Math.round(item.rotation) % 360 : 0, mount: normalizeMount(item.mount)});
 
 /** Copy for the browser. fixtures: drawing data of the plan views (including type, address, optics). */
-export function planCopy({projectName = "", room, fixtures = [], overlays = [], targets = []}) {
+export function planCopy({projectName = "", room, fixtures = [], overlays = [], targets = [], cablePlan = null}) {
+  const cables = normalizeCablePlan(cablePlan);
   const {width, depth, height} = normalizeRoom(room);
   return {v: 1, name: String(projectName).slice(0, 60), room: {width, depth, height},
     fixtures: fixtures.map(item => ({...geometry(item), name: item.name, short: item.short || undefined, type: item.type, address: item.address || undefined,
-      angle: item.angle, length: item.length, segments: item.segments || undefined})),
-    overlays: overlays.map(normalizeObject), targets: normalizeTargets(targets)};
+      angle: item.angle, length: item.length, segments: item.segments || undefined, universe: item.universe, watts: item.watts})),
+    overlays: overlays.map(normalizeObject), targets: normalizeTargets(targets), ...(cables ? {cablePlan: cables} : {})};
 }
 
 /** Checks a returned plan; unknown or damaged entries are dropped. */
 export function readPlan(value) {
   if (value?.v !== 1 || !Array.isArray(value.fixtures) || !Array.isArray(value.overlays)) throw Error("Der übertragene Plan ist ungültig.");
-  const {width, depth, height} = normalizeRoom(value.room);
+  const {width, depth, height} = normalizeRoom(value.room), cables = normalizeCablePlan(value.cablePlan);
   return {v: 1, name: String(value.name ?? "").slice(0, 60), room: {width, depth, height},
     fixtures: value.fixtures.filter(item => typeof item?.id === "string").slice(0, 600).map(item => ({...item, ...geometry(item), name: String(item.name ?? "").slice(0, 60)})),
-    overlays: value.overlays.slice(0, 300).map(normalizeObject), targets: normalizeTargets(value.targets)};
+    overlays: value.overlays.slice(0, 300).map(normalizeObject), targets: normalizeTargets(value.targets), ...(cables ? {cablePlan: cables} : {})};
 }
 
 /** Changes one item ("f:id", "o:index", "t:id") of a plan copy; values in metres and degrees, null clears. */
@@ -56,6 +58,19 @@ export function editPlan(plan, key, values) {
   })};
 }
 
+/** New object at the end of the list; deleted ones leave a gap (null), so that the others keep their number. */
+export const addPlanObject = (plan, item) => ({...plan, overlays: [...plan.overlays, normalizeObject(item)]});
+export function removePlanObject(plan, index) {
+  const overlays = plan.overlays.map((item, position) => position === index ? null : item);
+  return withCables({...plan, overlays}, prunePlan(plan.cablePlan, {fixtures: plan.fixtures, overlays}));
+}
+export function withCables(plan, cablePlan) {
+  const next = {...plan}, clean = normalizeCablePlan(cablePlan);
+  if (clean) next.cablePlan = clean; else delete next.cablePlan;
+  return next;
+}
+const cableRest = plan => ({reserve: plan.reserve, watts: plan.watts ?? {}, free: {dmx: plan.free?.dmx ?? [], power: plan.free?.power ?? []}});
+
 /** What differs between the handed out copy and the returned plan. */
 export function planChanges(sent, edited) {
   if (!same(sent.room, edited.room)) throw Error("Die Raummaße im bearbeiteten Plan passen nicht mehr.");
@@ -65,12 +80,17 @@ export function planChanges(sent, edited) {
     return from && !same(from, to) ? [{id: item.id, from, to}] : [];
   });
   const overlays = sent.overlays.flatMap((from, index) => {
-    const to = edited.overlays[index];
-    return from && to && to.kind === from.kind && !same(from, to) ? [{index, from, to}] : [];
+    const to = edited.overlays[index] ?? null;
+    return from && !same(from, to) && (!to || to.kind === from.kind) ? [{index, from, to}] : [];
   });
+  const added = edited.overlays.slice(sent.overlays.length).filter(Boolean);
+  const old = sent.cablePlan ?? emptyPlan(), now = edited.cablePlan ?? emptyPlan();
+  const oldCables = new Map(old.cables.map(cable => [cable.id, cable])), nowCables = new Map(now.cables.map(cable => [cable.id, cable]));
+  const cables = [...new Set([...oldCables.keys(), ...nowCables.keys()])].flatMap(id => same(oldCables.get(id), nowCables.get(id)) ? [] : [{id, from: oldCables.get(id) ?? null, to: nowCables.get(id) ?? null}]);
+  const cableData = same(cableRest(old), cableRest(now)) ? null : {from: cableRest(old), to: cableRest(now)};
   const known = new Map(sent.targets.map(item => [item.id, item]));
   const targets = edited.targets.flatMap(to => same(known.get(to.id), to) ? [] : [{id: to.id, from: known.get(to.id) ?? null, to}]);
-  return {fixtures, overlays, targets, count: fixtures.length + overlays.length + targets.length};
+  return {fixtures, overlays, added, targets, cables, cableData, count: fixtures.length + overlays.length + added.length + targets.length + cables.length + (cableData ? 1 : 0)};
 }
 
 /**
@@ -78,7 +98,7 @@ export function planChanges(sent, edited) {
  * the meantime are left alone and listed in `skipped`.
  */
 export function mergePlan(project, changes) {
-  const applied = {fixtures: [], overlays: [], targets: []};
+  const applied = {fixtures: [], overlays: [], targets: [], cables: [], added: changes.added ?? [], cableData: null};
   const skipped = [];
   const byId = new Map(project.fixtures.map(item => [item.id, item]));
   for (const change of changes.fixtures) {
@@ -96,7 +116,34 @@ export function mergePlan(project, changes) {
     const now = targets.find(item => item.id === change.id);
     if (same(now, change.from)) applied.targets.push(change); else skipped.push(change.to.name);
   }
-  return {...applied, skipped, count: applied.fixtures.length + applied.overlays.length + applied.targets.length};
+  const plan = normalizeCablePlan(project.cablePlan) ?? emptyPlan(), current = new Map(plan.cables.map(cable => [cable.id, cable]));
+  for (const change of changes.cables ?? []) {
+    if (same(current.get(change.id), change.from)) applied.cables.push(change); else skipped.push((change.to ?? change.from).name);
+  }
+  if (changes.cableData) { if (same(cableRest(plan), changes.cableData.from)) applied.cableData = changes.cableData; else skipped.push("Leistungen und Reserve"); }
+  return {...applied, skipped, count: applied.fixtures.length + applied.overlays.length + applied.added.length + applied.targets.length + applied.cables.length + (applied.cableData ? 1 : 0)};
+}
+/** Objects and cables of the project after the merge; cables without their devices are left out. */
+export function mergedObjects(project, {overlays, added, cables, cableData}) {
+  const changed = new Map(overlays.map(({index, to}) => [index, to]));
+  const list = [...project.overlays.flatMap((item, index) => changed.has(index) ? changed.get(index) ? [changed.get(index)] : [] : [item]), ...added];
+  const plan = normalizeCablePlan(project.cablePlan) ?? emptyPlan(), byId = new Map(plan.cables.map(cable => [cable.id, cable]));
+  for (const {id, to} of cables) if (to) byId.set(id, to); else byId.delete(id);
+  return {overlays: list, cablePlan: normalizeCablePlan(prunePlan({...plan, ...(cableData?.to ?? {}), cables: [...byId.values()]}, {fixtures: project.fixtures, overlays: list}))};
+}
+
+/** Own changes on top of a plan that somebody else stored in the meantime: {plan, skipped}. */
+export function rebasePlan(theirs, base, mine) {
+  if (!same(theirs.room, base.room)) throw Error("Die Raummaße wurden inzwischen geändert. Lade den Plan neu.");
+  const merged = mergePlan({...theirs, aimTargets: theirs.targets}, planChanges(base, mine));
+  const moved = new Map(merged.fixtures.map(({id, to}) => [id, to])), points = new Map(merged.targets.map(({id, to}) => [id, to]));
+  const objects = new Map(merged.overlays.map(({index, to}) => [index, to]));
+  const overlays = [...theirs.overlays.map((item, index) => objects.has(index) ? objects.get(index) : item), ...merged.added];
+  const fixtures = theirs.fixtures.map(item => moved.has(item.id) ? {...item, z: undefined, aim: undefined, mount: undefined, ...moved.get(item.id)} : item);
+  const known = new Set(theirs.targets.map(({id}) => id));
+  const targets = normalizeTargets([...theirs.targets.map(item => points.get(item.id) ?? item), ...[...points].filter(([id]) => !known.has(id)).map(([, item]) => item)]);
+  const {cablePlan} = mergedObjects({fixtures, overlays, cablePlan: theirs.cablePlan}, {...merged, overlays: [], added: []});
+  return {plan: withCables({...theirs, fixtures, overlays, targets}, cablePlan), skipped: merged.skipped};
 }
 
 const toText = bytes => { let text = ""; for (let index = 0; index < bytes.length; index += 0x8000) text += String.fromCharCode(...bytes.subarray(index, index + 0x8000)); return btoa(text); };

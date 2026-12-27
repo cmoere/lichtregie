@@ -32,8 +32,20 @@ function localizedDialog(options) {
 const messageBox=(owner,options)=>dialog.showMessageBox(owner,localizedDialog(options));
 
 const {powerMonitor} = require("electron");
+const {accountPages}=require("./lib/firebase-workspace.cjs");
 const {loginFlag,loginRegistration}=require("./lib/login-light-test.cjs");
 let pendingLogin = process.argv.includes(loginFlag);
+// "Mit PGB Light Software anmelden" on the own web pages. The address only names the page; the app
+// asks first and then opens that page itself, so a foreign link cannot get at the sign-in.
+const webScheme="pgb-light";
+const webLoginPage=values=>values.map(value=>/^pgb-light:\/\/anmelden\/([a-z]+)\/?$/i.exec(String(value))?.[1].toLowerCase()).find(page=>accountPages.includes(page)) ?? "";
+let pendingWebLogin=webLoginPage(process.argv);
+function requestWebLogin(values) {
+  const page=webLoginPage(values);
+  if (!page) return;
+  pendingWebLogin=page;
+  if (window && !window.isDestroyed()) window.webContents.send("pgb-light:web-login-request");
+}
 let screenLocked = false;
 const smokeTest = process.argv.includes("--smoke-test");
 const licenseVersion = "2026-12-23";
@@ -424,6 +436,12 @@ async function openWindow() {
     pendingLogin=false;
     try {return login.enabled();} catch {return false;}
   });
+  ipcMain.handle("pgb-light:web-login",event=>{
+    if (!isLocal(event) || quitting || smokeTest) return "";
+    const page=pendingWebLogin;
+    pendingWebLogin="";
+    return page;
+  });
   ipcMain.handle("pgb-light:unlocked",event=>isLocal(event) && !quitting && !smokeTest &&
     !screenLocked && ["active","idle"].includes(powerMonitor.getSystemIdleState(60)));
   ipcMain.handle("pgb-light:system-audio",event=>isLocal(event)?systemAudio:null);
@@ -438,7 +456,7 @@ async function openWindow() {
   });
   ipcMain.handle("pgb-light:relaunch",event=>{
     if (!isLocal(event) || quitting || smokeTest) return false;
-    app.relaunch({args:process.argv.slice(1).filter(arg=>arg!==loginFlag)});
+    app.relaunch({args:process.argv.slice(1).filter(arg=>arg!==loginFlag && !webLoginPage([arg]))});
     setTimeout(()=>app.quit(),50);
     return true;
   });
@@ -1030,10 +1048,20 @@ if (!app.requestSingleInstanceLock()) {
       if(window && !window.isDestroyed()) window.webContents.send("pgb-light:login-request");
       return;
     }
+    requestWebLogin(args);
     if (!window || window.isDestroyed()) return;
     if (window.isMinimized()) window.restore();
     window.focus();
   });
+  // macOS hands the address over as an event, also before the window exists.
+  app.on("open-url",(event,url)=>{
+    event.preventDefault();
+    requestWebLogin([url]);
+    if (!window || window.isDestroyed()) return;
+    if (window.isMinimized()) window.restore();
+    window.focus();
+  });
+  if (app.isPackaged && !smokeTest) app.setAsDefaultProtocolClient(webScheme);
   app.on("window-all-closed", () => app.quit());
   app.on("before-quit", event => {
     if (!starting || closed) return;

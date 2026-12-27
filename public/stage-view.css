@@ -145,7 +145,7 @@
 .pgb-stage-top .is-layer-locked { cursor:default; }
 .pgb-stage-view.is-viewing .object, .pgb-stage-view.is-viewing .fixture, .pgb-stage-view.is-viewing .aim-target { cursor:default; }
 .pgb-stage-view.is-framing .pgb-stage-top { cursor:crosshair; }
-#lps .pgb-plan-tools[hidden], #lps .pgb-plan-tools [hidden] { display:none; }
+#lps .pgb-plan-tools[hidden], #lps .pgb-plan-tools [hidden], .pgb-cable-bar[hidden], #lps .pgb-cable-bar[hidden] { display:none; }
 #lps .pgb-stage-view-wrap.is-viewing .pgb-room-editor { grid-template-columns:minmax(0,1fr); }
 #lps .pgb-stage-view-wrap.is-viewing .pgb-room-inspector { display:none; }
 #lps .pgb-plan-layers { position:relative; }
@@ -175,3 +175,41 @@
 .pgb-stage-view:not(.is-viewing) .pgb-stage-top .grid:not(.fine,.major,.coarse), .pgb-stage-top.is-editing .grid:not(.fine,.major,.coarse) { stroke:#465060; }
 .pgb-stage-view:not(.is-viewing) .pgb-stage-top .grid:is(.major,.coarse), .pgb-stage-top.is-editing .grid:is(.major,.coarse) { stroke:#66748a; }
 .pgb-stage-top .object .model-parts,.pgb-stage-front .object .model-parts { pointer-events:none; }
+
+/* Cable plan */
+.pgb-stage-top .cable { pointer-events:none; }
+.pgb-stage-top .cable path { fill:none; stroke-linejoin:round; stroke-linecap:round; }
+.pgb-stage-top .cable-hit { stroke:transparent; stroke-width:16; }
+.pgb-stage-top .cable-shade { stroke:#0b0d12; stroke-width:5.5; stroke-opacity:.75; }
+.pgb-stage-top .cable-line { stroke:var(--cable); stroke-width:2.6; }
+.pgb-stage-top .cable-tag { fill:#0f1217; stroke:var(--cable); stroke-width:1.2; }
+.pgb-stage-top .cable-name { fill:#fff; font:600 10.5px system-ui, sans-serif; text-anchor:middle; }
+.pgb-stage-top .cable.is-selected .cable-line { stroke-width:4.5; }
+.pgb-stage-top .cable.is-selected .cable-shade { stroke:#fff; stroke-width:8; stroke-opacity:.9; }
+.pgb-stage-top .cable.is-laying .cable-line { stroke-dasharray:8 6; stroke-width:3.4; }
+.pgb-stage-top .cable-end { fill:none; stroke:var(--cable); stroke-width:3; }
+.pgb-stage-top .cable-bend { fill:#fff; stroke:var(--cable); stroke-width:3; cursor:move; }
+.pgb-stage-top .cable-new { fill:var(--cable); stroke:#0b0d12; stroke-width:1.5; opacity:.85; cursor:copy; }
+.pgb-stage-top .power-sign rect { fill:#14181f; stroke:var(--cable); stroke-width:1.8; }
+.pgb-stage-top .power-sign path { fill:none; stroke:var(--cable); stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
+.pgb-stage-top .is-selected .power-sign rect { stroke:#4fb3ff; stroke-width:2.6; }
+.pgb-stage-view.is-cabling .cable, .pgb-stage-view.is-cabling .cable-hit { pointer-events:stroke; cursor:pointer; }
+.pgb-stage-view.is-cabling .cable.is-laying, .pgb-stage-view.is-laying .cable { pointer-events:none; }
+.pgb-stage-view.is-laying .pgb-stage-top { cursor:crosshair; }
+.pgb-stage-view.is-laying .object, .pgb-stage-view.is-laying .fixture { cursor:crosshair; }
+.pgb-cable-types { display:flex; flex-wrap:wrap; gap:4px; }
+.pgb-cable-type { display:inline-flex; align-items:center; gap:6px; }
+.pgb-cable-type::before { content:""; width:16px; height:4px; border-radius:2px; background:var(--cable); }
+.pgb-cable-type[aria-pressed="true"] { background:var(--cable) !important; color:#10131a !important; }
+.pgb-cable-type[aria-pressed="true"]::before { background:#10131a; }
+.pgb-cable-route { display:flex; flex-wrap:wrap; align-items:center; gap:4px; margin:0; }
+.pgb-link { background:none !important; border:0 !important; box-shadow:none !important; padding:2px 0 !important; min-height:0 !important; text-align:start; text-decoration:underline; text-underline-offset:3px; }
+.pgb-cable-facts { display:grid; grid-template-columns:1fr auto; gap:5px 12px; margin:6px 0; }
+.pgb-cable-facts dt { opacity:.75; } .pgb-cable-facts dd { margin:0; text-align:end; font-variant-numeric:tabular-nums; }
+.pgb-cable-list, .pgb-cable-findings { list-style:none; margin:6px 0; padding:0; display:grid; gap:4px; }
+.pgb-cable-list button { width:100%; display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:8px; text-align:start; border-inline-start:4px solid var(--cable) !important; }
+.pgb-cable-list span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .pgb-cable-list small { opacity:.8; font-variant-numeric:tabular-nums; }
+.pgb-cable-findings button { width:100%; text-align:start; white-space:normal; height:auto !important; line-height:1.35; padding:7px 9px !important; border-inline-start:4px solid #8a939e !important; }
+.pgb-cable-findings .is-error button { border-inline-start-color:#ff5f57 !important; } .pgb-cable-findings .is-warning button { border-inline-start-color:#ffb020 !important; }
+.pgb-cable-total { font-weight:600; margin:0; } .pgb-cable-fine::before { content:"✓ "; color:#3fc48a; }
+.pgb-cable-all summary { cursor:pointer; padding:4px 0; }

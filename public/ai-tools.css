@@ -51,3 +51,6 @@
 #lps .pgb-compass { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; }
 #lps .pgb-compass > * { display:grid; place-items:center; min-height:52px; text-align:center; }
 #lps .pgb-compass > span { border:1px dashed var(--hairline); border-radius:8px; color:var(--secondary); font-size:12px; }
+#lps .pgb-web-facts { display:grid; grid-template-columns:auto 1fr; gap:6px 14px; margin:0 0 6px; }
+#lps .pgb-web-facts dt { color:var(--secondary); } #lps .pgb-web-facts dd { margin:0; overflow-wrap:anywhere; }
+#lps .pgb-phone-dialog .lp-dialog-actions { margin-top:14px; gap:8px; }

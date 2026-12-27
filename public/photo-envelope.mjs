@@ -31,17 +31,17 @@ export async function sealPhoto(token, bytes) {
   return JSON.stringify({v: 1, iv: toBase64(iv), data: toBase64(new Uint8Array(data))});
 }
 
-/** Encrypted text, used for the stage plan that is edited in the browser. */
-export async function sealText(token, text) {
+/** Encrypted text, used for the stage plan that is edited in the browser and for the sign-in on the web. */
+export async function sealText(token, text, use = "plan") {
   const iv = globalThis.crypto.getRandomValues(new Uint8Array(12));
-  const data = await subtle().encrypt({name: "AES-GCM", iv}, await keyFrom(token, "encrypt", "plan"), encoder.encode(text));
+  const data = await subtle().encrypt({name: "AES-GCM", iv}, await keyFrom(token, "encrypt", use), encoder.encode(text));
   return JSON.stringify({v: 1, iv: toBase64(iv), data: toBase64(new Uint8Array(data))});
 }
-export async function openText(token, sealed) {
+export async function openText(token, sealed, use = "plan") {
   try {
     const {v, iv, data} = JSON.parse(sealed);
     if (v !== 1 || typeof iv !== "string" || typeof data !== "string" || data.length > 800000) throw Error();
-    return new TextDecoder().decode(await subtle().decrypt({name: "AES-GCM", iv: fromBase64(iv)}, await keyFrom(token, "decrypt", "plan"), fromBase64(data)));
+    return new TextDecoder().decode(await subtle().decrypt({name: "AES-GCM", iv: fromBase64(iv)}, await keyFrom(token, "decrypt", use), fromBase64(data)));
   } catch { throw Error("Der Plan konnte nicht entschlüsselt werden. Bitte erneut übertragen."); }
 }
 

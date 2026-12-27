@@ -1,5 +1,6 @@
 import {normalizeObject, normalizeRoom} from "./room-model.mjs";
 import {normalizeTargets} from "./moving-head-geometry.mjs";
+import {normalizeCablePlan} from "./cable-plan.mjs";
 import {normalizeRoomLight} from "./room-light.mjs";
 import {normalizeStreamDeck} from "./streamdeck-model.mjs";
 import {keyboardProfile} from "./commands.mjs";
@@ -188,6 +189,7 @@ export function restoreProject(value, oldPatch) {
     // Symbols of a newer version stay in the plan as a plain object with their name, place and size.
     .map(item => normalizeObject(item) ?? normalizeObject({...item, kind: "box"})).filter(Boolean);
   const aimTargets = normalizeTargets(value.aimTargets);
+  const cablePlan = normalizeCablePlan(value.cablePlan);
   const projectName = typeof value.projectName === "string" ? value.projectName.trim().slice(0,80) : "";
   const activeList=validShowId(value.cueListId) ? {cueListId:value.cueListId,
     cueListName:typeof value.cueListName==="string" && value.cueListName.trim().slice(0,60) || "Hauptliste",
@@ -227,6 +229,7 @@ export function restoreProject(value, oldPatch) {
     ...(value.streamDeck?.version===1 ? {streamDeck:normalizeStreamDeck(value.streamDeck)} : {}),
     ...(value.room ? {room: normalizeRoom(value.room)} : {}),
     ...(aimTargets.length ? {aimTargets} : {}),
+    ...(cablePlan ? {cablePlan} : {}),
     ...(value.roomLight ? {roomLight: normalizeRoomLight(value.roomLight)} : {}),
     universes: [...new Map(universes.map(item => [item.id, item])).values()], catalogue, presets, overlays};
 }

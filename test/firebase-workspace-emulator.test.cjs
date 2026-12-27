@@ -327,6 +327,10 @@ test("Online-Szenenplan: Bearbeiter speichern mit Revision, Leser nur lesen",{sk
   assert.deepEqual(await service.plan.read(),{revision:0,fixtures:[],scenes:[],organization:scope.organization});
   const scenes=[{name:"Predigt",fade:2,lights:[{level:80,color:"#ffcc88"}]}];
   assert.deepEqual(await service.plan.save({revision:0,fixtures:[{id:"par-1",name:"PAR 1"}],scenes}),{revision:1});
+  // The rules accept handing over the sign-in, and the page may delete it again.
+  const handover=await service.webLogin({page:"kabelplan"});
+  assert.match(handover.url,/\/kabelplan\/#pgb=[A-Za-z0-9_-]{43}$/);
+  await service.relay.remove(handover.url.split("#pgb=")[1]);
   await assert.rejects(service.plan.save({revision:0,fixtures:[],scenes:[]}),{status:409});
   const plan=await service.plan.read();
   assert.equal(plan.revision,1);

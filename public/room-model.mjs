@@ -14,7 +14,7 @@ export const defaultRoom = Object.freeze({width: 12, depth: 8, height: 6});
  */
 const kind = (label, group, w, d, z, h, shape = "box", material = "box") => ({label, group, w, d, z, h, shape, material});
 export const objectGroups = Object.freeze({
-  building: "Gebäude", stage: "Bühne und Technik", rigging: "Traversen, Strom und DMX", audio: "Ton und Instrumente",
+  building: "Gebäude", stage: "Bühne und Technik", rigging: "Traversen, Strom und DMX", power: "Steckdosen, Strom und Netzwerk", audio: "Ton und Instrumente",
   event: "Veranstaltungsausstattung", church: "Kirche", furniture: "Möbel und Ausstattung", people: "Personen und Pflanzen",
   decor: "Dekoration und Kulissen", notes: "Beschriftung und Maße"
 });
@@ -137,6 +137,10 @@ export function normalizeObject(item) {
     ...(finite(item.rotation, -360, 360) && item.rotation ? {rotation: Math.round(item.rotation) % 360} : {}),
     ...(text ? {text} : {}), ...(finite(item.size, 0.05, 5) ? {size: round(item.size)} : {}),
     ...(color ? {color} : {}), ...(item.locked === true ? {locked: true} : {}), ...(item.hidden3d === true ? {hidden3d: true} : {}),
+    // What the cable plan needs: a name of its own for the cables, and the data of sockets.
+    ...(typeof item.id === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(item.id) ? {id: item.id} : {}),
+    ...(typeof item.circuit === "string" && item.circuit.trim() ? {circuit: item.circuit.trim().slice(0, 40)} : {}),
+    ...(finite(item.amps, 1, 400) ? {amps: Math.round(item.amps)} : {}), ...(finite(item.outlets, 1, 64) ? {outlets: Math.round(item.outlets)} : {}),
     ...(item.kind === "arc" && finite(item.start, -720, 720) && finite(item.end, -720, 720) ? {start: Math.round(item.start), end: Math.round(item.end)} : {})};
 }
 
@@ -148,11 +152,11 @@ export function objectMeters(item, room) {
   return {kind: item.kind, name: item.name, w, d, cx: item.x / 100 * room.width + w / 2, cy: item.y / 100 * room.depth + d / 2,
     z: item.z ?? kind.z, h: item.h ?? kind.h ?? room.height, rotation: item.rotation ?? 0,
     text: item.text ?? "", size: item.size ?? 0.4, color: item.color ?? null, locked: item.locked === true, hidden3d: item.hidden3d === true,
-    start: item.start ?? 0, end: item.end ?? 90};
+    start: item.start ?? 0, end: item.end ?? 90, id: item.id, circuit: item.circuit, amps: item.amps, outlets: item.outlets};
 }
 
 /** Back to percent (clamped into the room). */
-export function objectFromMeters({kind, name, cx, cy, w, d, z, h, rotation, text, size, color, locked, hidden3d, start, end}, room) {
+export function objectFromMeters({kind, name, cx, cy, w, d, z, h, rotation, text, size, color, locked, hidden3d, start, end, id, circuit, amps, outlets}, room) {
   const width = Math.min(100, Math.max(0.2, w / room.width * 100));
   const height = Math.min(100, Math.max(0.2, d / room.depth * 100));
   const x = Math.min(100 - width, Math.max(0, (cx - w / 2) / room.width * 100));
@@ -160,7 +164,7 @@ export function objectFromMeters({kind, name, cx, cy, w, d, z, h, rotation, text
   const defaults = objectKinds[kind] ?? objectKinds.box;
   return normalizeObject({kind, name: name ?? "", x: round(x, 0.001), y: round(y, 0.001), width: round(width, 0.001), height: round(height, 0.001),
     ...(Number.isFinite(z) && z !== defaults.z ? {z} : {}), ...(Number.isFinite(h) && h !== defaults.h ? {h} : {}), rotation: rotation || 0,
-    text, ...(Number.isFinite(size) && size !== 0.4 ? {size} : {}), color, locked, hidden3d, start, end});
+    text, ...(Number.isFinite(size) && size !== 0.4 ? {size} : {}), color, locked, hidden3d, start, end, id, circuit, amps, outlets});
 }
 
 /** New object of a kind in the middle of the room (or at a point in metres). */
@@ -220,6 +224,8 @@ export function resizeRoom(state, next) {
   state.overlays = (state.overlays ?? []).map(item => normalizeObject({...item, x: clamp(item.x * sx), y: clamp(item.y * sy),
     width: Math.min(100, item.width * sx), height: Math.min(100, item.height * sy)})).filter(Boolean)
     .map(item => ({...item, width: Math.min(item.width, 100 - item.x), height: Math.min(item.height, 100 - item.y)}));
+  // Bends of the cables stay at their place, too.
+  if (state.cablePlan) state.cablePlan = {...state.cablePlan, cables: state.cablePlan.cables.map(cable => ({...cable, points: cable.points.map(point => ({x: round(clamp(point.x * sx), 0.001), y: round(clamp(point.y * sy), 0.001)}))}))};
   state.room = {...after, ...(before.background ? {background: before.background} : {})};
   return state.room;
 }
@@ -294,4 +300,15 @@ export function buildRoomTemplate(template, options = {}) {
     }
   }
   return {room, objects: items.map(item => objectFromMeters(item, room)).filter(Boolean)};
+}
+
+/** Moves a new object aside while another one already stands exactly there. */
+export function besideOthers(item, overlays) {
+  let {x, y} = item;
+  const taken = () => overlays.some(other => other && Math.abs(other.x + other.width / 2 - x - item.width / 2) < 1 && Math.abs(other.y + other.height / 2 - y - item.height / 2) < 1);
+  for (let step = 0; step < 24 && taken(); step++) {
+    x += 4;
+    if (x + item.width > 100) { x = item.x; y = Math.min(100 - item.height, y + 6); }
+  }
+  return {...item, x: Math.min(100 - item.width, x), y};
 }

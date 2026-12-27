@@ -8,6 +8,8 @@ import {protocolTypes,protocolStates,protocolOutcomes,displayProtocolDay,protoco
 import {localize} from "./i18n.mjs";
 import {qrMatrix} from "./qr-code.mjs";
 import {arcPoints, dimensionLabel, normalizeRoom, objectKinds, objectMeters} from "./room-model.mjs";
+import {cableEnds, cableLength, cablePath, cableTypes, checkPlan, circuits, documentedWatts, shoppingList} from "./cable-plan.mjs";
+import {fixtureHeight, powerSigns} from "./stage-view.mjs";
 import {propFootprint} from "./room-props.mjs";
 import {outlinePaths, tones as modelTones} from "./desk-models.mjs";
 import {modelSizes} from "./desk-model-sizes.mjs";
@@ -185,6 +187,8 @@ function rigReports(state, supplied, inventory, installation, profileId, stagePl
       enabled?.has("qr") ? stagePlanLink : null, state.room)}),
       section("stage-list", "Gerätepositionen", positionColumns, patchEntries)], {landscape:true})]
   ]);
+  const cableReport = printCablePlan(state, devices.map(({fixture}) => fixture));
+  if (cableReport) reports.set("cableplan", cableReport);
   if (profileId) {
     const profile = profiles.get(profileId) ?? [...profiles.values()].find(profile => profile.id === profileId);
     if (profile) reports.set("profile-detail", profileReport(profile));
@@ -201,7 +205,32 @@ function svgNodes(document) {
   };
 }
 
-function stageGraphic(document, fixtures, overlays, link, roomValue) {
+/** Plan with the cables, list of cables, packing list, circuits and findings. */
+function printCablePlan(state, fixtures) {
+  const plan = state.cablePlan;
+  if (!plan?.cables.length) return null;
+  const room = normalizeRoom(state.room), overlays = rows(state.overlays);
+  const heightOf = item => fixtureHeight(item, room, overlays);
+  const typed = fixtures.map(fixture => ({...fixture, type: fixture.definition?.type ?? "", watts: documentedWatts(fixture)})), ends = cableEnds({room, fixtures: typed, overlays, heightOf});
+  const metres = value => `${(Math.round(value * 10) / 10).toLocaleString("de-DE")} m`;
+  const cables = plan.cables.map(cable => {
+    const {needed, usual} = cableLength(cable, ends, room, plan.reserve);
+    return record(cable.id, {name: cable.name, type: cableTypes[cable.type].label, from: ends.get(cable.from)?.name, to: ends.get(cable.to)?.name, needed: metres(needed), length: metres(cable.length ?? usual),
+      height: cable.z === undefined ? "" : metres(cable.z), plug: cable.plug, note: cable.note});
+  });
+  const {rows: power} = circuits(plan, ends);
+  return report("Kabelplan", "cable", [
+    section("cable-map", "", [], [], {graphic: document => stageGraphic(document, fixtures, overlays, null, room, plan.cables.flatMap(cable => { const path = cablePath(cable, ends, room); return path ? [{path: path.map(([x, y]) => [x, y]), color: cableTypes[cable.type].color, name: cable.name}] : []; }))}),
+    section("cable-list", "Kabelliste", [column("name", "Kabel"), column("type", "Art"), column("from", "Von"), column("to", "Nach"), column("needed", "Bedarf mit Reserve"), column("length", "Kabellänge"),
+      column("height", "Verlegehöhe", {optional:true}), column("plug", "Stecker"), column("note", "Notiz", {optional:true})], cables),
+    section("cable-pack", "Packliste", [column("type", "Art"), column("length", "Länge"), column("count", "Anzahl")], shoppingList(plan, ends, room).map((item, index) => record(String(index), {type: cableTypes[item.type].label, length: metres(item.length), count: item.count}))),
+    section("cable-circuits", "Stromkreise", [column("name", "Stromkreis"), column("amps", "Absicherung"), column("watts", "Eingetragene Leistung"), column("open", "Ohne Leistungsangabe"), column("users", "Geräte")],
+      power.filter(item => item.users.length || item.named).map((item, index) => record(String(index), {name: item.name, amps: item.amps ? `${item.amps} A` : "", watts: `${item.watts.toLocaleString("de-DE")} W`, open: item.open.length || "", users: item.users.map(({name}) => name).join(", ")}))),
+    section("cable-findings", "Hinweise", [column("text", "Hinweis")], checkPlan(plan, ends, room).map((item, index) => record(String(index), {text: item.text})))
+  ], {landscape: true});
+}
+
+function stageGraphic(document, fixtures, overlays, link, roomValue, cables = []) {
   if (!fixtures.length && !overlays.length) return null;
   const room = normalizeRoom(roomValue);
   const node = svgNodes(document);
@@ -240,6 +269,7 @@ function stageGraphic(document, fixtures, overlays, link, roomValue) {
   const bar = room.width > 20 ? 5 : room.width > 8 ? 2 : 1;
   graphic.append(node("path", {d:`M${x0} ${y0 + planH + 34}h${bar * scale}M${x0} ${y0 + planH + 30}v8M${x0 + bar * scale} ${y0 + planH + 30}v8`, stroke:"#172b19", "stroke-width":2}));
   label(x0 + bar * scale + 6, y0 + planH + 38, `${bar} m`);
+  const signs = [];
   for (const overlay of overlays) {
     const m = objectMeters(overlay, room);
     const group = node("g", {transform:`translate(${x0 + m.cx * scale} ${y0 + m.cy * scale}) rotate(${m.rotation})`});
@@ -274,6 +304,12 @@ function stageGraphic(document, fixtures, overlays, link, roomValue) {
       for (const {tone, d} of outlinePaths(info.model, "top")) inner.append(node("path", {d, fill: overlay.color ?? paperTone(modelTones[tone]), stroke: "#4a574b", "stroke-width": 1.3, "vector-effect": "non-scaling-stroke", "paint-order": "stroke"}));
       group.append(inner);
       if (W > 18 && name) group.append(node("text", {x: 0, y: D / 2 + 10, "text-anchor": "middle", fill: "#172b19", "font-family": "sans-serif", "font-size": 10}, name));
+    } else if (powerSigns[overlay.kind] && Math.max(W, D) < 34) {
+      const [sign, tone] = powerSigns[overlay.kind], upright = node("g", {transform: `rotate(${-m.rotation})`});
+      upright.append(node("rect", {x: -11, y: -11, width: 22, height: 22, rx: 5, fill: "#ffffff", stroke: tone, "stroke-width": 1.8}), node("path", {d: sign, fill: "none", stroke: tone, "stroke-width": 1.8, "stroke-linecap": "round", "stroke-linejoin": "round"}));
+      if (name) upright.append(node("text", {x: 0, y: 23, "text-anchor": "middle", fill: "#172b19", stroke: "#fafbf9", "stroke-width": 3, "paint-order": "stroke", "font-family": "sans-serif", "font-size": 11, "font-weight": 600}, overlay.circuit ? `${name} · ${overlay.circuit}` : name));
+      signs.push([group, upright]);
+      continue;
     } else if (info.shape === "prop") {
       const tones = {frame:"#a4afaa",dark:"#4a574f",face:"#f4f6f1",accent:"#d3a53e"};
       for (const {tag,attrs,tone} of propFootprint(info.parts,W,D)) {
@@ -290,6 +326,15 @@ function stageGraphic(document, fixtures, overlays, link, roomValue) {
     }
     graphic.append(group);
   }
+  for (const {path, color, name} of cables) {
+    const points = path.map(([x, y]) => [x0 + x * scale, y0 + y * scale]);
+    graphic.append(node("polyline", {points: points.map(point => point.map(value => value.toFixed(1)).join(",")).join(" "), fill: "none", stroke: color, "stroke-width": 2.4, "stroke-linejoin": "round"}));
+    let best = 1, long = 0;
+    for (let index = 1; index < points.length; index++) { const far = Math.hypot(points[index][0] - points[index - 1][0], points[index][1] - points[index - 1][1]); if (far > long) { long = far; best = index; } }
+    if (long > 26) graphic.append(node("text", {x: (points[best][0] + points[best - 1][0]) / 2, y: (points[best][1] + points[best - 1][1]) / 2 + 3.5, "text-anchor": "middle", fill: "#20242a", stroke: "#ffffff", "stroke-width": 3.5, "paint-order": "stroke", "font-family": "sans-serif", "font-size": 10, "font-weight": 700}, name));
+  }
+  // Sockets and interfaces stand above the cables.
+  for (const [group, sign] of signs) { group.append(sign); graphic.append(group); }
   const markers = new Set();
   for (const fixture of fixtures) {
     const x = x0 + fixture.x / 100 * planW;

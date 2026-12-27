@@ -7,6 +7,8 @@ contextBridge.exposeInMainWorld("lichtregie", {
   loginTestOption:value=>ipcRenderer.invoke("pgb-light:login-option",value),
   takeLoginTest:()=>ipcRenderer.invoke("pgb-light:login-test"),
   onLoginTest:callback=>ipcRenderer.on("pgb-light:login-request",()=>callback()),
+  takeWebLogin:()=>ipcRenderer.invoke("pgb-light:web-login"),
+  onWebLogin:callback=>ipcRenderer.on("pgb-light:web-login-request",()=>callback()),
   unlocked:()=>ipcRenderer.invoke("pgb-light:unlocked"),
   systemAudioCapture: () => ipcRenderer.invoke("pgb-light:system-audio"),
   desktopSettings: change => ipcRenderer.invoke("pgb-light:desktop-settings",change),

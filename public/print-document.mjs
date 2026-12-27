@@ -591,6 +591,12 @@ export async function renderPrintDocument(document, report = {}, input = {}) {
       figure.append(caption);
     }
     openSection(section).append(figure);
+    const roomLeft = () => page.area.getBoundingClientRect().bottom - figure.getBoundingClientRect().top - (figure.getBoundingClientRect().height - visual.getBoundingClientRect().height);
+    // A little smaller below the heading is better than a page with nothing but the heading.
+    if (!fits(figure) && page.used && !section.photo && roomLeft() > Math.min(visual.getBoundingClientRect().height, page.area.getBoundingClientRect().height) * .65) {
+      visual.style.maxHeight = `${roomLeft() / (options.scale / 100) - .2}px`;
+      if (!fits(figure)) visual.style.maxHeight = "";
+    }
     if (!fits(figure) && page.used) {
       figure.remove();
       removeEmptySection();
@@ -598,9 +604,7 @@ export async function renderPrintDocument(document, report = {}, input = {}) {
       openSection(section).append(figure);
     }
     if (!fits(figure)) {
-      const figureBounds = figure.getBoundingClientRect();
-      const visualBounds = visual.getBoundingClientRect();
-      const available = page.area.getBoundingClientRect().bottom - figureBounds.top - (figureBounds.height - visualBounds.height);
+      const available = roomLeft();
       if (available < 1) throw layoutError();
       visual.style.maxHeight = `${available / (options.scale / 100) - .2}px`;
       if (!fits(figure)) throw layoutError();

@@ -55,6 +55,10 @@ import {mountProjectLibrary} from "./project-library.mjs";
 import {demoShow} from "./demo-show.mjs";
 import {seasonMode,setSeasonMode} from "./start-season.mjs";
 import {beamAngles,createStageView,fixtureHeight} from "./stage-view.mjs";
+import {documentedWatts,normalizeCablePlan,prunePlan} from "./cable-plan.mjs";
+import {createCableDesk} from "./cable-view.mjs";
+import {mergedObjects} from "./plan-edit.mjs";
+import {createWebPlan} from "./web-plan.mjs";
 import {alignItems,alignModes,clampMove,distributeItems,gridSteps,layerOf,normalizePlanView,planLayers} from "./room-layout.mjs";
 import {isMovingHead,normalizeMount,targetLimit} from "./moving-head-geometry.mjs";
 import {aimFixture,movementAxes} from "./moving-head-aim.mjs";
@@ -121,6 +125,7 @@ let safetyWorkspace;
 let streamDeck;
 let help;
 let appLock;
+let webPlan;
 let streamDeckPersist=0;
 let cloudSignedIn=false;
 let workstation;
@@ -293,7 +298,11 @@ field("open-eula")?.addEventListener("click",()=>{
 });
 async function openOnline() {
   let organization="";
-  try { organization=(await request("/firebase/plan",{action:"status"})).organization ?? ""; } catch {}
+  try {
+    const cloud=await request("/firebase/plan",{action:"status"});
+    if (cloud.editor) { await webPlan.openWeb("szenenplan"); return; }
+    organization=cloud.organization ?? "";
+  } catch {}
   const url=sitePlanUrl+(organization ? "#org="+encodeURIComponent(organization) : "");
   if (window.lichtregie?.openSource) window.lichtregie.openSource(url); else window.open(url,"_blank","noopener");
 }
@@ -356,7 +365,7 @@ async function publishLocalScenes() {
   showOnlineResult("Online-Plan wird geprüft …", true);
   try {
     const current = await readOnlinePlan();
-    if (current.revision !== 0 && current.revision !== onlineRevision) {
+    if (current.revision !== 0 && current.scenes.length && current.revision !== onlineRevision) {
       throw Error("Übernimm zuerst den aktuellen Online-Plan, bevor du Änderungen online speicherst.");
     }
     const all = lightkeyWorkspace.scenes(), scenes = all.slice(0, cueLimit).map(({cue, ...scene}) => ({...scene, name: scene.name.slice(0, 32)}));
@@ -366,7 +375,7 @@ async function publishLocalScenes() {
       return;
     }
     const plan = scenePlanExport({fixtures: state.fixtures, scenes, projectName: state.projectName, room: state.room,
-      overlays: state.overlays, targets: state.aimTargets, typeOf: stageType, addressOf: stageAddress});
+      overlays: state.overlays, targets: state.aimTargets, cablePlan: state.cablePlan, typeOf: stageType, addressOf: stageAddress});
     const saved = await saveOnlinePlan({...plan, revision: current.revision});
     onlineRevision = saved.revision;
     showOnlineResult("Szenen online gespeichert.");
@@ -2610,6 +2619,7 @@ const nav = [
     subItem("dmx-monitor","DMX-Monitor","activity","patch","monitor-universe")
   ]],
   ["Infrastruktur",[
+    item("cableplan","Kabelplan","route",()=>{showView("stage");setStageMode("2d");if (!cableMode) setCableMode(true);}),
     modal("cables","Verkabelung","cable",goToInv("cables")),
     modal("planning","Anlagenplan","map",goToInv("planning","map")),
     modal("power","Stromversorgung","power",goToInv("planning","power")),
@@ -2991,6 +3001,7 @@ appLock=mountAppLock({root,request,status,toolbar:root.querySelector(".pgb-toolb
     workspace.refreshNavigation();
     if (mode==="live" && !liveViews.has(view)) showView("live");
     for (const dialog of root.querySelectorAll("dialog[open]")) if (mode!=="off") dialog.close();
+    if (mode==="off") webPlan?.unlocked();
     render();
   }});
 installEyedroppers(document);
@@ -3270,8 +3281,35 @@ try { setNavMode(localStorage.getItem("pgb-light-nav-mode")==="all" ? "all" : "s
 // Geräteplan views: flat plan (editable), 2D top view and 3D view with beams.
 const legacyTypes={dimmer:"halogen",dimmerRgb:"led-par",rgb:"led-par",rgbw:"led-par",movingHead:"moving-head"};
 var planEditing=false;
-var stageView=createStageView(field("stage-view"),{editable:()=>planEditing,
-  onSelect:(key,keys)=>{roomSelection=key;roomKeys=keys;scheduleStageView();renderRoomInspector();},
+var cableMode=false;
+const cableDesk=createCableDesk({
+  getScene:()=>({room:state.room,fixtures:stageViewFixtures(),overlays:state.overlays ?? [],plan:state.cablePlan}),
+  heightOf:fixture=>fixtureHeight(fixture,normalizeRoom(state.room),state.overlays ?? []),
+  commit:({plan,ids})=>{
+    if (state.locked) return;
+    rememberRoom();
+    for (const [index,id] of ids) state.overlays[index]={...state.overlays[index],id};
+    const next=normalizeCablePlan(plan);
+    if (next) state.cablePlan=next; else delete state.cablePlan;
+    roomChanged();
+  },
+  addObject:kind=>addRoomObject(kind),
+  changeObject:(index,values)=>{
+    rememberRoom();
+    const next=normalizeObject({...state.overlays[index],...values});
+    if (next) state.overlays[index]=next;
+    roomChanged();
+  },
+  editable:()=>!state.locked,tell:(text,level)=>status(text,level),
+  refresh:()=>{cableDesk.renderBar();stageViewSignature="";scheduleStageView();renderRoomInspector();},
+  select:key=>{roomSelection=key;roomKeys=[];stageView.select(key);},
+  onPrint:()=>printCenter.open({report:"cableplan"})
+});
+field("cable-bar").replaceWith(cableDesk.bar);
+cableDesk.bar.dataset.cableBar="";
+cableDesk.bar.hidden=true;
+var stageView=createStageView(field("stage-view"),{editable:()=>planEditing,cables:cableDesk.hooks,
+  onSelect:(key,keys)=>{if (key) cableDesk.dropChoice();roomSelection=key;roomKeys=keys;scheduleStageView();renderRoomInspector();},
   onChange:(key,values)=>applyRoomChange(key,values),
   onMove:moves=>applyRoomMoves(moves),
   onKey:(event,key)=>roomKey(event,key)});
@@ -3284,7 +3322,7 @@ var stageViewFrame=0;
 var stageViewSignature="";
 function stageViewFixtures() {
   return state.fixtures.map(fixture=>({id:fixture.id,name:fixture.name,short:fixture.shortName || fixture.number || "",x:fixture.x,y:fixture.y,
-    rotation:fixture.rotation || 0,z:fixture.z,aim:fixture.aim,mount:fixture.mount,type:stageType(fixture),address:stageAddress(fixture),
+    rotation:fixture.rotation || 0,z:fixture.z,aim:fixture.aim,mount:fixture.mount,type:stageType(fixture),address:stageAddress(fixture),universe:fixture.universe,...(documentedWatts(fixture) ? {watts:documentedWatts(fixture)} : {}),
     ...(({angle,length,segments})=>({angle,length,segments}))(fixtureOptics(fixture,stageType(fixture)))}));
 }
 // The built-in profile key is "moving"; "movingHead" stays for older projects.
@@ -3360,7 +3398,8 @@ function scheduleStageView() {
     stageViewFrame=0;
     if (field("stage").hidden) return;
     const fixtures=stageViewFixtures();
-    const {outputs,note}=stageViewOutputs();
+    const {outputs,note}=cableMode ? {outputs:new Map(),note:"Kabelplan: nur Planung, die DMX-Ausgabe bleibt unverändert."} : stageViewOutputs();
+    const cables=cableMode || state.cablePlan?.cables.length && !planView.layers.cables?.hidden ? cableDesk.drawing() : null;
     const targets=state.aimTargets ?? [];
     const target=selectedTarget();
     const group=planEditing ? groupAimRows() : null;
@@ -3369,11 +3408,11 @@ function scheduleStageView() {
         to:{x:point[0]/normalizeRoom(state.room).width*100,y:point[2]/normalizeRoom(state.room).depth*100}}));
     const options={addresses:field("aim-addresses").checked,grid:planView.grid,snap:planView.snap,layers:planView.layers,frame:planFrame,edit:planEditing};
     const selection=selectedKeys();
-    const signature=JSON.stringify([fixtures,state.overlays,state.room,roomSelection,selection,[...outputs],targets,aims,options]);
+    const signature=JSON.stringify([fixtures,state.overlays,state.room,roomSelection,selection,[...outputs],targets,aims,options,cables,cableMode && state.cablePlan]);
     if (field("stage-view-note").textContent!==note) field("stage-view-note").textContent=note;
     if (signature===stageViewSignature) return;
     stageViewSignature=signature;
-    stageView.update({room:state.room,fixtures,overlays:state.overlays,outputs,targets,aims,options,selected:roomSelection,selection:selection.length>1 ? selection : []});
+    stageView.update({room:state.room,fixtures,overlays:state.overlays,outputs,targets,aims,options,cables:cableMode ? cables : cables && {...cables,tool:null,selected:null,color:""},selected:roomSelection,selection:selection.length>1 ? selection : []});
     renderRoomInspector();
   });
 }
@@ -3401,11 +3440,27 @@ function setPlanEditing(editing) {
   if (editing && state.locked) return status("Dieses Projekt ist schreibgeschützt.","warning");
   planEditing=editing;
   if (!editing) { roomSelection=null; setPlanFrame(false); }
+  if (!editing && cableMode) return setCableMode(false);
   field("plan-edit").setAttribute("aria-pressed",String(editing));
   field("plan-edit").textContent=editing ? "Bearbeiten beenden" : "Plan bearbeiten";
-  field("plan-tools").hidden=!editing;
+  field("plan-tools").hidden=!editing || cableMode;
   field("stage-view-wrap").classList.toggle("is-viewing",!editing);
   field("stage-view").classList.toggle("is-viewing",!editing);
+  stageViewSignature="";
+  scheduleStageView();
+  renderRoomInspector();
+}
+/** Cable plan: draws and checks the cables on the same plan. Without write access it can only be looked at. */
+function setCableMode(on) {
+  cableMode=on;
+  cableDesk.clear();
+  field("cable-mode").setAttribute("aria-pressed",String(on));
+  field("cable-mode").textContent=on ? "Kabelplan beenden" : "Kabelplan";
+  field("plan-edit").hidden=on;
+  field("cable-bar").hidden=!on;
+  if (on) { roomSelection=null; roomKeys=[]; }
+  if (planEditing!==(on && !state.locked)) setPlanEditing(on && !state.locked); else field("plan-tools").hidden=!planEditing || on;
+  cableDesk.renderBar();
   stageViewSignature="";
   scheduleStageView();
   renderRoomInspector();
@@ -3421,7 +3476,7 @@ function renderPlanLayers() {
     const row=document.createElement("div");
     row.className="pgb-plan-layer";
     row.append(Object.assign(document.createElement("strong"),{textContent:label}));
-    for (const [key,text,invert] of [["hidden","Sichtbar",true],["locked","Gesperrt",false]]) {
+    for (const [key,text,invert] of [["hidden","Sichtbar",true],["locked","Gesperrt",false]].slice(0,id==="cables" ? 1 : 2)) {
       const wrap=document.createElement("label");
       const box=Object.assign(document.createElement("input"),{type:"checkbox",checked:Boolean(planView.layers[id]?.[key])!==invert});
       box.setAttribute("aria-label",`${localize(label)}: ${localize(text)}`);
@@ -3447,6 +3502,7 @@ field("plan-grid").addEventListener("change",event=>{planView=normalizePlanView(
 field("plan-snap").addEventListener("change",event=>{planView=normalizePlanView({...planView,snap:event.currentTarget.checked});savePlanView();});
 field("plan-frame").addEventListener("click",()=>setPlanFrame(!planFrame));
 field("plan-edit").addEventListener("click",()=>setPlanEditing(!planEditing));
+field("cable-mode").addEventListener("click",()=>setCableMode(!cableMode));
 // Room editor: realistic room in metres (size, walls, platforms, trusses, pews …) edited in 2D and 3D.
 const roomEditable=()=>!state.locked && workstation?.mode!=="remote" ? true : workstation?.mode==="remote";
 const fmt=value=>Math.round(value*100)/100;
@@ -3463,7 +3519,7 @@ function resetPlanEditor() {
   updateRoomUndo();
 }
 function roomSnapshot() {
-  return JSON.stringify({room:state.room,overlays:state.overlays,aimTargets:state.aimTargets,fixtures:state.fixtures.map(item=>({id:item.id,x:item.x,y:item.y,z:item.z,aim:item.aim,rotation:item.rotation,mount:item.mount}))});
+  return JSON.stringify({room:state.room,overlays:state.overlays,aimTargets:state.aimTargets,cablePlan:state.cablePlan,fixtures:state.fixtures.map(item=>({id:item.id,x:item.x,y:item.y,z:item.z,aim:item.aim,rotation:item.rotation,mount:item.mount}))});
 }
 function rememberRoom() {
   const snapshot=roomSnapshot();
@@ -3479,6 +3535,7 @@ function restoreRoom(snapshot) {
   state.room=data.room;
   state.overlays=data.overlays;
   if (data.aimTargets?.length) state.aimTargets=data.aimTargets; else delete state.aimTargets;
+  if (data.cablePlan) state.cablePlan=data.cablePlan; else delete state.cablePlan;
   for (const saved of data.fixtures) {
     const fixture=state.fixtures.find(item=>item.id===saved.id);
     if (!fixture) continue;
@@ -3507,6 +3564,8 @@ function updateRoomUndo() {
   if (field("room-redo")) field("room-redo").disabled=!roomRedo.length || Boolean(state.locked);
 }
 function roomChanged() {
+  // Cables of deleted objects go with them; undo brings both back.
+  if (state.cablePlan) { const plan=prunePlan(state.cablePlan,state); if (plan) state.cablePlan=plan; else delete state.cablePlan; }
   stageViewSignature="";
   patchedDevicesChanged();
   scheduleStageView();
@@ -3562,6 +3621,10 @@ function changeRoomItem(key,values) {
   }
 }
 function roomKey(event,key) {
+  if (cableMode && !event.metaKey && !event.ctrlKey) {
+    if (event.key==="Escape" && cableDesk.escape()) { event.preventDefault(); return; }
+    if (["Delete","Backspace"].includes(event.key) && cableDesk.removeChosen()) { event.preventDefault(); return; }
+  }
   if (state.locked || !planEditing || event.target.closest("input,select,textarea")) return;
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase()==="a") { event.preventDefault(); stageView.selectAll(); return; }
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase()==="z") { event.preventDefault(); undoRoom(event.shiftKey); return; }
@@ -3604,11 +3667,18 @@ function addRoomObject(kind) {
   const item=createObject(kind,room,[room.width/2+(step-2.5)*Math.min(1,room.width/12),room.depth/2+(step%3-1)*Math.min(1,room.depth/12)]);
   if (!item) return;
   if (item.name) item.name=localize(item.name);
+  if (cableMode) item.name=freeName(item.name);
   rememberRoom();
   state.overlays.push(item);
   recordHistory(`Raumobjekt hinzugefügt: ${objectKinds[kind].label}`,{level:"change",area:"Raum"});
   roomSelection=`o:${state.overlays.length-1}`;
   roomChanged();
+}
+/** "Steckdose 2" instead of a second "Steckdose": in lists the devices are told apart by name. */
+function freeName(name) {
+  const used=new Set(state.overlays.map(item=>item.name));
+  if (!used.has(name)) return name;
+  for (let number=2;;number++) if (!used.has(`${name} ${number}`)) return `${name} ${number}`;
 }
 function drawInterfaceRoute() {
   if (state.locked) return status("Lege zuerst eine bearbeitbare Kopie des Projekts an.","warning");
@@ -3631,7 +3701,7 @@ function duplicateRoomObject(index) {
   const room=normalizeRoom(state.room);
   const item=state.overlays[index];
   const m=objectMeters(item,room);
-  const copy=objectFromMeters({...m,cx:m.cx+0.5,cy:m.cy+0.5,locked:false},room);
+  const copy=objectFromMeters({...m,cx:m.cx+0.5,cy:m.cy+0.5,locked:false,id:undefined},room);
   if (!copy) return;
   rememberRoom();
   state.overlays.push({...copy,...(item.z!==undefined?{z:item.z}:{}),...(item.h!==undefined?{h:item.h}:{})});
@@ -3758,6 +3828,7 @@ function renderRoomInspector() {
   const room=normalizeRoom(state.room);
   field("room-size").textContent=`${fmt(room.width)} × ${fmt(room.depth)} m · Höhe ${fmt(room.height)} m · ${state.overlays.length} Objekte`;
   const key=roomSelection;
+  if (cableMode && !selectedKeys().length) { host.replaceChildren(...(cableDesk.cableNodes() ?? cableDesk.overviewNodes())); return; }
   const title=document.createElement("h3");
   if (!key) {
     title.textContent="Nichts ausgewählt";
@@ -3829,7 +3900,7 @@ function renderRoomInspector() {
     const actions=document.createElement("div");
     actions.className="pgb-overview-actions";
     if (!state.locked) actions.append(button("Duplizieren",()=>duplicateRoomObject(index)),button("Löschen",()=>removeRoomObject(index)));
-    host.replaceChildren(title,...fields,align,actions);
+    host.replaceChildren(title,...(cableMode ? cableDesk.deviceNodes(key) : []),...fields,align,actions);
     return;
   }
   if (key.startsWith("t:")) {
@@ -3873,6 +3944,7 @@ function renderRoomInspector() {
   hint.textContent=mover ? "Grundausrichtung: 0° = zum Publikum, 90° = nach rechts im Plan. Montagehöhe = Drehpunkt des Kopfs über dem Boden." :
     "Neigung: 0° = senkrecht nach unten, 90° = waagrecht, 180° = nach oben. Moving Heads folgen im Betrieb Pan und Tilt.";
   fields.push(...opticsFields(fixture,fixtureOptics(fixture,info.type),{drawnAngle:beamAngles[info.type] ?? 24,numberField,onMount:mount=>applyRoomChange(key,{mount})}));
+  if (cableMode) { host.replaceChildren(title,...cableDesk.deviceNodes(key),...fields.slice(0,4)); return; }
   host.replaceChildren(title,...fields,hint,...movingHeadSection(fixture,{type:info.type,locked:Boolean(state.locked),head:stageViewOutputs().outputs.get(fixture.id)?.head,
     targets:(state.aimTargets ?? []).map(target=>({target,result:aimResult(fixture,target)})),numberField,
     onMount:mount=>applyRoomChange(key,{mount}),onCheck:()=>void checkHead(fixture.id),onSelect:next=>{roomSelection=next;stageView.select(next);scheduleStageView();renderRoomInspector();}}));
@@ -4078,14 +4150,20 @@ field("ai-device").addEventListener("click",()=>aiDialogs.openDevicePhoto({fixtu
 field("ai-floorplan").addEventListener("click",()=>aiDialogs.openFloorPlan({room:normalizeRoom(state.room),hasWalls:state.overlays.some(item=>item.kind==="wall"),onApply:applyFloorPlan}));
 
 // Editing a copy of the plan on a tablet or another computer; only confirmed geometry comes back.
+const planProject=()=>({projectName:projectTitle(),room:normalizeRoom(state.room),fixtures:stageViewFixtures(),overlays:state.overlays,targets:state.aimTargets ?? [],cablePlan:state.cablePlan,project:state});
 const planBrowser=createPlanBrowser({request:(action,body)=>localPost("/phone-photo",{action,body},45000),notify:status,openCloud:()=>showView("cloud"),
-  getProject:()=>({projectName:projectTitle(),room:normalizeRoom(state.room),fixtures:stageViewFixtures(),overlays:state.overlays,targets:state.aimTargets ?? [],project:state}),
+  getProject:planProject,
   onWaiting:waiting=>{field("plan-browser").textContent=waiting ? "Browser-Bearbeitung läuft …" : "Im Browser bearbeiten …";},
-  apply:({fixtures,overlays,targets,count})=>{
+  apply:({count,...merged})=>{applyBrowserPlan(merged);status(`${count} Änderungen aus dem Browser übernommen. Mit „Rückgängig“ nimmst du alles zurück.`);}});
+/** Takes over confirmed plan changes as one undo step. */
+function applyBrowserPlan(merged) {
+    const {fixtures,targets}=merged;
     if (state.locked) throw Error("Dieses Projekt ist schreibgeschützt.");
     const next=new Map((state.aimTargets ?? []).map(target=>[target.id,target]));
     for (const {id,to} of targets) next.set(id,to);
     if (next.size>targetLimit) throw Error("Es sind bereits 32 Zielpunkte vorhanden.");
+    const objects=mergedObjects(state,merged);
+    if (objects.overlays.length>300) throw Error("Es sind bereits 300 Raumobjekte vorhanden.");
     rememberRoom();
     for (const {id,to} of fixtures) {
       const fixture=state.fixtures.find(item=>item.id===id);
@@ -4094,12 +4172,22 @@ const planBrowser=createPlanBrowser({request:(action,body)=>localPost("/phone-ph
       for (const key of ["z","aim","mount"]) if (to[key]===undefined) delete fixture[key]; else fixture[key]=to[key];
       if (to.rotation) fixture.rotation=to.rotation; else delete fixture.rotation;
     }
-    for (const {index,to} of overlays) state.overlays[index]=to;
+    if (objects.overlays.length!==state.overlays.length) { roomSelection=null; roomKeys=[]; }
+    state.overlays=objects.overlays;
+    if (objects.cablePlan) state.cablePlan=objects.cablePlan; else delete state.cablePlan;
     if (next.size) state.aimTargets=[...next.values()];
     roomChanged();
-    status(`${count} Änderungen aus dem Browser übernommen. Mit „Rückgängig“ nimmst du alles zurück.`);
-  }});
+}
 field("plan-browser").addEventListener("click",()=>void planBrowser.open());
+// The same plan on the web for everybody of the organisation, and the sign-in there with this computer's account.
+const openPage=url=>{ if (window.lichtregie?.openSource) window.lichtregie.openSource(url); else window.open(url,"_blank","noopener"); };
+webPlan=createWebPlan({request:(action,body={})=>localPost("/firebase/plan",{action,...body},45000),getProject:planProject,review:planBrowser.review,
+  openPage,openCloud:()=>showView("cloud"),locked:()=>appLock?.locked!==false,tell:status,
+  revised:(before,after)=>{ if (!before || onlineRevision===before) onlineRevision=after; }});
+field("web-plan").addEventListener("click",()=>void webPlan.open());
+const answerWebLogin=async()=>{ const page=await window.lichtregie?.takeWebLogin?.(); if (page) await webPlan.askSignIn(page); };
+window.lichtregie?.onWebLogin?.(()=>void answerWebLogin().catch(()=>{}));
+void appLock.ready.then(answerWebLogin).catch(()=>{});
 
 // Link with the plan for the QR code on the printed stage plan (kept up to date in the background).
 var stagePlanLink=null;

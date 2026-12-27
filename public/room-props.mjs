@@ -151,6 +151,38 @@ export const roomProps = Object.freeze({
     box(1,.44,.9,0,.25,.02), box(1,.58,.22,0,.69,-.38),
     ...[-.44,.44].map(x=>box(.12,.3,.83,x,.59,.025,"frame"))
   ]),
+  // Sockets stand with their back to the wall behind them; turn them for the other walls.
+  powerSocket: prop("Steckdose", "power", .16, .06, .3, .09, "screen", [
+    box(1,1,.6,0,.5,-.2), ...[-.25,.25].flatMap(x=>[box(.4,.72,.1,x,.5,.14,"face"), box(.2,.36,.12,x,.5,.17,"dark")])
+  ], "Strom Schuko Wandsteckdose 230 V"),
+  floorSocket: prop("Bodentank", "power", .3, .3, 0, .05, "metal", [
+    box(1,.6,1,0,.3,0,"frame"), box(.84,.3,.84,0,.75,0), ...[-.22,.22].map(x=>cylinder(.28,.12,.28,x,.95,-.15,"dark")), box(.5,.1,.2,0,.95,.24,"accent")
+  ], "Bodensteckdose Bodendose Strom Netzwerk"),
+  ceeSocket: prop("CEE-Steckdose", "power", .14, .14, .9, .2, "socket", [
+    box(1,1,.5,0,.5,-.25,"frame"), cylinder(.8,.5,.8,0,.5,.1,"accent"), cylinder(.55,.3,.55,0,.75,.15,"dark")
+  ], "Starkstrom Drehstrom 16 A 32 A 63 A Kraftstrom rot"),
+  fuseBox: prop("Sicherungskasten", "power", .55, .15, 1.2, .8, "screen", [
+    box(1,1,.9,0,.5,0), box(.84,.8,.12,0,.5,.45,"face"), ...[.35,.5,.65].map(y=>box(.7,.07,.14,0,y,.48,"dark"))
+  ], "Unterverteilung Verteilerkasten Automaten LS FI Strom"),
+  multiSocket: prop("Mehrfachsteckdose", "power", .42, .07, 0, .06, "desk", [
+    box(1,.8,1,0,.4,0), ...[-.36,-.18,0,.18,.36].map(x=>cylinder(.12,.2,.62,x,.85,0,"dark")), box(.05,.25,.4,.47,.85,0,"accent")
+  ], "Steckdosenleiste Verteilerdose Strom"),
+  dimmerPack: prop("Dimmerpack", "power", .48, .3, 0, .13, "metal", enclosure(4), "Dimmer Switchpack Strom DMX"),
+  dmxWall: prop("DMX-Wanddose", "power", .09, .05, .3, .09, "metal", [
+    box(1,1,.6,0,.5,-.2), cylinder(.6,.1,.5,0,.5,.2,"dark")
+  ], "DMX Anschluss Wand XLR"),
+  wirelessDmx: prop("Funk-DMX-Sender", "power", .18, .12, .8, .05, "desk", [
+    box(1,1,1,0,.5,0), ...[-.38,.38].map(x=>cylinder(.06,3.4,.09,x,2.2,-.4,"dark")), box(.1,.12,.1,0,1,.3,"accent")
+  ], "W-DMX kabellos Transceiver Antenne"),
+  networkSocket: prop("Netzwerkdose", "power", .09, .05, .3, .09, "screen", [
+    box(1,1,.6,0,.5,-.2), ...[-.22,.22].map(x=>box(.26,.26,.12,x,.45,.16,"dark"))
+  ], "LAN RJ45 CAT Ethernet"),
+  networkSwitch: prop("Netzwerk-Switch", "power", .28, .16, .04, .045, "metal", [
+    box(1,1,1,0,.5,0), ...[-.38,-.23,-.08,.07,.22].map(x=>box(.11,.5,.08,x,.45,.48,"dark")), box(.1,.3,.08,.4,.5,.48,"accent")
+  ], "LAN Ethernet Hub"),
+  router: prop("Router / WLAN-Zugangspunkt", "power", .24, .16, 1, .04, "screen", [
+    box(1,1,1,0,.5,0), ...[-.4,.4].map(x=>cylinder(.05,4,.07,x,2.4,-.42,"dark")), box(.5,.1,.08,0,1,.3,"accent")
+  ], "WLAN Access Point Fritzbox Netzwerk"),
   communionTable: prop("Abendmahlstisch", "church", 1.65, .72, 0, .76, "wood", desk([
     box(1,.13,1,0,.935,0), box(.33,.03,.99,0,.985,0,"face")
   ]), "Altartisch")

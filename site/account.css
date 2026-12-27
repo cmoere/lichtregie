@@ -1,0 +1,9 @@
+/* Sign-in and account bar of the pages with an account */
+.login { max-width:460px; }
+.login .app-login { display:grid; gap:8px; }
+.login .app-login button { min-height:52px; font-size:17px; }
+.login details { margin-top:14px; border-top:1px solid var(--line); padding-top:10px; }
+.login summary { cursor:pointer; padding:8px 0; }
+.login form { display:grid; gap:10px; }
+.account-bar { display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center; margin:0 0 8px; }
+.account-bar span { flex:1 1 220px; overflow-wrap:anywhere; }

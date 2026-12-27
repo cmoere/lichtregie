@@ -233,11 +233,16 @@ Alle Webseiten laufen über HTTPS und ohne IP-Adressen. Das Menü oben bleibt be
 | --- | --- |
 | Startseite | https://cmoere.github.io/lichtregie/ |
 | Online-Szenenplan | https://cmoere.github.io/lichtregie/szenenplan/ |
+| Bühnen- und Kabelplan online | https://cmoere.github.io/lichtregie/kabelplan/ |
 | Prüfprotokoll am Handy | https://cmoere.github.io/lichtregie/pruefung/ (öffnet sich über den Prüf-Link) |
 | Download (Windows und macOS) | https://cmoere.github.io/lichtregie/download/ |
 | Anleitungen (lesen und als PDF) | https://cmoere.github.io/lichtregie/anleitungen/ |
 
 Der **Online-Szenenplan** nutzt dieselben Konten wie das Synchronisationszentrum. Administratoren und Bearbeitung ändern Szenen (Name, Überblendzeit, Reihenfolge, Helligkeit, Farbe und Weiß je Gruppe oder Gerät) mit Vorschau im Bühnenplan, Leser sehen den Plan. Bei gleichzeitigen Änderungen zeigt die Seite die Unterschiede und führt beide Fassungen zusammen. Cues aus Lightkey sind nicht enthalten. In PGB Light holen **Online-Plan übernehmen** und **Lokale Szenen online speichern** unter Einstellungen den Plan ab bzw. laden ihn hoch.
+
+Der **Bühnen- und Kabelplan online** zeigt Bühne, Geräte, Steckdosen und Kabel der Organisation. PGB Light lädt ihn unter **Bühne und Raum → Online-Plan …** hoch und holt dort auch die Änderungen aus dem Web. Übernommen wird erst nach deiner Bestätigung.
+
+**Mit PGB Light Software anmelden:** Der Knopf auf beiden Seiten öffnet PGB Light (`pgb-light://`). Die App fragt nach und öffnet die Seite danach selbst im Standardbrowser, angemeldet mit dem Konto dieses Computers. Die Anmeldung wird dafür mit einem neuen Einmalschlüssel verschlüsselt, liegt höchstens drei Minuten im Relay der Gemeinde und wird nach dem Öffnen gelöscht. Der Schlüssel steht nur in der Adresse hinter `#` und geht an keinen Server. Ist PGB Light gesperrt, wartet die Frage bis zum Entsperren. Nötig ist die Rolle Administrator oder Bearbeitung; Konten mit Leserecht melden sich mit E-Mail und Passwort an.
 
 Die Seiten veröffentlicht der Workflow `.github/workflows/pages.yml` bei jeder Änderung auf `main`. Falls GitHub Pages noch nicht eingeschaltet ist: im Repository **Settings → Pages → Source: GitHub Actions** wählen. Die neuen Firestore-Regeln spielt ein Firebase-Administrator ein (`firebase deploy --project pgb-light --config firebase.firestore.json --only firestore`).
 

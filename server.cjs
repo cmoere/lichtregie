@@ -81,14 +81,14 @@ const firebaseWorkspace = createFirebaseWorkspace({emulator:firebaseEmulator,
   cacheRelease:(scope,entry)=>showWorkspace.cacheRelease(scope,entry)});
 const scripts = ["ask-dialog", "show-model", "patch-model", "universe-output", "profile-model", "fixture-library", "fixture-catalogue",
   "gdtf-import", "profile-ai", "patch-grid", "profile-controls", "inventory", "icons", "inventory-planning", "inventory-operations",
-  "phone-photo", "photo-envelope", "photo-match", "scene-draft", "service-order", "project-check", "floor-plan", "ai-tools", "group-aim", "fixture-optics", "fixture-symbols", "segment-digits", "plan-edit", "plan-browser", "scene-plan", "lightkey-desk", "link-way", "head-check", "head-check-dialog",
+  "phone-photo", "web-plan", "photo-envelope", "photo-match", "scene-draft", "service-order", "project-check", "floor-plan", "ai-tools", "group-aim", "fixture-optics", "fixture-symbols", "segment-digits", "plan-edit", "plan-browser", "scene-plan", "lightkey-desk", "link-way", "head-check", "head-check-dialog",
   "room-layout", "moving-head-geometry", "moving-head-aim", "moving-head-symbols", "moving-head-panel", "stage-front-view",
   "technical-table", "workspace", "workspace-data", "live-groups", "room-light", "touch-panel", "event-log", "brand-assets", "local-assistant",
   "print-document", "print-stand", "print-center", "print-sources", "label-editor", "label-model", "monitor-window","firebase-workspace",
   "login-light-test","daily-light-test","daily-test-history","daily-test-report",
   "commands", "keyboard-settings", "programmer-command", "show-project", "remote-workspace", "show-merge",
   "music-model", "music-audio", "music-engine", "music-workspace", "timecode", "ltc-worklet", "i18n", "safety-guide", "safety-procedures",
-  "demo-show", "start-season", "protocol-model", "protocol-workspace", "lucide-icons", "update-settings", "lightkey-archive", "lightkey-import", "lightkey-engine", "lightkey-workspace", "desk-convert", "desk-edit", "documented-ranges", "auto-output", "page-windows", "desk-inspector", "desk-geometry", "menu-bar", "live-window", "menu-keys", "cue-list", "solid", "desk-models", "desk-models-more", "desk-model-sizes", "model-mesh", "model-outline", "desk-list", "desk-stage", "desk-stage3d", "desk-space", "desk-figures", "desk-dials", "desk-design", "desk-live", "desk-tiles", "desk-effects", "desk-curves", "desk-effect-editor", "desk-bodies", "desk-objects", "desk-stage-tools", "desk-inputs", "effect-curves", "lightkey-native", "lightkey-control", "lightkey-effects", "lightkey-fixtures", "lightkey-palette", "lightkey-ui", "lightkey-controls", "streamdeck", "streamdeck-model", "streamdeck-hid", "help", "app-lock", "builtin-ai", "fixture-type-icons", "fixture-catalogue-worker", "manufacturers", "inspection-page", "inspection-controls", "protocol-photos", "scan-qr", "language-flags", "project-library", "stage-view", "room-model", "room-props", "stage-share", "qr-code", "three", "print-stand", "eyedropper", "history", "ambient", "ambient-colors"];
+  "demo-show", "start-season", "protocol-model", "protocol-workspace", "lucide-icons", "update-settings", "lightkey-archive", "lightkey-import", "lightkey-engine", "lightkey-workspace", "desk-convert", "desk-edit", "documented-ranges", "auto-output", "page-windows", "desk-inspector", "desk-geometry", "menu-bar", "live-window", "menu-keys", "cue-list", "cable-plan", "cable-view", "solid", "desk-models", "desk-models-more", "desk-model-sizes", "model-mesh", "model-outline", "desk-list", "desk-stage", "desk-stage3d", "desk-space", "desk-figures", "desk-dials", "desk-design", "desk-live", "desk-tiles", "desk-effects", "desk-curves", "desk-effect-editor", "desk-bodies", "desk-objects", "desk-stage-tools", "desk-inputs", "effect-curves", "lightkey-native", "lightkey-control", "lightkey-effects", "lightkey-fixtures", "lightkey-palette", "lightkey-ui", "lightkey-controls", "streamdeck", "streamdeck-model", "streamdeck-hid", "help", "app-lock", "builtin-ai", "fixture-type-icons", "fixture-catalogue-worker", "manufacturers", "inspection-page", "inspection-controls", "protocol-photos", "scan-qr", "language-flags", "project-library", "stage-view", "room-model", "room-props", "stage-share", "qr-code", "three", "print-stand", "eyedropper", "history", "ambient", "ambient-colors"];
 const styles = ["ai-tools", "fixture-library", "profile-ai", "patch-grid", "profile-controls", "inventory", "inventory-planning", "inventory-operations",
   "technical-table", "workspace", "local-assistant", "print-center", "label-editor", "monitor-window", "music-workspace","inspection","operator-design","controls","desk","streamdeck","help","app-lock","builtin-ai","start-page","stage-view","ambient"];
 const publicFiles = new Map([
@@ -248,13 +248,20 @@ async function route(req, res) {
     }
     if (req.method==="POST" && req.url==="/firebase/plan") {
       try {
-        const {action,plan}=await requestJson(req,5*1024*1024);
+        const {action,plan,page}=await requestJson(req,5*1024*1024);
         if (action==="read") return response(res,200,await firebaseWorkspace.plan.read());
         if (action==="save") return response(res,200,await firebaseWorkspace.plan.save(plan));
+        if (action==="stage") return response(res,200,await firebaseWorkspace.plan.stage());
+        if (action==="save-stage") return response(res,200,await firebaseWorkspace.plan.saveStage(plan));
+        if (action==="web-login" || action==="web-login-code") {
+          if (appLock.status().locked) return response(res,423,{error:"PGB Light ist gesperrt."});
+          const link=await firebaseWorkspace.webLogin({page});
+          return response(res,200,action==="web-login" ? link : {expires:link.expires,email:link.email,organization:link.organization,image:await require("qrcode").toDataURL(link.url,{width:320,margin:4,errorCorrectionLevel:"M"})});
+        }
         if (action==="status") return response(res,200,firebaseWorkspace.cloudStatus());
         return response(res,400,{error:"Unbekannte Aktion des Online-Szenenplans."});
       } catch(error) {
-        return response(res,error.status || 400,{error:error.message});
+        return response(res,error.status || 400,{error:error.message,...(error.signIn ? {signIn:true} : {})});
       }
     }
     if (req.method==="POST" && req.url==="/firebase/workspace") {

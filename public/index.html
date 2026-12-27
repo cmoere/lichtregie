@@ -169,6 +169,7 @@
       <div class="pgb-stage-view-wrap is-viewing" data-stage-view-wrap>
         <div class="pgb-room-toolbar">
           <button type="button" data-plan-edit aria-pressed="false">Plan bearbeiten</button>
+          <button type="button" data-cable-mode aria-pressed="false">Kabelplan</button>
           <span class="pgb-room-size" data-room-size></span>
           <details class="pgb-plan-layers" data-plan-layers>
             <summary>Ebenen</summary>
@@ -191,12 +192,14 @@
             <button type="button" class="pgb-icon-button" data-room-image title="Ansicht als Bild speichern" aria-label="Ansicht als Bild speichern"></button>
           </span>
         </div>
+        <div data-cable-bar hidden></div>
         <div class="pgb-room-toolbar pgb-plan-tools" data-plan-tools hidden>
           <button type="button" data-room-settings>Raum einrichten …</button>
           <input type="search" data-room-object-search placeholder="Objekte suchen" aria-label="Bühnenobjekte suchen" aria-controls="pgb-room-add">
           <label>Hinzufügen <select id="pgb-room-add" data-room-add aria-label="Objekt hinzufügen"></select></label>
           <button type="button" data-aim-add>Zielpunkt hinzufügen</button>
           <button type="button" data-ai-floorplan>Grundriss aus Foto …</button>
+          <button type="button" data-web-plan>Online-Plan …</button>
           <button type="button" data-plan-browser>Im Browser bearbeiten …</button>
           <button type="button" data-dmx-draw-route>EUROLITE-Signalweg einzeichnen</button>
           <label data-plan-2d>Raster <select data-plan-grid aria-label="Rasterweite"><option value="0.25">25 cm</option><option value="0.5">50 cm</option><option value="1">1 m</option><option value="2">2 m</option></select></label>
