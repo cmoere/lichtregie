@@ -7,3 +7,10 @@
 .login form { display:grid; gap:10px; }
 .account-bar { display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center; margin:0 0 8px; }
 .account-bar span { flex:1 1 220px; overflow-wrap:anywhere; }
+
+/* Change history under the plan */
+.plan-history { margin-top:18px; } .plan-history > summary { cursor:pointer; font-weight:600; }
+.history-scroll { overflow-x:auto; } .history-table { width:100%; border-collapse:collapse; font-size:14px; }
+.history-table :is(th,td) { text-align:start; vertical-align:top; padding:7px 10px 7px 0; border-bottom:1px solid #8884; } .history-table td:first-child { white-space:nowrap; font-variant-numeric:tabular-nums; }
+.pgb-history-changes { list-style:none; margin:3px 0 0; padding:0; opacity:.8; font-size:13px; overflow-wrap:anywhere; }
+@media (max-width:640px) { .history-table thead { display:none; } .history-table tr { display:grid; grid-template-columns:auto 1fr; gap:2px 10px; padding:8px 0; border-bottom:1px solid #8884; } .history-table td { border:0; padding:0; } .history-table td:nth-child(3) { opacity:.75; } .history-table td:nth-child(4) { grid-column:1 / -1; } }

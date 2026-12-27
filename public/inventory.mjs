@@ -1,6 +1,6 @@
 import {ask} from "./ask-dialog.mjs";
 import {addPrintStand} from "./print-stand.mjs";
-import {uiLocale} from "./i18n.mjs";
+import {localize, uiLocale} from "./i18n.mjs";
 import {attachActionIcon} from "./icons.mjs";
 import {renderInventoryOperations} from "./inventory-operations.mjs";
 import {renderInventoryPlanning} from "./inventory-planning.mjs";
@@ -812,10 +812,30 @@ export function mountInventory(container, {request, getFixtures, onContext, onPr
   }
 
   function renderAudit() {
-    screen.append(element("p","Die letzten 100 dokumentierten Vorgänge."));
-    screen.append(table(["Zeitpunkt","Zugang","Aktion","Bezug","Grund"],
-      snapshot.audit.map(row=>[timestamp.format(new Date(row.at)),row.actor,auditNames[row.action]||row.action,
-        row.body.result?.id||row.body.result?.logical||row.body.details?.name||"",row.body.details?.reason||""])));
+    // Kept for good, so always more than the 180 days of the general change history.
+    const search = input("search"), list = element("section"), count = element("p");
+    search.placeholder = "Historie durchsuchen …";
+    search.setAttribute("aria-label","Historie durchsuchen");
+    screen.append(element("p","Alle dokumentierten Vorgänge im Inventar, mindestens 180 Tage zurück. Bei Bearbeitungen steht der alte und der neue Wert dabei."),search,count,list);
+    const fieldNames = {label:"Kennung",status:"Inventarstatus",place:"Standort oder Behälter",name:"Bezeichnung",maker:"Hersteller",model:"Modell",serial:"Seriennummer",department:"Fachbereich",condition:"Physischer Zustand",
+      signal:"Signalart",meters:"Länge (m)",price:"Anschaffungspreis (€)",quantity:"Menge",minimum:"Mindestmenge",unit:"Mengeneinheit",notes:"Bemerkungen",profile:"Profilrevision",mode:"DMX-Modus"};
+    const value = (field,entry) => entry==="" ? "–" : field==="status" ? localize(stateNames[entry] ?? entry) : String(entry);
+    let rows = [], turn = 0;
+    const load = async before => {
+      const mine = ++turn;
+      try {
+        const answer = await send("history",{query:search.value,limit:200,...(before ? {before} : {})});
+        if (mine!==turn || !list.isConnected) return;
+        rows = before ? [...rows,...answer.rows] : answer.rows;
+        count.textContent = `${rows.length} Vorgänge angezeigt`;
+        list.replaceChildren(table(["Zeitpunkt","Zugang","Aktion","Bezug","Vorher und nachher","Grund"],rows.map(row=>[timestamp.format(new Date(row.at)),row.actor,auditNames[row.action]||row.action,
+          row.subject,row.changes.map(({field,from,to})=>`${localize(fieldNames[field] ?? field)}: ${value(field,from)} → ${value(field,to)}`).join(" · "),row.reason])),
+          ...(answer.more ? [button("Ältere anzeigen",()=>void load(rows.at(-1).seq))] : []));
+      } catch (error) { if (list.isConnected) count.textContent = error.message; }
+    };
+    let typing = 0;
+    search.addEventListener("input",()=>{ clearTimeout(typing); typing = setTimeout(()=>void load(),250); });
+    void load();
   }
 
   function exportCsv() {

@@ -380,13 +380,21 @@ export default {
     {
       "id": "verlauf",
       "group": "sicherheit",
-      "title": "Verlauf, Ausdrucke und Benutzername",
-      "keywords": "CSV drucken Ereignis Verlauf Zeitpunkt Zeitbereich Meldung Person Filter gedruckt von",
-      "summary": "Finde protokollierte Änderungen und Meldungen zur Nachbereitung von Veranstaltungen.",
+      "title": "Änderungshistorie, frühere Stände und Benutzername",
+      "keywords": "Historie 180 Tage Änderung vorher nachher Stand wiederherstellen Kopie CSV drucken Ereignis Verlauf Zeitpunkt Zeitbereich Meldung Person Filter gedruckt von",
+      "summary": "Sieh 180 Tage lang nach, wer was geändert hat, und öffne frühere Stände deiner Projekte.",
       "sections": [
         [
-          "Verlauf öffnen",
-          "Wähle in der Profi-Ansicht Inventar und Betrieb → Verlauf und Meldungen. Filtere die Liste nach Art, Funktionsbereich oder Datum. Suche nach Namen, Gerät oder Vorgang. Einträge enthalten den Bereich, den Zeitpunkt und die erfasste Person."
+          "Änderungshistorie öffnen",
+          "Wähle Mehr → Änderungshistorie, in der Profi-Ansicht Inventar und Betrieb → Änderungshistorie. Dort steht 180 Tage lang jede Änderung an Projekten, Geräten, Lichtpult, Bühne, Kabeln, Gerätebibliothek und Einstellungen: Zeitpunkt, Person, Bereich, alter und neuer Wert. Suche nach einem Namen oder filtere nach Bereich, Person und Datum. Mit „Alles“ siehst du auch Meldungen, Fehler und Ausdrucke. Was älter als 180 Tage ist, wird automatisch entfernt."
+        ],
+        [
+          "Früheren Stand zurückholen",
+          "Klappe „Frühere Stände der Projekte“ auf und drücke „Als Kopie öffnen“. Der alte Stand wird ein neues Projekt, dein jetziges bleibt unverändert. Aus der letzten Woche gibt es einen Stand alle paar Minuten, danach einen je Stunde und nach einem Monat einen je Tag. Auch gelöschte Projekte findest du hier."
+        ],
+        [
+          "Inventar und Web",
+          "Das Inventar hat unter Inventar → Historie eine eigene Liste mit allen Vorgängen und altem und neuem Wert. Im Web steht unter „Bühne und Kabel“ und im Online-Szenenplan die „Änderungshistorie (180 Tage)“ des Online-Plans. PGB Light übernimmt sie beim Öffnen des Online-Plans in die eigene Historie."
         ],
         [
           "Tabelle und Druck",

@@ -246,7 +246,6 @@ img, svg, a { -webkit-user-drag:none; }
 #lps .pgb-history-table th, #lps .pgb-history-table td { text-align:left; padding:4px 8px; border-bottom:1px solid var(--hairline, #8883); vertical-align:top; }
 #lps .pgb-history-table td:first-child { white-space:nowrap; font-variant-numeric:tabular-nums; }
 #lps .pgb-history-table tr[data-level=error] td { color:var(--danger, #b00020); }
-#lps .pgb-history-table tr[data-level=warning] td:nth-child(4) { color:var(--warning, #9a6700); }
 #lps .pgb-history-diagnostics { margin-top:16px; }
 
 #lps .pgb-light-test-history {
@@ -300,3 +299,9 @@ img, svg, a { -webkit-user-drag:none; }
 #lps .pgb-device-test > .lp-test-tools { display:flex; flex-wrap:wrap; align-items:end; gap:var(--space-2); margin-top:var(--space-3); }
 #lps .pgb-toolbar .pgb-icon-button[hidden] { display:none; }
 #lps .pgb-stage-page .pgb-stage-view > svg { max-height:calc(100dvh - 300px); min-height:360px; }
+
+/* Change history: old and new value under every entry, earlier versions of the projects */
+#lps .pgb-history-changes { list-style:none; margin:3px 0 0; padding:0; display:grid; gap:2px; font-size:12px; color:var(--muted,#888); overflow-wrap:anywhere; }
+#lps .pgb-history-table td:nth-child(4) { width:60%; } #lps .pgb-history-table details summary { cursor:pointer; font-size:12px; margin-top:3px; }
+#lps .pgb-history-versions { margin:8px 0 12px; border:1px solid var(--hairline,#8883); border-radius:10px; padding:6px 12px; } #lps .pgb-history-versions > summary { cursor:pointer; font-weight:600; padding:4px 0; }
+#lps .pgb-version-list { list-style:none; margin:8px 0 4px; padding:0; display:grid; gap:4px; max-height:340px; overflow:auto; } #lps .pgb-version-list li { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:12px; align-items:center; padding:4px 0; border-bottom:1px solid var(--hairline,#8883); } #lps .pgb-version-list b { font-variant-numeric:tabular-nums; }

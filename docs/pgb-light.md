@@ -139,7 +139,11 @@ Die Einstellungen und eigenen Farben gelten auf diesem Computer für alle Projek
 
 ## Verlauf
 
-Unter **Verlauf und Meldungen** steht dauerhaft, was auf diesem Computer passiert ist: gespeicherte Szenen, DMX-Ausgabe an/aus, Importe, Raumänderungen, Ausdrucke, Warnungen und Fehler – jeweils mit Zeitpunkt, Person und Bereich. Die Liste lässt sich durchsuchen, nach Art, Bereich und Datum filtern, als Tabelle (CSV) speichern und über das Druckzentrum drucken. Gespeichert werden die letzten 5.000 Einträge.
+Unter **Mehr → Änderungshistorie** steht 180 Tage lang jede Änderung: Projekte, Geräte, Lichtpult, Bühne und Kabel, Gerätebibliothek, Einstellungen, Inventar und Cloud, jeweils mit Zeitpunkt, Person, Bereich, altem und neuem Wert. Mit **Alles** erscheinen auch Meldungen, Fehler und Ausdrucke. Die Liste lässt sich durchsuchen, filtern, als Tabelle (CSV) speichern und drucken. Sie liegt in einer eigenen Datenbank neben dem Inventar (`*.changes.sqlite`), ältere Einträge werden automatisch entfernt.
+
+**Frühere Stände der Projekte** öffnet einen alten Stand als neues Projekt. Gespeichert wird höchstens alle fünf Minuten ein Stand, nach einer Woche bleibt einer je Stunde und nach einem Monat einer je Tag. Vor dem Löschen eines Projekts wird sein letzter Stand gesichert.
+
+Das Inventar führt seine eigene Historie ohne Ablauf (**Inventar → Historie**). Der Online-Plan trägt seine Änderungen der letzten 180 Tage selbst mit; sie stehen auf den Webseiten unter dem Plan.
 
 ## Farben vom Bildschirm
 

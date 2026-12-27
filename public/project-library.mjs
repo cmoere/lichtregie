@@ -453,6 +453,16 @@ export function mountProjectLibrary(host, {request, getProject, applyProject, em
     refresh: () => perform(async () => { if (!closed && !blocked()) await saveCurrent(); }),
     close: () => perform(close),
     create: askNew,
+    get activeId() { return active; },
+    /** An earlier version from the history as a new project. */
+    async openCopy(project, name) {
+      guard();
+      await saveCurrent();
+      const {locked: _locked, ...rest} = project;
+      const saved = await createFrom(rest, {name: freeName(name.slice(0, 80))});
+      status(`Früherer Stand als „${saved.name}“ geöffnet.`);
+      enter();
+    },
     greet,
     /** The start page is shown or left; mode: which animation (settings). */
     season,

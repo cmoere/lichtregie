@@ -21,7 +21,7 @@ const defaultLayouts = [
   {id:"large", name:"Plan · A3", settings:{paper:"A3", orientation:"landscape", margin:10, scale:100, color:"color"}}
 ];
 const reportGroups = [["Projekt", ["patch", "channels", "fixtures", "profiles", "profile-detail", "manufacturers", "universes", "stage", "cableplan"]],
-  ["Veranstaltung", ["events","checklist","incidents","protocol","protocol-register"]],
+  ["Veranstaltung", ["events","checklist","incidents","protocol","protocol-register","history"]],
   ["Inventar und Infrastruktur", ["inventory", "cables", "plan", "power", "network", "loans", "service", "procurement"]],
   ["Etiketten", ["labels", "calibration"]]];
 const selectOptions = {

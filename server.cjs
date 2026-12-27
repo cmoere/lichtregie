@@ -27,6 +27,7 @@ const {createIncidentControl} = require("./lib/incident-control.cjs");
 const {createShowWorkspace} = require("./lib/show-workspace.cjs");
 const {createProjectLibrary} = require("./lib/project-library.cjs");
 const {createDailyTestHistory} = require("./lib/daily-test-history.cjs");
+const {createChangeHistory} = require("./lib/change-history.cjs");
 const {createMusicOsc} = require("./lib/music-osc.cjs");
 const {createLightkeyOsc} = require("./lib/lightkey-osc.cjs");
 const {createDmxInput} = require("./lib/dmx-input.cjs");
@@ -66,6 +67,7 @@ function aiModelDirectory(base) {
   return join(process.env.PUBLIC || "C:\\Users\\Public", "PGB Light", "ki-modelle");
 }
 let projectLibrary;
+let changeHistory;
 let dailyTestHistory;
 let inventory;
 let incidentControl;
@@ -88,7 +90,7 @@ const scripts = ["ask-dialog", "show-model", "patch-model", "universe-output", "
   "login-light-test","daily-light-test","daily-test-history","daily-test-report",
   "commands", "keyboard-settings", "programmer-command", "show-project", "remote-workspace", "show-merge",
   "music-model", "music-audio", "music-engine", "music-workspace", "timecode", "ltc-worklet", "i18n", "safety-guide", "safety-procedures",
-  "demo-show", "start-season", "protocol-model", "protocol-workspace", "lucide-icons", "update-settings", "lightkey-archive", "lightkey-import", "lightkey-engine", "lightkey-workspace", "desk-convert", "desk-edit", "documented-ranges", "auto-output", "page-windows", "desk-inspector", "desk-geometry", "menu-bar", "live-window", "menu-keys", "cue-list", "cable-plan", "cable-plugs", "cable-stock", "device-plugs", "cable-ways", "cable-view", "login-name", "solid", "desk-models", "desk-models-more", "desk-model-sizes", "model-mesh", "model-outline", "desk-list", "desk-stage", "desk-stage3d", "desk-space", "desk-figures", "desk-dials", "desk-design", "desk-live", "desk-tiles", "desk-effects", "desk-curves", "desk-effect-editor", "desk-bodies", "desk-objects", "desk-stage-tools", "desk-inputs", "effect-curves", "lightkey-native", "lightkey-control", "lightkey-effects", "lightkey-fixtures", "lightkey-palette", "lightkey-ui", "lightkey-controls", "streamdeck", "streamdeck-model", "streamdeck-hid", "help", "app-lock", "builtin-ai", "fixture-type-icons", "fixture-catalogue-worker", "manufacturers", "inspection-page", "inspection-controls", "protocol-photos", "scan-qr", "language-flags", "project-library", "stage-view", "room-model", "room-props", "stage-share", "qr-code", "three", "print-stand", "eyedropper", "history", "ambient", "ambient-colors"];
+  "demo-show", "start-season", "protocol-model", "protocol-workspace", "lucide-icons", "update-settings", "lightkey-archive", "lightkey-import", "lightkey-engine", "lightkey-workspace", "desk-convert", "desk-edit", "documented-ranges", "auto-output", "page-windows", "desk-inspector", "desk-geometry", "menu-bar", "live-window", "menu-keys", "cue-list", "cable-plan", "cable-plugs", "cable-stock", "device-plugs", "change-log", "change-watch", "cable-ways", "cable-view", "login-name", "solid", "desk-models", "desk-models-more", "desk-model-sizes", "model-mesh", "model-outline", "desk-list", "desk-stage", "desk-stage3d", "desk-space", "desk-figures", "desk-dials", "desk-design", "desk-live", "desk-tiles", "desk-effects", "desk-curves", "desk-effect-editor", "desk-bodies", "desk-objects", "desk-stage-tools", "desk-inputs", "effect-curves", "lightkey-native", "lightkey-control", "lightkey-effects", "lightkey-fixtures", "lightkey-palette", "lightkey-ui", "lightkey-controls", "streamdeck", "streamdeck-model", "streamdeck-hid", "help", "app-lock", "builtin-ai", "fixture-type-icons", "fixture-catalogue-worker", "manufacturers", "inspection-page", "inspection-controls", "protocol-photos", "scan-qr", "language-flags", "project-library", "stage-view", "room-model", "room-props", "stage-share", "qr-code", "three", "print-stand", "eyedropper", "history", "ambient", "ambient-colors"];
 const styles = ["ai-tools", "fixture-library", "profile-ai", "patch-grid", "profile-controls", "inventory", "inventory-planning", "inventory-operations",
   "technical-table", "workspace", "local-assistant", "print-center", "label-editor", "monitor-window", "music-workspace","inspection","operator-design","controls","desk","streamdeck","help","app-lock","builtin-ai","start-page","stage-view","ambient"];
 const publicFiles = new Map([
@@ -233,7 +235,19 @@ async function route(req, res) {
     if (req.method === "POST" && req.url === "/project-library") {
       try {
         const {action,body}=await requestJson(req,25*1024*1024);
+        if (action==="remove") {
+          // A deleted project can still be brought back from the history.
+          try { const record=projectLibrary.read(body); changeHistory.run("keep",{project:record.id,name:record.name,json:JSON.stringify(record.project)}); } catch { /* Unknown project: reported below. */ }
+        }
         return response(res,200,projectLibrary.run(action,body));
+      } catch(error) {
+        return response(res,error.status || 400,{error:error.message});
+      }
+    }
+    if (req.method === "POST" && req.url === "/change-history") {
+      try {
+        const {action,body}=await requestJson(req,50*1024*1024);
+        return response(res,200,changeHistory.run(action,body));
       } catch(error) {
         return response(res,error.status || 400,{error:error.message});
       }
@@ -448,6 +462,7 @@ async function startServer({inventoryPath = process.env.LICHTREGIE_INVENTORY_DB 
   const {offlineShow}=await import("./public/show-project.mjs");
   const showsPath=inventoryPath+(firebaseEmulator?".shows-emulator.sqlite":".shows.sqlite");
   projectLibrary=createProjectLibrary(inventoryPath+(firebaseEmulator?".projects-emulator.sqlite":".projects.sqlite"));
+  changeHistory=createChangeHistory(inventoryPath+(firebaseEmulator?".changes-emulator.sqlite":".changes.sqlite"));
   dailyTestHistory=createDailyTestHistory(inventoryPath+".light-tests.sqlite");
   showWorkspace=createShowWorkspace(showsPath,{offlineShow,remoteOnly:remoteOnly || firebaseEmulator,
     isBusy:()=>probing || openingOutputs || outputs.busy});
@@ -515,6 +530,7 @@ async function stopServer() {
   await Promise.all([closed, outputs.shutdown(), inspectionPortal?.stop(), touchControl?.stop(), inventory?.close(),firebaseWorkspace.close(),musicOsc.stop(),lightkeyOsc.stop(),dmxInput.stop()]);
   showWorkspace?.close();
   projectLibrary?.close();
+  changeHistory?.close();
   projectLibrary=null;
   dailyTestHistory?.close();
 }

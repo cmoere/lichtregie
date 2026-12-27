@@ -5,6 +5,7 @@ import {readPlan, rebasePlan} from "../../public/plan-edit.mjs";
 import {startAccount} from "./account.mjs";
 import {editPlanPage} from "./plan-page.mjs";
 import {readScenePlan, saveScenePlan} from "./plan-store.mjs";
+import {showPlanHistory} from "./plan-history.mjs";
 import {button, el} from "./plan-tools.mjs";
 
 const host = document.getElementById("account"), status = document.getElementById("status");
@@ -14,7 +15,7 @@ const stand = time => time ? new Date(time).toLocaleString(document.documentElem
 let editor = null;
 
 startAccount({host, page: "kabelplan", say,
-  close() { editor?.destroy(); editor = null; },
+  close() { editor?.destroy(); editor = null; showPlanHistory(null); },
   async open({organization, editable, email, uid, signOut}) {
     const info = el("span");
     info.dataset.localized = "";
@@ -44,5 +45,6 @@ startAccount({host, page: "kabelplan", say,
     const bar = el("div", "", "account-bar");
     bar.append(info, button("Neu laden", leaving(() => load().catch(error => say(error.message)))), button("Abmelden", leaving(signOut)));
     host.replaceChildren(bar);
+    showPlanHistory(organization);
     await load();
   }});

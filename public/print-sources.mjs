@@ -240,7 +240,7 @@ function printCablePlan(state, fixtures) {
   return report("Kabelplan", "cable", [
     section("cable-map", "", [], [], {graphic: document => stageGraphic(document, fixtures, overlays, null, room, plan.cables.flatMap(cable => { const run = cableRun(cable, ends, room); return run ? [{path: run.points, ways: run.legs.map(({way}) => way), shift: Object.keys(cableTypes).indexOf(cable.type) * 2.6, color: cableTypes[cable.type].color, name: cable.name}] : []; }))}),
     section("cable-list", "Kabelliste", [column("name", "Kabel"), column("type", "Art"), column("from", "Von"), column("to", "Nach"), column("needed", "Bedarf mit Reserve"), column("length", "Kabellänge"),
-      column("fixed", "Davon fest am Gerät"), column("way", "Verlegung"), column("plug", "Stecker", {width: "20%"}), ...(cables.some(({values, stock}) => values?.stock ?? stock) ? [column("stock", "Inventar")] : []), column("note", "Notiz", {optional:true})], cables),
+      column("fixed", "Davon fest am Gerät"), column("way", "Verlegung"), column("plug", "Stecker", {weight: 2.2}), ...(cables.some(({values, stock}) => values?.stock ?? stock) ? [column("stock", "Inventar")] : []), column("note", "Notiz", {optional:true})], cables),
     section("cable-pack", "Packliste", [column("type", "Art"), column("length", "Länge"), column("plug", "Stecker"), column("count", "Anzahl")], shoppingList(plan, ends, room).map((item, index) => record(String(index), {type: cableTypes[item.type].label, length: metres(item.length), plug: plugPair(item.plugs, localize), count: item.count}))),
     ...(leads.length ? [section("cable-leads", "Feste Kabel an Geräten", [column("name", "Gerät"), column("type", "Art"), column("length", "Länge"), column("plug", "Stecker"), column("count", "Anzahl")], leads)] : []),
     section("cable-circuits", "Stromkreise", [column("name", "Stromkreis"), column("amps", "Absicherung"), column("watts", "Eingetragene Leistung"), column("open", "Ohne Leistungsangabe"), column("users", "Geräte")],
@@ -643,7 +643,7 @@ export function createPrintSources(data, inventory, installation = "active", pro
   // Verlauf: everything that happened on this computer, with person and time.
   if (Array.isArray(data?.history)) {
     projectReports.set("history",report("Verlauf","history",[section("history","Verlauf",
-      [column("time","Zeitpunkt"),column("who","Person"),column("area","Bereich"),column("type","Art"),column("entry","Eintrag")],
+      [column("time","Zeitpunkt"),column("who","Person"),column("area","Bereich"),column("type","Art"),column("entry","Eintrag",{weight:4})],
       data.history.map(entry=>record(entry.id,{time:entry.time,who:entry.who,area:entry.area,type:entry.type,entry:entry.message})))]));
   }
   return new Map([...projectReports,...inventoryReports(inventory,installation)]);
@@ -690,7 +690,7 @@ const longColumns = new Set(["name", "description", "notes", "text", "ranges", "
 const centeredColumns = new Set(["universe", "footprint", "revision", "quantity", "vlan", "fine", "offset", "unknown"]);
 
 function fitColumns(columns) {
-  const weights = columns.map(col => shortColumns.has(col.key) ? .65 : longColumns.has(col.key) ? 1.65 : 1);
+  const weights = columns.map(col => col.weight ?? (shortColumns.has(col.key) ? .65 : longColumns.has(col.key) ? 1.65 : 1));
   const total = weights.reduce((sum, weight) => sum + weight, 0);
   return columns.map((col, index) => ({...col, width:weights[index] * 100 / total,
     align:centeredColumns.has(col.key) ? "center" : "left"}));

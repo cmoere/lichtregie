@@ -380,13 +380,21 @@ export default {
     {
       "id": "verlauf",
       "group": "sicherheit",
-      "title": "History, print attribution and operator name",
-      "keywords": "history notices CSV print printed by user person filter timestamp log",
-      "summary": "Follow recent changes and find the information you need for handovers.",
+      "title": "Change history, earlier versions and operator name",
+      "keywords": "history 180 days change before after version restore copy notices CSV print printed by user person filter timestamp log",
+      "summary": "See for 180 days who changed what, and open earlier versions of your projects.",
       "sections": [
         [
-          "Review the history",
-          "In Pro view, open Inventory and operations → History and messages. Filter by category, workspace or date. Search by an operator name, fixture or action. Entries show the time, responsible person and area."
+          "Open the change history",
+          "Choose More → Change history, or Inventory and operations → Change history in Pro view. For 180 days it lists every change to projects, fixtures, lighting desk, stage, cables, fixture library and settings: time, person, area, old and new value. Search for a name or filter by area, person and date. “Everything” also shows messages, errors and printouts. Entries older than 180 days are removed automatically."
+        ],
+        [
+          "Bring back an earlier version",
+          "Unfold “Earlier versions of the projects” and press “Open as copy”. The old version becomes a new project, your current one stays unchanged. The last week has a version every few minutes, after that one per hour and after a month one per day. Deleted projects are listed here as well."
+        ],
+        [
+          "Inventory and web",
+          "The inventory has its own list of all actions with old and new values under Inventory → History. On the web, “Change history (180 days)” of the online plan is under “Stage and cables” and in the online scene plan. PGB Light adds it to its own history when you open the online plan."
         ],
         [
           "Export and print",

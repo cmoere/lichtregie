@@ -20,7 +20,9 @@ import {attachActionIcon, attachFixtureIcon, attachIcon} from "./icons.mjs";
 import {installEyedroppers} from "./eyedropper.mjs";
 import {createAmbient} from "./ambient.mjs";
 import {mountTouchPanel} from "./touch-panel.mjs";
-import {mountHistory,recordHistory,historyEntries,formatHistoryTime,historyLevelName} from "./history.mjs";
+import {changeText,connectHistory,flushHistory,formatHistoryTime,historyEntries,historyLevelName,importHistory,mountHistory,recordHistory} from "./history.mjs";
+import {createChangeTracker} from "./change-log.mjs";
+import {describeRequest,watchSettings} from "./change-watch.mjs";
 import {setUserName,userName} from "./print-stand.mjs";
 import {mountUpdateSettings} from "./update-settings.mjs";
 import {mountPatchGrid} from "./patch-grid.mjs";
@@ -109,6 +111,7 @@ let selected = new Set(state.fixtures.length ? [0] : []);
 let view = "live";
 const liveClock = performance.now();
 let projectLibrary;
+let changeTracker;
 let librarySyncTimer;
 let onlineRevision = null;
 let session = null;
@@ -181,6 +184,7 @@ function persist() {
   refreshStagePlanLink();
   scheduleStageView();
   ensureShowIds(state);
+  changeTracker?.touch();
   if (workstation?.mode==="remote") {
     remoteWorkspace?.schedule();
     return;
@@ -1696,7 +1700,7 @@ function renderOutputSettings() {
 async function request(path, data, {signal} = {}) {
   const headers = {"X-Lichtpult-Key": dmxKey};
   const timeout = AbortSignal.timeout(["/profiles/ai/analyze","/local-assistant/chat"].includes(path) ? 900000 :
-    ["/outputs/start","/inventory","/show-workspace","/inspection-portal"].includes(path) ? 15000 : path === "/project-library" ? 30000 :
+    ["/outputs/start","/inventory","/show-workspace","/inspection-portal"].includes(path) ? 15000 : ["/project-library","/change-history"].includes(path) ? 30000 :
     path === "/firebase/workspace" ? (String(data?.action).startsWith("inventory-") ? 300000 : 28000) :
     ["/usb-devices", "/eurolite-usb", "/probe"].includes(path) ? 13500 : path === "/ports" ? 5000 : 2500);
   const options = {headers, signal: signal ? AbortSignal.any([signal, timeout]) : timeout};
@@ -1708,7 +1712,16 @@ async function request(path, data, {signal} = {}) {
   const response = await fetch(path, options);
   const result = await response.json();
   if (!response.ok) throw Object.assign(Error(result.error || "Die lokale Verbindung ist fehlgeschlagen."),{status:response.status,paused:result.paused===true,canRequest:result.canRequest===true});
+  noteRequest(path,data,result);
   return result;
+}
+/** Everything that changes something outside the project goes through request(): it stands in the history as well. */
+function noteRequest(path,data,result) {
+  try {
+    const entry=describeRequest(path,data,result,{labelOf:id=>{const item=inventorySnapshot?.assets?.find(asset=>asset.id===id); return item ? [item.label,item.data?.name].filter(Boolean).join(" · ") : "";}});
+    if (entry) recordHistory(entry.message,{level:"change",area:entry.area,changes:entry.changes});
+    if (path==="/firebase/plan" && Array.isArray(result?.history)) importHistory(result.history);
+  } catch { /* The request itself went well. */ }
 }
 const viewAreas={start:"Startseite",live:"Live",setup:"Bühnenansicht",patch:"Geräte",outputs:"DMX-Ausgabe",settings:"Einstellungen",
   overview:"Übersicht",assistant:"KI",notices:"Verlauf",incident:"Notfall",events:"Veranstaltungen",cloud:"Online",projects:"Projekte",
@@ -1716,7 +1729,7 @@ const viewAreas={start:"Startseite",live:"Live",setup:"Bühnenansicht",patch:"Ge
 function status(label, level = "info") {
   field("dmx-status").textContent = label;
   if (view==="live") lightkeyWorkspace?.say(label,level);
-  try { recordHistory(label,{level,area:viewAreas[view] ?? "",project:state?.name ?? ""}); } catch {}
+  try { recordHistory(label,{level,area:viewAreas[view] ?? "",project:state?.projectName ?? ""}); } catch {}
   if (notices[0]?.message !== label) {
     notices.unshift({message:label,level,time:Date.now()});
     notices.splice(80);
@@ -2553,14 +2566,21 @@ let historyView=null;
 let historyPrintList=null;
 function historyForPrint() {
   return (historyPrintList ?? historyEntries()).map(entry=>({id:entry.id,time:formatHistoryTime(entry.at),who:entry.who,area:entry.area,
-    type:historyLevelName(entry.level),message:entry.message+(entry.count>1?` (${entry.count}×)`:"")}));
+    type:historyLevelName(entry.level),message:[entry.message+(entry.count>1?` (${entry.count}×)`:""),...(entry.changes ?? []).slice(0,12).map(changeText),...(entry.changes?.length>12 ? [`+ ${entry.changes.length-12}`] : [])].join("\n")}));
+}
+/** An earlier state becomes a project of its own; the open one stays as it is. */
+async function openProjectVersion({name,at,project}) {
+  const day=new Intl.DateTimeFormat(uiLocale,{dateStyle:"short",timeStyle:"short"}).format(at);
+  await projectLibrary.openCopy(project,`${name.slice(0,50)} (${localize("Stand")} ${day})`);
 }
 function renderNotices() {
-  historyView ??= mountHistory(field("history"),{onNotice:message=>status(message),onPrint:list=>{
+  historyView ??= mountHistory(field("history"),{onNotice:message=>status(message),openVersion:openProjectVersion,onPrint:list=>{
     historyPrintList=list;
     try { printCenter.open({report:"history"}); } finally { setTimeout(()=>{historyPrintList=null;},0); }
   }});
   historyView.refresh();
+  // What was changed on the web since then belongs in the list as well.
+  if (cloudSignedIn) void localPost("/firebase/plan",{action:"stage"},20000).catch(()=>{});
   const host = field("notices-list");
   host.replaceChildren(button("DMX-Interfaces öffnen",()=>field("hardware-usb").click()),
     ...(window.lichtregie?.openMonitor?[button("Ausgabemonitor öffnen",()=>window.lichtregie.openMonitor())]:[]));
@@ -2633,7 +2653,7 @@ const nav = [
     item("checks","Lichttechnik-Check","clipboard",()=>{showView("events");eventWorkspace.render("check");},{view:"events"}),
     item("handover","Dienstübergabe","handshake",()=>{showView("events");eventWorkspace.render("handover");},{view:"events"}),
     item("fault","Störungen","alert",()=>{showView("events");eventWorkspace.render("fault");},{view:"events"}),
-    item("diagnostics","Verlauf und Meldungen","listChecks",()=>showView("notices"))
+    item("diagnostics","Änderungshistorie","listChecks",()=>showView("notices"))
   ]],
   ["Sicherheit",[
     item("safety-guide","Sicherheitsleitfaden","shield",()=>openSafety()),
@@ -2653,7 +2673,7 @@ const nav = [
     item("projects","Projekte und Arbeitsplätze","projects",()=>showView("projects")),
     item("cloud","Synchronisationszentrum","cloud",()=>showView("cloud")),
     modal("accounts","Benutzer und Rechte","team",goToInv("accounts")),
-    modal("history","Änderungshistorie","history",goToInv("audit")),
+    modal("history","Historie des Inventars","history",goToInv("audit")),
     mainItem("settings","Einstellungen","settings")
   ]]
 ];
@@ -2670,6 +2690,7 @@ const simpleNav = [
     item("interfaces","DMX-Anschluss","plug",()=>showView("outputs"),{view:"outputs"}),
     item("help","Hilfe","book",()=>{showView("help");help?.refresh();}),
     item("incident","Notfall","siren",()=>showView("incident")),
+    item("diagnostics","Änderungshistorie","listChecks",()=>showView("notices")),
     mainItem("settings","Einstellungen","settings"),
     modal("close-project","Projekt schließen","close",()=>void projectLibrary.close())
   ]]
@@ -3072,13 +3093,30 @@ field("language").addEventListener("change",async event=>{
     field("language-status").textContent=localize(error.message);
   }
 });
+changeTracker=createChangeTracker({
+  // Projects that are not in the list (offline drafts) are told apart by their own number.
+  read:()=>({id:(workstation?.mode!=="remote" && projectLibrary?.activeId) || state.showId || "",name:projectTitle(),project:state}),
+  record:({area,message,changes,project})=>recordHistory(message,{level:"change",area,changes,project}),
+  keep({id,name,json}) {
+    // The list of projects is not loaded yet: the state is kept with the next change.
+    if (!projectLibrary?.activeId && workstation?.mode!=="remote") return false;
+    void request("/change-history",{action:"keep",body:{project:id,name,json,who:userName()}}).catch(()=>{});
+    return true;
+  }
+});
+changeTracker.reset();
+void connectHistory((action,body)=>request("/change-history",{action,body}));
+const settingsWatch=watchSettings({record:({area,message,changes})=>recordHistory(message,{level:"change",area,changes})});
+window.addEventListener("pagehide",()=>{ settingsWatch.check(); changeTracker.finish(); void flushHistory(); });
 remoteWorkspace=mountRemoteWorkspace(field("remote-workspace"),{
   request, localAuthorization:window.lichtregie?.authorizeLocalWorkspace,
   emptyProject:()=>ensureShowIds(defaults()),applyRelease:applyApprovedRelease,
   getProject:localProjectWithInventory,getWorking:()=>null,
   activate:project=>{
+    changeTracker.finish();
     invalidatePatchHistory();
     reloadProject(project ? restoreProject(project) : defaults(),false);
+    changeTracker.reset();
   },
   onStatus:({workstation:next,current,saving,problem,description})=>{
     const changed=workstation?.mode!==next?.mode || workstation?.authorized!==next?.authorized;
@@ -3091,7 +3129,7 @@ remoteWorkspace=mountRemoteWorkspace(field("remote-workspace"),{
       field("project-save-state").dataset.error=String(Boolean(problem));
     } else if (changed) {
       const local=readLocal();
-      if (local) reloadProject(ensureShowIds(local),false);
+      if (local) { changeTracker.finish(); reloadProject(ensureShowIds(local),false); changeTracker.reset(); }
     }
     if (changed) { renderDmx(); projectLibrary?.workspaceChanged(); }
   }
@@ -3728,7 +3766,6 @@ function addRoomObject(kind) {
   if (wiredKinds.has(kind)) item.name=freeName(item.name);
   rememberRoom();
   state.overlays.push(item);
-  recordHistory(`Raumobjekt hinzugefügt: ${objectKinds[kind].label}`,{level:"change",area:"Raum"});
   roomSelection=`o:${state.overlays.length-1}`;
   roomChanged();
 }
@@ -3777,7 +3814,6 @@ function removeSelection() {
   if (!state.aimTargets?.length) delete state.aimTargets;
   roomSelection=null;
   roomKeys=[];
-  recordHistory(`Raumobjekte gelöscht: ${items.length+targets.length}`,{level:"change",area:"Raum"});
   roomChanged();
   status(`${items.length+targets.length} Elemente gelöscht. Scheinwerfer bleiben im Patch erhalten.`);
 }
@@ -3806,7 +3842,6 @@ function removeRoomObject(index) {
   if (state.overlays[index]?.locked) return status("Das Objekt ist gesperrt. Entsperre es zuerst im Bereich rechts.","warning");
   rememberRoom();
   const removed=state.overlays.splice(index,1)[0];
-  recordHistory(`Raumobjekt gelöscht: ${removed?.name || removed?.text || objectKinds[removed?.kind]?.label || ""}`,{level:"change",area:"Raum"});
   roomSelection=null;
   roomChanged();
 }
@@ -4147,6 +4182,7 @@ async function localPost(path,data,timeout) {
     .catch(error=>{throw Error(error.name==="TimeoutError" ? "Die Auswertung hat zu lange gedauert. Versuche es mit weniger Text oder einem kleineren Bild." : "Die Verbindung zur lokalen App wurde unterbrochen.");});
   const result=await response.json();
   if (!response.ok) throw Object.assign(Error(result.error || "Die lokale Anfrage ist fehlgeschlagen."),{signIn:result.signIn===true,missingModel:result.missingModel===true});
+  noteRequest(path,data,result);
   return result;
 }
 configurePhonePhoto({request:(action,body)=>localPost("/phone-photo",{action,body},45000),openCloud:()=>{
@@ -4279,8 +4315,10 @@ function projectSnapshot() {
 function openLibraryProject(project,{keepView=false}={}) {
   const restored=restoreProject(project);
   if (!restored) throw Error("Das Projekt ist beschädigt und kann nicht geöffnet werden.");
+  changeTracker.finish();
   invalidatePatchHistory();
   reloadProject(ensureShowIds(restored));
+  changeTracker.reset();
   syncProjectLock();
   updateWorkspaceStatus();
   render();

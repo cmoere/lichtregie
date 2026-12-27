@@ -1,5 +1,7 @@
 /* The shared online plan of an organisation: scenes, stage and cables in one document. */
 import {doc, getDoc, serverTimestamp, setDoc} from "firebase/firestore/lite";
+import {cleanPlanHistory, extendPlanHistory} from "../../public/change-log.mjs";
+import {auth} from "./account.mjs";
 import {db, gunzipBase64, gzipBase64} from "./firebase-web.mjs";
 
 const reference = organization => doc(db, "pgbLightV7", organization, "scenePlan", "current");
@@ -11,11 +13,16 @@ export async function readScenePlan(organization) {
   return {revision: value.revision, plan: {...parsed, fixtures: parsed.fixtures ?? [], scenes: parsed.scenes ?? []}, updatedAt: value.updatedAt?.toMillis?.() ?? null};
 }
 
+/** Who changed what in the last 180 days; it is stored together with the plan. */
+export const planHistory = plan => cleanPlanHistory(plan?.history);
+
 /** Stores the next revision and returns its number; error.conflict: somebody else was faster. */
-export async function saveScenePlan(organization, plan, revision, uid) {
+export async function saveScenePlan(organization, next, revision, uid) {
   const current = async () => (await getDoc(reference(organization))).data()?.revision ?? 0;
   const conflict = () => Object.assign(Error("Der Plan wurde inzwischen geändert."), {conflict: true});
-  if (await current() !== revision) throw conflict();
+  const before = await readScenePlan(organization);
+  if (before.revision !== revision) throw conflict();
+  const {history: _old, ...plain} = next, history = extendPlanHistory(before.plan, next, {who: auth.currentUser?.email ?? auth.currentUser?.displayName ?? "", source: "web"}), plan = {...plain, ...(history.length ? {history} : {})};
   const payload = await gzipBase64(JSON.stringify(plan));
   if (payload.length > 921600) throw Error("Der Plan ist zu groß.");
   try {
