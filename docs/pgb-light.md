@@ -19,9 +19,13 @@ Ohne geöffnetes Projekt zeigt PGB Light die **Projekte**: links **Neues Projekt
 - **Demo-Projekt:** 25 Geräte nach echten Geräteprofilen (Frontlicht, Moving Heads, PARs, LED-Bars, Blinder, Saallicht), gezeichnete Bühne, Farben, Positionen, Gobos, Effekte und drei Live-Seiten – zum Ausprobieren, auch ohne angeschlossene Technik.
 - **Gottesdienst:** erstellt das Gottesdienst-Projekt der Gemeinde aus der mitgelieferten Lightkey-Datei (46 Geräte, Presets, Cues und beide Live-Seiten). Es ist **schreibgeschützt**: Cues, Presets und Szenen lassen sich abspielen und auf DMX ausgeben, Geräte, Patch und Programmierung aber nicht ändern. Für Änderungen legst du mit Rechtsklick eine Kopie an.
 
-**Begrüßung und Jahreszeit:** Über den Projekten begrüßt dich PGB Light mit deinem Vornamen aus **Einstellungen → Dein Name**. Im Hintergrund läuft eine ruhige Animation: Schnee im Winter mit Lichterkette bis Dreikönig, Feuerwerk an Silvester und Neujahr, Blüten im Frühling, Glühwürmchen im Sommer, Laub im Herbst. Unter **Einstellungen → Animation auf der Startseite** wählst du eine feste oder schaltest sie aus. Ist im Betriebssystem **Bewegung reduzieren** an, bleibt sie aus.
+**Begrüßung und Jahreszeit:** Über den Projekten begrüßt dich PGB Light mit deinem Vornamen aus **Einstellungen → Allgemein → Dein Name**. Im Hintergrund läuft eine ruhige Animation: Schnee im Winter mit Lichterkette bis Dreikönig, Feuerwerk an Silvester und Neujahr, Blüten im Frühling, Glühwürmchen im Sommer, Laub im Herbst. Die Animation richtet sich immer nach dem Datum und lässt sich nicht einstellen. Ist im Betriebssystem **Bewegung reduzieren** an, bleibt sie aus.
 
-**Vollbild:** Das Programm öffnet im Vollbild. **Ansicht → Vollbild** oder das Symbol rechts oben wechselt zum Fenster. Unter **Einstellungen → Desktop-Betrieb → Im Vollbild öffnen** schaltest du es dauerhaft ab.
+**Beim Öffnen** zeigt PGB Light ein Ladebild mit bewegten Lichtstrahlen, bis Programm und Projektliste bereit sind.
+
+**Einstellungen** öffnen sich als Fenster über der aktuellen Seite: links die Bereiche mit Suche, rechts die Einträge. Alles gilt sofort. Schließen: Esc, das Kreuz oder ein Klick daneben. Schnell öffnen mit Strg/Cmd und Komma.
+
+**Vollbild:** Das Programm öffnet im Vollbild. **Ansicht → Vollbild** oder das Symbol rechts oben wechselt zum Fenster. Unter **Einstellungen → Start und Fenster → Im Vollbild öffnen** schaltest du es dauerhaft ab.
 
 ## Übersichtlicher arbeiten
 
@@ -31,7 +35,7 @@ Ohne geöffnetes Projekt zeigt PGB Light die **Projekte**: links **Neues Projekt
   - **Hilfe und mehr** enthält **Hilfe**, **Notfall** und **Einstellungen**.
 
   **Live** und **Design** öffnen dasselbe **Lichtpult**, für jedes Projekt: Vorschau oben, darunter Design oder Live, rechts die Preset-Palette und die passenden Tasten. Tasten, MIDI, DMX und Joystick sowie Gruppen und iPad stehen rechts oben unter **Ansicht und Optionen**. Im Lichtpult öffnet **☰** die Menüleiste mit den anderen Bereichen.
-- **Profi-Ansicht:** Unter **Einstellungen → Profi-Ansicht** einschalten. Dann erscheinen zusätzlich Inventar, Protokolle, Veranstaltungen, Cloud und Arbeitsplätze.
+- **Profi-Ansicht:** Unter **Einstellungen → Allgemein → Profi-Ansicht** einschalten. Dann erscheinen zusätzlich Inventar, Protokolle, Veranstaltungen, Cloud und Arbeitsplätze.
 - **DMX läuft von selbst:** Sobald ein passendes Interface angeschlossen ist, folgt das Licht dem Pult. Patch und Projekt lassen sich dabei ändern; die Ausgänge werden neu geöffnet und halten so lange das letzte Bild. Unter **DMX-Anschluss → DMX automatisch ausgeben** schaltest du die Ausgabe auf diesem Computer ab. Beim allerersten Start fragt der Computer einmal, ob er das echte Licht steuern darf.
 - **Vorbereitungsmodus:** Zum Vorbereiten zu Hause, ohne dass Licht angesteuert wird. Ein Hinweis oben zeigt, wenn er aktiv ist; **„Zurück zum normalen Betrieb“** beendet ihn.
 - **DMX-Interface-Status:** Unten links steht immer, ob ein DMX-Interface erkannt ist. Grün: „Interface bereit“ bzw. „DMX läuft“. Gelb: Interface erkannt, aber noch keinem Universum zugeordnet. Rot: kein Interface angeschlossen – USB-Kabel prüfen. PGB Light sucht alle 10 Sekunden neu; ein Klick öffnet die Einrichtung unter **DMX-Ausgabe**.
@@ -72,7 +76,7 @@ In der 2D- und 3D-Ansicht der Bühnenansicht lässt sich der ganze Raum maßstä
 
 ## Ausdrucke: Stand und QR-Code
 
-- Jede gedruckte Seite trägt unten links **„Stand: TT.MM.JJJJ HH:MM · Gedruckt von …“** (Zeitpunkt des Ausdrucks und wer gedruckt hat). Den Namen unter **Einstellungen → Dein Name** eintragen; am Computer wird anfangs der Name des Benutzerkontos vorgeschlagen. Das gilt für das Druckzentrum, Tabellen, Prüfprotokolle und Inventaretiketten; die Anleitungen zeigen den Stand ihrer letzten Änderung.
+- Jede gedruckte Seite trägt unten links **„Stand: TT.MM.JJJJ HH:MM · Gedruckt von …“** (Zeitpunkt des Ausdrucks und wer gedruckt hat). Den Namen unter **Einstellungen → Allgemein → Dein Name** eintragen; am Computer wird anfangs der Name des Benutzerkontos vorgeschlagen. Das gilt für das Druckzentrum, Tabellen, Prüfprotokolle und Inventaretiketten; die Anleitungen zeigen den Stand ihrer letzten Änderung.
 - **Bühnenplan mit QR-Code:** Im Druckzentrum beim Dokument „Bühnenplan“ unter **Optionen** „QR-Code zum Online-Ansehen“ anhaken. Der QR-Code öffnet den Plan auf https://cmoere.github.io/lichtregie/buehnenplan/ – mit 2D- und 3D-Ansicht und Geräteliste. Der Plan steckt vollständig im QR-Code; er wird nicht hochgeladen und nirgends gespeichert.
 
 ## Arbeitsfläche
@@ -82,12 +86,12 @@ PGB Light verwendet den vorhandenen Electron-Desktop, den lokalen DMX-Dienst und
 - In der oberen Menüleiste kannst du Gruppen öffnen und mit Escape schließen. Die Profi-Ansicht zeigt zusätzlich Favoriten und die zuletzt geöffneten Bereiche. Die Breite des Inspectors und die Sichtbarkeit von Menüleiste und Inspector bleiben im jeweiligen Rechnerprofil gespeichert. Persönliche Inventarkonten erhalten beim Anmelden ihren eigenen Satz an Einstellungen.
 - Im Patch zeigt der Bereich Eigenschaften die Angaben zum gewählten Gerät. Gemeinsam bearbeitbare Felder lassen sich auf mehrere Geräte anwenden. Hersteller, Modus, Kanalfunktionen, Inventarbezug, Kabel und Wartungsdaten werden aus dem gespeicherten Projekt oder der berechtigten Inventaransicht gelesen.
 - **Cmd/Strg+F** öffnet die Suche. Pfeiltasten und Enter öffnen das gewählte Ergebnis. Bei Cues öffnet die Suche die passende Live-Seite. **Cmd/Strg+P** öffnet das Druckzentrum. Patch-Rückgängig und Wiederherstellen sind im Patch verfügbar.
-- Unter **Einstellungen** stehen System, Hell, Dunkel, hoher Kontrast und Nacht sowie fünf Akzentfarben zur Verfügung. Unter **Fensteranordnungen** öffnest du die Bühne und den Ausgabemonitor als eigene Fenster. Ordne sie an und speichere die Positionen unter einem Namen. Der Ausgabemonitor zeigt die vom lokalen Dienst bestätigten Werte.
+- Unter **Einstellungen → Darstellung** stehen System, Hell, Dunkel, hoher Kontrast und Nacht sowie fünf Akzentfarben zur Verfügung. Unter **Einstellungen → Start und Fenster** öffnest du die Bühne und den Ausgabemonitor als eigene Fenster. Ordne sie an und speichere die Positionen unter einem Namen. Der Ausgabemonitor zeigt die vom lokalen Dienst bestätigten Werte.
 - **Herstellerlogos verwalten** akzeptiert PNG, SVG und WebP. Es speichert eine lokale PNG-Fassung je Variante sowie Herstellerquelle, Nutzungsfreigabe und Datum. Bei fehlenden Bildern zeigt die Bibliothek Herstellerkürzel. Gerätemerkmale und offizielle Logos werden ausschließlich aus vorhandenen Informationen angezeigt.
 
 ## Live und Betrieb
 
-Der tägliche Lichttest beginnt beim Öffnen mit einer Vorschau. Auf der Anlage startest du ihn unter **Einstellungen → RGBW- und Bewegungstest**; er übernimmt das Licht für 60 Sekunden, danach läuft das Pult weiter. Eine konfigurierte Startszene hat Vorrang. Bewegungen bleiben innerhalb der geprüften Grenzen im Patch. Mit **Test abbrechen** beendest du den Lauf. Unter **Einstellungen → RGBW- und Bewegungstest** lässt sich der automatische Start ausschalten.
+Der tägliche Lichttest beginnt beim Öffnen mit einer Vorschau. Auf der Anlage startest du ihn unter **Einstellungen → Hardware und Lichttest**; er übernimmt das Licht für 60 Sekunden, danach läuft das Pult weiter. Eine konfigurierte Startszene hat Vorrang. Bewegungen bleiben innerhalb der geprüften Grenzen im Patch. Mit **Test abbrechen** beendest du den Lauf. Unter **Einstellungen → Hardware und Lichttest** lässt sich der automatische Start ausschalten.
 
 Unter **Live → Bearbeiten → Neu** legst du Cue-Tasten, Fader, Cuelisten, Rahmen, Texte und Seiten an. **Strg/Cmd+Z** nimmt Änderungen an Seiten, Presets und Cues zurück, ein Rechtsklick zeigt alle Befehle. Fehlt bei einem importierten Scheinwerfer der Shutter-Wert für ruhiges Licht, bietet PGB Light den dokumentierten Wert mit Quelle an; ohne Quelle bleibt nur dieses Gerät dunkel.
 
@@ -108,7 +112,7 @@ Aus der Symbolleiste oder über **Cmd/Strg+P** öffnet sich die Druckvorschau. J
 
 Die Vorschau vermisst die endgültigen Seiten, zeigt Miniaturen und unterstützt Einzel- und fortlaufende Ansicht, Zoom und Seitenbereiche. Tabellenköpfe werden wiederholt. Tabellen lassen Datensatz- und Spaltenauswahl zu. Im Desktop exportiert **Als PDF speichern** dieselben Seiten als durchsuchbares PDF. DIN A0–A6, Letter und eigene Formate werden in Millimetern berechnet. Papierfach, Duplex, Druckerwahl und Kopien hängen vom nativen Druckdialog und Treiber ab. Papierformate und Druckvorlagen sind lokal speicherbar und als JSON übertragbar.
 
-Der **Etiketteneditor** arbeitet mit Echtmaßen und bietet Vorlagen für Etiketten und Beschriftungsband. Geräte- und Kabeldaten, Text, Rahmen, Linien, Logo, QR und Code 128 lassen sich positionieren, skalieren und ausrichten. Etiketten können als PDF, SVG und PNG ausgegeben werden. Die lokale Stapelverarbeitung unterstützt bis zu 100 Etiketten je Auftrag. Etikettendrucker werden über den Betriebssystemtreiber bedient. Das Kalibrieretikett unter **Einstellungen → Hardware prüfen** nutzt eine 30-mm-Referenzlinie. Die Wahl der tatsächlichen Größe im Druckertreiber ist für die Kalibrierung erforderlich.
+Der **Etiketteneditor** arbeitet mit Echtmaßen und bietet Vorlagen für Etiketten und Beschriftungsband. Geräte- und Kabeldaten, Text, Rahmen, Linien, Logo, QR und Code 128 lassen sich positionieren, skalieren und ausrichten. Etiketten können als PDF, SVG und PNG ausgegeben werden. Die lokale Stapelverarbeitung unterstützt bis zu 100 Etiketten je Auftrag. Etikettendrucker werden über den Betriebssystemtreiber bedient. Das Kalibrieretikett unter **Einstellungen → Hardware und Lichttest** nutzt eine 30-mm-Referenzlinie. Die Wahl der tatsächlichen Größe im Druckertreiber ist für die Kalibrierung erforderlich.
 
 ## Folienfarben aus GottesdienstRegie
 
@@ -151,7 +155,7 @@ Neben jedem Farbfeld und über dem Farbring im Lichtpult sitzt ein **Pipetten-Sy
 
 ## Sprache
 
-Die Sprache (Deutsch/English) wird nur noch unter **Einstellungen → Sprache** gewechselt. PGB Light speichert das Projekt und startet danach neu.
+Die Sprache (Deutsch/English) wird nur noch unter **Einstellungen → Allgemein → Sprache** gewechselt. PGB Light speichert das Projekt und startet danach neu.
 
 ## Eingebaute KI
 
@@ -268,7 +272,7 @@ Das Passwort wird nur als Hash auf diesem Rechner gespeichert. Nach drei Fehlver
 
 ## Desktop-Betrieb
 
-Unter **Einstellungen → Desktop-Betrieb** lässt sich **Bildschirm wach halten** aktivieren. PGB Light hält den Bildschirm auch bei minimiertem Fenster über die Energiesparfunktion des Betriebssystems wach. Beim Beenden gibt die App den Bildschirm frei. Die Auswahl wird für den nächsten Start gespeichert. Manuelle Sperren und erzwungene Systemrichtlinien gelten weiterhin. Ob ein separat eingerichteter Bildschirmschoner oder eine automatische Sperre greift, hängt von den Systemeinstellungen ab.
+Unter **Einstellungen → Start und Fenster** lässt sich **Bildschirm wach halten** aktivieren. PGB Light hält den Bildschirm auch bei minimiertem Fenster über die Energiesparfunktion des Betriebssystems wach. Beim Beenden gibt die App den Bildschirm frei. Die Auswahl wird für den nächsten Start gespeichert. Manuelle Sperren und erzwungene Systemrichtlinien gelten weiterhin. Ob ein separat eingerichteter Bildschirmschoner oder eine automatische Sperre greift, hängt von den Systemeinstellungen ab.
 
 **PGB Light bei Anmeldung starten** verwaltet den Autostart für das eigene Benutzerkonto auf macOS und Windows. Auf macOS erscheint bei Bedarf ein Hinweis zur Freigabe in den Systemeinstellungen. Unter Windows lässt sich der Eintrag auch unter **Einstellungen → Apps → Autostart** verwalten. Die App startet bei Anmeldung. Die DMX-Ausgabe startet erst nach einer bewussten Aktion in PGB Light.
 

@@ -3,7 +3,7 @@
 import {differences} from "./change-log.mjs";
 
 const settings = {
-  "pgb-light-user-name": "Name für Verlauf und Ausdrucke", "lichtregie-appearance": "Darstellung (hell oder dunkel)", "pgb-light-accent": "Akzentfarbe", "pgb-light-language": "Sprache", "pgb-light-nav-mode": "Umfang der Navigation", "pgb-light-start-season": "Animation der Startseite", "pgb-light-menu-bar": "Menüleiste",
+  "pgb-light-user-name": "Name für Verlauf und Ausdrucke", "lichtregie-appearance": "Darstellung (hell oder dunkel)", "pgb-light-accent": "Akzentfarbe", "pgb-light-language": "Sprache", "pgb-light-nav-mode": "Umfang der Navigation", "pgb-light-menu-bar": "Menüleiste",
   "pgb-streamdeck-v1": "Stream Deck an diesem Computer", "pgb-dmx-input-v1": "Steuerung über DMX-Pult", "pgb-joystick-v1": "Joystick", "pgb-music-midi-v1": "MIDI-Steuerung der Musik", "pgb-music-preferences-v1": "Einstellungen der Musik", "pgb-light-ambient": "Folienfarben",
   "lichtregie-label-templates-v1": "Etikettenvorlagen", "lichtregie-label-logo-v1": "Logo für Etiketten", "pgb-light-brand-assets-v1": "Herstellerlogos"
 };

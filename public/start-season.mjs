@@ -1,13 +1,6 @@
 // Greeting and a quiet animation for the start page, by the calendar: snow at Christmas, fireworks at New Year,
 // blossoms in spring, fireflies in summer and leaves in autumn. Only decoration: it stops as soon as the page is left.
 
-const key = "pgb-light-start-season";
-export const seasonNames = Object.freeze({auto: "Passend zur Jahreszeit", snow: "Schnee", blossoms: "Blüten", fireflies: "Sommerabend", leaves: "Herbstlaub", fireworks: "Feuerwerk", off: "Aus"});
-export function seasonMode() {
-  try { const stored = localStorage.getItem(key); return Object.hasOwn(seasonNames, stored ?? "") ? stored : "auto"; } catch { return "auto"; }
-}
-export function setSeasonMode(value) { try { localStorage.setItem(key, value); } catch { /* Only for this window. */ } }
-
 /** Easter Sunday of a year [month, day] (Gregorian calendar). */
 export function easter(year) {
   const a = year % 19, b = Math.floor(year / 100), c = year % 100, d = Math.floor(b / 4), e = b % 4, g = Math.floor((8 * b + 13) / 25), h = (19 * a + b - d - g + 15) % 30,
@@ -131,11 +124,11 @@ export function createSeason({page, panel}) {
     context.globalAlpha = 1;
   }
   function refresh() {
-    const mode = seasonMode(), wanted = mode === "auto" ? seasonOf(new Date()) : mode;
+    const wanted = seasonOf(new Date());
     cancelAnimationFrame(frame); frame = 0;
     page.dataset.time = wanted;
     if (wanted !== kind) { kind = wanted; items = []; sparks = []; }
-    canvas.hidden = wanted === "off" || calm.matches;
+    canvas.hidden = calm.matches;
     if (!shown || canvas.hidden || document.hidden) return;
     measure();
     if (!items.length) items = Array.from({length: Math.min(kinds[kind].most, Math.round(width * height / kinds[kind].share))}, () => kinds[kind].make(width, height, true));

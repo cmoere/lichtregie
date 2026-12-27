@@ -34,9 +34,22 @@
   <link rel="stylesheet" href="/operator-design.css">
   <link rel="stylesheet" href="/controls.css">
   <link rel="stylesheet" href="/desk.css">
+  <link rel="stylesheet" href="/settings-window.css">
+  <link rel="stylesheet" href="/boot.css">
   <script src="/app.js" type="module"></script>
 </head>
 <body>
+<div id="pgb-boot" role="status">
+  <div class="pgb-boot-beams" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  <div class="pgb-boot-card">
+    <img src="/gemeinde.png" width="96" height="96" alt="">
+    <strong>PGB Light</strong>
+    <div class="pgb-boot-bar" aria-hidden="true"><i></i></div>
+    <p data-boot-text data-localized="native"></p>
+    <button type="button" data-boot-reload data-localized="native" hidden></button>
+  </div>
+</div>
+<script src="/boot.js"></script>
 <div id="lps">
   <div class="pgb-top">
   <div class="pgb-menubar" data-menu-bar hidden></div>
@@ -370,10 +383,91 @@
       <p data-incident-state role="status"></p>
     </div>
   </section>
-  <section class="lp-settings" id="lp-settings" data-settings hidden aria-labelledby="lp-settings-heading">
-    <h2 id="lp-settings-heading">Einstellungen</h2>
-    <details class="pgb-setting-group" data-window-layouts-panel hidden>
-      <summary>Fensteranordnungen</summary>
+    </main>
+    <div class="pgb-divider" data-inspector-divider role="separator" aria-label="Breite der Eigenschaften" aria-orientation="vertical" tabindex="0"></div>
+    <aside class="pgb-inspector" data-workspace-inspector aria-label="Eigenschaften">
+      <div class="pgb-inspector-title"><h2 data-inspector-heading>Eigenschaften</h2><button class="pgb-icon-button" type="button" data-inspector-close aria-label="Eigenschaftenbereich schließen" title="Eigenschaftenbereich schließen"></button></div>
+      <div data-inspector-content></div>
+    </aside>
+  </div>
+  <div data-fixture-library></div>
+  <div data-inventory></div>
+  <div data-print-center></div>
+  <dialog class="pgb-settings" id="lp-settings" data-settings aria-labelledby="lp-settings-heading">
+    <aside class="pgb-settings-side">
+      <h2 id="lp-settings-heading">Einstellungen</h2>
+      <input type="search" data-settings-search placeholder="Suchen" aria-label="Einstellungen durchsuchen" autocomplete="off" spellcheck="false">
+      <nav data-settings-nav aria-label="Bereiche der Einstellungen"></nav>
+      <p class="pgb-settings-none" data-settings-none hidden>Nichts gefunden</p>
+    </aside>
+    <div class="pgb-settings-main">
+      <header><h3 data-settings-title></h3><button type="button" class="pgb-icon-button" data-settings-close aria-label="Schließen" title="Schließen"></button></header>
+      <div class="pgb-settings-body" data-settings-body>
+        <section data-pane="general" data-icon="settings" data-title="Allgemein">
+          <div class="pgb-set-box">
+            <div class="pgb-set">
+              <div><label for="pgb-user-name">Dein Name</label><p>Erscheint auf Ausdrucken („Gedruckt von …“) und in der Änderungshistorie.</p></div>
+              <input id="pgb-user-name" data-user-name maxlength="80" autocomplete="name" placeholder="z. B. Max Mustermann">
+            </div>
+            <div class="pgb-set">
+              <div><label for="pgb-language">Sprache</label><p>PGB Light startet danach neu.</p><p data-language-status role="status"></p></div>
+              <select id="pgb-language" data-language data-localized="native">
+                <option value="de" lang="de">Deutsch</option>
+                <option value="en" lang="en">English</option>
+              </select>
+            </div>
+            <div class="pgb-set">
+              <div><label for="pgb-pro-view">Profi-Ansicht</label><p>Zeigt im Menü zusätzlich Inventar, Protokolle, Cloud, Arbeitsplätze und weitere Bereiche.</p></div>
+              <input id="pgb-pro-view" type="checkbox" role="switch" data-pro-view>
+            </div>
+          </div>
+        </section>
+        <section data-pane="look" data-icon="palette" data-title="Darstellung">
+          <h4 id="pgb-set-look">Hell oder dunkel</h4>
+          <div class="pgb-set-box pgb-set-pad">
+            <select id="lp-appearance" data-appearance hidden aria-labelledby="pgb-set-look">
+              <option value="system">Wie das System</option>
+              <option value="light">Hell</option>
+              <option value="dark">Dunkel</option>
+              <option value="contrast">Hoher Kontrast</option>
+              <option value="night">Nacht</option>
+            </select>
+            <div class="pgb-look-choice" data-look-choice role="radiogroup" aria-labelledby="pgb-set-look"></div>
+          </div>
+          <h4 id="pgb-set-accent">Akzentfarbe</h4>
+          <div class="pgb-set-box pgb-set-pad">
+            <select id="pgb-accent" data-accent hidden aria-labelledby="pgb-set-accent">
+              <option value="blue">Blau</option><option value="petrol">Petrol (PGB)</option><option value="green">Grün</option><option value="purple">Violett</option>
+              <option value="orange">Orange</option><option value="cyan">Cyan</option>
+            </select>
+            <div class="pgb-accent-choice" data-accent-choice role="radiogroup" aria-labelledby="pgb-set-accent"></div>
+          </div>
+        </section>
+        <section data-pane="start" data-icon="monitor" data-title="Start und Fenster">
+          <div data-desktop-settings hidden>
+            <h4>Desktop-Betrieb</h4>
+            <div class="pgb-set-box">
+              <div class="pgb-set">
+                <div><label for="pgb-open-full-screen">Im Vollbild öffnen</label><p>PGB Light füllt beim Start den ganzen Bildschirm. Zwischen Vollbild und Fenster wechselst du jederzeit über „Ansicht“ → „Vollbild“.</p></div>
+                <span class="pgb-set-state" data-open-full-screen-status role="status"></span>
+                <input type="checkbox" role="switch" id="pgb-open-full-screen" data-open-full-screen disabled>
+              </div>
+              <div class="pgb-set">
+                <div><label for="pgb-keep-awake">Bildschirm wach halten</label><p>Verhindert den automatischen Bildschirm-Ruhezustand, solange PGB Light geöffnet ist. Manuelle Sperren und erzwungene Systemrichtlinien gelten weiterhin.</p></div>
+                <span class="pgb-set-state" data-keep-awake-status role="status"></span>
+                <input type="checkbox" role="switch" id="pgb-keep-awake" data-keep-awake disabled>
+              </div>
+              <div class="pgb-set">
+                <div><label for="pgb-start-at-login">PGB Light bei Anmeldung starten</label><p>Öffnet die App automatisch, wenn du dich am Mac oder an Windows anmeldest. Die Lichtausgabe startest du weiterhin bewusst.</p></div>
+                <span class="pgb-set-state" data-start-at-login-status role="status"></span>
+                <input type="checkbox" role="switch" id="pgb-start-at-login" data-start-at-login disabled>
+              </div>
+            </div>
+            <p class="pgb-desktop-settings-error" data-desktop-settings-error role="status"></p>
+          </div>
+          <div data-window-layouts-panel hidden>
+            <h4>Fensteranordnungen</h4>
+            <div class="pgb-set-box pgb-set-pad">
       <p class="lp-caption">Ordne Hauptfenster, Bühne und Ausgabemonitor auf deinen Bildschirmen an. Beim Start öffnet sich die zuletzt verwendete Anordnung.</p>
       <div class="lp-field">
         <button type="button" data-layout-open-stage>Bühnenfenster öffnen</button>
@@ -389,65 +483,75 @@
         <button type="submit">Aktuelle Anordnung speichern</button>
       </form>
       <p data-layout-feedback role="status"></p>
-    </details>
-    <details class="pgb-setting-group" data-daily-panel>
-      <summary>RGBW- und Bewegungstest</summary>
-      <label class="pgb-inline-check"><input type="checkbox" data-daily-auto disabled> Lichttest bei jeder Anmeldung automatisch starten</label>
-      <p class="lp-caption">Frühestens nach 65 Sekunden, nur bei entsperrtem Rechner und entsperrter App mit zugeordnetem USB-Interface. Der Test bewegt freigegebene Geräte für 60 Sekunden. Danach folgt das Licht dem Pult.</p>
-      <div class="lp-field">
-        <button type="button" data-daily-preview>Vorschau starten</button>
-        <button type="button" data-daily-physical disabled>Anlagentest starten</button>
-        <button type="button" data-daily-history>Lichttest-Historie</button>
-      </div>
-      <p data-daily-feedback role="status"></p>
-    </details>
-    <div class="lp-setting">
-      <label for="pgb-user-name">Dein Name</label>
-      <input id="pgb-user-name" data-user-name maxlength="80" autocomplete="name" placeholder="z. B. Max Mustermann">
-      <span class="lp-caption">Erscheint auf Ausdrucken („Gedruckt von …“) und im Verlauf.</span>
-    </div>
-    <div class="lp-setting">
-      <label for="pgb-pro-view">Profi-Ansicht</label>
-      <label class="pgb-inline-check"><input id="pgb-pro-view" type="checkbox" data-pro-view> Alle Bereiche im Menü zeigen</label>
-      <span class="lp-caption">Aus: nur die wichtigsten Bereiche (Live, Design, Patch, Bühne und Kabel, Hilfe). An: zusätzlich Inventar, Protokolle, Cloud, Arbeitsplätze usw.</span>
-    </div>
-    <div class="lp-setting">
-      <label for="pgb-language">Sprache <span class="lp-caption">(Neustart nötig)</span></label>
-      <select id="pgb-language" data-language data-localized="native">
-        <option value="de" lang="de">Deutsch</option>
-        <option value="en" lang="en">English</option>
-      </select>
-      <span data-language-status role="status"></span>
-    </div>
-    <div class="lp-setting">
-      <label for="lp-appearance">Darstellung</label>
-      <select id="lp-appearance" data-appearance>
-        <option value="system">Systemeinstellung</option>
-        <option value="light">Hell</option>
-        <option value="dark">Dunkel</option>
-        <option value="contrast">Hoher Kontrast</option>
-        <option value="night">Nacht</option>
-      </select>
-      <label for="pgb-accent">Akzentfarbe</label>
-      <select id="pgb-accent" data-accent>
-        <option value="blue">Blau</option><option value="petrol">Petrol (PGB)</option><option value="green">Grün</option><option value="purple">Violett</option>
-        <option value="orange">Orange</option><option value="cyan">Cyan</option>
-      </select>
-    </div>
-    <div class="lp-setting">
-      <label for="pgb-season">Animation auf der Startseite</label>
-      <select id="pgb-season" data-season>
-        <option value="auto">Passend zur Jahreszeit</option><option value="snow">Schnee</option><option value="blossoms">Blüten</option><option value="fireflies">Sommerabend</option>
-        <option value="leaves">Herbstlaub</option><option value="fireworks">Feuerwerk</option><option value="off">Aus</option>
-      </select>
-    </div>
-    <details class="pgb-ai-settings pgb-setting-group" aria-labelledby="pgb-ai-settings-title">
-      <summary id="pgb-ai-settings-title">Eingebaute KI</summary>
-      <p class="pgb-ai-settings-hint">Hilft beim Erstellen von Geräteprofilen aus Handbüchern und beantwortet Fragen im Assistenten. Sie läuft komplett auf diesem Computer: kostenlos, ohne Konto und ohne Internet – nur das Modell wird einmalig geladen.</p>
-      <div data-ai-settings></div>
-    </details>
-    <details class="pgb-update-settings pgb-setting-group" data-update-setting hidden aria-labelledby="pgb-update-title">
-      <summary id="pgb-update-title">Updates und Version</summary>
+            </div>
+          </div>
+        </section>
+        <section data-pane="keyboard" data-icon="keyboard" data-title="Tastaturprofile">
+          <div class="pgb-keyboard-settings" data-keyboard-settings role="group" aria-label="Tastaturprofile"></div>
+        </section>
+        <section data-pane="lock" data-icon="lock" data-title="Sperre mit Passwort" data-lock-settings></section>
+        <section data-pane="devices" data-icon="plug" data-title="Hardware und Lichttest" data-needs-project>
+          <h4>Hardware prüfen</h4>
+          <div class="pgb-set-box">
+            <div class="pgb-set">
+              <div><b>DMX-Interfaces</b><p>Die Interface-Übersicht zeigt die am Rechner erkannten Anschlüsse. Im Ausgabedialog lässt sich ein Interface vor dem Speichern prüfen.</p></div>
+              <button type="button" data-hardware-usb>DMX-Interfaces öffnen</button>
+            </div>
+            <div class="pgb-set">
+              <div><b>Drucker</b><p>Das Kalibrieretikett prüft Druckformat und Skalierung. Miss die Referenzlinie auf dem Ausdruck.</p></div>
+              <button type="button" data-hardware-print>Kalibrieretikett drucken</button>
+            </div>
+          </div>
+          <div data-daily-panel>
+            <h4>RGBW- und Bewegungstest</h4>
+            <div class="pgb-set-box">
+              <div class="pgb-set">
+                <div><label for="pgb-daily-auto">Lichttest bei jeder Anmeldung automatisch starten</label><p>Frühestens nach 65 Sekunden, nur bei entsperrtem Rechner und entsperrter App mit zugeordnetem USB-Interface. Der Test bewegt freigegebene Geräte für 60 Sekunden. Danach folgt das Licht dem Pult.</p></div>
+                <input id="pgb-daily-auto" type="checkbox" role="switch" data-daily-auto disabled>
+              </div>
+              <div class="pgb-set pgb-set-actions">
+                <button type="button" data-daily-preview>Vorschau starten</button>
+                <button type="button" data-daily-physical disabled>Anlagentest starten</button>
+                <button type="button" data-daily-history>Lichttest-Historie</button>
+              </div>
+            </div>
+            <p data-daily-feedback role="status"></p>
+          </div>
+        </section>
+        <section data-pane="project" data-icon="folder" data-title="Projekt und Online-Plan" data-needs-project>
+          <h4>Geräte, Patch und Szenen</h4>
+          <div class="pgb-set-box">
+            <div class="pgb-set">
+              <div><b>Projekt als Datei</b><p>Speichere eine Sicherung an einem zweiten Ort und öffne sie bei Bedarf wieder.</p></div>
+              <div class="pgb-set-buttons"><button type="button" data-project-export>Projekt sichern</button><button type="button" data-project-import>Sicherung öffnen</button></div>
+              <input type="file" accept=".pgblight,.json,application/json" data-project-file hidden>
+            </div>
+            <div class="pgb-set">
+              <div><b>Automatische Sicherung</b><p>Frühere Stände findest du auch unter Mehr → Änderungshistorie.</p></div>
+              <button type="button" data-project-restore>Letzte automatische Sicherung</button>
+            </div>
+          </div>
+          <p class="lp-caption" data-project-status role="status"></p>
+          <h4>Gemeinsamer Szenenplan</h4>
+          <div class="pgb-set-box">
+            <div class="pgb-set">
+              <div><b>Online-Szenenplan</b><p>Der Online-Szenenplan läuft unter https://cmoere.github.io/lichtregie/szenenplan/ mit dem Konto aus dem Synchronisationszentrum. Zum Übernehmen und Speichern muss PGB Light dort angemeldet sein.</p></div>
+            </div>
+            <div class="pgb-set pgb-set-actions">
+              <a data-online-web href="https://cmoere.github.io/lichtregie/szenenplan/" target="_blank" rel="noopener">Online-Szenenplan öffnen</a>
+              <button type="button" data-online-signin hidden>Online-Szenenplan öffnen</button>
+              <button type="button" data-online-import>Online-Plan übernehmen</button>
+              <button type="button" data-online-save>Szenen online speichern</button>
+            </div>
+          </div>
+          <p data-online-status role="status"></p>
+        </section>
+        <section data-pane="ai" data-icon="bot" data-title="Eingebaute KI">
+          <p class="pgb-settings-intro">Hilft beim Erstellen von Geräteprofilen aus Handbüchern und beantwortet Fragen im Assistenten. Sie läuft komplett auf diesem Computer: kostenlos, ohne Konto und ohne Internet – nur das Modell wird einmalig geladen.</p>
+          <div data-ai-settings></div>
+        </section>
+        <section data-pane="updates" data-icon="download" data-title="Updates und Version">
+          <div class="pgb-update-settings" data-update-setting hidden>
       <p>Installierte Version: <b data-update-version>–</b></p>
       <div class="pgb-version-details" data-update-details hidden>
         <h4>Versionsdetails</h4>
@@ -486,87 +590,11 @@
         <h4>Online-Versionshinweise</h4>
         <p></p>
       </div>
-    </details>
-    <details class="pgb-desktop-settings pgb-setting-group" data-desktop-settings hidden aria-labelledby="pgb-desktop-settings-title">
-      <summary id="pgb-desktop-settings-title">Desktop-Betrieb</summary>
-      <div class="lp-setting pgb-desktop-option">
-        <div>
-          <label for="pgb-open-full-screen">Im Vollbild öffnen</label>
-          <p>PGB Light füllt beim Start den ganzen Bildschirm. Zwischen Vollbild und Fenster wechselst du jederzeit über „Ansicht“ → „Vollbild“.</p>
-        </div>
-        <div class="pgb-desktop-switch">
-          <input type="checkbox" role="switch" id="pgb-open-full-screen" data-open-full-screen disabled>
-          <span data-open-full-screen-status role="status"></span>
-        </div>
-      </div>
-      <div class="lp-setting pgb-desktop-option">
-        <div>
-          <label for="pgb-keep-awake">Bildschirm wach halten</label>
-          <p>Verhindert den automatischen Bildschirm-Ruhezustand, solange PGB Light geöffnet ist. Manuelle Sperren und erzwungene Systemrichtlinien gelten weiterhin.</p>
-        </div>
-        <div class="pgb-desktop-switch">
-          <input type="checkbox" role="switch" id="pgb-keep-awake" data-keep-awake disabled>
-          <span data-keep-awake-status role="status"></span>
-        </div>
-      </div>
-      <div class="lp-setting pgb-desktop-option">
-        <div>
-          <label for="pgb-start-at-login">PGB Light bei Anmeldung starten</label>
-          <p>Öffnet die App automatisch, wenn du dich am Mac oder an Windows anmeldest. Die Lichtausgabe startest du weiterhin bewusst.</p>
-        </div>
-        <div class="pgb-desktop-switch">
-          <input type="checkbox" role="switch" id="pgb-start-at-login" data-start-at-login disabled>
-          <span data-start-at-login-status role="status"></span>
-        </div>
-      </div>
-      <p class="pgb-desktop-settings-error" data-desktop-settings-error role="status"></p>
-    </details>
-    <details class="pgb-setting-group"><summary>Tastaturprofile</summary>
-      <section class="pgb-keyboard-settings" data-keyboard-settings aria-label="Tastaturprofile"></section>
-    </details>
-    <div class="lp-setting">
-      <span>Geräte, Patch und Szenen</span>
-      <button type="button" data-project-export>Projekt sichern</button>
-      <button type="button" data-project-import>Sicherung öffnen</button>
-      <input type="file" accept=".pgblight,.json,application/json" data-project-file hidden>
-      <button type="button" data-project-restore>Letzte automatische Sicherung</button>
-      <p class="lp-caption" data-project-status role="status"></p>
-    </div>
-    <div class="lp-setting lp-online">
-      <div>
-        <h3>Hardware prüfen</h3>
-        <p>Die Interface-Übersicht zeigt die am Rechner erkannten Anschlüsse. Im Ausgabedialog lässt sich ein Interface vor dem Speichern prüfen.</p>
-        <p>Das Kalibrieretikett prüft Druckformat und Skalierung. Miss die Referenzlinie auf dem Ausdruck.</p>
-      </div>
-      <div class="lp-online-actions">
-        <button type="button" data-hardware-usb>DMX-Interfaces öffnen</button>
-        <button type="button" data-hardware-print>Kalibrieretikett drucken</button>
+          </div>
+        </section>
       </div>
     </div>
-    <div class="lp-setting lp-online">
-      <div>
-        <h3>Gemeinsamer Szenenplan</h3>
-        <p>Der Online-Szenenplan läuft unter https://cmoere.github.io/lichtregie/szenenplan/ mit dem Konto aus dem Synchronisationszentrum. Zum Übernehmen und Speichern muss PGB Light dort angemeldet sein.</p>
-      </div>
-      <div class="lp-online-actions">
-        <a data-online-web href="https://cmoere.github.io/lichtregie/szenenplan/" target="_blank" rel="noopener">Online-Szenenplan öffnen</a>
-        <button type="button" data-online-signin hidden>Online-Szenenplan öffnen</button>
-        <button type="button" data-online-import>Online-Plan übernehmen</button>
-        <button type="button" data-online-save>Szenen online speichern</button>
-      </div>
-      <p data-online-status role="status"></p>
-    </div>
-  </section>
-    </main>
-    <div class="pgb-divider" data-inspector-divider role="separator" aria-label="Breite der Eigenschaften" aria-orientation="vertical" tabindex="0"></div>
-    <aside class="pgb-inspector" data-workspace-inspector aria-label="Eigenschaften">
-      <div class="pgb-inspector-title"><h2 data-inspector-heading>Eigenschaften</h2><button class="pgb-icon-button" type="button" data-inspector-close aria-label="Eigenschaftenbereich schließen" title="Eigenschaftenbereich schließen"></button></div>
-      <div data-inspector-content></div>
-    </aside>
-  </div>
-  <div data-fixture-library></div>
-  <div data-inventory></div>
-  <div data-print-center></div>
+  </dialog>
     <dialog class="pgb-light-test-history" data-daily-history-dialog aria-labelledby="daily-history-title">
       <header class="lp-field">
         <h3 id="daily-history-title">Lichttest-Historie</h3>

@@ -76,7 +76,7 @@
 #lps[data-project-closed=true] :is(.pgb-navigation,[data-navigation-toggle]) { display:none; }
 #lps:not([data-project-closed=true]) .pgb-closed-back, #lps[data-page=start] .pgb-closed-back { display:none; }
 /* These settings act on the open project */
-#lps[data-project-closed=true] .lp-settings :is([data-daily-panel],:has(> [data-project-export]),:has(> .lp-online-actions)) { display:none; }
+#lps[data-project-closed=true] .pgb-settings [data-needs-project] { display:none; }
 /* Full screen on the Mac has no window buttons at the top left */
 #lps[data-desktop=darwin][data-full-screen=true] .pgb-windowbar { padding-inline-start:var(--space-3); }
 /* Write-protected project: hide everything that edits the show */

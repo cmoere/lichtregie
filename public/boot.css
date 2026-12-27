@@ -1,0 +1,26 @@
+/* Loading screen: a dark stage, four moving beams, the logo. Only transform and opacity move, so it stays
+   smooth while the program is being read. */
+#pgb-boot { position:fixed; inset:0; z-index:2000; display:grid; place-items:center; overflow:hidden; color:#f2f2f4; background:radial-gradient(90% 60% at 50% 108%,#2b3a52,#14161b 70%); font:400 13px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif; cursor:progress; user-select:none; -webkit-user-select:none; transition:opacity .38s ease; }
+#pgb-boot.is-done { opacity:0; pointer-events:none; }
+#pgb-boot .pgb-boot-beams { position:absolute; inset:0; overflow:hidden; filter:blur(5px); }
+#pgb-boot .pgb-boot-beams i { position:absolute; top:-6vh; left:var(--x); width:44vh; height:125vh; margin-left:-22vh; transform-origin:50% 0; clip-path:polygon(48.6% 0,51.4% 0,100% 100%,0 100%); background:linear-gradient(var(--tone),transparent 88%); mix-blend-mode:screen; opacity:.5; animation:pgb-boot-sweep var(--time) ease-in-out var(--from) infinite alternate; }
+#pgb-boot .pgb-boot-beams i:nth-child(1) { --x:14%; --tone:#3d8bff; --time:2.6s; --from:-.4s; --a:-34deg; --b:6deg; }
+#pgb-boot .pgb-boot-beams i:nth-child(2) { --x:38%; --tone:#6fd08a; --time:3.1s; --from:-1.7s; --a:-22deg; --b:20deg; }
+#pgb-boot .pgb-boot-beams i:nth-child(3) { --x:62%; --tone:#ffc04a; --time:2.9s; --from:-1.1s; --a:-20deg; --b:22deg; }
+#pgb-boot .pgb-boot-beams i:nth-child(4) { --x:86%; --tone:#ff5f8f; --time:2.7s; --from:-2.1s; --a:-6deg; --b:34deg; }
+@keyframes pgb-boot-sweep { from { transform:rotate(var(--a)); } to { transform:rotate(var(--b)); } }
+#pgb-boot .pgb-boot-card { position:relative; display:grid; justify-items:center; gap:10px; animation:pgb-boot-rise .5s cubic-bezier(.2,.8,.3,1); }
+@keyframes pgb-boot-rise { from { opacity:0; transform:translateY(12px) scale(.96); } }
+#pgb-boot img { border-radius:50%; box-shadow:0 10px 40px #000a; -webkit-user-drag:none; }
+#pgb-boot strong { margin-top:6px; font-size:26px; font-weight:600; letter-spacing:-.01em; }
+#pgb-boot .pgb-boot-bar { width:210px; height:4px; margin-top:8px; overflow:hidden; border-radius:4px; background:#ffffff24; }
+#pgb-boot .pgb-boot-bar i { display:block; width:40%; height:100%; border-radius:4px; background:#fff; animation:pgb-boot-run 1.15s ease-in-out infinite; }
+@keyframes pgb-boot-run { from { transform:translateX(-105%); } to { transform:translateX(255%); } }
+#pgb-boot p { margin:0; min-height:19px; color:#c4c7cf; }
+#pgb-boot button { min-height:30px; padding:0 16px; border:0; border-radius:7px; background:#ffffff26; color:#fff; font:inherit; font-weight:500; cursor:default; }
+#pgb-boot button[hidden] { display:none; }
+@media (prefers-reduced-motion:reduce) {
+  #pgb-boot :is(.pgb-boot-beams i,.pgb-boot-card) { animation:none; } #pgb-boot .pgb-boot-beams i { transform:rotate(var(--a)); }
+  #pgb-boot .pgb-boot-bar i { animation:pgb-boot-pulse 1.6s ease-in-out infinite alternate; width:100%; }
+}
+@keyframes pgb-boot-pulse { from { opacity:.25; } }

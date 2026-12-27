@@ -55,7 +55,7 @@ import {mountHelp} from "./help.mjs";
 import {mountAppLock,liveViews,liveRoutes} from "./app-lock.mjs";
 import {mountProjectLibrary} from "./project-library.mjs";
 import {demoShow} from "./demo-show.mjs";
-import {seasonMode,setSeasonMode} from "./start-season.mjs";
+import {mountSettings} from "./settings-window.mjs";
 import {beamAngles,createStageView,fixtureHeight} from "./stage-view.mjs";
 import {documentedWatts,normalizeCablePlan,prunePlan} from "./cable-plan.mjs";
 import {createCableDesk, wiringGroups} from "./cable-view.mjs";
@@ -236,8 +236,17 @@ function toggleFullScreen() {
 }
 // Without an open project there is only the project browser, and what belongs to the program itself.
 const closedProjectViews=new Set(["start","settings","outputs","help"]);
-const lockedProjectViews=new Set([...liveViews,"start","settings","outputs","notices","ambient"]);
+const lockedProjectViews=new Set([...liveViews,"start","outputs","notices","ambient"]);
+// The settings are a window above the current page, not a page of their own.
+const settingsWindow=mountSettings(field("settings"),{
+  blocked:()=>Boolean(appLock?.locked),
+  projectClosed:()=>root.dataset.projectClosed==="true",
+  busy:()=>Boolean(keyboard?.learning()),
+  onOpen() { void refreshDesktopSettings(); void updateSettings?.refresh(); void loadWindowLayoutSettings(); }
+});
+function openSettings(pane) { return settingsWindow.open(pane); }
 function showView(next,{route,tab} = {}) {
+  settingsWindow.close();
   // Locked to live operation: only live views stay open.
   if (appLock?.mode==="live" && !liveViews.has(next)) { next="live"; route=undefined; tab="live"; }
   // Write-protected project (e.g. Gottesdienst from Lightkey): play only, no editing views.
@@ -248,7 +257,7 @@ function showView(next,{route,tab} = {}) {
   view = next;
   root.dataset.page = next;
   dockOutput(next);
-  for (const page of ["start", "live", "stage", "patch", "outputs", "settings", "overview", "assistant", "notices", "incident", "events","cloud","projects","music","safety-guide","protocols","streamdeck","help","ambient-page"]) {
+  for (const page of ["start", "live", "stage", "patch", "outputs", "overview", "assistant", "notices", "incident", "events","cloud","projects","music","safety-guide","protocols","streamdeck","help","ambient-page"]) {
     field(page).hidden = page !== (next==="ambient" ? "ambient-page" : next);
   }
   workspace?.selectPage(next,route);
@@ -272,7 +281,6 @@ function showView(next,{route,tab} = {}) {
   if (next === "assistant") assistant.refresh();
   if (next === "notices") renderNotices();
   if (next === "incident") refreshIncidentStatus();
-  if (next === "settings") { void refreshDesktopSettings(); void updateSettings?.refresh(); void loadWindowLayoutSettings(); }
 }
 function openSafety(topics=[]) {
   showView("safety-guide");
@@ -282,6 +290,7 @@ function setAppearance(value) {
   const mode = appearanceModes.has(value) ? value : "system";
   document.documentElement.dataset.appearance = mode;
   field("appearance").value = mode;
+  settingsWindow.sync();
   try { window.localStorage.setItem(appearanceKey, mode); }
   catch { /* The selected mode still applies for this session. */ }
   window.lichtregie?.setAppearance(mode === "night" ? "dark" : mode === "contrast" ? "system" : mode);
@@ -536,10 +545,9 @@ async function loadWindowLayoutSettings(command) {
   } catch (error) { field("layout-feedback").textContent=localize(error.message); }
 }
 function openWindowLayoutSettings() {
-  showView("settings");
-  field("window-layouts-panel").open=true;
+  if (!openSettings("start")) return;
   field("window-layouts-panel").scrollIntoView({block:"start"});
-  field("window-layouts-panel").querySelector("summary").focus();
+  field("layout-open-stage").focus({preventScroll:true});
 }
 if (windowLayoutApi) {
   field("window-layouts-panel").hidden=false;
@@ -587,16 +595,15 @@ if (window.lichtregie) {
   window.lichtregie.onFullScreen?.(showFullScreen);
   void window.lichtregie.fullScreen?.().then(on=>{ if (on!==undefined) queueMicrotask(()=>showFullScreen(on)); });
   window.lichtregie.onSettings(section => {
-    showView("settings");
-    if (section === "updates") { field("update-setting").open=true; void updateSettings?.refresh(); updateSettings?.focus(); }
     if (section === "window-layouts" && windowLayoutApi) openWindowLayoutSettings();
+    else openSettings(section === "updates" ? "updates" : undefined);
   });
   if (window.lichtregie.desktopSettings) {
     field("desktop-settings").hidden = false;
     field("keep-awake").addEventListener("change",event=>refreshDesktopSettings({setting:"keepAwake",enabled:event.target.checked}));
     field("open-full-screen").addEventListener("change",event=>refreshDesktopSettings({setting:"fullScreen",enabled:event.target.checked}));
     field("start-at-login").addEventListener("change",event=>refreshDesktopSettings({setting:"login",enabled:event.target.checked}));
-    window.addEventListener("focus",()=>{if (view === "settings") void refreshDesktopSettings();});
+    window.addEventListener("focus",()=>{if (settingsWindow.opened) void refreshDesktopSettings();});
   }
 }
 setAppearance(savedAppearance());
@@ -754,11 +761,12 @@ function beginDailyTest(physical, automatic = false) {
   if (physical) status("DMX aktiv · 60 Sekunden Anlagentest");
   return true;
 }
-field("daily-preview").addEventListener("click",()=>beginDailyTest(false));
+field("daily-preview").addEventListener("click",()=>{ settingsWindow.close(); beginDailyTest(false); });
 field("daily-physical").addEventListener("click",async()=>{
   const current=session;
   if (!canOfferPhysicalTest() || !await ask("Für 60 Sekunden übernimmt der Test das Licht und bewegt freigegebene Geräte. Halte die Schwenkbereiche frei. Danach läuft das Pult weiter.","Test starten")) return;
   if (session!==current || !canOfferPhysicalTest()) return;
+  settingsWindow.close();
   const dark=state.blackout;
   state.blackout=true;
   current.dailyReady=true;
@@ -2674,7 +2682,7 @@ const nav = [
     item("cloud","Synchronisationszentrum","cloud",()=>showView("cloud")),
     modal("accounts","Benutzer und Rechte","team",goToInv("accounts")),
     modal("history","Historie des Inventars","history",goToInv("audit")),
-    mainItem("settings","Einstellungen","settings")
+    modal("settings","Einstellungen","settings",()=>openSettings(),"settings-tab")
   ]]
 ];
 const openPlay=()=>showView("live",{route:"live",tab:"live"});
@@ -2691,7 +2699,7 @@ const simpleNav = [
     item("help","Hilfe","book",()=>{showView("help");help?.refresh();}),
     item("incident","Notfall","siren",()=>showView("incident")),
     item("diagnostics","Änderungshistorie","listChecks",()=>showView("notices")),
-    mainItem("settings","Einstellungen","settings"),
+    modal("settings","Einstellungen","settings",()=>openSettings(),"settings-tab"),
     modal("close-project","Projekt schließen","close",()=>void projectLibrary.close())
   ]]
 ];
@@ -2715,7 +2723,7 @@ const commands = createCommands({
     "edit.duplicate":()=>!patchLocked() && selected.size ? duplicateDevices([...selected].map(index=>state.fixtures[index].id)) : false,
     "edit.select-all":()=>lightkeyWorkspace.selectAll(),
     "workspace.live":openPlay,"workspace.setup":openBuild,"workspace.patch":()=>showView("patch"),
-    "workspace.outputs":()=>showView("outputs"),"workspace.keyboard":()=>jump("settings","keyboard-settings"),
+    "workspace.outputs":()=>showView("outputs"),"workspace.keyboard":()=>openSettings("keyboard"),
     "workspace.music":()=>showView("music"),
     "app.lock":()=>appLock?.lock(),
     "live.go":()=>lightkeyWorkspace.go(1),
@@ -3006,7 +3014,7 @@ setInterval(()=>{
   help.updateChecks();
   request("/firebase/plan",{action:"status"}).then(value=>{cloudSignedIn=value.editor;}).catch(()=>{});
 },1000);
-appLock=mountAppLock({root,request,status,toolbar:root.querySelector(".pgb-toolbar"),settingsHost:field("settings"),
+appLock=mountAppLock({root,request,status,toolbar:root.querySelector(".pgb-toolbar"),settingsHost:field("lock-settings"),
   onEmergency:async()=>{
     if (!session) {status("Ohne laufende DMX-Ausgabe gibt es kein Signal zum Halten.","warning");return;}
     if (incidentFrames) return;
@@ -3014,7 +3022,7 @@ appLock=mountAppLock({root,request,status,toolbar:root.querySelector(".pgb-toolb
     holdSignal();render();
   },
   onChange:lock=>{
-    if (lock.openSettings) {showView("settings");field("settings").querySelector(".pgb-lock-settings")?.scrollIntoView({block:"start"});return;}
+    if (lock.openSettings) {openSettings("lock");return;}
     const mode=lock.locked ? lock.mode : "off";
     lightkeyWorkspace?.appLock(mode!=="off" || state.locked===true);
     workspace.refreshNavigation();
@@ -3170,7 +3178,7 @@ function appMenus() {
   return [
     ["Datei",[on("project.new","Neues Projekt …"),on("project.open","Projekt öffnen …",{combo:"Primary+O"}),on("project.close","Projekt schließen",{disabled:closed,...(native?{combo:"Primary+W"}:{})}),null,
       on("project.save","Projekt speichern",{combo:"Primary+S",disabled:closed}),on("project.copy","Projektkopie speichern …",{combo:"Primary+Shift+S",disabled:closed}),null,...desk.file,null,
-      on("print.preview","Druckvorschau …",{combo:"Primary+P",disabled:closed}),null,["Einstellungen …",()=>showView("settings"),{combo:"Primary+,",disabled:locked}],["PGB Light sperren",()=>commands.run("app.lock","menu"),{disabled:locked || !appLock?.lock}],
+      on("print.preview","Druckvorschau …",{combo:"Primary+P",disabled:closed}),null,["Einstellungen …",()=>openSettings(),{combo:"Primary+,",disabled:locked}],["PGB Light sperren",()=>commands.run("app.lock","menu"),{disabled:locked || !appLock?.lock}],
       ...(native && !isMac ? [null,["PGB Light beenden",()=>window.close()]] : [])]],
     ["Bearbeiten",[["Rückgängig",()=>editText("undo") || commands.run("edit.undo","menu"),{combo:"Primary+Z",disabled:!undo && !document.activeElement?.closest?.(textEntry)}],["Wiederholen",()=>editText("redo") || commands.run("edit.redo","menu"),{combo:"Primary+Shift+Z",disabled:!redo && !document.activeElement?.closest?.(textEntry)}],null,
       ...desk.edit.map(entry=>entry && entry[2]?.role ? [entry[0],()=>editText(entry[2].role) || entry[1](),{...entry[2],disabled:entry[2].disabled && !document.activeElement?.closest?.(textEntry)}] : entry),null,on("search.global","Befehlssuche …",{combo:"Primary+K"})]],
@@ -3183,9 +3191,9 @@ function appMenus() {
       ...(nativeMenus ? [] : [["Menüleiste zeigen",()=>{ try { localStorage.setItem(menuBarKey,menuBarWanted()?"off":"on"); } catch {} showMenuBar(); },{checked:menuBarWanted()}]]),
       ["Vollbild",toggleFullScreen,{combo:isMac ? "Primary+Ctrl+F" : "F11",checked:Boolean(document.fullscreenElement) || root.dataset.fullScreen==="true"}]]],
     ["Fenster",[["Neues Live-Fenster",()=>lightkeyWorkspace.openWindow(),{combo:"Primary+Shift+L",disabled:closed || !lightkeyWorkspace.hasPages()}],null,...(isMac && native ? [["Im Dock ablegen",()=>{},{role:"minimize",combo:"Primary+M"}],["Zoomen",()=>{},{role:"zoom"}],null] : []),
-      ...(window.lichtregie?.openMonitor ? [["Ausgabemonitor öffnen",()=>window.lichtregie.openMonitor()]] : []),...(window.lichtregie?.windowLayouts ? [["Bühnenfenster öffnen",()=>window.lichtregie.openMonitor("stage")],["Fensteranordnungen …",()=>{ showView("settings"); openWindowLayoutSettings(); }]] : [])]],
+      ...(window.lichtregie?.openMonitor ? [["Ausgabemonitor öffnen",()=>window.lichtregie.openMonitor()]] : []),...(window.lichtregie?.windowLayouts ? [["Bühnenfenster öffnen",()=>window.lichtregie.openMonitor("stage")],["Fensteranordnungen …",()=>openWindowLayoutSettings()]] : [])]],
     ["Hilfe",[["Handbuch",()=>openHelp("start"),{key:"F1"}],["Tastenkürzel",()=>{ openPlay(); lightkeyWorkspace.showShortcuts(); },{key:"?",disabled:closed}],["Sicherheitsleitfaden",()=>showView("safety-guide")],null,
-      ...(window.lichtregie?.updates ? [["Nach Updates suchen …",()=>window.lichtregie.update()]] : []),["Version und Updates",()=>{ showView("settings"); field("update-setting").open=true; void updateSettings?.refresh(); updateSettings?.focus(); }]]]
+      ...(window.lichtregie?.updates ? [["Nach Updates suchen …",()=>window.lichtregie.update()]] : []),["Version und Updates",()=>openSettings("updates")]]]
   ].filter(([,entries])=>entries.some(Boolean));
 }
 menuBar=createMenuBar({host:field("menu-bar"),root,menus:appMenus,mac:isMac,native:nativeMenus ? menus=>window.lichtregie.setMenus(menus) : null,
@@ -3219,12 +3227,6 @@ field("live-keyboard").addEventListener("click",event=>{
 });
 window.addEventListener("blur",disarmLiveKeyboard);
 document.addEventListener("visibilitychange",()=>{ if (document.hidden) disarmLiveKeyboard(); });
-const season = field("season");
-season.value = seasonMode();
-season.addEventListener("change",()=>{
-  setSeasonMode(season.value);
-  projectLibrary?.season.refresh();
-});
 const accent = field("accent");
 try {
   const stored = localStorage.getItem("pgb-light-accent");
@@ -3245,7 +3247,7 @@ for (const [control, icon] of Object.entries({
 })) attachIcon(field(control), icon);
 for (const label of root.querySelectorAll("[data-dmx-path-icon]")) attachIcon(label, label.dataset.dmxPathIcon);
 field("hardware-usb").addEventListener("click", () => showView("outputs"));
-field("hardware-print").addEventListener("click", () => printCenter.open({report:"calibration"}));
+field("hardware-print").addEventListener("click", () => { settingsWindow.close(); printCenter.open({report:"calibration"}); });
 field("test-device").addEventListener("click", toggleTest);
 field("test-fixture").addEventListener("change", event => { selected = new Set([state.fixtures.findIndex(fixture => fixture.id === event.target.value)]); renderSelection(); });
 field("test-apply").addEventListener("click", setRawTestValue);
@@ -3290,7 +3292,7 @@ document.addEventListener("keydown", event => {
   const target=Object.entries(keyboard.active().bindings).find(([,keys])=>keys.includes(shortcut));
   if (shortcut === "F1" && !target && !keyboard.learning() && !appLock?.locked && view !== "help" && !root.querySelector("dialog[open]")) {
     const helpChapter = {start:"start",overview:"arbeitsplatz",live:"live",build:"programmer",patch:"patch",outputs:"ausgabe",
-      ambient:"ambient",music:"musik",protocols:"protokolle",events:"veranstaltungen",settings:"desktop",
+      ambient:"ambient",music:"musik",protocols:"protokolle",events:"veranstaltungen",
       projects:"projekte",cloud:"cloud",streamdeck:"streamdeck-connect",assistant:"assistent",notices:"stoerungen",
       incident:"sicherheit","safety-guide":"sicherheit",stage:"raum"};
     const activeRoute = field("workspace-nav").querySelector('[aria-current="page"]')?.dataset.route;
@@ -4368,14 +4370,14 @@ projectLibrary=mountProjectLibrary(field("start-content"),{
   away:()=>workstation?.mode==="remote",
   userName,
   openLive:openPlay,
-  openSettings:()=>showView("settings"),
+  openSettings:()=>openSettings(),
   openHelp:()=>workspace.navigate("help"),
   version:fetch("/releases.json").then(answer=>answer.json()).then(history=>history.versions[0].builds[0].version).catch(()=>""),
   status
 });
 syncProjectLock();
 projectLibrary.season.show(view==="start");
-void projectLibrary.initialize().then(()=>{
+void projectLibrary.initialize().finally(()=>window.pgbBoot?.done()).then(()=>{
   syncProjectLock();
   if (view==="live" && appLock?.mode!=="live" && !session && !projectLibrary.closed) {
     if (lightkeyWorkspace.inUse) openPlay();

@@ -324,7 +324,8 @@ async function openWindow() {
     ...fitted("main",startupLayout.main),
     show: false,
     title: "PGB Light",
-    backgroundColor: nativeTheme.shouldUseDarkColors ? "#161b24" : "#edf1f6",
+    // The colour of the loading screen, so that nothing flashes.
+    backgroundColor: "#14161b",
     ...(process.platform === "darwin" ? {titleBarStyle:"hiddenInset", trafficLightPosition:{x:14,y:15}} : {}),
     webPreferences: {
       preload: join(__dirname, "preload.cjs"),
@@ -569,7 +570,16 @@ async function openWindow() {
     await step("KI-Laufzeit (llama.cpp)", () => require("./lib/builtin-ai.cjs").createBuiltinAi({directory: join(smokeInventory, "ki-modelle")}).selfTest());
     const documentReader = require("./lib/document-reader.cjs");
     await step("PDF-Leser", () => documentReader.selfTest());
-    const screenshot = await step("Bildschirmfoto", async () => (await window.webContents.capturePage()).toPNG());
+    await step("Ladebild", () => window.webContents.executeJavaScript(`new Promise(resolve => {
+      const poll = setInterval(() => { if (!document.getElementById("pgb-boot")) { clearInterval(poll); resolve(true); } }, 50);
+    })`));
+    const screenshot = await step("Bildschirmfoto", async () => {
+      // The window stays hidden in this check: the first picture may still be the loading screen.
+      await window.webContents.capturePage();
+      window.webContents.invalidate();
+      await new Promise(resolve => setTimeout(resolve, 600));
+      return (await window.webContents.capturePage()).toPNG();
+    });
     const recognized = await step("Texterkennung", () => documentReader.ocrImage(screenshot));
     if (!/[A-Za-zÄÖÜäöü]{3,}/.test(recognized)) throw Error("Texterkennung (OCR) liefert keinen Text");
     await window.webContents.executeJavaScript(`(async () => {
@@ -732,7 +742,7 @@ async function openWindow() {
       expect(Object.keys(pult().fixtures).length === 1 && ![...desk.querySelectorAll('.lk-fixture')].some(node => node.textContent.includes('Proben-Head')),
         'Entfernte Geräte erscheinen weiter im Pult');
       field('settings-tab').click();
-      expect(!field('settings').hidden && !field('update-setting').hidden, 'Einstellungen fehlen');
+      expect(field('settings').open && !field('update-setting').hidden, 'Einstellungen fehlen');
       const wake = field('keep-awake');
       const waitForWake = async expected=>{
         for (let attempt=0;attempt<80;attempt++) {

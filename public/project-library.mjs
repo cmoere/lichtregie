@@ -464,7 +464,7 @@ export function mountProjectLibrary(host, {request, getProject, applyProject, em
       enter();
     },
     greet,
-    /** The start page is shown or left; mode: which animation (settings). */
+    /** The start page is shown or left. */
     season,
     get closed() { return closed && !away(); },
     /** The offline workspace was opened or left. */

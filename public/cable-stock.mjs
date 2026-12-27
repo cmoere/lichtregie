@@ -79,7 +79,9 @@ export function assignStock(plan, full, ends, room, stock) {
 }
 
 const plugCodes = {xlr3: {dmx: "DMX3", audio: "XLR"}, xlr5: {dmx: "DMX5"}, powerconIn: {power: "PC"}, powerconOut: {power: "PC"}, true1: {power: "PCT"}, iec: {power: "IEC"}, iec14: {power: "IEC"}, ceeBlue: {power: "CEE"}, cee16: {power: "CEE"}, cee32: {power: "CEE"}, cee63: {power: "CEE"},
-  socapex: {power: "SPC"}, fiber: {network: "FIB"}, ethercon: {network: "EC"}, speakon: {audio: "LS"}, jack63: {audio: "JACK"}, jack35: {audio: "JACK"}, cinch: {audio: "RCA"}, multicore: {audio: "MULTI"}, hdmi: {video: "HDMI"}, displayport: {video: "DP"}, sdi: {video: "SDI"}, usbC: {usb: "USBC"}, usbB: {usb: "USBB"}};
+  socapex: {power: "SPC"}, fiber: {network: "FIB"}, ethercon: {network: "EC"}, speakon: {audio: "LS"}, jack63: {audio: "JACK"}, jack35: {audio: "JACK"}, cinch: {audio: "RCA"}, multicore: {audio: "MULTI"}, hdmi: {video: "HDMI"}, displayport: {video: "DP"}, sdi: {video: "SDI"}, usbC: {usb: "USBC"}, usbB: {usb: "USBB"},
+  iec19: {power: "IEC"}, iec20: {power: "IEC"}, iec5: {power: "IEC"}, powercon32: {power: "PC"}, ceeBlue32: {power: "CEE"}, cee125: {power: "CEE"}, sc: {network: "FIB"}, opticalcon: {network: "FIB"}, speakon8: {audio: "LS"}, midi: {audio: "MIDI"}, dsub25: {audio: "MULTI"},
+  hdmiMini: {video: "HDMI"}, hdmiMicro: {video: "HDMI"}, miniDp: {video: "DP"}, usbB3: {usb: "USBB"}};
 /** The code our inventory uses for such a cable; "" when there is none. */
 export function stockCode(type, {from, to} = {}) {
   if (type === "dmx" && (from || to) && from !== to) return "DMX";

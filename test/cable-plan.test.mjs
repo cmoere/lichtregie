@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {test} from "node:test";
 import {addCable, bendCable, cableEnds, cableLength, cablePath, cableRun, cablesOnRoutes, changeCable, fixedLeads, layOverRoutes, setLeads, setWay, checkPlan, circuits, connectable, connectProblem, documentedWatts, emptyPlan, normalizeCable, normalizeCablePlan, pathLength, prunePlan,
   removeCables, setFree, setWatts, shoppingList, suggestDmx} from "../public/cable-plan.mjs";
-import {cablePlugs, plugPair, plugsFor} from "../public/cable-plugs.mjs";
+import {cablePlugs, isRarePlug, plugFromText, plugLabel, plugPair, plugsFor} from "../public/cable-plugs.mjs";
 import {createObject, normalizeObject, objectFromMeters, objectMeters, resizeRoom} from "../public/room-model.mjs";
 import {restoreProject} from "../public/show-model.mjs";
 import {fixtureHeight} from "../public/stage-view.mjs";
@@ -189,4 +189,14 @@ test("Hinweise: Strom und Signal im selben Kanal, offene Kabel auf dem Boden, Wa
   const wall = objectFromMeters({...objectMeters(thing("wall", "wand", 5, 4), room), w: 6, d: .2}, room), hole = thing("cablePass", "loch", 7, 4);
   const behind = cableEnds(scene([lamp("a", 5, 1, 1), lamp("b", 5, 7, 1)], [wall, hole, thing("cableDuct", "k", 9, 9)])), cable = links(emptyPlan(), "dmx", ["f:a", "f:b"]).cables[0];
   assert.deepEqual(layOverRoutes(cable, behind, room).points.map(({x, y}) => [Math.round(x), Math.round(y)]), [[70, 40]]);
+});
+
+test("connectors: usual ones first, every label is read back, no label twice", () => {
+  const ids = Object.keys(cablePlugs);
+  assert.ok(ids.length >= 70);
+  assert.equal(new Set(ids.map(plugLabel)).size, ids.length);
+  for (const id of ids) assert.equal(plugFromText(plugLabel(id)), id);
+  for (const type of ["dmx", "power", "audio", "video", "usb", "network", "other"]) { const rare = plugsFor(type).map(isRarePlug); assert.deepEqual(rare, [...rare].sort((a, b) => a - b), type); }
+  assert.deepEqual([["IEC C20", "in"], ["IEC C19", "out"], ["CEE 32 A blau", ""], ["CEE 125A", ""], ["Mini-XLR 3 pol", ""], ["XLR 4-pol", ""], ["Speakon NL8", ""]].map(([text, way]) => plugFromText(text, way)),
+    ["iec19", "iec20", "ceeBlue32", "cee125", "miniXlr3", "xlr4", "speakon8"]);
 });

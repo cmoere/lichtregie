@@ -3,7 +3,7 @@
 import {localize} from "./i18n.mjs";
 import {addCable, bendCable, cableEnds, cableLength, cableRun, cableTypeIds, cableTypes, changeCable, checkPlan, circuits, connectable, connectProblem, dmxDevices, documentPlan, emptyPlan, fixedLeads, hasOutlets, isSupply,
   layOverRoutes, newId, removeCables, roles, setFree, setLeads, setWatts, setWay, shoppingList, suggestDmx, usualLengths} from "./cable-plan.mjs";
-import {plugIcon, plugLabel, plugPair, plugsFor} from "./cable-plugs.mjs";
+import {isRarePlug, plugIcon, plugLabel, plugPair, plugsFor} from "./cable-plugs.mjs";
 import {cableRoutes, cableWayIds, cableWays, routeKinds, snapToRoute} from "./cable-ways.mjs";
 import {assignStock, missingStock, setStock, stockCables, stockFor} from "./cable-stock.mjs";
 import {normalizeRoom, objectKinds} from "./room-model.mjs";
@@ -190,7 +190,8 @@ export function createCableDesk({getScene, commit, heightOf, addObject, changeOb
       const all = el("div", "", "pgb-plug-choice");
       all.setAttribute("role", "group");
       all.setAttribute("aria-label", localize("Stecker wählen"));
-      for (const plug of ["", ...(options ?? plugsFor(type))]) { const node = face(plug, () => { picking = ""; apply(plug || null); }); node.setAttribute("aria-pressed", String(plug === (value ?? ""))); all.append(node); }
+      const list = ["", ...(options ?? plugsFor(type))], rare = list.findIndex(isRarePlug);
+      for (const [index, plug] of list.entries()) { if (index === rare) all.append(el("p", "Weitere Stecker", "pgb-plug-more")); const node = face(plug, () => { picking = ""; apply(plug || null); }); node.setAttribute("aria-pressed", String(plug === (value ?? ""))); all.append(node); }
       wrap.append(all);
     }
     return wrap;

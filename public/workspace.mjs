@@ -327,7 +327,7 @@ export function mountWorkspace(root, {navigation: allNavigation, simpleNavigatio
     const match = item=>terms.every(term=>normalize([item.label,item.detail,item.search].join(" ")).includes(term));
     const sections = searchScope === "global" ? [["Befehle",getCommands()],
       ["Bereiche",[...navItems.values()].map(item=>({...item,open:()=>navigate(item.id)}))]]
-      : visiblePage === "settings" ? [["Befehle",getCommands()]] : [];
+      : [];
     let other = [];
     if (query || searchScope !== "global") {
       try { other = await find(query,searchScope === "global" ? "" : visiblePage); }

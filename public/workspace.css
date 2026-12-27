@@ -482,3 +482,7 @@ body { padding: 0; background: var(--canvas); }
 #lps .pgb-firebase-account label, #lps .pgb-firebase-request label { display:grid; gap:4px; font-size:12px; }
 #lps .pgb-firebase-request { grid-column:2; display:grid; gap:8px; }
 #lps .pgb-member-row input { width:150px; min-width:0; }
+/* A program, not a web page: dragging the mouse selects no text and pulls off no pictures. Fields to write in stay as they are; the assistant has a button for copying. */
+body { -webkit-user-select:none; user-select:none; }
+:is(input,textarea,[contenteditable=true],.pgb-selectable) { -webkit-user-select:text; user-select:text; }
+:is(img,svg,a):not([draggable=true]) { -webkit-user-drag:none; }

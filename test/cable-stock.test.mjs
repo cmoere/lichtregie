@@ -20,7 +20,7 @@ const bar = {power: {in: ["iec"], out: ["iec14"]}, dmx: {in: ["xlr3"], out: ["xl
 const id = letter => letter.repeat(16);
 
 test("Stecker kommen nur aus belegten Gerätedaten", () => {
-  assert.deepEqual(["3-pin", "5-pin XLR IP65", "powerCON TRUE1 TOP", "IEC C19", "powerCON 32 A", "powerCON", "KALTGERÄTESTECKER (IEC C13)", "irgendwas"].map(text => plugFromText(text)), ["xlr3", "xlr5", "true1", null, null, null, "iec", null]);
+  assert.deepEqual(["3-pin", "5-pin XLR IP65", "powerCON TRUE1 TOP", "IEC C19", "powerCON 32 A", "powerCON", "KALTGERÄTESTECKER (IEC C13)", "irgendwas"].map(text => plugFromText(text)), ["xlr3", "xlr5", "true1", "iec19", "powercon32", null, "iec", null]);
   const catalogue = JSON.parse(readFileSync(new URL("../public/fixture-catalogue-data.json", import.meta.url), "utf8"));
   const linked = catalogue.fixtures.find(item => item.physical?.powerConnectors?.powerCON === "input and output" && item.physical.DMXconnector === "3-pin and 5-pin");
   assert.deepEqual(documentedPlugs(importProfiles([linked])[0]), {power: {in: ["powerconIn"], out: ["powerconOut"]}, dmx: {in: ["xlr3", "xlr5"], out: ["xlr3", "xlr5"]}});
