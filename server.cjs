@@ -18,6 +18,7 @@ const {createAiTools} = require("./lib/ai-tools.cjs");
 const {createPhonePhotos} = require("./lib/phone-photo.cjs");
 const {createLocalExchange} = require("./lib/local-exchange.cjs");
 const {createBuiltinAi} = require("./lib/builtin-ai.cjs");
+const {createVisionAi} = require("./lib/vision-ai.cjs");
 const {getLocalKnowledge} = require("./lib/local-knowledge.cjs");
 const {createInventoryApi} = require("./lib/inventory-api.cjs");
 const {createFirebaseWorkspace} = require("./lib/firebase-workspace.cjs");
@@ -58,6 +59,7 @@ let localAssistant;
 let aiTools;
 let phonePhotos;
 let builtinAi;
+let visionAi;
 let regieLink;
 // llama.cpp cannot open model files below paths with umlauts on Windows (e.g. C:\Users\Jürgen):
 // use the public folder there.
@@ -90,8 +92,8 @@ const scripts = ["ask-dialog", "show-model", "patch-model", "universe-output", "
   "login-light-test","daily-light-test","daily-test-history","daily-test-report",
   "commands", "keyboard-settings", "programmer-command", "show-project", "remote-workspace", "show-merge",
   "music-model", "music-audio", "music-engine", "music-workspace", "timecode", "ltc-worklet", "i18n", "safety-guide", "safety-procedures",
-  "demo-show", "desk-dress", "desk-model-kit", "desk-models-new", "desk-models-versions", "model-picture", "object-versions", "start-season", "settings-window", "protocol-model", "protocol-workspace", "lucide-icons", "update-settings", "lightkey-archive", "lightkey-import", "lightkey-engine", "lightkey-workspace", "desk-convert", "desk-edit", "documented-ranges", "auto-output", "page-windows", "desk-inspector", "desk-geometry", "menu-bar", "live-window", "menu-keys", "cue-list", "cable-plan", "cable-plugs", "cable-stock", "device-plugs", "change-log", "change-watch", "cable-ways", "cable-view", "login-name", "solid", "desk-models", "desk-models-more", "desk-model-sizes", "model-mesh", "model-outline", "desk-list", "desk-stage", "desk-stage3d", "desk-space", "desk-figures", "desk-dials", "desk-design", "desk-live", "desk-tiles", "desk-effects", "desk-curves", "desk-effect-editor", "desk-bodies", "desk-objects", "desk-stage-tools", "desk-inputs", "effect-curves", "lightkey-native", "lightkey-control", "lightkey-effects", "lightkey-fixtures", "lightkey-palette", "lightkey-ui", "lightkey-controls", "streamdeck", "streamdeck-model", "streamdeck-hid", "help", "app-lock", "builtin-ai", "fixture-type-icons", "fixture-catalogue-worker", "manufacturers", "inspection-page", "inspection-controls", "protocol-photos", "scan-qr", "language-flags", "project-library", "stage-view", "room-model", "room-props", "stage-share", "qr-code", "three", "print-stand", "eyedropper", "history", "ambient", "ambient-colors"];
-const styles = ["ai-tools", "fixture-library", "profile-ai", "patch-grid", "profile-controls", "inventory", "inventory-planning", "inventory-operations",
+  "demo-show", "ai-words", "ai-project", "ai-faults", "ai-look", "ai-stage", "ai-place", "ai-effect", "ai-names", "ai-understand", "ai-say", "ai-helper", "ai-notice", "vision-ai", "desk-dress", "desk-model-kit", "desk-models-new", "desk-models-versions", "model-picture", "object-versions", "start-season", "settings-window", "protocol-model", "protocol-workspace", "lucide-icons", "update-settings", "lightkey-archive", "lightkey-import", "lightkey-engine", "lightkey-workspace", "desk-convert", "desk-edit", "documented-ranges", "auto-output", "page-windows", "desk-inspector", "desk-geometry", "menu-bar", "live-window", "menu-keys", "cue-list", "cable-plan", "cable-plugs", "cable-stock", "device-plugs", "change-log", "change-watch", "cable-ways", "cable-view", "login-name", "solid", "desk-models", "desk-models-more", "desk-model-sizes", "model-mesh", "model-outline", "desk-list", "desk-stage", "desk-stage3d", "desk-space", "desk-figures", "desk-dials", "desk-design", "desk-live", "desk-tiles", "desk-effects", "desk-curves", "desk-effect-editor", "desk-bodies", "desk-objects", "desk-stage-tools", "desk-inputs", "effect-curves", "lightkey-native", "lightkey-control", "lightkey-effects", "lightkey-fixtures", "lightkey-palette", "lightkey-ui", "lightkey-controls", "streamdeck", "streamdeck-model", "streamdeck-hid", "help", "app-lock", "builtin-ai", "fixture-type-icons", "fixture-catalogue-worker", "manufacturers", "inspection-page", "inspection-controls", "protocol-photos", "scan-qr", "language-flags", "project-library", "stage-view", "room-model", "room-props", "stage-share", "qr-code", "three", "print-stand", "eyedropper", "history", "ambient", "ambient-colors"];
+const styles = ["ai-tools", "ai-helper", "fixture-library", "profile-ai", "patch-grid", "profile-controls", "inventory", "inventory-planning", "inventory-operations",
   "technical-table", "workspace", "local-assistant", "print-center", "label-editor", "monitor-window", "music-workspace","inspection","operator-design","controls","desk","settings-window","boot","streamdeck","help","app-lock","builtin-ai","start-page","stage-view","ambient"];
 const publicFiles = new Map([
   ["/", ["index.html", "text/html; charset=utf-8"]],
@@ -362,6 +364,7 @@ async function route(req, res) {
       }
     }
     if (builtinAi.matches(req)) return await builtinAi.handle(req, res, {response});
+    if (visionAi.matches(req)) return await visionAi.handle(req, res, {response});
     if (profileAi.matches(req)) return await profileAi.handle(req, res, {response});
     if (req.method === "POST" && req.url === "/phone-photo") {
       try {
@@ -484,9 +487,14 @@ async function startServer({inventoryPath = process.env.LICHTREGIE_INVENTORY_DB 
     // In the desktop app use Chromium's network stack: it follows the system proxy settings.
     ...(process.versions.electron ? {fetchImpl:(url,options)=>require("electron").net.fetch(url,options)} : {})});
   // Desktop app: fetch the AI model in the background on its own, nobody has to start it.
-  if (aiAutoDownload && process.env.PGB_LIGHT_AI_AUTO !== "0") builtinAi.autoStart();
+  if (aiAutoDownload ? process.env.PGB_LIGHT_AI_AUTO !== "0" : process.env.PGB_LIGHT_AI_AUTO === "1") builtinAi.autoStart();
   profileAi=createProfileAi({builtinAi,isLive:()=>Boolean(openingOutputs || outputs.busy),retrieveKnowledge:scope=>knowledge.retrieve(scope)});
-  aiTools=createAiTools({builtinAi});
+  // Pictures: loaded only on request. The language model makes room in the memory first.
+  visionAi=createVisionAi({directory:process.env.PGB_LIGHT_AI_MODELS || aiModelDirectory(dirname(inventoryPath)),isLive:()=>Boolean(openingOutputs || outputs.busy),
+    beforeStart:async()=>{if (!builtinAi.status().busy) await builtinAi.unload();},
+    ...(process.versions.electron ? {fetchImpl:(url,options)=>require("electron").net.fetch(url,options)} : {})});
+  process.once("exit",()=>visionAi.stop());
+  aiTools=createAiTools({builtinAi,visionAi});
   phonePhotos=createPhonePhotos({relay:firebaseWorkspace.relay,cloudStatus:()=>firebaseWorkspace.cloudStatus(),
     local:createLocalExchange()});
   localAssistant=createLocalAssistant({knowledge,builtinAi,async authorizeProfile(token){

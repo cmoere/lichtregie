@@ -32,6 +32,7 @@ const paths = {
   refresh: "M20 7v5h-5M4 17v-5h5m-4 0a7 7 0 0 1 13-4l2 4M4 12l2 4a7 7 0 0 0 13-4",
   check: "M5 12l4 4 10-10",
   plus: "M12 5v14M5 12h14", minus: "M5 12h14",
+  send: "M4 12 20 4l-5 16-4-7zM11 13l9-9",
   close: "M5 5l14 14m0-14L5 19",
   save: "M5 3h12l4 4v14H3V3zm2 0v7h10V3M7 21v-7h10v7",
   download: "M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4",

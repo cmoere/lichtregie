@@ -2033,6 +2033,48 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
       render();
       return prepared.filter(look => look.preset).length;
     },
+    /** For the AI helper: the desk as it stands. Read only; changes go through replaceProgram. */
+    get program() { return program; },
+    activeIds() { return new Set(Object.keys(program.cues).filter(id => engine.cueActive(id))); },
+    /** One edit made elsewhere (AI helper): undo and redo treat it like every other edit, running cues go on. */
+    replaceProgram(next) {
+      if (isLocked()) throw Error(localize("Das Lichtpult ist gesperrt."));
+      program = structuredClone(next);
+      const known = new Set(program.pages.map(page => page.id)), elements = new Set(program.pages.flatMap(page => page.items.map(item => item.id)));
+      if (editingPreset && !program.presets[editingPreset]) { editingPreset = null; engine.clearOverrides(); }
+      panes = panes.map(id => known.has(id) ? id : program.pages[0]?.id ?? null);
+      chosen = new Set([...chosen].filter(id => elements.has(id)));
+      engine.setProgram(program);
+      persist();
+      render();
+    },
+    /** What the fixtures of a cue show: [{fixture, uuid, level, color}], from this desk or a proposal for it. Nothing is switched. */
+    lookOf(cueId, candidate = program) {
+      let clock = 0;
+      const copy = createLightkeyEngine(structuredClone(candidate), {now: () => clock}), fixtures = getState().fixtures;
+      copy.setCue(cueId, true, {fade: 0, force: true});
+      clock = 1e6;
+      const out = copy.lights(copy.output(), fixtures, profileMode), used = new Set((candidate.cues[cueId]?.items ?? []).flatMap(part => part.kind === "preset" ? [part.id] : (candidate.sequences?.[part.id]?.steps ?? []).map(step => step.preset)).flatMap(id => Object.keys(candidate.presets[id]?.fixtures ?? {})));
+      return fixtures.flatMap((fixture, index) => { const uuid = [...used].find(id => candidate.fixtures[id]?.fixture === fixture.id); return uuid && out[index] ? [{fixture: fixture.id, name: fixture.name, uuid, level: out[index].intensity, color: out[index].color}] : []; });
+    },
+    /** Adds a preset with a cue and a button on a live page. Nothing is switched on. Returns the IDs. */
+    addPresetCue({page: pageName, name, preset, fade = 1}) {
+      if (isLocked()) throw Error(localize("Das Lichtpult ist gesperrt."));
+      const presetId = uid(), cue = uid();
+      let page = program.pages.find(item => item.name === pageName);
+      if (!page) program.pages.push(page = {id: uid(), name: pageName, fade: .3, priority: 0, items: []});
+      program.presets[presetId] = structuredClone(preset);
+      program.palette.push({kind: "preset", id: presetId});
+      program.cues[cue] = newCue(name, presetId, {fade});
+      page.items.push({kind: "button", id: `${page.id}-${uid().slice(0, 8)}`, cue, rect: freeSlot(page), color: null, behavior: "toggle"});
+      engine.setProgram(program);
+      persist();
+      tab = "live";
+      showPage(page.id);
+      render();
+      return {preset: presetId, cue};
+    },
+    openPreset(id) { if (!isLocked()) editPresetInDesign(id); },
     /** Stream Deck: what can be put on keys. */
     catalog() {
       const used = new Map();

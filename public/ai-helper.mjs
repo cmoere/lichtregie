@@ -1,0 +1,490 @@
+// AI helper: one panel for questions, help with faults and commands in plain language. Every command ends in a proposal
+// with a preview; the person takes it over, and one click takes it back. Nothing in here switches light on or off.
+import {ask} from "./ask-dialog.mjs";
+import {localize, uiLanguage} from "./i18n.mjs";
+import {attachIcon} from "./icons.mjs";
+import {drawOutline} from "./model-outline.mjs";
+import {normalizeRoom, objectKinds, objectMeters, roomBodies} from "./room-model.mjs";
+import {sampleEffect} from "./desk-effects.mjs";
+import {effectChoices, effectColorCount, effectFeature} from "./lightkey-effects.mjs";
+import {imagePicker, jpegData, pictureOf} from "./ai-tools.mjs";
+import {ableTo, buildEffect, effectPreset} from "./ai-effect.mjs";
+import {faultSteps, symptomIds, symptomNames} from "./ai-faults.mjs";
+import {changeWords, planLook, toHex} from "./ai-look.mjs";
+import {cueNames, fixtureGroups, fixtureNames, mergeAiNames, schemes} from "./ai-names.mjs";
+import {planPlace} from "./ai-place.mjs";
+import {addressText, factsText} from "./ai-project.mjs";
+import {fromPicture, layStage, readStage} from "./ai-stage.mjs";
+import {examples, understand} from "./ai-understand.mjs";
+import {inWords, manualHits} from "./ai-say.mjs";
+import {typeName, typesIn} from "./ai-words.mjs";
+
+const el = (tag, text = "", className = "") => { const node = document.createElement(tag); if (text) node.textContent = text; if (className) node.className = className; return node; };
+/** Names and finished sentences: never translated a second time. */
+const raw = (tag, text, className = "") => { const node = el(tag, text, className); node.dataset.localized = ""; return node; };
+const said = (tag, text, className = "") => raw(tag, inWords(text), className);
+const button = (label, run, className = "", icon = null) => { const node = el("button", icon ? "" : label, className); node.type = "button"; if (icon) { attachIcon(node, icon); if (!/\bis-icon\b/.test(className)) node.append(el("span", label)); else { node.setAttribute("aria-label", label); node.title = label; } } node.addEventListener("click", run); return node; };
+const select = (entries, value, label, onChange) => { const node = document.createElement("select"); node.setAttribute("aria-label", localize(label)); for (const [id, text, name] of entries) node.append(new Option(name ? text : localize(text), id, false, String(id) === String(value))); node.dataset.localized = ""; node.addEventListener("change", () => onChange(node.value)); return node; };
+const svg = (parent, tag, attributes) => { const node = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value); parent.append(node); return node; };
+const shown = 6;
+
+/** Plan as a small picture: what is there stays pale, what is new or moved stands out. news: overlay items; moves: [{cx, cy, from?}]. */
+function miniPlan(facts, {news = [], moves = []} = {}) {
+  const room = normalizeRoom(facts.room), node = document.createElementNS("http://www.w3.org/2000/svg", "svg"), pad = .15;
+  node.setAttribute("viewBox", `${-pad} ${-pad} ${room.width + 2 * pad} ${room.depth + 2 * pad}`);
+  node.setAttribute("class", "pgb-helper-plan");
+  node.setAttribute("role", "img");
+  node.setAttribute("aria-label", localize("Vorschau im Plan"));
+  svg(node, "rect", {x: 0, y: 0, width: room.width, height: room.depth, class: "room"});
+  const draw = (item, className) => {
+    const m = objectMeters(item, room), group = svg(node, "g", {transform: `translate(${m.cx} ${m.cy}) rotate(${m.rotation || 0})`, class: className}), body = objectKinds[item.kind].model ?? roomBodies[item.kind];
+    if (body) drawOutline(svg, group, body, "top", m.w, m.d); else svg(group, "rect", {x: -m.w / 2, y: -m.d / 2, width: m.w, height: m.d});
+  };
+  for (const item of facts.project.overlays ?? []) if (objectKinds[item.kind]) draw(item, "is-there");
+  for (const item of news) draw(item, "is-new");
+  const moved = new Set(moves.map(({key}) => key));
+  for (const fixture of facts.fixtures) if (!moved.has(`f:${fixture.id}`)) svg(node, "circle", {cx: fixture.x / 100 * room.width, cy: fixture.y / 100 * room.depth, r: .12, class: "lamp"});
+  for (const move of moves) svg(node, "circle", {cx: move.cx, cy: move.cy, r: .17, class: "lamp is-new"});
+  return node;
+}
+
+/**
+ * host: {facts(), allowed() (throws), desk: {program, lookOf, activeIds, replaceProgram, addPresetCue, openPreset, openCue, selectFixtures}, apply(kind, run) → {same(), undo()},
+ *   placeItems(plan), addObjects(items), rename(list), group(list), renameCues(list), addDevices(options), reference(type), open(target), now(fixtureId),
+ *   openScene(text), openCheck(), openHelp(chapter), openSettings(), openDevicePhoto(), openLibrary(), request(name, body), vision() → Promise<{supported, installed}>, aiReady() → Promise<boolean>, assertIdle()}
+ */
+export function createAiHelper(root, host) {
+  const panel = el("aside", "", "pgb-helper"), feed = el("div", "", "pgb-helper-feed"), form = el("form", "", "pgb-helper-form"), input = document.createElement("textarea"), send = button("Senden", () => {}, "lk-primary is-icon", "send");
+  panel.hidden = true;
+  panel.setAttribute("aria-label", "KI-Helfer");
+  const head = el("header"), title = el("h2", "KI-Helfer");
+  const close = button("Schließen", () => hide(), "is-icon", "close"), clear = button("Neu beginnen", () => { reset(); input.focus(); }, "is-icon", "refresh");
+  attachIcon(title, "bot");
+  head.append(title, clear, close);
+  feed.setAttribute("role", "log");
+  feed.tabIndex = 0;
+  Object.assign(input, {rows: 2, maxLength: 1000, placeholder: localize("Fragen oder sagen, was du brauchst …")});
+  input.setAttribute("aria-label", "Nachricht an den KI-Helfer");
+  send.type = "submit";
+  const photo = button("Foto", () => photoStep(), "is-icon", "camera");
+  form.append(input, photo, send);
+  panel.append(head, feed, form, el("p", "Macht nur Vorschläge und schaltet nie selbst Licht.", "pgb-helper-note"));
+  root.append(panel);
+  let context = {}, last = null, opener = null, timers = new Set(), run = 0;
+
+  /* ---------- feed ---------- */
+  const scroll = () => requestAnimationFrame(() => { feed.scrollTop = feed.scrollHeight; });
+  const bubble = (className = "") => { const node = el("div", "", `pgb-helper-said ${className}`); feed.append(node); while (feed.children.length > 60) feed.firstElementChild.remove(); scroll(); return node; };
+  const reply = (text, ...rest) => { const node = bubble(); if (text) node.append(said("p", text)); node.append(...rest); scroll(); return node; };
+  const chips = entries => { const row = el("div", "", "pgb-helper-chips"); for (const [label, action, name] of entries) { const chip = button(name ? "" : label, action); if (name) { chip.textContent = label; chip.dataset.localized = ""; } row.append(chip); } return row; };
+  const fail = error => reply(error.message);
+  const guard = action => async () => { try { await action(); } catch (error) { fail(error); } };
+  const list = (rows, more = shown) => {
+    const box = el("ul", "", "pgb-helper-rows");
+    const draw = count => {
+      box.replaceChildren(...rows.slice(0, count).map(row => {
+        const item = el("li"), line = row.open ? button("", () => host.open(row.open)) : el("div");
+        line.append(raw("b", row.general ? localize(row.label) : row.label), ...(row.detail ? [said("small", row.detail)] : []));
+        item.append(line);
+        return item;
+      }));
+      if (rows.length > count) { const item = el("li"); item.append(button(`Alle ${rows.length} zeigen`, () => draw(rows.length), "is-more")); box.append(item); }
+    };
+    draw(rows.length <= more + 2 ? rows.length : more);
+    return box;
+  };
+  /** Examples with names of the open project, so that each of them works. */
+  function samples() {
+    const facts = host.facts(), lamp = facts.fixtures.find(fixture => fixture.lamp), cue = facts.cues.find(({name}) => /predigt|sermon/i.test(name)) ?? facts.cues.find(({name}) => /\p{L}{4}/u.test(name)), pars = facts.fixtures.filter(({type}) => type === "led-par").length;
+    const swap = {"PAR 5": lamp?.name, "die Predigt": cue && `„${cue.name}“`, "the sermon": cue && `“${cue.name}”`, "6 PARs": pars ? `${Math.min(6, pars)} PARs` : null};
+    return examples.map(([, text]) => localize(text)).map(text => { for (const [from, to] of Object.entries(swap)) if (text.includes(from)) return to ? text.replace(from, to) : null; return text; }).filter(Boolean);
+  }
+  function welcome() {
+    const box = reply("Frag mich etwas zum Projekt oder sag, was du brauchst. Zum Beispiel:");
+    box.append(chips(samples().map(text => [text, () => { void handle(text); }, true])));
+  }
+  function reset() { run++; context = {}; last = null; for (const timer of timers) clearInterval(timer); timers.clear(); feed.replaceChildren(); welcome(); }
+
+  /* ---------- proposals ---------- */
+  /** Card with preview and "Übernehmen"; options.draw(redraw) returns {nodes, disabled}, options.apply() does it and returns what was said afterwards. */
+  function proposal(heading, options) {
+    const {kind, open = null, after = null} = options;
+    const card = bubble("is-card"), body = el("div", "", "pgb-helper-body"), foot = el("footer"), note = el("p", "", "pgb-helper-status");
+    note.setAttribute("role", "status");
+    const take = button("Übernehmen", () => {
+      try {
+        host.allowed();
+        let done;
+        const step = host.apply(kind, () => { done = options.apply(); });
+        card.classList.add("is-done");
+        for (const control of body.querySelectorAll("button,input,select")) control.disabled = true;
+        const undo = button("Rückgängig", async () => {
+          try {
+            host.allowed();
+            if (!step.same() && !await ask("Seitdem hat sich dort noch etwas geändert. Alles ab diesem Schritt zurücknehmen?", "Zurücknehmen")) return;
+            step.undo();
+            foot.replaceChildren(el("span", "Zurückgenommen."));
+            if (last?.step === step) last = null;
+          } catch (error) { note.textContent = error.message; }
+        }, "", "undo");
+        last = {step, undo};
+        foot.replaceChildren(el("span", "Übernommen.", "is-ok"), undo, ...(open || done?.open ? [button("Ansehen", () => host.open(done?.open ?? open))] : []), ...(done?.more ?? []));
+        after?.(done);
+        scroll();
+      } catch (error) { note.textContent = error.message; }
+    }, "lk-primary");
+    foot.append(take, button("Verwerfen", () => { card.classList.add("is-done"); foot.replaceChildren(el("span", "Verworfen.")); }));
+    const redraw = () => { const result = options.draw(redraw); body.replaceChildren(...result.nodes); take.disabled = result.disabled === true; scroll(); };
+    card.append(said("h3", heading), body, note, foot);
+    redraw();
+    return {card, redraw};
+  }
+  const hints = texts => texts.filter(Boolean).map(text => said("p", text, "pgb-helper-hint"));
+
+  function look({change, cue, only, others = []}) {
+    const all = [cue, ...others];
+    let current = cue;
+    context.cue = cue.id;
+    proposal("Lichtstimmung ändern", {kind: "desk", open: {kind: "cue", id: cue.id},
+      /** Always from the desk as it is now: it may have changed since the card was drawn. */
+      work() {
+        const program = host.desk.program, uuids = only ? new Set(Object.entries(program.fixtures).filter(([, info]) => only.list.some(({id}) => id === info.fixture)).map(([uuid]) => uuid)) : null;
+        return planLook(program, current.id, change, {only: uuids});
+      }, draw(redraw) {
+      const plan = this.work();
+      const before = host.desk.lookOf(current.id), after = host.desk.lookOf(current.id, plan.program), swatches = (looks, label) => {
+        const row = el("div", "", "pgb-helper-look"), dots = el("span");
+        for (const item of looks.slice(0, 24)) { const dot = el("i"); dot.title = `${item.name}: ${Math.round(item.level * 100)} %`; dot.style.setProperty("--light", toHex(item.color)); dot.style.setProperty("--level", String(.12 + .88 * item.level)); dots.append(dot); }
+        row.append(el("small", label), dots);
+        return row;
+      };
+      return {disabled: !plan.any, nodes: [
+        all.length > 1 ? select(all.map(item => [item.id, `${item.name}${item.page ? ` · ${item.page.name}` : ""}`, true]), current.id, "Cue", value => { current = all.find(({id}) => id === value); context.cue = value; redraw(); }) : raw("b", current.name),
+        said("p", `${changeWords(change.color ? {...change, color: {...change.color, name: localize(change.color.name)}} : change).map(word => localize(word)).join(", ")}${only ? ` · ${only.list.length} Geräte` : ""}`), swatches(before, "Vorher"), swatches(after, "Nachher"),
+        ...hints([!plan.any && !plan.noColor.length && "Daran ändert sich nichts. Vielleicht sind die Werte schon am Anschlag.", plan.noColor.length && `${plan.noColor.length} Geräte haben keine Farbmischung und behalten ihre Farbe.`, plan.shared && "Das Preset wird auch woanders benutzt. Dieser Cue bekommt deshalb eine eigene Kopie.",
+          plan.sequences && "Der Cue enthält eine Sequenz. Deren Schritte bleiben unverändert.", host.desk.activeIds().has(current.id) && "Der Cue ist gerade an. Die Änderung wirkt sofort."])]};
+    }, apply() { host.desk.replaceProgram(this.work().program); return {open: {kind: "cue", id: current.id}}; }});
+  }
+
+  function place(first) {
+    let plan = first, trussName = null;
+    const facts = host.facts();
+    proposal(plan.kind === "fixtures" ? "Geräte platzieren" : "Objekte verschieben", {kind: "room", open: {kind: "view", id: "stage"}, draw(redraw) {
+      const news = plan.create ? [host.objectOf(plan.create)] : [];
+      return {nodes: [raw("b", plan.items.map(item => item.name).join(", ")), ...(plan.target.name ? [raw("p", `${localize("Ziel")}: ${plan.target.name}`)] : []), miniPlan(facts, {news, moves: plan.kind === "fixtures" ? plan.moves : [], ...(plan.kind === "objects" ? {news: plan.moves.map(move => host.moved(move))} : {})}),
+        ...(plan.trusses?.length > 1 && !plan.create ? [select(plan.trusses.map(item => [item.name, item.name, true]), trussName ?? plan.target.name, "Traverse", value => { const next = planPlace(`${plan.items.map(item => item.name).join(", ")} auf ${value}`, facts); trussName = value; if (next) plan = next; redraw(); })] : []), ...hints(plan.notes)]};
+    }, apply() { host.placeItems(plan); return null; }});
+  }
+
+  function stage(first, sentence, {source = null} = {}) {
+    let read = first, chosen = read.entries.map(() => true);
+    const facts = host.facts(), space = {room: facts.room, overlays: facts.project.overlays ?? []};
+    let laid = [];
+    const card = proposal("Bühnenplan", {kind: "room", open: {kind: "view", id: "stage"}, draw(redraw) {
+      const entries = read.entries.filter((_, index) => chosen[index]);
+      laid = layStage(entries, space).map(({item}) => item);
+      const table = el("ul", "", "pgb-helper-things");
+      read.entries.forEach((entry, index) => {
+        const row = el("li"), label = el("label"), check = Object.assign(document.createElement("input"), {type: "checkbox", checked: chosen[index]}), count = Object.assign(document.createElement("input"), {type: "number", min: 1, max: 300, value: entry.count});
+        check.addEventListener("change", () => { chosen[index] = check.checked; redraw(); });
+        count.setAttribute("aria-label", "Anzahl");
+        count.addEventListener("change", () => { entry.count = Math.min(300, Math.max(1, Math.round(count.valueAsNumber) || 1)); redraw(); });
+        label.append(check, el("span", entry.seats ? "Stühle" : entry.name));
+        row.append(label, ...(entry.set || entry.at ? [] : [count]));
+        table.append(row);
+      });
+      const full = space.overlays.length + laid.length > 300;
+      return {disabled: !laid.length || full, nodes: [table, miniPlan(facts, {news: laid}), ...hints([read.unknown.length && `Das kenne ich nicht: ${read.unknown.join(", ")}.`, read.lamps && "Scheinwerfer platziere ich extra. Schreib zum Beispiel: Stell 6 PARs auf die Fronttraverse.", source, read.entries.some((entry, index) => chosen[index] && entry.seats) && space.overlays.some(item => /chair|pew/.test(item.kind)) && "Im Plan stehen schon Stühle. Die neuen kommen dazu.", full && "Der Plan hat Platz für höchstens 300 Objekte. Wähle weniger aus."])]};
+    }, apply() { host.addObjects(laid); return null; }});
+    // The language model may know what the rules did not.
+    if (read.unknown.length && sentence) void host.aiReady().then(ready => {
+      if (!ready || card.card.classList.contains("is-done")) return;
+      const more = button("Mit KI genauer lesen", guard(async () => {
+        more.disabled = true;
+        const {items} = await thinking(host.request("stage", {text: sentence})), better = readStage(items.map(item => `${item.count} ${item.what} ${item.side === "mitte" ? "in der Mitte" : item.side} ${item.row === "saal" ? "im Saal" : item.row === "mitte" ? "" : item.row}`.trim()).join(", "));
+        more.remove();
+        if (better.entries.length) { read = better; chosen = read.entries.map(() => true); card.redraw(); } else reply("Die KI hat nichts Genaueres gefunden.");
+      }));
+      card.card.querySelector("footer").append(more);
+    });
+  }
+
+  function effect({wish: first, fixtures, text}) {
+    const facts = host.facts(), program = host.desk.program, info = new Map(Object.entries(program.fixtures).map(([uuid, item]) => [item.fixture, {uuid, item}]));
+    let wish = first, type = first.type;
+    const feature = wish.feature, usable = facts.fixtures.filter(fixture => fixture.lamp && info.has(fixture.id) && ableTo(info.get(fixture.id).item, feature));
+    if (!usable.length) { reply("Im Projekt gibt es kein Gerät, das diesen Effekt kann."); return; }
+    const named = fixtures.list.filter(fixture => usable.some(({id}) => id === fixture.id)), groups = [...new Set(usable.flatMap(fixture => fixture.groups))];
+    const sets = [...(named.length ? [["named", localize(`Genannte Geräte (${named.length})`), named]] : []), ["all", localize(`Alle passenden Geräte (${usable.length})`), usable], ...groups.map(group => [`g:${group}`, group, usable.filter(fixture => fixture.groups.includes(group))])];
+    let set = sets[0][0];
+    const name = Object.assign(document.createElement("input"), {type: "text", maxLength: 40, value: `${text.charAt(0).toUpperCase()}${text.slice(1)}`.replace(/[.!]+$/, "").slice(0, 40)});
+    name.setAttribute("aria-label", "Name");
+    let stop = () => {};
+    proposal("Effekt", {kind: "desk", draw(redraw) {
+      stop();
+      const chosen = [...sets.find(([id]) => id === set)[2]].sort((a, b) => a.x - b.x), effect = buildEffect(wish, Array.from({length: 8}, (_, index) => String(index))), lamps = el("div", "", `pgb-helper-lamps${feature === "PanTilt" ? " is-moving" : ""}`);
+      this.uuids = chosen.map(({id}) => info.get(id).uuid);
+      lamps.append(...Array.from({length: 8}, () => el("i")));
+      const started = performance.now(), tint = wish.color, timer = setInterval(() => {
+        if (!lamps.isConnected || panel.hidden) { if (!lamps.isConnected && performance.now() - started > 500) { clearInterval(timer); timers.delete(timer); } return; }
+        sampleEffect(effect, (performance.now() - started) / 1000).forEach((segment, index) => {
+          const node = lamps.children[index], color = tint && feature !== "Color" ? tint : toHex(segment.color);
+          node.style.setProperty("--light", color);
+          node.style.setProperty("--level", String(.08 + .92 * Math.min(1, Math.max(0, segment.intensity))));
+          if (feature === "PanTilt") node.style.setProperty("transform", `translate(${(segment.pan * 14).toFixed(1)}px,${((segment.tilt - Math.PI / 2) * 14).toFixed(1)}px)`);
+        });
+      }, 40);
+      timers.add(timer);
+      stop = () => { clearInterval(timer); timers.delete(timer); };
+      const row = (label, control) => { const node = el("label"); node.append(el("span", label), control); return node; };
+      const tempo = Object.assign(document.createElement("input"), {type: "range", min: -5, max: 2, step: .25, value: Math.log2(wish.speed)});
+      tempo.addEventListener("change", () => { wish = {...wish, speed: 2 ** tempo.valueAsNumber, beatSync: false}; redraw(); });
+      const colors = (effectColorCount({type}) || wish.colors.length ? wish.colors : [wish.color ?? "#ffffff"]).map((color, index) => { const node = Object.assign(document.createElement("input"), {type: "color", value: color}); node.setAttribute("aria-label", "Farbe"); node.addEventListener("change", () => { wish = wish.colors.length ? {...wish, colors: wish.colors.map((old, at) => at === index ? node.value : old)} : {...wish, color: node.value}; redraw(); }); return node; });
+      const tones = el("span"); tones.append(...colors);
+      const fields = el("div", "", "pgb-helper-fields");
+      fields.append(row("Name", name), row("Geräte", select(sets.map(([id, label]) => [id, label, id.startsWith("g:")]), set, "Geräte", value => { set = value; redraw(); })),
+        row("Art", select(effectChoices.filter(item => effectFeature(item) === feature && !/-curve$/.test(item.type) && item.key === item.type).map(item => [item.type, item.name]), type, "Art", value => { type = value; const count = effectColorCount({type}); wish = {...wish, type, colors: count ? [...wish.colors, wish.color, "#ff7a1a", "#1f4dff", "#7a3cff"].filter((color, index, all) => color && all.indexOf(color) === index).slice(0, count) : []}; redraw(); })),
+        row("Tempo", tempo), ...(feature === "PanTilt" ? [] : [row("Farbe", tones)]),
+        row("Richtung", select([["1", "Nach rechts"], ["-1", "Nach links"], ["mirror", "Von der Mitte nach außen"]], wish.fanMode === "mirror" ? "mirror" : String(wish.direction), "Richtung", value => { wish = value === "mirror" ? {...wish, fanMode: "mirror", direction: 1} : {...wish, fanMode: "linear", direction: Number(value)}; redraw(); })));
+      return {nodes: [lamps, fields, ...hints([feature === "PanTilt" && "Der Effekt bewegt nur. Licht kommt weiter aus deinen anderen Cues."])]};
+    }, apply() {
+      stop();
+      const title = name.value.trim() || localize("Effekt"), added = host.desk.addPresetCue({page: localize("Entwürfe"), name: title, preset: effectPreset(title, wish, this.uuids, host.desk.program)});
+      context.cue = added.cue;
+      return {open: {kind: "cue", id: added.cue}, more: [button("In Design anpassen", () => host.open({kind: "preset", id: added.preset}))]};
+    }, after: () => reply("Der Cue liegt auf der Seite „Entwürfe“. Er ist noch nicht eingeschaltet.")});
+  }
+
+  /** rows: [{id, old, name}] with a checkbox and a field each. */
+  function nameRows(rows, state, redraw) {
+    const table = el("ul", "", "pgb-helper-names");
+    table.append(...rows.map(row => {
+      const item = el("li"), check = Object.assign(document.createElement("input"), {type: "checkbox", checked: !state.off.has(row.id)}), field = Object.assign(document.createElement("input"), {type: "text", maxLength: 40, value: state.edits.get(row.id) ?? row.name});
+      check.setAttribute("aria-label", `${row.old} umbenennen`);
+      field.setAttribute("aria-label", `Neuer Name für ${row.old}`);
+      check.addEventListener("change", () => { if (check.checked) state.off.delete(row.id); else state.off.add(row.id); redraw?.(); });
+      field.addEventListener("change", () => { state.edits.set(row.id, field.value.trim() || row.name); });
+      item.append(check, raw("span", row.old), field, ...(row.why ? [said("small", row.why)] : []));
+      return item;
+    }));
+    return table;
+  }
+  const chosenNames = (rows, state) => rows.filter(row => !state.off.has(row.id)).map(row => ({...row, name: state.edits.get(row.id) ?? row.name}));
+  function names() {
+    const facts = host.facts(), lamps = facts.fixtures;
+    const box = reply("Was soll ich aufräumen?");
+    box.append(chips([["Geräte", () => deviceNames(lamps)], ["Cues", () => cues()], ["Gruppen", () => groups(lamps)]]));
+  }
+  function deviceNames(lamps) {
+    if (!lamps.length) { reply("Im Projekt gibt es noch keine Geräte."); return; }
+    let scheme = "kind", state = {off: new Set(), edits: new Map()};
+    proposal("Gerätenamen", {kind: "names", open: {kind: "view", id: "patch"}, draw(redraw) {
+      this.rows = fixtureNames(lamps, scheme);
+      return {disabled: !this.rows.length, nodes: [select(schemes, scheme, "Muster", value => { scheme = value; state = {off: new Set(), edits: new Map()}; redraw(); }), ...(this.rows.length ? [nameRows(this.rows, state), ...hints(["Gezählt wird von hinten nach vorne und von links nach rechts."])] : [el("p", "Die Namen passen schon zu diesem Muster.")])]};
+    }, apply() { host.rename(chosenNames(this.rows, state).map(({id, name}) => ({id, name}))); return null; }});
+  }
+  function cues() {
+    const facts = host.facts();
+    let rows = cueNames(facts.cues);
+    const state = {off: new Set(), edits: new Map()};
+    const card = proposal("Cue-Namen", {kind: "names", open: {kind: "view", id: "live"}, draw: () => ({disabled: !rows.length, nodes: rows.length ? [nameRows(rows, state)] : [el("p", "Die Cue-Namen sind schon ordentlich.")]}), apply() { host.renameCues(chosenNames(rows, state)); return null; }});
+    if (facts.cues.length) void host.aiReady().then(ready => {
+      if (!ready || card.card.classList.contains("is-done")) return;
+      const more = button("Mit KI prüfen", guard(async () => {
+        more.disabled = true;
+        const short = facts.cues.slice(0, 80), {items} = await thinking(host.request("names", {items: short.map((cue, index) => ({id: String(index), name: cue.name}))}));
+        const count = rows.length;
+        rows = mergeAiNames(rows, facts.cues, items.map(item => ({id: short[Number(item.id)]?.id, name: item.name})));
+        more.remove();
+        card.redraw();
+        if (rows.length === count) reply("Die KI hat keine weiteren Vorschläge.");
+      }));
+      card.card.querySelector("footer").append(more);
+    });
+  }
+  function groups(lamps) {
+    const rows = fixtureGroups(lamps), state = {off: new Set()};
+    if (!rows.length) { reply("Jedes Gerät ist schon in einer Gruppe."); return; }
+    proposal("Gruppen", {kind: "names", open: {kind: "view", id: "patch"}, draw() {
+      const table = el("ul", "", "pgb-helper-rows");
+      for (const [group, items] of Object.entries(Object.groupBy(rows, row => row.group))) {
+        const item = el("li"), label = el("label"), check = Object.assign(document.createElement("input"), {type: "checkbox", checked: !state.off.has(group)});
+        check.addEventListener("change", () => { if (check.checked) state.off.delete(group); else state.off.add(group); });
+        label.append(check, raw("b", localize(group)), raw("small", items.map(({name}) => name).join(", ")));
+        item.append(label);
+        table.append(item);
+      }
+      return {nodes: [...hints([`${rows.length} Geräte sind noch in keiner Gruppe.`]), table]};
+    }, apply() { host.group(rows.filter(row => !state.off.has(row.group)).map(({id, group}) => ({id, group: localize(group)}))); return null; }});
+  }
+
+  function addFixture(sentence) {
+    const facts = host.facts(), types = typesIn(sentence)?.types ?? [], same = facts.fixtures.find(fixture => types.includes(fixture.type) && host.reference(fixture.id)), open = button("Gerät hinzufügen …", () => host.openLibrary());
+    if (!same) { reply(facts.fixtures.length ? "Dieses Gerät gibt es im Projekt noch nicht. Wähle im Gerätekatalog das genaue Modell, damit Kanäle und Funktionen stimmen." : "Wähle im Gerätekatalog das genaue Modell, damit Kanäle und Funktionen stimmen.", open); return; }
+    const device = host.reference(same.id), amount = Number(/(?<!\d)(\d{1,2})(?!\d)/.exec(sentence)?.[1] ?? 1);
+    let count = Math.min(64, Math.max(1, amount)), universe = same.universe;
+    proposal("Geräte hinzufügen", {kind: "patch", open: {kind: "view", id: "patch"}, draw(redraw) {
+      const plan = host.planDevices({...device, count, universe}), number = Object.assign(document.createElement("input"), {type: "number", min: 1, max: 64, value: count}), fields = el("div", "", "pgb-helper-fields");
+      number.addEventListener("change", () => { count = Math.min(64, Math.max(1, Math.round(number.valueAsNumber) || 1)); redraw(); });
+      const row = (label, control) => { const node = el("label"); node.append(el("span", label), control); return node; };
+      fields.append(row("Anzahl", number), row("Universum", select(facts.universes.map(item => [item.id, `${item.id} · ${item.name}`, true]), universe, "Universum", value => { universe = Number(value); redraw(); })));
+      return {disabled: !plan.starts, nodes: [raw("b", `${device.profile.manufacturer} ${device.profile.model}`), said("p", `Gleiches Modell und gleicher Modus wie ${same.name}.`), fields,
+        said("p", plan.starts ? `Adressen: ${plan.starts.join(", ")}` : "In diesem Universum ist nicht genug Platz."), ...hints(["Stelle an den Geräten dieselben Adressen und denselben Modus ein."])]};
+    }, apply() { host.addDevices({...device, count, universe}); return null; }});
+    reply("Ist es ein anderes Modell?", open);
+  }
+
+  /* ---------- faults ---------- */
+  function fault({symptom, fixtures, by}) {
+    const facts = host.facts();
+    if (!symptom) { const box = reply("Was stimmt nicht?"); box.append(chips(symptomIds.map(id => [symptomNames[id], () => fault({symptom: id, fixtures, by})]))); return; }
+    if (!fixtures.length) {
+      const lamps = facts.fixtures.filter(fixture => fixture.lamp);
+      if (!lamps.length) { reply("Im Projekt gibt es noch keine Geräte."); return; }
+      const box = reply("Um welches Gerät geht es?"), pick = select([["", "Gerät wählen …"], ...lamps.map(fixture => [fixture.id, `${fixture.name} · ${inWords(addressText(fixture))}`, true])], "", "Gerät", id => { if (id) { pick.disabled = true; fault({symptom, fixtures: [lamps.find(fixture => fixture.id === id)], by: "name"}); } });
+      box.append(pick);
+      return;
+    }
+    const twins = by === "name" && fixtures.length > 1 && new Set(fixtures.map(({name}) => name)).size < fixtures.length;
+    if (twins) { reply("Diesen Namen gibt es mehrmals. Welches Gerät meinst du?", chips(fixtures.slice(0, 12).map(fixture => [`${fixture.name} · ${inWords(addressText(fixture))}`, () => fault({symptom, fixtures: [fixture], by: "one"}), true]))); return; }
+    const [fixture, ...others] = fixtures, steps = faultSteps(fixture, facts, symptom, {now: host.now(fixture.id), others}), card = bubble("is-card"), done = el("ul", "", "pgb-helper-checks"), current = el("div", "", "pgb-helper-step");
+    card.append(raw("h3", `${localize(symptomNames[symptom])}: ${fixture.name}${others.length ? localize(` und ${others.length} weitere`) : ""}`), said("small", `${addressText(fixture)}${fixture.mode ? ` · Modus ${fixture.mode}` : ""}`), done, current);
+    let at = 0;
+    const tick = (step, state, text) => { const row = el("li", "", `is-${state}`); row.append(el("b", step.title), said("small", text)); done.append(row); };
+    const finish = () => { current.replaceChildren(el("p", "Schön, dass es wieder geht."), ...(done.querySelector(".is-ask") ? [button("Als Störung festhalten", () => host.open({kind: "view", id: "fault"}))] : [])); scroll(); };
+    const openers = step => step.open ? [button({fixture: "Im Patch zeigen", cable: "Kabel zeigen", design: "In Design zeigen", test: "Gerätetest öffnen"}[step.open.kind] ?? "Öffnen", () => host.open(step.open))] : [];
+    function next() {
+      while (at < steps.length && steps[at].state === "ok") { tick(steps[at], "ok", steps[at].text); at++; }
+      const step = steps[at];
+      if (!step) { current.replaceChildren(el("p", "Mehr kann ich von hier aus nicht prüfen.")); return; }
+      const row = el("div", "", "pgb-helper-chips"), advise = text => { tick(step, "ask", text); row.replaceChildren(button("Jetzt geht es", finish, "lk-primary"), button("Weiter suchen", () => { at++; next(); }), ...openers(step)); current.replaceChildren(el("b", step.title), said("p", text), row); scroll(); };
+      if (step.state === "end") { current.replaceChildren(el("b", step.title), said("p", step.text), ...openers(step)); }
+      else if (step.state === "bad") { tick(step, "bad", step.text); row.append(button("Erledigt, weiter", () => { at++; next(); }, "lk-primary"), button("Jetzt geht es", finish), ...openers(step)); current.replaceChildren(row); }
+      else { row.append(button(step.yes, () => { tick(step, "ok", "Geprüft."); at++; next(); }), button(step.no, () => advise(step.advice)), ...openers(step)); current.replaceChildren(el("b", step.title), said("p", step.question), row); }
+      scroll();
+    }
+    next();
+  }
+
+  /* ---------- photos ---------- */
+  function photoStep() {
+    const box = reply("Was soll ich auf dem Foto erkennen?");
+    box.append(chips([["Bühnenaufbau", () => void picture("stage")], ["Gerät", () => void picture("device")], ["Frage zum Bild", () => void picture("question")]]));
+  }
+  async function picture(kind) {
+    const state = await host.vision().catch(() => null);
+    if (!state?.supported) { reply("Die Bild-KI gibt es für diesen Computer nicht. Das Typenschild und die DMX-Anzeige lese ich trotzdem.", button("Typenschild oder DMX-Anzeige lesen …", () => host.openDevicePhoto())); return; }
+    if (!state.installed) {
+      reply(`Dafür braucht PGB Light einmalig die Bild-KI (etwa ${(state.model.size / 1e9).toFixed(1).replace(".", uiLanguage === "en" ? "." : ",")} GB). Danach läuft sie ohne Internet auf diesem Computer.`, chips([["Bild-KI einrichten …", () => host.openSettings()], ...(kind === "device" ? [["Nur Typenschild oder DMX-Anzeige lesen …", () => host.openDevicePhoto()]] : [])]));
+      return;
+    }
+    const box = reply(kind === "stage" ? "Fotografiere die Bühne gerade von vorne." : "Wähle ein Foto oder nimm eines mit dem Handy auf."), question = kind === "question" ? Object.assign(document.createElement("input"), {type: "text", maxLength: 500, placeholder: localize("Deine Frage zum Bild")}) : null;
+    if (question) { question.setAttribute("aria-label", "Deine Frage zum Bild"); box.append(question); }
+    box.append(imagePicker(kind === "stage" ? "floorplan" : "nameplate", file => void guard(async () => {
+      host.assertIdle();
+      const canvas = await pictureOf(file, 1280), view = Object.assign(new Image(), {src: canvas.toDataURL("image/jpeg", .7), alt: ""});
+      bubble("is-me").append(view);
+      const answer = await thinking(host.request("look", {data: await jpegData(canvas), kind, ...(question ? {question: question.value.trim() || localize("Was ist auf dem Bild zu sehen?")} : {})}), "Das Foto wird angesehen. Das kann ein paar Minuten dauern …");
+      if (kind === "question") return aiAnswer(answer.text);
+      if (kind === "device") return seenDevice(answer);
+      const facts = host.facts(), found = fromPicture(answer.items, {room: facts.room, overlays: facts.project.overlays ?? []});
+      if (!found.entries.length) { reply("Auf dem Foto habe ich keine Objekte sicher erkannt."); return; }
+      stage({...found, lamps: 0}, "", {source: "Aus dem Foto geschätzt. Prüfe Art und Platz der Objekte."});
+    })()));
+    scroll();
+  }
+  function seenDevice(answer) {
+    const known = [answer.manufacturer, answer.model].filter(Boolean).join(" "), box = reply(answer.sure ? `Das ist vermutlich: ${localize(typeName(answer.type))}.` : `Ich bin nicht sicher. Es könnte sein: ${localize(typeName(answer.type))}.`);
+    box.append(raw("p", answer.description), ...(known ? [said("p", `Gelesen: ${known}. Vergleiche es mit dem Typenschild.`)] : []), chips([["Im Gerätekatalog suchen …", () => host.openLibrary(known)], ["Typenschild genau lesen …", () => host.openDevicePhoto()]]));
+    scroll();
+  }
+
+  /* ---------- understanding ---------- */
+  /** Shows that something is being worked on until the promise is done. */
+  async function thinking(promise, text = "Die KI denkt nach …") {
+    const wait = bubble("is-wait"), mine = run;
+    wait.append(el("p", text));
+    try { const value = await promise; if (mine !== run) throw Object.assign(Error(""), {gone: true}); return value; } finally { wait.remove(); }
+  }
+  const aiAnswer = text => { const box = bubble(); box.append(raw("p", text, "is-free"), el("small", "Antwort der KI. Sie kann Fehler enthalten.", "pgb-helper-ai")); scroll(); return box; };
+  const act = {
+    hello: () => welcome(), examples: () => welcome(), thanks: () => reply("Gern."),
+    undo: () => last ? last.undo.click() : reply("Von mir gibt es gerade nichts zurückzunehmen. Nutze „Rückgängig“ im Menü „Bearbeiten“."),
+    answer({answer}) {
+      context.answer = answer;
+      if (answer.cue) context.cue = answer.cue;
+      const box = reply(answer.text, ...(answer.rows.length ? [list(answer.rows)] : [])), buttons = [];
+      if (answer.fixtures?.length) buttons.push(["In Design auswählen", () => host.open({kind: "design", ids: answer.fixtures.map(({id}) => id)})]);
+      if (answer.universe) buttons.push(["Universum öffnen", () => host.open({kind: "universe", id: answer.universe})]);
+      if (answer.open) buttons.push(["Öffnen", () => host.open(answer.open)]);
+      if (answer.openFirst) buttons.unshift(["Öffnen", () => host.open(answer.openFirst)]);
+      if (buttons.length) box.append(chips(buttons));
+      scroll();
+    },
+    fault, names, look, effect,
+    place: ({plan}) => plan.moves.length ? place(plan) : reply(plan.notes[0] ?? "Dafür habe ich keinen Platz gefunden."),
+    "place-who": () => reply("Solche Geräte habe ich im Projekt nicht gefunden. Nenne sie so, wie sie im Patch heißen."),
+    stage: ({stage: read, text}) => stage(read, text),
+    scene: ({text}) => { reply("Ich öffne „Szene beschreiben“ mit deinem Text."); host.openScene(text); },
+    check: () => host.openCheck(),
+    rename({fixtures, cue, name}) {
+      if (cue) { proposal("Cue umbenennen", {kind: "names", open: {kind: "cue", id: cue.id}, draw: () => ({nodes: [raw("p", `${cue.name} → ${name}`)]}), apply() { host.renameCues([{id: cue.id, name}]); return null; }}); return; }
+      proposal("Gerät umbenennen", {kind: "names", open: {kind: "fixture", id: fixtures[0].id}, draw: () => ({nodes: fixtures.map((fixture, index) => raw("p", `${fixture.name} → ${fixtures.length > 1 ? `${name} ${index + 1}` : name}`))}), apply() { host.rename(fixtures.map((fixture, index) => ({id: fixture.id, name: fixtures.length > 1 ? `${name} ${index + 1}` : name}))); return null; }});
+    },
+    group: ({fixtures, name}) => proposal("Gruppe", {kind: "names", open: {kind: "view", id: "patch"}, draw: () => ({nodes: [raw("b", name), raw("p", fixtures.map(fixture => fixture.name).join(", "))]}), apply() { host.group(fixtures.map(({id}) => ({id, group: name}))); return null; }}),
+    "add-fixture": (_, sentence) => addFixture(sentence),
+    "which-cue"({change, only}) {
+      const all = host.facts().cues;
+      if (!all.length) { reply("Im Projekt gibt es noch keinen Cue."); return; }
+      const box = reply("Welchen Cue soll ich ändern?"), pick = select([["", "Cue wählen …"], ...all.map(cue => [cue.id, `${cue.name}${cue.page ? ` · ${cue.page.name}` : ""}`, true])], "", "Cue", id => { if (id) { pick.disabled = true; look({change, only, cue: all.find(cue => cue.id === id)}); } });
+      box.append(pick);
+    },
+    switch: ({cue}) => reply("Licht schaltest immer du selbst. Ich zeige dir nur die Stelle.", button(cue ? "Cue zeigen" : "Live öffnen", () => host.open(cue ? {kind: "cue", id: cue.id} : {kind: "view", id: "live"}))),
+    delete: ({fixtures, cue}) => reply("Löschen musst du selbst. Ich zeige dir die Stelle.", button("Öffnen", () => host.open(cue ? {kind: "cue", id: cue.id} : fixtures.length ? {kind: "fixture", id: fixtures[0].id} : {kind: "view", id: "stage"})))
+  };
+  async function handle(sentence) {
+    const text = sentence.trim();
+    if (!text) return;
+    bubble("is-me").append(raw("p", text));
+    try {
+      const facts = host.facts(), result = understand(text, facts, context);
+      if (result.intent) { await act[result.intent](result, text); return; }
+      await unknown(text, facts);
+    } catch (error) { if (!error.gone) fail(error); }
+  }
+  /** The rules did not get it: the manual, and the language model if it is there and the output is off. */
+  async function unknown(text, facts) {
+    const hits = manualHits(text, await host.manual()), ready = await host.aiReady();
+    let trouble = "";
+    if (ready) {
+      try {
+        const {kind, sentence} = await thinking(host.request("intent", {text, fixtures: facts.fixtures.map(({name}) => name), cues: facts.cues.map(({name}) => name), objects: [...new Set(facts.overlays.map(({name}) => name))]}));
+        if (!["question", "other"].includes(kind) && sentence) { const again = understand(sentence, facts, context); if (again.intent && again.intent !== "answer") { reply(`Verstanden als: ${sentence}`); await act[again.intent](again, sentence); return; } }
+        const answer = await thinking(host.request("ask", {text, facts: factsText(text, facts), manual: hits.map(hit => `${hit.title}: ${hit.text}`).join("\n\n")})), box = aiAnswer(answer.text);
+        if (hits.length) box.append(chips([[hits[0].chapterTitle, () => host.openHelp(hits[0].chapter), true]]));
+        return;
+      } catch (error) { if (error.gone) throw error; trouble = error.message; }
+    }
+    if (hits.length) {
+      const box = reply(trouble || "Das steht dazu im Handbuch:");
+      box.append(...hits.slice(0, 2).map(hit => { const part = el("div", "", "pgb-helper-manual"); part.append(raw("b", hit.title), raw("p", hit.text.length > 320 ? `${hit.text.slice(0, 320).replace(/\s\S*$/, "")} …` : hit.text), button("Im Handbuch lesen", () => host.openHelp(hit.chapter))); return part; }));
+    } else reply(trouble || "Das habe ich nicht verstanden. Schreib es bitte anders, zum Beispiel so:", chips(samples().slice(0, 4).map(example => [example, () => void handle(example), true])));
+    if (!ready && !trouble) feed.lastElementChild.append(el("small", "Mit der eingebauten KI verstehe ich mehr. Du kannst sie unter Einstellungen → KI laden.", "pgb-helper-ai"));
+    scroll();
+  }
+
+  /* ---------- panel ---------- */
+  function submit(event) { event?.preventDefault(); const text = input.value; if (!text.trim()) return; input.value = ""; void handle(text); }
+  form.addEventListener("submit", submit);
+  input.addEventListener("keydown", event => { event.stopPropagation(); if (event.key === "Enter" && !event.shiftKey && !event.isComposing) submit(event); });
+  panel.addEventListener("keydown", event => { event.stopPropagation(); if (event.key === "Escape") { event.preventDefault(); hide(); } });
+  function hide() { if (panel.hidden) return; panel.hidden = true; root.dataset.helper = "false"; api.onToggle?.(false); opener?.focus?.({preventScroll: true}); opener = null; }
+  const api = {
+    open(text = "") { opener ??= document.activeElement; if (!feed.childElementCount) welcome(); panel.hidden = false; root.dataset.helper = "true"; api.onToggle?.(true); if (text) void handle(text); input.focus({preventScroll: true}); scroll(); },
+    toggle() { if (panel.hidden) api.open(); else hide(); },
+    close: hide, get shown() { return !panel.hidden; },
+    /** Another project was opened: proposals of the one before must not reach it. */
+    reset, onToggle: null, ask: handle
+  };
+  return api;
+}

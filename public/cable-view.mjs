@@ -499,6 +499,8 @@ export function createCableDesk({getScene, commit, heightOf, addObject, changeOb
     cableNodes() { const data = scene(), cable = data.plan.cables.find(({id}) => id === chosen); return cable ? cableNodes(data, endsOf(data), cable) : null; },
     get tool() { return tool; }, get chosen() { return chosen; },
     clear() { tool = null; chosen = null; },
+    /** Marks a cable in the plan and shows its details. */
+    show(id) { tool = null; choose(id); },
     /** A device was chosen in the plan: the cable is no longer. */
     dropChoice() { chosen = null; picking = ""; typing = ""; },
     removeChosen() { if (!chosen || !editable()) return false; remove([chosen]); return true; },

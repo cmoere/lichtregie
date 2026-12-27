@@ -63,7 +63,9 @@ Die Ausgabe startet von selbst, sobald das zugeordnete Interface angeschlossen i
 
 ## Eingebaute KI und Profilanalyse
 
-**KI-Assistent** und **Gerätebibliothek → Mit KI erstellen** nutzen die eingebaute KI: llama.cpp (über `node-llama-cpp`, im App-Paket enthalten) mit dem Modell Qwen3 4B Instruct (Apache 2.0), das einmalig in der App heruntergeladen und per SHA-256 geprüft wird. PDF-Text liest `pdfjs-dist`, Texterkennung in Bildern `tesseract.js` – ohne zusätzliche Programme. Ein lokales Ollama ist optional weiterhin nutzbar. Der Workflow `ai-model.yml` prüft Download, Profilanalyse und Assistent mit dem echten Modell.
+Der **KI-Helfer** (`public/ai-helper.mjs`, Regeln in `public/ai-*.mjs`) beantwortet Fragen zum Projekt und bereitet Änderungen als Vorschlag mit Vorschau vor; er schaltet nie Licht. **KI für Dokumente**, **Gerätebibliothek → Mit KI erstellen** und freie Sätze im KI-Helfer nutzen die eingebaute KI: llama.cpp (über `node-llama-cpp`, im App-Paket enthalten) mit dem Modell Qwen3 4B Instruct (Apache 2.0), das einmalig in der App heruntergeladen und per SHA-256 geprüft wird. PDF-Text liest `pdfjs-dist`, Texterkennung in Bildern `tesseract.js` – ohne zusätzliche Programme. Ein lokales Ollama ist optional weiterhin nutzbar. Der Workflow `ai-model.yml` prüft Download, Profilanalyse und Assistent mit dem echten Modell.
+
+Die freiwillige **Bild-KI** (`lib/vision-ai.cjs`) führt Qwen3-VL 4B Instruct mit dem Programm `llama-server` aus llama.cpp aus. Modell und Programm werden erst auf Wunsch geladen und per SHA-256 geprüft.
 
 Die Profilanalyse erstellt einen Entwurf mit Quellenbezug. Unsichere Fundstellen und unvollständige Kanalbereiche müssen vor der Profilfreigabe geprüft und korrigiert werden. **KI-Wissen & Lernhistorie** führt bestätigte Fassungen, widersprüchliche Einträge und zurückgezogene Freigaben. Der Lichtbetrieb hat Vorrang vor rechenintensiven Analysen. [Offizielle Ollama-Dokumentation](https://docs.ollama.com/)
 

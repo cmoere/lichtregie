@@ -6,6 +6,7 @@ const path = require("node:path");
 const {createBuiltinAi} = require("../lib/builtin-ai.cjs");
 const {createProfileAi} = require("../lib/profile-ai.cjs");
 const {createLocalAssistant} = require("../lib/local-assistant.cjs");
+const {createAiTools} = require("../lib/ai-tools.cjs");
 
 const manual = `Muster-Licht GmbH · Bedienungsanleitung
 Modell: PAR 7x10 RGBW · Firmware 2.1
@@ -68,6 +69,18 @@ Kanal   Funktion   Wert
     sources: [{name: "Handbuch", text: manual}]})});
   console.log(`Antwort nach ${Math.round((Date.now() - started) / 1000)} s (HTTP ${sent.status}):\n${sent.value.content ?? sent.value.error}`);
   if (sent.status !== 200 || !/6/.test(sent.value.content)) throw Error("Der Assistent hat keine brauchbare Antwort geliefert.");
+
+  // AI helper: free sentences become commands the rules know, answers stay with the project data.
+  const tools = createAiTools({builtinAi: ai}), names = {fixtures: ["PAR 1", "PAR 2", "PAR 3", "Moving Head 1"], cues: ["Predigt", "Lobpreis", "Gebet"], objects: ["Front-Traverse", "Altar"]};
+  let right = 0;
+  const sentences = [["Bei der Predigt ist es mir zu kalt", "look"], ["Der erste PAR tut keinen Mucks", "fault"], ["Ich brauche vorne ein Klavier und zwei Notenständer", "stage"], ["Lass die Lampen wie Meereswellen blau hin und her wogen", "effect"], ["Wie viele Scheinwerfer habe ich eigentlich?", "question"], ["Die drei PARs sollen an die Front-Traverse", "place"]];
+  for (const [text, kind] of sentences) { const answer = await tools.run("intent", {text, ...names}); console.log(`${answer.kind === kind ? "✓" : "✗"} „${text}“ → ${answer.kind}: ${answer.sentence}`); right += answer.kind === kind; }
+  if (right < 4) throw Error(`Nur ${right} von ${sentences.length} Sätzen richtig eingeordnet.`);
+  const reply = await tools.run("ask", {text: "An welchem Universum hängt PAR 2 und welche Adresse hat er?", facts: "Gerät PAR 1: LED-PAR, Universum 1 · Adresse 1–8.\nGerät PAR 2: LED-PAR, Universum 3 · Adresse 117–124."});
+  console.log(`Antwort: ${reply.text}`);
+  if (!/3/.test(reply.text) || !/117/.test(reply.text)) throw Error("Die Antwort nutzt die Projektdaten nicht.");
+  console.log("Bühne:", JSON.stringify((await tools.run("stage", {text: "Trommeln hinten links, dazu dreißig Sitzplätze im Saal und ein Rednerpult rechts vorne"})).items));
+  console.log("Namen:", JSON.stringify((await tools.run("names", {items: [{id: "0", name: "Predigt"}, {id: "1", name: "Wasserefekt"}, {id: "2", name: "lobpreis hel"}]})).items));
   await ai.unload();
   console.log("Eingebaute KI: alles in Ordnung.");
   process.exit(0);

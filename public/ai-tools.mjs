@@ -58,7 +58,7 @@ async function working(shell, text, run) {
   finally { for (const node of controls) node.disabled = false; }
 }
 /** Picture as JPEG that is small enough for text recognition. */
-async function pictureOf(file, side = 2400) {
+export async function pictureOf(file, side = 2400) {
   let bitmap;
   try { bitmap = await createImageBitmap(file, {imageOrientation: "from-image"}); }
   catch { throw Error("Das Bild konnte nicht geöffnet werden. Wähle eine JPEG-, PNG- oder WebP-Datei."); }
@@ -71,7 +71,8 @@ async function pictureOf(file, side = 2400) {
   return canvas;
 }
 const jpegOf = canvas => new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", 0.88));
-function imagePicker(kind, onFile, accept = "image/png,image/jpeg,image/webp") {
+export const jpegData = async canvas => readBase64(await jpegOf(canvas));
+export function imagePicker(kind, onFile, accept = "image/png,image/jpeg,image/webp") {
   const wrap = el("div", "", "pgb-ai-pick");
   const file = input("file", "", {accept});
   file.addEventListener("change", () => { const chosen = file.files?.[0]; file.value = ""; if (chosen) onFile(chosen); });
@@ -220,13 +221,13 @@ export function createAiDialogs({request, aiReady, assertIdle = () => {}}) {
     return table;
   }
 
-  async function openScene({fixtures, target, onApply}) {
+  async function openScene({fixtures, target, onApply, description = ""}) {
     const rig = describeRig(fixtures);
     const shell = dialogShell("Szene beschreiben");
     const {body, status, actions, close} = shell;
     actions.append(button("Schließen", close));
     if (!rig.length) { body.append(el("p", "Im Projekt gibt es noch keine Scheinwerfer, deren Helligkeit sich steuern lässt.")); return; }
-    const text = Object.assign(document.createElement("textarea"), {rows: 3, maxLength: 1000, placeholder: localize("z. B. Warm und ruhig für die Predigt, Bühne in Dunkelblau")});
+    const text = Object.assign(document.createElement("textarea"), {rows: 3, maxLength: 1000, placeholder: localize("z. B. Warm und ruhig für die Predigt, Bühne in Dunkelblau"), value: description});
     const ai = input("checkbox", "", {checked: false, disabled: true});
     const aiLabel = labelled("Eingebaute KI verwenden", ai);
     aiLabel.className = "pgb-room-check";

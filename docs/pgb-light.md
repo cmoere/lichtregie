@@ -161,7 +161,7 @@ Die Sprache (Deutsch/English) wird nur noch unter **Einstellungen → Allgemein 
 
 PGB Light bringt eine eigene KI mit. Sie läuft komplett auf diesem Computer: **kostenlos, ohne Konto, ohne Internet und ohne zusätzliche Installation**. Nur das Sprachmodell wird einmalig geladen.
 
-1. Du musst nichts tun: Kurz nach dem ersten Start lädt PGB Light das Sprachmodell **automatisch im Hintergrund**. Den Fortschritt zeigt **Einstellungen → Eingebaute KI** (auch im KI-Assistenten und unter **Gerätebibliothek → Mit KI erstellen**).
+1. Beim ersten Öffnen erklärt ein Hinweis, was die KI macht. Mit **KI verwenden** lädt PGB Light das Sprachmodell **im Hintergrund**, mit **Ohne KI starten** lädt nichts. Den Fortschritt zeigt **Einstellungen → KI** (auch unter **KI für Dokumente** und unter **Gerätebibliothek → Mit KI erstellen**).
 2. Das Modell *Qwen3 4B Instruct* (Qwen/Alibaba Cloud, Apache-2.0-Lizenz, etwa 2,5 GB) wird von Hugging Face geladen und per Prüfsumme kontrolliert. Ein unterbrochener Download wird beim nächsten Start automatisch fortgesetzt. Fehlt Speicherplatz (etwa 3,5 GB frei), wartet PGB Light, bis genug frei ist.
 3. Danach ist die KI sofort einsatzbereit – auch offline.
 
@@ -169,16 +169,18 @@ Wer den automatischen Download nicht möchte (z. B. bei mobilem Internet), stopp
 
 Was die KI kann:
 
+- **KI-Helfer** (Roboter-Symbol oben rechts, Strg/Cmd+Umschalt+K): beantwortet Fragen zum Projekt, hilft bei Fehlern Schritt für Schritt, ändert Lichtstimmungen, platziert Geräte, baut Bühne und Effekte aus einer Beschreibung und räumt Namen auf. Jeder Vorschlag hat eine Vorschau und gilt erst nach **Übernehmen**; **Rückgängig** nimmt ihn zurück. Er schaltet nie Licht. Die Befehle arbeiten mit festen Regeln und deshalb auch ohne das Sprachmodell und während der DMX-Ausgabe; das Modell versteht zusätzlich freiere Sätze.
+- **Bild-KI** (freiwillig, etwa 3 GB, **Einstellungen → KI**): erkennt Geräte und den Bühnenaufbau auf Fotos. Modell *Qwen3-VL 4B Instruct* (Apache-2.0), ausgeführt vom Programm `llama-server` aus [llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT). Es ist nur auf diesem Computer erreichbar, startet bei einer Frage und endet nach einigen Minuten ohne Frage. Empfohlen sind 16 GB Arbeitsspeicher. Für Macs mit Intel-Prozessor gibt es keine Version.
 - **Geräteprofil aus einem Handbuch erstellen:** PDF, Foto oder Screenshot einer DMX-Tabelle oder eingefügten Text auswerten. Jeder übernommene Wert muss im Dokument wörtlich belegt sein; Angaben ohne Beleg werden verworfen. Den Entwurf vor der Verwendung mit dem Handbuch vergleichen.
-- **KI-Assistent:** Fragen zur Lichttechnik beantworten, auch mit eigenen Quellen (PDF, Textdateien) und Bildern – der Text im Bild wird automatisch erkannt.
+- **KI für Dokumente:** Fragen zur Lichttechnik beantworten, auch mit eigenen Quellen (PDF, Textdateien) und Bildern – der Text im Bild wird automatisch erkannt.
 
 PDF-Text und Texterkennung in Bildern laufen in PGB Light selbst; Zusatzprogramme wie `pdftotext` oder Tesseract sind nicht mehr nötig. Gescannte PDF-Seiten ohne Text am besten als Foto oder Screenshot hinzufügen.
 
-**Eingabe im KI-Assistenten:** **Enter** sendet, **Umschalt+Enter** macht eine neue Zeile, **↑/↓** holen frühere Fragen zurück, **Esc** bricht eine laufende Antwort ab. Bilder (z. B. Screenshots aus Handbüchern) können mit Strg/Cmd+V eingefügt oder hineingezogen werden. Unter jeder Antwort gibt es **Kopieren**.
+**Eingabe unter „KI für Dokumente“:** **Enter** sendet, **Umschalt+Enter** macht eine neue Zeile, **↑/↓** holen frühere Fragen zurück, **Esc** bricht eine laufende Antwort ab. Bilder (z. B. Screenshots aus Handbüchern) können mit Strg/Cmd+V eingefügt oder hineingezogen werden. Unter jeder Antwort gibt es **Kopieren**.
 
 **Stabilität:** Startet die KI mit der Grafikkarte nicht, versucht PGB Light es automatisch nur mit dem Prozessor und kleinerem Speicher. Zu lange Texte und Verläufe werden gekürzt statt abzubrechen; nach einem Fehler startet die KI beim nächsten Mal frisch. Der Download versucht es bei Verbindungsabbrüchen selbst erneut und setzt fort; hängende Verbindungen werden nach 60 Sekunden neu aufgebaut.
 
-Hinweise: Empfohlen sind 8 GB Arbeitsspeicher. Auf Mac mit Apple-Chip ist die KI am schnellsten; auf älteren Windows-PCs kann eine Profilanalyse einige Minuten dauern. Während die DMX-Ausgabe läuft, pausiert die Profilanalyse, damit das Licht Vorrang hat. Das Modell lässt sich unter **Einstellungen → Eingebaute KI** wieder entfernen.
+Hinweise: Empfohlen sind 8 GB Arbeitsspeicher. Auf Mac mit Apple-Chip ist die KI am schnellsten; auf älteren Windows-PCs kann eine Profilanalyse einige Minuten dauern. Während die DMX-Ausgabe läuft, pausiert die Profilanalyse, damit das Licht Vorrang hat. Das Modell lässt sich unter **Einstellungen → KI** wieder entfernen.
 
 Optional kann weiterhin ein eigenes [Ollama](https://docs.ollama.com/) mit beliebigen Modellen verwendet werden; es erscheint dann zusätzlich in der Modellauswahl.
 

@@ -1462,7 +1462,7 @@ export function mountFixtureLibrary(container, {
     }
   }
 
-  function open({page = "library", profileId, revision} = {}) {
+  function open({page = "library", profileId, revision, search = null} = {}) {
     const entry = profileId && entryFor(profileId, revision);
     if (entry) {
       select(entry.profile);
@@ -1472,6 +1472,7 @@ export function mountFixtureLibrary(container, {
       libraryGroup = "manufacturer";
       Object.assign(filters, {search: "", type: "", manufacturer: "", list: "all"});
     }
+    if (search !== null) Object.assign(filters, {search, type: "", manufacturer: "", list: "all"});
     if (!dialog.open) dialog.showModal();
     if (page === "add") showAdd();
     else if (page === "patch" && entry) showPatch(entry.profile, "library");

@@ -65,7 +65,12 @@ test("das Modell lädt sich automatisch; Stoppen schaltet den Automatik-Download
   let calls = 0;
   const ai = createBuiltinAi({directory: dir, modelInfo: testModel, fetchImpl: async () => { calls++; return respond(bytes); }});
   assert.equal(ai.status().auto, true);
+  assert.equal(ai.status().asked, false);
   ai.autoStart({delayMs: 5});
+  await new Promise(resolve => setTimeout(resolve, 60));
+  assert.equal(calls, 0, "vor der Antwort auf den KI-Hinweis lädt nichts");
+  await ai.setAuto(true);
+  assert.equal(ai.status().asked, true);
   for (let i = 0; i < 200 && !ai.installed(); i++) await new Promise(resolve => setTimeout(resolve, 10));
   assert.equal(ai.installed(), true);
   assert.equal(calls, 1);

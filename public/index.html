@@ -27,6 +27,7 @@
   <link rel="stylesheet" href="/handbuch/handbook.css">
   <link rel="stylesheet" href="/app-lock.css">
   <link rel="stylesheet" href="/builtin-ai.css">
+  <link rel="stylesheet" href="/ai-helper.css">
   <link rel="stylesheet" href="/start-page.css">
   <link rel="stylesheet" href="/ambient.css">
   <link rel="stylesheet" href="/stage-view.css">
@@ -74,6 +75,7 @@
         <button class="pgb-icon-button" type="button" data-workspace-redo aria-label="Patch wiederherstellen" title="Patch wiederherstellen"></button>
         <button class="pgb-icon-button" type="button" data-workspace-print aria-label="Druckvorschau öffnen" title="Druckvorschau öffnen"></button>
       </div>
+      <button class="pgb-icon-button" type="button" data-ai-helper aria-label="KI-Helfer" title="KI-Helfer" aria-expanded="false"></button>
       <button class="pgb-icon-button" type="button" data-workspace-search aria-label="Suchen" title="Suchen"></button>
       <button class="pgb-icon-button" type="button" data-inspector-toggle aria-label="Eigenschaften ein- oder ausblenden" title="Eigenschaften ein- oder ausblenden"></button>
       <button class="pgb-icon-button" type="button" data-fullscreen data-pro-only aria-label="Vollbild" title="Vollbild"></button>
@@ -546,9 +548,11 @@
           </div>
           <p data-online-status role="status"></p>
         </section>
-        <section data-pane="ai" data-icon="bot" data-title="Eingebaute KI">
-          <p class="pgb-settings-intro">Hilft beim Erstellen von Geräteprofilen aus Handbüchern und beantwortet Fragen im Assistenten. Sie läuft komplett auf diesem Computer: kostenlos, ohne Konto und ohne Internet – nur das Modell wird einmalig geladen.</p>
+        <section data-pane="ai" data-icon="bot" data-title="KI">
+          <p class="pgb-settings-intro">Der KI-Helfer beantwortet Fragen zum Projekt, hilft bei Fehlern und bereitet Bühne, Licht und Effekte vor. Die KI läuft auf diesem Computer: kostenlos, ohne Konto und nach dem Download ohne Internet.</p>
           <div data-ai-settings></div>
+          <div data-vision-settings></div>
+          <div><button type="button" data-ai-notice-open>Hinweis zur KI anzeigen …</button></div>
         </section>
         <section data-pane="updates" data-icon="download" data-title="Updates und Version">
           <div class="pgb-update-settings" data-update-setting hidden>

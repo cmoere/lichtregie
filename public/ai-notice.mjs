@@ -1,0 +1,39 @@
+// First start: what the AI does and does not do, before anything is downloaded. Shown once; Settings → KI opens it again.
+import {attachIcon} from "./icons.mjs";
+
+const el = (tag, text = "", className = "") => { const node = document.createElement(tag); if (text) node.textContent = text; if (className) node.className = className; return node; };
+export const noticePoints = Object.freeze([
+  ["monitor", "Läuft nur auf diesem Computer", "Fragen, Fotos und dein Projekt werden für die KI nicht ins Internet geschickt."],
+  ["alert", "Kann sich irren", "Prüfe Antworten und Vorschläge, vor allem bei Strom, Traversen und Sicherheit."],
+  ["check", "Schlägt nur vor", "Du siehst jede Änderung vorher, übernimmst sie selbst und kannst sie zurücknehmen. Die KI schaltet nie Licht."],
+  ["download", "Einmaliger Download", "Das Sprachmodell ist etwa 2,5 GB groß und lädt im Hintergrund. Die Bild-KI für Fotos ist freiwillig und kommt extra."]
+]);
+
+/** Resolves to "use", "without" or null (closed without an answer; the question comes again next time). */
+export function askAboutAi(root, {again = false} = {}) {
+  return new Promise(resolve => {
+    const dialog = el("dialog", "", "pgb-ai-dialog pgb-ai-notice"), head = el("header"), list = el("ul"), actions = el("div", "", "lp-dialog-actions"), mark = el("span", "", "pgb-ai-notice-mark"), title = el("h2", "KI in PGB Light");
+    title.id = "pgb-ai-notice-title";
+    dialog.setAttribute("aria-labelledby", title.id);
+    attachIcon(mark, "bot");
+    const words = el("div");
+    words.append(title, el("p", "PGB Light kann dir mit künstlicher Intelligenz (KI) helfen: Fragen beantworten, Fehler suchen, Bühne, Licht und Effekte vorbereiten."));
+    head.append(mark, words);
+    for (const [icon, heading, text] of noticePoints) {
+      const item = el("li"), sign = el("span"), part = el("div");
+      attachIcon(sign, icon);
+      part.append(el("b", heading), el("p", text));
+      item.append(sign, part);
+      list.append(item);
+    }
+    const finish = answer => { dialog.close(); dialog.remove(); resolve(answer); };
+    const choose = (label, answer, className = "") => { const node = el("button", label, className); node.type = "button"; node.addEventListener("click", () => finish(answer)); return node; };
+    const use = again ? choose("Schließen", null, "lk-primary") : choose("KI verwenden", "use", "lk-primary");
+    actions.append(...(again ? [] : [choose("Ohne KI starten", "without")]), use);
+    dialog.append(head, list, el("p", "Du kannst das jederzeit unter Einstellungen → KI ändern. Der KI-Helfer für Fragen und Befehle arbeitet auch ohne den Download, versteht dann aber weniger.", "lp-caption"), actions);
+    dialog.addEventListener("cancel", event => { event.preventDefault(); finish(null); });
+    root.append(dialog);
+    dialog.showModal();
+    use.focus();
+  });
+}

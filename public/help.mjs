@@ -76,10 +76,10 @@ export const helpTopics = [
     title: "Eingebaute KI einrichten",
     intro: "PGB Light bringt eine eigene KI mit. Sie läuft auf diesem Computer – kostenlos, ohne Konto, ohne Internet und ohne zusätzliche Installation. Nur das Sprachmodell wird einmalig geladen.",
     steps: [
-      {title: "Modell lädt sich selbst", icon: "download", text: "Nach dem Start lädt PGB Light das Modell automatisch im Hintergrund (etwa 2,5 GB, per Prüfsumme kontrolliert). Den Fortschritt zeigen die Einstellungen unter „Eingebaute KI“; dort lässt sich der automatische Download auch abschalten.",
+      {title: "Modell lädt sich selbst", icon: "download", text: "Beim ersten Öffnen wählst du „KI verwenden“. Dann lädt PGB Light das Modell im Hintergrund (etwa 2,5 GB, per Prüfsumme kontrolliert). Den Fortschritt zeigen die Einstellungen unter „KI“; dort lässt sich der automatische Download auch abschalten.",
         actions: [["Einstellungen öffnen", "settings", "settings"]]},
       {title: "Geräteprofil aus Handbuch", icon: "file", text: "Gerätebibliothek → „Mit KI erstellen“: Handbuch-PDF, Foto oder Screenshot der DMX-Tabelle hinzufügen und „Mit KI auswerten“ klicken. Jeder Wert braucht einen Beleg im Dokument; den Entwurf trotzdem mit dem Handbuch vergleichen."},
-      {title: "Fragen stellen", icon: "bot", text: "Im KI-Assistenten Fragen zur Lichttechnik stellen – auch mit eigenen PDFs, Textdateien oder Bildern. Text in Bildern wird automatisch erkannt."}
+      {title: "Fragen stellen", icon: "bot", text: "Der KI-Helfer (Roboter-Symbol oben rechts) beantwortet Fragen zum Projekt, hilft bei Fehlern und bereitet Änderungen vor. Eigene PDFs, Textdateien und Bilder wertet „KI für Dokumente“ aus."}
     ],
     problems: [
       ["Der Download bricht ab", "Internetverbindung prüfen. PGB Light versucht es nach einigen Minuten selbst erneut und setzt den Download fort; der Haken „Automatisch herunterladen“ muss gesetzt sein."],

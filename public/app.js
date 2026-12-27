@@ -10,6 +10,10 @@ import {assertSafeProfiles, assertShowFixture, identifyDimmer, incidentFixturePa
 import {normalizeRoomLight, roomLightModes} from "./room-light.mjs";
 import {mountFixtureLibrary} from "./fixture-library.mjs";
 import {attachPhonePhoto,configurePhonePhoto} from "./phone-photo.mjs";
+import {createAiHelper} from "./ai-helper.mjs";
+import {askAboutAi} from "./ai-notice.mjs";
+import {mountVisionAi} from "./vision-ai.mjs";
+import {projectFacts} from "./ai-project.mjs";
 import {createAiDialogs} from "./ai-tools.mjs";
 import {checkProject} from "./project-check.mjs";
 import {createPlanBrowser} from "./plan-browser.mjs";
@@ -57,7 +61,7 @@ import {mountProjectLibrary} from "./project-library.mjs";
 import {demoShow} from "./demo-show.mjs";
 import {mountSettings} from "./settings-window.mjs";
 import {beamAngles,createStageView,fixtureHeight} from "./stage-view.mjs";
-import {documentedWatts,normalizeCablePlan,prunePlan} from "./cable-plan.mjs";
+import {cableEnds,documentedWatts,normalizeCablePlan,prunePlan} from "./cable-plan.mjs";
 import {createCableDesk, wiringGroups} from "./cable-view.mjs";
 import {stockEnds, stockNames, stockSignals} from "./cable-stock.mjs";
 import {plugLabel, plugPair, plugsFor} from "./cable-plugs.mjs";
@@ -134,6 +138,7 @@ let streamDeck;
 let help;
 let appLock;
 let webPlan;
+let aiHelper;
 let streamDeckPersist=0;
 let cloudSignedIn=false;
 let workstation;
@@ -243,7 +248,7 @@ const settingsWindow=mountSettings(field("settings"),{
   blocked:()=>Boolean(appLock?.locked),
   projectClosed:()=>root.dataset.projectClosed==="true",
   busy:()=>Boolean(keyboard?.learning()),
-  onOpen() { void refreshDesktopSettings(); void updateSettings?.refresh(); void loadWindowLayoutSettings(); }
+  onOpen() { void refreshDesktopSettings(); void updateSettings?.refresh(); void loadWindowLayoutSettings(); void visionSettings?.refresh(); }
 });
 function openSettings(pane) { return settingsWindow.open(pane); }
 function showView(next,{route,tab} = {}) {
@@ -268,6 +273,7 @@ function showView(next,{route,tab} = {}) {
     renderOutputSettings();
     if (!session && !busy) void refreshInterfaces();
   }
+  if (aiHelper?.shown) requestAnimationFrame(placeHelper);
   projectLibrary?.season.show(next === "start");
   if (next === "projects") void remoteWorkspace?.refresh();
   if (next === "music") {musicWorkspace?.refresh();void refreshInventory();}
@@ -2428,6 +2434,16 @@ const inventory = mountInventory(field("inventory"), {
 });
 const assistant = mountLocalAssistant(field("assistant-content"),{apiKey:dmxKey});
 const aiSettings = mountBuiltinAi(field("ai-settings"),{request:(path,body)=>request(path,body ?? {})});
+const visionSettings = mountVisionAi(field("vision-settings"),{request:(path,body)=>request(path,body ?? {})});
+/** First start: what the AI does, before anything is downloaded. Closing it asks again next time. */
+async function showAiNotice(again=false) {
+  if (!again && !(await request("/ai/builtin/status",{})).notice) return;
+  const answer = await askAboutAi(root,{again});
+  if (!answer) return;
+  await request(`/ai/builtin/auto-${answer==="use" ? "on" : "off"}`,{});
+  aiSettings.refresh();
+}
+field("ai-notice-open").addEventListener("click",()=>void showAiNotice(true));
 const printCenter = mountPrintCenter(field("print-center"), {
   getData: ()=>({state,stagePlanLink,history:historyForPrint(),selection:[...selected].map(index=>state.fixtures[index]?.id).filter(Boolean),
     project:projectTitle(),profiles:library.getProfiles(),installation:currentInstallation,installationTitle:installationTitle(),
@@ -2671,7 +2687,8 @@ const nav = [
   ]],
   ["Werkzeuge",[
     item("help","Hilfe","book",()=>{showView("help");help?.refresh();}),
-    item("assistant","KI-Assistent","bot",()=>showView("assistant")),
+    modal("ai-helper","KI-Helfer","bot",()=>openHelper()),
+    item("assistant","KI für Dokumente","sparkles",()=>showView("assistant")),
     modal("labels","Etiketteneditor","qr",()=>printCenter.open({report:"labels"})),
     modal("print","Druckzentrum","print",()=>printCenter.open()),
     item("streamdeck","Stream Deck","streamdeck",()=>{showView("streamdeck");streamDeck?.refresh();}),
@@ -2697,6 +2714,7 @@ const simpleNav = [
     modal("add-fixture","Gerät hinzufügen","plus",()=>library.open({page:"add"})),
     item("stage","Bühne und Kabel","stage",()=>showView("stage")),
     item("interfaces","DMX-Anschluss","plug",()=>showView("outputs"),{view:"outputs"}),
+    modal("ai-helper","KI-Helfer","bot",()=>openHelper()),
     item("help","Hilfe","book",()=>{showView("help");help?.refresh();}),
     item("incident","Notfall","siren",()=>showView("incident")),
     item("diagnostics","Änderungshistorie","listChecks",()=>showView("notices")),
@@ -3025,6 +3043,8 @@ appLock=mountAppLock({root,request,status,toolbar:root.querySelector(".pgb-toolb
   onChange:lock=>{
     if (lock.openSettings) {openSettings("lock");return;}
     const mode=lock.locked ? lock.mode : "off";
+    if (mode!=="off") aiHelper?.close();
+    field("ai-helper").disabled=mode!=="off";
     lightkeyWorkspace?.appLock(mode!=="off" || state.locked===true);
     workspace.refreshNavigation();
     if (mode==="live" && !liveViews.has(view)) showView("live");
@@ -3193,7 +3213,7 @@ function appMenus() {
       ["Vollbild",toggleFullScreen,{combo:isMac ? "Primary+Ctrl+F" : "F11",checked:Boolean(document.fullscreenElement) || root.dataset.fullScreen==="true"}]]],
     ["Fenster",[["Neues Live-Fenster",()=>lightkeyWorkspace.openWindow(),{combo:"Primary+Shift+L",disabled:closed || !lightkeyWorkspace.hasPages()}],null,...(isMac && native ? [["Im Dock ablegen",()=>{},{role:"minimize",combo:"Primary+M"}],["Zoomen",()=>{},{role:"zoom"}],null] : []),
       ...(window.lichtregie?.openMonitor ? [["Ausgabemonitor öffnen",()=>window.lichtregie.openMonitor()]] : []),...(window.lichtregie?.windowLayouts ? [["Bühnenfenster öffnen",()=>window.lichtregie.openMonitor("stage")],["Fensteranordnungen …",()=>openWindowLayoutSettings()]] : [])]],
-    ["Hilfe",[["Handbuch",()=>openHelp("start"),{key:"F1"}],["Tastenkürzel",()=>{ openPlay(); lightkeyWorkspace.showShortcuts(); },{key:"?",disabled:closed}],["Sicherheitsleitfaden",()=>showView("safety-guide")],null,
+    ["Hilfe",[["KI-Helfer …",()=>openHelper(),{combo:"Primary+Shift+K",disabled:closed || locked}],["Handbuch",()=>openHelp("start"),{key:"F1"}],["Tastenkürzel",()=>{ openPlay(); lightkeyWorkspace.showShortcuts(); },{key:"?",disabled:closed}],["Sicherheitsleitfaden",()=>showView("safety-guide")],null,
       ...(window.lichtregie?.updates ? [["Nach Updates suchen …",()=>window.lichtregie.update()]] : []),["Version und Updates",()=>openSettings("updates")]]]
   ].filter(([,entries])=>entries.some(Boolean));
 }
@@ -4207,8 +4227,8 @@ function draftAllowed() {
   if (incidentFrames || tester || busy) throw Error("Beende zuerst den Gerätetest oder den laufenden Vorgang.");
 }
 const lightkeyChanges=changes=>changes.map(({indexes,patch})=>({fixtures:indexes.map(index=>state.fixtures[index].id),...patch}));
-function openSceneDraft() {
-  void aiDialogs.openScene({fixtures:state.fixtures,target:"Als Cue-Taste anlegen",onApply:draft=>{
+function openSceneDraft(description="") {
+  void aiDialogs.openScene({description,fixtures:state.fixtures,target:"Als Cue-Taste anlegen",onApply:draft=>{
     draftAllowed();
     const page=localize("Entwürfe");
     lightkeyWorkspace.addLooks({page,looks:[{name:draft.name,fade:draft.fade,cue:null,changes:lightkeyChanges(draft.changes)}]});
@@ -4252,6 +4272,113 @@ field("ai-check").addEventListener("click",()=>void aiDialogs.openCheck({finding
 field("ai-device").addEventListener("click",()=>aiDialogs.openDevicePhoto({fixtures:state.fixtures,selected:state.fixtures[[...selected][0]]?.id,
   profiles:()=>library.getProfiles(),openProfile:profile=>library.open({page:"patch",profileId:profile.id,revision:profile.revision})}));
 field("ai-floorplan").addEventListener("click",()=>aiDialogs.openFloorPlan({room:normalizeRoom(state.room),hasWalls:state.overlays.some(item=>item.kind==="wall"),onApply:applyFloorPlan}));
+
+// AI helper: answers from the project, help with faults, commands in plain language. It only proposes; what is taken
+// over goes through the same functions as work by hand, and none of it switches light.
+const helperRoom=()=>normalizeRoom(state.room);
+const setNames=rows=>{ for (const {id,...values} of rows) { const fixture=state.fixtures.find(item=>item.id===id); if (fixture) Object.assign(fixture,values); } };
+const helperParts={
+  desk:{read:()=>JSON.stringify({...lightkeyWorkspace.program,settings:null}),keep:()=>structuredClone(lightkeyWorkspace.program),back:program=>lightkeyWorkspace.replaceProgram(program)},
+  room:{read:roomSnapshot,keep:roomSnapshot,back:snapshot=>{ rememberRoom(); restoreRoom(snapshot); }},
+  names:{read:()=>JSON.stringify([state.fixtures.map(({id,name,shortName,groups})=>[id,name,shortName,groups]),Object.entries(lightkeyWorkspace.program.cues).map(([id,{name}])=>[id,name])]),
+    keep:()=>({fixtures:state.fixtures.map(({id,name,shortName,groups})=>({id,name,shortName,groups:[...groups ?? []]})),cues:Object.entries(lightkeyWorkspace.program.cues).map(([id,{name}])=>({id,name}))}),
+    back:({fixtures,cues})=>{ editingPatch(); rememberPatch(); setNames(fixtures); patchedDevicesChanged(); renameCues(cues); }},
+  patch:{read:()=>JSON.stringify(state),keep:()=>JSON.stringify(state),back:snapshot=>{ editingPatch(); rememberPatch(); reloadProject(restoreProject(JSON.parse(snapshot))); }}
+};
+function renameCues(rows) {
+  const next=structuredClone(lightkeyWorkspace.program),known=rows.filter(({id,name})=>next.cues[id] && next.cues[id].name!==name);
+  if (!known.length) return;
+  for (const {id,name} of known) next.cues[id].name=name.slice(0,60);
+  lightkeyWorkspace.replaceProgram(next);
+}
+/** Kabel, Kreise und Geräte des Plans für Fragen und Fehlerhilfe. */
+function helperFacts() {
+  ensureShowIds(state);
+  const fixtures=stageViewFixtures(),room=helperRoom();
+  return projectFacts(state,{program:lightkeyWorkspace.program,typeOf:stageType,runtime:{output:Boolean(session),interface:Boolean(session) || usbPorts.length>0,master:state.master,blackout:state.blackout,active:lightkeyWorkspace.activeIds()},
+    ends:cableEnds({room:state.room,fixtures,overlays:state.overlays ?? [],heightOf:fixture=>fixtureHeight(fixture,room,state.overlays ?? [])})});
+}
+const deviceOf=id=>{ const fixture=state.fixtures.find(item=>item.id===id),ref=fixture?.profileRef,profile=ref && state.catalogue[profileKey(ref.id,ref.revision)]; return profile ? {profile,modeId:ref.modeId,name:fixture.name.replace(/\s*\d+$/,"") || profile.model} : null; };
+const showStageItem=key=>{ showView("stage"); setStageMode("2d"); if (!state.locked && !planEditing) setPlanEditing(true); roomSelection=key; roomKeys=[]; stageView.select(key); scheduleStageView(); renderRoomInspector(); };
+function openFromHelper({kind,id,ids,index}) {
+  if (kind==="cue") { showView("live",{route:"live",tab:"live"}); lightkeyWorkspace.openCue(id); }
+  else if (kind==="preset") { openBuild(); lightkeyWorkspace.openPreset(id); }
+  else if (kind==="design") { openBuild(); lightkeyWorkspace.selectFixtures(ids ?? [id]); }
+  else if (kind==="universe") { showView("patch"); patchGrid.selectUniverse(id); }
+  else if (kind==="fixture" || kind==="test") {
+    const at=state.fixtures.findIndex(fixture=>fixture.id===id);
+    showView("patch");
+    if (at<0) return;
+    if (state.fixtures[at].universe) patchGrid.selectUniverse(state.fixtures[at].universe);
+    selected=new Set([at]);
+    renderSelection();
+    renderPatch();
+    if (kind==="test") { field("test-device").scrollIntoView({block:"center"}); field("test-device").focus(); }
+  } else if (kind==="object") showStageItem(`o:${index}`);
+  else if (kind==="cable") { showStageItem(null); cableDesk.show(id); }
+  else if (["fault"].includes(id)) workspace.navigate(id);
+  else if (id==="live") openPlay();
+  else { showView(id); if (id==="stage") setStageMode("2d"); }
+}
+const manualText=uiLanguage==="en" ? "/handbuch/help-content-en.mjs" : "/handbuch/help-content-de.mjs";
+const openHelper=()=>{ if (!appLock?.locked && !projectLibrary?.closed) aiHelper.open(); };
+aiHelper=createAiHelper(root,{
+  facts:helperFacts,allowed() { if (appLock?.locked) throw Error("PGB Light ist gesperrt."); draftAllowed(); },desk:lightkeyWorkspace,open:openFromHelper,
+  apply(kind,run) {
+    const part=helperParts[kind],before=part.keep();
+    run();
+    const after=part.read();
+    return {same:()=>part.read()===after,undo:()=>part.back(before)};
+  },
+  objectOf:item=>objectFromMeters(item,helperRoom()),
+  moved:({key,...values})=>{ const item=state.overlays[Number(key.slice(2))],room=helperRoom(); return objectFromMeters({...objectMeters(item,room),...values},room); },
+  placeItems({create,moves}) {
+    if (create && state.overlays.length>=300) throw Error("Es sind bereits 300 Raumobjekte vorhanden.");
+    rememberRoom();
+    if (create) state.overlays.push(objectFromMeters(create,helperRoom()));
+    for (const {key,name:_name,...values} of moves) changeRoomItem(key,values);
+    roomChanged();
+  },
+  addObjects(items) {
+    if (state.overlays.length+items.length>300) throw Error("Es sind bereits 300 Raumobjekte vorhanden.");
+    rememberRoom();
+    state.overlays.push(...items);
+    roomChanged();
+  },
+  rename(rows) { editingPatch(); rememberPatch(); setNames(rows.map(({id,name})=>({id,name:cleanText(name,40)})).filter(({name})=>name)); patchedDevicesChanged(); },
+  group(rows) {
+    editingPatch(); rememberPatch();
+    for (const {id,group} of rows) { const fixture=state.fixtures.find(item=>item.id===id); if (fixture) fixture.groups=[...new Set([...fixture.groups ?? [],cleanText(group,40)])].filter(Boolean); }
+    patchedDevicesChanged();
+  },
+  renameCues,reference:deviceOf,
+  planDevices({profile,modeId,count,universe}) {
+    const length=profile.modes.find(mode=>mode.id===modeId)?.footprint,taken=[...state.fixtures],starts=[];
+    try {
+      if (!length || taken.length+count>fixtureLimit) return {starts:null};
+      for (let index=0;index<count;index++) { const start=nextAddress(taken,universe,length,1); if (start+length-1>512) return {starts:null}; starts.push(start); taken.push({id:`x${index}`,universe,start,channels:Array.from({length},(_,at)=>start+at)}); }
+    } catch { return {starts:null}; }
+    return {starts};
+  },
+  addDevices:options=>addProfileDevices({...options,automatic:true,start:1}),
+  now:id=>{ const output=stageViewOutputs().outputs.get(id); return output ? {level:output.level,color:output.color} : null; },
+  openScene:text=>openSceneDraft(text),openCheck:()=>void aiDialogs.openCheck({findings:checkProject(state),open:openCheckResult}),openHelp,
+  openSettings:()=>openSettings("ai"),openDevicePhoto:()=>field("ai-device").click(),openLibrary:search=>library.open(search ? {page:"library",search} : {page:"add"}),
+  request:(name,body)=>localPost("/ai-tools/"+name,body,600000),vision:()=>localPost("/ai/vision/status",{},5000),
+  aiReady:()=>session || busy ? Promise.resolve(false) : localPost("/ai/builtin/status",{},5000).then(answer=>answer.installed===true,()=>false),
+  assertIdle:()=>{ if (session || busy) throw Error("Während der DMX-Ausgabe werden keine Bilder ausgewertet. Schalte dafür unter DMX-Ausgabe die Ausgabe kurz aus."); },
+  manual:()=>import(manualText).then(module=>module.default,()=>null)
+});
+attachIcon(field("ai-helper"),"bot");
+const placeHelper=()=>{
+  if (!aiHelper.shown) return;
+  const bars=[...root.querySelectorAll(".lp-output")].map(node=>node.getBoundingClientRect()).filter(box=>box.height && box.top>innerHeight/2 && box.bottom>innerHeight-4);
+  root.style.setProperty("--helper-top",`${Math.max(0,root.querySelector(".pgb-top").getBoundingClientRect().bottom)}px`);
+  root.style.setProperty("--helper-bottom",`${bars.length ? innerHeight-Math.min(...bars.map(box=>box.top)) : 0}px`);
+};
+addEventListener("resize",placeHelper);
+aiHelper.onToggle=shown=>{ requestAnimationFrame(placeHelper); field("ai-helper").setAttribute("aria-expanded",String(shown)); dispatchEvent(new Event("resize")); };
+field("ai-helper").addEventListener("click",()=>aiHelper.toggle());
 
 // Editing a copy of the plan on a tablet or another computer; only confirmed geometry comes back.
 const planProject=()=>({projectName:projectTitle(),room:normalizeRoom(state.room),fixtures:stageViewFixtures(),overlays:state.overlays,targets:state.aimTargets ?? [],cablePlan:state.cablePlan,project:state});
@@ -4325,6 +4452,7 @@ function openLibraryProject(project,{keepView=false}={}) {
   changeTracker.finish();
   invalidatePatchHistory();
   reloadProject(ensureShowIds(restored));
+  aiHelper?.reset();
   changeTracker.reset();
   syncProjectLock();
   updateWorkspaceStatus();
@@ -4365,6 +4493,7 @@ projectLibrary=mountProjectLibrary(field("start-content"),{
   onClosed(closed) {
     lightkeyWorkspace.setClosed(closed);
     root.dataset.projectClosed=String(closed);
+    if (closed) aiHelper?.close();
     if (closed) showView("start");
     workspace?.refreshNavigation();
   },
@@ -4383,6 +4512,8 @@ projectLibrary=mountProjectLibrary(field("start-content"),{
 syncProjectLock();
 projectLibrary.season.show(view==="start");
 void projectLibrary.initialize().finally(()=>window.pgbBoot?.done()).then(()=>{
+  // Not above the login or a locked desk: then it comes after the next start.
+  if (!appLock?.locked) void showAiNotice().catch(()=>{});
   syncProjectLock();
   if (view==="live" && appLock?.mode!=="live" && !session && !projectLibrary.closed) {
     if (lightkeyWorkspace.inUse) openPlay();

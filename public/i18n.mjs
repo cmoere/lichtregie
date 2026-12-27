@@ -43,6 +43,8 @@ for (const [source,translated] of Object.entries(english)) {
 }
 for (const list of byStart.values()) list.sort((a,b)=>b.fixed-a.fixed);
 
+/** English for exactly this text, without the patterns for texts with changing parts; null if there is none. */
+export const exactText=value=>uiLanguage==="en" && literalKey(english,normal(value)) ? english[normal(value)] : null;
 export function localize(value,language=uiLanguage) {
   if (language!=="en" || typeof value!=="string" || !value || value.length>1800 || !/[A-Za-zÄÖÜäöüß]/.test(value)) return value;
   const source=normal(value);

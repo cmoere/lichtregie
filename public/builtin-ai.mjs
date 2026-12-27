@@ -50,7 +50,8 @@ export function mountBuiltinAi(container, {request, onChange, compact = false} =
   function render(next) {
     state = next;
     const {installed, download: running, model, error, memoryWarning} = next;
-    const size = `${gigabytes(model.size)} GB`;
+    // Before the notice about the AI was answered nothing loads by itself.
+    const size = `${gigabytes(model.size)} GB`, auto = next.auto !== false && next.asked !== false;
     card.dataset.state = running ? "download" : installed ? "ready" : "missing";
     title.textContent = installed ? "Eingebaute KI · bereit" : running ? "KI-Modell wird geladen …" : "Eingebaute KI · Modell fehlt";
     if (running) {
@@ -62,13 +63,13 @@ export function mountBuiltinAi(container, {request, onChange, compact = false} =
     } else {
       progress.hidden = true;
       detail.textContent = installed ? `${model.name} · läuft auf diesem Computer, ohne Internet` :
-        next.auto ? `Wird automatisch geladen (${size}) – danach kostenlos und offline` :
+        auto ? `Wird automatisch geladen (${size}) – danach kostenlos und offline` :
         `Einmalig ${size} laden – danach kostenlos und offline`;
     }
     if (running?.automatic) title.textContent = "KI wird automatisch geladen …";
-    autoBox.checked = next.auto !== false;
+    autoBox.checked = auto;
     autoLabel.hidden = installed;
-    download.hidden = installed || Boolean(running) || next.auto !== false;
+    download.hidden = installed || Boolean(running) || auto;
     cancel.hidden = !running;
     remove.hidden = !installed || compact;
     note.textContent = error || memoryWarning || (installed ? "" :
@@ -77,7 +78,7 @@ export function mountBuiltinAi(container, {request, onChange, compact = false} =
     if (lastInstalled !== null && lastInstalled !== installed) onChange?.(next);
     lastInstalled = installed;
     clearTimeout(timer);
-    if (!disposed && (running || (!installed && next.auto !== false))) timer = setTimeout(refresh, running ? 800 : 5000);
+    if (!disposed && (running || (!installed && auto))) timer = setTimeout(refresh, running ? 800 : 5000);
   }
 
   async function call(action) {

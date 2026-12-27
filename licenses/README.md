@@ -8,3 +8,5 @@
 | QR-Codes `public/qr-code.mjs` | [node-qrcode](https://github.com/soldair/node-qrcode) | MIT |
 | Verschlüsselung der Handy-Seiten im WLAN `public/handy/` | [noble-ciphers](https://github.com/paulmillr/noble-ciphers), [noble-hashes](https://github.com/paulmillr/noble-hashes) | MIT |
 | Eingebautes KI-Modell (wird bei Bedarf geladen) | Qwen3-4B-Instruct-2507 | Apache License 2.0 |
+| Bild-KI (freiwilliger Download) | Qwen3-VL-4B-Instruct | Apache License 2.0 |
+| Programm der Bild-KI (freiwilliger Download) | llama.cpp (llama-server) | MIT License |
