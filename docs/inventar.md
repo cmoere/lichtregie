@@ -22,6 +22,12 @@ Erfasse unter **Details** beide tatsächlichen Kabelenden sowie die Anschlüsse 
 
 Über **Neue Planungsinstallation** legst du einen getrennten Verkabelungsentwurf an. Der Wechsel zwischen aktivem Bestand und Entwurf verändert die Echtzeitausgabe nicht. Physische Objekte sind gemeinsam referenziert. Jede Installation hat eigene Verbindungen.
 
+## Kabel im Kabelplan verwenden
+
+Unter **Bühne und Kabel** lässt sich jedem Kabel im Plan ein Kabel aus dem Inventar zuordnen. Der Plan merkt sich ID und Kennung, das Inventarobjekt bleibt unverändert. Vorgeschlagen werden nur einsatzbereite Kabel (Lager, im Einsatz, Reserve), deren Art, Länge und Stecker passen. Ein Kabel kann im Plan nur einmal vorkommen. Fehlende Kabel legt **Diese Kabel im Inventar anlegen …** mit den vorhandenen Kürzeln (z. B. DMX3, IEC, PC, PCT, SCH, CEE, CAT), Länge und beiden Kabelenden an.
+
+**Kabeletiketten …** öffnet den Etiketteneditor mit der Vorlage **Kabel im Plan (Start und Ziel)**. Der QR-Code ist derselbe wie auf allen Inventaretiketten.
+
 ## Anlagenplan
 
 - **Inventar → Anlagenplan → Grafik** zeigt die dokumentierten Geräte, Ports und Kabel der gewählten Installation. Schalte Signalebenen wie DMX, Strom und Netzwerk einzeln ein. Platziere Geräte, Standorte oder Behälter aus dem Inventar. Positionen lassen sich ziehen oder über X und Y bearbeiten. Die Grafik übernimmt vorhandene Verbindungen automatisch.

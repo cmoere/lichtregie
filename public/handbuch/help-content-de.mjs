@@ -131,6 +131,18 @@ export default {
           "Bei jedem Kabel wählst du für beide Enden den Stecker aus Bildern, zum Beispiel XLR, Schuko, powerCON, CEE oder RJ45. „Für alle Kabel dieser Art übernehmen“ setzt ihn überall. Hat ein Gerät ein fest angeschlossenes Kabel, klicke das Gerät an und wähle „+ Festes Kabel am Gerät …“. Trage Länge und Stecker ein, bei zwei Kabeln auch Eingang und Ausgang. Für gleiche Geräte übernimmst du das mit einem Klick. Das feste Kabel erscheint im Plan und wird von der nötigen Länge abgezogen. Reicht es allein, steht kein Zusatzkabel auf der Packliste."
         ],
         [
+          "Stecker aus den Gerätedaten",
+          "Steht im Geräteprofil oder im Datenblatt, welche Stecker ein Gerät hat, trägt PGB Light sie im Kabelplan selbst ein. Diese Felder haben ein Schloss und lassen sich dort nicht ändern. Hat ein Gerät 3- und 5-polige XLR-Buchsen, wählst du zwischen den beiden. Was nicht belegt ist, bleibt frei wählbar. Ist dein Gerät anders ausgestattet, drücke „Gerät duplizieren und Stecker ändern …“. Es entsteht eine eigene Kopie in der Gerätebibliothek, auf Wunsch gleich für alle gleichen Geräte. DMX-Adresse, Szenen und Effekte bleiben gleich. In der Gerätebibliothek findest du die Stecker eigener Geräte unter „Technik und Pixel“."
+        ],
+        [
+          "Kabellänge und Inventar",
+          "Die Länge wählst du mit − und + in üblichen Schritten oder über „Andere Länge …“. Unter „Kabel aus dem Inventar“ ordnest du dem Plan ein echtes Kabel zu. Die Liste zeigt zuerst, was in Art, Länge und Stecker passt, und sagt bei den anderen, warum nicht. Ohne Auswahl steht rechts unter „Inventar“, wie viele Kabel schon da sind und was noch fehlt. „Passende Kabel zuordnen“ verteilt den Bestand auf einmal. „Diese Kabel im Inventar anlegen …“ legt fehlende Kabel mit Kennung, Länge und Steckern an."
+        ],
+        [
+          "Kabeletiketten",
+          "„Kabeletiketten …“ öffnet den Etiketteneditor mit allen zugeordneten Kabeln und der Vorlage „Kabel im Plan (Start und Ziel)“. Auf dem Etikett stehen die Kennung aus dem Inventar, der Name im Plan, die Länge, Start, Ziel und der QR-Code. Voreingestellt sind zwei Etiketten je Kabel, eins für jedes Ende. Größe und Aufbau änderst du wie bei jedem anderen Etikett. Nach dem Scannen zeigt das Inventar auch, wo das Kabel im Plan liegt."
+        ],
+        [
           "Kabelplan: Hinweise, Packliste und Druck",
           "Bei einer Steckdose trägst du Stromkreis und Absicherung ein, bei einem Gerät die Leistung. Ohne Auswahl zeigt die rechte Seite, was fehlt oder nicht passt: Geräte ohne Strom oder DMX, zu kurze Kabel, zu viele Geräte an einer DMX-Linie, überlastete Stromkreise. „DMX-Verkabelung vorschlagen“ zieht die DMX-Kabel vom Interface aus auf kurzem Weg. „Kabelplan drucken …“ gibt Plan, Kabelliste und Packliste aus. Der Kabelplan ist nur Planung und ändert nichts an der DMX-Ausgabe. Die elektrische Anlage prüft eine Elektrofachkraft."
         ],

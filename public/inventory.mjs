@@ -118,7 +118,7 @@ const csv = value => {
   return '"' + (/^[\s]*[=+@-]/.test(text) ? "'" : "") + text.replaceAll('"','""') + '"';
 };
 
-export function mountInventory(container, {request, getFixtures, onContext, onPrint, openLabelEditor, openProtocols}) {
+export function mountInventory(container, {request, getFixtures, onContext, onPrint, openLabelEditor, openProtocols, getPlanUse}) {
   const dialog = element("dialog");
   dialog.className = "iv-dialog";
   dialog.setAttribute("aria-label","Inventar und Infrastruktur");
@@ -405,6 +405,8 @@ export function mountInventory(container, {request, getFixtures, onContext, onPr
         openProtocols(item.id);
       })]:[]),
       ...(openLabelEditor?[button("Etikett gestalten",()=>openLabelEditor(item.id))]:[])));
+    const planned = item.kind === "cable" ? getPlanUse?.(item.id) : null;
+    if (planned) section.append(element("p",`Im Kabelplan: ${planned.planCable} · ${planned.start} → ${planned.target}`));
     if (item.safety?.classification === "independent") {
       section.append(element("p","Unabhängige Anlage oder geschützter Versorgungsweg · Durch Showsteuerung nicht steuerbar"));
     }

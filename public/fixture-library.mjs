@@ -1,3 +1,5 @@
+import {plugLabel, plugsFor} from "./cable-plugs.mjs";
+import {documentedPlugs, plugEntries, withPlugs} from "./device-plugs.mjs";
 import {localize,uiLocale} from "./i18n.mjs";
 import {
   fixtureTypes, functionNames, genericProfiles, importProfiles, importQlc, normalizeProfile, validateProfile
@@ -1274,8 +1276,23 @@ export function mountFixtureLibrary(container, {
   }
 
   function physicalFields(refresh) {
+    const jacks = section("Anschlüsse"), plugs = documentedPlugs(draft) ?? {};
+    const own = Object.fromEntries(Object.values(plugEntries).map(label => [label, draft.physical.some(item => item.label === label)]));
+    const rewrite = changes => {
+      const {power, dmx, lead} = documentedPlugs(draft) ?? {};
+      draft.physical = withPlugs(draft.physical, {powerIn: power?.in, powerOut: power?.out, dmxIn: dmx?.in, dmxOut: dmx?.out, lead, ...changes});
+      refresh();
+    };
+    const choices = type => [["", "Nicht festgelegt"], ["-", "Nicht vorhanden"], ...plugsFor(type).map(id => [id, plugLabel(id)]), ...(type === "dmx" ? [["xlr3,xlr5", "XLR 3- und 5-polig"]] : [])];
+    const jack = (label, id, type, list) => input(label, !list ? "" : list.length ? list.join(",") : "-", value => rewrite({[id]: value === "" ? null : value === "-" ? [] : value.split(",")}), {choices: choices(type)});
+    jacks.append(el("p", "fl-muted", "Im Kabelplan werden diese Stecker eingetragen und gesperrt."), group("fl-row", jack("Stromeingang", "powerIn", "power", plugs.power?.in), jack("Stromausgang", "powerOut", "power", plugs.power?.out)),
+      group("fl-row", jack("DMX-Eingang", "dmxIn", "dmx", plugs.dmx?.in), jack("DMX-Ausgang", "dmxOut", "dmx", plugs.dmx?.out)));
+    const lead = input("Festes Stromkabel (m)", plugs.lead?.length ?? null, () => {}, {type: "number", min: 0, max: 100, step: 0.1}), leadPlug = input("Stecker am festen Kabel", plugs.lead?.plug ?? "", value => plugs.lead && rewrite({lead: {length: plugs.lead.length, ...(value ? {plug: value} : {})}}), {choices: [["", "Nicht festgelegt"], ...plugsFor("power").map(id => [id, plugLabel(id)])], disabled: !plugs.lead});
+    lead.querySelector("input").addEventListener("change", event => rewrite({lead: event.target.valueAsNumber > 0 ? {...plugs.lead, length: event.target.valueAsNumber} : null}));
+    jacks.append(group("fl-row", lead, leadPlug));
     const physical = section("Technische Daten");
     for (const [index, item] of draft.physical.entries()) {
+      if (own[item.label]) continue;
       const record = el("fieldset", "fl-record");
       record.append(el("legend", "", `Angabe ${index + 1}`), group("fl-row",
         bound(item, "label", "Bezeichnung", {required: true}),
@@ -1307,7 +1324,7 @@ export function mountFixtureLibrary(container, {
       draft.pixels.push({id: newId(), name: `Pixel ${draft.pixels.length + 1}`, x: null, y: null});
       refresh();
     })));
-    return group("fl-sections", physical, pixels);
+    return group("fl-sections", jacks, physical, pixels);
   }
 
   function sourceFields(refresh) {
@@ -1463,6 +1480,16 @@ export function mountFixtureLibrary(container, {
 
   return {
     open,
+    /** Stores an own profile that was made elsewhere in the app; returns it checked. */
+    addOwn(value) {
+      const issues = validateProfile(value);
+      if (issues.length) throw Error(issues[0].message ?? String(issues[0]));
+      const profile = normalizeProfile(value);
+      if (entryFor(profile.id)) throw Error("Dieses Geräteprofil ist schon vorhanden.");
+      library.entries.push({profile, kind: "own"});
+      persist();
+      return structuredClone(profile);
+    },
     getProfile(id, revision) {
       const entry = entryFor(id, revision);
       return entry && structuredClone(entry.profile);

@@ -8,8 +8,9 @@ import {protocolTypes,protocolStates,protocolOutcomes,displayProtocolDay,protoco
 import {localize} from "./i18n.mjs";
 import {qrMatrix} from "./qr-code.mjs";
 import {arcPoints, dimensionLabel, normalizeRoom, objectKinds, objectMeters} from "./room-model.mjs";
-import {cableEnds, cableLength, cableRun, cableTypes, checkPlan, circuits, documentedWatts, shoppingList} from "./cable-plan.mjs";
+import {cableEnds, cableLength, cableRun, cableTypes, checkPlan, circuits, documentPlan, documentedWatts, shoppingList} from "./cable-plan.mjs";
 import {plugLabel, plugPair} from "./cable-plugs.mjs";
+import {documentedPlugs} from "./device-plugs.mjs";
 import {cableWays} from "./cable-ways.mjs";
 import {fixtureHeight, powerSigns, wayLines} from "./stage-view.mjs";
 import {propFootprint} from "./room-props.mjs";
@@ -207,25 +208,39 @@ function svgNodes(document) {
   };
 }
 
+/** The cable plan with the documented data of the devices, and what its cables end on. */
+function wiredPlan(state, fixtures) {
+  const room = normalizeRoom(state.room), overlays = rows(state.overlays);
+  const typed = fixtures.map(fixture => ({...fixture, type: fixture.definition?.type ?? "", watts: documentedWatts(fixture), plugs: documentedPlugs(fixture.definition)}));
+  const ends = cableEnds({room, fixtures: typed, overlays, heightOf: item => fixtureHeight(item, room, overlays)});
+  return {plan: documentPlan(state.cablePlan, ends), ends, room, overlays};
+}
+/** Label fields of the cables that come from the inventory: Map inventory id → {planCable, start, target, laid}. */
+export function planLabelFields(state) {
+  if (!state?.cablePlan?.cables?.some(({asset}) => asset)) return new Map();
+  const {plan, ends, room} = wiredPlan(state, rows(state.fixtures));
+  return new Map(plan.cables.filter(({asset}) => asset).map(cable => {
+    const ways = [...new Set((cableRun(cable, ends, room)?.legs ?? []).map(({way}) => way).filter(Boolean))];
+    return [cable.asset.id, {planCable: cable.name, start: ends.get(cable.from)?.name, target: ends.get(cable.to)?.name, laid: ways.map(way => localize(cableWays[way].label)).join(", ")}];
+  }));
+}
+
 /** Plan with the cables, list of cables, packing list, circuits and findings. */
 function printCablePlan(state, fixtures) {
-  const plan = state.cablePlan;
-  if (!plan?.cables.length) return null;
-  const room = normalizeRoom(state.room), overlays = rows(state.overlays);
-  const heightOf = item => fixtureHeight(item, room, overlays);
-  const typed = fixtures.map(fixture => ({...fixture, type: fixture.definition?.type ?? "", watts: documentedWatts(fixture)})), ends = cableEnds({room, fixtures: typed, overlays, heightOf});
+  if (!state.cablePlan?.cables.length) return null;
+  const {plan, ends, room, overlays} = wiredPlan(state, fixtures);
   const metres = value => `${(Math.round(value * 10) / 10).toLocaleString("de-DE")} m`;
   const cables = plan.cables.map(cable => {
     const {needed, usual, fixed} = cableLength(cable, ends, room, plan), ways = [...new Set((cableRun(cable, ends, room)?.legs ?? []).map(({way}) => way).filter(Boolean))];
     return record(cable.id, {name: cable.name, type: cableTypes[cable.type].label, from: ends.get(cable.from)?.name, to: ends.get(cable.to)?.name, needed: needed ? metres(needed) : "–", length: cable.length || usual ? metres(cable.length ?? usual) : "–",
-      way: ways.map(way => localize(cableWays[way].label)).join(", "), fixed: fixed ? metres(fixed) : "", plug: plugPair(cable.plugs, localize), note: cable.note});
+      way: ways.map(way => localize(cableWays[way].label)).join(", "), fixed: fixed ? metres(fixed) : "", stock: cable.asset?.label ?? "", plug: plugPair(cable.plugs, localize), note: cable.note});
   });
   const {rows: power} = circuits(plan, ends);
   const leads = Object.entries(plan.leads ?? {}).flatMap(([ref, list]) => list.map((lead, index) => record(`${ref}-${index}`, {name: ends.get(ref)?.name, type: cableTypes[lead.type].label, length: metres(lead.length), plug: localize(plugLabel(lead.plug)), count: lead.count ?? 1})));
   return report("Kabelplan", "cable", [
     section("cable-map", "", [], [], {graphic: document => stageGraphic(document, fixtures, overlays, null, room, plan.cables.flatMap(cable => { const run = cableRun(cable, ends, room); return run ? [{path: run.points, ways: run.legs.map(({way}) => way), shift: Object.keys(cableTypes).indexOf(cable.type) * 2.6, color: cableTypes[cable.type].color, name: cable.name}] : []; }))}),
     section("cable-list", "Kabelliste", [column("name", "Kabel"), column("type", "Art"), column("from", "Von"), column("to", "Nach"), column("needed", "Bedarf mit Reserve"), column("length", "Kabellänge"),
-      column("fixed", "Davon fest am Gerät"), column("way", "Verlegung"), column("plug", "Stecker"), column("note", "Notiz", {optional:true})], cables),
+      column("fixed", "Davon fest am Gerät"), column("way", "Verlegung"), column("plug", "Stecker", {width: "20%"}), ...(cables.some(({values, stock}) => values?.stock ?? stock) ? [column("stock", "Inventar")] : []), column("note", "Notiz", {optional:true})], cables),
     section("cable-pack", "Packliste", [column("type", "Art"), column("length", "Länge"), column("plug", "Stecker"), column("count", "Anzahl")], shoppingList(plan, ends, room).map((item, index) => record(String(index), {type: cableTypes[item.type].label, length: metres(item.length), plug: plugPair(item.plugs, localize), count: item.count}))),
     ...(leads.length ? [section("cable-leads", "Feste Kabel an Geräten", [column("name", "Gerät"), column("type", "Art"), column("length", "Länge"), column("plug", "Stecker"), column("count", "Anzahl")], leads)] : []),
     section("cable-circuits", "Stromkreise", [column("name", "Stromkreis"), column("amps", "Absicherung"), column("watts", "Eingetragene Leistung"), column("open", "Ohne Leistungsangabe"), column("users", "Geräte")],

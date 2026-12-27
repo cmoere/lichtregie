@@ -143,7 +143,7 @@ async function pngLabel(job) {
   return png300(new Uint8Array(await png.arrayBuffer()));
 }
 
-export function mountLabelEditor(container, {loadAssets, loadQr, onPrint, getLogo, getFixtures} = {}) {
+export function mountLabelEditor(container, {loadAssets, loadQr, onPrint, getLogo, getFixtures, getPlanCables} = {}) {
   let layout = createLabelLayout();
   let selection = "";
   let selectedIds = new Set();
@@ -198,6 +198,7 @@ export function mountLabelEditor(container, {loadAssets, loadQr, onPrint, getLog
   search.placeholder = "Kennung, Name, Inventarnummer";
   const kind = options(element("select"), [["", "Alle Objekttypen"], ...Object.entries(assetTypes)]);
   const batch = input("checkbox");
+  const copies = numeric(1, 1, 4, 1);
   const record = element("select");
   const singleView = control("Inventarobjekt",record);
   const all = button("Treffer auswählen", selectMatches);
@@ -212,7 +213,7 @@ export function mountLabelEditor(container, {loadAssets, loadQr, onPrint, getLog
   const multiView = element("div", "", "le-multi");
   multiView.append(toolbar(all, clear), recordList, control("Vorschauobjekt", previewRecord));
   const sourcePanel = panel("Datenquelle", refreshAssets, control("Inventar durchsuchen",search), control("Objekttyp",kind),
-    control("Mehrere Etiketten",batch), singleView, multiView, selectionStatus);
+    control("Mehrere Etiketten",batch), control("Etiketten je Objekt",copies), singleView, multiView, selectionStatus);
 
   const ruler = element("span", "", "le-dimensions");
   const canvas = element("div", "", "le-workarea");
@@ -350,28 +351,35 @@ export function mountLabelEditor(container, {loadAssets, loadQr, onPrint, getLog
     selectionStatus.textContent = note;
     selectionStatus.classList.remove("le-error");
   }
-  async function open({assetId, assets, preserve = false} = {}) {
+  async function open({assetId, assetIds = [], template, assets, preserve = false} = {}) {
     const revision = ++inventoryRevision;
     refreshAssets.disabled = true;
     qrCache.clear();
-    const requested = preserve ? new Set(selectedIds) : new Set(assetId ? [assetId] : []);
+    const requested = preserve ? new Set(selectedIds) : new Set(assetId ? [assetId] : assetIds.slice(0, maxJob));
     if (!preserve) {
+      // A label on every end of the cable is the usual case for the plan.
+      copies.value = template ? 2 : 1;
+      if (template && Object.hasOwn(labelTemplates, template)) {
+        updateTemplates(template);
+        commit(createLabelLayout(template, layout.width, layout.height));
+      }
       rows = [];
       selectedIds = new Set();
       previewId = "";
       search.value = "";
       kind.value = "";
-      batch.checked = false;
+      batch.checked = assetIds.length > 1;
       refreshSource();
     }
     try {
       if (assets === undefined && !loadAssets) return;
       const snapshot = assets ?? await loadAssets();
       if (revision !== inventoryRevision) return;
-      rows = inventoryLabelRows(snapshot, getFixtures?.());
+      rows = inventoryLabelRows(snapshot, getFixtures?.(), getPlanCables?.());
       selectedIds = new Set(rows.filter(row => requested.has(row.id)).map(row => row.id));
       previewId = selectedIds.has(assetId) ? assetId : [...selectedIds][0] ?? "";
       refreshSource();
+      if (assetIds.length > maxJob) message(selectionStatus,`Wähle bis zu ${maxJob} Objekte pro Druckauftrag.`,true);
     } catch (error) {
       if (revision !== inventoryRevision) return;
       rows = [];
@@ -715,7 +723,8 @@ export function mountLabelEditor(container, {loadAssets, loadQr, onPrint, getLog
           try { return await prepare(row,design,image); }
           catch (error) { throw new Error(row ? `${row.title} – ${error.message}` : error.message); }
         }));
-        labels.push(...group);
+        const each = Math.min(4, Math.max(1, Math.round(copies.valueAsNumber) || 1));
+        labels.push(...group.flatMap(label => Array(each).fill(label)));
       }
       await onPrint({title:labels.length === 1 ? labels[0].title : "Inventaretiketten",labels});
       const notes = [...new Set(labels.flatMap(label => label.warnings))];

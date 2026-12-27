@@ -7,11 +7,12 @@ export const labelFields = {
   label: "Sichtbare Kennung", inventory: "Inventarnummer", id: "Interne ID", name: "Bezeichnung", model: "Hersteller und Modell",
   maker: "Hersteller", product: "Modell", serial: "Seriennummer", department: "Fachbereich", location: "Standort / Behälter",
   logical: "Logisches Gerät", dmx: "DMX-Adresse", mode: "DMX-Modus", signal: "Signalart", length: "Kabellänge",
-  endA: "Kabelende A", endB: "Kabelende B", lastCheck: "Letzte Wartung / Prüfung", nextCheck: "Nächster Termin"
+  endA: "Kabelende A", endB: "Kabelende B", lastCheck: "Letzte Wartung / Prüfung", nextCheck: "Nächster Termin",
+  planCable: "Kabel im Plan", start: "Start im Plan", target: "Ziel im Plan", laid: "Verlegung im Plan"
 };
 export const assetTypes = {device: "Geräte", cable: "Kabel", location: "Standorte", case: "Behälter", consumable: "Verbrauchsmaterial"};
 export const labelTemplates = {
-  inventory: "Inventar", fixture: "Gerätekennung / DMX", cable: "Kabel", cableA: "Kabelende A", cableB: "Kabelende B",
+  inventory: "Inventar", fixture: "Gerätekennung / DMX", cable: "Kabel", cableA: "Kabelende A", cableB: "Kabelende B", cablePlan: "Kabel im Plan (Start und Ziel)",
   accessory: "Zubehör / Akku / Netzteil", infrastructure: "Infrastruktur / Anschluss", location: "Standort / Lager / Case",
   maintenance: "Wartung / Prüfung", blank: "Leer"
 };
@@ -85,6 +86,15 @@ export function createLabelLayout(template = "inventory", width = 50, height = 3
       data(template === "cable" ? "length" : template === "cableA" ? "endA" : "endB", 2, 20, 46, 6, 4,
         {prefix: template === "cable" ? "" : template === "cableA" ? "A · " : "B · "});
       break;
+    case "cablePlan":
+      data("label", 2, 2.5, 30, 7.5, 6, {bold: true});
+      data("planCable", 2, 11, 14, 5, 4.2, {bold: true});
+      data("length", 17, 11, 15, 5, 3.8);
+      add("qr", 34, 2, 14, 14);
+      line(17.4);
+      data("start", 2, 19, 46, 4.8, 3.8, {prefix: "Von: "});
+      data("target", 2, 24.2, 46, 4.8, 3.8, {prefix: "Nach: ", bold: true});
+      break;
     case "accessory":
     case "infrastructure":
     case "location":
@@ -114,7 +124,7 @@ export function createLabelLayout(template = "inventory", width = 50, height = 3
 const formatDecimal = new Intl.NumberFormat(uiLocale, {maximumFractionDigits: 3});
 const deDate = value => /^\d{4}-\d{2}-\d{2}$/.test(value ?? "") ? value.split("-").reverse().join(".") : "";
 const labelLookup = rows => new Map(rows?.map(row => [row.id, row]));
-export function inventoryLabelRows(input, fixtures = []) {
+export function inventoryLabelRows(input, fixtures = [], planCables = new Map()) {
   const snapshot = Array.isArray(input) ? {assets: input} : input;
   const assets = labelLookup(snapshot?.assets);
   const byFixtureId = labelLookup(fixtures);
@@ -155,7 +165,7 @@ export function inventoryLabelRows(input, fixtures = []) {
       maker, product: model, serial, department, location: [place?.label, place?.data?.name].filter(Boolean).join(" · "),
       logical: fixture?.name, dmx, mode: link?.mode || fixture?.mode || fixture?.profileRef?.modeId, signal,
       length: Number.isFinite(meters) ? `${formatDecimal.format(meters)} m` : "", endA: cableEnds.get(item.id)?.A,
-      endB: cableEnds.get(item.id)?.B, lastCheck: deDate(lastChecks.get(item.id)), nextCheck: deDate(dueChecks.get(item.id))}};
+      endB: cableEnds.get(item.id)?.B, lastCheck: deDate(lastChecks.get(item.id)), nextCheck: deDate(dueChecks.get(item.id)), ...planCables.get(item.id)}};
   }).sort((a, b) => a.title.localeCompare(b.title, "de", {numeric: true}));
 }
 

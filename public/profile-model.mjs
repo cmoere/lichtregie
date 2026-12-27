@@ -586,11 +586,19 @@ function oflPhysicalRange(capability) {
   return {physicalMin: Number(from[1]), physicalMax: Number(to[1]), unit: unit === "deg" ? "°" : unit};
 }
 
+/** {"powerCON": "input and output"} → entries for power input and output. */
+function oflPower(value) {
+  if (!record(value)) return [];
+  const list = Object.entries(value).filter(([, use]) => typeof use === "string"), names = direction => list.filter(([, use]) => use.includes(direction)).map(([name]) => name);
+  if (!list.length || list.some(([name]) => name === "Hardwired" || name === "Proprietary")) return [];
+  return [["Stromeingang", names("input").join(" / ")], ["Stromausgang", names("output").join(" / ") || "nicht vorhanden"]];
+}
+
 function oflPhysical(value) {
   if (!record(value)) return [];
   return [["Maße (B × H × T)", Array.isArray(value.dimensions) ? `${value.dimensions.join(" × ")} mm` : null],
     ["Gewicht", finite(value.weight) ? `${value.weight} kg` : null], ["Leistung", finite(value.power) ? `${value.power} W` : null],
-    ["DMX-Anschluss", value.DMXconnector], ["Leuchtmittel", value.bulb?.type],
+    ["DMX-Anschluss", value.DMXconnector], ...oflPower(value.powerConnectors), ["Leuchtmittel", value.bulb?.type],
     ["Farbtemperatur", finite(value.bulb?.colorTemperature) ? `${value.bulb.colorTemperature} K` : null],
     ["Lichtstrom", finite(value.bulb?.lumens) ? `${value.bulb.lumens} lm` : null], ["Linse", value.lens?.name],
     ["Abstrahlwinkel", Array.isArray(value.lens?.degreesMinMax) ? `${value.lens.degreesMinMax.join("–")}°` : null]]

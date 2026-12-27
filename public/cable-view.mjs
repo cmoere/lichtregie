@@ -1,16 +1,19 @@
 // Operating the cable plan: bar with the cable types, side panel with cable, device, findings and
 // packing list. The same code runs in the app and on the web page; the host stores the plan.
 import {localize} from "./i18n.mjs";
-import {addCable, bendCable, cableEnds, cableLength, cableRun, cableTypeIds, cableTypes, changeCable, checkPlan, circuits, connectable, connectProblem, dmxDevices, emptyPlan, fixedLeads, hasOutlets, isSupply,
-  layOverRoutes, newId, removeCables, roles, setFree, setLeads, setWatts, setWay, shoppingList, suggestDmx} from "./cable-plan.mjs";
+import {addCable, bendCable, cableEnds, cableLength, cableRun, cableTypeIds, cableTypes, changeCable, checkPlan, circuits, connectable, connectProblem, dmxDevices, documentPlan, emptyPlan, fixedLeads, hasOutlets, isSupply,
+  layOverRoutes, newId, removeCables, roles, setFree, setLeads, setWatts, setWay, shoppingList, suggestDmx, usualLengths} from "./cable-plan.mjs";
 import {plugIcon, plugLabel, plugPair, plugsFor} from "./cable-plugs.mjs";
 import {cableRoutes, cableWayIds, cableWays, routeKinds, snapToRoute} from "./cable-ways.mjs";
+import {assignStock, missingStock, setStock, stockCables, stockFor} from "./cable-stock.mjs";
 import {normalizeRoom, objectKinds} from "./room-model.mjs";
 
 const el = (tag, text = "", className = "") => Object.assign(document.createElement(tag), {textContent: text, ...(className ? {className} : {})});
 const named = (tag, text, className = "") => { const node = el(tag, text, className); node.dataset.localized = ""; return node; };
 const button = (label, run, className = "") => { const node = el("button", label, className); node.type = "button"; node.addEventListener("click", run); return node; };
 const metres = value => `${(Math.round(value * 10) / 10).toLocaleString(document.documentElement.lang || "de")} m`;
+/** Usual lengths of cables that are fixed to a device. */
+const leadLengths = [0.2, 0.3, 0.5, 0.8, 1, 1.2, 1.5, 1.8, 2, 2.5, 3, 5, 10];
 /** What belongs to the wiring comes first in the lists of objects. */
 export const wiringGroups = Object.freeze({
   "Steckdosen und Verteiler": ["powerSocket", "floorSocket", "ceeSocket", "fuseBox", "multiSocket", "powerDistro", "dimmerPack"],
@@ -21,15 +24,19 @@ export const wiringGroups = Object.freeze({
 /**
  * getScene() → {room, fixtures (drawing data with universe and watts), overlays, plan}. commit({plan, ids}) stores one undo step; ids: Map of object index → new id.
  * heightOf(fixture) mounting height, addObject(kind), changeObject(index, values), editable(), refresh() redraws, tell(text, level), select(key), onPrint() optional.
+ * duplicateDevice(fixture id) optional: opens the own copy of a device with other connectors.
+ * stock optional, the inventory: {snapshot(), canCreate(), load(), create(rows, done), show(id), labels(ids)}.
  */
-export function createCableDesk({getScene, commit, heightOf, addObject, changeObject, editable, refresh, tell, select, onPrint = null}) {
-  let tool = null, chosen = null, labels = true, picking = "";
+export function createCableDesk({getScene, commit, heightOf, addObject, changeObject, editable, refresh, tell, select, onPrint = null, duplicateDevice = null, stock = null}) {
+  let tool = null, chosen = null, labels = true, picking = "", typing = "";
   // Which parts of the side panel are folded open; kept while the page is open.
-  const opened = {Hinweise: true, Verlegung: true, Stecker: true, "Anschlüsse und Kabel": true, "Kabel darin": true, Packliste: true};
+  const opened = {Hinweise: true, Verlegung: true, Stecker: true, "Anschlüsse und Kabel": true, "Kabel darin": true, Packliste: true, "Länge und Inventar": true, Inventar: true};
   const hidden = new Set();
   const bar = el("div", "", "pgb-room-toolbar pgb-cable-bar");
   const scene = () => { const data = getScene(); return {...data, room: normalizeRoom(data.room), plan: data.plan ?? emptyPlan()}; };
-  const endsOf = data => cableEnds({...data, heightOf});
+  /** Also prepares data.full: the plan with the documented connectors and cables of the devices. */
+  const endsOf = data => { const ends = cableEnds({...data, heightOf}); data.full = documentPlan(data.plan, ends); return ends; };
+  const stockList = () => stock?.snapshot() ? stockCables(stock.snapshot()) : null;
   const refOf = (data, key) => key.startsWith("o:") ? data.overlays[Number(key.slice(2))]?.id ? `o:${data.overlays[Number(key.slice(2))].id}` : null : key;
   const canEnd = key => { const data = scene(); return key.startsWith("f:") || key.startsWith("o:") && connectable(data.overlays[Number(key.slice(2))]); };
   const save = (plan, ids = new Map()) => { commit({plan, ids}); refresh(); };
@@ -54,13 +61,13 @@ export function createCableDesk({getScene, commit, heightOf, addObject, changeOb
     select(null);
     save(plan, ids);
     const cable = plan.cables.at(-1);
-    tell(`${localize(cableTypes[tool].label)}-Kabel ${cable.name}: ${metres(cableLength(cable, ends, data.room, plan).needed)} mit Reserve.`);
+    tell(`${localize(cableTypes[tool].label)}-Kabel ${cable.name}: ${metres(cableLength(cable, ends, data.room, documentPlan(plan, ends)).needed)} mit Reserve.`);
   }
   function bend(id, points) {
     const data = scene();
     save(bendCable(data.plan, id, percent(data, points)));
   }
-  function choose(id) { if (chosen === id) return; picking = ""; chosen = id; if (id) select(null); refresh(); }
+  function choose(id) { if (chosen === id) return; picking = ""; typing = ""; chosen = id; if (id) select(null); refresh(); }
   function setTool(type) {
     tool = editable() && type !== tool ? type : null;
     if (tool) { hidden.delete(tool); chosen = null; }
@@ -71,12 +78,12 @@ export function createCableDesk({getScene, commit, heightOf, addObject, changeOb
 
   /** Drawing data for the plan views. */
   function drawing() {
-    const data = scene(), ends = endsOf(data), leads = fixedLeads(data.plan), lanes = new Map();
+    const data = scene(), ends = endsOf(data), leads = fixedLeads(data.full), lanes = new Map();
     if (chosen && !data.plan.cables.some(({id}) => id === chosen)) chosen = null;
     const items = data.plan.cables.filter(cable => !hidden.has(cable.type)).flatMap(cable => {
       const run = cableRun(cable, ends, data.room);
       if (!run) return [];
-      const {needed} = cableLength(cable, ends, data.room, data.plan), fixed = leads.get(cable.id) ?? [];
+      const {needed} = cableLength(cable, ends, data.room, data.full), fixed = leads.get(cable.id) ?? [];
       // Cables in the same duct lie side by side.
       const way = run.legs.find(({route}) => route)?.route.key, lane = way ? lanes.get(way) ?? 0 : 0;
       if (way) lanes.set(way, lane + 1);
@@ -85,7 +92,7 @@ export function createCableDesk({getScene, commit, heightOf, addObject, changeOb
         from: ends.get(cable.from).key, to: ends.get(cable.to).key, label: labels || cable.id === chosen ? cable.name : "", title: `${cable.name} · ${localize(cableTypes[cable.type].label)} · ${cable.length || needed ? metres(cable.length ?? needed) : localize("festes Kabel am Gerät")}`}];
     });
     // Fixed cables that are not plugged in yet hang on their device as a short end.
-    const loose = Object.entries(data.plan.leads ?? {}).flatMap(([ref, list]) => {
+    const loose = Object.entries(data.full.leads ?? {}).flatMap(([ref, list]) => {
       const used = [...leads.values()].flat().filter(lead => lead.ref === ref).length, all = list.flatMap(lead => Array(lead.count ?? 1).fill(lead));
       return ends.has(ref) ? all.slice(Math.min(used, all.length)).filter(lead => !hidden.has(lead.type)).map((lead, index) => ({key: ends.get(ref).key, color: cableTypes[lead.type].color, index, title: `${localize("Festes Kabel am Gerät")}: ${localize(cableTypes[lead.type].label)} · ${metres(lead.length)}${lead.plug ? ` · ${localize(plugLabel(lead.plug))}` : ""}`})) : [];
     });
@@ -123,6 +130,32 @@ export function createCableDesk({getScene, commit, heightOf, addObject, changeOb
     control.addEventListener("change", () => apply(type === "number" ? control.value === "" ? null : Math.min(max, Math.max(min, control.valueAsNumber)) : control.value.trim() || null));
     return row(label, control);
   }
+  /**
+   * Length in steps: list of the usual lengths, − and + go to the next one, "Andere Länge" opens a
+   * number field. automatic: text for "no length given", without it a length is always set.
+   */
+  function lengthField(id, label, value, {lengths = usualLengths, automatic = "", start = null, max = 1000}, apply) {
+    const wrap = el("div", "", "pgb-room-field wide pgb-length-field"), line = el("div", "", "pgb-length-steps"), list = el("select");
+    const all = [...new Set([...lengths, ...(value ? [value] : [])])].sort((a, b) => a - b), from = value ?? start;
+    list.setAttribute("aria-label", localize(label));
+    if (automatic) list.append(new Option(automatic, "", false, !value));
+    list.append(...all.map(length => new Option(metres(length), String(length), false, length === value)), new Option(localize("Andere Länge …"), "own"));
+    const step = (text, name, next) => { const node = button(text, () => { typing = ""; apply(next); }); node.setAttribute("aria-label", localize(name)); node.disabled = !editable() || next === undefined; return node; };
+    const smaller = lengths.filter(length => from !== null && length < from - 0.001).at(-1), bigger = from === null ? lengths[0] : lengths.find(length => length > from + 0.001);
+    list.disabled = !editable();
+    list.addEventListener("change", () => { if (list.value === "own") { typing = id; refresh(); } else { typing = ""; apply(list.value ? Number(list.value) : null); } });
+    line.append(step("−", "Kürzer", smaller), list, step("+", "Länger", bigger));
+    wrap.append(el("span", label), line);
+    if (typing === id) {
+      list.value = "own";
+      const own = Object.assign(el("input"), {type: "number", min: 0.05, max, step: 0.05, value: value ?? "", inputMode: "decimal", placeholder: "m"});
+      own.setAttribute("aria-label", localize("Eigene Länge (m)"));
+      own.addEventListener("change", () => { typing = ""; if (own.valueAsNumber > 0) apply(Math.min(max, Math.max(0.05, own.valueAsNumber))); else refresh(); });
+      wrap.append(own);
+      queueMicrotask(() => own.isConnected && own.focus());
+    }
+    return wrap;
+  }
   function check(label, on, apply) {
     const wrap = el("label", "", "pgb-room-field wide pgb-room-check"), box = Object.assign(el("input"), {type: "checkbox", checked: on, disabled: !editable()});
     box.addEventListener("change", () => apply(box.checked));
@@ -141,38 +174,60 @@ export function createCableDesk({getScene, commit, heightOf, addObject, changeOb
     return box;
   }
   /** Choice of a connector: shows its picture, a click opens all that fit the kind of cable. */
-  function plugField(id, label, type, value, apply) {
+  function plugField(id, label, type, value, apply, {options = null, locked = false, note = ""} = {}) {
     const wrap = el("div", "", "pgb-plug-field"), open = picking === id;
     const face = (plug, run) => { const node = button("", run, "pgb-plug"); node.append(plugIcon(document, plug), el("span", plug ? plugLabel(plug) : "Noch nicht gewählt")); return node; };
     const current = face(value, () => { picking = open ? "" : id; refresh(); });
     current.classList.add("is-current");
-    current.disabled = !editable();
-    current.setAttribute("aria-expanded", String(open));
+    current.disabled = !editable() || locked;
+    if (locked) { current.classList.add("is-locked"); current.append(lockIcon()); current.title = localize("Aus den Gerätedaten, nicht änderbar"); }
+    else current.setAttribute("aria-expanded", String(open));
     const caption = el("span", label, "pgb-plug-label");
     if (label !== localize(label)) caption.textContent = localize(label);
     wrap.append(caption, current);
-    if (open) {
+    if (note) wrap.append(el("small", note, "pgb-plug-note"));
+    if (open && !locked) {
       const all = el("div", "", "pgb-plug-choice");
       all.setAttribute("role", "group");
       all.setAttribute("aria-label", localize("Stecker wählen"));
-      for (const plug of ["", ...plugsFor(type)]) { const node = face(plug, () => { picking = ""; apply(plug || null); }); node.setAttribute("aria-pressed", String(plug === (value ?? ""))); all.append(node); }
+      for (const plug of ["", ...(options ?? plugsFor(type))]) { const node = face(plug, () => { picking = ""; apply(plug || null); }); node.setAttribute("aria-pressed", String(plug === (value ?? ""))); all.append(node); }
       wrap.append(all);
     }
     return wrap;
+  }
+  function lockIcon() {
+    const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg"), path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    icon.setAttribute("viewBox", "0 0 16 16");
+    icon.setAttribute("class", "pgb-lock-icon");
+    icon.setAttribute("role", "img");
+    icon.setAttribute("aria-label", localize("Gesperrt"));
+    path.setAttribute("d", "M5 7V5a3 3 0 0 1 6 0v2M3.6 7h8.8v6.6H3.6z");
+    icon.append(path);
+    return icon;
+  }
+  /** Way out of a locked connector: an own copy of the device. */
+  function copyNode(fixtureId) {
+    if (!editable() || !fixtureId) return [];
+    if (!duplicateDevice) return [el("p", "Stecker aus den Gerätedaten lassen sich nur in der PGB Light Software ändern: Gerät dort duplizieren.", "lp-caption")];
+    return [button("Gerät duplizieren und Stecker ändern …", () => duplicateDevice(fixtureId))];
   }
   const choice = (label, value, options, apply) => { const control = el("select"); control.append(...options.map(([id, text]) => new Option(localize(text), id, false, id === value))); control.disabled = !editable(); control.addEventListener("change", () => apply(control.value)); return row(label, control); };
 
   const jump = key => { chosen = null; select(key); refresh(); };
 
   function cableNodes(data, ends, cable) {
-    const {plan} = data, {way, needed, usual, fixed} = cableLength(cable, ends, data.room, plan), a = ends.get(cable.from), b = ends.get(cable.to), {legs} = cableRun(cable, ends, data.room);
+    const {plan, full} = data, {way, needed, usual, fixed} = cableLength(cable, ends, data.room, full), shown = full.cables.find(({id}) => id === cable.id), known = full.documented.get(cable.id) ?? {}, a = ends.get(cable.from), b = ends.get(cable.to), {legs} = cableRun(cable, ends, data.room);
     const change = values => save(changeCable(plan, cable.id, values)), same = plan.cables.filter(item => item.type === cable.type && item.id !== cable.id);
     const title = named("h3", `${localize(cableTypes[cable.type].label)} · ${cable.name}`);
     const route = el("p", "", "pgb-cable-route");
     route.append(button("", () => jump(a.key), "pgb-link"), document.createTextNode(" → "), button("", () => jump(b.key), "pgb-link"));
     [a, b].forEach((end, index) => { const node = route.querySelectorAll("button")[index]; node.textContent = end.name; node.dataset.localized = ""; });
-    const plugs = [plugField("from", `Stecker an ${a.name}`, cable.type, cable.plugs?.from, value => change({plugs: {...cable.plugs, from: value ?? undefined}})),
-      plugField("to", `Stecker an ${b.name}`, cable.type, cable.plugs?.to, value => change({plugs: {...cable.plugs, to: value ?? undefined}}))];
+    const plugs = [["from", a], ["to", b]].map(([side, end]) => {
+      const facts = known[side], note = !facts ? "" : facts.none ? "Laut Gerätedaten gibt es diesen Anschluss nicht." : facts.lead ? `Passend zum festen Kabel des Geräts mit ${localize(plugLabel(facts.lead))}` : facts.locked ? "Aus den Gerätedaten" : "Laut Gerätedaten sind diese Anschlüsse vorhanden.";
+      return plugField(side, `Stecker an ${end.name}`, cable.type, shown.plugs?.[side], value => change({plugs: {...cable.plugs, [side]: value ?? undefined}}), {options: facts?.options.length ? facts.options : null, locked: Boolean(facts?.locked), note});
+    });
+    const fixedEnd = [["from", a], ["to", b]].find(([side, end]) => known[side]?.locked && end.fixture)?.[1];
+    if (fixedEnd) plugs.push(...copyNode(fixedEnd.ref.slice(2)));
     if (editable() && cable.plugs && same.length) plugs.push(button("Für alle Kabel dieser Art übernehmen", () => { save({...plan, cables: plan.cables.map(item => item.type === cable.type ? {...item, plugs: cable.plugs} : item)}); tell(`Stecker für ${same.length + 1} Kabel übernommen.`); }));
     // How it is laid: once for the whole cable, or for every stretch between two bends.
     const ways = [["", "Automatisch"], ...cableWayIds.map(id => [id, cableWays[id].label])], laid = [];
@@ -206,32 +261,88 @@ export function createCableDesk({getScene, commit, heightOf, addObject, changeOb
     if (editable()) actions.append(button("Kabel löschen", () => remove([cable.id])));
     return [title, route, table([["Weg im Plan", metres(way)], ...(fixed ? [["Festes Kabel am Gerät", metres(fixed)]] : []),
       ...(fixed && !needed ? [["Zusatzkabel", localize("nicht nötig")]] : [[`${localize(fixed ? "Zusatzkabel mit Reserve" : "Mit Reserve")} (${plan.reserve} %)`, metres(needed)], ["Passende Länge", metres(usual)]])]),
-      part("Stecker", plugs), part("Verlegung", laid),
-      part("Länge, Name und Notiz", [input("Vorhandenes Kabel (m)", cable.length, {type: "number", min: 0.1, max: 1000, step: 0.5, placeholder: "noch offen"}, value => change({length: value})),
-        input("Bezeichnung", cable.name, {maxLength: 30}, value => value && change({name: value})), input("Notiz", cable.note, {maxLength: 200}, value => change({note: value}))]), actions];
+      part("Stecker", plugs), part("Länge und Inventar", lengthNodes(data, ends, cable, shown, {needed, usual, change})), part("Verlegung", laid),
+      part("Name und Notiz", [input("Bezeichnung", cable.name, {maxLength: 30}, value => value && change({name: value})), input("Notiz", cable.note, {maxLength: 200}, value => change({note: value}))]), actions];
+  }
+
+  /** Length in steps and the real cable from the inventory. */
+  function lengthNodes(data, ends, cable, shown, {needed, usual, change}) {
+    const nodes = [], list = stockList();
+    if (cable.asset && cable.length) nodes.push(table([["Vorhandenes Kabel", `${cable.asset.label} · ${metres(cable.length)}`]]));
+    else {
+      if (cable.asset) nodes.push(table([["Vorhandenes Kabel", cable.asset.label]]));
+      nodes.push(lengthField("cable", "Vorhandenes Kabel", cable.length, {automatic: needed ? `${localize("Offen")} (${metres(usual)})` : localize("Nicht nötig"), start: usual || null}, value => change({length: value})));
+    }
+    if (!stock) return nodes;
+    if (!list) { nodes.push(button("Inventar laden", () => stock.load())); return nodes; }
+    const options = stockFor(shown, data.full, ends, data.room, list), pick = el("select");
+    const text = item => [item.label, item.meters ? metres(item.meters) : "", item.name, item.place, item.why.map(why => localize(why)).join(", ")].filter(Boolean).join(" · ");
+    pick.append(new Option(localize("Nicht zugeordnet"), "", false, !cable.asset));
+    for (const [state, title] of [["ok", "Passt"], ["check", "Bitte prüfen"], ["no", "Passt nicht"]]) {
+      const rows = options.filter(item => item.state === state);
+      if (!rows.length) continue;
+      const group = el("optgroup");
+      group.label = localize(title);
+      group.append(...rows.slice(0, 200).map(item => { const option = new Option(text(item), item.id, false, item.id === cable.asset?.id); option.disabled = state === "no" && item.id !== cable.asset?.id; return option; }));
+      pick.append(group);
+    }
+    if (cable.asset && !options.some(({id}) => id === cable.asset.id)) pick.append(new Option(`${cable.asset.label} · ${localize("nicht mehr im Inventar")}`, cable.asset.id, false, true));
+    pick.disabled = !editable();
+    pick.addEventListener("change", () => save(setStock(data.plan, cable.id, list.find(({id}) => id === pick.value) ?? null)));
+    nodes.push(row("Kabel aus dem Inventar", pick));
+    const mine = options.find(({id}) => id === cable.asset?.id);
+    if (mine?.why.length) nodes.push(named("p", `${mine.label}: ${mine.why.map(why => localize(why)).join(", ")}.`, "lp-caption"));
+    if (!options.length) nodes.push(el("p", "Im Inventar ist noch kein Kabel dieser Art erfasst.", "lp-caption"));
+    if (cable.asset) { const line = el("div", "", "pgb-overview-actions"); line.append(button("Etikett …", () => stock.labels([cable.asset.id])), button("Im Inventar öffnen", () => stock.show(cable.asset.id))); nodes.push(line); }
+    return nodes;
   }
 
   /** Cables that are fixed to the device: kind, length and connector of each one. */
   function leadNodes(data, key, ref) {
-    const leads = ref ? data.plan.leads?.[ref] ?? [] : [], nodes = [], fixture = data.fixtures.find(item => `f:${item.id}` === key);
+    const known = ref ? data.full.leads?.[ref]?.find(lead => lead.documented) : null, stored = ref ? data.plan.leads?.[ref] ?? [] : [], leads = known ? stored.filter(({type}) => type !== "power") : stored, nodes = [], fixture = data.fixtures.find(item => `f:${item.id}` === key);
     const store = next => { const {data: fresh, ids} = withIds(data, [key]); save(setLeads(fresh.plan, refOf(fresh, key), next), ids); };
+    if (known) {
+      const box = el("div", "", "pgb-lead is-documented");
+      box.style.setProperty("--cable", cableTypes.power.color);
+      box.append(named("strong", `${localize("Festes Kabel")}: ${localize(cableTypes.power.label)}`), table([["Länge", metres(known.length)]]),
+        plugField("lead-known", "Stecker am Ende", "power", known.plug, value => store([...leads, ...(value ? [{type: "power", length: known.length, plug: value}] : [])]), {locked: !known.open, note: known.open ? "Der Stecker steht nicht in den Gerätedaten, bitte einmal wählen." : "Aus den Gerätedaten"}));
+      nodes.push(box, ...copyNode(fixture?.id));
+      const twins = known.open && known.plug && fixture?.profile ? data.fixtures.filter(item => item.profile === fixture.profile && item.id !== fixture.id) : [];
+      if (twins.length && editable()) nodes.push(button(`Für ${twins.length} gleiche Geräte übernehmen`, () => { save(twins.reduce((next, item) => setLeads(next, `f:${item.id}`, [...(next.leads?.[`f:${item.id}`] ?? []).filter(({type}) => type !== "power"), {type: "power", length: known.length, plug: known.plug}]), data.plan)); tell(`Feste Kabel für ${twins.length + 1} Geräte eingetragen.`); }));
+    }
     leads.forEach((lead, index) => {
-      const put = values => store(leads.map((item, position) => position === index ? {...item, ...values} : item)), box = el("div", "", "pgb-lead");
+      const put = values => store(stored.map(item => item === lead ? {...item, ...values} : item)), box = el("div", "", "pgb-lead");
       box.style.setProperty("--cable", cableTypes[lead.type].color);
-      box.append(named("strong", `${localize("Festes Kabel")}: ${localize(cableTypes[lead.type].label)}`), input("Länge (m)", lead.length, {type: "number", min: 0.05, max: 100, step: 0.1}, value => value && put({length: value})),
+      box.append(named("strong", `${localize("Festes Kabel")}: ${localize(cableTypes[lead.type].label)}`), lengthField(`lead-${index}`, "Länge", lead.length, {lengths: leadLengths, max: 100}, value => value && put({length: value})),
         plugField(`lead-${index}`, "Stecker am Ende", lead.type, lead.plug, value => put({plug: value ?? undefined})), check(lead.type === "dmx" ? "Zwei davon: Eingang und Ausgang" : "Zwei davon: Zuleitung und Weiterleitung", lead.count === 2, on => put({count: on ? 2 : undefined})));
-      if (editable()) box.append(button("Festes Kabel entfernen", () => store(leads.filter((_, position) => position !== index))));
+      if (editable()) box.append(button("Festes Kabel entfernen", () => store(stored.filter(item => item !== lead))));
       nodes.push(box);
     });
     if (!editable()) return nodes;
     const add = el("select");
     add.setAttribute("aria-label", localize("Festes Kabel hinzufügen"));
-    add.append(new Option(localize("+ Festes Kabel am Gerät …"), ""), ...cableTypeIds.map(type => new Option(localize(cableTypes[type].label), type)));
-    add.addEventListener("change", () => { if (add.value) store([...leads, {type: add.value, length: add.value === "power" ? 1.5 : 0.5}]); });
+    add.append(new Option(localize("+ Festes Kabel am Gerät …"), ""), ...cableTypeIds.filter(type => !known || type !== "power").map(type => new Option(localize(cableTypes[type].label), type)));
+    add.addEventListener("change", () => { if (add.value) store([...stored, {type: add.value, length: add.value === "power" ? 1.5 : 0.5}]); });
     nodes.push(add);
     const twins = fixture?.profile && leads.length ? data.fixtures.filter(item => item.profile === fixture.profile && item.id !== fixture.id) : [];
     if (twins.length) nodes.push(button(`Für ${twins.length} gleiche Geräte übernehmen`, () => { save(twins.reduce((next, item) => setLeads(next, `f:${item.id}`, leads), data.plan)); tell(`Feste Kabel für ${twins.length + 1} Geräte eingetragen.`); }));
     return nodes;
+  }
+
+  /** The documented connectors of a device, with their pictures. */
+  function jackNodes(fixture) {
+    const {power, dmx} = fixture?.plugs ?? {}, rows = [["Stromeingang", power?.in], ["Stromausgang", power?.out], ["DMX-Eingang", dmx?.in], ["DMX-Ausgang", dmx?.out]].filter(([, list]) => list);
+    if (!rows.length) return [];
+    const box = el("div", "", "pgb-jacks"), list = el("dl");
+    box.append(el("strong", "Anschlüsse laut Gerätedaten"));
+    for (const [label, plugs] of rows) {
+      const cell = el("dd");
+      if (!plugs.length) cell.append(el("span", "nicht vorhanden"));
+      for (const id of plugs) { const one = el("span", "", "pgb-jack"); one.append(plugIcon(document, id, 22), el("span", plugLabel(id))); cell.append(one); }
+      list.append(el("dt", label), cell);
+    }
+    box.append(list);
+    return [box, ...(fixture.plugs.lead ? [] : copyNode(fixture.id))];
   }
 
   /** What the wiring knows about a selected device; the host adds it to its usual settings. */
@@ -254,6 +365,7 @@ export function createCableDesk({getScene, commit, heightOf, addObject, changeOb
       const profile = end?.watts ?? data.fixtures.find(fixture => `f:${fixture.id}` === key)?.watts ?? null;
       nodes.push(input("Leistung (W)", ref ? data.plan.watts?.[ref] : null, {type: "number", min: 1, max: 100000, step: 1, placeholder: profile ? `${profile} (laut Geräteprofil)` : "vom Typenschild"}, value => own((plan, target) => setWatts(plan, target, value))));
     }
+    if (!item) nodes.push(...jackNodes(data.fixtures.find(fixture => `f:${fixture.id}` === key)));
     if (!item || !isSupply(item.kind)) nodes.push(...leadNodes(data, key, ref));
     if (!item) nodes.push(check("Braucht kein DMX-Kabel (Funk)", data.plan.free?.dmx?.includes(ref) ?? false, on => own((plan, target) => setFree(plan, target, "dmx", on))),
       check("Braucht kein Stromkabel (Akku)", data.plan.free?.power?.includes(ref) ?? false, on => own((plan, target) => setFree(plan, target, "power", on))));
@@ -275,7 +387,7 @@ export function createCableDesk({getScene, commit, heightOf, addObject, changeOb
       const line = el("li"), node = button("", () => choose(cable.id));
       node.style.setProperty("--cable", cableTypes[cable.type].color);
       const [a, b] = [ends.get(cable.from), ends.get(cable.to)];
-      node.append(named("b", cable.name), named("span", from ? (cable.from === from ? b : a).name : `${a.short || a.name} → ${b.short || b.name}`), named("small", cable.length || cableLength(cable, ends, data.room, data.plan).needed ? metres(cable.length ?? cableLength(cable, ends, data.room, data.plan).needed) : localize("fest")));
+      node.append(named("b", cable.name), named("span", from ? (cable.from === from ? b : a).name : `${a.short || a.name} → ${b.short || b.name}`), named("small", cable.length || cableLength(cable, ends, data.room, data.full).needed ? metres(cable.length ?? cableLength(cable, ends, data.room, data.full).needed) : localize("fest")));
       line.append(node);
       list.append(line);
     }
@@ -304,12 +416,46 @@ export function createCableDesk({getScene, commit, heightOf, addObject, changeOb
     tell(`${added} DMX-Kabel vorgeschlagen, ausgehend von „${source.name}“.${left.length ? ` Universum ${left.join(", ")} braucht ein eigenes Interface.` : ""} Mit „Rückgängig“ nimmst du alles zurück.`);
   }
 
+  const packRows = rows => rows.map(({type, length, count, plugs}) => {
+    const line = el("li");
+    line.style.setProperty("--cable", cableTypes[type].color);
+    line.append(named("b", `${count} ×`), named("span", `${localize(cableTypes[type].label)} ${metres(length)}`));
+    if (plugs) { const pair = el("span", "", "pgb-pack-plugs"); pair.append(...[plugs.from, plugs.to].map(id => plugIcon(document, id, 20)), named("small", plugPair(plugs, localize))); line.append(pair); }
+    return line;
+  });
+  /** Which cables of the plan exist in the inventory and which are missing. */
+  function stockNodes(data, ends) {
+    const {plan, full} = data, list = stockList(), given = plan.cables.filter(({asset}) => asset), missing = missingStock(full, ends, data.room), open = missing.reduce((sum, item) => sum + item.count, 0), nodes = [], actions = el("div", "", "pgb-overview-actions");
+    nodes.push(el("p", `Aus dem Inventar zugeordnet: ${given.length} von ${given.length + open} Kabeln`, "pgb-cable-total"));
+    if (!list) actions.append(button("Inventar laden", () => stock.load()));
+    else if (editable() && open) actions.append(button("Passende Kabel zuordnen", () => {
+      const result = assignStock(plan, full, ends, data.room, list);
+      if (!result.added) return tell("Im Inventar ist kein weiteres freies Kabel, das passt.");
+      save(result.plan);
+      tell(`${result.added} Kabel aus dem Inventar zugeordnet, ${result.left} fehlen noch. Mit „Rückgängig“ nimmst du alles zurück.`);
+    }));
+    if (given.length) actions.append(button("Kabeletiketten …", () => stock.labels(given.map(({asset}) => asset.id))));
+    nodes.push(actions);
+    const lost = list ? given.filter(({asset}) => !list.find(item => item.id === asset.id)?.usable) : [];
+    if (lost.length) { const rows = el("div", "", "pgb-cable-findings"); rows.append(el("p", `Nicht mehr einsatzbereit oder nicht mehr im Inventar: ${lost.map(({name, asset}) => `${name} (${asset.label})`).join(", ")}.`, "pgb-stock-lost")); nodes.push(rows); }
+    if (open) {
+      const rows = el("ul", "", "pgb-pack-list");
+      rows.append(...packRows(missing));
+      nodes.push(el("strong", "Fehlt noch"), rows);
+      if (list && editable() && stock.canCreate()) nodes.push(button("Diese Kabel im Inventar anlegen …", () => stock.create(missing, made => {
+        const now = scene();
+        save(made.reduce((next, {cable, asset}) => setStock(next, cable, asset), now.plan));
+      })), el("p", "Neue Kabel bekommen Kennung und QR-Code wie im Inventar. Danach kannst du ihre Etiketten drucken.", "lp-caption"));
+    } else if (!lost.length) nodes.push(el("p", "Alle Kabel sind im Inventar vorhanden.", "pgb-cable-fine"));
+    return nodes;
+  }
+
   /** Nothing is selected: state of the whole wiring. */
   function overviewNodes() {
-    const data = scene(), ends = endsOf(data), {plan} = data, nodes = [el("h3", "Kabel und Strom")];
+    const data = scene(), ends = endsOf(data), {plan, full} = data, nodes = [el("h3", "Kabel und Strom")];
     if (!plan.cables.length) nodes.push(el("p", "So geht es: Stelle unter „Hinzufügen“ Steckdosen, Verteiler, DMX-Interface und Kabelwege in den Plan. Wähle dann eine Kabelart und klicke nacheinander auf zwei Geräte.", "lp-caption"));
     else {
-      const total = plan.cables.reduce((sum, cable) => sum + (cable.length ?? cableLength(cable, ends, data.room, plan).needed), 0);
+      const total = plan.cables.reduce((sum, cable) => sum + (cable.length ?? cableLength(cable, ends, data.room, full).needed), 0);
       nodes.push(el("p", `${plan.cables.length} Kabel · ${metres(total)}`, "pgb-cable-total"));
     }
     const actions = el("div", "", "pgb-overview-actions");
@@ -317,7 +463,7 @@ export function createCableDesk({getScene, commit, heightOf, addObject, changeOb
     if (editable() && ends.routes.length && plan.cables.length) actions.append(button("Alle Kabel über Kabelwege führen", () => layAll()));
     if (onPrint && plan.cables.length) actions.append(button("Kabelplan drucken …", onPrint));
     nodes.push(actions);
-    const findings = checkPlan(plan, ends, data.room);
+    const findings = checkPlan(full, ends, data.room);
     if (findings.length) {
       const list = el("ul", "", "pgb-cable-findings");
       for (const item of findings) {
@@ -331,15 +477,10 @@ export function createCableDesk({getScene, commit, heightOf, addObject, changeOb
     const local = value => value.toLocaleString(document.documentElement.lang || "de");
     if (plan.cables.length) {
       const list = el("ul", "", "pgb-pack-list");
-      for (const {type, length, count, plugs} of shoppingList(plan, ends, data.room)) {
-        const line = el("li");
-        line.style.setProperty("--cable", cableTypes[type].color);
-        line.append(named("b", `${count} ×`), named("span", `${localize(cableTypes[type].label)} ${metres(length)}`));
-        if (plugs) { const pair = el("span", "", "pgb-pack-plugs"); pair.append(...[plugs.from, plugs.to].map(id => plugIcon(document, id, 20)), named("small", plugPair(plugs, localize))); line.append(pair); }
-        list.append(line);
-      }
+      list.append(...packRows(shoppingList(full, ends, data.room)));
       nodes.push(part("Packliste", [list, input("Reserve (%)", plan.reserve, {type: "number", min: 0, max: 100, step: 5}, value => value !== null && save({...plan, reserve: value}))]));
     }
+    if (stock && plan.cables.length) nodes.push(part("Inventar", stockNodes(data, ends)));
     const {rows} = circuits(plan, ends), power = rows.filter(entry => entry.users.length || entry.named);
     if (power.length) nodes.push(part("Stromkreise", [table(power.map(entry => [entry.name, `${local(entry.watts)} W${entry.limit ? ` / ${local(entry.limit)} W` : ""}${entry.open.length ? ` + ${entry.open.length} ${localize("ohne Angabe")}` : ""}`]), "is-named"),
       el("p", "Überschlag aus den eingetragenen Leistungen mit 230 V. Die elektrische Anlage prüft eine Elektrofachkraft.", "lp-caption")]));
@@ -358,7 +499,7 @@ export function createCableDesk({getScene, commit, heightOf, addObject, changeOb
     get tool() { return tool; }, get chosen() { return chosen; },
     clear() { tool = null; chosen = null; },
     /** A device was chosen in the plan: the cable is no longer. */
-    dropChoice() { chosen = null; picking = ""; },
+    dropChoice() { chosen = null; picking = ""; typing = ""; },
     removeChosen() { if (!chosen || !editable()) return false; remove([chosen]); return true; },
     escape() { if (!tool && !chosen) return false; tool = null; chosen = null; refresh(); return true; },
     hooks: {can: canEnd, connect, bend, choose}

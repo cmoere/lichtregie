@@ -57,6 +57,10 @@ import {seasonMode,setSeasonMode} from "./start-season.mjs";
 import {beamAngles,createStageView,fixtureHeight} from "./stage-view.mjs";
 import {documentedWatts,normalizeCablePlan,prunePlan} from "./cable-plan.mjs";
 import {createCableDesk, wiringGroups} from "./cable-view.mjs";
+import {stockEnds, stockNames, stockSignals} from "./cable-stock.mjs";
+import {plugLabel, plugPair, plugsFor} from "./cable-plugs.mjs";
+import {planLabelFields} from "./print-sources.mjs";
+import {documentedPlugs, withPlugs} from "./device-plugs.mjs";
 import {mergedObjects} from "./plan-edit.mjs";
 import {createWebPlan} from "./web-plan.mjs";
 import {alignItems,alignModes,clampMove,distributeItems,gridSteps,layerOf,normalizePlanView,planLayers} from "./room-layout.mjs";
@@ -2392,6 +2396,7 @@ const inventory = mountInventory(field("inventory"), {
   onPrint: options=>printCenter.open(options),
   openProtocols: id=>openProtocols({kind:"asset",id}),
   openLabelEditor: assetId=>printCenter.open({report:"labels",assetId}),
+  getPlanUse: id => planLabelFields(state).get(id) ?? null,
   getFixtures: () => state.fixtures.map(fixture => {
     const ref = fixture.profileRef;
     const address = occupied(fixture)[0];
@@ -3296,8 +3301,78 @@ const cableDesk=createCableDesk({
   editable:()=>!state.locked,tell:(text,level)=>status(text,level),
   refresh:()=>{cableDesk.renderBar();stageViewSignature="";scheduleStageView();renderRoomInspector();},
   select:key=>{roomSelection=key;roomKeys=[];stageView.select(key);},
-  onPrint:()=>printCenter.open({report:"cableplan"})
+  onPrint:()=>printCenter.open({report:"cableplan"}),
+  duplicateDevice:copyDeviceWithPlugs,
+  stock:{
+    snapshot:()=>inventorySnapshot,
+    canCreate:()=>["admin","editor"].includes(inventorySnapshot?.access?.role) || !inventorySnapshot?.access,
+    load:async()=>{ if (await refreshInventory()) {stageViewSignature="";renderRoomInspector();} else {status("Melde dich zuerst im Inventar an.","warning");inventory.open();} },
+    show:id=>inventory.open({page:"assets",assetId:id}),
+    labels:ids=>printCenter.open({report:"labels",labelIds:ids,labelTemplate:"cablePlan"}),
+    create:createPlanCables
+  }
 });
+/** Cables that the plan needs, as new objects of the inventory: its own codes, numbers and QR codes. */
+function createPlanCables(rows,done) {
+  const usable=rows.filter(row=>row.code), left=rows.filter(row=>!row.code).reduce((sum,row)=>sum+row.count,0), total=usable.reduce((sum,row)=>sum+row.count,0);
+  if (!total) return status("Für diese Kabel gibt es im Inventar noch kein Kürzel. Lege sie dort von Hand an.","warning");
+  const places=(inventorySnapshot?.assets ?? []).filter(item=>["location","case"].includes(item.kind) && item.status!=="archived").map(item=>[item.id,[item.label,item.data?.name].filter(Boolean).join(" · ")]);
+  const metres=value=>`${value.toLocaleString("de-DE")} m`;
+  showForm("Kabel im Inventar anlegen",[["status","Inventarstatus","storage",[["storage","Lager"],["active","Im Einsatz"],["reserve","Reserve"]]],["place","Standort oder Behälter","",[["","Ohne Zuordnung"],...places]]],async({status:state_,place})=>{
+    const made=[];
+    try {
+      for (const {type,length,count,plugs,ids,code} of usable) {
+        const created=await inventory.protocolRequest("create",{request:crypto.randomUUID(),kind:"cable",code,name:`${stockNames[type]} ${metres(length)}`,signal:stockSignals[type],meters:length,count,status:state_,place:place || undefined});
+        for (const [index,asset] of created.entries()) {
+          made.push({cable:ids[index],asset:{id:asset.id,label:asset.label,meters:length}});
+          for (const end of stockEnds(type,plugs)) await inventory.protocolRequest("port",{request:crypto.randomUUID(),asset:asset.id,...end});
+        }
+      }
+    } finally {
+      if (made.length) { await refreshInventory(); done(made); }
+    }
+    status(`${made.length} Kabel im Inventar angelegt und im Plan zugeordnet.${left ? ` ${left} weitere haben noch kein Kürzel und fehlen.` : ""}`);
+  },({dialog})=>queueMicrotask(()=>{
+    const note=document.createElement("p"),list=document.createElement("ul");
+    note.className="lp-caption";
+    note.textContent="Lege nur Kabel an, die es wirklich gibt oder die du gerade kaufst.";
+    list.className="pgb-form-list";
+    for (const {type,length,count,code,plugs} of usable) { const line=document.createElement("li"); line.dataset.localized=""; line.textContent=`${count} × ${code} · ${localize(stockSignals[type])} ${metres(length)}${plugs ? ` · ${plugPair(plugs,localize)}` : ""}`; list.append(line); }
+    dialog.querySelector("h2").after(note,list);
+  }),"Im Inventar anlegen");
+}
+/** Connectors from the device data are fixed. Whoever has another version gets an own copy of the device. */
+function copyDeviceWithPlugs(id) {
+  editingPatch();
+  const device=state.fixtures.find(fixture=>fixture.id===id), profile=device?.definition;
+  if (!profile) return status("Zu diesem Gerät gehört kein Geräteprofil. Seine Stecker sind frei wählbar.");
+  const twins=state.fixtures.filter(fixture=>fixture.profileRef?.id===device.profileRef.id && fixture.profileRef.revision===device.profileRef.revision), known=documentedPlugs(profile) ?? {};
+  const choices=type=>[["free","Frei wählbar"],["none","Nicht vorhanden"],...plugsFor(type).map(plug=>[plug,plugLabel(plug)]),...(type==="dmx" ? [["xlr3,xlr5","XLR 3- und 5-polig"]] : [])];
+  const now=list=>!list ? "free" : list.length ? list.join(",") : "none", read=value=>value==="free" ? null : value==="none" ? [] : value.split(",");
+  const known4=[["powerIn","Stromeingang","power",known.power?.in],["powerOut","Stromausgang","power",known.power?.out],["dmxIn","DMX-Eingang","dmx",known.dmx?.in],["dmxOut","DMX-Ausgang","dmx",known.dmx?.out]];
+  const listed=(options,value)=>options.some(([key])=>key===value) ? options : [...options,[value,value.split(",").map(plugLabel).join(" / ")]];
+  showForm("Gerät duplizieren und Stecker ändern",[["model","Name der Kopie",`${profile.model} (Kopie)`,{maxLength:120,required:true}],
+    ...known4.map(([key,label,type,list])=>[key,label,now(list),listed(choices(type),now(list))]),
+    ["lead","Festes Stromkabel (m), leer = keins",known.lead?.length,{type:"number",min:0.05,max:100,step:"any"}],["leadPlug","Stecker am festen Kabel",known.lead?.plug ?? "",[["","Noch offen"],...plugsFor("power").map(plug=>[plug,plugLabel(plug)])]],
+    ...(twins.length>1 ? [["all",`Für alle ${twins.length} gleichen Geräte verwenden`,true,{type:"checkbox"}]] : [])],values=>{
+    editingPatch();
+    const chosen=values.all ? twins : [device], linked=chosen.filter(fixture=>inventorySnapshot?.links?.some(link=>link.logical===fixture.id));
+    if (linked.length) throw Error(`${linked.map(({name})=>name).slice(0,4).join(", ")}: Löse zuerst die Patch-Zuordnung im Inventar, dann lässt sich das Geräteprofil wechseln.`);
+    const copy=structuredClone(profile);
+    copy.id=`own-${crypto.randomUUID()}`;
+    copy.revision=1;
+    copy.model=values.model.trim();
+    copy.physical=withPlugs(copy.physical ?? [],{...Object.fromEntries(known4.map(([key])=>[key,read(values[key])])),lead:values.lead>0 ? {length:values.lead,...(values.leadPlug ? {plug:values.leadPlug} : {})} : null});
+    const own=library.addOwn(copy);
+    rememberPatch();
+    // Same modes and channels: address, values, scenes and effects stay as they are.
+    state.fixtures=state.fixtures.map(fixture=>chosen.includes(fixture) ? bindDefinition({...fixture,profileRef:{...fixture.profileRef,id:own.id,revision:own.revision}},own) : fixture);
+    state.catalogue[profileKey(own.id,own.revision)]=own;
+    patchedDevicesChanged();
+    stageViewSignature="";scheduleStageView();renderRoomInspector();
+    status(`„${own.model}“ angelegt und bei ${chosen.length} ${chosen.length===1 ? "Gerät" : "Geräten"} eingesetzt. DMX-Adresse und Szenen sind gleich geblieben.`);
+  },null,"Duplizieren");
+}
 field("cable-bar").replaceWith(cableDesk.bar);
 cableDesk.bar.dataset.cableBar="";
 field("cable-shown").replaceChildren(...cableDesk.displayNodes());
@@ -3316,7 +3391,7 @@ var stageViewSignature="";
 var inspectorSignature="";
 function stageViewFixtures() {
   return state.fixtures.map(fixture=>({id:fixture.id,name:fixture.name,short:fixture.shortName || fixture.number || "",x:fixture.x,y:fixture.y,
-    rotation:fixture.rotation || 0,z:fixture.z,aim:fixture.aim,mount:fixture.mount,type:stageType(fixture),address:stageAddress(fixture),universe:fixture.universe,profile:String(fixture.profileRef?.id ?? fixture.profile ?? "").slice(0,80),...(documentedWatts(fixture) ? {watts:documentedWatts(fixture)} : {}),
+    rotation:fixture.rotation || 0,z:fixture.z,aim:fixture.aim,mount:fixture.mount,type:stageType(fixture),address:stageAddress(fixture),universe:fixture.universe,profile:String(fixture.profileRef?.id ?? fixture.profile ?? "").slice(0,80),...(documentedWatts(fixture) ? {watts:documentedWatts(fixture)} : {}),...(fixture.definition ? {plugs:documentedPlugs(fixture.definition)} : {}),
     ...(({angle,length,segments})=>({angle,length,segments}))(fixtureOptics(fixture,stageType(fixture)))}));
 }
 // The built-in profile key is "moving"; "movingHead" stays for older projects.

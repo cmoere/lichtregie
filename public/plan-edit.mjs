@@ -3,6 +3,7 @@
 // contains positions, mounting data and aiming points – no scenes, no DMX values, no profiles.
 import {normalizeMount, normalizeTargets} from "./moving-head-geometry.mjs";
 import {emptyPlan, normalizeCablePlan, prunePlan} from "./cable-plan.mjs";
+import {normalizePlugs} from "./device-plugs.mjs";
 import {normalizeObject, normalizeRoom, objectFromMeters, objectMeters} from "./room-model.mjs";
 
 export const planTransferLimit = 14000;
@@ -20,7 +21,7 @@ export function planCopy({projectName = "", room, fixtures = [], overlays = [], 
   const {width, depth, height} = normalizeRoom(room);
   return {v: 1, name: String(projectName).slice(0, 60), room: {width, depth, height},
     fixtures: fixtures.map(item => ({...geometry(item), name: item.name, short: item.short || undefined, type: item.type, address: item.address || undefined,
-      angle: item.angle, length: item.length, segments: item.segments || undefined, universe: item.universe, watts: item.watts, profile: item.profile})),
+      angle: item.angle, length: item.length, segments: item.segments || undefined, universe: item.universe, watts: item.watts, profile: item.profile, plugs: normalizePlugs(item.plugs) ?? undefined})),
     overlays: overlays.map(normalizeObject), targets: normalizeTargets(targets), ...(cables ? {cablePlan: cables} : {})};
 }
 
@@ -29,7 +30,7 @@ export function readPlan(value) {
   if (value?.v !== 1 || !Array.isArray(value.fixtures) || !Array.isArray(value.overlays)) throw Error("Der übertragene Plan ist ungültig.");
   const {width, depth, height} = normalizeRoom(value.room), cables = normalizeCablePlan(value.cablePlan);
   return {v: 1, name: String(value.name ?? "").slice(0, 60), room: {width, depth, height},
-    fixtures: value.fixtures.filter(item => typeof item?.id === "string").slice(0, 600).map(item => ({...item, ...geometry(item), name: String(item.name ?? "").slice(0, 60)})),
+    fixtures: value.fixtures.filter(item => typeof item?.id === "string").slice(0, 600).map(item => ({...item, ...geometry(item), name: String(item.name ?? "").slice(0, 60), plugs: normalizePlugs(item.plugs) ?? undefined})),
     overlays: value.overlays.slice(0, 300).map(normalizeObject), targets: normalizeTargets(value.targets), ...(cables ? {cablePlan: cables} : {})};
 }
 

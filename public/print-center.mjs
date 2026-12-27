@@ -3,7 +3,7 @@ import {recordHistory} from "./history.mjs";
 import {attachIcon} from "./icons.mjs";
 import {createCalibrationLabel} from "./label-model.mjs";
 import {mountLabelEditor} from "./label-editor.mjs";
-import {composePrintReport, createPrintSources, matchPrintRow, selectPrintRows, sourceSelection} from "./print-sources.mjs";
+import {composePrintReport, createPrintSources, matchPrintRow, planLabelFields, selectPrintRows, sourceSelection} from "./print-sources.mjs";
 import {createPrintOutput, normalizePrintOptions, paperSizes, parsePageRange, printOutputHtml, renderPrintDocument} from "./print-document.mjs";
 
 const preferencesKey = "lichtregie-print-center-v1";
@@ -333,6 +333,7 @@ export function mountPrintCenter(container, {getData, getInventory, loadQr, getL
   const editor = mountLabelEditor(editorPane, {
     loadAssets: () => inventoryLoading ?? getInventory?.(), loadQr, getLogo,
     getFixtures: () => (data?.state ?? data)?.fixtures ?? [],
+    getPlanCables: () => planLabelFields(data?.state ?? data),
     onPrint: ({labels}) => {
       if (!dialog.open || sourceId !== "labels" || !activeEditor || !Array.isArray(labels) || !labels.length) return;
       labelItems = labels;
@@ -410,7 +411,7 @@ export function mountPrintCenter(container, {getData, getInventory, loadQr, getL
     activeEditor = true;
     updateVisibility();
     cancelPreview();
-    const opening = editor.open({assetId:options.assetId, assets:options.assets, preserve:options.preserve});
+    const opening = editor.open({assetId:options.assetId, assetIds:options.labelIds, template:options.labelTemplate, assets:options.assets, preserve:options.preserve});
     Promise.resolve(opening).catch(error => notify(error.message));
   }
 

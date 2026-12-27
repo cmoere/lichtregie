@@ -248,3 +248,13 @@
 #lps .pgb-plan-layers > div > .pgb-plan-layer-list { display:grid; gap:6px; } #lps .pgb-plan-layers > div > .pgb-plan-layer-list + .pgb-plan-layer-list { border-top:1px solid var(--hairline); padding-top:8px; font-size:12px; }
 /* The side panel scrolls by itself, so that the plan stays in sight. */
 @media (min-width:1000px) { #lps .pgb-room-inspector, .plan-work > .plan-inspector { align-self:start; position:sticky; top:0; max-height:max(420px,calc(100dvh - 300px)); overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; } .plan-work > .plan-inspector { top:calc(var(--menu-height,56px) + 8px); max-height:calc(100dvh - var(--menu-height,56px) - 24px); } }
+/* Documented connectors are locked; lengths go in steps. */
+.pgb-plug.is-locked { opacity:1 !important; color:inherit !important; cursor:default; background:transparent !important; border:1px dashed var(--hairline,var(--line,#8888)) !important; box-shadow:none !important; } .pgb-plug.is-locked::after { content:none !important; }
+.pgb-lock-icon { width:15px; height:15px; flex:none; margin-inline-start:auto; fill:none; stroke:currentColor; stroke-width:1.5; opacity:.8; }
+.pgb-plug-note { font-size:11.5px; opacity:.75; }
+.pgb-length-field { display:grid; gap:4px; } .pgb-length-steps { display:grid; grid-template-columns:36px minmax(0,1fr) 36px; gap:4px; } .pgb-length-steps button { padding:0 !important; min-width:0; font-size:17px; } .pgb-length-steps select, .pgb-length-field > input { width:100%; min-width:0; box-sizing:border-box; }
+.pgb-jacks { display:grid; gap:6px; padding:8px 10px; border:1px dashed var(--hairline,var(--line,#8884)); border-radius:8px; font-size:12.5px; }
+.pgb-jacks dl { display:grid; grid-template-columns:auto minmax(0,1fr); gap:4px 12px; margin:0; align-items:center; } .pgb-jacks dt { opacity:.75; } .pgb-jacks dd { margin:0; display:flex; flex-wrap:wrap; gap:3px 10px; }
+.pgb-jack { display:inline-flex; align-items:center; gap:6px; }
+.pgb-form-list { margin:0 0 6px; padding-inline-start:18px; max-height:220px; overflow:auto; font-size:13px; }
+.pgb-stock-lost { margin:0; padding-inline-start:9px; border-inline-start:4px solid #ffb020; line-height:1.4; }

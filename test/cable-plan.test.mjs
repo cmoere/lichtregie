@@ -111,7 +111,7 @@ test("Kabel, Steckdosen und Leistungen bleiben im Projekt; ältere Projekte blei
 
 test("Die Packliste zählt übliche Längen je Kabelart", () => {
   const ends = cableEnds(scene([lamp("a", 1, 1), lamp("b", 4, 1), lamp("c", 7, 1)], []));
-  assert.deepEqual(shoppingList(links(emptyPlan(), "dmx", ["f:a", "f:b"], ["f:b", "f:c"]), ends, room), [{type: "dmx", length: 5, count: 2}]);
+  assert.deepEqual(shoppingList(links(emptyPlan(), "dmx", ["f:a", "f:b"], ["f:b", "f:c"]), ends, room).map(({ids: _ids, ...row}) => row), [{type: "dmx", length: 5, count: 2}]);
   assert.equal(fixtureHeight({x: 10, y: 10, z: 3}, room, []), 3);
 });
 
@@ -167,7 +167,7 @@ test("Feste Gerätekabel verkürzen das Zusatzkabel, Stecker stehen auf der Pack
   assert.ok(!texts(changeCable(plan, plan.cables[0].id, {length: 3}), ends).some(text => /zu kurz/.test(text)), "3 m und 1,5 m fest reichen für 4 m");
   plan = {...plan, cables: [{...plan.cables[0], plugs: {from: "schuko", to: "powerconIn"}}, {...plan.cables[1], plugs: {from: "powerconIn", to: "schuko", mitte: "x"}}].map(normalizeCable)};
   plan = changeCable(changeCable(plan, plan.cables[0].id, {length: 5}), plan.cables[1].id, {length: 5});
-  assert.deepEqual(shoppingList(plan, ends, room), [{type: "power", length: 5, count: 2, plugs: {from: "powerconIn", to: "schuko"}}], "Richtung ist egal");
+  assert.deepEqual(shoppingList(plan, ends, room).map(({ids: _ids, ...row}) => row), [{type: "power", length: 5, count: 2, plugs: {from: "powerconIn", to: "schuko"}}], "Richtung ist egal");
   assert.equal(plugPair({from: "schuko", to: "powerconIn"}), "Schuko → powerCON blau (Eingang)");
   assert.equal(normalizeCable({...plan.cables[0], plugs: {from: "constructor", to: "unbekannt"}}).plugs, undefined);
   for (const type of ["dmx", "power", "network", "audio", "video", "usb", "other"]) assert.ok(plugsFor(type).length >= 5, type);

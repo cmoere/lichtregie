@@ -2,6 +2,7 @@
 // maths; nothing here touches scenes or the DMX output. Cables hang on fixtures ("f:<id>") and
 // room objects ("o:<object id>"); bends are percent of the room like every other plan position.
 import {cablePlugs} from "./cable-plugs.mjs";
+import {sheetWatts} from "./device-plugs.mjs";
 import {cableLegs, cableRoutes, cableWays, legPath, routeCable, routeKinds} from "./cable-ways.mjs";
 import {normalizeObject, normalizeRoom, objectKinds, objectMeters} from "./room-model.mjs";
 
@@ -37,6 +38,7 @@ export const connectable = item => {
 };
 
 const idPattern = /^[A-Za-z0-9_-]{1,64}$/;
+const assetPattern = /^[A-HJ-NP-Z2-9]{16}$/;
 const refPattern = /^[fo]:[A-Za-z0-9_-]{1,80}$/;
 const within = (value, min, max) => Number.isFinite(value) && value >= min && value <= max;
 const share = value => Math.round(Math.min(100, Math.max(0, value)) * 1000) / 1000;
@@ -51,7 +53,7 @@ export function normalizeCable(value) {
   const laid = item => ({...(cableWays[item?.way] ? {way: item.way} : {}), ...(within(item?.z, 0, 60) ? {z: cents(item.z)} : {})});
   const ways = Array.from({length: points.length + 1}, (_, index) => { const own = laid(value.ways?.[index]); return Object.keys(own).length ? own : null; });
   return {id: value.id, type: value.type, name: text(value.name, 30) || cableTypes[value.type].letter, from: value.from, to: value.to, points,
-    ...laid(value), ...(ways.some(Boolean) ? {ways} : {}), ...(within(value.length, 0.1, 1000) ? {length: cents(value.length)} : {}), ...(Object.keys(plugs).length ? {plugs} : {}), ...(note ? {note} : {})};
+    ...laid(value), ...(ways.some(Boolean) ? {ways} : {}), ...(within(value.length, 0.1, 1000) ? {length: cents(value.length)} : {}), ...(assetPattern.test(value.asset?.id ?? "") && text(value.asset.label, 32) ? {asset: {id: value.asset.id, label: text(value.asset.label, 32)}} : {}), ...(Object.keys(plugs).length ? {plugs} : {}), ...(note ? {note} : {})};
 }
 
 const refs = value => [...new Set((Array.isArray(value) ? value : []).filter(item => refPattern.test(item)))].slice(0, 1000);
@@ -65,6 +67,9 @@ export function normalizeCablePlan(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const seen = new Set();
   const cables = (Array.isArray(value.cables) ? value.cables : []).slice(0, cableLimit).map(normalizeCable).filter(cable => cable && !seen.has(cable.id) && seen.add(cable.id));
+  // One cable of the inventory can only be in one place.
+  const taken = new Set();
+  cables.forEach((cable, index) => { if (!cable.asset) return; if (taken.has(cable.asset.id)) { const {asset: _asset, ...rest} = cable; cables[index] = rest; } taken.add(cable.asset.id); });
   const watts = Object.fromEntries(Object.entries(value.watts && typeof value.watts === "object" ? value.watts : {}).filter(([ref, amount]) => refPattern.test(ref) && within(amount, 1, 100000)).slice(0, 1000).map(([ref, amount]) => [ref, Math.round(amount)]));
   const free = {dmx: refs(value.free?.dmx), power: refs(value.free?.power)};
   const leads = Object.fromEntries(Object.entries(value.leads && typeof value.leads === "object" ? value.leads : {}).filter(([ref, list]) => refPattern.test(ref) && Array.isArray(list)).slice(0, 1000).map(([ref, list]) => [ref, list.slice(0, 8).map(normalizeLead).filter(Boolean)]).filter(([, list]) => list.length));
@@ -97,7 +102,7 @@ export function cableEnds({room: roomValue, fixtures = [], overlays = [], height
     ends.set(`o:${item.id}`, {ref: `o:${item.id}`, key: `o:${index}`, name: item.name || objectKinds[item.kind].label, kind: item.kind, x: m.cx, y: m.cy, z: m.z + Math.min(m.h / 2, 1.2),
       circuit: item.circuit ?? "", amps: item.amps ?? null, outlets: item.outlets ?? null});
   });
-  for (const fixture of fixtures) ends.set(`f:${fixture.id}`, {ref: `f:${fixture.id}`, key: `f:${fixture.id}`, name: fixture.name, short: fixture.short || "", fixture: true, universe: fixture.universe ?? null, watts: fixture.watts ?? null,
+  for (const fixture of fixtures) ends.set(`f:${fixture.id}`, {ref: `f:${fixture.id}`, key: `f:${fixture.id}`, name: fixture.name, short: fixture.short || "", fixture: true, universe: fixture.universe ?? null, watts: fixture.watts ?? null, plugs: fixture.plugs ?? null,
     x: (fixture.x ?? 50) / 100 * room.width, y: (fixture.y ?? 50) / 100 * room.depth, z: heightOf(fixture)});
   // Ducts, trays and trusses belong to the same picture of the room.
   ends.routes = cableRoutes(overlays, room);
@@ -147,6 +152,60 @@ export function fixedLeads(plan) {
   }
   leadCache.set(plan, map);
   return map;
+}
+/** Connectors that belong to an object of the plan; only a suggestion, sockets differ from country to country. */
+const naturalPlug = (end, type) => type === "network" ? ["networkSocket", "networkSwitch", "router"].includes(end?.kind) ? "rj45" : undefined
+  : type !== "power" ? undefined : ["powerSocket", "floorSocket", "multiSocket"].includes(end?.kind) ? "schuko" : end?.kind === "ceeSocket" ? {16: "cee16", 32: "cee32", 63: "cee63"}[end.amps] : undefined;
+/** Which end of every cable is nearer to the supply or the DMX source: Map cable id → "from" | "to". */
+function sourceEnds(cables, ends) {
+  const links = neighbours(cables), distance = new Map(), queue = [];
+  for (const ref of links.keys()) if (!ends.get(ref)?.fixture) { distance.set(ref, 0); queue.push(ref); }
+  while (queue.length) { const ref = queue.shift(); for (const {to} of links.get(ref)) if (!distance.has(to)) { distance.set(to, distance.get(ref) + 1); queue.push(to); } }
+  return new Map(cables.map(({id, from, to}) => [id, (distance.get(to) ?? Infinity) < (distance.get(from) ?? Infinity) ? "to" : "from"]));
+}
+/** A flat Euro plug goes into a Schuko coupling, so an ordinary Schuko extension is the right cable. */
+const extensionFor = {euro: "schuko"};
+const documentCache = new WeakMap();
+/**
+ * The plan as it is with the data of the devices: documented connectors and fixed cables are filled in.
+ * Only for showing, checking and printing – the stored plan keeps what was entered by hand.
+ * documented: Map cable id → {from, to}: {options (list), locked, none} for ends with documented data.
+ */
+export function documentPlan(plan, ends) {
+  const known = documentCache.get(plan);
+  if (known?.ends === ends) return known.result;
+  const leads = {...plan.leads}, documented = new Map();
+  for (const {ref, plugs} of ends.values()) if (plugs?.lead) {
+    const own = leads[ref] ?? [], entered = own.find(({type}) => type === "power")?.plug, plug = plugs.lead.plug ?? entered;
+    leads[ref] = [{type: "power", length: plugs.lead.length, ...(plug ? {plug} : {}), documented: true, open: !plugs.lead.plug}, ...own.filter(({type}) => type !== "power")];
+  }
+  const near = new Map(["dmx", "power"].flatMap(type => [...sourceEnds(plan.cables.filter(cable => cable.type === type), ends)]));
+  const cables = plan.cables.map(cable => {
+    const sides = {}, plugs = {...cable.plugs};
+    for (const side of ["from", "to"]) {
+      const end = ends.get(cable[side]);
+      if (!near.has(cable.id) || !end?.fixture) { plugs[side] ??= naturalPlug(end, cable.type); continue; }
+      const incoming = near.get(cable.id) !== side, lead = cable.type === "power" && incoming ? leads[end.ref]?.find(item => item.documented) : null;
+      const options = lead ? lead.plug ? [extensionFor[lead.plug] ?? lead.plug] : undefined : end.plugs?.[cable.type]?.[incoming ? "in" : "out"];
+      if (!options) {
+        // A fixed cable entered by hand: the extension has to fit its connector.
+        const own = cable.type === "power" && incoming ? leads[end.ref]?.find(item => item.type === "power")?.plug : null;
+        if (own) plugs[side] ??= extensionFor[own] ?? own;
+        continue;
+      }
+      sides[side] = {options, locked: options.length === 1, none: !options.length, incoming, ...(lead ? {lead: lead.plug} : {})};
+      if (options.length) plugs[side] = options.length === 1 ? options[0] : options.includes(plugs[side]) ? plugs[side] : undefined;
+    }
+    // 3 and 5 pins side by side: what fits the other end is taken.
+    for (const [side, other] of [["from", "to"], ["to", "from"]]) if (sides[side]?.options.length > 1 && !plugs[side] && sides[side].options.includes(plugs[other])) plugs[side] = plugs[other];
+    for (const side of ["from", "to"]) if (!plugs[side]) delete plugs[side];
+    if (sides.from || sides.to) documented.set(cable.id, sides);
+    const {plugs: _plugs, ...rest} = cable;
+    return Object.keys(plugs).length ? {...rest, plugs} : rest;
+  });
+  const result = {...plan, cables, ...(Object.keys(leads).length ? {leads} : {}), documented};
+  documentCache.set(plan, {ends, result});
+  return result;
 }
 /** What is needed: way plus reserve, less the fixed cables of the devices, and the next usual length. options: reserve or the whole plan. */
 export function cableLength(cable, ends, room, options = defaultReserve) {
@@ -318,6 +377,12 @@ export function checkPlan(plan, ends, room) {
     if (missing.length) tell("warning", `Ohne DMX-Kabel: ${names(missing.map(({ref}) => label(ref)))}.`, missing.map(({ref}) => ref));
   }
 
+  const jacks = {"dmx-in": "DMX-Eingang", "dmx-out": "DMX-Ausgang", "power-in": "Stromeingang", "power-out": "Stromausgang"};
+  for (const cable of plan.cables) for (const side of ["from", "to"]) {
+    const known = plan.documented?.get(cable.id)?.[side];
+    if (known?.none) tell("error", `${ends.get(cable[side]).name} hat laut Gerätedaten keinen ${jacks[`${cable.type}-${known.incoming ? "in" : "out"}`]}, im Plan hängt dort Kabel ${cable.name}.`, [], [cable]);
+  }
+
   const power = plan.cables.filter(cable => cable.type === "power");
   if (power.length) {
     const links = neighbours(power), {rows, owner} = circuits(plan, ends);
@@ -334,7 +399,7 @@ export function checkPlan(plan, ends, room) {
   return found.sort((a, b) => order[a.level] - order[b.level]);
 }
 
-/** Cables to pack: [{type, length, count, plugs}] in usual lengths, own lengths count as entered. */
+/** Cables to pack: [{type, length, count, plugs, ids of the cables}] in usual lengths, own lengths count as entered. */
 export function shoppingList(plan, ends, room) {
   const rows = new Map();
   for (const cable of plan.cables) {
@@ -343,7 +408,7 @@ export function shoppingList(plan, ends, room) {
     if (!length) continue;
     // Schuko → powerCON is the same cable as powerCON → Schuko.
     const {from = "", to = ""} = cable.plugs ?? {}, plugs = to && (!from || to < from) ? {from: to, to: from} : {from, to}, key = [cable.type, length, plugs.from, plugs.to].join("|");
-    rows.set(key, {type: cable.type, length, count: (rows.get(key)?.count ?? 0) + 1, ...(from || to ? {plugs} : {})});
+    rows.set(key, {type: cable.type, length, count: (rows.get(key)?.count ?? 0) + 1, ids: [...(rows.get(key)?.ids ?? []), cable.id], ...(from || to ? {plugs} : {})});
   }
   return [...rows.values()].sort((a, b) => cableTypeIds.indexOf(a.type) - cableTypeIds.indexOf(b.type) || a.length - b.length);
 }
@@ -396,5 +461,5 @@ export const withId = item => item.id ? item : normalizeObject({...item, id: new
 export function documentedWatts(fixture) {
   const value = fixture.definition?.physical?.find(({label}) => /^(?:Leistung|Leistungsaufnahme|Power(?: consumption)?)$/i.test(label))?.value.match(/^(\d+(?:[.,]\d+)?)\s*W$/i)?.[1];
   const watts = value ? Number(value.replace(",", ".")) : NaN;
-  return within(watts, 1, 100000) ? Math.round(watts) : null;
+  return within(watts, 1, 100000) ? Math.round(watts) : sheetWatts(fixture.definition);
 }

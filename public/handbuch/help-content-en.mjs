@@ -131,6 +131,18 @@ export default {
           "For both ends of each cable you choose the connector from pictures, for example XLR, Schuko, powerCON, CEE or RJ45. “Use for all cables of this type” sets it everywhere. If a device has a permanently attached cable, click the device and choose “+ Fixed cable on the device …”. Enter length and connector, and for two cables input and output. One click applies this to identical devices. The fixed cable appears in the plan and is deducted from the length needed. If it is long enough by itself, no extra cable is on the packing list."
         ],
         [
+          "Connectors from the device data",
+          "If the fixture profile or data sheet says which connectors a device has, PGB Light enters them in the cable plan by itself. These fields show a lock and cannot be changed there. If a device has 3-pin and 5-pin XLR sockets, you choose between the two. Whatever is not documented can still be chosen freely. If your device is built differently, press “Duplicate device and change connectors …”. This creates your own copy in the fixture library, if you like for all identical devices at once. DMX address, scenes and effects stay the same. In the fixture library, the connectors of your own devices are under “Technology and pixels”."
+        ],
+        [
+          "Cable length and inventory",
+          "Choose the length with − and + in usual steps, or with “Other length …”. Under “Cable from the inventory” you assign a real cable to the plan. The list first shows what fits in kind, length and connectors, and says why the others do not. With nothing selected, the right side shows under “Inventory” how many cables you already have and what is still missing. “Assign matching cables” distributes the stock in one go. “Add these cables to the inventory …” adds missing cables with ID, length and connectors."
+        ],
+        [
+          "Cable labels",
+          "“Cable labels …” opens the label editor with all assigned cables and the template “Cable in the plan (start and destination)”. The label shows the inventory ID, the name in the plan, the length, start, destination and the QR code. Two labels per cable are preset, one for each end. Change size and layout as with any other label. After scanning, the inventory also shows where the cable is in the plan."
+        ],
+        [
           "Cable plan: hints, packing list and printing",
           "For a socket you enter circuit and fuse, for a fixture its power. With nothing selected, the right side shows what is missing or does not fit: devices without power or DMX, cables that are too short, too many devices on one DMX line, overloaded circuits. “Suggest DMX wiring” draws the DMX cables from the interface along a short route. “Print cable plan …” produces the plan, the cable list and the packing list. The cable plan is planning only and does not change the DMX output. The electrical installation is checked by a qualified electrician."
         ],
