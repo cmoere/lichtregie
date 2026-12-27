@@ -6,6 +6,195 @@
   ],
   "versions": [
     {
+      "line": "0.35",
+      "builds": [
+        {
+          "version": "0.35.0",
+          "releaseDate": "2026-12-27",
+          "overview": {
+            "label": {
+              "de": "Kabelplan, Inventarkabel und 180 Tage Änderungshistorie",
+              "en": "Cable plan, inventory cables and 180 days of change history"
+            },
+            "text": {
+              "de": "Auf der neuen Seite „Bühne und Kabel“ planst du Steckdosen, Kabel und Kabelwege in der App und im Web. Jede Änderung steht 180 Tage lang in der Historie. Projekte, Geräte, Szenen und Werte bleiben erhalten.",
+              "en": "On the new page “Stage and cables” you plan sockets, cables and cable routes in the app and on the web. Every change is kept in the history for 180 days. Projects, fixtures, scenes and values are kept."
+            }
+          },
+          "sections": {
+            "new": [
+              {
+                "label": {
+                  "de": "Kabelplan",
+                  "en": "Cable plan"
+                },
+                "text": {
+                  "de": "Wähle eine Kabelart und klicke nacheinander auf zwei Geräte. PGB Light berechnet die Länge, zeigt fehlende oder zu kurze Kabel, zu volle DMX-Linien und überlastete Stromkreise und erstellt eine Packliste. Der Plan ändert nichts an der DMX-Ausgabe.",
+                  "en": "Choose a kind of cable and click two devices one after the other. PGB Light works out the length, shows missing or short cables, crowded DMX lines and overloaded circuits, and makes a packing list. The plan does not change the DMX output."
+                }
+              },
+              {
+                "label": {
+                  "de": "Steckdosen, Verteiler und Kabelwege",
+                  "en": "Sockets, distributors and cable routes"
+                },
+                "text": {
+                  "de": "Kabelkanal, Traverse, Wand, Decke, Boden und Kabelbrücke: Kabel rasten auf Kabelwege ein und laufen darin entlang. Jede Verlegung hat ihre eigene Linie.",
+                  "en": "Cable duct, truss, wall, ceiling, floor and cable ramp: cables snap onto routes and run along them. Every kind of laying has its own line."
+                }
+              },
+              {
+                "label": {
+                  "de": "Stecker aus den Gerätedaten",
+                  "en": "Connectors from the device data"
+                },
+                "text": {
+                  "de": "Belegte Stecker und feste Gerätekabel trägt PGB Light selbst ein und sperrt sie. Ist dein Gerät anders, duplizierst du es und änderst die Stecker. Alles andere wählst du aus Bildern.",
+                  "en": "PGB Light enters documented connectors and fixed device cables by itself and locks them. If your device is different, duplicate it and change the connectors. Everything else is chosen from pictures."
+                }
+              },
+              {
+                "label": {
+                  "de": "Kabel aus dem Inventar",
+                  "en": "Cables from the inventory"
+                },
+                "text": {
+                  "de": "Ordne dem Plan echte Kabel zu und sieh sofort, was noch fehlt. Fehlende Kabel legst du mit einem Knopf im Inventar an.",
+                  "en": "Assign real cables to the plan and see at once what is missing. Missing cables are added to the inventory with one button."
+                }
+              },
+              {
+                "label": {
+                  "de": "Kabeletiketten",
+                  "en": "Cable labels"
+                },
+                "text": {
+                  "de": "Etiketten mit Kennung, QR-Code, Länge, Start und Ziel druckst du über den vorhandenen Etiketteneditor.",
+                  "en": "Print labels with ID, QR code, length, start and destination in the existing label editor."
+                }
+              },
+              {
+                "label": {
+                  "de": "Bühne und Kabel im Web",
+                  "en": "Stage and cables on the web"
+                },
+                "text": {
+                  "de": "Lade den Plan hoch und bearbeite ihn am Tablet oder Handy. Änderungen übernimmst du erst nach deiner Bestätigung ins Projekt.",
+                  "en": "Upload the plan and edit it on a tablet or phone. Changes only reach the project after you confirm them."
+                }
+              },
+              {
+                "label": {
+                  "de": "Einfacher anmelden",
+                  "en": "Easier sign-in"
+                },
+                "text": {
+                  "de": "Auf der Webseite meldest du dich mit „Mit PGB Light Software anmelden“ oder mit Benutzername und Passwort an.",
+                  "en": "On the website, sign in with “Sign in with the PGB Light software” or with user name and password."
+                }
+              },
+              {
+                "label": {
+                  "de": "Änderungshistorie über 180 Tage",
+                  "en": "Change history for 180 days"
+                },
+                "text": {
+                  "de": "Unter Mehr → Änderungshistorie stehen Änderungen an Projekten, Geräten, Lichtpult, Bühne, Kabeln, Gerätebibliothek und Einstellungen mit Person, Zeitpunkt, altem und neuem Wert. Auch der Online-Plan zeigt, wer was geändert hat.",
+                  "en": "More → Change history lists changes to projects, fixtures, lighting desk, stage, cables, fixture library and settings with person, time, old and new value. The online plan also shows who changed what."
+                }
+              },
+              {
+                "label": {
+                  "de": "Frühere Projektstände",
+                  "en": "Earlier project versions"
+                },
+                "text": {
+                  "de": "Öffne einen früheren Stand als Kopie. Auch gelöschte Projekte lassen sich so zurückholen.",
+                  "en": "Open an earlier version as a copy. Deleted projects can be brought back this way as well."
+                }
+              }
+            ],
+            "improved": [
+              {
+                "label": {
+                  "de": "Eine Seite für Bühne und Kabel",
+                  "en": "One page for stage and cables"
+                },
+                "text": {
+                  "de": "Geräte, Objekte, Strom und Kabel bearbeitest du jetzt auf derselben Seite. Der bisherige Menübereich „Infrastruktur“ entfällt.",
+                  "en": "You now edit fixtures, objects, power and cables on the same page. The former menu section “Infrastructure” is gone."
+                }
+              },
+              {
+                "label": {
+                  "de": "Historie im Inventar",
+                  "en": "History in the inventory"
+                },
+                "text": {
+                  "de": "Sie zeigt alle Vorgänge statt nur der letzten 100, bei neuen Bearbeitungen mit altem und neuem Wert.",
+                  "en": "It shows all actions instead of only the last 100, new edits with the old and the new value."
+                }
+              },
+              {
+                "label": {
+                  "de": "Verlauf leeren entfällt",
+                  "en": "Clear history removed"
+                },
+                "text": {
+                  "de": "Einträge verschwinden nach 180 Tagen von selbst. Dein bisheriger Verlauf wird übernommen.",
+                  "en": "Entries disappear by themselves after 180 days. Your existing history is carried over."
+                }
+              }
+            ],
+            "known": [
+              {
+                "label": {
+                  "de": "Historie beginnt mit dieser Version",
+                  "en": "History starts with this version"
+                },
+                "text": {
+                  "de": "Alte und neue Werte werden erst ab 0.35.0 aufgezeichnet.",
+                  "en": "Old and new values are only recorded from 0.35.0 on."
+                }
+              },
+              {
+                "label": {
+                  "de": "Nicht jeder Stecker ist belegt",
+                  "en": "Not every connector is documented"
+                },
+                "text": {
+                  "de": "Fehlen Angaben in den Gerätedaten, wählst du den Stecker selbst. Vergleiche belegte Stecker einmal mit deinem Gerät.",
+                  "en": "If the device data has no details, choose the connector yourself. Compare documented connectors with your device once."
+                }
+              }
+            ],
+            "practice": [
+              {
+                "label": {
+                  "de": "Namen eintragen",
+                  "en": "Enter your name"
+                },
+                "text": {
+                  "de": "Trage auf jedem Computer unter Einstellungen deinen Namen ein, damit in der Historie steht, wer etwas geändert hat.",
+                  "en": "Enter your name under Settings on every computer so that the history shows who changed something."
+                }
+              },
+              {
+                "label": {
+                  "de": "Strom fachlich prüfen lassen",
+                  "en": "Have the power checked"
+                },
+                "text": {
+                  "de": "Die Stromkreise im Plan sind ein Überschlag. Die elektrische Anlage prüft eine Elektrofachkraft.",
+                  "en": "The circuits in the plan are an estimate. A qualified electrician checks the electrical installation."
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
       "line": "0.34",
       "builds": [
         {
