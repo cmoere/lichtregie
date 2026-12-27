@@ -6,6 +6,135 @@
   ],
   "versions": [
     {
+      "line": "0.36",
+      "builds": [
+        {
+          "version": "0.36.0",
+          "releaseDate": "2026-12-27",
+          "overview": {
+            "label": {
+              "de": "Über 630 einfarbige Objekte mit Versionen",
+              "en": "More than 630 single-colour objects with versions"
+            },
+            "text": {
+              "de": "Alle Objekte sind jetzt einfarbig, viele gibt es in mehreren Versionen. Die Einstellungen öffnen sich als eigenes Fenster. Projekte, Geräte, Szenen und Werte bleiben erhalten.",
+              "en": "All objects now have a single colour and many come in several versions. The settings open in a window of their own. Projects, fixtures, scenes and values are kept."
+            }
+          },
+          "sections": {
+            "new": [
+              {
+                "label": {
+                  "de": "379 neue Objekte",
+                  "en": "379 new objects"
+                },
+                "text": {
+                  "de": "Dazu gehören Stadtbahn, Dampflok, Tiere, Kapelle, Bundeslade, Gerüst, Leitern, Regietisch, Marktstand und Familie. Insgesamt sind es 638, alle mit 3D-Körper.",
+                  "en": "They include a tram, a steam locomotive, animals, a chapel, the Ark of the Covenant, scaffolding, ladders, a control table, a market stall and a family. There are 638 in total, all with a 3D body."
+                }
+              },
+              {
+                "label": {
+                  "de": "Versionen eines Objekts",
+                  "en": "Versions of an object"
+                },
+                "text": {
+                  "de": "Die blaue Zahl auf einem Objekt klappt seine Versionen auf, zum Beispiel Holzstuhl, Klappstuhl und Bürostuhl. Auf der Bühne wechselst du rechts unter „Version“. Ort, Drehung, Farbe und eigene Größe bleiben. Das geht auch unter „Bühne und Kabel“ und im Web.",
+                  "en": "The blue number on an object unfolds its versions, for example wooden chair, folding chair and office chair. On the stage, switch under “Version” on the right. Place, rotation, colour and your own size stay. This also works under “Stage and cables” and on the web."
+                }
+              },
+              {
+                "label": {
+                  "de": "37 weitere Stecker",
+                  "en": "37 more connectors"
+                },
+                "text": {
+                  "de": "Die Auswahl umfasst jetzt 72 Stecker mit Bild.",
+                  "en": "The choice now covers 72 connectors with pictures."
+                }
+              },
+              {
+                "label": {
+                  "de": "Ladebild beim Start",
+                  "en": "Loading screen at start"
+                },
+                "text": {
+                  "de": "Beim Öffnen zeigt PGB Light ein bewegtes Ladebild, bis alles bereit ist.",
+                  "en": "PGB Light shows an animated loading screen until everything is ready."
+                }
+              }
+            ],
+            "improved": [
+              {
+                "label": {
+                  "de": "Alle Objekte einfarbig",
+                  "en": "All objects in a single colour"
+                },
+                "text": {
+                  "de": "Jedes Objekt ist grau mit Licht und Schatten. Eine Farbe, die du wählst, färbt das ganze Objekt. Das gilt in 2D, 3D, im Web und im Druck.",
+                  "en": "Every object is grey with light and shade. A colour you choose applies to the whole object. This goes for 2D, 3D, the web and print."
+                }
+              },
+              {
+                "label": {
+                  "de": "Figuren im Lichtpult",
+                  "en": "Figures in the lighting desk"
+                },
+                "text": {
+                  "de": "Personen, Instrumente und Technik sind richtige Körper statt flacher Umrisse.",
+                  "en": "People, instruments and equipment are real bodies instead of flat outlines."
+                }
+              },
+              {
+                "label": {
+                  "de": "Einstellungen als Fenster",
+                  "en": "Settings in a window"
+                },
+                "text": {
+                  "de": "Alle Einstellungen stehen geordnet in einem eigenen Fenster.",
+                  "en": "All settings are arranged in a window of their own."
+                }
+              },
+              {
+                "label": {
+                  "de": "Kein Markieren mit der Maus",
+                  "en": "No selecting with the mouse"
+                },
+                "text": {
+                  "de": "Beim Ziehen mit der Maus werden Texte und Bilder der Oberfläche nicht mehr markiert.",
+                  "en": "Dragging the mouse no longer selects texts and pictures of the interface."
+                }
+              }
+            ],
+            "known": [
+              {
+                "label": {
+                  "de": "Ältere Projekte sehen anders aus",
+                  "en": "Older projects look different"
+                },
+                "text": {
+                  "de": "Objekte ohne eigene Farbe erscheinen jetzt grau. Ort und Größe bleiben gleich.",
+                  "en": "Objects without a colour of their own now appear grey. Place and size stay the same."
+                }
+              }
+            ],
+            "practice": [
+              {
+                "label": {
+                  "de": "Wichtige Objekte einfärben",
+                  "en": "Colour important objects"
+                },
+                "text": {
+                  "de": "Gib Objekten, die auffallen sollen, unter „Farbe“ eine eigene Farbe.",
+                  "en": "Give objects that should stand out a colour of their own under “Colour”."
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
       "line": "0.35",
       "builds": [
         {
