@@ -9,6 +9,80 @@
       "line": "0.34",
       "builds": [
         {
+          "version": "0.34.1",
+          "releaseDate": "2026-12-27",
+          "overview": {
+            "label": {
+              "de": "DMX-Modus richtigstellen",
+              "en": "Correct the DMX mode"
+            },
+            "text": {
+              "de": "Steht ein Scheinwerfer im Patch auf einem Modus, in dem Szenen ihn nicht steuern können, fragt PGB Light beim DMX-Start nach dem richtigen Modus und stellt ihn um.",
+              "en": "If a fixture is patched in a mode that scenes cannot control, PGB Light asks for the right mode when DMX starts and switches it."
+            }
+          },
+          "sections": {
+            "new": [
+              {
+                "label": {
+                  "de": "Hilfe bei falschem DMX-Modus",
+                  "en": "Help with a wrong DMX mode"
+                },
+                "text": {
+                  "de": "Die Rückfrage fasst gleiche Geräte zusammen, zum Beispiel P21 und P24 im 2-Kanal-Modus. Passende Werte, Startadressen und Szenen bleiben erhalten, die Umstellung lässt sich im Patch rückgängig machen.",
+                  "en": "The question covers identical fixtures together, for example P21 and P24 in 2-channel mode. Matching values, start addresses and scenes are kept, and the change can be undone in the patch."
+                }
+              }
+            ],
+            "fixed": [
+              {
+                "label": {
+                  "de": "Helligkeit nach einem Moduswechsel",
+                  "en": "Brightness after a mode change"
+                },
+                "text": {
+                  "de": "Geräte aus einem Lightkey-Projekt folgen nach dem Wechsel in einen Modus ohne Dimmerkanal wieder der Helligkeit und dem Master. Bisher blieb dort die alte Kanalzuordnung bestehen.",
+                  "en": "Fixtures from a Lightkey project follow brightness and master again after switching to a mode without a dimmer channel. Previously the old channel assignment stayed in place."
+                }
+              },
+              {
+                "label": {
+                  "de": "Name in der Fehlermeldung",
+                  "en": "Name in the error message"
+                },
+                "text": {
+                  "de": "Bei mehreren gleichen Geräten nennt die Meldung jetzt das richtige Gerät.",
+                  "en": "With several identical fixtures, the message now names the right one."
+                }
+              }
+            ],
+            "improved": [
+              {
+                "label": {
+                  "de": "Modusauswahl",
+                  "en": "Mode selection"
+                },
+                "text": {
+                  "de": "Beim Bearbeiten eines Geräts steht die Kanalzahl vorn, zum Beispiel „8 Kanäle · Modus 4“.",
+                  "en": "When editing a fixture, the channel count comes first, for example “8 Kanäle · Modus 4”."
+                }
+              }
+            ],
+            "practice": [
+              {
+                "label": {
+                  "de": "Modus am Gerät vergleichen",
+                  "en": "Compare the mode on the fixture"
+                },
+                "text": {
+                  "de": "Der gewählte Modus muss mit der Einstellung im Menü des Scheinwerfers übereinstimmen. Prüfe danach Farbe, Helligkeit und Dauerlicht einmal am Gerät.",
+                  "en": "The selected mode must match the setting in the fixture's menu. Then check colour, brightness and steady light on the fixture once."
+                }
+              }
+            ]
+          }
+        },
+        {
           "version": "0.34.0",
           "releaseDate": "2026-12-26",
           "overview": {

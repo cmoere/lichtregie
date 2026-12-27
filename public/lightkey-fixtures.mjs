@@ -79,6 +79,21 @@ export function mapFromMode(mode) {
   return map;
 }
 
+/** False if an imported map names channels that do something else, or nothing, in the mode now set in the patch. */
+export function mapFits(map, mode) {
+  const roles = new Map((mode?.channels ?? []).map(channel => [channel.id, channel.function]));
+  const same = (id, role) => !id || roles.get(id) === role;
+  // A dimmer the map does not know would stay at zero.
+  if (!map?.intensity && !map?.dimmers?.length && mode?.channels.some(channel => channel.function === "dimmer" && !channel.pixel)) return false;
+  return same(map?.intensity, "dimmer") && Object.entries(map?.color ?? {}).every(([role, id]) => {
+    const now = id && roles.get(id);
+    return !id || (role === "white" ? /white$/.test(now ?? "") : now === role);
+  }) && same(map?.pan?.channel, "pan") && same(map?.tilt?.channel, "tilt") && same(map?.zoom, "zoom") && same(map?.shutter?.channel, "shutter");
+}
+
+/** True if colour or brightness can be set in this mode; false if it only calls up fixed colours and programs. */
+export const mixes = mode => Boolean(mode?.channels.some(channel => channel.function === "dimmer" || colorKeys.includes(channel.function)));
+
 /** True if the Lightkey area can drive anything on this fixture. */
 export function controllable(map, cells = []) {
   return Boolean(map.intensity || Object.keys(map.color).length || map.pan || map.tilt || map.zoom || cells.length);

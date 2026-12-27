@@ -6382,5 +6382,9 @@
   "Reihenfolge ändern": "Change order",
   "Demo-Projekt angelegt: 25 Geräte, Effekte und drei Live-Seiten zum Ausprobieren.": "Demo project created: 25 fixtures, effects and three Live pages to try out.",
   "25 Geräte, Effekte und drei Live-Seiten": "25 fixtures, effects and three Live pages",
-  "Haltezeit (s, 0 = bis GO)": "Hold time (s, 0 = until GO)"
+  "Haltezeit (s, 0 = bis GO)": "Hold time (s, 0 = until GO)",
+  "DMX-Modus richtigstellen": "Correct the DMX mode",
+  "Welcher Modus ist am Gerät eingestellt?": "Which mode is set on the fixture?",
+  "Im Patch steht ein Modus, der nur feste Farben und Programme abruft. Szenen können das Gerät darin nicht färben oder dimmen. Die Startadresse bleibt gleich.": "The patch uses a mode that only calls up fixed colours and programs. Scenes cannot colour or dim the fixture in it. The start address stays the same.",
+  "„[#1#]“ steht im Patch auf einem Modus, der nur feste Farben und Programme abruft. Wähle im Patch den Modus, der am Gerät eingestellt ist.": "“[#1#]” is patched in a mode that only calls up fixed colours and programs. In the patch, choose the mode that is set on the fixture."
 }

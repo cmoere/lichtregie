@@ -42,6 +42,7 @@ import {mountMusicWorkspace} from "./music-workspace.mjs";
 import {mountLightkeyWorkspace} from "./lightkey-workspace.mjs";
 import {deskMode} from "./desk-convert.mjs";
 import {applyDocumentedShutter,documentedGaps} from "./documented-ranges.mjs";
+import {mixes} from "./lightkey-fixtures.mjs";
 import {matchingInterface,outputKey,outputRoutes} from "./auto-output.mjs";
 import {mountPageWindows} from "./page-windows.mjs";
 import {localize,saveLanguage,startLocalization,uiLanguage,uiLocale} from "./i18n.mjs";
@@ -1279,6 +1280,17 @@ function configureUniverse(universe, create = false, method = "") {
   if (inputs.kind.value === "usb") void findPorts();
 }
 
+/** Carries the values of a fixture over to the matching channels of another mode. Call it before the patch changes. */
+function migrateMode(device, next) {
+  const index = state.fixtures.indexOf(device);
+  const previous = profileMode(device);
+  state.lights[index] = migrateLook(state.lights[index], previous, next);
+  for (const cue of allCues(state)) cue.lights[index] = migrateLook(cue.lights[index], previous, next);
+  for (const preset of state.presets) {
+    if (preset.lights[device.id]) preset.lights[device.id] = migrateLook(preset.lights[device.id], previous, next);
+  }
+}
+
 function editDevices(ids) {
   editingPatch();
   const chosen = state.fixtures.filter(fixture => ids.includes(fixture.id));
@@ -1287,7 +1299,7 @@ function editDevices(ids) {
   const latest = device?.profileRef && library.getProfile(device.profileRef.id);
   const revisions = latest && latest.revision > device.profileRef.revision ? [device.definition, latest] : [device?.definition].filter(Boolean);
   const modeOptions = revisions.flatMap(profile => profile.modes.map(mode => [profile.revision + ":" + mode.id,
-    mode.name + " · " + mode.footprint + " Kanäle · Version " + profile.revision]));
+    mode.footprint + " Kanäle · " + mode.name + " · Version " + profile.revision]));
   const fields = device ? [
     ["name", "Gerätename", device.name, {maxLength: 40, required: true}],
     ["shortName", "Kurzname", device.shortName, {maxLength: 20}],
@@ -1335,14 +1347,7 @@ function editDevices(ids) {
     if (modeChanges && !await ask("DMX-Modus oder Profilversion wechseln? Passende Kanalwerte werden übernommen. Prüfe anschließend die Szenen und stelle am Gerät den gewählten Modus ein.")) return false;
     rememberPatch();
     if (modeChanges) {
-      const index = state.fixtures.indexOf(device);
-      const previous = profileMode(device);
-      const next = profileMode(proposed[index]);
-      state.lights[index] = migrateLook(state.lights[index], previous, next);
-      for (const cue of allCues(state)) cue.lights[index] = migrateLook(cue.lights[index], previous, next);
-      for (const preset of state.presets) {
-        if (preset.lights[device.id]) preset.lights[device.id] = migrateLook(preset.lights[device.id], previous, next);
-      }
+      migrateMode(device, profileMode(proposed[state.fixtures.indexOf(device)]));
     }
     state.fixtures = proposed;
     for (const fixture of proposed) {
@@ -1841,6 +1846,41 @@ function forgetSession() {
   renderStageOutput();
 }
 /** Lights whose profile only lacks a shutter value that is documented elsewhere: ask once, then they can be used. */
+/** Modes in which scenes can colour or dim the fixture, if the one in the patch cannot. */
+function betterModes(fixture) {
+  const mode=profileMode(fixture);
+  return !mode || mixes(mode) ? [] : fixture.definition.modes.filter(item=>mixes(item)).sort((a,b)=>b.footprint-a.footprint);
+}
+/** Blocked fixtures in a mode that only calls up fixed colours: ask once which mode is set on the fixture. */
+async function offerModeChange() {
+  const groups=Object.values(Object.groupBy(state.fixtures.filter(fixture=>occupied(fixture).length && outputBlock(fixture) && betterModes(fixture).length),
+    fixture=>profileKey(fixture.definition.id,fixture.definition.revision)+":"+fixture.profileRef.modeId));
+  for (const group of groups) {
+    const project=state,modes=betterModes(group[0]),dialog=field("local-dialog");
+    if (dialog.open) return;
+    const names=group.map(fixture=>fixture.shortName || fixture.name).join(", ");
+    const closed=new Promise(resolve=>dialog.addEventListener("close",resolve,{once:true}));
+    showForm(localize("DMX-Modus richtigstellen")+": "+names,[["mode",
+      "Welcher Modus ist am Gerät eingestellt?",modes[0].id,
+      modes.map(mode=>[mode.id,mode.footprint+" "+localize("Kanäle")+" · "+mode.name])]],values=>{
+      if (state!==project) return;
+      editingPatch();
+      const changed=new Map(group.map(fixture=>[fixture,bindDefinition({...fixture,profileRef:{...fixture.profileRef,modeId:values.mode}},fixture.definition)]));
+      const proposed=state.fixtures.map(fixture=>changed.get(fixture) ?? fixture);
+      checkFixturePatch(proposed);
+      rememberPatch();
+      for (const [fixture,next] of changed) migrateMode(fixture,profileMode(next));
+      state.fixtures=proposed;
+      patchedDevicesChanged();
+    },({inputs})=>{
+      const hint=document.createElement("p");
+      hint.textContent=localize("Im Patch steht ein Modus, der nur feste Farben und Programme abruft. Szenen können das Gerät darin nicht färben oder dimmen. Die Startadresse bleibt gleich.");
+      inputs.mode.closest("label").before(hint);
+    });
+    await closed;
+    if (state!==project) return;
+  }
+}
 async function offerDocumentedRanges() {
   const universes=new Set(state.universes.filter(item=>item.kind!=="virtual").map(item=>item.id));
   const gaps=documentedGaps(state.fixtures.filter(fixture=>universes.has(fixture.universe) && occupied(fixture).length));
@@ -1967,13 +2007,18 @@ let blockedCache=new WeakMap();
 function outputBlock(fixture) {
   if (!fixture.definition) return "";
   const modes=blockedCache.get(fixture.definition) ?? new Map(),mode=fixture.profileRef?.modeId;
+  // The answer is kept per profile and mode, so it must not carry the name of the first fixture asked.
   if (!modes.has(mode)) {
     let problem="";
-    try { assertSafeProfiles([fixture]); } catch (error) { problem=error.message; }
+    try { assertSafeProfiles([fixture]); }
+    catch (error) {
+      problem=betterModes(fixture).length ? "„\0“ steht im Patch auf einem Modus, der nur feste Farben und Programme abruft. Wähle im Patch den Modus, der am Gerät eingestellt ist." :
+        error.message.replaceAll("„"+fixture.name+"“","„\0“");
+    }
     modes.set(mode,problem);
     blockedCache.set(fixture.definition,modes);
   }
-  return modes.get(mode);
+  return modes.get(mode).replaceAll("\0",()=>fixture.name);
 }
 function sendable(show) {
   const allowed=show.fixtures.map(fixture=>!outputBlock(fixture));
@@ -1992,6 +2037,7 @@ async function startDmx({loginTest=false,quiet=false,hold=null}={}) {
   if (!workstation?.authorized || workstation.mode==="remote") return;
   if (!loginTest && !declinedRanges.has(state.showId)) {
     declinedRanges.add(state.showId);
+    await offerModeChange();
     await offerDocumentedRanges();
   }
   if (busy || session) return;

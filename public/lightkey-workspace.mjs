@@ -7,7 +7,7 @@ import {effectFeature} from "./lightkey-effects.mjs";
 import {importLightkeyProject, readStage} from "./lightkey-import.mjs";
 import {createLightkeyControl} from "./lightkey-control.mjs";
 import {createPaletteEditor} from "./lightkey-palette.mjs";
-import {fixturePixels, mapFromMode} from "./lightkey-fixtures.mjs";
+import {fixturePixels, mapFits, mapFromMode} from "./lightkey-fixtures.mjs";
 import {adoptPatch, convertScenes, deskLight, dropDoubles, foreignParts, mergePrograms, newCue, plainCues, removeForeign, sceneToPreset, simpleLight} from "./desk-convert.mjs";
 import {newLight} from "./show-model.mjs";
 import {button, el, hex, iconButton, named, rgb, uid} from "./lightkey-ui.mjs";
@@ -180,7 +180,12 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
       const pixels = mode.simple ? 0 : fixturePixels(fixture, mode).length;
       const cells = pixels > 1 ? pixels : 1;
       if ((info.cells ?? 1) !== cells) { info.cells = cells; dirty = true; }
-      if (info.native) {
+      // An imported fixture that was switched to another DMX mode needs the channels of that mode,
+      // and its own ones again as soon as it is switched back.
+      const own = info.imported ?? info.map, fits = info.native || mapFits(own, mode);
+      if (fits && info.imported) { info.map = own; delete info.imported; dirty = true; }
+      if (!fits && !info.imported) { info.imported = own; dirty = true; }
+      if (info.native || !fits) {
         const map = mapFromMode(mode);
         if (JSON.stringify(map) !== JSON.stringify(info.map)) { info.map = map; dirty = true; }
       }
