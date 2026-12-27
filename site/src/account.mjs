@@ -83,7 +83,7 @@ export function startAccount({host, page, say, open, close}) {
     const login = el("form");
     const email = Object.assign(document.createElement("input"), {type: "text", required: true, maxLength: 254, autocomplete: "username", autocapitalize: "none", spellcheck: false, value: mail});
     const password = Object.assign(document.createElement("input"), {type: "password", required: true, autocomplete: "current-password"});
-    const org = Object.assign(document.createElement("input"), {type: "text", required: true, value: organization, pattern: "[A-Za-z0-9_-]{1,80}"});
+    const org = Object.assign(document.createElement("input"), {type: "text", required: true, value: organization, pattern: "[A-Za-z0-9_\\-]{1,80}"});
     const submit = el("button", "Anmelden");
     submit.type = "submit";
     login.append(el("p", "Mit demselben Konto wie im Synchronisationszentrum von PGB Light.", "hint"), field("Benutzername oder E-Mail", email), field("Passwort", password), field("Organisations-ID", org), submit);

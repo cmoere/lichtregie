@@ -1,9 +1,10 @@
 import {button, el, field, iconButton, named, read, uid} from "./lightkey-ui.mjs";
 import {localize} from "./i18n.mjs";
 import {bodyNames, drawBody, isWide} from "./desk-bodies.mjs";
-import {figure, figures, truss} from "./desk-figures.mjs";
+import {figureTile, figures, truss} from "./desk-figures.mjs";
+import {versionChoice} from "./object-versions.mjs";
 import {unitsPerMetre} from "./desk-space.mjs";
-import {models} from "./desk-models.mjs";
+import {models, plainColor, shapesOf} from "./desk-models.mjs";
 import {paramBar} from "./desk-effect-editor.mjs";
 import {alignObjects, arcPoints, createObject, flipObject, moveObject, orderObjects, shapeLibrary, turnObject} from "./desk-objects.mjs";
 
@@ -35,7 +36,7 @@ function shapePicture(item) {
     context.globalAlpha = .16; context.fill(); context.globalAlpha = 1; context.stroke();
   });
 }
-const figurePicture = key => { const entry = figures[key], h = Math.min(44, 60 / entry.ratio), picture = figure(key, h * entry.ratio * 2, h * 2); const canvas = document.createElement("canvas"); canvas.width = picture.width; canvas.height = picture.height; canvas.getContext("2d").drawImage(picture, 0, 0); Object.assign(canvas.style, {width: `${h * entry.ratio}px`, height: `${h}px`}); return canvas; };
+const figurePicture = key => figureTile(key, 66, 46);
 /** Properties of a new object from its key in the list. */
 export function objectFrom(key) {
   const shape = shapeLibrary.find(([name]) => name === key);
@@ -44,6 +45,14 @@ export function objectFrom(key) {
   if (!entry) return null;
   const real = entry.tall * unitsPerMetre, height = heights[key] ?? Math.round(real * Math.max(1, 9 / Math.max(real, real * entry.ratio)) * 10) / 10;
   return {kind: "figure", figure: key, width: Math.round(height * entry.ratio * 10) / 10, height};
+}
+
+/** The same object as another figure: place, colour, turn and own scale stay; what stands keeps its foot, what hangs its top. */
+export function otherFigure(item, key) {
+  const before = objectFrom(item.figure), after = objectFrom(key), round = value => Math.round(value * 10) / 10;
+  if (!before || !after) return item;
+  const width = round(after.width * item.width / before.width), height = round(after.height * item.height / before.height);
+  return {...item, figure: key, width, height, y: round(item.y + (item.height - height) / 2 * (models[key].hang ? -1 : 1))};
 }
 
 /** Picture file → small data address. Large photos are reduced, so the project stays small. */
@@ -120,9 +129,27 @@ export function createStageTools({stage, store, status, selection, fixtureName, 
     section("Formen und Traversen", shapeLibrary.map(([key, name, item]) => tile(key, name, shapePicture(item))));
     // The pictures are drawn when their tile comes into view, so the long list opens at once.
     const watch = new IntersectionObserver(entries => { for (const {isIntersecting, target} of entries) if (isIntersecting) { watch.unobserve(target); target.querySelector(".dk-shelf-wait")?.replaceWith(figurePicture(target.dataset.figure)); } }, {root: list, rootMargin: "300px"});
-    for (const [group, title] of objectGroups) section(title, Object.entries(figures).filter(([, entry]) => entry.group === group).map(([key, entry]) => { const node = tile(key, entry.name, el("span", "", "dk-shelf-wait")); node.dataset.figure = key; node.dataset.words = `${entry.words} ${entry.words.split(" ").filter(Boolean).map(word => localize(word)).join(" ")} ${title} ${localize(title)}`; watch.observe(node); return node; }));
+    // One tile per object; its other versions unfold behind it.
+    const figureNode = (key, base = null) => {
+      const {name, words, of} = figures[key], title = objectGroups.find(([group]) => group === figures[key].group)[1], node = tile(key, name, el("span", "", "dk-shelf-wait")), all = [words, base ? figures[base].name : "", title].join(" ");
+      node.dataset.figure = key; node.dataset.words = `${all} ${[...words.split(" ").filter(Boolean), base ? figures[base].name : "", title].map(word => localize(word)).join(" ")}`;
+      if (of) node.classList.add("is-version");
+      watch.observe(node);
+      return node;
+    };
+    const unfold = (box, on) => { box.classList.toggle("is-open", on); const more = box.querySelector(".dk-shelf-more"); more.setAttribute("aria-expanded", String(on)); };
+    const figureTiles = key => {
+      const shapes = shapesOf(key), first = figureNode(key);
+      if (shapes.length === 1) return [first];
+      const box = el("div", "", "dk-shelf-set"), more = button("", () => unfold(box, !box.classList.contains("is-open")), "dk-shelf-more");
+      more.textContent = `${shapes.length}`; more.title = localize("Weitere Versionen zeigen"); more.setAttribute("aria-label", `${localize("Weitere Versionen zeigen")}: ${localize(figures[key].name)}`); more.setAttribute("aria-expanded", "false");
+      box.append(first, more, ...shapes.slice(1).map(shape => figureNode(shape, key)));
+      return [box];
+    };
+    for (const [group, title] of objectGroups) section(title, Object.entries(figures).filter(([, entry]) => entry.group === group && !entry.of).flatMap(([key]) => figureTiles(key)));
     const sift = () => {
       const words = search.value.trim().toLocaleLowerCase();
+      list.classList.toggle("is-searching", words !== "");
       for (const box of list.children) { let any = false; for (const node of box.querySelectorAll(".dk-shelf-tile")) { node.hidden = words !== "" && !`${node.textContent} ${node.dataset.words ?? ""}`.toLocaleLowerCase().includes(words); any ||= !node.hidden; } box.hidden = !any || kinds.value !== "" && box.dataset.kind !== kinds.value; }
     };
     search.addEventListener("input", sift);
@@ -152,7 +179,12 @@ export function createStageTools({stage, store, status, selection, fixtureName, 
     if (row) panel.append(row);
     if (list.length === 1) {
       if (item.kind === "text") { const text = field("Text", "text", item.text, {maxLength: 200}); text.input.dataset.stageText = "true"; text.input.addEventListener("change", () => change(entry => ({...entry, text: text.input.value || "Text"}))); panel.append(text.wrap); }
-      if (item.kind === "figure") { const choice = field("Figur", "select", item.figure, {choices: Object.entries(figures).filter(([, entry]) => entry.group === figures[item.figure]?.group).map(([key, entry]) => [key, entry.name])}); choice.input.addEventListener("change", () => change(entry => ({...entry, figure: choice.input.value, width: Math.round(entry.height * figures[choice.input.value].ratio * 10) / 10}))); panel.append(choice.wrap); }
+      if (item.kind === "figure") {
+        const shapes = figures[item.figure] ? shapesOf(item.figure) : ["person"], choice = field("Figur", "select", shapes[0], {choices: Object.entries(figures).filter(([, entry]) => entry.group === figures[shapes[0]].group && !entry.of).map(([key, entry]) => [key, entry.name])});
+        choice.input.addEventListener("change", () => change(entry => otherFigure(entry, choice.input.value)));
+        panel.append(choice.wrap);
+        if (shapes.length > 1) panel.append(versionChoice(shapes.map(key => ({id: key, body: key, name: figures[key].name})), item.figure, key => change(entry => otherFigure(entry, key))));
+      }
       form.append(number("X", item.x, value => change(entry => moveObject(entry, value - entry.x, 0))), number("Y", item.y, value => change(entry => moveObject(entry, 0, value - entry.y))));
       if (!item.points) form.append(number(item.kind === "text" ? "Textbreite" : "Breite", item.width, value => change(entry => ({...entry, width: Math.max(1, value)})), {min: 1}), number(item.kind === "text" ? "Schriftgröße" : "Höhe", item.height, value => change(entry => ({...entry, height: Math.max(1, value)})), {min: 1}), number("Drehung °", item.rotation ?? 0, value => change(entry => turnObject(entry, value - (entry.rotation ?? 0)))));
       if (!item.floor) form.append(deep(item.depth, value => change(entry => { const next = {...entry}; if (value === null) delete next.depth; else next.depth = value; return next; })));
@@ -164,8 +196,8 @@ export function createStageTools({stage, store, status, selection, fixtureName, 
     }
     const style = el("section", "", "lk-content-box");
     style.append(el("h4", "Aussehen"));
-    if (item.kind !== "image") { const color = field("Farbe", "color", item.color?.slice(0, 7) ?? "#ffffff"); color.input.addEventListener("change", () => change(entry => { const next = {...entry, color: color.input.value}; if (next.color === "#ffffff") delete next.color; return next; })); style.append(color.wrap); }
-    const usual = item.kind === "image" ? 1 : item.kind === "text" ? .7 : item.kind === "area" ? item.floor ? .5 : item.filled ? .16 : .34 : .55;
+    if (item.kind !== "image") { const color = field("Farbe", "color", item.color?.slice(0, 7) ?? (item.kind === "figure" ? plainColor : "#ffffff")); color.input.addEventListener("change", () => change(entry => { const next = {...entry, color: color.input.value}; if (next.color === (entry.kind === "figure" ? plainColor : "#ffffff")) delete next.color; return next; })); style.append(color.wrap); }
+    const usual = item.kind === "image" ? 1 : item.kind === "text" ? .7 : item.kind === "figure" ? 1 : item.kind === "area" ? item.floor ? .5 : item.filled ? .16 : .34 : .55;
     let alpha = item.alpha ?? usual;
     style.append(paramBar({label: "Deckkraft", value: alpha, usual, onInput: value => { alpha = value; }, onChange: () => change(entry => ({...entry, alpha}))}));
     const check = (label, on, set) => { const box = field(label, "checkbox", on); box.input.addEventListener("change", () => change(entry => set({...entry}, box.input.checked))); style.append(box.wrap); };

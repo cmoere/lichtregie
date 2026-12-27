@@ -1,5 +1,5 @@
 import {roomProps} from "./room-props.mjs";
-import {models} from "./desk-models.mjs";
+import {models, shapesOf} from "./desk-models.mjs";
 import {modelSizes} from "./desk-model-sizes.mjs";
 
 // Room model in metres: the size of the room and the objects in it (walls, platforms, trusses,
@@ -20,7 +20,8 @@ export const objectGroups = Object.freeze({
 });
 /** Kinds that already existed and take the body of a model in 3D. */
 export const roomBodies = Object.freeze({speaker: "speaker", sub: "subwoofer", wedge: "monitor", camera: "camera", lectern: "desk", altar: "altar", cross: "cross", font: "font", candle: "candle",
-  christmastree: "tree", chair: "chair", piano: "piano", person: "person", plant: "plant", drumKit: "kit"});
+  christmastree: "tree", chair: "chair", piano: "piano", person: "person", plant: "plant", drumKit: "kit", table: "table", sofa: "sofa", standingTable: "hightable", communionTable: "communion",
+  doubleDoor: "doordouble", ledwall: "ledwall", djBooth: "djbooth", crowdBarrier: "barrier", organ: "churchorgan"});
 const simpleKinds = {
   // Building
   wall: kind("Wand", "building", 4, 0.25, 0, null, "wall", "wall"),
@@ -89,17 +90,28 @@ const simpleKinds = {
 /** Everything from the list of the light desk, with its real size and body. The kind is stored in projects as "model_…". */
 const modelGroups = {people: "people", music: "audio", gear: "stage", build: "stage", church: "church", furniture: "furniture", nature: "people", deco: "decor", scenery: "decor"};
 const known = new Set(Object.values(simpleKinds).map(({label}) => label.toLowerCase())), used = new Set(Object.values(roomBodies));
-const modelKinds = Object.fromEntries(Object.entries(models).filter(([key, {name}]) => !used.has(key) && !known.has(name.toLowerCase())).map(([key, {name, group, hang, words}]) => {
+const modelKinds = Object.fromEntries(Object.entries(models).filter(([key, {name}]) => !used.has(key) && !known.has(name.toLowerCase())).map(([key, {name, group, hang, words, of}]) => {
   const [w, h, d] = modelSizes[key];
-  return [`model_${key}`, {...kind(name, modelGroups[group], Math.max(.05, w), Math.max(.05, d), hang ? 2.2 : 0, h, "model", "model"), model: key, keywords: words}];
+  return [`model_${key}`, {...kind(name, modelGroups[group], Math.max(.05, w), Math.max(.05, d), hang ? 2.2 : 0, h, "model", "model"), model: key, keywords: of ? `${words} ${models[of].name}` : words, ...(of ? {of} : {})}];
 }));
 export const objectKinds = Object.freeze({...simpleKinds, ...modelKinds});
 export const objectKindIds = Object.keys(objectKinds);
 
+/** Body → kind of the plan: its own kind, or the one that already existed under this name. */
+const byLabel = new Map(Object.entries(simpleKinds).map(([id, {label}]) => [label.toLowerCase(), id])), byBody = new Map(Object.entries(roomBodies).map(([id, key]) => [key, id]));
+const kindOfBody = key => modelKinds[`model_${key}`] ? `model_${key}` : byBody.get(key) ?? byLabel.get(models[key].name.toLowerCase());
+const versions = new Map();
+for (const key of Object.keys(models)) if (!models[key].of) { const all = shapesOf(key).map(shape => ({kind: kindOfBody(shape), body: shape})); if (all.length > 1) for (const {kind} of all) versions.set(kind, all); }
+/** All versions of an object: [{kind, body}], the usual one first; empty if there is only one. */
+export const kindVersions = id => versions.get(id) ?? [];
+/** The usual version of an object; lists for browsing show only this one. */
+export const mainKind = id => versions.get(id)?.[0].kind ?? id;
+export const mainKindIds = objectKindIds.filter(id => mainKind(id) === id);
+
 export function searchRoomObjects(query, translate = text => text) {
   const normalize = text => text.toLowerCase().normalize("NFD").replace(/\p{M}/gu,"").replaceAll("ß","ss");
   const terms = normalize(query).trim().split(/\s+/u).filter(Boolean);
-  if (!terms.length) return objectKindIds;
+  if (!terms.length) return mainKindIds;
   return objectKindIds.filter(id => {
     const {label,group,keywords} = objectKinds[id];
     const category = objectGroups[group];
@@ -165,6 +177,14 @@ export function objectFromMeters({kind, name, cx, cy, w, d, z, h, rotation, text
   return normalizeObject({kind, name: name ?? "", x: round(x, 0.001), y: round(y, 0.001), width: round(width, 0.001), height: round(height, 0.001),
     ...(Number.isFinite(z) && z !== defaults.z ? {z} : {}), ...(Number.isFinite(h) && h !== defaults.h ? {h} : {}), rotation: rotation || 0,
     text, ...(Number.isFinite(size) && size !== 0.4 ? {size} : {}), color, locked, hidden3d, start, end, id, circuit, amps, outlets});
+}
+
+/** The same object in another version: place, turn, colour and own scale stay; the usual name changes with it. */
+export function otherVersion(item, next, room) {
+  const m = objectMeters(item, room), from = objectKinds[item.kind], to = objectKinds[next];
+  const scale = (value, old, now) => value * now / old;
+  return {...objectFromMeters({...m, kind: next, name: !item.name || item.name === from.label ? to.label : item.name, w: scale(m.w, from.w, to.w), d: scale(m.d, from.d, to.d),
+    h: item.h === undefined ? undefined : scale(m.h, from.h ?? m.h, to.h ?? m.h), z: item.z}, room), ...(item.id ? {id: item.id} : {})};
 }
 
 /** New object of a kind in the middle of the room (or at a point in metres). */

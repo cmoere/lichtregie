@@ -72,7 +72,8 @@ import {groupAimSection,mountField,movingHeadSection,opticsFields,targetSection}
 import {groupPoints,lightkeyPosition} from "./group-aim.mjs";
 import {fixtureOptics} from "./fixture-optics.mjs";
 import {detailedOutput,frameOutput,repairScenes,scenePlanExport} from "./scene-plan.mjs";
-import {objectKinds,objectKindIds,objectGroups,objectMeters,objectFromMeters,createObject,interfaceRouteObjects,normalizeObject,normalizeRoom,resizeRoom,roomTemplates,buildRoomTemplate,searchRoomObjects} from "./room-model.mjs";
+import {versionChoice} from "./object-versions.mjs";
+import {objectKinds,mainKindIds,mainKind,kindVersions,otherVersion,objectGroups,objectMeters,objectFromMeters,createObject,interfaceRouteObjects,normalizeObject,normalizeRoom,resizeRoom,roomTemplates,buildRoomTemplate,searchRoomObjects} from "./room-model.mjs";
 import {stageShareUrl} from "./stage-share.mjs";
 import {dailyTestDuration,dailyTestFrames,dailyTestPhase,dailyTestPlan} from "./daily-light-test.mjs";
 import {collectTestFrame,dailyPhaseLabels,makeTestReport,testReportTitle} from "./daily-test-report.mjs";
@@ -3948,16 +3949,20 @@ function renderRoomInspector() {
     for (const [group,label] of Object.entries(objectGroups)) {
       const optgroup=document.createElement("optgroup");
       optgroup.label=localize(label);
-      optgroup.append(...objectKindIds.filter(id=>objectKinds[id].group===group).map(id=>new Option(localize(objectKinds[id].label),id,false,id===item.kind)));
+      optgroup.append(...mainKindIds.filter(id=>objectKinds[id].group===group).map(id=>new Option(localize(objectKinds[id].label),id,false,id===mainKind(item.kind))));
       kind.append(optgroup);
     }
-    kind.addEventListener("change",()=>{rememberRoom();state.overlays[index]={...item,kind:kind.value};delete state.overlays[index].z;delete state.overlays[index].h;roomChanged();});
+    const changeKind=next=>{rememberRoom();state.overlays[index]={...item,kind:next};delete state.overlays[index].z;delete state.overlays[index].h;roomChanged();};
+    kind.addEventListener("change",()=>changeKind(kind.value));
+    const versions=kindVersions(item.kind);
     const name=document.createElement("input");
     Object.assign(name,{type:"text",maxLength:40,value:item.name});
     name.disabled=Boolean(state.locked);
     name.addEventListener("change",()=>{rememberRoom();state.overlays[index]={...item,name:name.value.trim()};roomChanged();});
     const labelled=(text,control)=>{const wrap=document.createElement("label");wrap.className="pgb-room-field wide";const span=document.createElement("span");span.textContent=text;wrap.append(span,control);return wrap;};
-    fields.push(labelled("Art",kind),labelled("Bezeichnung",name),
+    fields.push(labelled("Art",kind),
+      ...(versions.length ? [versionChoice(versions.map(({kind:id,body})=>({id,body,name:objectKinds[id].label})),item.kind,next=>{rememberRoom();state.overlays[index]=otherVersion(item,next,room);roomChanged();},{disabled:Boolean(state.locked)})] : []),
+      labelled("Bezeichnung",name),
       numberField("Mitte von links",m.cx,{min:0,max:room.width},value=>value!==null&&applyRoomChange(key,{cx:value})),
       numberField("Mitte von hinten",m.cy,{min:0,max:room.depth},value=>value!==null&&applyRoomChange(key,{cy:value})),
       numberField("Breite",m.w,{min:0.05,max:room.width},value=>value!==null&&applyRoomChange(key,{w:value})),

@@ -4,7 +4,7 @@
 import {normalizeMount, normalizeTargets} from "./moving-head-geometry.mjs";
 import {emptyPlan, normalizeCablePlan, prunePlan} from "./cable-plan.mjs";
 import {normalizePlugs} from "./device-plugs.mjs";
-import {normalizeObject, normalizeRoom, objectFromMeters, objectMeters} from "./room-model.mjs";
+import {mainKind, normalizeObject, normalizeRoom, objectFromMeters, objectMeters} from "./room-model.mjs";
 
 export const planTransferLimit = 14000;
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
@@ -82,7 +82,7 @@ export function planChanges(sent, edited) {
   });
   const overlays = sent.overlays.flatMap((from, index) => {
     const to = edited.overlays[index] ?? null;
-    return from && !same(from, to) && (!to || to.kind === from.kind) ? [{index, from, to}] : [];
+    return from && !same(from, to) && (!to || mainKind(to.kind) === mainKind(from.kind)) ? [{index, from, to}] : [];
   });
   const added = edited.overlays.slice(sent.overlays.length).filter(Boolean);
   const old = sent.cablePlan ?? emptyPlan(), now = edited.cablePlan ?? emptyPlan();

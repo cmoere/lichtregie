@@ -240,11 +240,12 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
           paint.globalAlpha = item.soft ? .16 : item.filled ? Math.min(1, (strong ?? .16) * 2.1) : strong ?? .34; paint.lineWidth = clamp((item.thick ?? .25) * map.scale, 1, 30); paint.stroke();
         }
       } else if (item.kind === "figure") {
-        paint.globalAlpha = strong ?? (figures[item.figure]?.group === "gear" ? .42 : .56);
+        paint.globalAlpha = strong ?? 1;
         if (item.mirror || item.flipped) paint.scale(item.mirror ? -1 : 1, item.flipped ? -1 : 1);
         // People are at least large enough to be recognised.
-        const grow = Math.max(1, (figures[item.figure]?.group === "people" ? 26 : 9) / Math.max(1, h)), size = [w * grow, h * grow], picture = figure(item.figure, size[0] * dpr, size[1] * dpr);
-        if (item.color) { paint.drawImage(tintedPicture(picture, item.color), -size[0] / 2, -size[1] / 2, ...size); } else paint.drawImage(picture, -size[0] / 2, -size[1] / 2, ...size);
+        const grow = Math.max(1, (figures[item.figure]?.group === "people" ? 26 : 9) / Math.max(1, h)), size = [w * grow, h * grow];
+        paint.imageSmoothingQuality = "high";
+        paint.drawImage(figure(item.figure, size[0] * dpr, size[1] * dpr, item.color?.slice(0, 7) ?? null), -size[0] / 2, -size[1] / 2, ...size);
       } else if (item.kind === "image") {
         const picture = pictureOf(item.src);
         if (item.mirror || item.flipped) paint.scale(item.mirror ? -1 : 1, item.flipped ? -1 : 1);
@@ -259,12 +260,6 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
       paint.restore();
     }
   }
-  function tintedPicture(source, color) {
-    const sheet = document.createElement("canvas"); sheet.width = source.width; sheet.height = source.height;
-    const paint = sheet.getContext("2d"); paint.drawImage(source, 0, 0); paint.globalCompositeOperation = "source-in"; paint.fillStyle = color; paint.fillRect(0, 0, sheet.width, sheet.height);
-    return sheet;
-  }
-
   /** One beam: from the lens at (x, y) into `angle`; half: half width at the lens. */
   function beam(x, y, angle, length, half, spread, color, alpha) {
     const end = half + Math.tan(Math.min(spread, 2.2) / 2) * length, ratio = half / end;

@@ -16,6 +16,7 @@ import {clampMove, itemsInside, layerOf, roundMove, snapMove} from "./room-layou
 import {propFootprint, propFootprintPart} from "./room-props.mjs";
 import {modelGeometry} from "./model-mesh.mjs";
 import {drawOutline} from "./model-outline.mjs";
+import {plainColor} from "./desk-models.mjs";
 import {modelSizes} from "./desk-model-sizes.mjs";
 
 const svgNS = "http://www.w3.org/2000/svg";
@@ -206,7 +207,7 @@ function topView(host, controller) {
       const key = `o:${index}`;
       if (!shown(key)) return;
       const info = objectKinds[item.kind] ?? objectKinds.box;
-      const shape = info.shape;
+      const shape = info.shape, body = info.model ?? roomBodies[item.kind];
       const group = add(svg, "g", {class: `object ${item.kind} shape-${shape} m-${info.material}${layerClass(key)}${m.locked ? " is-locked" : ""}`, "data-key": key,
         transform: `translate(${m.cx * scale} ${m.cy * scale}) rotate(${m.rotation})`});
       add(group, "title", {}, `${item.name || item.text || info.label} · ${metres(m.w)} × ${metres(m.d)}${m.z ? ` · ${metres(m.z)} über Boden` : ""}${m.locked ? " · gesperrt" : ""}`);
@@ -230,9 +231,9 @@ function topView(host, controller) {
         const d = shape === "line" ? `M${-W / 2} 0H${W / 2}` : arcPoints(m).map(([x, y], index) => `${index ? "L" : "M"}${x * scale} ${y * scale}`).join("");
         const path = add(group, "path", {d, class: "drawing-line"});
         if (m.color) path.style.setProperty("stroke", m.color);
-      } else if (shape === "model") {
+      } else if (body) {
         add(group, "rect", {x: -W / 2, y: -D / 2, width: W, height: D, class: "hit"});
-        drawOutline(add, group, info.model, "top", W, D, m.color);
+        drawOutline(add, group, body, "top", W, D, m.color);
         if (item.name && (selected === key || W >= 48)) add(group, "text", {x: 0, y: D / 2 + 13, class: "object-name prop-name"}, item.name);
       } else if (shape === "prop" && wayLines[item.kind] && Math.min(W, D) < 12) {
         // Ducts are only a few centimetres wide: a band with rails keeps them visible.
@@ -251,18 +252,18 @@ function topView(host, controller) {
         if (item.name && selected === key || item.circuit) add(sign, "text", {x: 0, y: 25, class: "object-name prop-name", "data-localized": ""}, item.circuit || item.name);
       } else if (shape === "prop") {
         add(group, "rect", {x:-W/2,y:-D/2,width:W,height:D,class:"hit"});
-        for (const {tag,attrs,tone} of propFootprint(info.parts,W,D)) {
-          const part = add(group,tag,{...attrs,class:`prop-part prop-${tone}`});
-          if (tone === "body" && m.color) part.style.setProperty("fill",m.color);
+        for (const {tag,attrs} of propFootprint(info.parts,W,D)) {
+          const part = add(group,tag,{...attrs,class:"prop-part"});
+          if (m.color) part.style.setProperty("fill",m.color);
         }
         if (item.name && (selected === key || W >= 48)) {
           add(group,"text",{x:0,y:D/2+13,class:"object-name prop-name"},item.name);
         }
       } else {
         const round = ["cylinder", "font", "plant", "tree", "candle", "stand", "camera", "person"].includes(shape);
-        const body = add(group, round ? "ellipse" : "rect", round ? {cx: 0, cy: 0, rx: W / 2, ry: D / 2, class: "body"} :
+        const outer = add(group, round ? "ellipse" : "rect", round ? {cx: 0, cy: 0, rx: W / 2, ry: D / 2, class: "body"} :
           {x: -W / 2, y: -D / 2, width: W, height: D, rx: 2, class: "body"});
-        if (m.color) body.style.setProperty("fill", m.color);
+        if (m.color) outer.style.setProperty("fill", m.color);
         if (shape === "pews" || shape === "chairs") {
           const pitch = shape === "chairs" ? 0.9 : 0.9;
           for (let row = pitch; row < m.d - 0.2; row += pitch) add(group, "line", {x1: -W / 2 + 3, x2: W / 2 - 3, y1: (-m.d / 2 + row) * scale, y2: (-m.d / 2 + row) * scale, class: "detail"});
@@ -728,29 +729,12 @@ async function perspectiveView(host, controller) {
     truss: keep(new THREE.MeshStandardMaterial({color: 0x4b525b, metalness: 0.6, roughness: 0.4, transparent: true, opacity: 0.35})),
     wall: keep(new THREE.MeshStandardMaterial({color: 0x454a53, roughness: 1})),
     wallCut: keep(new THREE.MeshStandardMaterial({color: 0x454a53, roughness: 1, transparent: true, opacity: 0.12, depthWrite: false})),
-    stage: keep(new THREE.MeshStandardMaterial({color: 0x4a4038, roughness: 0.9})),
-    wood: keep(new THREE.MeshStandardMaterial({color: 0x6b4f37, roughness: 0.8})),
-    stone: keep(new THREE.MeshStandardMaterial({color: 0x8a8580, roughness: 0.9})),
+    stage: keep(new THREE.MeshStandardMaterial({color: 0x59606a, roughness: 0.9})),
     model: keep(new THREE.MeshStandardMaterial({vertexColors: true, roughness: 0.75, side: THREE.DoubleSide})),
-    screen: keep(new THREE.MeshStandardMaterial({color: 0xe8e8e8, roughness: 0.6})),
-    window: keep(new THREE.MeshStandardMaterial({color: 0x7fa6c9, roughness: 0.2, transparent: true, opacity: 0.45})),
-    door: keep(new THREE.MeshStandardMaterial({color: 0x2b2320, roughness: 0.8})),
-    box: keep(new THREE.MeshStandardMaterial({color: 0x5c6470, roughness: 0.8})),
-    metal: keep(new THREE.MeshStandardMaterial({color: 0x30343a, metalness: 0.7, roughness: 0.35})),
-    desk: keep(new THREE.MeshStandardMaterial({color: 0x2a2d33, roughness: 0.6})),
-    ledwall: keep(new THREE.MeshStandardMaterial({color: 0x111317, emissive: 0x1c2a44, roughness: 0.3})),
-    speaker: keep(new THREE.MeshStandardMaterial({color: 0x1a1b1e, roughness: 0.9})),
-    curtain: keep(new THREE.MeshStandardMaterial({color: 0x3a1418, roughness: 1, side: THREE.DoubleSide})),
-    exit: keep(new THREE.MeshStandardMaterial({color: 0x1c7a3a, emissive: 0x0d3d1c, roughness: 0.6})),
-    socket: keep(new THREE.MeshStandardMaterial({color: 0xd6a21e, roughness: 0.6})),
-    chair: keep(new THREE.MeshStandardMaterial({color: 0x3d4a5c, roughness: 0.8})),
-    piano: keep(new THREE.MeshStandardMaterial({color: 0x0c0c0d, roughness: 0.25, metalness: 0.1})),
-    rug: keep(new THREE.MeshStandardMaterial({color: 0x6e2f2f, roughness: 1})),
+    window: keep(new THREE.MeshStandardMaterial({color: 0xaeb4bd, roughness: 0.3, transparent: true, opacity: 0.45})),
+    // Every object has one colour. All kinds share this one until a colour is chosen.
+    box: keep(new THREE.MeshStandardMaterial({color: plainColor, roughness: 0.75, side: THREE.DoubleSide})),
     area: keep(new THREE.MeshBasicMaterial({color: 0x4fb3ff, transparent: true, opacity: 0.18, depthWrite: false})),
-    tree: keep(new THREE.MeshStandardMaterial({color: 0x2e6b3a, roughness: 0.9})),
-    trunk: keep(new THREE.MeshStandardMaterial({color: 0x4a3324, roughness: 0.9})),
-    person: keep(new THREE.MeshStandardMaterial({color: 0x8d97a5, roughness: 0.7})),
-    flame: keep(new THREE.MeshBasicMaterial({color: 0xffc86b})),
     selected: keep(new THREE.LineBasicMaterial({color: 0x4fb3ff})),
     litArea: keep(new THREE.LineBasicMaterial({color: 0xffd27a, depthTest: false})),
     outside: keep(new THREE.MeshStandardMaterial({color: 0x15171b, roughness: 1})),
@@ -865,13 +849,11 @@ async function perspectiveView(host, controller) {
       if (item.kind === "wedge") mesh.rotation.y = Math.PI;
     } else switch (info.shape) {
       case "prop": {
-        const tones = {frame:materials.body, dark:materials.speaker, face:materials.screen, accent:materials.socket};
         for (const part of info.parts) {
-          const mat = tones[part.tone] ?? material;
           const footprint = propFootprintPart(part,m.w,m.d);
           const geometry = part.type === "cylinder" ? new THREE.CylinderGeometry(.5,.5,1,16)
             : part.type === "sphere" ? new THREE.SphereGeometry(.5,12,8) : new THREE.BoxGeometry(1,1,1);
-          const mesh = add(new THREE.Mesh(geometry,mat),m.z+part.y*m.h);
+          const mesh = add(new THREE.Mesh(geometry,material),m.z+part.y*m.h);
           mesh.scale.set(footprint.w,part.h*m.h,footprint.d);
           mesh.position.x = footprint.x;
           mesh.position.z = footprint.z;
@@ -908,10 +890,10 @@ async function perspectiveView(host, controller) {
       }
       case "balcony": {
         add(box(m.w, m.h, m.d, material), m.z + m.h / 2);
-        const rail = add(box(m.w, 1, 0.08, materials.wood), m.z + m.h + 0.5);
+        const rail = add(box(m.w, 1, 0.08, material), m.z + m.h + 0.5);
         rail.position.z = -m.d / 2;
         for (const side of [-1, 1]) {
-          const post = add(box(0.3, m.z, 0.3, materials.stone), m.z / 2);
+          const post = add(box(0.3, m.z, 0.3, material), m.z / 2);
           post.position.set(side * (m.w / 2 - 0.3), m.z / 2, -m.d / 2 + 0.3);
         }
         break;
@@ -944,7 +926,7 @@ async function perspectiveView(host, controller) {
           const back = add(box(0.45, Math.max(0.1, m.h - 0.45), 0.04, material), m.z + 0.45 + Math.max(0.1, m.h - 0.45) / 2);
           back.position.set(x, back.position.y, z + 0.2);
           for (const [lx, lz] of [[-0.2, -0.18], [0.2, -0.18], [-0.2, 0.18], [0.2, 0.18]]) {
-            const leg = add(box(0.03, 0.45, 0.03, materials.metal), m.z + 0.225);
+            const leg = add(box(0.03, 0.45, 0.03, material), m.z + 0.225);
             leg.position.set(x + lx, leg.position.y, z + lz);
           }
         }
@@ -952,21 +934,21 @@ async function perspectiveView(host, controller) {
       }
       case "speaker": {
         const cabinet = add(box(m.w, m.h, m.d, material), m.z + m.h / 2);
-        const cone = new THREE.Mesh(new THREE.CircleGeometry(Math.min(m.w, m.h) * 0.32, 24), materials.metal);
+        const cone = new THREE.Mesh(new THREE.CircleGeometry(Math.min(m.w, m.h) * 0.32, 24), material);
         cone.position.z = m.d / 2 + 0.005;
         cabinet.add(cone);
         break;
       }
       case "camera": {
-        add(cylinder(0.03, m.h - 0.25, materials.metal, 8), m.z + (m.h - 0.25) / 2);
-        add(box(0.25, 0.22, 0.4, materials.desk), m.z + m.h - 0.11);
+        add(cylinder(0.03, m.h - 0.25, material, 8), m.z + (m.h - 0.25) / 2);
+        add(box(0.25, 0.22, 0.4, material), m.z + m.h - 0.11);
         break;
       }
       case "stand": {
-        add(cylinder(0.03, m.h, materials.metal, 8), m.z + m.h / 2);
-        add(box(Math.max(0.4, m.w), 0.04, 0.04, materials.metal), top);
+        add(cylinder(0.03, m.h, material, 8), m.z + m.h / 2);
+        add(box(Math.max(0.4, m.w), 0.04, 0.04, material), top);
         for (let leg = 0; leg < 3; leg++) {
-          const foot = add(box(0.03, 0.03, Math.max(0.3, m.d / 2), materials.metal), m.z + 0.05);
+          const foot = add(box(0.03, 0.03, Math.max(0.3, m.d / 2), material), m.z + 0.05);
           foot.rotation.y = leg * Math.PI * 2 / 3;
           foot.position.set(Math.sin(leg * Math.PI * 2 / 3) * m.d / 4, m.z + 0.05, Math.cos(leg * Math.PI * 2 / 3) * m.d / 4);
         }
@@ -992,9 +974,9 @@ async function perspectiveView(host, controller) {
         break;
       }
       case "candle": {
-        add(cylinder(0.04, m.h, materials.metal, 10), m.z + m.h / 2);
-        add(cylinder(0.035, 0.25, materials.screen, 10), top + 0.125);
-        add(new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), materials.flame), top + 0.28);
+        add(cylinder(0.04, m.h, material, 10), m.z + m.h / 2);
+        add(cylinder(0.035, 0.25, material, 10), top + 0.125);
+        add(new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), material), top + 0.28);
         break;
       }
       case "organ": {
@@ -1002,20 +984,20 @@ async function perspectiveView(host, controller) {
         const pipes = Math.max(3, Math.min(40, Math.round(m.w / 0.18)));
         for (let pipe = 0; pipe < pipes; pipe++) {
           const height = m.h * (0.35 + 0.55 * (1 - Math.abs(pipe - (pipes - 1) / 2) / ((pipes - 1) / 2 || 1)));
-          const mesh = add(cylinder(0.06, height, materials.screen, 10), m.z + m.h * 0.45 + height / 2);
+          const mesh = add(cylinder(0.06, height, material, 10), m.z + m.h * 0.45 + height / 2);
           mesh.position.x = -m.w / 2 + m.w / pipes * (pipe + 0.5);
           mesh.position.z = m.d / 4;
         }
         break;
       }
       case "tree": {
-        add(cylinder(Math.min(m.w, m.d) * 0.06, m.h * 0.2, materials.trunk, 8), m.z + m.h * 0.1);
+        add(cylinder(Math.min(m.w, m.d) * 0.06, m.h * 0.2, material, 8), m.z + m.h * 0.1);
         const cone = add(new THREE.Mesh(new THREE.ConeGeometry(Math.min(m.w, m.d) / 2, m.h * 0.82, 18), material), m.z + m.h * 0.2 + m.h * 0.41);
         cone.castShadow = false;
         break;
       }
       case "plant": {
-        add(cylinder(Math.min(m.w, m.d) * 0.22, m.h * 0.3, materials.trunk, 12), m.z + m.h * 0.15);
+        add(cylinder(Math.min(m.w, m.d) * 0.22, m.h * 0.3, material, 12), m.z + m.h * 0.15);
         add(new THREE.Mesh(new THREE.SphereGeometry(Math.min(m.w, m.d) / 2, 16, 12), material), m.z + m.h * 0.3 + Math.min(m.w, m.d) / 2 * 0.9);
         break;
       }

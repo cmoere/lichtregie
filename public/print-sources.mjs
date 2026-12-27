@@ -7,19 +7,19 @@ import {commandDefinitions,shortcutLabel} from "./commands.mjs";
 import {protocolTypes,protocolStates,protocolOutcomes,displayProtocolDay,protocolTargetName} from "./protocol-model.mjs";
 import {localize} from "./i18n.mjs";
 import {qrMatrix} from "./qr-code.mjs";
-import {arcPoints, dimensionLabel, normalizeRoom, objectKinds, objectMeters} from "./room-model.mjs";
+import {arcPoints, dimensionLabel, normalizeRoom, objectKinds, objectMeters, roomBodies} from "./room-model.mjs";
 import {cableEnds, cableLength, cableRun, cableTypes, checkPlan, circuits, documentPlan, documentedWatts, shoppingList} from "./cable-plan.mjs";
 import {plugLabel, plugPair} from "./cable-plugs.mjs";
 import {documentedPlugs} from "./device-plugs.mjs";
 import {cableWays} from "./cable-ways.mjs";
 import {fixtureHeight, powerSigns, wayLines} from "./stage-view.mjs";
 import {propFootprint} from "./room-props.mjs";
-import {outlinePaths, tones as modelTones} from "./desk-models.mjs";
+import {outlinePaths} from "./desk-models.mjs";
 import {modelSizes} from "./desk-model-sizes.mjs";
 import {testReportDevices,testReportFacts,testReportLimitation} from "./daily-test-report.mjs";
 
-/** Light grey for paper, by the brightness of the part. */
-const paperTone = hex => { const [red, green, blue] = [1, 3, 5].map(at => parseInt((hex ?? "#888888").slice(at, at + 2), 16)), light = Math.round(150 + (red * .3 + green * .59 + blue * .11) * .38); return `rgb(${light},${light},${light})`; };
+/** On paper every object has one light grey, or the colour chosen for it. */
+const paperObject = "#dfe4e1";
 
 const collator = new Intl.Collator("de", {numeric: true});
 const numberFormat = new Intl.NumberFormat("de", {maximumFractionDigits: 2});
@@ -314,13 +314,14 @@ function stageGraphic(document, fixtures, overlays, link, roomValue, cables = []
       graphic.append(group);
       continue;
     }
-    const dark = ["wall", "stone", "door", "desk", "speaker", "piano", "metal"].includes(info.material);
+    const dark = info.material === "wall";
     const round = ["cylinder", "font", "plant", "tree", "candle", "stand", "camera", "person"].includes(info.shape);
-    const fill = overlay.color ?? (dark ? "#8b938a" : info.material === "truss" ? "#ffffff" : info.material === "area" ? "#e3f1fb" : "#dce4da");
+    const fill = overlay.color ?? (dark ? "#8b938a" : info.material === "truss" ? "#ffffff" : info.material === "area" ? "#e3f1fb" : paperObject);
     const name = overlay.name || info.label || overlayNames[overlay.kind] || "";
-    if (info.shape === "model") {
-      const [wide, , deep] = modelSizes[info.model], inner = node("g", {transform: `scale(${W / wide} ${D / deep})`});
-      for (const {tone, d} of outlinePaths(info.model, "top")) inner.append(node("path", {d, fill: overlay.color ?? paperTone(modelTones[tone]), stroke: "#4a574b", "stroke-width": 1.3, "vector-effect": "non-scaling-stroke", "paint-order": "stroke"}));
+    const body = info.model ?? roomBodies[overlay.kind];
+    if (body) {
+      const [wide, , deep] = modelSizes[body], inner = node("g", {transform: `scale(${W / wide} ${D / deep})`});
+      for (const d of outlinePaths(body, "top")) inner.append(node("path", {d, fill: overlay.color ?? paperObject, stroke: "#4a574b", "stroke-width": 1.3, "vector-effect": "non-scaling-stroke", "paint-order": "stroke"}));
       group.append(inner);
       if (W > 18 && name) group.append(node("text", {x: 0, y: D / 2 + 10, "text-anchor": "middle", fill: "#172b19", "font-family": "sans-serif", "font-size": 10}, name));
     } else if (wayLines[overlay.kind] && Math.min(W, D) < 9) {
@@ -334,9 +335,8 @@ function stageGraphic(document, fixtures, overlays, link, roomValue, cables = []
       signs.push([group, upright]);
       continue;
     } else if (info.shape === "prop") {
-      const tones = {frame:"#a4afaa",dark:"#4a574f",face:"#f4f6f1",accent:"#d3a53e"};
-      for (const {tag,attrs,tone} of propFootprint(info.parts,W,D)) {
-        group.append(node(tag,{...attrs,fill:tones[tone] ?? fill,stroke:"#4a574b","stroke-width":0.65}));
+      for (const {tag,attrs} of propFootprint(info.parts,W,D)) {
+        group.append(node(tag,{...attrs,fill:overlay.color ?? paperObject,stroke:"#4a574b","stroke-width":0.65}));
       }
       if (W > 18 && name) group.append(node("text",{x:0,y:D/2+10,"text-anchor":"middle",fill:"#172b19",
         "font-family":"sans-serif","font-size":10},name));

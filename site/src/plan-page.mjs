@@ -7,7 +7,8 @@ import {routeKinds} from "../../public/cable-ways.mjs";
 import {mountTypes, targetLimit} from "../../public/moving-head-geometry.mjs";
 import {addPlanObject, editPlan, packPlan, planChanges, readPlan, removePlanObject, unpackPlan, withCables} from "../../public/plan-edit.mjs";
 import {alignItems, alignModes, distributeItems, gridSteps, defaultGrid} from "../../public/room-layout.mjs";
-import {besideOthers, createObject, objectGroups, objectKindIds, objectKinds} from "../../public/room-model.mjs";
+import {versionChoice} from "../../public/object-versions.mjs";
+import {besideOthers, createObject, kindVersions, mainKindIds, objectGroups, objectKinds, otherVersion} from "../../public/room-model.mjs";
 import {button, el, planTools} from "./plan-tools.mjs";
 
 const at = id => document.getElementById(id);
@@ -166,7 +167,7 @@ export function editPlanPage({id: relayId, sent, handOver, online = false, reado
   const add = document.createElement("select");
   add.setAttribute("aria-label", localize("Objekt hinzufügen"));
   const wired = new Set(Object.values(wiringGroups).flat());
-  add.append(new Option(localize("+ Hinzufügen …"), ""), ...[...Object.entries(wiringGroups), ...Object.entries(objectGroups).map(([group, label]) => [label, objectKindIds.filter(kind => objectKinds[kind].group === group && !wired.has(kind))])].filter(([, kinds]) => kinds.length).map(([label, kinds]) => {
+  add.append(new Option(localize("+ Hinzufügen …"), ""), ...[...Object.entries(wiringGroups), ...Object.entries(objectGroups).map(([group, label]) => [label, mainKindIds.filter(kind => objectKinds[kind].group === group && !wired.has(kind))])].filter(([, kinds]) => kinds.length).map(([label, kinds]) => {
     const box = document.createElement("optgroup");
     box.label = localize(label);
     box.append(...kinds.map(kind => new Option(localize(objectKinds[kind].label), kind)));
@@ -236,6 +237,8 @@ export function editPlanPage({id: relayId, sent, handOver, online = false, reado
       nodes.push(field("Breite", m.w, {min: 0.05, max: width}, value => value !== null && update({w: value})), field("Tiefe", m.d, {min: 0.05, max: depth}, value => value !== null && update({d: value})),
         field("Drehung", m.rotation, {min: -360, max: 360, stepSize: 5, unit: "°"}, value => update({rotation: value ?? 0})));
       nodes.unshift(wrap);
+      const versions = kindVersions(item.kind);
+      if (versions.length && !item.locked) nodes.push(versionChoice(versions.map(({kind, body}) => ({id: kind, body, name: objectKinds[kind].label})), item.kind, next => { change({...plan, overlays: plan.overlays.map((entry, index) => index === Number(key.slice(2)) ? otherVersion(entry, next, plan.room) : entry)}); inspect(); }, {disabled: done}));
       if (item.locked) nodes.unshift(el("p", "Dieses Objekt ist am PC gesperrt und bleibt stehen.", "hint"));
       if (item.locked) for (const node of nodes.slice(1)) node.querySelector("input").disabled = true;
     }
