@@ -25,6 +25,7 @@ const named = (tag, text) => { const node = el(tag, text); node.dataset.localize
 const input = (type, value, attributes = {}) => Object.assign(document.createElement("input"), {type, value: value ?? "", ...attributes});
 const labelled = (text, control) => { const node = el("label"); node.append(el("span", text), control); return node; };
 const select = (options, value) => { const node = document.createElement("select"); node.append(...options.map(([id, text, raw]) => { const option = new Option(raw ? text : localize(text), id, false, id === value); return option; })); return node; };
+export const fileData = file => readBase64(file);
 const readBase64 = async file => {
   const bytes = new Uint8Array(await file.arrayBuffer());
   let text = "";

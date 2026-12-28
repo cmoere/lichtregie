@@ -7,7 +7,7 @@ import {drawOutline} from "./model-outline.mjs";
 import {normalizeRoom, objectKinds, objectMeters, roomBodies} from "./room-model.mjs";
 import {sampleEffect} from "./desk-effects.mjs";
 import {effectChoices, effectColorCount, effectFeature} from "./lightkey-effects.mjs";
-import {imagePicker, jpegData, pictureOf} from "./ai-tools.mjs";
+import {fileData, imagePicker, jpegData, pictureOf} from "./ai-tools.mjs";
 import {ableTo, buildEffect, effectPreset} from "./ai-effect.mjs";
 import {faultSteps, symptomIds, symptomNames} from "./ai-faults.mjs";
 import {changeWords, planLook, toHex} from "./ai-look.mjs";
@@ -17,6 +17,7 @@ import {addressText, factsText} from "./ai-project.mjs";
 import {fromPicture, layStage, readStage} from "./ai-stage.mjs";
 import {examples, understand} from "./ai-understand.mjs";
 import {inWords, manualHits} from "./ai-say.mjs";
+import {aboutDocument, documentTypes, imageTypes, isDocument, isImage, overview, passagesFor, passagesOf} from "./ai-document.mjs";
 import {typeName, typesIn} from "./ai-words.mjs";
 
 const el = (tag, text = "", className = "") => { const node = document.createElement(tag); if (text) node.textContent = text; if (className) node.className = className; return node; };
@@ -51,7 +52,7 @@ function miniPlan(facts, {news = [], moves = []} = {}) {
 /**
  * host: {facts(), allowed() (throws), desk: {program, lookOf, activeIds, replaceProgram, addPresetCue, openPreset, openCue, selectFixtures}, apply(kind, run) → {same(), undo()},
  *   placeItems(plan), addObjects(items), rename(list), group(list), renameCues(list), addDevices(options), reference(type), open(target), now(fixtureId),
- *   openScene(text), openCheck(), openHelp(chapter), openSettings(), openDevicePhoto(), openLibrary(), request(name, body), vision() → Promise<{supported, installed}>, aiReady() → Promise<boolean>, assertIdle()}
+ *   openScene(text), openCheck(), openHelp(chapter), openSettings(), openDevicePhoto(), openLibrary(), openProfile({files, text, manufacturer, model}), profiles(), request(name, body), vision() → Promise<{supported, installed}>, aiReady() → Promise<boolean>, assertIdle()}
  */
 export function createAiHelper(root, host) {
   const panel = el("aside", "", "pgb-helper"), feed = el("div", "", "pgb-helper-feed"), form = el("form", "", "pgb-helper-form"), input = document.createElement("textarea"), send = button("Senden", () => {}, "lk-primary is-icon", "send");
@@ -67,10 +68,13 @@ export function createAiHelper(root, host) {
   input.setAttribute("aria-label", "Nachricht an den KI-Helfer");
   send.type = "submit";
   const photo = button("Foto", () => photoStep(), "is-icon", "camera");
-  form.append(input, photo, send);
-  panel.append(head, feed, form, el("p", "Macht nur Vorschläge und schaltet nie selbst Licht.", "pgb-helper-note"));
+  const chooser = Object.assign(document.createElement("input"), {type: "file", multiple: true, hidden: true, accept: `${documentTypes},${imageTypes}`}), attach = button("Datei hinzufügen", () => chooser.click(), "is-icon", "clip"), files = el("div", "", "pgb-helper-files");
+  chooser.addEventListener("change", () => { const chosen = [...chooser.files]; chooser.value = ""; void addFiles(chosen); });
+  files.hidden = true;
+  form.append(files, input, attach, photo, send, chooser);
+  panel.append(head, feed, form, el("p", "KI kann Fehler machen. Prüfe die Inhalte.", "pgb-helper-note"));
   root.append(panel);
-  let context = {}, last = null, opener = null, timers = new Set(), run = 0;
+  let context = {}, last = null, opener = null, timers = new Set(), run = 0, docs = [], sent = [];
 
   /* ---------- feed ---------- */
   const scroll = () => requestAnimationFrame(() => { feed.scrollTop = feed.scrollHeight; });
@@ -103,7 +107,7 @@ export function createAiHelper(root, host) {
     const box = reply("Frag mich etwas zum Projekt oder sag, was du brauchst. Zum Beispiel:");
     box.append(chips(samples().map(text => [text, () => { void handle(text); }, true])));
   }
-  function reset() { run++; context = {}; last = null; for (const timer of timers) clearInterval(timer); timers.clear(); feed.replaceChildren(); welcome(); }
+  function reset() { run++; context = {}; last = null; docs = []; sent = []; drawFiles(); for (const timer of timers) clearInterval(timer); timers.clear(); feed.replaceChildren(); welcome(); }
 
   /* ---------- proposals ---------- */
   /** Card with preview and "Übernehmen"; options.draw(redraw) returns {nodes, disabled}, options.apply() does it and returns what was said afterwards. */
@@ -116,13 +120,14 @@ export function createAiHelper(root, host) {
         host.allowed();
         let done;
         const step = host.apply(kind, () => { done = options.apply(); });
-        card.classList.add("is-done");
+        card.classList.add("is-done", "is-applied");
         for (const control of body.querySelectorAll("button,input,select")) control.disabled = true;
         const undo = button("Rückgängig", async () => {
           try {
             host.allowed();
             if (!step.same() && !await ask("Seitdem hat sich dort noch etwas geändert. Alles ab diesem Schritt zurücknehmen?", "Zurücknehmen")) return;
             step.undo();
+            card.classList.remove("is-applied");
             foot.replaceChildren(el("span", "Zurückgenommen."));
             if (last?.step === step) last = null;
           } catch (error) { note.textContent = error.message; }
@@ -371,31 +376,128 @@ export function createAiHelper(root, host) {
     const box = reply("Was soll ich auf dem Foto erkennen?");
     box.append(chips([["Bühnenaufbau", () => void picture("stage")], ["Gerät", () => void picture("device")], ["Frage zum Bild", () => void picture("question")]]));
   }
-  async function picture(kind) {
+  async function picture(kind, given = null) {
     const state = await host.vision().catch(() => null);
     if (!state?.supported) { reply("Die Bild-KI gibt es für diesen Computer nicht. Das Typenschild und die DMX-Anzeige lese ich trotzdem.", button("Typenschild oder DMX-Anzeige lesen …", () => host.openDevicePhoto())); return; }
     if (!state.installed) {
       reply(`Dafür braucht PGB Light einmalig die Bild-KI (etwa ${(state.model.size / 1e9).toFixed(1).replace(".", uiLanguage === "en" ? "." : ",")} GB). Danach läuft sie ohne Internet auf diesem Computer.`, chips([["Bild-KI einrichten …", () => host.openSettings()], ...(kind === "device" ? [["Nur Typenschild oder DMX-Anzeige lesen …", () => host.openDevicePhoto()]] : [])]));
       return;
     }
-    const box = reply(kind === "stage" ? "Fotografiere die Bühne gerade von vorne." : "Wähle ein Foto oder nimm eines mit dem Handy auf."), question = kind === "question" ? Object.assign(document.createElement("input"), {type: "text", maxLength: 500, placeholder: localize("Deine Frage zum Bild")}) : null;
-    if (question) { question.setAttribute("aria-label", "Deine Frage zum Bild"); box.append(question); }
-    box.append(imagePicker(kind === "stage" ? "floorplan" : "nameplate", file => void guard(async () => {
+    const question = kind === "question" ? Object.assign(document.createElement("input"), {type: "text", maxLength: 500, placeholder: localize("Deine Frage zum Bild")}) : null;
+    question?.setAttribute("aria-label", localize("Deine Frage zum Bild"));
+    const look = file => guard(async () => {
       host.assertIdle();
-      const canvas = await pictureOf(file, 1280), view = Object.assign(new Image(), {src: canvas.toDataURL("image/jpeg", .7), alt: ""});
-      bubble("is-me").append(view);
+      const canvas = await pictureOf(file, 1280);
+      if (!given) bubble("is-me").append(Object.assign(new Image(), {src: canvas.toDataURL("image/jpeg", .7), alt: ""}));
       const answer = await thinking(host.request("look", {data: await jpegData(canvas), kind, ...(question ? {question: question.value.trim() || localize("Was ist auf dem Bild zu sehen?")} : {})}), "Das Foto wird angesehen. Das kann ein paar Minuten dauern …");
       if (kind === "question") return aiAnswer(answer.text);
       if (kind === "device") return seenDevice(answer);
       const facts = host.facts(), found = fromPicture(answer.items, {room: facts.room, overlays: facts.project.overlays ?? []});
       if (!found.entries.length) { reply("Auf dem Foto habe ich keine Objekte sicher erkannt."); return; }
       stage({...found, lamps: 0}, "", {source: "Aus dem Foto geschätzt. Prüfe Art und Platz der Objekte."});
-    })()));
+    })();
+    if (given && !question) { void look(given); return; }
+    const box = reply(given ? "Was möchtest du zu dem Bild wissen?" : kind === "stage" ? "Fotografiere die Bühne gerade von vorne." : "Wähle ein Foto oder nimm eines mit dem Handy auf.");
+    if (question) box.append(question);
+    if (given) { const go = button("Fragen", () => void look(given), "lk-primary"); box.append(go); question.addEventListener("keydown", event => { if (event.key === "Enter") { event.preventDefault(); go.click(); } }); question.focus(); }
+    else box.append(imagePicker(kind === "stage" ? "floorplan" : "nameplate", file => void look(file)));
     scroll();
   }
   function seenDevice(answer) {
     const known = [answer.manufacturer, answer.model].filter(Boolean).join(" "), box = reply(answer.sure ? `Das ist vermutlich: ${localize(typeName(answer.type))}.` : `Ich bin nicht sicher. Es könnte sein: ${localize(typeName(answer.type))}.`);
     box.append(raw("p", answer.description), ...(known ? [said("p", `Gelesen: ${known}. Vergleiche es mit dem Typenschild.`)] : []), chips([["Im Gerätekatalog suchen …", () => host.openLibrary(known)], ["Typenschild genau lesen …", () => host.openDevicePhoto()]]));
+    scroll();
+  }
+
+  /* ---------- files ---------- */
+  function drawFiles() {
+    files.hidden = !docs.length;
+    files.replaceChildren(...docs.map(doc => { const chip = el("span", "", "pgb-helper-file"), remove = button("Datei entfernen", () => { docs = docs.filter(item => item !== doc); drawFiles(); input.focus(); }, "is-icon", "close"); chip.append(raw("b", doc.name), remove); return chip; }));
+    input.placeholder = localize(docs.length ? "Frage zur Datei …" : "Fragen oder sagen, was du brauchst …");
+  }
+  async function addFiles(chosen) {
+    const mine = run;
+    for (const file of chosen.slice(0, 4)) {
+      if (mine !== run) return;
+      try {
+        if (isImage(file)) await imageStep(file);
+        else if (!isDocument(file)) reply(`${file.name}: Diese Dateiart kann ich nicht lesen. Möglich sind PDF, Bilder und Textdateien (TXT, MD, CSV, LOG, JSON).`);
+        else await addDocument(file);
+      } catch (error) { if (error.gone) return; fail(error); }
+    }
+    if (chosen.length > 4) reply("Es gehen höchstens vier Dateien auf einmal.");
+  }
+  async function addDocument(file) {
+    if (file.size > 25 * 1024 * 1024) throw Error("Die Datei ist zu groß. Möglich sind bis zu 25 MB.");
+    host.assertIdle("Während der DMX-Ausgabe werden keine Dateien gelesen. Schalte dafür unter DMX-Ausgabe die Ausgabe kurz aus.");
+    const {pages, cut} = await thinking(fileData(file).then(data => host.request("document", {name: file.name, data})), "Die Datei wird gelesen …");
+    keepDocument({name: file.name, file, pages, cut});
+  }
+  function keepDocument(doc) {
+    const facts = host.facts(), about = aboutDocument(doc, {profiles: host.profiles(), fixtures: facts.fixtures});
+    doc.passages = passagesOf(doc.pages, {name: doc.name});
+    doc.about = about;
+    docs = [...docs.filter(({name}) => name !== doc.name), doc].slice(-4);
+    drawFiles();
+    const box = bubble("is-card"), names = about.fixtures.map(({name}) => name);
+    box.append(raw("h3", doc.name), said("p", doc.pages.length === 1 ? "1 Seite gelesen." : `${doc.pages.length} Seiten gelesen.`));
+    if (about.modes.length) box.append(said("p", `DMX-Modi in der Datei: ${about.modes.map(({channels}) => channels).join(", ")} Kanäle.`));
+    if (names.length) box.append(said("p", `Passt zu deinem Projekt: ${names.slice(0, 8).join(", ")}${names.length > 8 ? " …" : ""}.`));
+    box.append(...hints([about.odd.length && `Prüfe den Modus: ${about.odd.slice(0, 4).map(({name}) => name).join(", ")} ist mit ${about.odd[0].channels} Kanälen gepatcht. Diese Zahl finde ich in der Datei nicht.`, doc.cut && "Die Datei ist sehr lang. Ich habe nur den Anfang gelesen."]),
+      el("p", "Deine Fragen gehen jetzt an diese Datei. Entferne sie unten, um wieder nach dem Projekt zu fragen."),
+      chips([["Zusammenfassen", () => void summary(doc)], ...(about.modes.length || names.length || about.profiles.length ? [["DMX-Tabelle zeigen", () => void askAbout("Zeig mir die DMX-Tabelle: Welche Modi gibt es und was macht jeder Kanal?", doc)], ["Adresse einstellen", () => void askAbout("Wie stelle ich die DMX-Adresse und den DMX-Modus ein?", doc)], ["Geräteprofil erstellen …", () => profileFrom(doc)]] : []),
+        ...(names.length ? [["In Design auswählen", () => host.open({kind: "design", ids: about.fixtures.map(({id}) => id)})]] : [])]));
+    scroll();
+  }
+  /** Button below a file: the question appears like a typed one and can be changed. */
+  function askAbout(question, doc) { if (!docs.includes(doc)) { docs = [...docs, doc].slice(-4); drawFiles(); } return handle(localize(question)); }
+  function profileFrom(doc) {
+    const known = doc.about.profiles[0], pages = new Set(doc.about.modes.map(({page}) => page)), small = doc.file && doc.file.size <= 8 * 1024 * 1024;
+    // A big manual: only the pages around the DMX tables.
+    const text = small ? "" : doc.pages.filter((_, index) => !pages.size || [index - 1, index, index + 1, index + 2].some(at => pages.has(at))).join("\n\n");
+    host.openProfile({...(small ? {files: [doc.file]} : {text}), ...(known ? {manufacturer: known.manufacturer, model: known.model} : {})});
+  }
+  const places = (passages, open = false) => {
+    const box = document.createElement("details");
+    box.className = "pgb-helper-places";
+    box.open = open;
+    box.append(el("summary", "Stellen in der Datei"), ...passages.map(({name, page, text}) => { const part = el("div"); part.append(raw("b", `${docs.length > 1 ? `${name} · ` : ""}${localize(`Seite ${page}`)}`), raw("pre", text)); return part; }));
+    return box;
+  };
+  async function askDocument(question) {
+    const mine = run, passages = docs.flatMap(doc => doc.passages);
+    const found = passagesFor(question, passages, context.question), ready = await host.aiReady();
+    if (mine !== run) return;
+    const before = context.question ?? "";
+    if (!found.length) { reply("Dazu finde ich in der Datei nichts. Versuche es mit einem anderen Wort.", chips([["Im Projekt nachsehen", () => { docs = []; drawFiles(); void answerTo(question); }]])); return; }
+    context.question = question;
+    if (ready) {
+      const answer = await thinking(host.request("read", {question, before, passages: found}));
+      aiAnswer(answer.text).append(places(found));
+    } else {
+      const box = reply("Das steht dazu in der Datei:");
+      box.append(places(found.slice(0, 3), true), el("small", "Mit der eingebauten KI fasse ich die Stellen als Antwort zusammen. Du kannst sie unter Einstellungen → KI laden. Während der DMX-Ausgabe pausiert sie.", "pgb-helper-ai"));
+    }
+    scroll();
+  }
+  async function summary(doc) {
+    try {
+      if (!await host.aiReady()) { reply("Zum Zusammenfassen brauche ich die eingebaute KI. Du kannst sie unter Einstellungen → KI laden. Während der DMX-Ausgabe pausiert sie.", button("Einstellungen öffnen", () => host.openSettings())); return; }
+      const passages = overview(doc.passages), answer = await thinking(host.request("read", {question: localize("Fasse diese Datei kurz zusammen: Was für ein Gerät oder Thema ist es, welche DMX-Modi gibt es, was muss man beim Anschließen und bei der Sicherheit beachten?"), passages}));
+      const box = aiAnswer(answer.text);
+      if (passages.length < doc.passages.length) box.append(el("small", "Aus den wichtigsten Teilen der Datei, nicht aus jeder Seite.", "pgb-helper-ai"));
+    } catch (error) { if (!error.gone) fail(error); }
+  }
+  /** A picture that was attached or dropped: what to do with it is asked first. */
+  async function imageStep(file) {
+    const canvas = await pictureOf(file, 1280), view = Object.assign(new Image(), {src: canvas.toDataURL("image/jpeg", .7), alt: file.name});
+    bubble("is-me").append(view);
+    reply("Was soll ich mit dem Bild machen?").append(chips([["Text lesen", () => void guard(async () => {
+      host.assertIdle();
+      const {text} = await thinking(host.request("ocr", {data: await jpegData(await pictureOf(file, 2400)), words: false}), "Der Text im Bild wird gelesen …");
+      if ((text ?? "").trim().length < 3) { reply("Auf dem Bild habe ich keinen Text erkannt."); return; }
+      keepDocument({name: file.name, file, pages: [text], cut: false});
+    })()], ["Bühnenaufbau", () => void picture("stage", file)], ["Gerät", () => void picture("device", file)], ["Frage zum Bild", () => void picture("question", file)]]));
     scroll();
   }
 
@@ -442,19 +544,63 @@ export function createAiHelper(root, host) {
     switch: ({cue}) => reply("Licht schaltest immer du selbst. Ich zeige dir nur die Stelle.", button(cue ? "Cue zeigen" : "Live öffnen", () => host.open(cue ? {kind: "cue", id: cue.id} : {kind: "view", id: "live"}))),
     delete: ({fixtures, cue}) => reply("Löschen musst du selbst. Ich zeige dir die Stelle.", button("Öffnen", () => host.open(cue ? {kind: "cue", id: cue.id} : fixtures.length ? {kind: "fixture", id: fixtures[0].id} : {kind: "view", id: "stage"})))
   };
+  /* ---------- own messages can be changed ---------- */
+  function message(text) {
+    const node = bubble("is-me"), record = {node, text, context: {...context}, docs: [...docs]};
+    sent.push(record);
+    showMessage(record);
+    return record;
+  }
+  function showMessage(record, changed = false) {
+    const edit = button("Nachricht bearbeiten", () => editMessage(record), "is-icon pgb-helper-edit", "edit");
+    record.node.classList.remove("is-editing");
+    record.node.replaceChildren(raw("p", record.text), ...(record.docs.length ? [raw("small", record.docs.map(({name}) => name).join(", "))] : []), ...(changed ? [el("small", "Nachträglich geändert")] : []), edit);
+  }
+  function editMessage(record) {
+    const field = Object.assign(document.createElement("textarea"), {value: record.text, maxLength: 1000, rows: 2}), row = el("div", "", "pgb-helper-chips");
+    const back = () => { showMessage(record, record.changed); input.focus({preventScroll: true}); };
+    const go = () => { const text = field.value.trim(); if (!text) return; void resend(record, text); input.focus({preventScroll: true}); };
+    field.setAttribute("aria-label", "Nachricht bearbeiten");
+    field.addEventListener("keydown", event => { event.stopPropagation(); if (event.key === "Enter" && !event.shiftKey && !event.isComposing) { event.preventDefault(); go(); } else if (event.key === "Escape") { event.preventDefault(); back(); } });
+    row.append(button("Abbrechen", back), button("Senden", go, "lk-primary"));
+    record.node.classList.add("is-editing");
+    record.node.replaceChildren(field, row);
+    field.focus();
+    field.setSelectionRange(field.value.length, field.value.length);
+  }
+  /** The conversation goes on from the changed message. What was taken over stays, with its "Rückgängig". */
+  async function resend(record, text) {
+    run++;
+    for (let node = record.node.nextElementSibling; node;) { const next = node.nextElementSibling; if (!node.classList.contains("is-applied")) node.remove(); node = next; }
+    sent = sent.slice(0, sent.indexOf(record) + 1);
+    context = {...record.context};
+    docs = [...record.docs];
+    drawFiles();
+    Object.assign(record, {text, changed: true});
+    showMessage(record, true);
+    // Applied cards of the old conversation move above the changed message, so the new answer follows it.
+    while (record.node.nextElementSibling) record.node.before(record.node.nextElementSibling);
+    await answerTo(text);
+  }
   async function handle(sentence) {
     const text = sentence.trim();
     if (!text) return;
-    bubble("is-me").append(raw("p", text));
+    message(text);
+    await answerTo(text);
+  }
+  async function answerTo(text) {
+    const mine = run;
     try {
+      if (docs.length) { await askDocument(text); return; }
       const facts = host.facts(), result = understand(text, facts, context);
       if (result.intent) { await act[result.intent](result, text); return; }
       await unknown(text, facts);
-    } catch (error) { if (!error.gone) fail(error); }
+    } catch (error) { if (!error.gone && mine === run) fail(error); }
   }
   /** The rules did not get it: the manual, and the language model if it is there and the output is off. */
   async function unknown(text, facts) {
-    const hits = manualHits(text, await host.manual()), ready = await host.aiReady();
+    const mine = run, hits = manualHits(text, await host.manual()), ready = await host.aiReady();
+    if (mine !== run) return;
     let trouble = "";
     if (ready) {
       try {
@@ -476,7 +622,11 @@ export function createAiHelper(root, host) {
   /* ---------- panel ---------- */
   function submit(event) { event?.preventDefault(); const text = input.value; if (!text.trim()) return; input.value = ""; void handle(text); }
   form.addEventListener("submit", submit);
-  input.addEventListener("keydown", event => { event.stopPropagation(); if (event.key === "Enter" && !event.shiftKey && !event.isComposing) submit(event); });
+  input.addEventListener("keydown", event => { event.stopPropagation(); if (event.key === "Enter" && !event.shiftKey && !event.isComposing) submit(event); else if (event.key === "ArrowUp" && !input.value && sent.length) { event.preventDefault(); editMessage(sent.at(-1)); } });
+  input.addEventListener("paste", event => { const pasted = [...event.clipboardData?.files ?? []]; if (pasted.length) { event.preventDefault(); void addFiles(pasted); } });
+  for (const kind of ["dragenter", "dragover"]) panel.addEventListener(kind, event => { if (![...event.dataTransfer?.types ?? []].includes("Files")) return; event.preventDefault(); event.stopPropagation(); panel.classList.add("is-drop"); });
+  panel.addEventListener("dragleave", event => { if (!panel.contains(event.relatedTarget)) panel.classList.remove("is-drop"); });
+  panel.addEventListener("drop", event => { panel.classList.remove("is-drop"); const dropped = [...event.dataTransfer?.files ?? []]; if (!dropped.length) return; event.preventDefault(); event.stopPropagation(); void addFiles(dropped); });
   panel.addEventListener("keydown", event => { event.stopPropagation(); if (event.key === "Escape") { event.preventDefault(); hide(); } });
   function hide() { if (panel.hidden) return; panel.hidden = true; root.dataset.helper = "false"; api.onToggle?.(false); opener?.focus?.({preventScroll: true}); opener = null; }
   const api = {

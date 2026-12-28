@@ -4364,9 +4364,10 @@ aiHelper=createAiHelper(root,{
   now:id=>{ const output=stageViewOutputs().outputs.get(id); return output ? {level:output.level,color:output.color} : null; },
   openScene:text=>openSceneDraft(text),openCheck:()=>void aiDialogs.openCheck({findings:checkProject(state),open:openCheckResult}),openHelp,
   openSettings:()=>openSettings("ai"),openDevicePhoto:()=>field("ai-device").click(),openLibrary:search=>library.open(search ? {page:"library",search} : {page:"add"}),
+  openProfile:start=>library.open({page:"ai",start}),profiles:()=>library.getProfiles(),
   request:(name,body)=>localPost("/ai-tools/"+name,body,600000),vision:()=>localPost("/ai/vision/status",{},5000),
   aiReady:()=>session || busy ? Promise.resolve(false) : localPost("/ai/builtin/status",{},5000).then(answer=>answer.installed===true,()=>false),
-  assertIdle:()=>{ if (session || busy) throw Error("Während der DMX-Ausgabe werden keine Bilder ausgewertet. Schalte dafür unter DMX-Ausgabe die Ausgabe kurz aus."); },
+  assertIdle:(text="Während der DMX-Ausgabe werden keine Bilder ausgewertet. Schalte dafür unter DMX-Ausgabe die Ausgabe kurz aus.")=>{ if (session || busy) throw Error(text); },
   manual:()=>import(manualText).then(module=>module.default,()=>null)
 });
 attachIcon(field("ai-helper"),"bot");

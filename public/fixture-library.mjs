@@ -839,13 +839,13 @@ export function mountFixtureLibrary(container, {
     chooser.querySelector("button").focus();
   }
 
-  function showAI(origin) {
+  function showAI(origin, start = null) {
     begin("ai", "Profil mit KI erstellen");
     const workspace = el("div", "fl-ai");
     const back = () => origin === "add" ? showAdd() : showLibrary();
     content.append(group("fl-actions", action("Zurück", back)), workspace);
     cleanupAI = mountProfileAI(workspace, {
-      request,
+      request, start,
       findProfiles:({manufacturer,model,firmware})=>{
         const matching=[...builtin,...library.entries].filter(({profile})=>searchable(profile.manufacturer)===searchable(manufacturer)
           && searchable(profile.model)===searchable(model) &&
@@ -1462,7 +1462,7 @@ export function mountFixtureLibrary(container, {
     }
   }
 
-  function open({page = "library", profileId, revision, search = null} = {}) {
+  function open({page = "library", profileId, revision, search = null, start = null} = {}) {
     const entry = profileId && entryFor(profileId, revision);
     if (entry) {
       select(entry.profile);
@@ -1474,7 +1474,8 @@ export function mountFixtureLibrary(container, {
     }
     if (search !== null) Object.assign(filters, {search, type: "", manufacturer: "", list: "all"});
     if (!dialog.open) dialog.showModal();
-    if (page === "add") showAdd();
+    if (page === "ai") showAI("library", start);
+    else if (page === "add") showAdd();
     else if (page === "patch" && entry) showPatch(entry.profile, "library");
     else showLibrary();
   }

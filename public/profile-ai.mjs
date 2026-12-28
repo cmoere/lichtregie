@@ -195,7 +195,7 @@ export function validateAiEvidenceCoverage(profile) {
   return issues;
 }
 
-export function mountProfileAI(container, {request, onDraft, onClose, findProfiles}) {
+export function mountProfileAI(container, {request, onDraft, onClose, findProfiles, start: given = null}) {
   let settings = null;
   let current = null;
   let progressTimer = null;
@@ -488,6 +488,11 @@ export function mountProfileAI(container, {request, onDraft, onClose, findProfil
   for (const input of [manufacturer, model, firmware]) input.addEventListener("input", updateLibraryMatches);
   for (const input of [text, urls]) input.addEventListener("input", updateStart);
   files.addEventListener("change", updateStart);
+  // Opened from the AI helper with a manual that is already there.
+  if (given?.files?.length) { const box = new DataTransfer(); for (const file of given.files) box.items.add(file); files.files = box.files; }
+  if (given?.text) text.value = given.text.slice(0, text.maxLength);
+  if (given?.manufacturer) manufacturer.value = given.manufacturer;
+  if (given?.model) model.value = given.model;
   runtime.addEventListener("change", loadRuntime);
   form.addEventListener("submit", event => {
     event.preventDefault();

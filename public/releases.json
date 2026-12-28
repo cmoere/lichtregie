@@ -6,6 +6,155 @@
   ],
   "versions": [
     {
+      "line": "0.37",
+      "builds": [
+        {
+          "version": "0.37.0",
+          "releaseDate": "2026-12-28",
+          "overview": {
+            "label": {
+              "de": "KI-Helfer für Fragen, Fehler und Befehle",
+              "en": "AI helper for questions, faults and commands"
+            },
+            "text": {
+              "de": "Der KI-Helfer kennt dein Projekt, liest Bedienungsanleitungen und bereitet Änderungen mit Vorschau vor. Du übernimmst sie selbst. Projekte, Geräte, Szenen und Werte bleiben erhalten.",
+              "en": "The AI helper knows your project, reads manuals and prepares changes with a preview. You apply them yourself. Projects, fixtures, scenes and values are kept."
+            }
+          },
+          "sections": {
+            "new": [
+              {
+                "label": {
+                  "de": "KI-Helfer",
+                  "en": "AI helper"
+                },
+                "text": {
+                  "de": "Das Roboter-Symbol oben rechts öffnet den KI-Helfer. Er beantwortet Fragen wie „Welche Geräte hängen an Universum 1?“ mit deinen Projektdaten und öffnet die passende Stelle.",
+                  "en": "The robot symbol at the top right opens the AI helper. It answers questions such as “Which fixtures are in universe 1?” from your project data and opens the right place."
+                }
+              },
+              {
+                "label": {
+                  "de": "Befehle in normaler Sprache",
+                  "en": "Commands in plain language"
+                },
+                "text": {
+                  "de": "„Mach die Predigt etwas wärmer“ oder „Stell 6 PARs auf die Fronttraverse“ zeigt eine Vorschau. Du übernimmst sie und kannst sie zurücknehmen. Licht schaltet der KI-Helfer nie.",
+                  "en": "“Make the sermon a little warmer” or “Put 6 PARs on the front truss” shows a preview. You apply it and can undo it. The AI helper never switches light."
+                }
+              },
+              {
+                "label": {
+                  "de": "Bedienungsanleitungen und Dateien auswerten",
+                  "en": "Analyse manuals and files"
+                },
+                "text": {
+                  "de": "Füge PDF, Bilder oder Textdateien hinzu und stelle Fragen dazu, auch auf Deutsch zu einer englischen Anleitung. Du siehst DMX-Modi, passende Geräte und die Stellen mit Seitenzahl.",
+                  "en": "Add PDFs, pictures or text files and ask about them, even if question and manual are in different languages. You see DMX modes, matching fixtures and the passages with page numbers."
+                }
+              },
+              {
+                "label": {
+                  "de": "Fehlerhilfe",
+                  "en": "Help with faults"
+                },
+                "text": {
+                  "de": "„PAR 5 leuchtet nicht“ geht Ausgabe, Master, Strom, Adresse, Modus und Kabel Schritt für Schritt durch.",
+                  "en": "“PAR 5 does not light up” goes through output, master, power, address, mode and cables step by step."
+                }
+              },
+              {
+                "label": {
+                  "de": "Bühne und Effekte beschreiben",
+                  "en": "Describe stage and effects"
+                },
+                "text": {
+                  "de": "Aus „Band links, Kanzel rechts, 40 Stühle“ wird ein Bühnenplan, aus „langsame blaue Welle“ ein Effekt zum Anpassen.",
+                  "en": "“Band on the left, pulpit on the right, 40 chairs” becomes a stage plan, “slow blue wave” an effect you can adjust."
+                }
+              },
+              {
+                "label": {
+                  "de": "Bild-KI für Fotos",
+                  "en": "Picture AI for photos"
+                },
+                "text": {
+                  "de": "Eine freiwillige KI erkennt Geräte und den Bühnenaufbau auf Fotos. Sie lädt nur auf Klick unter Einstellungen → KI (etwa 3 GB).",
+                  "en": "An optional AI recognises fixtures and the stage setup in photos. It only downloads on a click under Settings → AI (about 3 GB)."
+                }
+              },
+              {
+                "label": {
+                  "de": "Namen aufräumen",
+                  "en": "Tidy up names"
+                },
+                "text": {
+                  "de": "Der KI-Helfer schlägt einheitliche Namen und Gruppen für Geräte und Cues vor.",
+                  "en": "The AI helper suggests consistent names and groups for fixtures and cues."
+                }
+              }
+            ],
+            "improved": [
+              {
+                "label": {
+                  "de": "KI-Hinweis beim ersten Öffnen",
+                  "en": "Notice about AI at first start"
+                },
+                "text": {
+                  "de": "PGB Light erklärt die KI und fragt, ob du sie verwenden möchtest. Vorher lädt kein KI-Modell.",
+                  "en": "PGB Light explains the AI and asks whether you want to use it. No AI model downloads before that."
+                }
+              },
+              {
+                "label": {
+                  "de": "KI für Dokumente",
+                  "en": "AI for documents"
+                },
+                "text": {
+                  "de": "Der bisherige KI-Assistent heißt jetzt „KI für Dokumente“.",
+                  "en": "The former AI assistant is now called “AI for documents”."
+                }
+              }
+            ],
+            "known": [
+              {
+                "label": {
+                  "de": "KI kann Fehler machen",
+                  "en": "AI can make mistakes"
+                },
+                "text": {
+                  "de": "Prüfe Antworten und Vorschläge, vor allem bei Strom, Traversen und Sicherheit.",
+                  "en": "Check answers and suggestions, above all for power, trusses and safety."
+                }
+              },
+              {
+                "label": {
+                  "de": "Bild-KI braucht einen stärkeren Computer",
+                  "en": "Picture AI needs a stronger computer"
+                },
+                "text": {
+                  "de": "Empfohlen sind 16 GB Arbeitsspeicher. Für Macs mit Intel-Prozessor gibt es sie nicht.",
+                  "en": "16 GB of memory is recommended. It is not available for Macs with an Intel processor."
+                }
+              }
+            ],
+            "practice": [
+              {
+                "label": {
+                  "de": "Werte in der Anleitung vergleichen",
+                  "en": "Compare values in the manual"
+                },
+                "text": {
+                  "de": "Klappe unter einer Antwort „Stellen in der Datei“ auf und vergleiche Kanäle und Werte mit dem Original.",
+                  "en": "Unfold “Passages in the file” below an answer and compare channels and values with the original."
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
       "line": "0.36",
       "builds": [
         {

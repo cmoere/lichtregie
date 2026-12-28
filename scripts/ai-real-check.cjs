@@ -79,6 +79,12 @@ Kanal   Funktion   Wert
   const reply = await tools.run("ask", {text: "An welchem Universum hängt PAR 2 und welche Adresse hat er?", facts: "Gerät PAR 1: LED-PAR, Universum 1 · Adresse 1–8.\nGerät PAR 2: LED-PAR, Universum 3 · Adresse 117–124."});
   console.log(`Antwort: ${reply.text}`);
   if (!/3/.test(reply.text) || !/117/.test(reply.text)) throw Error("Die Antwort nutzt die Projektdaten nicht.");
+  const {passagesOf, passagesFor} = await import("../public/ai-document.mjs"), passages = passagesOf(["Safety: never open the housing.", "Setting the DMX address: press MENU until Addr appears, choose 001 to 512 with UP or DOWN and confirm with ENTER.", manual, "Weight: 0.9 kg. Fuse: T 1 A, 250 V."], {name: "Anleitung.pdf"});
+  for (const [question, expected] of [["Wie stelle ich die Adresse ein?", /MENU/i], ["Wie schwer ist das Gerät?", /0[.,]9/], ["Welcher Kanal ist der Strobe im 8-Kanal-Modus?", /6/]]) {
+    const {text: said} = await tools.run("read", {question, passages: passagesFor(question, passages)});
+    console.log(`${expected.test(said) ? "✓" : "✗"} ${question} → ${said}`);
+    if (!expected.test(said)) throw Error("Die Antwort zur Anleitung stimmt nicht.");
+  }
   console.log("Bühne:", JSON.stringify((await tools.run("stage", {text: "Trommeln hinten links, dazu dreißig Sitzplätze im Saal und ein Rednerpult rechts vorne"})).items));
   console.log("Namen:", JSON.stringify((await tools.run("names", {items: [{id: "0", name: "Predigt"}, {id: "1", name: "Wasserefekt"}, {id: "2", name: "lobpreis hel"}]})).items));
   await ai.unload();
