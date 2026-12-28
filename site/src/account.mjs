@@ -57,6 +57,8 @@ async function takeHandover(token) {
   await deleteDoc(reference).catch(() => {});
 }
 
+/** The community these pages belong to. */
+const homeOrganization = "philippus";
 /**
  * host: element for the sign-in form. open({organization, role, editable, email, signOut}) fills the page and may
  * throw; close() empties it again.
@@ -64,7 +66,7 @@ async function takeHandover(token) {
 export function startAccount({host, page, say, open, close}) {
   const address = new URLSearchParams(location.hash.slice(1));
   const token = address.get("pgb") ?? "";
-  let organization = address.get("org") || stored(), taking = photoToken.test(token), problem = "", turn = 0;
+  let organization = address.get("org") || stored() || homeOrganization, taking = photoToken.test(token), problem = "", turn = 0;
   // The secret does not stay in the address or in the history.
   if (address.has("pgb")) history.replaceState(null, "", location.pathname + location.search);
 
@@ -84,9 +86,13 @@ export function startAccount({host, page, say, open, close}) {
     const email = Object.assign(document.createElement("input"), {type: "text", required: true, maxLength: 254, autocomplete: "username", autocapitalize: "none", spellcheck: false, value: mail});
     const password = Object.assign(document.createElement("input"), {type: "password", required: true, autocomplete: "current-password"});
     const org = Object.assign(document.createElement("input"), {type: "text", required: true, value: organization, pattern: "[A-Za-z0-9_\\-]{1,80}"});
+    // Filled in by itself; only somebody from another organisation has to open it.
+    const place = document.createElement("details");
+    place.append(el("summary", "Organisation ändern"), el("p", "Sie ist schon ausgefüllt. Ändere sie nur, wenn du zu einer anderen Organisation gehörst.", "hint"), field("Organisations-ID", org));
     const submit = el("button", "Anmelden");
     submit.type = "submit";
-    login.append(el("p", "Mit demselben Konto wie im Synchronisationszentrum von PGB Light.", "hint"), field("Benutzername oder E-Mail", email), field("Passwort", password), field("Organisations-ID", org), submit);
+    login.append(el("p", "Mit demselben Konto wie im Synchronisationszentrum von PGB Light.", "hint"), field("Benutzername oder E-Mail", email), field("Passwort", password), submit, place);
+    org.addEventListener("invalid", () => { place.open = true; });
     login.addEventListener("submit", async event => {
       event.preventDefault();
       submit.disabled = true;
@@ -94,7 +100,7 @@ export function startAccount({host, page, say, open, close}) {
       organization = org.value.trim();
       store(organization);
       try { await signInWithEmailAndPassword(auth, await mailOf(email.value, organization), password.value); }
-      catch { form("Anmeldung fehlgeschlagen. Prüfe Benutzername oder E-Mail, Passwort und Organisations-ID.", email.value); }
+      catch { form("Anmeldung fehlgeschlagen. Prüfe Benutzername oder E-Mail und Passwort.", email.value); }
     });
     const other = document.createElement("details");
     other.open = byMail || phone;
@@ -108,7 +114,7 @@ export function startAccount({host, page, say, open, close}) {
     close();
     host.replaceChildren();
     if (taking) return say("Anmeldung wird übernommen …");
-    organization = organization || stored();
+    organization = organization || stored() || homeOrganization;
     if (!user || !organization) { say(""); form(problem); return; }
     say("Wird geladen …");
     const leave = () => signOut(auth);
@@ -133,7 +139,7 @@ export function startAccount({host, page, say, open, close}) {
   });
   if (taking) void takeHandover(token).catch(error => { problem = error.message; }).finally(() => {
     taking = false;
-    organization = stored() || organization;
+    organization = stored() || organization || homeOrganization;
     if (started === (auth.currentUser?.uid ?? "")) void show(auth.currentUser);
   });
 }

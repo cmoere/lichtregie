@@ -1,5 +1,5 @@
 // Pictures between the sections of the manual: {chapter: {section: [[file, size, German caption, English caption]]}}.
-// "small" stands next to the text, "wide" takes the whole width. Each picture exists in German and, with "-en", in English.
+// Pictures stand below their text: "small" ones narrow, "wide" ones over the whole width. Each picture exists in German and, with "-en", in English.
 export const pictures = {
   start: {
     0: [["start-projekte", "wide", "Beim Öffnen wählst du ein Projekt. Die acht Demo-Projekte reichen vom Andachtsraum bis zur Festival-Arena.", "When it opens, you choose a project. The eight demo projects range from a prayer room to a festival arena."]],

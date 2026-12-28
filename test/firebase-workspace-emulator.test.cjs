@@ -20,7 +20,7 @@ test("die Vorabprüfung verwendet Firestore und sperrt öffentlich lesbare Proje
   });
   await verifier(401);
   await verifier(403);
-  await assert.rejects(verifier(404),{status:503,message:/Standarddatenbank/});
+  await assert.rejects(verifier(404),{status:503,message:/Datenbank in der Cloud/});
   const service=createFirebaseWorkspace({verifyAccess:()=>verifier(200),openClient:()=>assert.fail("Anmeldung trotz offenem Firestore-Zugriff")});
   t.after(()=>service.close());
   await assert.rejects(service.run("login",{...scope,email:"test@example.test",password}),{status:403,message:/ohne Anmeldung/});

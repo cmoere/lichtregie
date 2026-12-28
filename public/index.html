@@ -445,6 +445,17 @@
             </select>
             <div class="pgb-accent-choice" data-accent-choice role="radiogroup" aria-labelledby="pgb-set-accent"></div>
           </div>
+          <div data-size-settings hidden>
+            <h4 id="pgb-set-size">Größe</h4>
+            <div class="pgb-set-box pgb-set-pad">
+              <select data-size hidden aria-labelledby="pgb-set-size">
+                <option value="0.8">80 %</option><option value="0.9">90 %</option><option value="1" selected>100 %</option>
+                <option value="1.1">110 %</option><option value="1.25">125 %</option><option value="1.5">150 %</option>
+              </select>
+              <div class="pgb-size-choice" data-size-choice role="radiogroup" aria-labelledby="pgb-set-size"></div>
+              <p>Vergrößert oder verkleinert Schrift, Tasten und Regler im ganzen Programm. 100 % ist normal.</p>
+            </div>
+          </div>
         </section>
         <section data-pane="start" data-icon="monitor" data-title="Start und Fenster">
           <div data-desktop-settings hidden>
@@ -551,6 +562,12 @@
         </section>
         <section data-pane="ai" data-icon="bot" data-title="KI">
           <p class="pgb-settings-intro">Der KI-Helfer beantwortet Fragen zum Projekt, hilft bei Fehlern und bereitet Bühne, Licht und Effekte vor. Die KI läuft auf diesem Computer: kostenlos, ohne Konto und nach dem Download ohne Internet.</p>
+          <div class="pgb-set-box">
+            <div class="pgb-set">
+              <div><label for="pgb-ai-online">Im Internet nachsehen</label><p>Weiß der KI-Helfer etwas nicht, fragt er, ob er suchen darf. Er fragt jedes Mal und zeigt vorher, was gesendet wird. Ausgeschaltet bleibt er immer offline.</p></div>
+              <input type="checkbox" role="switch" id="pgb-ai-online" data-ai-online checked>
+            </div>
+          </div>
           <div data-ai-settings></div>
           <div data-vision-settings></div>
           <div data-learning-settings></div>

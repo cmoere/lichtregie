@@ -246,7 +246,12 @@ function toggleFullScreen() {
 }
 // Without an open project there is only the project browser, and what belongs to the program itself.
 const closedProjectViews=new Set(["start","settings","outputs","help"]);
-const lockedProjectViews=new Set([...liveViews,"start","outputs","notices","ambient"]);
+const lockedProjectViews=new Set([...liveViews,"start","outputs","notices","ambient","help","safety-guide","protocols","events","incident","overview","streamdeck","cloud","projects","assistant"]);
+/** Asks before a template is copied; run() goes on in the copy. */
+async function copyTemplate(run) {
+  if (!state.locked || appLock?.locked) return;
+  if (await ask("Vorlagen lassen sich nicht ändern.\nIch lege eine Kopie an, die dir gehört. Die Vorlage bleibt, wie sie ist.","Kopie anlegen") && await projectLibrary.copyActive()) run?.();
+}
 // The settings are a window above the current page, not a page of their own.
 const settingsWindow=mountSettings(field("settings"),{
   blocked:()=>Boolean(appLock?.locked),
@@ -260,7 +265,11 @@ function showView(next,{route,tab} = {}) {
   // Locked to live operation: only live views stay open.
   if (appLock?.mode==="live" && !liveViews.has(next)) { next="live"; route=undefined; tab="live"; }
   // Write-protected project (e.g. Gottesdienst from Lightkey): play only, no editing views.
-  if (state?.locked && !lockedProjectViews.has(next)) { next="live"; route=undefined; tab="live"; }
+  if (state?.locked && !lockedProjectViews.has(next)) {
+    const wanted=next,options={route,tab};
+    if (projectLibrary && !projectLibrary.closed && navigator.userActivation?.isActive) void copyTemplate(()=>showView(wanted,options));
+    next="live"; route=undefined; tab="live";
+  }
   if (projectLibrary?.closed && !closedProjectViews.has(next)) { next="start"; route=undefined; }
   if (next !== "patch") finishTest();
   if (view !== next) root.querySelector("main").scrollTop = 0;
@@ -389,7 +398,7 @@ async function importOnline() {
   }
 }
 async function publishLocalScenes() {
-  if (workstation?.mode==="remote") {showOnlineResult("Synchronisiere Remote-Entwürfe im Firebase-Bereich.");return;}
+  if (workstation?.mode==="remote") {showOnlineResult("Synchronisiere Remote-Entwürfe im Synchronisationszentrum.");return;}
   showOnlineResult("Online-Plan wird geprüft …", true);
   try {
     const current = await readOnlinePlan();
@@ -519,12 +528,18 @@ async function refreshDesktopSettings(change) {
   const login = field("start-at-login");
   const full = field("open-full-screen");
   const notice = field("desktop-settings-error");
+  const size = field("size");
   wake.disabled = login.disabled = full.disabled = true;
   try {
     const state = await window.lichtregie.desktopSettings(change);
     if (!state) return;
     wake.checked = state.wakeRequested;
     full.checked = state.fullScreen;
+    if (state.size) {
+      field("size-settings").hidden = false;
+      size.value = String(state.size);
+      settingsWindow.sync();
+    }
     field("open-full-screen-status").textContent = state.fullScreen ? "Aktiv" : "Aus";
     full.disabled = false;
     login.checked = ["on","approval"].includes(state.login);
@@ -539,6 +554,10 @@ async function refreshDesktopSettings(change) {
     notice.textContent = "Die Desktop-Einstellungen konnten nicht gelesen werden.";
   } finally { desktopSettingsPending = false; }
 }
+/** Size of the whole interface; the desktop app applies and remembers it. */
+const setSize = value => refreshDesktopSettings({setting:"size",enabled:Number(value)});
+field("size").addEventListener("change",event=>void setSize(event.target.value));
+if (window.lichtregie?.desktopSettings) void refreshDesktopSettings();
 const windowLayoutApi = window.lichtregie?.windowLayouts;
 async function loadWindowLayoutSettings(command) {
   if (!windowLayoutApi) return;
@@ -2510,13 +2529,15 @@ function openProtocols(target) {
 function localProjectWithInventory() {
   const identities=new Map((inventorySnapshot?.links || []).filter(item=>item.installation===currentInstallation)
     .map(item=>[item.logical,item.asset]));
-  return {...ensureShowIds(state),fixtures:state.fixtures.map(fixture=>{
+  // A copy of a template that goes elsewhere belongs to the person and may be changed there.
+  return {...ensureShowIds(state),locked:false,fixtures:state.fixtures.map(fixture=>{
     const installedAsset=identities.get(fixture.id);
     if (workstation?.mode==="remote" || !installedAsset) return fixture;
     return bindDefinition({...fixture,installedAsset},fixture.definition);
   })};
 }
 async function applyApprovedRelease(release) {
+  if (state.locked) throw Error("Das ist eine Vorlage. Lege zuerst eine Kopie an, dann kannst du sie ändern.");
   editingPatch();
   if (workstation?.mode!=="local" || !workstation.authorized) throw Error("Die Übernahme erfordert einen registrierten Veranstaltungsarbeitsplatz.");
   await refreshInventory();
@@ -2724,7 +2745,7 @@ const nav = [
   ]]
 ];
 const openPlay=()=>showView("live",{route:"live",tab:"live"});
-const openBuild=()=>state.locked || appLock?.mode==="live" ? openPlay() : showView("live",{route:"build",tab:"design"});
+const openBuild=()=>appLock?.mode==="live" ? openPlay() : state.locked ? void copyTemplate(()=>openBuild()) : showView("live",{route:"build",tab:"design"});
 const simpleNav = [
   ["Mehr",[
     item("start","Projekte","folderOpen",()=>{showView("start");projectLibrary?.refresh();}),
@@ -2788,8 +2809,7 @@ function deskNames() {
 }
 workspace = mountWorkspace(root,{navigation:nav,simpleNavigation:simpleNav,simpleShortcuts:["start","live","build","patch"],
   allow:id=>(appLock?.mode!=="live" || liveRoutes.has(id)) &&
-    (!projectLibrary?.closed || closedProjectViews.has(id)) &&
-    (!state.locked || !["build","stage","patch","add-fixture"].includes(id)),
+    (!projectLibrary?.closed || closedProjectViews.has(id)),
   actions:{
     undo:()=>commands.run("edit.undo","toolbar"),redo:()=>commands.run("edit.redo","toolbar"),
     print:()=>commands.run("print.preview","toolbar"),search:()=>commands.run("search.global","toolbar"),
@@ -2969,6 +2989,7 @@ lightkeyWorkspace=mountLightkeyWorkspace(field("lightkey-desk"),{
       await request("/inventory",{action:"auth-check-done",token}).catch(()=>{});
     }
   },
+  template:{active:()=>state.locked===true && !projectLibrary?.closed,copy:part=>copyTemplate(()=>{ if (part==="design") openBuild(); else if (part==="stage") lightkeyWorkspace.editStage(); else openPlay(); })},
   assertImportAllowed,applyImport:applyLightkeyImport,
   profileMode:deskMode,
   onRender:()=>menuBar?.changed(),
@@ -3239,6 +3260,7 @@ function appMenus() {
     ["Ansicht",[["Live",openPlay,{combo:"Primary+L",disabled:closed,checked:view==="live" && lightkeyWorkspace.part==="live"}],["Design",openBuild,{combo:"Primary+D",disabled:closed,checked:view==="live" && lightkeyWorkspace.part==="design"}],go("stage","Bühne und Kabel",{checked:view==="stage"}),go("music","Musikshow",{checked:view==="music"}),null,
       ...desk.view,null,
       ["Darstellung",null,{sub:()=>[["system","Automatisch"],["light","Hell"],["dark","Dunkel"]].map(([value,label])=>[label,()=>setAppearance(value),{checked:field("appearance").value===value}])}],
+      ...(window.lichtregie?.desktopSettings ? [["Größe",null,{sub:()=>[...field("size").options].map(option=>[option.textContent,()=>void setSize(option.value),{checked:field("size").value===option.value}])}]] : []),
       ...(nativeMenus ? [] : [["Menüleiste zeigen",()=>{ try { localStorage.setItem(menuBarKey,menuBarWanted()?"off":"on"); } catch {} showMenuBar(); },{checked:menuBarWanted()}]]),
       ["Vollbild",toggleFullScreen,{combo:isMac ? "Primary+Ctrl+F" : "F11",checked:Boolean(document.fullscreenElement) || root.dataset.fullScreen==="true"}]]],
     ["Fenster",[["Neues Live-Fenster",()=>lightkeyWorkspace.openWindow(),{combo:"Primary+Shift+L",disabled:closed || !lightkeyWorkspace.hasPages()}],null,...(isMac && native ? [["Im Dock ablegen",()=>{},{role:"minimize",combo:"Primary+M"}],["Zoomen",()=>{},{role:"zoom"}],null] : []),
@@ -3601,7 +3623,7 @@ function savePlanView() {
   scheduleStageView();
 }
 function setPlanEditing(editing) {
-  if (editing && state.locked) return status("Dieses Projekt ist schreibgeschützt.","warning");
+  if (editing && state.locked) return status("Das ist eine Vorlage. Lege zuerst eine Kopie an, dann kannst du sie ändern.","warning");
   planEditing=editing;
   if (!editing) { roomSelection=null; setPlanFrame(false); }
   cableDesk.clear();
@@ -3720,7 +3742,7 @@ function roomChanged() {
   scheduleStageView();
 }
 function applyRoomChange(key,values) {
-  if (state.locked) { status("Dieses Projekt ist schreibgeschützt.","warning"); stageViewSignature=""; scheduleStageView(); return; }
+  if (state.locked) { status("Das ist eine Vorlage. Lege zuerst eine Kopie an, dann kannst du sie ändern.","warning"); stageViewSignature=""; scheduleStageView(); return; }
   rememberRoom();
   changeRoomItem(key,values);
   roomChanged();
@@ -3728,7 +3750,7 @@ function applyRoomChange(key,values) {
 /** Moves several items as one undo step. moves: [{key, cx, cy}] in metres. */
 function applyRoomMoves(moves) {
   if (!moves.length) return;
-  if (state.locked) { status("Dieses Projekt ist schreibgeschützt.","warning"); stageViewSignature=""; scheduleStageView(); return; }
+  if (state.locked) { status("Das ist eine Vorlage. Lege zuerst eine Kopie an, dann kannst du sie ändern.","warning"); stageViewSignature=""; scheduleStageView(); return; }
   rememberRoom();
   for (const {key,...values} of moves) changeRoomItem(key,values);
   roomChanged();
@@ -3807,7 +3829,7 @@ function roomKey(event,key) {
   applyRoomChange(key,{cx:fmt(current.cx+moves[event.key][0]*step),cy:fmt(current.cy+moves[event.key][1]*step)});
 }
 function addRoomObject(kind) {
-  if (state.locked) return status("Dieses Projekt ist schreibgeschützt.","warning");
+  if (state.locked) return status("Das ist eine Vorlage. Lege zuerst eine Kopie an, dann kannst du sie ändern.","warning");
   if (state.overlays.length>=300) return status("Es sind bereits 300 Raumobjekte vorhanden.","warning");
   if (!planEditing) setPlanEditing(true);
   const room=normalizeRoom(state.room);
@@ -3899,7 +3921,7 @@ function removeRoomObject(index) {
   roomChanged();
 }
 function addAimTarget() {
-  if (state.locked) return status("Dieses Projekt ist schreibgeschützt.","warning");
+  if (state.locked) return status("Das ist eine Vorlage. Lege zuerst eine Kopie an, dann kannst du sie ändern.","warning");
   if ((state.aimTargets?.length ?? 0)>=targetLimit) return status("Es sind bereits 32 Zielpunkte vorhanden.","warning");
   const room=normalizeRoom(state.room);
   const chosen=roomSelection?.startsWith("o:") ? state.overlays[Number(roomSelection.slice(2))] : null;
@@ -3938,7 +3960,7 @@ function saveAimPreset(target) {
 function savePositions(suggestion,ready) {
   showForm("Positionspreset speichern",[["name","Presetname",suggestion,{required:true,maxLength:40}]],({name})=>{
     const rows=ready();
-    if (state.locked) throw Error("Dieses Projekt ist schreibgeschützt.");
+    if (state.locked) throw Error("Das ist eine Vorlage. Lege zuerst eine Kopie an, dann kannst du sie ändern.");
     const saved=lightkeyWorkspace.savePositions(name,rows.map(({fixture,result})=>({fixture:fixture.id,position:info=>lightkeyPosition(result,info)})));
     status(`Positionspreset „${saved.name}“ mit ${saved.count} Gerät(en) unter „Presets“ gespeichert. Die DMX-Ausgabe bleibt unverändert.`);
   },({dialog})=>{
@@ -4137,7 +4159,7 @@ async function compressPlanImage(file) {
   throw Error("Das Bild lässt sich nicht klein genug speichern.");
 }
 function openRoomSettings() {
-  if (state.locked) return status("Dieses Projekt ist schreibgeschützt.","warning");
+  if (state.locked) return status("Das ist eine Vorlage. Lege zuerst eine Kopie an, dann kannst du sie ändern.","warning");
   const room=normalizeRoom(state.room);
   let planImage=room.background ?? null;
   const file=document.createElement("input");
@@ -4253,7 +4275,7 @@ const aiDialogs=createAiDialogs({
   aiReady:()=>localPost("/ai/builtin/status",{},5000).then(answer=>answer.installed===true,()=>false)
 });
 function draftAllowed() {
-  if (state.locked) throw Error("Dieses Projekt ist schreibgeschützt.");
+  if (state.locked) throw Error("Das ist eine Vorlage. Lege zuerst eine Kopie an, dann kannst du sie ändern.");
   if (incidentFrames || tester || busy) throw Error("Beende zuerst den Gerätetest oder den laufenden Vorgang.");
 }
 const lightkeyChanges=changes=>changes.map(({indexes,patch})=>({fixtures:indexes.map(index=>state.fixtures[index].id),...patch}));
@@ -4281,7 +4303,7 @@ function openCheckResult(action) {
   showView({patch:"patch",outputs:"outputs"}[action] ?? "stage");
 }
 function applyFloorPlan({size,background,outerWalls,objects}) {
-  if (state.locked) throw Error("Dieses Projekt ist schreibgeschützt.");
+  if (state.locked) throw Error("Das ist eine Vorlage. Lege zuerst eine Kopie an, dann kannst du sie ändern.");
   const outer=outerWalls ? buildRoomTemplate("empty",{...normalizeRoom(state.room),...size}).objects : [];
   if (state.overlays.length+outer.length+objects.length>300) throw Error("Im Raumplan ist kein Platz für so viele Objekte. Wähle weniger Treffer aus.");
   rememberRoom();
@@ -4396,6 +4418,10 @@ async function helperRequest(name,body,{signal,onText}={}) {
   }
 }
 const openHelper=()=>{ if (!appLock?.locked && !projectLibrary?.closed) aiHelper.open(); };
+/** Whether the AI helper may ask for the internet at all; it asks before every single search. */
+const helperOnline=()=>{ try { return localStorage.getItem("pgb-light-ai-online")!=="off"; } catch { return true; } };
+field("ai-online").checked=helperOnline();
+field("ai-online").addEventListener("change",event=>{ try { localStorage.setItem("pgb-light-ai-online",event.target.checked ? "on" : "off"); } catch {} });
 aiHelper=createAiHelper(root,{
   facts:helperFacts,allowed() { if (appLock?.locked) throw Error("PGB Light ist gesperrt."); draftAllowed(); },desk:lightkeyWorkspace,open:openFromHelper,
   apply(kind,run) {
@@ -4439,7 +4465,7 @@ aiHelper=createAiHelper(root,{
   openScene:text=>openSceneDraft(text),openCheck:()=>void aiDialogs.openCheck({findings:checkProject(state),open:openCheckResult}),openHelp,
   openSettings:()=>openSettings("ai"),openDevicePhoto:()=>field("ai-device").click(),openLibrary:search=>library.open(search ? {page:"library",search} : {page:"add"}),
   openProfile:start=>library.open({page:"ai",start}),profiles:()=>library.getProfiles(),
-  request:helperRequest,learning,cloud:()=>learnedCloud.stored ? learnedCloud.organization : "",userName,projectId:()=>state.showId ?? "",live:()=>Boolean(session || busy),vision:()=>localPost("/ai/vision/status",{},5000),
+  openUrl:url=>openPage(url),webAllowed:()=>helperOnline(),request:helperRequest,learning,cloud:()=>learnedCloud.stored ? learnedCloud.organization : "",userName,projectId:()=>state.showId ?? "",live:()=>Boolean(session || busy),vision:()=>localPost("/ai/vision/status",{},5000),
   aiReady:()=>session || busy ? Promise.resolve(false) : localPost("/ai/builtin/status",{},5000).then(answer=>answer.installed===true,()=>false),
   assertIdle:(text="Während der DMX-Ausgabe werden keine Bilder ausgewertet. Schalte dafür unter DMX-Ausgabe die Ausgabe kurz aus.")=>{ if (session || busy) throw Error(text); },
   manual:()=>import(manualText).then(module=>module.default,()=>null)
@@ -4464,7 +4490,7 @@ const planBrowser=createPlanBrowser({request:(action,body)=>localPost("/phone-ph
 /** Takes over confirmed plan changes as one undo step. */
 function applyBrowserPlan(merged) {
     const {fixtures,targets}=merged;
-    if (state.locked) throw Error("Dieses Projekt ist schreibgeschützt.");
+    if (state.locked) throw Error("Das ist eine Vorlage. Lege zuerst eine Kopie an, dann kannst du sie ändern.");
     const next=new Map((state.aimTargets ?? []).map(target=>[target.id,target]));
     for (const {id,to} of targets) next.set(id,to);
     if (next.size>targetLimit) throw Error("Es sind bereits 32 Zielpunkte vorhanden.");

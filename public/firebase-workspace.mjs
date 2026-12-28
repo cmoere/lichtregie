@@ -10,6 +10,16 @@ function element(tag,label="") {
 const preview=value=>value===undefined?"Nicht vorhanden":JSON.stringify(value,null,2).slice(0,3200);
 
 const organizationRoleNames={admin:"Administrator",editor:"Bearbeiter",viewer:"Lesen"};
+/** Where this community keeps its data; filled in when nobody has signed in here before. */
+export const homeScope=Object.freeze({organization:"philippus",project:"gottesdienst"});
+const scopeKey="pgb-cloud-scope";
+const usedScope=()=>{
+  try {
+    const saved=JSON.parse(localStorage.getItem(scopeKey) || "null");
+    if (typeof saved?.organization==="string" && saved.organization && typeof saved.project==="string" && saved.project) return saved;
+  } catch {/* Then the usual ones. */}
+  return homeScope;
+};
 const projectRoleNames={lead:"Lichttechnikleitung",programmer:"Programmierung",editor:"Bearbeitung",operator:"Bedienung vor Ort",viewer:"Lesen"};
 
 export function mountFirebaseWorkspace(host,{request,getProject,openDraft,onStatus,onReleases,getInventoryToken=()=>"",onInventoryReplaced=()=>{},onUser=()=>{}}) {
@@ -46,9 +56,13 @@ export function mountFirebaseWorkspace(host,{request,getProject,openDraft,onStat
     return control;
   }
   const fields={};
+  // Organisation and project are filled in by themselves: last used, or else the ones of this community.
+  const place=element("details"),placeHint=element("p","Beides ist schon ausgefüllt. Ändere es nur, wenn du zu einer anderen Organisation gehörst.");
+  place.className="pgb-firebase-place";
+  place.append(element("summary","Organisation und Projekt ändern"),placeHint);
   for (const [key,label,type,completion,length] of [
-    ["organization","Organisations-ID","text","off",80],["project","Projekt-ID","text","off",80],
-    ["email","Benutzername oder E-Mail-Adresse","text","username",254],["password","Passwort","password","current-password",256]
+    ["email","Benutzername oder E-Mail-Adresse","text","username",254],["password","Passwort","password","current-password",256],
+    ["organization","Organisations-ID","text","off",80],["project","Projekt-ID","text","off",80]
   ]) {
     const control=element("input");
     Object.assign(control,{type,autocomplete:completion,maxLength:length,required:true});
@@ -56,8 +70,10 @@ export function mountFirebaseWorkspace(host,{request,getProject,openDraft,onStat
     const caption=element("label",label);
     caption.htmlFor=control.id;
     fields[key]=control;
-    login.append(caption,control);
+    if (key in homeScope) { control.value=usedScope()[key]; place.append(caption,control); } else login.append(caption,control);
   }
+  // A field that is empty must be visible, otherwise the browser cannot point to it.
+  for (const key of Object.keys(homeScope)) fields[key].addEventListener("invalid",()=>{place.open=true;});
   const rememberBox=element("input");
   Object.assign(rememberBox,{type:"checkbox",id:"pgb-cloud-remember",checked:true});
   const rememberLabel=element("label","Angemeldet bleiben");
@@ -67,7 +83,7 @@ export function mountFirebaseWorkspace(host,{request,getProject,openDraft,onStat
   rememberRow.append(rememberBox,rememberLabel);
   fields.email.autocapitalize="none";
   fields.email.spellcheck=false;
-  const signIn=element("button","Bei Firebase anmelden");
+  const signIn=element("button","Anmelden");
   const requestAccess=element("button","Zugang beantragen");
   requestAccess.type="button";
   // Shown when the account is right but not yet a member.
@@ -81,7 +97,7 @@ export function mountFirebaseWorkspace(host,{request,getProject,openDraft,onStat
   }
   const offerRequest=on=>{requestAccess.hidden=requestFields.hidden=!on;};
   offerRequest(false);
-  login.append(rememberRow,signIn,requestFields,requestAccess);
+  login.append(rememberRow,signIn,place,requestFields,requestAccess);
   let rememberAvailable=false;
   let lastAttempt=null;
   const membersView=element("details");
@@ -101,7 +117,7 @@ export function mountFirebaseWorkspace(host,{request,getProject,openDraft,onStat
     const {revision}=remoteDraft;
     if (!await ask("Revision "+revision+" unveränderlich freigeben? Die lokale Installation übernimmt sie erst nach einer Prüfung vor Ort.")) return;
     const release=await send("approve",{revision});
-    message.textContent="Revision "+release.revision+" wurde von Firebase als freigegeben bestätigt.";
+    message.textContent="Revision "+release.revision+" ist jetzt in der Cloud freigegeben.";
     onReleases();
   });
   const retry=button("Übertragung erneut versuchen",async()=>{cooldown=0;await pump();});
@@ -111,7 +127,7 @@ export function mountFirebaseWorkspace(host,{request,getProject,openDraft,onStat
     await updateJournal({...journal,pending:null,conflict:null,blocked:false});
     renderConflicts();
   });
-  const logout=button("Firebase abmelden",async()=>{
+  const logout=button("Abmelden",async()=>{
     try {await send("logout");}
     finally {
       token="";workspace=null;offlineScope="";journal={};remoteDraft=null;downloaded=0;
@@ -145,7 +161,7 @@ export function mountFirebaseWorkspace(host,{request,getProject,openDraft,onStat
     onUser(user());
     const connected=workspace?.connected===true;
     const pending=journal.pending;
-    const state=!navigator.onLine ? "Offline" : connected ? "Firestore verbunden" : workspace ? "Firestore-Verbindung ausstehend" : "Firebase-Anmeldung erforderlich";
+    const state=!navigator.onLine ? "Offline" : connected ? "Cloud verbunden" : workspace ? "Verbindung zur Cloud ausstehend" : "Anmeldung erforderlich";
     const sync=journal.conflict ? "Konflikt vorhanden" : pending ? "Synchronisation ausstehend" :
       journal.syncedAt ? "Synchronisiert · "+dateTime.format(journal.syncedAt) : "";
     connection.textContent=workspace?.problem || state;
@@ -191,7 +207,7 @@ export function mountFirebaseWorkspace(host,{request,getProject,openDraft,onStat
   async function readDraft() {
     remoteDraft=await send("read");
     if (!remoteDraft) {
-      summary.replaceChildren(element("p","In Firebase liegt noch kein Entwurf vor."));
+      summary.replaceChildren(element("p","In der Cloud liegt noch kein Entwurf."));
       return;
     }
     const {project,revision}=remoteDraft;
@@ -279,10 +295,10 @@ export function mountFirebaseWorkspace(host,{request,getProject,openDraft,onStat
     try {
       const {receipt,...next}=await send("publish",pending);
       workspace=next;
-      if (receipt?.operation!==pending.operation) throw Error("Firestore hat die erwartete Änderung noch nicht bestätigt.");
+      if (receipt?.operation!==pending.operation) throw Error("Die Cloud hat die erwartete Änderung noch nicht bestätigt.");
       await updateJournal({...journal,syncedAt:Date.now(),base:{...receipt,project:pending.project},
         pending:null,conflict:null,blocked:false,known:true});
-      message.textContent="Cloud-Revision "+receipt.revision+" wurde von Firestore bestätigt.";
+      message.textContent="Cloud-Revision "+receipt.revision+" ist gespeichert.";
     } catch (error) {
       cooldown=Date.now()+([400,403,413,429].includes(error.status) ? 60000 : 10000);
       if (error.status!==409 || error.paused) throw error;
@@ -306,7 +322,7 @@ export function mountFirebaseWorkspace(host,{request,getProject,openDraft,onStat
       }
       offlineScope=key();
       token="";workspace=null;remoteDraft=null;
-      throw Error("Firebase-Sitzung abgelaufen. Melde dich erneut an, um ausstehende Änderungen zu übertragen.");
+      throw Error("Die Anmeldung ist abgelaufen. Melde dich erneut an, um ausstehende Änderungen zu übertragen.");
     }
     try {
       if (workspace.connected && workspace.approved?.revision>downloaded) await downloadReleases();
@@ -318,6 +334,7 @@ export function mountFirebaseWorkspace(host,{request,getProject,openDraft,onStat
       delete workspace.token;
       offlineScope=key();
       localStorage.setItem("pgb-last-sync-workspace",offlineScope);
+      try {localStorage.setItem(scopeKey,JSON.stringify(workspace.scope));} catch {/* Only the suggestion is missing next time. */}
       journal=await local(key()) || {};
       if (!journal.legacyImported && !journal.pending && workspace.writable) {
         const oldKey=[workspace.uid,workspace.scope.organization,workspace.scope.project].join(":");
@@ -380,7 +397,7 @@ export function mountFirebaseWorkspace(host,{request,getProject,openDraft,onStat
       workspace.loginName=loginName;
       message.textContent=loginName ? `Du kannst dich jetzt auch mit „${loginName}“ und deinem Passwort anmelden.` : "Benutzername entfernt.";
       renderAccount();
-    })] : []),element("p",mayWrite ? "Damit meldest du dich in der App und auf den Webseiten ohne E-Mail-Adresse an. Organisations-ID und Passwort bleiben gleich." : "Deinen Benutzernamen legt die Administration der Organisation fest."));
+    })] : []),element("p",mayWrite ? "Damit meldest du dich in der App und auf den Webseiten ohne E-Mail-Adresse an. Das Passwort bleibt gleich." : "Deinen Benutzernamen legt die Administration der Organisation fest."));
   }
 
   // Members and roles
@@ -444,7 +461,7 @@ export function mountFirebaseWorkspace(host,{request,getProject,openDraft,onStat
         membersView.append(row);
       }
     }
-    membersView.append(element("p","Neue Personen melden sich mit ihrem Firebase-Konto an und stellen dort eine Beitrittsanfrage."),button("Aktualisieren",loadMembers));
+    membersView.append(element("p","Neue Personen melden sich mit ihrem Konto an und stellen dort eine Beitrittsanfrage."),button("Aktualisieren",loadMembers));
   }
 
   // Inventory, inspections and protocols
@@ -455,7 +472,7 @@ export function mountFirebaseWorkspace(host,{request,getProject,openDraft,onStat
     inventoryView.replaceChildren(element("summary","Inventar und Protokolle in der Cloud"));
     inventoryView.append(element("p","Inventar, Prüfungen, Protokolle und Fotos werden als vollständiger, geprüfter Stand übertragen. Bei der Übernahme ersetzt der Cloud-Stand das lokale Inventar; die bisherige Datenbank wird vorher gesichert."));
     if (!state) { inventoryView.append(button("Cloud-Stand prüfen",loadInventory)); return; }
-    inventoryView.append(element("p",state.revision ? `Cloud-Stand ${state.revision} · ${dateTime.format(state.editedAt)} · ${state.authorEmail || state.author} · ${state.counts?.assets ?? 0} Objekte · ${state.counts?.protocols ?? 0} Protokolle · ${state.description}` : "In Firebase liegt noch kein Inventarstand."));
+    inventoryView.append(element("p",state.revision ? `Cloud-Stand ${state.revision} · ${dateTime.format(state.editedAt)} · ${state.authorEmail || state.author} · ${state.counts?.assets ?? 0} Objekte · ${state.counts?.protocols ?? 0} Protokolle · ${state.description}` : "In der Cloud liegt noch kein Inventarstand."));
     if (workspace?.inventoryWritable) {
       inventoryView.append(button("Lokales Inventar hochladen",async()=>{
         if (!await ask("Das lokale Inventar mit allen Protokollen und Fotos als neuen Cloud-Stand hochladen?")) return;

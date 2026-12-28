@@ -120,7 +120,7 @@ export const helpTopics = [
       {title: "Online-Szenenplan", icon: "list", text: "https://cmoere.github.io/lichtregie/szenenplan/ – mit dem Konto aus dem Synchronisationszentrum anmelden. In PGB Light holt „Online-Plan übernehmen“ (Einstellungen) die Szenen ab.",
         actions: [["Synchronisationszentrum", "cloud", "cloud"]]},
       {title: "Prüfprotokoll am Handy", icon: "clipboard", check: "cloud",
-        text: "https://cmoere.github.io/lichtregie/pruefung/ – öffnet sich über den Prüf-Link oder QR-Code aus PGB Light. Das Protokoll läuft über das Firebase-Projekt der Gemeinde zum Lichtregie-Rechner; dafür muss PGB Light im Synchronisationszentrum angemeldet sein.",
+        text: "https://cmoere.github.io/lichtregie/pruefung/ – öffnet sich über den Prüf-Link oder QR-Code aus PGB Light. Das Protokoll läuft über die Cloud der Gemeinde zum Lichtregie-Rechner; dafür muss PGB Light im Synchronisationszentrum angemeldet sein.",
         actions: [["Protokolle", "protocols", "file"]]},
       {title: "Download und Updates", icon: "download", text: "https://cmoere.github.io/lichtregie/download/ – Installationsdateien für Windows und macOS mit Installationshilfe. PGB Light sucht außerdem selbst nach Updates."},
       {title: "Anleitungen", icon: "book", text: "https://cmoere.github.io/lichtregie/anleitungen/ – alle Anleitungen zum Lesen und als PDF zum Herunterladen."}

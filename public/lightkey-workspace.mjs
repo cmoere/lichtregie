@@ -68,7 +68,7 @@ function writeStore(key, value) {
   try { localStorage.setItem(key, JSON.stringify(value)); } catch {/* Storage full or blocked: state is not remembered. */}
 }
 
-export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowed, applyImport, profileMode, visible, dialog, status, liveAllowed, openPatch = () => {}, request, reservedKey = () => false, startOutput = null, stopOutput = () => {}, lockUser = null, extras = null, menuNodes = [], chrome = null, grand = null, room = () => null, flipPlan = null, onTabChange = () => {}, onRender = () => {}, onConverted = () => {}}) {
+export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowed, applyImport, profileMode, visible, dialog, status, liveAllowed, openPatch = () => {}, request, reservedKey = () => false, startOutput = null, stopOutput = () => {}, lockUser = null, template = null, extras = null, menuNodes = [], chrome = null, grand = null, room = () => null, flipPlan = null, onTabChange = () => {}, onRender = () => {}, onConverted = () => {}}) {
   host.classList.add("lk-desk");
   let program = normalizeLightkey(getState().lightkey) ?? emptyProgram();
   const engine = createLightkeyEngine(program);
@@ -149,6 +149,8 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
   }
   let historyTimer = 0;
   const isLocked = () => lock.on;
+  /** The open project is a template: everything plays, editing always starts with a copy. */
+  const isTemplate = () => template?.active() === true;
   /** Colour wheels of the fixtures; worked out once per state of the project. */
   let wheelCache = {at: -1, program: null, map: new Map()};
   function wheelFor(uuid) {
@@ -257,6 +259,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
   const stageInput = Object.assign(document.createElement("input"), {type: "file", accept: ".lightkeyproj", hidden: true});
   const presetInput = Object.assign(document.createElement("input"), {type: "file", accept: ".json,.pgbpresets", hidden: true});
   const lockButton = iconButton("Sperren", "unlock", async () => {
+    if (isTemplate()) return void template.copy("live");
     if (appLocked) return status("PGB Light ist gesperrt. Entsperre zuerst über das Schloss oben rechts.", "warning");
     if (!lock.on) return void closeLock();
     if (lock.by) return void openLock();
@@ -317,7 +320,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     choose: (type, look) => { const able = design.targets(effectFeature({type})); if (palette.createEffect(type, able.length ? able : [...selection], look)) render(); }});
   const effectButton = iconButton("Effekt für die gewählten Geräte", "effect", () => chooseEffect(null), "dk-tool dk-drop");
   effectButton.setAttribute("aria-haspopup", "dialog");
-  const stageButton = button("Bühne bearbeiten", () => stage.setEditing(!stage.editing), "dk-tool dk-text");
+  const stageButton = button("Bühne bearbeiten", () => { if (isTemplate()) void template.copy("stage"); else stage.setEditing(!stage.editing); }, "dk-tool dk-text");
   stageButton.title = localize("Geräte anordnen, Traversen, Personen, Bilder und Texte auf die Bühne stellen");
   const undoButton = iconButton("Rückgängig", "undo", () => travel("undo"), "dk-tool");
   const redoButton = iconButton("Wiederholen", "redo", () => travel("redo"), "dk-tool");
@@ -625,7 +628,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
   // Head of the lower half: Design | Live in the middle, what belongs to the open part at the sides.
   const bar = el("div", "", "lk-bar"), barLeft = el("div", "", "dk-bar-left"), tools = el("div", "", "lk-bar-tools"), tabs = el("div", "", "lk-tabs");
   tabs.setAttribute("role", "tablist");
-  const openPart = next => { tab = next; render(); };
+  const openPart = next => { if (next === "design" && isTemplate()) { void template.copy("design"); return; } tab = next; render(); };
   const designTab = button("Design", () => openPart("design")), liveTab = button("Live", () => tab === "live" ? pageMenu(liveTab, 0) : openPart("live"), "dk-live-tab");
   const tabButtons = {design: designTab, live: liveTab};
   for (const node of Object.values(tabButtons)) node.setAttribute("role", "tab");
@@ -661,6 +664,11 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
   modeBand.hidden = true;
   modeBand.append(modeIcon, modeName, modeWords, modeDrop, modeKeep, modeOff);
   main.before(modeBand);
+  const templateBand = el("div", "", "dk-template"), templateIcon = el("i");
+  attachIconTo(templateIcon, "lock");
+  templateBand.append(templateIcon, el("b", "Vorlage"), el("span", "Du kannst alles ausprobieren. Zum Ändern legst du eine Kopie an."), button("Kopie bearbeiten", () => void template.copy("design"), "dk-template-go"));
+  templateBand.hidden = true;
+  main.before(templateBand);
   function showMode() {
     const mode = engine.blind ? engine.frozen ? "both" : "blind" : engine.frozen ? "freeze" : "none";
     host.dataset.mode = root.dataset.deskMode = mode;
@@ -914,6 +922,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
       const box = pill(...Object.keys(elementNames).map(add), rasterButton("live"));
       tools.append(button("Cue aus aktiven Presets", () => cueFromPalette(page), "dk-tool dk-text", "plus"), box);
     } else if (!cuesLocked()) tools.append(button("Alle Cues aus", () => { engine.deactivateAll(); render(); }, "dk-tool dk-text"));
+    if (isTemplate()) tools.append(button("Bearbeiten", () => void template.copy("live"), "dk-tool dk-text"));
     if (locked) return;
     if (isListPage(page)) return;
     const edit = button(editing ? "Fertig" : "Bearbeiten", () => { editing = !editing; if (editing && stage.editing) stage.setEditing(false); chosen = new Set(); render(); }, "dk-tool dk-text");
@@ -1634,6 +1643,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     }
     const shortcut = shortcuts.find(item => !item.range && item.keys.includes(key) && (item.when?.() ?? true));
     if (!shortcut) return;
+    if (shortcut.edit && isTemplate()) { event.preventDefault(); void template.copy("live"); return; }
     if ((shortcut.edit && isLocked()) || (shortcut.cue && cuesLocked())) { event.preventDefault(); status("Das Lichtpult ist gesperrt.", "warning"); return; }
     event.preventDefault();
     shortcut.run();
@@ -1705,7 +1715,8 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     const openEffect = tab === "palette" ? palette.effect : null;
     effectTab.hidden = !openEffect;
     if (openEffect) { effectTab.replaceChildren(el("span", openEffect.title)); effectTab.setAttribute("aria-selected", "true"); effectTab.setAttribute("aria-haspopup", "menu"); }
-    designTab.disabled = locked;
+    designTab.disabled = locked && !isTemplate();
+    templateBand.hidden = !isTemplate();
     liveTab.title = localize(tab === "live" ? "Live-Seite wählen" : "Cues, Fader und Cuelisten auf Live-Seiten auslösen");
     const page = pageOf(activePane), listed = tab === "live" && isListPage(page);
     if (listed && editing) { editing = false; host.dataset.editing = "false"; }
@@ -1723,7 +1734,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     showMode();
     undoButton.disabled = locked || !history.canUndo;
     redoButton.disabled = locked || !history.canRedo;
-    for (const node of [manageButton, blindButton, cancelBlind, freezeButton, fixtureButton, effectButton, stageButton, addButton, searchButton]) node.disabled = locked;
+    for (const node of [manageButton, blindButton, cancelBlind, freezeButton, fixtureButton, effectButton, stageButton, addButton, searchButton]) node.disabled = locked && !(node === stageButton && isTemplate());
     lockButton.setAttribute("aria-pressed", String(locked));
     lockButton.title = localize(locked ? "Gesperrt: klicken, um die Sperre aufzuheben" : "Lichtpult gegen Bearbeiten sperren");
     lockButton.setAttribute("aria-label", localize(locked ? "Gesperrt" : "Sperren"));
@@ -1925,6 +1936,8 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
       if (editing && tab === "live") { chosen = new Set(pageOf(activePane)?.items.map(item => item.id)); render(); return true; }
       return this.selectFixtures(getState().fixtures.map(fixture => fixture.id));
     },
+    /** Opens the preview for editing the stage. */
+    editStage() { if (!isLocked()) { tab = "design"; stage.setEditing(true); } },
     toggleFreeze() { if (isLocked()) return false; engine.setFreeze(!engine.frozen); render(); return true; },
     /** Whether something is switched on in the desk. */
     get lit() { return Object.keys(program.cues).some(id => engine.cueActive(id)) || engine.overrides().size > 0; },

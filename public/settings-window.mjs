@@ -68,7 +68,7 @@ export function mountSettings(dialog, {blocked = () => false, projectClosed = ()
   }));
   nav.append(...buttons.values());
   attachIcon(close, "close");
-  const sync = [["appearance", "look-choice", "pgb-look"], ["accent", "accent-choice", "pgb-accent-dot"]]
+  const sync = [["appearance", "look-choice", "pgb-look"], ["accent", "accent-choice", "pgb-accent-dot"], ["size", "size-choice", "pgb-size"]]
     .map(([select, host, className]) => choiceButtons(dialog.querySelector(`[data-${select}]`), dialog.querySelector(`[data-${host}]`), className));
 
   /** An area without anything for this computer (e.g. in the browser) is left out. */

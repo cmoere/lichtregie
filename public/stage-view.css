@@ -252,3 +252,9 @@
 .pgb-versions button:hover, #lps .pgb-versions button:hover { background:#38404a; }
 .pgb-versions button[aria-pressed=true], #lps .pgb-versions button[aria-pressed=true] { box-shadow:inset 0 0 0 2px var(--accent-fill,#608f9a); }
 .pgb-versions canvas { display:block; max-width:100%; }
+
+/* Note while another view of the plan is being built */
+.pgb-stage-wait { position:absolute; z-index:6; inset:0; display:flex; align-items:center; justify-content:center; gap:11px; background:#0009; color:#fff; font-size:14px; font-weight:500; }
+.pgb-stage-wait > i { width:20px; height:20px; border:2.5px solid #ffffff4d; border-top-color:#fff; border-radius:50%; animation:pgb-stage-turn .8s linear infinite; }
+@keyframes pgb-stage-turn { to { rotate:360deg; } }
+@media (prefers-reduced-motion:reduce) { .pgb-stage-wait > i { animation-duration:2.4s; } }

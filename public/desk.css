@@ -50,6 +50,8 @@
 #lps .lk-side-slot { flex:1 1 0; min-height:0; display:grid; grid-template-columns:minmax(0,1fr); }
 #lps .dk-corner { flex:0 0 auto; max-height:46%; min-height:0; display:grid; grid-template-columns:minmax(0,1fr); }
 #lps .dk-corner[data-kind=settings] { flex:0 1 auto; max-height:62%; }
+/* Alone in the column it goes down to the bottom of the window. */
+#lps .lk-side-slot[hidden] + .dk-corner[data-kind=settings] { flex:1 1 0; max-height:none; }
 #lps :is(.lk-side,.dk-keys,.lk-lower,.dk-corner > .lk-inspector) { border:0; border-radius:10px; background:var(--dk-panel); min-width:0; min-height:0; }
 #lps .lk-lower { flex:1 1 0; display:grid; grid-template-rows:auto minmax(0,1fr); overflow:hidden; }
 #lps .lk-body { min-height:0; overflow:auto; }
@@ -106,6 +108,7 @@
 #lps .lk-fixture[data-crowded=true]:not(:hover,[aria-pressed=true]) .lk-name { opacity:0; }
 /* Ropes and strings of lights lie behind the other lights, so that these stay easy to hit. */
 #lps .lk-fixture { z-index:1; }
+#lps .lk-fixture[data-over=true] .lk-name { pointer-events:none; }
 #lps .lk-fixture:hover { z-index:3; }
 #lps button.lk-fixture[aria-pressed=true] { z-index:2; background:none; box-shadow:none; }
 #lps button.lk-fixture:is([data-kind=hose],[data-kind=chain]) { z-index:0; }
@@ -308,6 +311,13 @@
 #lps .dk-wait[hidden] { display:none; }
 #lps .dk-wait > i { width:20px; height:20px; border:2.5px solid #ffffff4d; border-top-color:#fff; border-radius:50%; animation:pgb-wait-turn .8s linear infinite; }
 @keyframes pgb-wait-turn { to { transform:rotate(1turn); } }
+
+/* Templates can be played but not changed. */
+#lps .dk-template { display:flex; align-items:center; gap:9px; min-height:36px; margin:0 10px 6px; padding:0 5px 0 12px; border-radius:9px; background:var(--dk-panel); color:var(--text); font-size:12.5px; }
+#lps .dk-template[hidden] { display:none; }
+#lps .dk-template > i { display:grid; place-items:center; color:var(--dk-soft); } #lps .dk-template > i .lp-icon { width:16px; height:16px; margin:0; }
+#lps .dk-template > span { flex:1; min-width:0; color:var(--dk-soft); }
+#lps .dk-template > button { min-height:27px; }
 
 /* ---------- Live ---------- */
 #lps .lk-live { display:grid; grid-template-columns:auto minmax(0,1fr); height:100%; }

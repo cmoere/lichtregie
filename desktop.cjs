@@ -10,7 +10,7 @@ const {createUpdateManager, createUpdatePreferences} = require("./lib/update-man
 const {launchInstaller} = require("./lib/update-install.cjs");
 const {documentOutput} = require("./lib/document-output.cjs");
 const {systemAudioMode} = require("./lib/system-audio.cjs");
-const {createDesktopSettings} = require("./lib/desktop-settings.cjs");
+const {createDesktopSettings,sizes} = require("./lib/desktop-settings.cjs");
 const {menuTemplate} = require("./lib/menu-template.cjs");
 const {createWindowLayouts,visibleBounds} = require("./lib/window-layouts.cjs");
 
@@ -182,6 +182,15 @@ function applicationMenu() {
     {label:"PGB Light beenden",role:"quit"}
   ])};
 }
+/** The whole interface larger or smaller; menu and settings share the value. */
+function setSize(size) {
+  try { desktopSettings.update("size",size); } catch (error) { console.error(error.message); return; }
+  showSize();
+  setMenu();
+}
+function showSize() {
+  if (window && !window.isDestroyed()) window.webContents.setZoomFactor(desktopSettings.status().size);
+}
 function setMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate(localizedMenu([
     {label: process.platform === "darwin" ? "PGB Light" : "Datei", submenu: [
@@ -213,8 +222,8 @@ function setMenu() {
         click: () => window?.webContents.send("lichtregie:select-appearance", value)
       }))},
       {type: "separator"},
-      {label: "Vergrößern", role: "zoomIn"}, {label: "Verkleinern", role: "zoomOut"},
-      {label: "Originalgröße", role: "resetZoom"}, {label: "Vollbild", role: "togglefullscreen"}
+      {label: "Größe", submenu: sizes.map(size => ({type: "radio", label: `${Math.round(size * 100)} %`, checked: desktopSettings?.status().size === size, click: () => setSize(size)}))},
+      {label: "Vollbild", role: "togglefullscreen"}
     ]},
     {label:"Fenster",submenu:[
       {label:"Fensteranordnungen …",click:()=>window?.webContents.send("lichtregie:open-settings","window-layouts")},
@@ -337,6 +346,7 @@ async function openWindow() {
     }
   });
   trackWindow(window);
+  window.webContents.on("dom-ready",showSize);
   if (!smokeTest) window.once("ready-to-show", () => {
     maximizedBefore.set(window,Boolean(startupLayout.main?.maximized));
     if (startupLayout.main?.maximized) window.maximize();
@@ -464,7 +474,11 @@ async function openWindow() {
   ipcMain.handle("pgb-light:desktop-settings",(event,change)=>{
     if (!isLocal(event) || quitting) return undefined;
     if (change == null) return desktopSettings.status();
-    try {return desktopSettings.update(change.setting,change.enabled);}
+    try {
+      const state=desktopSettings.update(change.setting,change.enabled);
+      if (change.setting==="size") { showSize(); if (process.platform!=="darwin") setMenu(); }
+      return state;
+    }
     catch (error) {return {...desktopSettings.status(),error:error.message};}
   });
   ipcMain.handle("pgb-light:full-screen",(event,change)=>{

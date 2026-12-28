@@ -97,6 +97,38 @@ Kanal   Funktion   Wert
     console.log(`${expected.test(said) ? "✓" : "✗"} ${question} → ${said}`);
     if (!expected.test(said)) throw Error("Die Antwort zur Anleitung stimmt nicht.");
   }
+  // Layout: steps become a list, and every answer can be split into blocks.
+  const {blocksOf, inlineOf} = await import("../public/ai-text.mjs"), {webRequest, webWish} = await import("../public/ai-web.mjs");
+  const steps = await tools.run("ask", {text: "Wie bereite ich einen PAR für den Gottesdienst vor? Nenne die Schritte.", facts: "Gerät PAR 1: LED-PAR, Universum 1 · Adresse 1–8.", manual: "PAR vorbereiten: Gerät aufhängen und mit dem Safety sichern. Strom anschließen. DMX-Kabel anschließen. Adresse am Gerät einstellen. Danach im Lichtpult prüfen, ob das Gerät reagiert."});
+  console.log(`Gestaltung:\n${steps.text}\n→ ${blocksOf(steps.text).map(({type}) => type).join(", ")}`);
+  if (!blocksOf(steps.text).some(({type}) => type === "ol" || type === "ul")) throw Error("Schritte kommen nicht als Liste.");
+  // It says when it needs the internet, and never for the project itself.
+  let asked = 0;
+  for (const [text, wanted] of [["Wer hat den Moving Head erfunden und in welchem Jahr?", true], ["Welche neuen Scheinwerfer hat die Firma Cameo dieses Jahr vorgestellt?", true], ["Welche Adresse hat PAR 1?", false], ["Wie viele Geräte habe ich?", false], ["Wie speichere ich ein Preset?", false]]) {
+    const {text: said} = await tools.run("ask", {text, facts: "Gerät PAR 1: LED-PAR, Universum 1 · Adresse 1–8.\nGeräte insgesamt: 1", manual: wanted ? "" : "Preset speichern: Wähle Geräte, stelle das Licht ein und klicke auf Preset speichern."}), request = webRequest(said);
+    console.log(`${Boolean(request) === wanted ? "✓" : "✗"} ${text} → ${request ? `Internet: ${request}` : said}`);
+    if (request && !wanted) throw Error("Eine Frage zum Projekt darf nicht ins Internet.");
+    if (request && wanted) asked++;
+  }
+  if (!asked) throw Error("Die KI sagt nie, dass sie das Internet braucht.");
+  // The real services, and an answer that only uses what they say.
+  const wish = webWish("Such im Internet nach Art-Net"), {sources} = await tools.run("web-search", {...wish, language: "de"});
+  console.log(`Internet: ${sources.map(({title, site, url, text}) => `${title} (${site}, ${text.length} Zeichen) ${url}`).join(" | ")}`);
+  if (!sources.some(({site, text}) => site === "Wikipedia" && text.length > 80)) throw Error("Die Suche liefert keine Fundstelle.");
+  const online = await tools.run("web-answer", {question: "Was ist Art-Net?", sources});
+  console.log(`Antwort aus dem Internet:\n${online.text}`);
+  if (!/DMX/i.test(online.text) || !blocksOf(online.text).some(block => inlineOf(block.text ?? block.items?.join(" ") ?? "").some(({type}) => type === "mark"))) throw Error("Die Antwort nennt ihre Quellen nicht.");
+  const lamp = (await tools.run("web-search", {query: "Stairville MH-X25 Gewicht", language: "de"})).sources;
+  console.log("Lampe:", JSON.stringify(lamp.slice(0, 3)));
+  if (!lamp.some(({site, text}) => site === "Open Fixture Library" && /10,3 kg/.test(text))) throw Error("Das Datenblatt der Lampe fehlt.");
+  const heavy = await tools.run("web-answer", {question: "Wie schwer ist der Stairville MH-X25?", sources: lamp});
+  console.log(`Gewicht: ${heavy.text}`);
+  if (!/10[.,]3/.test(heavy.text)) throw Error("Das Gewicht stimmt nicht.");
+  for (const query of ["Moving Head Erfinder", "Cameo Scheinwerfer neu", "Art-Net"]) console.log(`Suche „${query}“:`, JSON.stringify((await tools.run("web-search", {query, language: "de"})).sources.map(({title, site}) => `${title} (${site})`)));
+  const page = await tools.run("web-read", {url: "https://de.wikipedia.org/wiki/DMX_(Lichttechnik)"});
+  console.log(`Webseite gelesen: ${page.title}, ${page.pages.join("").length} Zeichen`);
+  if (!/512/.test(page.pages.join(""))) throw Error("Die Webseite wurde nicht richtig gelesen.");
+  for (const url of ["https://localhost/", "https://192.168.1.1/", "https://169.254.169.254/latest"]) await tools.run("web-read", {url}).then(() => { throw Error(`${url} wurde gelesen.`); }, error => { if (error.status !== 400) throw error; });
   console.log("Bühne:", JSON.stringify((await tools.run("stage", {text: "Trommeln hinten links, dazu dreißig Sitzplätze im Saal und ein Rednerpult rechts vorne"})).items));
   console.log("Namen:", JSON.stringify((await tools.run("names", {items: [{id: "0", name: "Predigt"}, {id: "1", name: "Wasserefekt"}, {id: "2", name: "lobpreis hel"}]})).items));
   await ai.unload();

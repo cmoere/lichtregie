@@ -1378,18 +1378,32 @@ export function createStageView(host, {onError, editable = false, onSelect, onCh
     cancel() { preview = null; renderer?.render(last); },
     key(event) { onKey?.(event, last.selected); }
   };
+  /** Note above the plan while another view is being built; it is painted before the work starts. */
+  async function loadingNote(next) {
+    const note = Object.assign(document.createElement("div"), {className: "pgb-stage-wait"}), text = document.createElement("span"), since = performance.now();
+    note.setAttribute("role", "status");
+    text.textContent = {"2d": "2D-Ansicht wird geladen …", front: "Vorderansicht wird geladen …", "3d": "3D-Ansicht wird geladen …"}[next];
+    note.append(document.createElement("i"), text);
+    host.append(note);
+    await new Promise(resolve => { const timer = setTimeout(resolve, 120); requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(timer); resolve(); })); });
+    return () => setTimeout(() => note.remove(), Math.max(0, 450 - (performance.now() - since)));
+  }
   async function setMode(next) {
     if (next === mode) return;
+    const before = mode;
     mode = next;
     renderer?.destroy();
     renderer = null;
     host.replaceChildren();
     if (!next) return;
+    const done = before ? await loadingNote(next) : () => {};
+    if (mode !== next) return;
     try {
       renderer = next === "3d" ? await perspectiveView(host, controller)
         : next === "front" ? frontView(host, controller, {fixtureHeight, fixtureBeam, fixtureLight, barDirection}) : topView(host, controller);
       if (mode !== next) { renderer.destroy(); return; }
       renderer.render(last);
+      done();
     } catch (error) {
       host.replaceChildren(Object.assign(document.createElement("p"), {className: "pgb-stage-view-error", textContent: error.message}));
       onError?.(error);

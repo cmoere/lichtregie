@@ -29,7 +29,7 @@ const wordsOf = text => plain(text).split(/[^a-z0-9]+/).filter(word => word.leng
 export function manualHits(question, manual, limit = 3) {
   const wanted = [...new Set(wordsOf(question))];
   if (!wanted.length || !manual) return [];
-  const all = manual.chapters.flatMap(chapter => chapter.sections.map(([title, ...text]) => ({chapter: chapter.id, chapterTitle: chapter.title, title, text: text.filter(part => typeof part === "string").join(" "), key: new Set(wordsOf(`${chapter.title} ${chapter.keywords ?? ""} ${title}`)), head: new Set(wordsOf(title))})));
+  const all = manual.chapters.flatMap(chapter => chapter.sections.map(([title, ...text]) => ({chapter: chapter.id, chapterTitle: chapter.title, title, text: text.filter(part => typeof part === "string").join(" "), parts: text.filter(part => typeof part === "string"), key: new Set(wordsOf(`${chapter.title} ${chapter.keywords ?? ""} ${title}`)), head: new Set(wordsOf(title))})));
   const bodies = all.map(part => new Set(wordsOf(part.text))), weight = word => Math.log(1 + all.length / (1 + bodies.filter((body, index) => body.has(word) || all[index].key.has(word)).length));
   const weights = wanted.map(weight), most = weights.reduce((sum, value) => sum + value, 0);
   return all.map((part, index) => ({...part, score: wanted.reduce((sum, word, at) => sum + weights[at] * ((bodies[index].has(word) ? 1 : 0) + (part.key.has(word) ? 1 : 0) + (part.head.has(word) ? 1.5 : 0)), 0) / most}))
