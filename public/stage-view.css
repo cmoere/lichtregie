@@ -48,6 +48,8 @@
 /* Every object has one colour; a colour chosen for it takes the place of the grey. */
 .pgb-stage-top .object .body { fill:#9aa1ab; fill-opacity:.55; stroke:#c5ccd6; stroke-width:1.5; }
 .pgb-stage-top .object.m-truss .body { fill:#7b8591; fill-opacity:.35; stroke-dasharray:5 3; }
+.pgb-stage-top .truss-joint { pointer-events:none; }
+.pgb-stage-top .truss-joint rect { fill:#565d67; stroke:#c5ccd6; stroke-width:1.5; }
 .pgb-stage-top .object.m-wall .body { fill:#6b717b; fill-opacity:.95; stroke:#9aa1ab; }
 .pgb-stage-top .object.m-stage .body { fill:#59606a; fill-opacity:.6; stroke:#8a939e; }
 .pgb-stage-top .object.balcony .body { fill-opacity:.3; stroke-dasharray:8 4; }

@@ -12,7 +12,7 @@ const preview=value=>value===undefined?"Nicht vorhanden":JSON.stringify(value,nu
 const organizationRoleNames={admin:"Administrator",editor:"Bearbeiter",viewer:"Lesen"};
 const projectRoleNames={lead:"Lichttechnikleitung",programmer:"Programmierung",editor:"Bearbeitung",operator:"Bedienung vor Ort",viewer:"Lesen"};
 
-export function mountFirebaseWorkspace(host,{request,getProject,openDraft,onStatus,onReleases,getInventoryToken=()=>"",onInventoryReplaced=()=>{}}) {
+export function mountFirebaseWorkspace(host,{request,getProject,openDraft,onStatus,onReleases,getInventoryToken=()=>"",onInventoryReplaced=()=>{},onUser=()=>{}}) {
   const login=element("form");
   login.className="pgb-firebase-form";
   const panel=element("section");
@@ -138,7 +138,11 @@ export function mountFirebaseWorkspace(host,{request,getProject,openDraft,onStat
   async function send(action,body={}) {
     return request("/firebase/workspace",{action,body:{...body,token}});
   }
+  // Who is signed in, for the lock of the desk; somebody who stays signed in counts before the connection is there.
+  let expected=null;
+  const user=()=>workspace ? {email:workspace.email,name:workspace.loginName || workspace.email,...workspace.scope} : expected;
   function show() {
+    onUser(user());
     const connected=workspace?.connected===true;
     const pending=journal.pending;
     const state=!navigator.onLine ? "Offline" : connected ? "Firestore verbunden" : workspace ? "Firestore-Verbindung ausstehend" : "Firebase-Anmeldung erforderlich";
@@ -481,6 +485,7 @@ export function mountFirebaseWorkspace(host,{request,getProject,openDraft,onStat
       try {await adopt(await send("restore",scope));message.textContent="";}
       catch (error) {
         const over=[401,403,404].includes(error.status);
+        if (over) expected=null;
         if (!over) again=setTimeout(()=>void signInAgain(scope),20000);
         throw Error(over ? "Automatische Anmeldung nicht möglich: "+error.message : "Du bleibst angemeldet. Die Verbindung zur Cloud wird gleich noch einmal versucht.");
       }
@@ -497,6 +502,7 @@ export function mountFirebaseWorkspace(host,{request,getProject,openDraft,onStat
         fields.project.value=preferred.project;
         fields.email.value=preferred.email ?? "";
         const scope={organization:preferred.organization,project:preferred.project};
+        expected={email:preferred.email,name:preferred.email,...scope};
         window.addEventListener("online",()=>{if (again) void signInAgain(scope);});
         await signInAgain(scope);
       }

@@ -12,7 +12,7 @@ import {effectEditor, effectTitles} from "./desk-effect-editor.mjs";
 const featureNames = {Intensity: "Dimmer", Color: "Farbe", PanTilt: "Position", White: "Weiß", Shutter: "Shutter", Speed: "Tempo", Zoom: "Zoom"};
 const templateName = type => effectTemplates.find(item => item.type === type)?.name ?? "Effekt";
 
-export function createPaletteEditor({getProgram, engine, persist, render, status, getSelection, fixtureName, fixturePosition, fixtureAddress = () => 0, chooseTemplate = () => {}, cellsOf, openDesign, isLocked, dialog, onSelect = () => {}, contextMenu = () => {}, unused = () => new Set(), capture = () => {}, exportFile = () => {}, importFile = () => {}}) {
+export function createPaletteEditor({getProgram, engine, persist, render, status, getSelection, fixtureName, fixturePosition, fixtureAddress = () => 0, chooseTemplate = () => {}, cellsOf, wheelColorOf = () => null, openDesign, isLocked, dialog, onSelect = () => {}, contextMenu = () => {}, unused = () => new Set(), capture = () => {}, exportFile = () => {}, importFile = () => {}}) {
   let selected = null; // {kind: "preset"|"sequence"|"group"|"effect", id, index}
   let persistTimer = 0;
   const program = () => getProgram();
@@ -256,8 +256,10 @@ export function createPaletteEditor({getProgram, engine, persist, render, status
   /** Colours a preset sets, for the small mark in the list. */
   function look(item) {
     const colors = [], features = new Set();
-    for (const fixture of Object.values(item?.fixtures ?? {})) {
+    for (const [uuid, fixture] of Object.entries(item?.fixtures ?? {})) {
       for (const feature of fixture.features ?? []) features.add(feature);
+      const wheel = wheelColorOf(uuid, fixture.custom);
+      if (wheel) { const color = hex(wheel); if (!colors.includes(color) && colors.length < 4) colors.push(color); }
       for (const segment of fixture.segments ?? []) if (segment?.color) { const color = hex(segment.color); if (!colors.includes(color) && colors.length < 4) colors.push(color); }
     }
     return {colors, features};

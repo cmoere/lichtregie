@@ -46,7 +46,9 @@ function cueOf(sentence, facts) {
 
 const moving = text => hasWord(text, verbs);
 /** {intent, …}; intent null: not understood. context: {cue, fixtures, answer, intent} of the sentences before. */
-export function understand(sentence, facts, context = {}) {
+export function understand(whole, facts, context = {}) {
+  // "Nein, …": the rest counts; the answer before was not what was meant.
+  const objection = /^\s*(?:nein|nee|nö|doch|falsch|stimmt nicht|no|nope|wrong)(?![a-zäöüß])[\s,.:!–-]*/i.exec(whole), sentence = objection && whole.slice(objection[0].length).trim() ? whole.slice(objection[0].length) : whole;
   const text = withDigits(plain(sentence));
   if (!text) return {intent: null};
   if (/^(?:hallo|hi|hey|guten (?:tag|morgen|abend)|servus|moin|hello)[!. ]*$/.test(text)) return {intent: "hello"};

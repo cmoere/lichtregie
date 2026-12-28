@@ -12,7 +12,7 @@ const project = JSON.parse(JSON.stringify(demoShow(profiles))), {lightkey} = pro
 test("das Demo-Projekt nutzt echte Geräteprofile und überschneidet keine Adressen", () => {
   for (const profile of Object.values(profiles)) assert.deepEqual(validateProfile(profile)?.errors ?? [], []);
   const restored = restoreProject(project), used = new Set();
-  assert.equal(restored.fixtures.length, 25);
+  assert.equal(restored.fixtures.length, 29);
   for (const fixture of restored.fixtures) {
     const mode = fixture.definition?.modes.find(item => item.id === fixture.profileRef.modeId);
     assert.ok(mode || fixture.profile === "dimmer", fixture.name);
@@ -22,7 +22,7 @@ test("das Demo-Projekt nutzt echte Geräteprofile und überschneidet keine Adres
 
 test("alle Presets, Cues und Live-Seiten des Demo-Projekts passen zusammen", () => {
   const known = new Set(Object.keys(lightkey.fixtures));
-  assert.equal(known.size, 25);
+  assert.equal(known.size, 29);
   for (const {name, fixtures, effects} of Object.values(lightkey.presets)) {
     for (const [uuid, entry] of Object.entries(fixtures)) {
       assert.ok(known.has(uuid), name);

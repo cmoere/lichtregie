@@ -32,12 +32,12 @@ export function createDesign({engine, getProgram, selection, cellsOf, modeOf, st
     const list = event.target.closest(".dk-colors,.dk-tile-grid,.dk-fan-box,.dk-pixel-grid,.dk-stack");
     if (list && list.scrollHeight > list.clientHeight + 1) return;
     event.preventDefault(); strip.scrollLeft += event.deltaY; }, {passive: false});
-  let every = [], signature = "", parts = [], active = null, cell = "all", relative = false, aim = "home", values = {}, digits = "", digitsAt = 0;
+  let every = [], signature = "", parts = [], active = null, cell = "all", relative = false, aim = "home", values = {};
   const uuids = () => { const known = getProgram().fixtures; return [...selection()].filter(uuid => known[uuid]); };
   const mapOf = uuid => getProgram().fixtures[uuid]?.map ?? {};
   const can = {
     Intensity: uuid => Boolean(mapOf(uuid).intensity || mapOf(uuid).dimmers?.length || Object.keys(mapOf(uuid).color ?? {}).length || cellsOf(uuid) > 1),
-    Color: uuid => Boolean(mapOf(uuid).color?.red || cellsOf(uuid) > 1), Zoom: uuid => Boolean(mapOf(uuid).zoom), Shutter: uuid => Boolean(mapOf(uuid).shutter), PanTilt: uuid => Boolean(mapOf(uuid).pan && mapOf(uuid).tilt)
+    Color: uuid => Boolean(mapOf(uuid).color?.red || cellsOf(uuid) > 1 && !getProgram().fixtures[uuid].mono), Zoom: uuid => Boolean(mapOf(uuid).zoom), Shutter: uuid => Boolean(mapOf(uuid).shutter), PanTilt: uuid => Boolean(mapOf(uuid).pan && mapOf(uuid).tilt)
   };
   const able = feature => uuids().filter(uuid => can[feature] ? can[feature](uuid) : mapOf(uuid).custom?.[feature]);
   const defined = feature => { const set = engine.overrides(); return uuids().some(uuid => set.get(uuid)?.data.features.includes(feature)); };
@@ -92,7 +92,7 @@ export function createDesign({engine, getProgram, selection, cellsOf, modeOf, st
     if (cell !== "all" && cell >= cells) cell = "all";
     if (cells > 1) pixels(cells);
     if (able("Intensity").length) dimmer();
-    if (able("Color").length) color();
+    if (able("Color").length) color(); else wheels();
     if (able("PanTilt").length) position();
     if (able("Zoom").length) {
       const part = column("zoom", "Zoom", null, "Zoom", "dk-narrow");
@@ -267,14 +267,14 @@ export function createDesign({engine, getProgram, selection, cellsOf, modeOf, st
 
   /** Colour wheel, colour macro, gobo and prism: one picture per range, the bar below sets the value inside of it. */
   function pictures(first, key, target, channel, topic) {
-    const title = {color: /wheel/.test(channel?.function ?? "") ? "Farbrad" : "Farbmakro", gobo: "Gobo", prism: "Prisma"}[topic], part = column(key, title, null, key, "dk-tiles"), grid = el("div", "", "dk-tile-grid"), nodes = [];
+    const title = {color: (channel?.ranges ?? [channel]).some(item => /wheel/.test(item?.function ?? "")) ? "Farbrad" : "Farbmakro", gobo: "Gobo", prism: "Prisma"}[topic], part = column(key, title, null, key, "dk-tiles"), grid = el("div", "", "dk-tile-grid"), nodes = [];
     part.head.title = channel?.name ?? "";
     const level = Object.assign(document.createElement("input"), {type: "range", min: 0, max: 1, step: .01, value: 0}), under = el("div", "", "dk-tile-level"), chosen = document.createElement("small");
     level.setAttribute("aria-label", `${localize(title)}: ${localize("Wert im Bereich")}`);
     const send = (index, value) => { for (const uuid of able(key)) engine.override(uuid, key, {value: [index, value]}); };
     let shown = -1;
     target.settings.forEach((range, index) => {
-      const name = channel?.ranges?.find(item => item.min === range[0])?.name ?? `${range[0]}–${range[1]}`, tile = rangeTile(topic, name, index);
+      const name = channel?.ranges?.find(item => item.min === range[0])?.name ?? `${range[0]}–${range[1]}`, entry = channel?.ranges?.find(item => item.min === range[0]), tile = rangeTile(topic, name, index, entry?.description);
       const node = button("", () => send(index, values[first]?.custom?.[key]?.[0] === index ? level.valueAsNumber : 0), "dk-tile");
       if (tile.colors) node.style.background = tile.colors.length === 1 ? tile.colors[0] : `linear-gradient(135deg,${tile.colors.map((color, at) => `${color} ${at / tile.colors.length * 100}% ${(at + 1) / tile.colors.length * 100}%`).join(",")})`;
       else if (tile.rainbow) node.dataset.rainbow = "true";
@@ -311,10 +311,17 @@ export function createDesign({engine, getProgram, selection, cellsOf, modeOf, st
     part.tick = () => bar.set(values[first]?.custom?.[key]?.[1] ?? null);
   }
   /** Every other function of the profile: its ranges and a bar inside of the range. */
+  const topicOf = (first, target) => { const channel = modeOf(first)?.channels.find(item => item.id === target.channel); return {channel, topic: channelTopic(channel)}; };
+  /** Lights with a colour wheel: its colours stand where others have the colour ring. */
+  function wheels() {
+    const first = uuids()[0];
+    for (const [key, target] of Object.entries(mapOf(first).custom ?? {})) { const {channel, topic} = topicOf(first, target); if (topic === "color" && target.settings.length > 1) pictures(first, key, target, channel, topic); }
+  }
   function functions() {
     const first = uuids()[0], all = Object.entries(mapOf(first).custom ?? {}), old = values[first]?.custom?.["custom--shutter"], custom = [];
     for (const [key, target] of all) {
       const channel = modeOf(first)?.channels.find(item => item.id === target.channel), topic = channelTopic(channel);
+      if (topic === "color" && target.settings.length > 1 && !able("Color").length) continue;
       const beam = beamKind(channel);
       if (beam && target.settings.length === 1) single(first, key, channel, beam);
       else if (topic !== "list" && target.settings.length > 1) pictures(first, key, target, channel, topic); else custom.push([key, target, channel]);
@@ -434,14 +441,14 @@ export function createDesign({engine, getProgram, selection, cellsOf, modeOf, st
       const same = parts.filter(item => letterOf(item) === event.key.toLowerCase()), part = same[(same.findIndex(item => item.name === active) + 1) % same.length];
       if (part && !event.altKey) { part.focus(); part.box.scrollIntoView({block: "nearest", inline: "nearest"}); mark(part.name); return true; }
       const current = parts.find(item => item.box.contains(document.activeElement)) ?? parts.find(item => item.name === active);
-      if (!current) return false;
-      if (/^[0-9]$/.test(event.key) && current.bar) {
-        const time = performance.now();
-        digits = time - digitsAt < 1200 && Number(digits + event.key) <= 100 ? digits + event.key : event.key;
-        digitsAt = time;
-        current.bar.put(Number(digits) / 100);
+      // A number goes to the bar that is chosen, otherwise to the dimmer; the bar itself reads the rest.
+      const bar = (current?.bar ? current : parts.find(item => item.name === "dimmer"))?.bar;
+      if (/^[0-9]$/.test(event.key) && !event.altKey && bar) {
+        bar.node.focus({preventScroll: true});
+        bar.node.dispatchEvent(new KeyboardEvent("keydown", {key: event.key, bubbles: false, cancelable: true}));
         return true;
       }
+      if (!current) return false;
       if ((event.key === "Delete" || event.key === "Backspace") && current.features.length) { for (const feature of current.features) for (const uuid of uuids()) engine.clearOverride(uuid, feature); return true; }
       if (event.key === "Escape") { active = null; mark(null); document.activeElement?.blur?.(); return true; }
       return false;

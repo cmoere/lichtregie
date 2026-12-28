@@ -5,7 +5,8 @@ import {
 } from "./show-model.mjs";
 import {assignedUsbPort, resolveUsbRoutes, bindDefinition, cleanText, defaultUniverses, migrateLook, moveFixture, nextAddress, normalizeMovementLimits, normalizeUniverse,
   occupied, profileKey, profileMode, validateRig} from "./patch-model.mjs";
-import {normalizeProfile} from "./profile-model.mjs";
+import {importProfiles,normalizeProfile} from "./profile-model.mjs";
+import {nameWheels,namesLost} from "./wheel-colors.mjs";
 import {assertSafeProfiles, assertShowFixture, identifyDimmer, incidentFixturePatch,outputUniverseLevels,previewUniverseLevels} from "./universe-output.mjs";
 import {normalizeRoomLight, roomLightModes} from "./room-light.mjs";
 import {mountFixtureLibrary} from "./fixture-library.mjs";
@@ -143,6 +144,7 @@ let webPlan;
 let aiHelper;
 let streamDeckPersist=0;
 let cloudSignedIn=false;
+let cloudUser=null;
 let workstation;
 let keyboard;
 let liveKeyboardArmed = false;
@@ -1006,6 +1008,21 @@ function reloadProject(project,save=true) {
   renderDmx();
   if (view === "patch") renderPatch();
   if (save) persist();
+  void completeWheels();
+}
+/** Profiles from before 0.41 get the names and colours of their colour and gobo wheels back; no DMX value changes. */
+async function completeWheels() {
+  const project=state,lost=Object.values(project.catalogue ?? {}).filter(namesLost);
+  if (!lost.length) return;
+  try {
+    const response=await fetch("/fixture-catalogue-data.json");
+    if (!response.ok) return;
+    const catalogue=await response.json(),wanted=new Set(lost.map(profile=>profile.id));
+    const fresh=new Map(catalogue.fixtures.filter(({wheels})=>wheels).flatMap(entry=>{ try { const [profile]=importProfiles([entry]); return wanted.has(profile.id) ? [[profile.id,profile]] : []; } catch { return []; } }));
+    if (state!==project || !lost.reduce((sum,profile)=>sum+nameWheels(profile,fresh.get(profile.id)),0)) return;
+    persist();
+    lightkeyWorkspace?.profilesChanged();
+  } catch { /* Without the catalogue the ranges keep their numbers. */ }
 }
 
 function stepPatch(before, after) {
@@ -2528,7 +2545,8 @@ mountFirebaseWorkspace(field("cloud-content"),{
   onStatus:text=>{field("cloud-status").textContent=text;},
   onReleases:()=>{void remoteWorkspace?.refresh();},
   getInventoryToken:()=>inventory.getToken(),
-  onInventoryReplaced:()=>{void refreshInventory();}
+  onInventoryReplaced:()=>{void refreshInventory();},
+  onUser:user=>{cloudUser=user;}
 });
 
 function projectTitle() { return state.projectName || "Unbenanntes Projekt"; }
@@ -2940,6 +2958,16 @@ lightkeyWorkspace=mountLightkeyWorkspace(field("lightkey-desk"),{
     state.lightkey=lightkey;
     if (!sync) invalidatePatchHistory();
     persist();
+  },
+  // The desk is locked with the password of who is signed in: in the cloud, or else in the inventory.
+  lockUser:{
+    get() { const name=inventory.userName(); return cloudUser ? {kind:"cloud",...cloudUser} : name ? {kind:"inventory",name} : null; },
+    ready:async by=>by.kind==="inventory" || (await request("/firebase/workspace",{action:"secret-known",body:by})).known===true,
+    async check(by,password) {
+      if (by.kind==="cloud") return request("/firebase/workspace",{action:"check-password",body:{...by,password}});
+      const {token}=await request("/inventory",{action:"auth-login",body:{username:by.name,password}});
+      await request("/inventory",{action:"auth-check-done",token}).catch(()=>{});
+    }
   },
   assertImportAllowed,applyImport:applyLightkeyImport,
   profileMode:deskMode,
@@ -4297,7 +4325,7 @@ function renameCues(rows) {
 function helperFacts() {
   ensureShowIds(state);
   const fixtures=stageViewFixtures(),room=helperRoom();
-  return projectFacts(state,{program:lightkeyWorkspace.program,typeOf:stageType,runtime:{output:Boolean(session),interface:Boolean(session) || usbPorts.length>0,master:state.master,blackout:state.blackout,active:lightkeyWorkspace.activeIds()},
+  return projectFacts(state,{program:lightkeyWorkspace.program,typeOf:stageType,runtime:{output:Boolean(session),interface:Boolean(session) || usbPorts.length>0,master:state.master,blackout:state.blackout,active:lightkeyWorkspace.activeIds(),design:lightkeyWorkspace.designState()},
     ends:cableEnds({room:state.room,fixtures,overlays:state.overlays ?? [],heightOf:fixture=>fixtureHeight(fixture,room,state.overlays ?? [])})});
 }
 const deviceOf=id=>{ const fixture=state.fixtures.find(item=>item.id===id),ref=fixture?.profileRef,profile=ref && state.catalogue[profileKey(ref.id,ref.revision)]; return profile ? {profile,modeId:ref.modeId,name:fixture.name.replace(/\s*\d+$/,"") || profile.model} : null; };
@@ -4465,6 +4493,7 @@ webPlan=createWebPlan({request:(action,body={})=>localPost("/firebase/plan",{act
 field("web-plan").addEventListener("click",()=>void webPlan.open());
 const answerWebLogin=async()=>{ const page=await window.lichtregie?.takeWebLogin?.(); if (page) await webPlan.askSignIn(page); };
 window.lichtregie?.onWebLogin?.(()=>void answerWebLogin().catch(()=>{}));
+void completeWheels();
 void appLock.ready.then(answerWebLogin).catch(()=>{});
 
 // Link with the plan for the QR code on the printed stage plan (kept up to date in the background).

@@ -170,6 +170,19 @@ function aboutPower(facts) {
   return answer(`Im Plan ${rows.length === 1 ? "ist ein Stromkreis" : `sind ${rows.length} Stromkreise`}. Die Werte sind ein Überschlag.`, rows.map(row => ({label: row.name, detail: `${row.watts} W${row.limit ? ` von ${row.limit} W` : ""} · ${devices(row.users.length)}${row.open.length ? ` · ${row.open.length} ohne Leistungsangabe` : ""}`})), {open: {kind: "view", id: "stage"}});
 }
 
+/** What stands in Design right now: chosen fixtures and values set by hand. */
+function aboutDesign(facts, list) {
+  const {design = {}} = facts.runtime, manual = new Map((design.manual ?? []).map(entry => [entry.id, entry.words])), selected = new Set(design.selected ?? []);
+  const row = fixture => ({label: fixture.name, detail: [selected.has(fixture.id) ? "gerade ausgewählt" : "nicht ausgewählt", manual.has(fixture.id) ? `von Hand eingestellt · ${manual.get(fixture.id).join(" · ")}` : "nichts von Hand eingestellt"].join(" · "), open: openFixture(fixture)});
+  if (list.length) {
+    const inside = list.filter(fixture => manual.has(fixture.id) || selected.has(fixture.id)), [first] = list, short = first.short && first.short !== first.name ? ` (${first.short})` : "";
+    const text = list.length > 1 ? inside.length ? `${inside.length} von ${list.length} Geräten sind gerade in Design in Arbeit.` : "Keines dieser Geräte ist gerade in Design in Arbeit." : manual.has(first.id) ? `Ja, ${first.name}${short} ist gerade in Design von Hand eingestellt.` : selected.has(first.id) ? `Ja, ${first.name}${short} ist gerade in Design ausgewählt, aber noch nicht verändert.` : `Nein, ${first.name}${short} ist gerade nicht in Design ausgewählt und nicht von Hand eingestellt.`;
+    return answer(text, list.map(row), {fixtures: list, design: true});
+  }
+  const now = facts.fixtures.filter(fixture => manual.has(fixture.id) || selected.has(fixture.id));
+  return answer(now.length ? `In Design ${now.length === 1 ? "ist gerade ein Gerät" : `sind gerade ${now.length} Geräte`} in Arbeit.` : "In Design ist gerade nichts ausgewählt und nichts von Hand eingestellt.", now.map(row), {...(now.length ? {fixtures: now} : {}), design: true});
+}
+
 function aboutNow(facts) {
   const on = facts.cues.filter(cue => cue.active), {runtime} = facts;
   const state = runtime.output ? runtime.blackout ? "Die DMX-Ausgabe läuft, aber „Licht aus“ ist aktiv." : `Die DMX-Ausgabe läuft, der Grand Master steht auf ${Math.round(runtime.master)} %.` : "Die DMX-Ausgabe ist aus, das Pult zeigt nur die Vorschau.";
@@ -192,6 +205,7 @@ export function answerQuestion(sentence, facts, before = null) {
   if (hasWord(text, "platz fur|room for|space for|nachste freie|freie adresse|freier platz|freie kanale|noch frei|next free|free address(?:es)?|free channels")) { const size = /(\d{1,3})\s*(?:kanale?|channels?)/.exec(text); return aboutFree(facts, universe, size ? Math.max(1, Math.min(channelLimit, Number(size[1]))) : 1); }
   if (address && !hasWord(text, "welche adresse|which address")) return aboutAddress(Number(address[1]), universe, facts);
   if (hasWord(text, "ohne (?:dmx ?-?)?adresse|keine (?:dmx ?-?)?adresse|(?:have|has) no (?:dmx )?address|no address|nicht gepatcht|ungepatcht|without (?:an )?address|unpatched")) { const list = facts.fixtures.filter(fixture => fixture.start === null); return answer(list.length ? `${devices(list.length)} ohne DMX-Adresse:` : "Alle Geräte haben eine DMX-Adresse.", list.map(fixtureRow), {fixtures: list}); }
+  if (hasWord(text, "design\\w*|ausgewahlt\\w*|von hand|handwerte|handeinstellung\\w*|eingestellt|in arbeit|bearbeite\\w*|selected|by hand|set manually") && !hasWord(text, "raum|patch|gruppen?|kabel\\w*")) { const chosen = chooseFixtures(sentence, facts); return aboutDesign(facts, chosen.by === "all" ? [] : chosen.list.slice(0, 24)); }
   if (hasWord(text, "gerade an|aktuell an|jetzt an|was ist an|was leuchtet|lauft gerade|aktive?n? (?:cues?|szenen?)|what is on|currently on|active cues?")) return aboutNow(facts);
   const chosen = chooseFixtures(sentence, facts);
   if (hasWord(text, "kabel\\w*|leitung(?:en)?|cables?|wires?|packliste|packing list")) return aboutCables(sentence, facts, chosen.by.startsWith("name") || chosen.by === "range" ? chosen : null);
@@ -221,7 +235,7 @@ const roomText = ({room}) => `Raum: ${metres(room.width)} breit, ${metres(room.d
 /** Short text about the project for the built-in AI, with what the question is about first. */
 export function factsText(sentence, facts, limit = 6000) {
   const chosen = chooseFixtures(sentence, facts).list, cue = chooseCue(sentence, facts)?.cue, first = new Set([...chosen, ...facts.fixtures.filter(fixture => cue?.fixtures.includes(fixture.id))]);
-  const lines = [summary(facts).text, aboutNow(facts).text, roomText(facts), `Gruppen: ${facts.groups.join(", ") || "keine"}.`,
+  const design = aboutDesign(facts, []), lines = [summary(facts).text, aboutNow(facts).text, `${design.text} ${design.rows.map(({label, detail}) => `${label}: ${detail}`).slice(0, 12).join("; ")}`, roomText(facts), `Gruppen: ${facts.groups.join(", ") || "keine"}.`,
     ...facts.universes.map(item => `Universum ${item.id}: ${item.name}, ${item.kind === "virtual" ? "ohne DMX-Ausgang" : `Ausgang ${item.kind}`}.`),
     ...[...first, ...facts.fixtures.filter(fixture => !first.has(fixture))].map(fixture => `Gerät ${fixture.name}: ${fixture.typeName}, ${addressText(fixture)}${fixture.mode ? `, Modus ${fixture.mode}` : ""}${fixture.groups.length ? `, Gruppe ${fixture.groups.join("/")}` : ""}, ${placeWords(fixture)}.`),
     ...[...(cue ? [cue] : []), ...facts.cues.filter(item => item !== cue)].map(item => `Cue ${item.name}: Seite ${item.page?.name ?? "keine"}, ${devices(item.fixtures.length)}, Einblenden ${item.fadeIn} s.`)];

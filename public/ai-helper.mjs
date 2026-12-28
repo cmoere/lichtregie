@@ -199,7 +199,7 @@ export function createAiHelper(root, host) {
   /** Lights that get a colour or brightness without there being a cue for it yet: a new button. */
   function paint({change, fixtures, text}) {
     const program = host.desk.program, info = new Map(Object.entries(program.fixtures).map(([uuid, item]) => [item.fixture, {uuid, item}])), color = change.color?.hex ?? null;
-    const lamps = fixtures.filter(fixture => fixture.lamp && info.has(fixture.id) && ableTo(info.get(fixture.id).item, "Intensity")), colored = color ? lamps.filter(fixture => ableTo(info.get(fixture.id).item, "Color")) : lamps, plain = lamps.length - colored.length;
+    const lamps = fixtures.filter(fixture => fixture.lamp && info.has(fixture.id) && ableTo(info.get(fixture.id).item, "Intensity")), colored = color ? lamps.filter(fixture => ableTo(info.get(fixture.id).item, "Color") || host.desk.wheelSlot(info.get(fixture.id).uuid, color)) : lamps, plain = lamps.length - colored.length;
     if (!colored.length) { reply(color ? "Diese Geräte haben keine Farbmischung. Frag mich zum Beispiel nach der Helligkeit." : "Diese Geräte kann ich nicht heller oder dunkler machen."); return; }
     const level = change.level?.set ?? 1, uuids = colored.map(({id}) => info.get(id).uuid), name = Object.assign(document.createElement("input"), {type: "text", maxLength: 40, value: `${text.charAt(0).toUpperCase()}${text.slice(1)}`.replace(/[.!]+$/, "").slice(0, 40)});
     name.setAttribute("aria-label", "Name");
@@ -212,7 +212,7 @@ export function createAiHelper(root, host) {
       return {nodes: [said("p", changeWords(change.color ? {...change, color: {...change.color, name: localize(change.color.name)}} : change).map(word => localize(word)).join(", ")), row, fields,
         ...hints([plain > 0 && `${plain} Geräte haben keine Farbmischung und bleiben weg.`])]};
     }, apply() {
-      const title = name.value.trim() || localize("Neue Lichtstimmung"), added = host.desk.addPresetCue({page: localize("Entwürfe"), name: title, preset: lookPreset(title, {color, level}, uuids, host.desk.program)});
+      const title = name.value.trim() || localize("Neue Lichtstimmung"), added = host.desk.addPresetCue({page: localize("Entwürfe"), name: title, preset: lookPreset(title, {color, level}, uuids, host.desk.program, host.desk.wheelSlot)});
       context.cue = added.cue;
       return {open: {kind: "cue", id: added.cue}, more: [link("In Design anpassen", () => host.open({kind: "preset", id: added.preset}))]};
     }, after: () => reply("Der Cue liegt auf der Seite „Entwürfe“. Er ist noch nicht eingeschaltet.")});
@@ -229,6 +229,8 @@ export function createAiHelper(root, host) {
   }
   const effectAnswers = (words, heads = false) => [[either("Lauflicht", "Chase"), either("Lauflicht", "Chase")], [either("Welle", "Wave"), either("Welle", "Wave")], [either("Blitz", "Strobe"), either("Blitz", "Strobe")], [either("Funkeln", "Sparkle"), either("Funkeln", "Sparkle")], [either("Atmen", "Breathing"), either("Atmen", "Breathing")],
     ...(words ? [] : [[either("Regenbogen", "Rainbow"), either("Regenbogen", "Rainbow")]]), ...(heads ? [[either("Moving Heads kreisen", "Moving heads circle"), either("Moving Heads kreisen", "Moving heads circle")]] : [])].map(([label, whole]) => [label, words ? `${whole} ${words}` : whole]);
+  /** Whether these lights can show a colour at all. */
+  const colorful = fixtures => { const items = Object.entries(host.desk?.program.fixtures ?? {}); return fixtures.some(({id}) => { const [uuid, item] = items.find(([, item]) => item.fixture === id) ?? []; return item && (ableTo(item, "Color") || host.desk.wheelSlot?.(uuid, "#0000ff")); }); };
   function askBack({about, cue, fixtures = [], colors = [], text}) {
     const tones = colors.map(name => localize(name)), words = tones.length ? either(`in ${tones.join(" und ")}`, `in ${tones.join(" and ")}`) : "", heads = host.facts().fixtures.some(({type}) => canPan(type));
     if (about === "cue") {
@@ -237,7 +239,7 @@ export function createAiHelper(root, host) {
     } else if (about === "fixtures") {
       const group = fixtures[0].groups.find(name => fixtures.every(({groups}) => groups.includes(name))), label = fixtures.length <= 6 ? fixtures.map(({name}) => name).join(", ") : group ?? null;
       const say = (short, whole) => [short, whole];
-      question(fixtures.length === 1 ? `Was möchtest du mit „${fixtures[0].name}“ machen?` : `Was möchtest du mit den ${fixtures.length} Geräten machen?`, label ? [say(either("Blaues Licht", "Blue light"), `${label} ${either("blau", "blue")}`), say("50 %", `${label} ${either("auf", "to")} 50 %`), say(either("Lauflicht", "Chase"), either(`Lauflicht mit ${label}`, `Chase with ${label}`)),
+      question(fixtures.length === 1 ? `Was möchtest du mit „${fixtures[0].name}“ machen?` : `Was möchtest du mit den ${fixtures.length} Geräten machen?`, label ? [...(colorful(fixtures) ? [say(either("Blaues Licht", "Blue light"), `${label} ${either("blau", "blue")}`)] : []), say(either("Voll an", "Full on"), `${label} ${either("auf", "to")} 100 %`), say("50 %", `${label} ${either("auf", "to")} 50 %`), say(either("Lauflicht", "Chase"), either(`Lauflicht mit ${label}`, `Chase with ${label}`)),
         say(either("Leuchtet nicht", "Does not light up"), either(`${label} leuchtet nicht`, `${label} does not light up`)), say(either("Daten zeigen", "Show details"), either(`Zeig mir ${label}`, `Show me ${label}`))] : [], text);
     } else if (about === "color") {
       question(`Was soll ${tones.join(` ${localize("und")} `)} werden?`, [...(tones.length === 1 ? [[either("Alle Scheinwerfer", "All lights"), either(`Alle Scheinwerfer ${tones[0].toLowerCase()}`, `All lights ${tones[0].toLowerCase()}`)]] : [[either("Farbwechsel", "Colour change"), `${either("Farbwechsel", "Colour change")} ${words}`]]), ...effectAnswers(words).slice(0, 4)], text);
@@ -628,6 +630,8 @@ export function createAiHelper(root, host) {
     if (own.partial) own.partial.append(el("small", text, "pgb-helper-ai")); else reply(text);
     finish(own);
   }
+  /** Ends the work without a word: something else takes its place. */
+  function drop() { const own = job; if (!own) return; run++; own.abort.abort(); own.box?.remove(); own.partial?.remove(); job = null; setBusy(false); }
   /** What is being done right now, in plain words: shown one below the other while the work goes on. */
   function step(text) {
     if (!job) return;
@@ -723,9 +727,11 @@ export function createAiHelper(root, host) {
     record.node.replaceChildren(raw("p", record.text), ...(record.docs.length ? [raw("small", record.docs.map(({name}) => name).join(", "))] : []), ...(changed ? [el("small", "Nachträglich geändert")] : []), edit);
   }
   function editMessage(record) {
-    if (job) return;
+    // Still working on an answer: it is not needed any more, the changed message gets a new one.
+    const dropped = Boolean(job);
+    if (job) drop();
     const field = Object.assign(document.createElement("textarea"), {value: record.text, maxLength: 1000, rows: 2}), row = el("div", "", "pgb-helper-chips");
-    const back = () => { showMessage(record, record.changed); input.focus({preventScroll: true}); };
+    const back = () => { showMessage(record, record.changed); input.focus({preventScroll: true}); if (dropped) void resend(record, record.text, {again: false}); };
     const go = () => { const text = field.value.trim(); if (!text) return; void resend(record, text); input.focus({preventScroll: true}); };
     field.setAttribute("aria-label", "Nachricht bearbeiten");
     field.addEventListener("keydown", event => { event.stopPropagation(); if (event.key === "Enter" && !event.shiftKey && !event.isComposing) { event.preventDefault(); go(); } else if (event.key === "Escape") { event.preventDefault(); back(); } });
@@ -736,8 +742,8 @@ export function createAiHelper(root, host) {
     field.setSelectionRange(field.value.length, field.value.length);
   }
   /** The conversation goes on from the changed message. What was taken over stays, with its "Rückgängig". */
-  async function resend(record, text, {again = false, files: kept = record.docs} = {}) {
-    if (job) return;
+  async function resend(record, text, {again = text === record.text, files: kept = record.docs} = {}) {
+    if (job) drop();
     run++;
     for (let node = record.node.nextElementSibling; node;) { const next = node.nextElementSibling; if (!node.classList.contains("is-applied")) node.remove(); node = next; }
     sent = sent.slice(0, sent.indexOf(record) + 1);
@@ -794,6 +800,10 @@ export function createAiHelper(root, host) {
         await until(3400);
         step(plans[result.intent] ?? "Ich bereite die Antwort vor.");
         await until(patience);
+        // The same answer a second time helps nobody: ask what is missing instead.
+        const print = result.intent === "answer" ? JSON.stringify([result.answer.text, result.answer.rows]) : null, repeated = print && print === context.printed && !record.again;
+        context.printed = print;
+        if (repeated) { reply(result.answer.design ? result.answer.text : "Das habe ich dir gerade schon gezeigt. Sag mir bitte genauer, was du brauchst."); askBack(result.answer.fixtures?.length ? {about: "fixtures", fixtures: result.answer.fixtures, text} : {about: null, text}); return; }
         await act[result.intent]({text, ...result}, text);
         if (result.intent === "answer") ownCorrections(record);
         return;
@@ -920,7 +930,7 @@ export function createAiHelper(root, host) {
     field.focus({preventScroll: true});
   }
   // While something is being worked on, only reading is possible.
-  feed.addEventListener("click", event => { if (job && event.target.closest("button")) { event.preventDefault(); event.stopImmediatePropagation(); } }, true);
+  feed.addEventListener("click", event => { if (job && event.target.closest("button") && !event.target.closest(".pgb-helper-edit,.is-editing")) { event.preventDefault(); event.stopImmediatePropagation(); } }, true);
 
   /* ---------- panel ---------- */
   function submit(event) { event?.preventDefault(); const text = input.value; if (!text.trim() || job) return; input.value = ""; void handle(text); }

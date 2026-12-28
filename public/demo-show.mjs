@@ -9,6 +9,7 @@ import {createObject, shapeLibrary} from "./desk-objects.mjs";
 import {newEffect} from "./lightkey-effects.mjs";
 import {modelSizes} from "./desk-model-sizes.mjs";
 import {unitsPerMetre} from "./desk-space.mjs";
+import {areaColors, between, fades, pairs} from "./demo-colors.mjs";
 
 const uid = () => crypto.randomUUID().toUpperCase(), degree = Math.PI / 180;
 const rgb = hex => [1, 3, 5].map(at => parseInt(hex.slice(at, at + 2), 16) / 255);
@@ -24,7 +25,10 @@ const rig = [
   ["LED-Bar links", "B1", "bar", "24ch", -126, 6, {home: 0, rotation: 90}], ["LED-Bar rechts", "B2", "bar", "24ch", 126, 6, {home: 180, rotation: 90}],
   ["LED-Bar Mitte", "B3", "bar", "24ch", 0, -54, {home: down}],
   ["Blinder links", "BL", "blinder", "2ch", -114, -66, {home: down}], ["Blinder rechts", "BR", "blinder", "2ch", 114, -66, {home: down}],
-  ["Saallicht links", "H1", null, null, -168, -72, {home: down, depth: 8}], ["Saallicht rechts", "H2", null, null, 168, -72, {home: down, depth: 8}]
+  ["Saallicht links", "H1", null, null, -168, -72, {home: down, depth: 8}], ["Saallicht rechts", "H2", null, null, 168, -72, {home: down, depth: 8}],
+  ["Akku-Uplight links", "U1", "accu", "8ch", -150, 57, {home: up, depth: .6}], ["Akku-Uplight rechts", "U2", "accu", "8ch", 150, 57, {home: up, depth: .6}],
+  ["LED-Schlauch Bühnenkante", "LS", "hose", "8bit", 0, 65, {home: up, depth: 3.2, shape: "hose", width: 262, height: 2}],
+  ["Lichterkette", "LK", null, null, 0, -48, {home: down, depth: .5, shape: "chain", width: 250, height: 9}]
 ];
 
 /** devices: profiles from demo-geraete.json. */
@@ -32,24 +36,25 @@ export function demoShow(devices) {
   const fixtures = [], stage = {items: {}, drawings: []}, ids = {}, places = new Map(), catalogue = {}, groups = {};
   // The same stage as a room in metres: the middle of the drawing is the middle of the room.
   const room = {width: 14, depth: 12, height: 6}, metre = x => 7 + x * .036, percent = value => Math.round(value * 100) / 100;
-  const spots = {front: [6.9, 4.7], wash: [1.7, 4.4], spot: [1.7, 4.4], par: [.95, .75], blinder: [1.5, 4.85], house: [9.6, 5.4]};
+  const spots = {front: [6.9, 4.7], wash: [1.7, 4.4], spot: [1.7, 4.4], par: [.95, .75], blinder: [1.5, 4.85], house: [9.6, 5.4], accu: [1.2, .7], hose: [4.9, .6], chain: [1.2, 4.2]};
   let start = 1;
   for (const [name, short, device, modeId, x, y, look] of rig) {
-    const [deep, high] = short === "B3" ? [1.7, 4.35] : device === "bar" ? [1.7, 2.4] : spots[device ?? "house"];
+    const [deep, high] = short === "B3" ? [1.7, 4.35] : device === "bar" ? [1.7, 2.4] : spots[short === "LK" ? "chain" : device ?? "house"];
     const definition = devices[device], mode = definition?.modes.find(item => item.id === modeId), id = `demo-${short.toLowerCase()}`, width = mode?.footprint ?? 1;
-    fixtures.push({id, name, shortName: short, x: percent(metre(x) / room.width * 100), y: percent(deep / room.depth * 100), z: high, ...(look.rotation && short !== "B3" ? {rotation: look.home ? -90 : 90} : {}), universe: 1, start, groups: [{front: "Front", wash: "Moving Heads", spot: "Moving Heads", par: "PAR", bar: "LED-Bars", blinder: "Blinder"}[device] ?? "Saal"],
+    fixtures.push({id, name, shortName: short, x: percent(metre(x) / room.width * 100), y: percent(deep / room.depth * 100), z: high, ...(look.rotation && short !== "B3" ? {rotation: look.home ? -90 : 90} : {}), universe: 1, start, groups: [{front: "Front", wash: "Moving Heads", spot: "Moving Heads", par: "PAR", bar: "LED-Bars", blinder: "Blinder", accu: "Uplights", hose: "LED-Schlauch"}[device] ?? (short === "LK" ? "Lichterketten" : "Saal")],
       ...(definition ? {profile: "custom", profileRef: {id: definition.id, revision: definition.revision, modeId}, channels: Array(9).fill(null)} : {profile: "dimmer", channels: profileChannels("dimmer", start)})});
     if (definition) bindDefinition(fixtures.at(-1), definition);
     if (definition) catalogue[profileKey(definition.id, definition.revision)] = definition;
     start += width;
-    places.set(id, [short, {x, y, home: look.home * degree, ...(look.rotation ? {rotation: look.rotation} : {}), ...(look.depth ? {depth: look.depth} : {})}]);
-    (groups[device ?? "house"] ??= []).push(short);
+    places.set(id, [short, {x, y, home: look.home * degree, ...(look.rotation ? {rotation: look.rotation} : {}), ...(look.depth ? {depth: look.depth} : {}), ...(look.shape ? {shape: look.shape, width: look.width, height: look.height, sized: true} : {})}]);
+    (groups[short === "LK" ? "chain" : device ?? "house"] ??= []).push(short);
   }
   // The desk reads the channels of every device from its profile, as for any other patch.
   const desk = {fixtures: {}};
   adoptPatch(desk, fixtures);
   for (const [uuid, info] of Object.entries(desk.fixtures)) { const [short, place] = places.get(info.fixture); ids[short] = uuid; stage.items[uuid] = place; }
   groups.color = [...groups.wash, ...groups.par, ...groups.bar];
+  groups.deco = [...groups.accu, ...groups.hose];
   groups.heads = [...groups.wash, ...groups.spot];
 
   /* ---------- the drawing of the stage ---------- */
@@ -90,7 +95,7 @@ export function demoShow(devices) {
   const group = (name, exclusive, children) => program.palette.push({kind: "group", id: uid(), name, exclusive, children});
 
   const colors = [["Warmweiß", "#ffc88c"], ["Bernstein", "#ff8a1c"], ["Rot", "#ff1414"], ["Magenta", "#ff1cb4"], ["Lila", "#8a28ff"], ["Blau", "#1432ff"], ["Cyan", "#14d2ff"], ["Grün", "#1ee650"]];
-  group("Farben", true, colors.map(([name, color]) => preset(name, all(groups.color, {intensity: 1, color: rgb(color)}))));
+  group("Farben", true, colors.map(([name, color]) => preset(name, all([...groups.color, ...groups.deco], {intensity: 1, color: rgb(color)}))));
   group("Weißlicht", false, [preset("Front", all(groups.front.filter(short => /^F/.test(short)), {intensity: 1})), preset("Kanzel", {KA: {intensity: 1}}), preset("Altar", {AL: {intensity: 1}}),
     preset("Saal", all(groups.house, {intensity: 1})), preset("Spots an", all(groups.spot, {intensity: 1}))]);
 
@@ -126,6 +131,14 @@ export function demoShow(devices) {
     preset("Zoom-Welle", {}, [["zoom-wave", groups.wash, {fan: 1}]])
   ]);
   group("Blinder", false, [preset("Blinder voll", all(groups.blinder, {intensity: 1})), preset("Blinder Puls", lit(groups.blinder), [["dimmer-curve", groups.blinder, {speed: .5}]])]);
+
+  // From the left to the right, seen from the audience.
+  const line = [...groups.color, ...groups.deco].sort((a, b) => rig.find(item => item[1] === a)[4] - rig.find(item => item[1] === b)[4]), placeOf = short => rig.find(item => item[1] === short)[4];
+  group("Zwei Farben", true, pairs.map(([name, first, second]) => preset(name, Object.fromEntries(line.map((short, index) => [short, {intensity: 1, color: rgb(index % 2 ? second : first)}])))));
+  group("Farbverläufe", true, fades.map(([name, list]) => preset(name, Object.fromEntries(line.map(short => [short, {intensity: 1, color: between(list, (placeOf(short) / 150 + 1) / 2)}])))));
+  group("Uplights", true, areaColors.map(([name, color]) => preset(`Uplights ${name}`, all(groups.accu, {intensity: 1, color: rgb(color)}))));
+  group("LED-Schlauch", true, areaColors.map(([name, color]) => preset(`LED-Schlauch ${name}`, all(groups.hose, {intensity: 1, color: rgb(color)}))));
+  group("Deko", false, [preset("Lichterkette", lit(groups.chain)), preset("Deko Regenbogen", lit(groups.deco), [["color-rainbow", groups.deco, {speed: .125}]])]);
 
   const steps = (name, list, extra) => { const id = uid(); program.sequences[id] = {name, steps: list.map(item => ({preset: names[item].id, duration: -1})), hold: 4, crossfade: 2, autoreverse: false, random: false, reversed: false, repeat: 0, freeze: false, ...extra}; names[name] = {kind: "sequence", id}; return names[name]; };
   group("Sequenzen", false, [steps("Farben im Wechsel", ["Blau", "Lila", "Magenta", "Bernstein", "Cyan"]), steps("Positionen im Wechsel", ["Fächer außen", "Gekreuzt", "Fächer innen", "Gerade"], {hold: 3, crossfade: 3})]);
@@ -169,7 +182,13 @@ export function demoShow(devices) {
   button(band, "Spots an", 440, 310, 66, 44, "#d8d8e0"); grid(band, ["Ohne Gobo", "Gobo 2", "Gobo 3", "Gobo 5"], 516, 310, 2, 80, 44, "#9a9aa8"); grid(band, ["Spots weiß", "Spots blau"], 440, 404, 2, 118, 36, "#7a8ad0"); frame(band, "Spots", 430, 280, 256, 170);
   button(band, "Blinder", 700, 310, 90, 60, "#ffffff", ["Blinder voll"], {behavior: "flash", fadeIn: 0, fadeOut: .3}); button(band, "Blinder Puls", 700, 380, 90, 60, "#d8d0b0");
   ["Front", "Saal"].forEach((name, index) => fader(band, name, 760 + index * 68, 40));
-  /* The third page is a list: the same evening as an order with groups, times and an opening that runs by itself. */
+  const more = page("Mehr Farben und Deko"), hexOf = Object.fromEntries([...pairs.map(([name, first]) => [name, first]), ...fades.map(([name, list]) => [name, list.at(-1)])]), tail = name => areaColors.find(([key]) => name.endsWith(key))[1];
+  grid(more, pairs.map(([name]) => name), 20, 40, 2, 140, 46, name => hexOf[name]); frame(more, "Zwei Farben", 10, 10, 300, 224);
+  grid(more, fades.map(([name]) => name), 20, 274, 2, 140, 46, name => hexOf[name]); frame(more, "Farbverläufe", 10, 244, 300, 178);
+  grid(more, areaColors.map(([name]) => `Uplights ${name}`), 330, 40, 2, 140, 46, tail); frame(more, "Uplights", 320, 10, 300, 224);
+  grid(more, areaColors.map(([name]) => `LED-Schlauch ${name}`), 330, 274, 2, 140, 46, tail); frame(more, "LED-Schlauch", 320, 244, 300, 224);
+  grid(more, ["Lichterkette", "Deko Regenbogen"], 640, 40, 1, 150, 50, name => name === "Lichterkette" ? "#ffc88c" : "#c86ad8"); frame(more, "Deko", 630, 10, 170, 140);
+  /* The last page is a list: the same evening as an order with groups, times and an opening that runs by itself. */
   const evening = {id: uid(), kind: "list", name: "Ablauf", fade: .5, priority: 0, items: []}, order = {kind: "cuelist", id: `${evening.id}-liste`, name: "Gottesdienst", cues: [], loops: false, groups: [], rect: {x: 10, y: 10, width: 620, height: 460}};
   const step = (name, list, fade, hold = -1, rest = {}) => { const id = uid(); program.cues[id] = {...newCue(name, null, {fade}), items: items(list), hold, ...rest}; order.cues.push(id); return id; };
   const part = (name, ...cues) => order.groups.push({id: uid(), name, cues});

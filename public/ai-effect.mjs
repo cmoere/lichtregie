@@ -54,13 +54,13 @@ export function effectPreset(name, wish, uuids, program) {
   return {name, fixtures, effects: [buildEffect(wish, uuids)]};
 }
 /** Preset without movement: the fixtures shine in one colour or brightness. */
-export function lookPreset(name, {color = null, level = 1}, uuids, program) {
+export function lookPreset(name, {color = null, level = 1}, uuids, program, slotOf = () => null) {
   const fixtures = {};
   for (const uuid of uuids) {
-    const colored = color && Object.keys(program.fixtures[uuid]?.map?.color ?? {}).length > 0;
-    fixtures[uuid] = {features: ["Intensity", ...(colored ? ["Color"] : [])], custom: {}, segments: [{intensity: level, ...(colored ? {color: [1, 3, 5].map(at => parseInt(color.slice(at, at + 2), 16) / 255)} : {})}]};
+    const colored = color && Object.keys(program.fixtures[uuid]?.map?.color ?? {}).length > 0, slot = color && !colored ? slotOf(uuid, color) : null;
+    fixtures[uuid] = {features: ["Intensity", ...(colored ? ["Color"] : []), ...(slot ? [slot.key] : [])], custom: slot ? {[slot.key]: [slot.index, .5]} : {}, segments: [{intensity: level, ...(colored ? {color: [1, 3, 5].map(at => parseInt(color.slice(at, at + 2), 16) / 255)} : {})}]};
   }
   return {name, fixtures, effects: []};
 }
 /** Can the fixture do it? */
-export const ableTo = (info, feature) => feature === "PanTilt" ? Boolean(info?.map?.pan && info.map.tilt) : feature === "Color" ? Object.keys(info?.map?.color ?? {}).length > 0 || (info?.cells ?? 1) > 1 : feature === "Zoom" ? Boolean(info?.map?.zoom) : Boolean(info?.map?.intensity || Object.keys(info?.map?.color ?? {}).length);
+export const ableTo = (info, feature) => feature === "PanTilt" ? Boolean(info?.map?.pan && info.map.tilt) : feature === "Color" ? Object.keys(info?.map?.color ?? {}).length > 0 || (info?.cells ?? 1) > 1 && !info.mono : feature === "Zoom" ? Boolean(info?.map?.zoom) : Boolean(info?.map?.intensity || Object.keys(info?.map?.color ?? {}).length);

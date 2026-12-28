@@ -1,10 +1,11 @@
+import {trussJoints, trussLine} from "./truss-join.mjs";
 import {el} from "./lightkey-ui.mjs";
 import {localize} from "./i18n.mjs";
 import {figures} from "./desk-figures.mjs";
 import {models} from "./desk-models.mjs";
 import {modelSizes} from "./desk-model-sizes.mjs";
 import {lampsPerModel, lightModel, litMaterial, modelGeometry} from "./model-mesh.mjs";
-import {isLong, isWide} from "./desk-bodies.mjs";
+import {bulbs, glowsOnly, isLong, isWide} from "./desk-bodies.mjs";
 import {beamShader, beamEnd, cameraDistance, fixturePlace, isHanging, lightDirection, linePoints, objectPlace, stageSpace, unitsPerMetre} from "./desk-space.mjs";
 
 /* 3D view of the preview: the same stage and the same values as the drawing, with light beams in the haze, light on the
@@ -110,6 +111,16 @@ export async function createStage3d({onPick = () => {}, onMenu = () => {}, onOpe
     deck.position.set(floor ? (floor.x - space.middle) / unitsPerMetre : 0, -.175, 1.5);
     fixed.add(deck);
     if (option.wall) { const back = box(46, space.height + 2.4, .06, wallMaterial); back.position.set(0, (space.height + 2.4) / 2 - .35, wall - .04); fixed.add(back); }
+    // Corner blocks where trusses are connected.
+    const trusses = drawings.filter(item => item.kind === "truss");
+    for (const {x, y, members} of trussJoints(trusses.map(trussLine), .6)) {
+      const line = linePoints(trusses[members[0]], space), own = trussLine(trusses[members[0]]);
+      if (!line.length) continue;
+      const near = own.map(([px, py], index) => [Math.hypot(px - x, py - y), index]).sort((a, b) => a[0] - b[0])[0][1], from = line[Math.min(near, line.length - 1)], thick = clamp((trusses[members[0]].thick ?? 5) / unitsPerMetre, .16, .5) * 1.12;
+      const block = box(thick, thick, thick, metal);
+      block.position.set(from[0] + (x - own[near][0]) / unitsPerMetre, from[1] - (y - own[near][1]) / unitsPerMetre, from[2]);
+      fixed.add(block);
+    }
     for (const item of drawings) {
       if (item.floor) continue;
       const place = objectPlace(item, space);
@@ -143,6 +154,20 @@ export async function createStage3d({onPick = () => {}, onMenu = () => {}, onOpe
     lights.add(mesh, pool);
     return {mesh, pool};
   }
+  let haloTexture = null;
+  /** Soft light around long lamps: bright in the middle line, nothing at the edges. */
+  function haloMap() {
+    if (haloTexture) return haloTexture;
+    const sheet = document.createElement("canvas"); sheet.width = sheet.height = 64;
+    const paint = sheet.getContext("2d"), up = paint.createLinearGradient(0, 0, 0, 64);
+    for (const [at, value] of [[0, 0], [.3, 40], [.5, 200], [.7, 40], [1, 0]]) up.addColorStop(at, `rgb(${value},${value},${value})`);
+    paint.fillStyle = up; paint.fillRect(0, 0, 64, 64);
+    const along = paint.createLinearGradient(0, 0, 64, 0);
+    for (const [at, value] of [[0, 0], [.08, 255], [.92, 255], [1, 0]]) along.addColorStop(at, `rgb(${value},${value},${value})`);
+    paint.globalCompositeOperation = "multiply"; paint.fillStyle = along; paint.fillRect(0, 0, 64, 64);
+    return haloTexture = new THREE.CanvasTexture(sheet);
+  }
+  function haloOf(wide, high) { const halo = new THREE.Mesh(new THREE.PlaneGeometry(wide, high), new THREE.MeshBasicMaterial({map: haloMap(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0})); halo.position.z = .07; return halo; }
   function buildFixtures(items, infoOf) {
     dispose(lights);
     corners = [...items.filter(item => !(item.kind === "lamp" && infoOf(item.uuid).depth > 6)).map(item => { const {x, y, z} = fixturePlace(item, space, infoOf(item.uuid).depth); return [x, y + .4, z]; }), ...people.map(({at}) => [at.x, at.y, at.z])];
@@ -152,12 +177,27 @@ export async function createStage3d({onPick = () => {}, onMenu = () => {}, onOpe
       group.position.set(place.x, place.y, place.z);
       const lens = new THREE.MeshBasicMaterial({color: 0x17181c}), cells = [];
       let head = null;
-      if (isLong(item.kind) || isWide(item.kind)) {
+      if (item.kind === "hose" || item.kind === "chain") {
+        const long = Math.max(.22, item.width / unitsPerMetre), deep = item.kind === "chain" ? Math.max(.12, item.height / unitsPerMetre) : 0, body = new THREE.Group(), glass = new THREE.MeshBasicMaterial({color: 0x17181c});
+        body.rotation.z = turn;
+        if (deep) {
+          const {swags, list} = bulbs(item.width, item.height), wire = new THREE.MeshStandardMaterial({color: 0x24262c}), drop = down => deep / 2 - down * deep * .8;
+          for (let swag = 0; swag < swags; swag++) for (let part = 0; part < 8; part++) { const at = share => [((swag + share) / swags - .5) * long, drop(4 * share * (1 - share)), 0]; body.add(rod(at(part / 8), at((part + 1) / 8), .008, wire)); }
+          const mesh = new THREE.InstancedMesh(new THREE.SphereGeometry(.045, 10, 8), glass, list.length), place = new THREE.Matrix4();
+          list.forEach(([across, down], index) => mesh.setMatrixAt(index, place.makeTranslation(across * long, drop(down) - .05, 0)));
+          mesh.frustumCulled = false; mesh.material = glass; body.add(mesh); cells.push(mesh);
+        } else { const tube = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, long, 10), glass); tube.rotation.z = Math.PI / 2; body.add(tube); cells.push(tube); }
+        // A soft glow around it.
+        const halo = haloOf(long * 1.05, item.kind === "hose" ? .5 : deep + .5);
+        body.add(halo); group.userData.halo = halo;
+        group.add(body);
+      } else if (isLong(item.kind) || isWide(item.kind)) {
         const long = Math.max(.22, item.width / unitsPerMetre), high = isLong(item.kind) ? .09 : Math.max(.16, item.height / unitsPerMetre), count = isLong(item.kind) ? clamp(item.cells, 1, 24) : clamp(item.cells, 1, 6), body = box(long, high, .11, dark);
         body.rotation.z = turn;
         // The lamps are on the side the light goes to.
         const face = lightDirection(item, {}, place, hanging), out = new Vector3(...face).applyAxisAngle(new Vector3(0, 0, 1), -turn), ahead = Math.abs(out.z) > .7;
         for (let index = 0; index < count; index++) { const lamp = new THREE.Mesh(new THREE.BoxGeometry(long / count * .82, ahead ? high * .72 : .02, ahead ? .02 : .08), new THREE.MeshBasicMaterial({color: 0x17181c})); lamp.position.set(-long / 2 + long / count * (index + .5), ahead ? 0 : Math.sign(out.y || -1) * high / 2, ahead ? .06 : 0); body.add(lamp); cells.push(lamp); }
+        if (item.kind === "tube") { const halo = haloOf(long * 1.1, .7); body.add(halo); group.userData.halo = halo; }
         group.add(body);
       } else if (item.moving) {
         const side = hanging ? 1 : -1, base = box(.26, .09, .24, dark), yoke = new THREE.Group();
@@ -176,7 +216,7 @@ export async function createStage3d({onPick = () => {}, onMenu = () => {}, onOpe
       const picked = chosen.has(item.uuid);
       if (option.names || picked) { const name = label(item.name, picked); name.position.set(0, place.y < .6 ? -.28 : .42, 0); group.add(name); }
       lights.add(group);
-      const beams = Array.from({length: isLong(item.kind) ? Math.min(cells.length, 8) : isWide(item.kind) ? Math.min(cells.length, 2) : 1}, newBeam);
+      const beams = Array.from({length: glowsOnly(item.kind) ? 0 : isLong(item.kind) ? Math.min(cells.length, 8) : isWide(item.kind) ? Math.min(cells.length, 2) : 1}, newBeam);
       return {item, place, hanging, group, head, lens, cells, beams, touch, turn, picked, long: Math.max(.22, item.width / unitsPerMetre)};
     });
     lastKey = "";
@@ -227,6 +267,8 @@ export async function createStage3d({onPick = () => {}, onMenu = () => {}, onOpe
       } else {
         const list = cells ?? [{level, color}];
         for (const [at, lamp] of unit.cells.entries()) { const cell = list[Math.floor(at * list.length / unit.cells.length)]; lamp.material.color.setRGB(...cell.color.map(part => .06 + part * cell.level ** .7)); }
+        const halo = unit.group.userData.halo;
+        if (halo) { halo.material.color.setRGB(...color); halo.material.opacity = bright * .55; if (level > .02) rays.push({place, direction: [0, 0, 1], color, level: level * .25, spread: 2.6}); }
         for (const [at, beam] of unit.beams.entries()) {
           const cell = list[Math.floor((at + .5) * list.length / unit.beams.length)], along = ((at + .5) / unit.beams.length - .5) * unit.long;
           const from = new Vector3(place.x + Math.cos(unit.turn) * along, place.y + Math.sin(unit.turn) * along, place.z);

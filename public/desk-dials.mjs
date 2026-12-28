@@ -27,29 +27,86 @@ function dragging(node, move, {start = () => {}, end = () => {}} = {}) {
   return state;
 }
 
+/** Lines at every tenth; 20, 40, 50, 60 and 80 are stronger. flat: the bar runs from left to right. */
+export function barScale(flat = false) {
+  const node = el("span", "", "dk-scale");
+  node.setAttribute("aria-hidden", "true");
+  node.dataset.flat = String(flat);
+  for (let tenth = 1; tenth < 10; tenth++) { const line = el("i"); line.dataset.at = String(tenth); if ([2, 4, 5, 6, 8].includes(tenth)) line.dataset.strong = "true"; node.append(line); }
+  return node;
+}
+/**
+ * Typing a value while a bar has the focus: "20" and Enter, or a short moment later by itself. Escape drops it, Backspace
+ * takes back a digit, a double click opens a field. scale: 100 for per cent. put(value); show(text or null) writes what is typed.
+ */
+export function typedValue(node, {scale = 100, digits = 3, put, show, now, allowed = () => true}) {
+  let text = "", timer = 0;
+  const stop = () => { clearTimeout(timer); text = ""; show(null); };
+  const take = () => { const value = Number(text.replace(",", ".")); const some = text !== ""; stop(); if (some && Number.isFinite(value)) put(value / scale); };
+  node.addEventListener("keydown", event => {
+    if (event.ctrlKey || event.metaKey || event.altKey || event.target !== node || !allowed()) return;
+    const digit = /^\d$/.test(event.key);
+    if (!digit && !(text && ["Enter", "Escape", "Backspace", ",", "."].includes(event.key))) { if (text && event.key.length > 1 && /^Arrow|Home|End/.test(event.key)) stop(); return; }
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (event.key === "Enter") return take();
+    if (event.key === "Escape") return stop();
+    clearTimeout(timer);
+    text = event.key === "Backspace" ? text.slice(0, -1) : digit ? `${text}${event.key}`.slice(-digits - (/[.,]/.test(text) ? 2 : 0)) : /[.,]/.test(text) ? text : `${text},`;
+    if (!text) return stop();
+    show(text);
+    // "100" is complete at once, "1" could still become "15".
+    if (scale === 100 && Number(text) >= 100) return take();
+    timer = setTimeout(take, scale === 100 ? 1100 : 1800);
+  });
+  node.addEventListener("blur", () => { if (text) take(); });
+  node.addEventListener("dblclick", event => {
+    if (event.target.closest("input,button") || !allowed()) return;
+    const input = Object.assign(document.createElement("input"), {type: "text", inputMode: "decimal", className: "dk-bar-field", value: String(Math.round((now() ?? 0) * scale))});
+    let open = true;
+    const close = keep => { if (!open) return; open = false; const value = Number(input.value.replace("%", "").replace(",", ".").trim()); input.remove(); if (keep && input.value.trim() !== "" && Number.isFinite(value)) put(value / scale); node.focus({preventScroll: true}); };
+    input.setAttribute("aria-label", localize("Wert eingeben"));
+    input.addEventListener("keydown", key => { key.stopPropagation(); if (key.key === "Enter") close(true); else if (key.key === "Escape") { key.preventDefault(); close(false); } });
+    for (const type of ["pointerdown", "dblclick", "wheel"]) input.addEventListener(type, item => item.stopPropagation());
+    input.addEventListener("blur", () => close(true));
+    node.append(input);
+    input.focus({preventScroll: true});
+    input.select();
+  });
+}
+
 /** Tall bar that fills from the bottom. value null: not set (mixed or without a value). */
 export function levelBar({label, format = value => value >= .999 ? localize("Voll") : `${Math.round(value * 100)} %`, onInput, min = 0, max = 1, step = .01, className = "", tone = null}) {
   const node = el("div", "", `dk-bar ${className}`), fill = el("i"), text = el("output");
-  node.append(fill, text);
+  node.append(fill, barScale(), text);
   node.tabIndex = 0;
+  node.title = localize("Ziehen oder Mausrad · Umschalt: fein · Zahl tippen, z. B. 20 · Doppelklick: Wert eingeben");
   node.setAttribute("role", "slider");
   node.setAttribute("aria-orientation", "vertical");
   node.setAttribute("aria-label", localize(label));
   node.setAttribute("aria-valuemin", String(min));
   node.setAttribute("aria-valuemax", String(max));
-  let value = null;
+  let value = null, typed = null;
   const show = () => {
     const share = value === null ? 0 : clamp((value - min) / (max - min));
     node.style.setProperty("--share", String(share));
     node.dataset.high = String(share > .16);
     node.dataset.empty = String(value === null);
     if (tone && value !== null) fill.style.background = tone(value);
-    const words = value === null ? "–" : format(value);
+    const words = typed !== null ? `${typed}_` : value === null ? "–" : format(value);
+    node.dataset.typing = String(typed !== null);
     if (text.textContent !== words) { text.textContent = words; node.setAttribute("aria-valuetext", words); node.setAttribute("aria-valuenow", String(value ?? min)); }
   };
   const put = next => { value = clamp(Math.round(next / step) * step, min, max); show(); onInput(value); };
-  let box = null;
-  const drag = dragging(node, event => put(min + (1 - (event.clientY - box.top) / box.height) * (max - min)), {start: () => { box = node.getBoundingClientRect(); }});
+  let box = null, fine = null;
+  const scale = max === 1 ? 100 : 1;
+  typedValue(node, {scale, digits: max === 1 ? 3 : 4, put, now: () => value, allowed: () => node.getAttribute("aria-disabled") !== "true", show(next) { typed = next; show(); }});
+  // Shift: a fifth of the way, from where the bar stands.
+  const drag = dragging(node, event => {
+    if (event.shiftKey) { fine ??= {y: event.clientY, value: value ?? min}; put(fine.value + (fine.y - event.clientY) / box.height * (max - min) / 5); }
+    else if (fine) { box = {top: event.clientY - (1 - ((value ?? min) - min) / (max - min)) * box.height, height: box.height}; fine = null; }
+    else put(min + (1 - (event.clientY - box.top) / box.height) * (max - min));
+  }, {start: () => { box = node.getBoundingClientRect(); fine = null; }});
   node.addEventListener("wheel", event => { event.preventDefault(); put((value ?? min) - Math.sign(event.deltaY) * Math.max(step, (max - min) * (event.altKey ? .01 : .03))); }, {passive: false});
   node.addEventListener("keydown", event => {
     const by = {ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1}[event.key];

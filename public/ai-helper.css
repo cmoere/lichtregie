@@ -47,7 +47,7 @@
 #lps .pgb-helper-bar small { margin-left:6px; color:var(--secondary); font-size:12px; }
 #lps .pgb-helper-feedback label { display:grid; gap:4px; } #lps .pgb-helper-feedback label[hidden] { display:none; }
 #lps .pgb-helper-feedback textarea { width:100%; box-sizing:border-box; resize:vertical; font:inherit; }
-#lps .pgb-helper.is-busy .pgb-helper-feed button { opacity:.55; }
+#lps .pgb-helper.is-busy .pgb-helper-feed button:not(.pgb-helper-edit,.is-editing *) { opacity:.55; }
 #lps .pgb-helper .pgb-helper-stop svg { width:13px; height:13px; fill:currentColor; }
 #lps .pgb-helper .pgb-helper-stop { background:var(--text); color:var(--window); }
 #lps .pgb-helper [hidden] { display:none; }

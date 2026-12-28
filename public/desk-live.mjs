@@ -3,6 +3,7 @@ import {localize} from "./i18n.mjs";
 import {attachIcon} from "./icons.mjs";
 import {fitLabels, makeMovable} from "./lightkey-desk.mjs";
 import {frameControls, frameShows} from "./desk-inspector.mjs";
+import {barScale, typedValue} from "./desk-dials.mjs";
 
 /* Page of the Live view: buttons that touch each other form one block, active buttons light up in their
    colour, faders are bars, frames carry their controls as small symbols in the title. */
@@ -108,14 +109,16 @@ export function createLivePage({engine, getProgram, color, isBlocked, isLocked, 
     node.dataset.horizontal = String(!upright);
     node.dataset.slim = String(upright && item.rect.width < 64);
     node.dataset.fader = item.id;
-    node.append(fill, name, text);
+    node.append(fill, barScale(!upright), name, text);
     node.tabIndex = 0;
     node.setAttribute("role", "slider");
     node.setAttribute("aria-label", cue?.name ?? localize("Fader"));
     node.setAttribute("aria-valuemin", "0");
     node.setAttribute("aria-valuemax", "100");
-    const show = () => { const value = engine.fader(item.id); node.style.setProperty("--share", String(value)); const words = `${Math.round(value * 100)} %`; if (text.textContent !== words) { text.textContent = words; node.setAttribute("aria-valuenow", String(Math.round(value * 100))); node.setAttribute("aria-valuetext", words); } };
+    let typed = null;
+    const show = () => { const value = engine.fader(item.id); node.style.setProperty("--share", String(value)); const words = typed !== null ? `${typed}_` : `${Math.round(value * 100)} %`; if (text.textContent !== words) { text.textContent = words; node.setAttribute("aria-valuenow", String(Math.round(value * 100))); node.setAttribute("aria-valuetext", words); } };
     const set = value => { if (isBlocked()) return; engine.setFader(item.id, clamp(value)); show(); };
+    typedValue(node, {put: set, now: () => engine.fader(item.id), allowed: () => !isBlocked() && !node.closest("[data-editing=true]"), show(next) { typed = next; show(); }});
     let drag = null;
     node.addEventListener("pointerdown", event => {
       if (event.button || isBlocked() || node.closest("[data-editing=true]")) return;
@@ -126,7 +129,12 @@ export function createLivePage({engine, getProgram, color, isBlocked, isLocked, 
       drag = {box, off: 0};
       set(at);
     });
-    node.addEventListener("pointermove", event => { if (drag) set(upright ? 1 - (event.clientY - drag.box.top) / drag.box.height : (event.clientX - drag.box.left) / drag.box.width); });
+    node.addEventListener("pointermove", event => {
+      if (!drag) return;
+      if (event.shiftKey) { drag.fine ??= {x: event.clientX, y: event.clientY, value: engine.fader(item.id)}; return set(drag.fine.value + (upright ? (drag.fine.y - event.clientY) / drag.box.height : (event.clientX - drag.fine.x) / drag.box.width) / 5); }
+      if (drag.fine) { const at = engine.fader(item.id); drag.box = {top: event.clientY - (1 - at) * drag.box.height, left: event.clientX - at * drag.box.width, width: drag.box.width, height: drag.box.height}; drag.fine = null; }
+      set(upright ? 1 - (event.clientY - drag.box.top) / drag.box.height : (event.clientX - drag.box.left) / drag.box.width);
+    });
     for (const type of ["pointerup", "pointercancel"]) node.addEventListener(type, () => { drag = null; });
     node.addEventListener("wheel", event => { if (node.closest("[data-editing=true]")) return; event.preventDefault(); set(engine.fader(item.id) - Math.sign(event.deltaY) * .03); }, {passive: false});
     node.addEventListener("keydown", event => { const by = {ArrowUp: .05, ArrowRight: .05, ArrowDown: -.05, ArrowLeft: -.05}[event.key], next = by ? engine.fader(item.id) + by : event.key === "Home" ? 0 : event.key === "End" ? 1 : null; if (next === null) return; event.preventDefault(); event.stopPropagation(); set(next); });

@@ -5,12 +5,20 @@ const turn = Math.PI * 2;
 /** Shapes to choose from. kind → name; "auto" follows the type of the fixture. */
 export const bodyNames = Object.freeze({
   spot: "Scheinwerfer", par: "LED-PAR", head: "Moving Head", wash: "Moving Head Wash", lamp: "Halogen", bar: "LED-Bar", dots: "Bar mit runden Linsen", tube: "LED-Röhre",
-  ring: "LED-Ring", matrix: "Matrix", panel: "Fläche", blinder: "Blinder", strobe: "Stroboskop"
+  ring: "LED-Ring", matrix: "Matrix", panel: "Fläche", blinder: "Blinder", strobe: "Stroboskop", hose: "LED-Schlauch", chain: "Lichterkette", haze: "Nebelgerät"
 });
 /** Long bodies: light along the whole length. */
-export const isLong = kind => kind === "bar" || kind === "dots" || kind === "tube";
+export const isLong = kind => ["bar", "dots", "tube", "hose", "chain"].includes(kind);
+/** Glows along its length or gives no light at all: there is no beam. */
+export const glowsOnly = kind => ["hose", "chain", "tube", "haze"].includes(kind);
+/** Bulbs of a string of lights: places from -.5 to .5 across and 0 to 1 down, hanging between hooks. Pure, for tests. */
+export function bulbs(width, height) {
+  const swags = Math.max(1, Math.round(width / Math.max(1, height * 7))), each = Math.max(3, Math.min(9, Math.round(width / swags / Math.max(1, height * .9)))), list = [];
+  for (let swag = 0; swag < swags; swag++) for (let index = 0; index < each; index++) { const share = (index + .5) / each; list.push([(swag + share) / swags - .5, 4 * share * (1 - share)]); }
+  return {swags, list};
+}
 /** Bodies with their own width and height. */
-export const isFlat = kind => ["panel", "matrix", "blinder", "strobe"].includes(kind);
+export const isFlat = kind => ["panel", "matrix", "blinder", "strobe", "haze"].includes(kind);
 export const isWide = kind => isLong(kind) || isFlat(kind);
 /** Rows and columns of a matrix with this many cells. Pure, for tests. */
 export function gridOf(count, width, height) {
@@ -51,6 +59,27 @@ export function drawBody(context, {kind, w, h, cells, angle = null, closed = fal
       if (kind === "dots") { lens(context, x + step / 2, 0, Math.min(step * .42, h * .33), cell.paint, cell.level); continue; }
       context.fillStyle = cell.paint; context.beginPath(); context.roundRect(x + .5, -h / 2 + h * .2, Math.max(1.5, step - 1), h * .6, kind === "tube" ? (count === 1 ? h * .3 : 1) : 1.5); context.fill();
     }
+    return;
+  }
+  if (kind === "hose") {
+    // A flexible tube: the whole length shines, a lighter core in the middle.
+    context.lineCap = "round";
+    const edge = Math.max(0, w / 2 - h / 2);
+    for (const [color, thick] of [[casing, h], [one.paint, h * .74], [one.level > .05 ? "#ffffff8c" : "#ffffff26", h * .22]]) { context.strokeStyle = color; context.lineWidth = thick; context.beginPath(); context.moveTo(-edge, 0); context.lineTo(edge, 0); context.stroke(); }
+    return;
+  }
+  if (kind === "chain") {
+    const {swags, list} = bulbs(w, h), size = Math.max(1.6, h * .2), top = -h / 2, fall = h - size * 2;
+    context.strokeStyle = "#ffffff70"; context.lineWidth = Math.max(.8, h * .06); context.beginPath();
+    for (let swag = 0; swag < swags; swag++) { const from = -w / 2 + w * swag / swags, to = from + w / swags; context.moveTo(from, top); context.quadraticCurveTo((from + to) / 2, top + fall * 2, to, top); }
+    context.stroke();
+    list.forEach(([across, down], index) => { const cell = at((index + .5) / list.length); lens(context, across * w, top + fall * down + size * .8, size, cell.paint, cell.level); });
+    return;
+  }
+  if (kind === "haze") {
+    shell(context, () => context.roundRect(-w / 2, -h / 2, w, h, Math.min(4, h / 5)), line);
+    context.fillStyle = "#ffffffb0";
+    for (const [x, y, size] of [[-.16, .06, .17], [.02, -.06, .22], [.2, .07, .16]]) { context.beginPath(); context.arc(x * w, y * h, size * Math.min(w, h * 1.4), 0, turn); context.fill(); }
     return;
   }
   if (kind === "panel" || kind === "matrix") {

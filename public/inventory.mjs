@@ -870,6 +870,7 @@ export function mountInventory(container, {request, getFixtures, onContext, onPr
       load();
     },
     getToken: () => access?.account ? token : "",
+    userName: () => token && access?.account ? access.account.username : "",
     protocolRequest: (action,body) => send(action,body),
     inspectionPortalRequest: (action,body) => request("/inspection-portal",{action,body,token}),
     getSnapshot: () => send("snapshot"),

@@ -26,7 +26,7 @@ export function rangeColors(name) {
 
 const off = /^(?:off|aus|none|keine?(?: .*)?|no function|no effect|schwarz|black|blackout|closed)$/i;
 const open = /^(?:open|offen|kein gobo|no gobo|gobo 0|no prism|kein prisma)$/i;
-const moving = /rotat|dreh|scroll|spin|rainbow|regenbogen|cycle|jump|fade|gradient|pulse|random|change|wechsel|effect|effekt|auto|program/i;
+const moving = /rotat|dreh|übergang|sprung|yo-?yo|scroll|spin|rainbow|regenbogen|cycle|jump|fade|gradient|pulse|random|change|wechsel|effect|effekt|auto|program/i;
 const shaking = /shake|wackel|bounce/i;
 const shapes = [[/\bdots?\b|punkt|kreise|circles|bubbles/i, "dots"], [/star|stern/i, "star"], [/triang|dreieck/i, "triangle"], [/spiral|swirl|wirbel|vortex/i, "spiral"], [/flower|blume|blüte|petal/i, "flower"], [/line|linie|bars?\b|streifen|stripe/i, "lines"],
   [/snow|schnee/i, "snow"], [/\bsun\b|sonne/i, "sun"], [/fire|feuer|flamme/i, "fire"], [/tunnel|target|zielscheibe/i, "tunnel"], [/square|quadrat|viereck/i, "square"], [/moon|mond/i, "moon"],
@@ -38,18 +38,20 @@ export function channelTopic(channel) {
   if (/^gobo(?!-rotation|-index)/.test(id) || /\bgobo/i.test(name) && !/rotat|dreh|speed|tempo/i.test(name)) return "gobo";
   if (/^prism(?!-rotation)/.test(id)) return "prism";
   if (/^color-(?:wheel|macro)$/.test(id)) return "color";
+  // A wheel whose last ranges run an effect is still a colour wheel.
+  if ((channel?.ranges ?? []).filter(range => /^color-(?:wheel|macro)$/.test(range.function ?? "")).length > 1) return "color";
   return (channel?.ranges ?? []).filter(range => rangeColors(range.name)).length >= 3 ? "color" : "list";
 }
 
 /**
  * Picture of one range: {colors} | {rainbow} | {off} | {open} | {shape} | {facets}, with the number for the others.
- * turning: the range runs a movement, its bar sets the speed.
+ * description: exact colours from the profile. turning: the range runs a movement, its bar sets the speed.
  */
-export function rangeTile(topic, name, index) {
+export function rangeTile(topic, name, index, description = "") {
   const text = String(name ?? "").trim(), turning = moving.test(text), shaken = shaking.test(text), number = Number(/(\d+)\s*(?:$|\()/.exec(text)?.[1] ?? /\b(\d+)\b/.exec(text)?.[1] ?? index + 1);
   if (off.test(text)) return {off: true};
-  if (open.test(text)) return {open: true};
-  if (topic === "color") { const colors = rangeColors(text); return colors ? {colors} : turning ? {rainbow: true, turning} : {number}; }
+  if (open.test(text)) return topic === "color" ? {open: true, colors: ["#ffffff"]} : {open: true};
+  if (topic === "color") { const colors = String(description ?? "").match(/#[0-9a-f]{6}/gi) ?? rangeColors(text); return colors ? {colors} : turning ? {rainbow: true, turning} : {number}; }
   if (topic === "gobo") { const shape = shapes.find(([pattern]) => pattern.test(text))?.[1]; return {...(shape ? {shape} : {number}), ...(turning ? {turning} : {}), ...(shaken ? {shaken} : {})}; }
   if (topic === "prism") { const facets = Number(/(\d+)/.exec(text)?.[1]); return facets > 1 && facets < 13 ? {facets, ...(turning ? {turning} : {})} : {number, ...(turning ? {turning} : {})}; }
   return {number};

@@ -1,6 +1,6 @@
 import {button, el, field, iconButton, named, read, uid} from "./lightkey-ui.mjs";
 import {localize} from "./i18n.mjs";
-import {bodyNames, drawBody, isWide} from "./desk-bodies.mjs";
+import {bodyNames, drawBody, isLong, isWide} from "./desk-bodies.mjs";
 import {figureTile, figures, truss} from "./desk-figures.mjs";
 import {versionChoice} from "./object-versions.mjs";
 import {unitsPerMetre} from "./desk-space.mjs";
@@ -209,7 +209,7 @@ export function createStageTools({stage, store, status, selection, fixtureName, 
     return panel;
   }
 
-  const bodyPicture = kind => sheet(44, 32, context => { const wide = isWide(kind), long = ["bar", "dots", "tube"].includes(kind); drawBody(context, {kind, w: long ? 38 : wide ? 30 : 23, h: long ? 9 : kind === "matrix" ? 24 : wide ? 18 : 23, angle: ["head", "wash"].includes(kind) ? Math.PI / 2 : null, cells: [{paint: "#ffb02e", level: .8}]}); });
+  const bodyPicture = kind => sheet(44, 32, context => { const wide = isWide(kind), long = isLong(kind); drawBody(context, {kind, w: long ? 38 : wide ? 30 : 23, h: long ? 9 : kind === "matrix" ? 24 : wide ? 18 : 23, angle: ["head", "wash"].includes(kind) ? Math.PI / 2 : null, cells: [{paint: "#ffb02e", level: .8}]}); });
   function fixturePanel(list) {
     const panel = el("aside", "", "lk-inspector"), [item] = list, all = list.map(entry => entry.uuid), same = get => { const first = get(list[0]); return list.every(entry => get(entry) === first) ? first : null; };
     panel.append(list.length > 1 ? el("h3", `${list.length} Geräte`) : named("h3", fixtureName(item.uuid)));
@@ -257,7 +257,7 @@ export function createStageTools({stage, store, status, selection, fixtureName, 
     return false;
   }
   const focusText = () => { const input = document.querySelector("#lps [data-stage-text]"); input?.focus(); input?.select(); };
-  const menu = () => [["Kopieren", copy, {icon: "copy"}], ["Duplizieren", duplicate, {icon: "copy"}], ["Einfügen", paste, {disabled: !clipboard.length, gap: true}], null, ["Nach vorn", () => order("front"), {icon: "toFront"}], ["Nach hinten", () => order("back"), {icon: "toBack"}], ["Waagerecht spiegeln", () => change(item => flipObject(item, "x")), {icon: "flipX"}], ["Um 90° drehen", () => change(item => turnObject(item, 90)), {icon: "rotate"}], null, ["Löschen", remove, {icon: "trash", danger: true}]];
+  const menu = () => [["Kopieren", copy, {icon: "copy"}], ["Duplizieren", duplicate, {icon: "copy"}], ["Einfügen", paste, {disabled: !clipboard.length, gap: true}], null, ["Nach vorn", () => order("front"), {icon: "toFront"}], ["Nach hinten", () => order("back"), {icon: "toBack"}], ["Waagerecht spiegeln", () => change(item => flipObject(item, "x")), {icon: "flipX"}], ["Um 90° drehen", () => change(item => turnObject(item, 90)), {icon: "rotate"}], ...(picked().some(item => item.kind === "truss") ? [["Verbundene Traversen auswählen", () => stage.chooseConnected()]] : []), null, ["Löschen", remove, {icon: "trash", danger: true}]];
   return {shelf, inspector, add, addPicture, key, menu, focusText, remove, copy, duplicate, order, align, cut: () => copy() && remove(), flip: axis => change(item => flipObject(item, axis)), turn: by => change(item => turnObject(item, by)), get canPaste() { return clipboard.length > 0; }, paste};
 }
 

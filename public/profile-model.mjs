@@ -663,6 +663,31 @@ function oflChannelDefinitions(input, matrix) {
   return {definitions, switching, replacePixel};
 }
 
+const colorNames = {white: "Weiß", red: "Rot", green: "Grün", blue: "Blau", yellow: "Gelb", orange: "Orange", amber: "Bernstein", pink: "Pink", magenta: "Magenta", cyan: "Cyan", turquoise: "Türkis", purple: "Violett", violet: "Violett", lavender: "Lavendel",
+  "light blue": "Hellblau", "dark blue": "Dunkelblau", "light green": "Hellgrün", "dark green": "Dunkelgrün", "light red": "Hellrot", "dark red": "Dunkelrot", "yellow-green": "Gelbgrün", "warm white": "Warmweiß", "cold white": "Kaltweiß", uv: "UV", lime: "Limette", indigo: "Indigo"};
+/** Name and colours of a place on a wheel, as the Open Fixture Library describes it; between two slots both. */
+function oflSlot(capability, channel, wheels) {
+  const wheel = wheels?.[[capability.wheel ?? channel].flat()[0]]?.slots, numbers = capability.slotNumber != null ? [capability.slotNumber] : [capability.slotNumberStart, capability.slotNumberEnd];
+  if (!/^Wheel(?:Slot|Shake|SlotRotation)?$/.test(capability.type) || !wheel?.length || !numbers.every(Number.isFinite)) return null;
+  // 2.5 is the split between 2 and 3; after the last slot the wheel goes on with the first.
+  const places = [...new Set(numbers.flatMap(number => [Math.floor(number), Math.ceil(number)]))].map(number => ({number, slot: wheel[((number - 1) % wheel.length + wheel.length) % wheel.length]}));
+  if (places.length > 2) return null;
+  const names = places.map(({number, slot}) => slot.type === "Open" ? "Offen" : slot.type === "Closed" ? "Geschlossen" : colorNames[cleanText(slot.name).toLowerCase()] ?? (cleanText(slot.name) || `${slot.type === "Gobo" ? "Gobo" : "Position"} ${number}`));
+  const colors = places.map(({slot}) => slot.type === "Open" ? ["#ffffff"] : (slot.colors ?? []).filter(color => /^#[0-9a-f]{6}$/i.test(color)));
+  return {name: names.join(" / "), colors: places.some(({slot}) => slot.type === "Color") && colors.every(list => list.length) ? colors.flat().slice(0, 4).join(" ").toLowerCase() : ""};
+}
+
+/** What a range turns or plays: "Rechts drehen", "Winkel", the name of the program. Without it several ranges had the same name. */
+function oflMotion(capability) {
+  if (capability.type === "Effect") return cleanText(capability.effectName) || {ColorJump: "Farbsprung", ColorFade: "Farbübergang"}[capability.effectPreset] || "";
+  if (!/^(?:Wheel|WheelSlot|Prism)?Rotation$/.test(capability.type)) return "";
+  if (capability.angle != null || capability.angleStart != null) return "Drehwinkel";
+  const speeds = [capability.speed ?? capability.speedStart, capability.speed ?? capability.speedEnd].map(value => String(value ?? "")), back = value => /CCW|reverse|^-/.test(value), still = value => /^(?:stop|0\D*)$/.test(value);
+  if (speeds.every(still)) return "Stopp";
+  const ways = new Set(speeds.filter(value => value && !still(value)).map(back));
+  return ways.size > 1 ? "Drehen, beide Richtungen" : ways.has(true) ? "Links drehen" : ways.has(false) ? "Rechts drehen" : "";
+}
+
 function oflDmxRanges(capabilities, resolution, name, wheels) {
   const divisor = 256 ** (resolution - 1);
   const ranges = [];
@@ -679,9 +704,10 @@ function oflDmxRanges(capabilities, resolution, name, wheels) {
     if (min % divisor || (max + 1) % divisor) ambiguous = true;
     if (start > end) continue;
     const functionId = oflFunction(capability, name, wheels);
-    const detail = capability.shutterEffect || (capability.slotNumber == null ? "" : `Position ${capability.slotNumber}`);
+    const place = oflSlot(capability, name, wheels);
+    const detail = capability.shutterEffect || place?.name || oflMotion(capability) || (capability.slotNumber == null ? "" : `Position ${capability.slotNumber}`);
     ranges.push({min: start, max: end, name: cleanText(capability.comment) || cleanText(detail) || functionNames[functionId] || capability.type,
-      function: functionId, sourceIds: ["ofl"]});
+      ...(place?.colors ? {description: place.colors} : {}), function: functionId, sourceIds: ["ofl"]});
   }
   return {ranges, ambiguous};
 }

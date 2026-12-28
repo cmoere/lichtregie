@@ -172,3 +172,14 @@ test("Antworten auf Englisch und Suche im Handbuch", () => {
   assert.match(manualHits("Wie drucke ich einen Kabelplan?", manual)[0].title, /Kabelplan/);
   assert.deepEqual(manualHits("Quark mit Sauce", manual), []);
 });
+
+test("Was gerade in Design ist: Der Helfer liest Auswahl und Handwerte", () => {
+  const blinder = show.fixtures.find(({shortName}) => shortName === "BL"), state = design => projectFacts(show, {runtime: {design}});
+  const ask = (sentence, design) => understand(sentence, state(design)).answer;
+  assert.match(ask("grade mit Design bei BL", {}).text, /^Nein, Blinder links/);
+  assert.match(ask("nein der BL ist ja grade im design oder", {selected: [blinder.id], manual: []}).text, /ausgewählt, aber noch nicht verändert/);
+  const answer = ask("nein der BL ist ja grade im design oder", {selected: [blinder.id], manual: [{id: blinder.id, words: ["Dimmer 60 %"]}]});
+  assert.match(answer.text, /^Ja, .* von Hand eingestellt/);
+  assert.match(answer.rows[0].detail, /Dimmer 60 %/);
+  assert.match(ask("Was ist gerade in Design ausgewählt?", {}).text, /nichts ausgewählt/);
+});

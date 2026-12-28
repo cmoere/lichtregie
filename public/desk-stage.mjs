@@ -3,7 +3,8 @@ import {localize} from "./i18n.mjs";
 import {beamOf, distances, fitView, headAngle, iconSize, neighbour, placeLabels, planDrawings, rasterSteps, snapBox, snapValue, stageItems} from "./desk-geometry.mjs";
 import {angleText, dialMenu, positionDial, rangeScale} from "./desk-dials.mjs";
 import {figure, figures, truss} from "./desk-figures.mjs";
-import {drawBody, drawMarks, isFlat, isLong, isWide} from "./desk-bodies.mjs";
+import {drawBody, drawMarks, glowsOnly, isFlat, isLong, isWide} from "./desk-bodies.mjs";
+import {connectedTrusses, joinTruss, nearestOn, trussJoints, trussLine} from "./truss-join.mjs";
 import {arcPoints, bendObject, hitObject, moveObject, normalizeObjects, resizeObject, toLocal, turnObject} from "./desk-objects.mjs";
 
 /* Preview of the desk: the stage with trusses and people, every fixture with its real light – position,
@@ -88,7 +89,22 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
   const viewBox = el("div", "", "dk-view"), switchBox = el("div", "", "dk-view-switch");
   switchBox.setAttribute("role", "group");
   switchBox.setAttribute("aria-label", localize("Ansicht der Vorschau"));
-  const flatButton = button("2D", () => onSpace({on: false})), roomButton = button("3D", () => onSpace({on: true}));
+  const flatButton = button("2D", () => change(false)), roomButton = button("3D", () => change(true));
+  // Building the room takes a moment. The note is on screen before the work starts.
+  const wait = el("div", "", "dk-wait"), waitText = el("span");
+  wait.append(el("i"), waitText);
+  wait.setAttribute("role", "status");
+  wait.hidden = true;
+  const painted = run => requestAnimationFrame(() => requestAnimationFrame(run));
+  let waiting = 0;
+  function hold(text) { waiting++; waitText.textContent = localize(text); wait.hidden = false; }
+  function release() { const mine = waiting; painted(() => { if (mine === waiting) wait.hidden = true; }); }
+  function change(on) {
+    if (Boolean(space3d().on) === on || editing) return;
+    hold(on ? "3D-Ansicht wird geladen …" : "2D-Ansicht wird geladen …");
+    flatButton.setAttribute("aria-pressed", String(!on)); roomButton.setAttribute("aria-pressed", String(on));
+    painted(() => { onSpace({on}); if (!on || room3) release(); });
+  }
   flatButton.title = localize("Vorschau als Zeichnung"); roomButton.title = localize("Vorschau räumlich: ziehen dreht, Mausrad zoomt");
   switchBox.append(flatButton, roomButton);
   const cameraButton = iconButton("Kamera und Raum", "camera", () => { const box = cameraButton.getBoundingClientRect(); onSpace({menu: {clientX: box.left, clientY: box.bottom + 5, preventDefault() {}, stopPropagation() {}}}); }, "dk-camera");
@@ -97,7 +113,7 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
   const arrow = el("i", "", "dk-aim");
   arrow.hidden = true;
   arrow.title = localize("Ziehen: Lichtrichtung in der Vorschau");
-  node.append(canvas, field, grips, guides, arrow, frame, state, viewBox);
+  node.append(canvas, field, grips, guides, arrow, frame, state, wait, viewBox);
 
   let items = [], drawings = [], signature = "", map = null, back = null, front = null, dirty = true, lastKey = "", editing = false, highlight = false, given = null, chosen = new Set(), fixedView = null;
   let width = 0, height = 0, dpr = 1, last = {values: {}, master: 1};
@@ -112,16 +128,17 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
     cameraButton.hidden = !on; roomButton.disabled = editing;
     if (!on) return;
     if (room3) { room3.set(space3d()); room3.update(items, drawings, roomInfo); return; }
+    if (!loading) hold("3D-Ansicht wird geladen …");
     loading ??= import("./desk-stage3d.mjs").then(module => module.createStage3d({settings: space3d(), selected: selection, selectable, picture: pictureOf,
       onPick: (uuid, event) => { if (uuid) pick(uuid, event); else if (!event.shiftKey && selection().size) select(new Set()); },
       onOpen: uuid => { if (selectable()) onOpen(uuid); },
       onMenu: (event, uuid) => { if (uuid && !selection().has(uuid)) select(new Set([uuid])); onMenu(event, uuid); }}))
-      .then(made => { room3 = made; node.prepend(room3.node); room3.resize(width, height); dirty = true; refresh(); layout(); })
-      .catch(error => { loading = null; onNotice(error); onSpace({on: false}); });
+      .then(made => { room3 = made; node.prepend(room3.node); room3.resize(width, height); dirty = true; refresh(); layout(); release(); })
+      .catch(error => { loading = null; release(); onNotice(error); onSpace({on: false}); });
   }
   const byId = uuid => items.find(item => item.uuid === uuid);
   const px = item => clamp(item.width * map.scale, isLong(item.kind) ? 26 : 14, isWide(item.kind) || item.kind === "ring" ? 2000 : 60);
-  const py = item => isLong(item.kind) ? clamp(item.height * map.scale, 7, 40) : isFlat(item.kind) ? Math.max(8, item.height * map.scale) : px(item);
+  const py = item => isLong(item.kind) ? clamp(item.height * map.scale, item.kind === "hose" ? 4 : 7, 40) : isFlat(item.kind) ? Math.max(8, item.height * map.scale) : px(item);
 
   function refresh() {
     const program = getProgram(), room = getRoom?.();
@@ -154,7 +171,7 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
   function build() {
     for (const item of items) {
       const box = button("", event => { if (event.detail === 0 && selectable()) pick(item.uuid, event); }, "lk-fixture");
-      box.dataset.uuid = item.uuid;
+      box.dataset.uuid = item.uuid; box.dataset.kind = item.kind;
       box.title = item.fixture.name;
       box.setAttribute("aria-label", item.fixture.name);
       const name = el("span", "", "lk-name");
@@ -211,6 +228,7 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
   function paintDrawings() {
     let behind, before;
     [back, behind] = layer(); [front, before] = layer();
+    const trusses = drawings.filter(item => item.kind === "truss"), joints = trussJoints(trusses.map(trussLine), .6);
     for (const item of drawings) {
       const paint = item.kind === "figure" || item.front ? before : behind, w = item.width * map.scale, h = item.height * map.scale, color = item.color ?? "#fff", strong = item.alpha ?? null;
       paint.save();
@@ -259,6 +277,16 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
       }
       paint.restore();
     }
+    // A corner block where trusses are connected.
+    for (const {x, y, angle, members} of joints) {
+      const thick = Math.max(6, Math.max(...members.map(index => trusses[index].thick ?? 5)) * map.scale) * 1.18, half = thick / 2;
+      behind.save();
+      behind.translate(map.x(x), map.y(y)); behind.rotate(angle);
+      behind.fillStyle = "#3b3b42"; behind.globalAlpha = 1; behind.beginPath(); behind.roundRect(-half, -half, thick, thick, Math.min(2, thick / 6)); behind.fill();
+      behind.strokeStyle = trusses[members[0]].color ?? "#fff"; behind.globalAlpha = .75; behind.lineWidth = clamp(thick / 9, .8, 2); behind.stroke();
+      behind.beginPath(); behind.moveTo(-half, -half); behind.lineTo(half, half); behind.moveTo(half, -half); behind.lineTo(-half, half); behind.globalAlpha = .4; behind.stroke();
+      behind.restore();
+    }
   }
   /** One beam: from the lens at (x, y) into `angle`; half: half width at the lens. */
   function beam(x, y, angle, length, half, spread, color, alpha) {
@@ -291,7 +319,16 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
     context.globalCompositeOperation = "screen";
     const lit = litOf(values, master, time);
     for (const {item, value, cells, level, color} of lit) {
-      const x = map.x(item.x), y = map.y(item.y), size = px(item), way = item.hidden ? null : beamOf(item, value, level), bright = level ** .7;
+      const x = map.x(item.x), y = map.y(item.y), size = px(item), way = item.hidden || glowsOnly(item.kind) ? null : beamOf(item, value, level), bright = level ** .7;
+      if (item.kind === "haze") continue;
+      if (level > .004 && glowsOnly(item.kind) && !item.hidden) {
+        // The glow follows the whole length.
+        const thick = Math.max(py(item) * (item.kind === "hose" ? 7 : item.kind === "tube" ? 5 : 3), 16);
+        context.save(); context.translate(x, y); context.rotate(item.rotation * degree);
+        const parts = cells ? Math.min(cells.length, 8) : 1, step = size / parts;
+        for (let index = 0; index < parts; index++) { const part = cells ? cells[Math.floor((index + .5) * cells.length / parts)] : {level, color}; if (part.level <= .004) continue; context.globalAlpha = part.level ** .7 * .85; context.drawImage(tinted("glow", part.color), -size / 2 + step * index - step * (parts > 1 ? .5 : .08), -thick / 2, step * (parts > 1 ? 2 : 1.16), thick); }
+        context.restore();
+      }
       if (level > .004 && !isLong(item.kind)) glow(x, y, size * (item.away ? 3.4 : 2.1), color, bright * (item.away ? .8 : .62));
       // A chosen moving head shows where it points even while its light is off.
       if (!way && item.moving && !item.hidden && selection().has(item.uuid)) aimLine(x, y, beamOf(item, value, 1) ?? beamOf(item, {...value, shutter: 1}, 1), size);
@@ -450,8 +487,13 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
       // Ctrl or Cmd: without snapping. What is dragged lines up with its neighbours, otherwise with the raster.
       const lead = press.kind === "object" ? {x, y, width: press.objects.get(press.object).width, height: press.objects.get(press.object).height} : {x, y, ...reachOf(press.lead.item)};
       const snapped = event.metaKey || event.ctrlKey ? {dx: 0, dy: 0, guides: []} : snapBox(lead, others.map(item => item.uuid ? {x: item.x, y: item.y, ...reachOf(item)} : item), snapping());
+      // A truss near another one connects with it; that comes before lines and raster.
+      const held = press.kind === "object" ? press.objects.get(press.object) : null, partners = held?.kind === "truss" && !(event.metaKey || event.ctrlKey) ? drawings.filter(item => item.kind === "truss" && !chosen.has(item.id)) : [], join = partners.length ? joinTruss(trussLine(moveObject(held, x - press.lead.x, y - press.lead.y)), partners.map(trussLine), Math.max(11 / map.scale, (held.thick ?? 5) * .9)) : null;
+      press.join = join ? partners[join.other] : null;
+      if (join) Object.assign(snapped, {dx: join.dx, dy: join.dy, guides: []});
       x += snapped.dx; y += snapped.dy;
-      guides.replaceChildren(...snapped.guides.map(([axis, value]) => { const line = el("i"); line.dataset.axis = axis; line.style[axis === "x" ? "left" : "top"] = `${map[axis](value)}px`; return line; }));
+      guides.replaceChildren(...snapped.guides.map(([axis, value]) => { const line = el("i"); line.dataset.axis = axis; line.style[axis === "x" ? "left" : "top"] = `${map[axis](value)}px`; return line; }), ...(join ? [Object.assign(el("i", "", "dk-joined"), {title: localize("Verbunden")})] : []));
+      if (join) Object.assign(guides.lastChild.style, {left: `${map.x(join.x)}px`, top: `${map.y(join.y)}px`});
       for (const entry of press.chosen) { entry.item.x = entry.x + x - press.lead.x; entry.item.y = entry.y + y - press.lead.y; Object.assign(entry.item.node.style, {left: `${map.x(entry.item.x) - entry.item.rx - 2}px`, top: `${map.y(entry.item.y) - entry.item.ry - 2}px`}); }
       if (chosen.size) { drawings = [...press.objects.values()].map(item => chosen.has(item.id) ? moveObject(item, x - press.lead.x, y - press.lead.y) : item); paintDrawings(); }
       placeArrow(); placeGrips();
@@ -485,8 +527,11 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
       return;
     }
     if (done.kind === "object") {
-      if (done.moved) store(done.chosen.map(entry => entry.item));
-      else if (!done.picked) { const more = done.event.shiftKey || done.event.metaKey || done.event.ctrlKey; if (more) chosen.delete(done.object); else chosen = new Set([done.object]); if (!more && selection().size) select(new Set()); onObjects(); refresh(); }
+      if (done.moved) {
+        // What is connected also hangs at the same depth in 3D.
+        if (done.join) drawings = drawings.map(item => { if (!chosen.has(item.id) || item.kind !== "truss") return item; const next = {...item}; if (Number.isFinite(done.join.depth)) next.depth = done.join.depth; else delete next.depth; return next; });
+        store(done.chosen.map(entry => entry.item));
+      } else if (!done.picked) { const more = done.event.shiftKey || done.event.metaKey || done.event.ctrlKey; if (more) chosen.delete(done.object); else chosen = new Set([done.object]); if (!more && selection().size) select(new Set()); onObjects(); refresh(); }
       return;
     }
     if (editing) {
@@ -581,6 +626,11 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
       let [nx, ny] = [x, y];
       if (event.shiftKey && other) { const far = Math.hypot(x - other[0], y - other[1]), way = Math.round(Math.atan2(y - other[1], x - other[0]) / (45 * degree)) * 45 * degree; nx = other[0] + Math.cos(way) * far; ny = other[1] + Math.sin(way) * far; }
       else if (other) { if (Math.abs(nx - other[0]) * map.scale < 5) nx = other[0]; if (Math.abs(ny - other[1]) * map.scale < 5) ny = other[1]; }
+      if (base.kind === "truss" && !free) {
+        // The pulled end sticks to another truss.
+        const near = drawings.filter(item => item.kind === "truss" && item.id !== base.id).flatMap(item => { const line = trussLine(item), tips = [line[0], line.at(-1)].map(([px, py]) => ({x: px, y: py, far: Math.hypot(px - map.worldX(at.x), py - map.worldY(at.y)) * .5})); return [nearestOn(line, [map.worldX(at.x), map.worldY(at.y)]), ...tips]; }).sort((a, b) => a.far - b.far)[0];
+        if (near && near.far <= 11 / map.scale) [nx, ny] = [near.x, near.y];
+      }
       return change(bendObject(base, index, nx, ny, {insert: grip.insert !== undefined}));
     }
     if (grip.arc !== undefined) {
@@ -730,6 +780,14 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
     },
     /** Camera of the 3D view: "front", "left", "top" …; nothing: as at the start. */
     look(name) { room3?.look(name); },
+    /** Chooses every truss that is connected with the chosen ones. */
+    chooseConnected() {
+      const trusses = drawings.filter(item => item.kind === "truss"), start = trusses.flatMap((item, index) => chosen.has(item.id) ? [index] : []);
+      chosen = new Set([...chosen, ...connectedTrusses(trusses.map(trussLine), start, .6).map(index => trusses[index].id)]);
+      onObjects(); refresh();
+    },
+    /** Changes between the drawing and the room, with a note while it is built. */
+    showRoom: on => change(on),
     get highlight() { return highlight; },
     setHighlight(on) { highlight = Boolean(on); dirty = true; },
     openPosition(uuid) { hud.open(uuid); },

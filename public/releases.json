@@ -6,6 +6,177 @@
   ],
   "versions": [
     {
+      "line": "0.41",
+      "builds": [
+        {
+          "version": "0.41.0",
+          "releaseDate": "2026-12-28",
+          "overview": {
+            "label": {
+              "de": "Farben für Farbrad-Spots, Traversen verbinden sich, Pult mit Passwort sperren",
+              "en": "Colours for wheel spots, connecting trusses, desk lock with password"
+            },
+            "text": {
+              "de": "Spots mit Farbrad zeigen ihre Farben, Traversen verbinden sich von selbst, Blind und Freeze sind nicht mehr zu übersehen, und die Demo-Projekte haben viel mehr Licht und Tasten. Eigene Projekte, Geräte, Szenen und Werte bleiben erhalten.",
+              "en": "Spots with a colour wheel show their colours, trusses connect by themselves, Blind and Freeze can no longer be missed, and the demo projects have many more lights and buttons. Your own projects, fixtures, scenes and values are kept."
+            }
+          },
+          "sections": {
+            "new": [
+              {
+                "label": {
+                  "de": "Traversen verbinden sich",
+                  "en": "Trusses connect"
+                },
+                "text": {
+                  "de": "Zieh eine Traverse an eine andere: Die Enden rasten ein, ein Eckstück zeigt die Verbindung, in 2D, in 3D und im Raumplan. Rechtsklick wählt das ganze Gestell.",
+                  "en": "Drag a truss to another one: the ends snap together and a corner block shows the connection, in 2D, in 3D and in the room plan. Right-click selects the whole frame."
+                }
+              },
+              {
+                "label": {
+                  "de": "Lichtpult mit Passwort sperren",
+                  "en": "Lock the desk with a password"
+                },
+                "text": {
+                  "de": "Ist jemand in der Cloud oder im Inventar angemeldet, lässt sich das gesperrte Pult nur mit dem Passwort dieses Kontos öffnen, nach der ersten Eingabe auch ohne Internet.",
+                  "en": "If somebody is signed in to the cloud or the inventory, the locked desk only opens with the password of this account, after the first time also without the internet."
+                }
+              },
+              {
+                "label": {
+                  "de": "Werte eintippen",
+                  "en": "Type values"
+                },
+                "text": {
+                  "de": "Klicke Master, Fader oder Dimmer an und tippe zum Beispiel 20. Doppelklick öffnet ein Eingabefeld, mit Umschalt ziehst du feiner.",
+                  "en": "Click the master, a fader or a dimmer and type 20, for example. A double-click opens a field, Shift drags more finely."
+                }
+              },
+              {
+                "label": {
+                  "de": "LED-Schlauch, Lichterkette, Nebelgerät",
+                  "en": "LED rope light, string lights, hazer"
+                },
+                "text": {
+                  "de": "Drei neue Symbole für Geräte in der Vorschau, in 2D und 3D.",
+                  "en": "Three new symbols for fixtures in the preview, in 2D and 3D."
+                }
+              }
+            ],
+            "improved": [
+              {
+                "label": {
+                  "de": "Farben bei Spots mit Farbrad",
+                  "en": "Colours of spots with a colour wheel"
+                },
+                "text": {
+                  "de": "In Design stehen die Farben des Farbrads als Tasten, die Vorschau zeigt die gewählte Farbe. Das gilt auch für Geräte in älteren Projekten.",
+                  "en": "Design shows the colours of the wheel as buttons and the preview shows the chosen colour. This also applies to fixtures in older projects."
+                }
+              },
+              {
+                "label": {
+                  "de": "Demo-Projekte mit mehr Licht",
+                  "en": "Demo projects with more light"
+                },
+                "text": {
+                  "de": "16 Farben, Zweifarbig, Verläufe, Spot-Farben und mehr Effekte. Dazu Uplights, Fluter, LED-Röhren, LED-Schlauch, Lichterketten, Strobes und Nebel, auch draußen.",
+                  "en": "16 colours, two-colour looks, gradients, spot colours and more effects. Plus uplights, floods, LED tubes, LED rope light, string lights, strobes and haze, also outside."
+                }
+              },
+              {
+                "label": {
+                  "de": "Blind und Freeze deutlich sichtbar",
+                  "en": "Blind and Freeze clearly visible"
+                },
+                "text": {
+                  "de": "Ein farbiger Balken und Rahmen zeigen den Zustand: orange für Blind, blau für Freeze, mit Tasten zum Übernehmen, Verwerfen und Beenden.",
+                  "en": "A coloured bar and frame show the state: orange for Blind, blue for Freeze, with buttons to apply, discard and end."
+                }
+              },
+              {
+                "label": {
+                  "de": "Striche an allen Reglern",
+                  "en": "Lines on all controls"
+                },
+                "text": {
+                  "de": "Jede 10 hat einen Strich, 20, 40, 50, 60 und 80 sind kräftiger.",
+                  "en": "Every 10 has a line, 20, 40, 50, 60 and 80 are stronger."
+                }
+              },
+              {
+                "label": {
+                  "de": "KI-Helfer kennt Design",
+                  "en": "AI helper knows Design"
+                },
+                "text": {
+                  "de": "Er weiß, welches Gerät gerade ausgewählt oder von Hand eingestellt ist, und wiederholt nicht mehr dieselbe Antwort.",
+                  "en": "It knows which fixture is selected or set by hand right now and no longer repeats the same answer."
+                }
+              }
+            ],
+            "fixed": [
+              {
+                "label": {
+                  "de": "Nachricht bearbeitet, neue Antwort",
+                  "en": "Message edited, new answer"
+                },
+                "text": {
+                  "de": "Eine geänderte Nachricht bekommt jetzt immer eine neue Antwort, auch während der KI-Helfer noch arbeitet.",
+                  "en": "A changed message now always gets a new answer, even while the AI helper is still working."
+                }
+              },
+              {
+                "label": {
+                  "de": "Höhe der Vorschau bleibt",
+                  "en": "Preview height stays"
+                },
+                "text": {
+                  "de": "Beim Wechsel zwischen Design und Live bleibt die eingestellte Höhe. Der Wechsel zwischen 2D und 3D zeigt an, dass geladen wird.",
+                  "en": "The height you set stays when you change between Design and Live. Changing between 2D and 3D shows that it is loading."
+                }
+              },
+              {
+                "label": {
+                  "de": "Blinder ohne falsche Farben",
+                  "en": "Blinders without wrong colours"
+                },
+                "text": {
+                  "de": "Reine Weißlicht-Geräte zeigen in der Vorschau keine Farben mehr.",
+                  "en": "Fixtures with white light only no longer show colours in the preview."
+                }
+              }
+            ],
+            "known": [
+              {
+                "label": {
+                  "de": "Demo-Projekte neu öffnen",
+                  "en": "Open the demo projects again"
+                },
+                "text": {
+                  "de": "Die neuen Lampen und Tasten stehen in den Demo-Projekten selbst. Eigene Kopien von früher bleiben, wie sie sind.",
+                  "en": "The new lights and buttons are in the demo projects themselves. Your own earlier copies stay as they are."
+                }
+              }
+            ],
+            "practice": [
+              {
+                "label": {
+                  "de": "Passwort zum Sperren",
+                  "en": "Password for locking"
+                },
+                "text": {
+                  "de": "Nach dem Update fragt PGB Light beim ersten Sperren einmal nach deinem Passwort. Dafür ist einmal Internet nötig.",
+                  "en": "After the update PGB Light asks for your password once when you lock for the first time. This needs the internet once."
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
       "line": "0.40",
       "builds": [
         {

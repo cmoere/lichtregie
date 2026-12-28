@@ -38,6 +38,7 @@ export function otherTilt({pan, tilt}, limit) {
 /** Bodies the preview can draw. */
 export function bodyKind(type, cells = 1, moving = false) {
   if (moving || /moving|scanner/.test(type ?? "")) return "head";
+  if (/haze|hazer|fazer|fog/.test(type ?? "")) return "haze";
   if (/bar|strip|tube/.test(type ?? "")) return "bar";
   if (/panel|matrix|blinder/.test(type ?? "")) return "panel";
   if (/halogen|bulb|fresnel|profile|follow|dimmer/.test(type ?? "")) return "lamp";
@@ -49,7 +50,7 @@ export function refineBody(kind, type, cells = 1) {
   const text = type ?? "";
   if (kind === "spot") return /led-par|wash|uplight/.test(text) ? "par" : "spot";
   if (kind === "head") return /wash/.test(text) ? "wash" : "head";
-  if (kind === "bar") return /tube/.test(text) ? "tube" : "bar";
+  if (kind === "bar") return /tube/.test(text) ? "tube" : /led-strip/.test(text) ? "hose" : "bar";
   if (kind === "panel") return /blinder/.test(text) ? "blinder" : /matrix/.test(text) && cells > 3 ? "matrix" : "panel";
   return kind === "lamp" && /strobe/.test(text) ? "strobe" : kind;
 }
@@ -69,7 +70,7 @@ export function stageItems(program, fixtures, {room, cellsOf = () => 1} = {}) {
     const type = fixture.definition?.type ?? fixture.type ?? fixture.profile ?? "";
     const kind = at?.shape ?? refineBody(at?.body ?? bodyKind(type, cells, moving), type, cells);
     const spot = at && Number.isFinite(at.x) ? at : planSpot(fixture, room, placed ? program.stage : null);
-    const long = isLong(kind), wide = long ? 26 : isFlat(kind) ? 13 : kind === "ring" ? 14 : iconSize, high = long ? 4 : kind === "matrix" ? 10 : isFlat(kind) ? 7 : kind === "ring" ? 14 : iconSize;
+    const long = isLong(kind), wide = long ? 26 : isFlat(kind) ? 13 : kind === "ring" ? 14 : iconSize, high = kind === "hose" ? 2 : kind === "chain" ? 8 : long ? 4 : kind === "matrix" ? 10 : isFlat(kind) ? 7 : kind === "ring" ? 14 : iconSize;
     return [{uuid, fixture, cells, moving, kind, name: fixture.shortName || fixture.name, x: spot.x, y: spot.y,
       width: at?.width > 0 && (!at.shape || at.sized) ? at.width : wide, height: at?.height > 0 && (!at.shape || at.sized) ? at.height : high, rotation: at?.rotation ?? fixture.rotation ?? 0,
       home: Number.isFinite(at?.home) ? at.home : Math.PI / 2, flip: at?.flip === true, away: at?.away === true, spread: at?.spread > 0 ? at.spread : 0, hidden: at?.hidden === true, side: ["top", "bottom", "left", "right"].includes(at?.label) ? at.label : undefined, gel: /^#[0-9a-f]{6}$/i.test(at?.gel ?? "") ? [1, 3, 5].map(from => parseInt(at.gel.slice(from, from + 2), 16) / 255) : null}];

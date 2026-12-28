@@ -12,6 +12,7 @@ import {headKindNames, movingHeadSymbol} from "./moving-head-symbols.mjs";
 import {barSymbol, hasOwnSymbol, spotSymbol} from "./fixture-symbols.mjs";
 import {isBar, litArea} from "./fixture-optics.mjs";
 import {frontView} from "./stage-front-view.mjs";
+import {joinTruss, planLine, trussJoints} from "./truss-join.mjs";
 import {clampMove, itemsInside, layerOf, roundMove, snapMove} from "./room-layout.mjs";
 import {propFootprint, propFootprintPart} from "./room-props.mjs";
 import {modelGeometry} from "./model-mesh.mjs";
@@ -299,6 +300,11 @@ function topView(host, controller) {
         }
       }
     });
+    const rig = overlays.flatMap((item, index) => !item.ghost && ["truss", "pipe", "trusstower"].includes(item.kind) && shown(`o:${index}`) ? [objectMeters(item, room)] : []);
+    for (const {x, y, angle, members} of trussJoints(rig.map(planLine), .06)) {
+      const size = Math.max(...members.map(index => Math.min(rig[index].w, rig[index].d))) * scale * 1.1, joint = add(svg, "g", {class: "truss-joint", transform: `translate(${x * scale} ${y * scale}) rotate(${angle * 180 / Math.PI})`});
+      add(joint, "rect", {x: -size / 2, y: -size / 2, width: size, height: size, rx: 2});
+    }
     const pools = add(svg, "g", {class: "pools"});
     fixtures.forEach((fixture, index) => {
       const output = outputs.get(fixture.id);
@@ -1351,7 +1357,13 @@ export function createStageView(host, {onError, editable = false, onSelect, onCh
     moveBy({items, others}, dx, dy, {free = false, tolerance = 0.1} = {}) {
       const {grid, snap} = last.options;
       const result = free || snap === false ? {guides: []} : snapMove({items, others, dx, dy, grid, tolerance: tolerance * .55, near: 1, room: last.room});
-      const [x, y] = free || snap === false ? clampMove(items, dx, dy, last.room) : [result.dx, result.dy];
+      let [x, y] = free || snap === false ? clampMove(items, dx, dy, last.room) : [result.dx, result.dy];
+      // A truss close to another one connects with it, before raster and guide lines.
+      const lead = items[0], hangs = item => item.key.startsWith("o:") && ["truss", "pipe", "trusstower"].includes(last.overlays[Number(item.key.slice(2))]?.kind);
+      if (!free && snap !== false && lead && hangs(lead)) {
+        const partners = others.filter(hangs), join = joinTruss(planLine({...lead, cx: lead.cx + dx, cy: lead.cy + dy}), partners.map(planLine), .32);
+        if (join) { [x, y] = clampMove(items, dx + join.dx, dy + join.dy, last.room); result.guides = []; }
+      }
       preview = {moves: items.map(item => roundMove({key: item.key, cx: item.cx + x, cy: item.cy + y})), guides: result.guides};
       renderer?.render(merged());
     },
