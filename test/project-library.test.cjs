@@ -68,3 +68,30 @@ test("eine Projektliste aus einer älteren Version bleibt vollständig", async t
   assert.deepEqual([entry.name, entry.opened, entry.picture], ["Alt", 2000, ""]);
   assert.deepEqual(library.run("read", {id: entry.id}).project.fixtures, [{id: "x"}]);
 });
+
+test("Vorlagen: schreibgeschützt, eine je Art; eine früher veränderte Demo bleibt als eigenes Projekt", async t => {
+  const dir = await mkdtemp(join(tmpdir(), "pgb-library-")), file = join(dir, "projects.sqlite");
+  let library = createProjectLibrary(file);
+  t.after(async () => { library.close(); await rm(dir, {recursive: true, force: true}); });
+  const project = name => ({projectName: name, fixtures: [{}], cues: []});
+  // As 0.41 stored them: one demo project was changed, one never touched.
+  const mine = library.run("save", {name: "Gottesdienst", kind: "demo-gottesdienst", project: project("alt")});
+  const untouched = library.run("save", {name: "Theater", kind: "demo-theater", project: project("alt")});
+  await new Promise(resolve => setTimeout(resolve, 5));
+  library.run("save", {id: mine.id, project: project("von mir verändert")});
+  library.close();
+  library = createProjectLibrary(file);
+  assert.equal(library.run("list").find(item => item.id === mine.id).kind, "project");
+  assert.equal(library.run("read", {id: mine.id}).project.projectName, "von mir verändert");
+  const made = library.run("template", {kind: "demo-gottesdienst", name: "Gottesdienst", project: project("Vorlage")});
+  assert.equal(made.locked, true);
+  assert.notEqual(made.id, mine.id);
+  const again = library.run("template", {kind: "demo-gottesdienst", name: "Gottesdienst", project: project("Vorlage 2")});
+  assert.equal(again.id, made.id, "nur eine Vorlage je Art");
+  assert.equal(library.run("read", {id: made.id}).project.projectName, "Vorlage 2", "die neue Version ersetzt die Vorlage");
+  assert.equal(library.run("template", {kind: "demo-theater", name: "Theater", project: project("Vorlage")}).id, untouched.id);
+  library.run("save", {id: made.id, project: project("verändert")});
+  assert.equal(library.run("read", {id: made.id}).project.projectName, "Vorlage 2", "Speichern ändert sie nicht");
+  assert.throws(() => library.run("template", {kind: "project", name: "x", project: project("x")}), /Projektart/);
+  assert.equal(library.run("list").length, 3);
+});

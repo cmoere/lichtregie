@@ -1,5 +1,5 @@
 // Pictures between the sections of the manual: {chapter: {section: [[file, size, German caption, English caption]]}}.
-// "small" stands next to the text, "wide" takes the whole width. Each picture exists in German and, with "-en", in English.
+// Pictures stand below their text: "small" ones narrow, "wide" ones over the whole width. Each picture exists in German and, with "-en", in English.
 export const pictures = {
   start: {
     0: [["start-projekte", "wide", "Beim Öffnen wählst du ein Projekt. Die acht Demo-Projekte reichen vom Andachtsraum bis zur Festival-Arena.", "When it opens, you choose a project. The eight demo projects range from a prayer room to a festival arena."]],
@@ -29,11 +29,12 @@ export const pictures = {
   assistent: {
     0: [["ki-start", "small", "Der KI-Helfer begrüßt dich und schlägt jedes Mal etwas anderes vor.", "The AI helper greets you and suggests something different every time."], ["ki-vorschlag", "small", "Jede Änderung siehst du vorher. Erst „Übernehmen“ ändert das Projekt.", "You see every change first. Only “Apply” changes the project."], ["ki-rueckfrage", "small", "Fehlt etwas, fragt der KI-Helfer nach.", "If something is missing, the AI helper asks back."]],
     1: [["ki-datei", "small", "Eine Anleitung ist gelesen, die passenden Fragen stehen darunter.", "A manual has been read, with matching questions below."]],
-    3: [["ki-fehler", "small", "Die Fehlerhilfe prüft erst das Projekt und fragt dann nach.", "The fault helper checks the project first and then asks."]],
-    4: [["ki-buehne", "small", "Aus einem Satz wird ein Bühnenplan.", "One sentence becomes a stage plan."]],
-    5: [["ki-effekt", "small", "Den Effekt siehst du laufen, bevor du ihn übernimmst.", "You see the effect running before you apply it."]],
-    2: [["ki-einstellungen", "wide", "Einstellungen → KI: Modelle laden, Gelerntes ansehen und löschen.", "Settings → AI: download models, view and delete what was learned."]],
-    11: [["ki-handy", "small", "Den Code mit der Handy-Kamera scannen, das Foto erscheint am PC.", "Scan the code with the phone camera; the photo appears on the computer."]]
+    2: [["ki-internet", "small", "Vor jeder Suche fragt der KI-Helfer. Den Suchtext kannst du ändern.", "The AI helper asks before every search. You can change the search text."]],
+    4: [["ki-fehler", "small", "Die Fehlerhilfe prüft erst das Projekt und fragt dann nach.", "The fault helper checks the project first and then asks."]],
+    5: [["ki-buehne", "small", "Aus einem Satz wird ein Bühnenplan.", "One sentence becomes a stage plan."]],
+    6: [["ki-effekt", "small", "Den Effekt siehst du laufen, bevor du ihn übernimmst.", "You see the effect running before you apply it."]],
+    3: [["ki-einstellungen", "wide", "Einstellungen → KI: Modelle laden, Gelerntes ansehen und löschen.", "Settings → AI: download models, view and delete what was learned."]],
+    12: [["ki-handy", "small", "Den Code mit der Handy-Kamera scannen, das Foto erscheint am PC.", "Scan the code with the phone camera; the photo appears on the computer."]]
   },
   cloud: {0: [["cloud", "wide", "Anmeldung im Synchronisationszentrum.", "Signing in at the sync centre."]]},
   tastatur: {0: [["tastatur", "wide", "Jeder Befehl kann zwei Tastenkürzel haben.", "Every command can have two shortcuts."]]},

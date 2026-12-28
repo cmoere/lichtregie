@@ -6,6 +6,157 @@
   ],
   "versions": [
     {
+      "line": "0.42",
+      "builds": [
+        {
+          "version": "0.42.0",
+          "releaseDate": "2026-12-28",
+          "overview": {
+            "label": {
+              "de": "KI mit schönen Antworten und Internet auf Nachfrage, geschützte Vorlagen, einfache Anmeldung",
+              "en": "AI with clear answers and internet on request, protected templates, simple sign-in"
+            },
+            "text": {
+              "de": "Der KI-Helfer schreibt übersichtlich mit Fettschrift, Listen und Links und fragt jedes Mal, bevor er ins Internet geht. Demo-Projekte sind geschützte Vorlagen. Eigene Projekte, Geräte, Szenen und Werte bleiben erhalten.",
+              "en": "The AI helper writes clearly with bold text, lists and links, and asks every time before it goes online. Demo projects are protected templates. Your own projects, fixtures, scenes and values are kept."
+            }
+          },
+          "sections": {
+            "new": [
+              {
+                "label": {
+                  "de": "Im Internet nachsehen",
+                  "en": "Look things up on the internet"
+                },
+                "text": {
+                  "de": "Fehlt dem KI-Helfer Wissen, fragt er: „Darf ich im Internet nachsehen?“ Du siehst und änderst den Suchtext, nur dieser wird gesendet. Die Antwort nennt ihre Quellen. Ausschalten unter Einstellungen → KI.",
+                  "en": "If the AI helper lacks knowledge, it asks: “May I look this up on the internet?” You see and can change the search text, and only that is sent. The answer names its sources. Switch it off under Settings → AI."
+                }
+              },
+              {
+                "label": {
+                  "de": "Webseiten lesen lassen",
+                  "en": "Have websites read"
+                },
+                "text": {
+                  "de": "Schreib einen Link in deine Nachricht. Nach deiner Erlaubnis liest der KI-Helfer die Webseite oder PDF und beantwortet Fragen dazu.",
+                  "en": "Put a link into your message. After your permission the AI helper reads the website or PDF and answers questions about it."
+                }
+              },
+              {
+                "label": {
+                  "de": "Größe einstellen",
+                  "en": "Set the size"
+                },
+                "text": {
+                  "de": "Unter Einstellungen → Darstellung stellst du Schrift, Tasten und Regler von 80 bis 150 % ein.",
+                  "en": "Under Settings → Appearance you set text, buttons and controls from 80 to 150 %."
+                }
+              }
+            ],
+            "improved": [
+              {
+                "label": {
+                  "de": "Übersichtliche KI-Antworten",
+                  "en": "Clear AI answers"
+                },
+                "text": {
+                  "de": "Absätze, Fettschrift, nummerierte Listen, Tabellen und Links, zum Beispiel direkt zur passenden Stelle in PGB Light.",
+                  "en": "Paragraphs, bold text, numbered lists, tables and links, for example straight to the right place in PGB Light."
+                }
+              },
+              {
+                "label": {
+                  "de": "Demo-Projekte sind Vorlagen",
+                  "en": "Demo projects are templates"
+                },
+                "text": {
+                  "de": "Du kannst alles ausprobieren, aber nichts verändern. „Kopie bearbeiten“ legt ein eigenes Projekt daraus an.",
+                  "en": "You can try everything but change nothing. “Edit a copy” makes your own project from it."
+                }
+              },
+              {
+                "label": {
+                  "de": "Einfacher anmelden",
+                  "en": "Simpler sign-in"
+                },
+                "text": {
+                  "de": "Organisation und Projekt sind schon ausgefüllt. Du brauchst nur Benutzername oder E-Mail-Adresse und Passwort, in der App und auf der Webseite.",
+                  "en": "Organisation and project are already filled in. You only need user name or e-mail address and password, in the app and on the website."
+                }
+              },
+              {
+                "label": {
+                  "de": "Ladeanzeige beim Wechsel der Ansicht",
+                  "en": "Loading note when changing the view"
+                },
+                "text": {
+                  "de": "Auch von 3D zurück zu 2D und in „Bühne und Kabel“ siehst du, dass geladen wird.",
+                  "en": "Also from 3D back to 2D and in “Stage and cables” you see that something is loading."
+                }
+              }
+            ],
+            "fixed": [
+              {
+                "label": {
+                  "de": "Bilder in der Hilfe",
+                  "en": "Pictures in the help"
+                },
+                "text": {
+                  "de": "Kleine Bilder stehen jetzt links unter ihrem Text statt am rechten Rand.",
+                  "en": "Small pictures are now on the left below their text instead of at the right edge."
+                }
+              },
+              {
+                "label": {
+                  "de": "Einstellungen beim Bearbeiten",
+                  "en": "Settings while editing"
+                },
+                "text": {
+                  "de": "Die rechte Spalte der Live-Seite reicht jetzt bis ganz nach unten.",
+                  "en": "The right column of the live page now goes all the way to the bottom."
+                }
+              },
+              {
+                "label": {
+                  "de": "Kurzname verdeckt kein Gerät mehr",
+                  "en": "Short name no longer covers a fixture"
+                },
+                "text": {
+                  "de": "Liegt ein Kurzname in der Vorschau über einem anderen Gerät, lässt sich das Gerät trotzdem anklicken.",
+                  "en": "If a short name lies on another fixture in the preview, you can still click the fixture."
+                }
+              }
+            ],
+            "known": [
+              {
+                "label": {
+                  "de": "Grenzen der Internetsuche",
+                  "en": "Limits of the internet search"
+                },
+                "text": {
+                  "de": "Gesucht wird bei Wikipedia, DuckDuckGo und in der Open Fixture Library. Tagespreise findest du damit selten; „Im Browser weitersuchen“ öffnet die normale Suche.",
+                  "en": "It searches Wikipedia, DuckDuckGo and the Open Fixture Library. Current prices are rarely found there; “Keep searching in the browser” opens the normal search."
+                }
+              }
+            ],
+            "practice": [
+              {
+                "label": {
+                  "de": "Eigene Änderungen an Demo-Projekten",
+                  "en": "Your changes to demo projects"
+                },
+                "text": {
+                  "de": "Hast du ein Demo-Projekt früher verändert, liegt es jetzt als eigenes Projekt unter „Zuletzt verwendet“.",
+                  "en": "If you changed a demo project before, it is now your own project under “Last used”."
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
       "line": "0.41",
       "builds": [
         {

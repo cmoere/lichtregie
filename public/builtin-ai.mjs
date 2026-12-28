@@ -73,7 +73,7 @@ export function mountBuiltinAi(container, {request, onChange, compact = false} =
     cancel.hidden = !running;
     remove.hidden = !installed || compact;
     note.textContent = error || memoryWarning || (installed ? "" :
-      `Modell: ${model.name} (${model.vendor}, Lizenz ${model.license}). Wird von Hugging Face geladen und per Prüfsumme kontrolliert. Fragen und Dokumente verlassen den Computer nicht.`);
+      `Modell: ${model.name} (${model.vendor}, Lizenz ${model.license}). Wird von Hugging Face geladen und per Prüfsumme kontrolliert. Es läuft nur auf diesem Computer.`);
     note.dataset.error = String(Boolean(error));
     if (lastInstalled !== null && lastInstalled !== installed) onChange?.(next);
     lastInstalled = installed;

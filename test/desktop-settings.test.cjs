@@ -127,3 +127,24 @@ test("öffnet im Vollbild, bis es abgeschaltet wird, und behält dabei den Wachh
   old.start();
   assert.equal(old.status().fullScreen,true);
 });
+
+test("merkt sich die Größe der Oberfläche und nimmt nur die angebotenen Werte",t=>{
+  const {make,directory} = fixture(t);
+  const first = make();
+  first.start();
+  assert.equal(first.status().size,1);
+  assert.equal(first.update("size",1.25).size,1.25);
+  first.update("fullScreen",false);
+  for (const value of [2,0,"1.1",true,NaN]) assert.throws(()=>first.update("size",value),/Ungültige/);
+  first.stop();
+  const second = make();
+  second.start();
+  assert.equal(second.status().size,1.25);
+  assert.equal(second.status().fullScreen,false);
+  second.stop();
+  writeFileSync(join(directory,"desktop-settings.json"),JSON.stringify({size:9}));
+  const third = make();
+  third.start();
+  assert.equal(third.status().size,1);
+  third.stop();
+});

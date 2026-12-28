@@ -21,6 +21,7 @@ import {greeting} from "./start-season.mjs";
 import {inWords, manualHits} from "./ai-say.mjs";
 import {aboutDocument, documentTypes, imageTypes, isDocument, isImage, overview, passagesFor, passagesOf} from "./ai-document.mjs";
 import {plainText, richText} from "./ai-text.mjs";
+import {browserSearch, maybeRequest, searchWords, webRequest, webWish} from "./ai-web.mjs";
 import {canPan, plain, typeName, typesIn} from "./ai-words.mjs";
 
 const el = (tag, text = "", className = "") => { const node = document.createElement(tag); if (text) node.textContent = text; if (className) node.className = className; return node; };
@@ -89,7 +90,10 @@ export function createAiHelper(root, host) {
   feed.addEventListener("scroll", () => { stick = feed.scrollHeight - feed.scrollTop - feed.clientHeight < 60; }, {passive: true});
   const scroll = (always = true) => requestAnimationFrame(() => { if (always || stick) feed.scrollTop = feed.scrollHeight; });
   const bubble = (className = "") => { const node = el("div", "", `pgb-helper-said ${className}`); feed.append(node); while (feed.children.length > 60) feed.firstElementChild.remove(); if (!job && sent.length) requestAnimationFrame(() => { if (!job) placeBar(sent.at(-1)); }); scroll(); return node; };
-  const reply = (text, ...rest) => { const node = bubble(); if (text) node.append(said("p", text)); node.append(...rest); scroll(); return node; };
+  /** What links in an answer may open: places in the program, and web addresses that did not come from the language model alone. */
+  const linksOf = (known = [], sources = []) => ({known, sources, open(url) { const place = /^pgb:([a-z-]+)$/.exec(url)?.[1]; if (!place) host.openUrl(url); else if (place === "help") host.openHelp("start"); else if (place === "settings") host.openSettings(); else if (["live", "build", "patch", "stage", "outputs", "cloud"].includes(place)) host.open({kind: "view", id: place}); }});
+  const addresses = text => String(text ?? "").match(/https?:\/\/[^\s<>"“”„]+/g)?.map(url => url.replace(/[.,;:!?)]+$/, "")) ?? [];
+  const reply = (text, ...rest) => { const node = bubble(); if (text) node.append(richText(inWords(text), linksOf())); node.append(...rest); scroll(); return node; };
   const chips = entries => { const row = el("div", "", "pgb-helper-chips"); for (const entry of entries) { if (entry instanceof Node) { row.append(entry); continue; } const [label, action, name] = entry; const chip = button(name ? "" : label, action); if (name) { chip.textContent = label; chip.dataset.localized = ""; } row.append(chip); } return row; };
   const fail = error => reply(error.message);
   const guard = action => async () => { try { await action(); } catch (error) { fail(error); } };
@@ -657,18 +661,22 @@ export function createAiHelper(root, host) {
   }
   const scope = () => docs.length ? `datei:${docs.map(({name}) => name).sort().join("|")}` : `projekt:${host.projectId()}`;
   /** Lets the language model write an answer that appears word by word. Returns its bubble. */
-  async function write(name, body, record, text) {
+  async function write(name, body, record, text, {sources = [], mayAsk = false} = {}) {
+    const links = linksOf([...addresses(record.text), ...record.docs.map(({url}) => url).filter(Boolean)], sources);
     let box = null, written = "", waiting = false;
-    const own = job, learned = learning.forQuestion(record.text, scope()), draw = () => { waiting = false; if (!box || own !== job) return; box.replaceChildren(richText(written)); scroll(false); };
+    const own = job, learned = learning.forQuestion(record.text, scope()), draw = () => { waiting = false; if (!box || own !== job) return; box.replaceChildren(richText(written, links)); scroll(false); };
     const answer = await thinking(options => host.request(name, {...body, stream: true, again: record.again === true, learned, style: learning.style}, {...options, onText(part) {
       if (own !== job) return;
       written += part;
-      if (!box) { if (!written.trim()) return; box = own.partial = bubble("is-ai"); }
+      if (!box) { if (!written.trim() || mayAsk && maybeRequest(written)) return; box = own.partial = bubble("is-ai"); }
       if (!waiting) { waiting = true; setTimeout(draw, 60); }
     }}), text);
+    // It says itself that this needs the internet: then the person is asked first.
+    const wanted = mayAsk ? webRequest(answer.text) : null;
+    if (wanted) { box?.remove(); own.partial = null; settle("Dafür brauche ich das Internet."); return {wanted}; }
     settle("Antwort geschrieben.");
     box ??= bubble("is-ai");
-    box.replaceChildren(richText(answer.text), ...(learned.some(({kind}) => kind === "fact") ? [el("small", "Deine frühere Korrektur ist berücksichtigt.", "pgb-helper-ai")] : []));
+    box.replaceChildren(richText(answer.text, links), ...(learned.some(({kind}) => kind === "fact") ? [el("small", "Deine frühere Korrektur ist berücksichtigt.", "pgb-helper-ai")] : []));
     copies.set(box, answer.text);
     record.ai = answer.text;
     return box;
@@ -787,6 +795,8 @@ export function createAiHelper(root, host) {
       step("Ich lese deine Nachricht.");
       const meant = learning.meaning(record.text), facts = host.facts(), {text: clear, read} = corrected(meant ?? record.text, facts);
       await until(1200);
+      const online = webWish(record.text);
+      if (online) { step("Dafür brauche ich das Internet."); await until(patience); askWeb(online.url ? online : {...online, question: record.text}, record); return; }
       if (meant) reply(`Du meinst damit: „${meant}“`).append(el("small", "Aus deinem Feedback gelernt.", "pgb-helper-ai"));
       for (const [written, word] of read.slice(0, 3)) step(`„${written}“ lese ich als „${word}“.`);
       const {result, text, joined} = reading(clear, facts, before);
@@ -812,6 +822,75 @@ export function createAiHelper(root, host) {
       await until(patience);
     } catch (error) { if (!error.gone && mine === run) fail(error); }
   });
+  /** A passage of the manual: its first paragraphs and the first steps. */
+  function manualText([body = "", ...steps]) {
+    const words = body.length > 420 ? `${body.slice(0, 420).replace(/\s\S*$/, "")} …` : body;
+    return richText([words, steps.slice(0, 8).map((step, index) => `${index + 1}. ${step}`).join("\n")].filter(Boolean).join("\n\n"));
+  }
+
+  /* ---------- internet: never without asking ---------- */
+  /** Card that asks before anything leaves this computer. wish: {query, question} or {url, question}. */
+  function askWeb(wish, record, before = "") {
+    if (!host.webAllowed()) { reply("Dafür müsste ich im Internet nachsehen. Das ist unter Einstellungen → KI ausgeschaltet."); return; }
+    const card = bubble("is-card is-web"), foot = el("footer"), field = wish.url ? null : Object.assign(document.createElement("input"), {type: "text", value: wish.query, maxLength: 200});
+    const allow = button("Erlauben", () => {
+      const query = field?.value.trim();
+      if (job || field && !query) return;
+      card.classList.add("is-done");
+      if (field) field.disabled = true;
+      foot.replaceChildren(el("span", "Erlaubt, nur für dieses Mal.", "is-ok"));
+      void lookUp(wish.url ? wish : {...wish, query}, record);
+    }, "lk-primary");
+    const refuse = button("Ablehnen", () => { card.classList.add("is-done"); if (field) field.disabled = true; foot.replaceChildren(el("span", "Abgelehnt. Es wurde nichts gesendet.")); });
+    foot.append(allow, refuse);
+    card.append(...(before ? [said("p", before)] : []), el("h3", wish.url ? "Darf ich diese Webseite öffnen?" : "Darf ich im Internet nachsehen?"));
+    if (field) {
+      field.setAttribute("aria-label", "Suchtext");
+      field.addEventListener("keydown", event => { event.stopPropagation(); if (event.key === "Enter" && !event.isComposing) { event.preventDefault(); allow.click(); } });
+      card.append(el("p", "Ich suche bei Wikipedia, DuckDuckGo und in der Open Fixture Library. Gesendet wird nur dieser Text:"), field);
+    } else card.append(raw("b", wish.url));
+    card.append(el("p", "Aus deinem Projekt wird nichts übertragen.", "pgb-helper-hint"), foot);
+    scroll();
+    allow.focus({preventScroll: true});
+  }
+  const sourceList = sources => { const box = el("div", "", "pgb-helper-sources"); box.append(el("b", "Quellen"), ...sources.map((source, index) => { const line = el("p"); line.append(raw("span", `${index + 1}. `), webLink(source.title, source.url), raw("small", ` ${source.site}`)); return line; })); return box; };
+  const webLink = (label, url) => { const node = raw("a", label); node.href = url; node.title = url; node.addEventListener("click", event => { event.preventDefault(); host.openUrl(url); }); return node; };
+  /** Allowed: looks it up and answers. */
+  const lookUp = (wish, record) => during(async () => {
+    const mine = run;
+    try {
+      if (wish.url) {
+        const page = await thinkingless(options => host.request("web-read", {url: wish.url}, options), "Ich lese die Webseite …");
+        settle(page.pages.length > 1 ? `„${page.title}“ gelesen, ${page.pages.length} Seiten.` : `„${page.title}“ gelesen.`);
+        keepDocument({name: page.title, url: page.url, pages: page.pages, cut: false});
+        if (wish.question.split(/\s+/).filter(Boolean).length > 1 && isQuestion(wish.question) || /\b(?:sag|zeig|nenn|erklar|fass|wie|was|wo|welche)/.test(plain(wish.question))) await askDocument(wish.question, record);
+        await until(patience);
+        return;
+      }
+      const {sources} = await thinkingless(options => host.request("web-search", {query: wish.query, language: uiLanguage}, options), `Ich suche im Internet nach „${wish.query}“ …`);
+      settle(sources.length === 1 ? "Eine passende Seite gefunden." : sources.length ? `${sources.length} passende Seiten gefunden.` : "Nichts Passendes gefunden.");
+      const more = link("Im Browser weitersuchen", () => host.openUrl(browserSearch(wish.query))), read = sources.filter(({text}) => text);
+      if (read.length && await host.aiReady()) {
+        const box = await write("web-answer", {question: wish.question || wish.query, sources: read}, record, "Ich lese die Fundstellen und schreibe die Antwort …", {sources: read});
+        await until(patience);
+        box.append(sourceList(read), chips([more]));
+        return;
+      }
+      await until(patience);
+      if (mine !== run) return;
+      if (!sources.length) { reply("Dazu finde ich nichts Passendes. Ändere die Suchwörter oder suche im Browser weiter.").append(chips([more])); return; }
+      const box = reply("Das habe ich im Internet gefunden:");
+      box.append(...sources.slice(0, 4).map(source => { const part = el("div", "", "pgb-helper-manual"), text = source.text.length > 360 ? `${source.text.slice(0, 360).replace(/\s\S*$/, "")} …` : source.text; part.append(webLink(source.title, source.url), ...(text ? [raw("p", text)] : []), raw("small", source.site)); return part; }), chips([more]));
+      scroll();
+    } catch (error) { if (!error.gone && mine === run) fail(error); }
+  });
+  /** One request with its step, without the language model: the DMX output may go on meanwhile. */
+  async function thinkingless(call, text) {
+    const mine = run, own = job;
+    step(text);
+    try { const value = await call({signal: own.abort.signal}); if (mine !== run) throw gone(); return value; }
+    catch (error) { throw mine !== run || own.abort.signal.aborted ? gone() : error; }
+  }
   const some = (count, one, many) => localize(count === 1 ? one : `${count} ${many}`);
   /** The rules did not get it: the manual, and the language model if it is there and the output is off. */
   async function unknown(text, facts, record) {
@@ -843,8 +922,11 @@ export function createAiHelper(root, host) {
         if (!asks) settle("Das ist keine Aufgabe für das Pult, ich beantworte es.");
         step(`Ich sehe in deinem Projekt nach: ${some(facts.fixtures.length, "ein Gerät", "Geräte")}, ${some(facts.cues.length, "ein Cue", "Cues")}, ${some(facts.overlays.length, "ein Objekt", "Objekte")}.`);
         if (hits.length) step(`Im Handbuch passt das Kapitel „${hits[0].chapterTitle}“.`);
-        const box = await write("ask", {text, facts: factsText(text, facts), manual: hits.map(hit => `${hit.title}: ${hit.text}`).join("\n\n")}, record, "Ich schreibe die Antwort …");
-        if (hits.length) box.append(chips([link(`${localize("Im Handbuch")}: ${hits[0].chapterTitle}`, () => host.openHelp(hits[0].chapter), true)]));
+        const box = await write("ask", {text, facts: factsText(text, facts), manual: hits.map(hit => `${hit.title}: ${hit.text}`).join("\n\n")}, record, "Ich schreibe die Antwort …", {mayAsk: true});
+        if (box.wanted) { await until(patience); askWeb({query: box.wanted, question: text}, record); return; }
+        const further = hits.length ? [link(`${localize("Im Handbuch")}: ${hits[0].chapterTitle}`, () => host.openHelp(hits[0].chapter), true)] : [];
+        if (host.webAllowed() && searchWords(text) && /steht nicht in (?:deinem|dem) Projekt|not in (?:your|the) project/i.test(box.textContent)) further.push(["Im Internet nachsehen", () => askWeb({query: searchWords(text), question: text}, record)]);
+        if (further.length) box.append(chips(further));
         return;
       } catch (error) { if (error.gone) throw error; trouble = error.message; }
     }
@@ -852,8 +934,11 @@ export function createAiHelper(root, host) {
     await until(patience);
     if (hits.length && (isQuestion(text) || text.split(/\s+/).length > 2)) {
       const box = reply(trouble || "Das steht dazu im Handbuch:");
-      box.append(...hits.slice(0, 2).map(hit => { const part = el("div", "", "pgb-helper-manual"); part.append(raw("b", hit.title), raw("p", hit.text.length > 320 ? `${hit.text.slice(0, 320).replace(/\s\S*$/, "")} …` : hit.text), link("Im Handbuch lesen", () => host.openHelp(hit.chapter))); return part; }));
-    } else if (trouble) reply(trouble); else askBack({about: null, text});
+      box.append(...hits.slice(0, 2).map(hit => { const part = el("div", "", "pgb-helper-manual"); part.append(raw("b", hit.title), manualText(hit.parts), link("Im Handbuch lesen", () => host.openHelp(hit.chapter))); return part; }));
+      if (isQuestion(text) && host.webAllowed()) box.append(chips([["Im Internet nachsehen", () => askWeb({query: searchWords(text), question: text}, record)]]));
+    } else if (trouble) reply(trouble);
+    else if (isQuestion(text) && host.webAllowed() && searchWords(text)) askWeb({query: searchWords(text), question: text}, record, "Das steht weder in deinem Projekt noch im Handbuch.");
+    else askBack({about: null, text});
     if (!ready && !trouble) feed.lastElementChild.append(el("small", "Mit der eingebauten KI verstehe ich mehr. Du kannst sie unter Einstellungen → KI laden.", "pgb-helper-ai"));
     scroll();
   }

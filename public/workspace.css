@@ -206,6 +206,8 @@ body { padding: 0; background: var(--canvas); }
 #lps .pgb-firebase-form { display:grid; grid-template-columns:minmax(0,13rem) minmax(0,22rem); gap:8px; align-items:center; }
 #lps .pgb-firebase-form input { width:100%; min-width:0; color:var(--ink); background:var(--inset); border:1px solid var(--line); border-radius:var(--radius-control); padding:6px; }
 #lps .pgb-firebase-form button { grid-column:2; justify-self:start; }
+#lps .pgb-firebase-place { grid-column:2; font-size:12px; color:var(--secondary); }
+#lps .pgb-firebase-place[open] { display:grid; gap:6px; } #lps .pgb-firebase-place > p { margin:4px 0 2px; }
 #lps .pgb-notice { padding:var(--space-2) var(--space-3); border-left:3px solid var(--line); background:var(--panel); }
 #lps .pgb-notice[data-level=warning] { border-color:var(--warning); }
 #lps .pgb-notice[data-level=error] { border-color:var(--danger); }

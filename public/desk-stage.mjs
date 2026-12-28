@@ -96,9 +96,10 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
   wait.setAttribute("role", "status");
   wait.hidden = true;
   const painted = run => requestAnimationFrame(() => requestAnimationFrame(run));
-  let waiting = 0;
-  function hold(text) { waiting++; waitText.textContent = localize(text); wait.hidden = false; }
-  function release() { const mine = waiting; painted(() => { if (mine === waiting) wait.hidden = true; }); }
+  let waiting = 0, since = 0;
+  function hold(text) { waiting++; since = performance.now(); waitText.textContent = localize(text); wait.hidden = false; }
+  /** Gone when the picture is there, but not so fast that nobody could read it. */
+  function release() { const mine = waiting; painted(() => setTimeout(() => { if (mine === waiting) wait.hidden = true; }, Math.max(0, 450 - (performance.now() - since)))); }
   function change(on) {
     if (Boolean(space3d().on) === on || editing) return;
     hold(on ? "3D-Ansicht wird geladen …" : "2D-Ansicht wird geladen …");
@@ -208,7 +209,11 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
       item.wide ??= item.label.offsetWidth;
       return {x, y, rx: item.rx, ry: item.ry, width: item.wide || 24, height: 15, side: item.side};
     });
-    placeLabels(boxes, {width, height}).forEach(({side, crowded}, index) => { items[index].node.dataset.side = side; items[index].node.dataset.crowded = String(crowded); });
+    placeLabels(boxes, {width, height}).forEach(({side, crowded}, index) => { items[index].node.dataset.side = side; items[index].node.dataset.crowded = String(crowded);
+      // A name that lies on another light must not catch the click meant for that light.
+      const {x, y, rx, ry, width: wide, height: high} = boxes[index], cx = x + ({left: -1, right: 1}[side] ?? 0) * (rx + 2 + wide / 2), cy = y + ({top: -1, bottom: 1}[side] ?? 0) * (ry + 2 + high / 2);
+      items[index].node.dataset.over = String(boxes.some((other, at) => at !== index && Math.abs(other.x - cx) < wide / 2 + other.rx * .7 && Math.abs(other.y - cy) < high / 2 + other.ry * .7));
+    });
     paintDrawings();
     dirty = true;
     placeArrow();

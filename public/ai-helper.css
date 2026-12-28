@@ -152,3 +152,13 @@
 #lps .pgb-helper .pgb-helper-rows li > button > :is(b,small) { grid-column:2; }
 #lps .pgb-helper button.is-quiet { border-color:transparent; background:none; box-shadow:none; color:var(--secondary); }
 #lps .pgb-helper-said.is-welcome h3 { font-size:19px; font-weight:600; }
+
+/* Links, quotes, inner lists and sources in answers */
+#lps .pgb-helper-said a { color:var(--brand-accent); text-decoration:underline; text-underline-offset:2px; cursor:pointer; }
+#lps .pgb-helper-text blockquote { margin:0; padding:2px 0 2px 10px; border-left:3px solid var(--hairline); color:var(--secondary); white-space:pre-wrap; }
+#lps .pgb-helper-text li > :is(ul,ol) { margin-top:3px; }
+#lps .pgb-helper-text strong { font-weight:650; }
+#lps .pgb-helper-text a.pgb-helper-mark { display:inline-grid; place-items:center; min-width:15px; height:15px; margin:0 1px; padding:0 3px; border-radius:8px; background:var(--tint); font-size:10.5px; font-weight:600; line-height:1; text-decoration:none; vertical-align:2px; }
+#lps .pgb-helper-sources { display:grid; gap:3px; padding-top:7px; border-top:1px solid var(--hairline); font-size:12px; }
+#lps .pgb-helper-said.is-web input { width:100%; box-sizing:border-box; min-height:30px; }
+#lps .pgb-helper-said.is-me p { white-space:pre-wrap; }

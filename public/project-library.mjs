@@ -221,11 +221,14 @@ export function mountProjectLibrary(host, {request, getProject, applyProject, em
 
   async function createDemo({id, name, fixtures}) {
     guard();
-    const kind = demoKind(id), existing = projects.find(item => item.kind === kind);
-    if (existing) return open(existing.id);
+    const kind = demoKind(id), existing = projects.find(item => item.kind === kind), title = localize(name);
+    if (existing?.id === active && !closed) return openLive();
     await saveCurrent();
-    await createFrom(await demoProject(id), {name: localize(name), kind});
-    status(`Demo-Projekt „${localize(name)}“ angelegt: ${fixtures} Geräte zum Ausprobieren.`);
+    // Always the template of this version; the stored one is only a copy for the list.
+    applyProject({...await demoProject(id), projectName: title, locked: true});
+    active = (await send("template", {name: title, kind, project: getProject(), opened: true})).id;
+    writeActive(active);
+    status(`Vorlage „${title}“ geöffnet: ${fixtures} Geräte zum Ausprobieren.`);
     enter();
   }
 
@@ -234,7 +237,7 @@ export function mountProjectLibrary(host, {request, getProject, applyProject, em
     await saveCurrent();
     const record = await send("read", {id});
     const {locked, ...project} = record.project;
-    await createFrom(project, {name: `${record.name} (Kopie)`.slice(0, 80)});
+    await createFrom(project, {name: freeName(`${record.name} (${localize("Kopie")})`.slice(0, 76))});
     status(`Bearbeitbare Kopie von „${record.name}“ angelegt und geöffnet.`);
     enter();
   }
@@ -268,7 +271,8 @@ export function mountProjectLibrary(host, {request, getProject, applyProject, em
   /* Entries of the shelf: a stored project ({record}) or a demo that is only made when it is opened ({make}). */
   let entries = [];
   const entryOf = key => entries.find(entry => entry.key === key) ?? null;
-  const start = entry => perform(entry.record ? () => open(entry.record.id) : entry.make);
+  const templateOf = record => offered.find(demo => demoKind(demo.id) === record?.kind);
+  const start = entry => perform(entry.make ?? (() => { const demo = templateOf(entry.record); return demo ? createDemo(demo) : open(entry.record.id); }));
 
   function menuOf(entry) {
     const {record} = entry;
@@ -380,7 +384,7 @@ export function mountProjectLibrary(host, {request, getProject, applyProject, em
     const demos = [
       ...offered.map(demo => {
         const kind = demoKind(demo.id), record = projects.find(item => item.kind === kind) ?? null;
-        return {key: `demo:${demo.id}`, demo: true, kind, record, name: record?.name ?? localize(demo.name), picture: record?.picture || pictureOf(demo.id), text: `${localize(demo.size)} · ${localize(`${record?.fixtures ?? demo.fixtures} Geräte`)}`,
+        return {key: `demo:${demo.id}`, demo: true, kind, record, name: record?.name ?? localize(demo.name), picture: pictureOf(demo.id), text: `${localize(demo.size)} · ${localize(`${record?.fixtures ?? demo.fixtures} Geräte`)}`,
           about: demo.text, make: () => createDemo(demo)};
       })
     ];
@@ -455,6 +459,8 @@ export function mountProjectLibrary(host, {request, getProject, applyProject, em
   return {
     refresh: () => perform(async () => { if (!closed && !blocked()) await saveCurrent(); }),
     close: () => perform(close),
+    /** An editable copy of the open project; true when it is open. */
+    async copyActive() { const before = active; if (before) await perform(() => copy(before)); return Boolean(active && active !== before); },
     create: askNew,
     get activeId() { return active; },
     /** An earlier version from the history as a new project. */
@@ -477,7 +483,12 @@ export function mountProjectLibrary(host, {request, getProject, applyProject, em
       try {
         projects = await send("list");
         await dropService();
-        const record = projects.find(item => item.id === active);
+        let record = projects.find(item => item.id === active);
+        // A demo project of an earlier version that nobody has changed becomes a template; changed ones are ordinary projects by now.
+        if (record && !record.locked && templateOf(record) && !blocked()) {
+          record = await send("template", {name: record.name, kind: record.kind, project: {...(await send("read", {id: record.id})).project, locked: true}});
+          projects = await send("list");
+        }
         if (record?.locked && !blocked()) applyProject((await send("read", {id: record.id})).project, {keepView: true});
         else if (!record) {
           // Only remember a project that has content (a fresh, empty browser adds nothing).
