@@ -6,6 +6,165 @@
   ],
   "versions": [
     {
+      "line": "0.39",
+      "builds": [
+        {
+          "version": "0.39.0",
+          "releaseDate": "2026-12-28",
+          "overview": {
+            "label": {
+              "de": "Acht Demo-Projekte, KI-Lernen in der Cloud, Hilfe mit Bildern",
+              "en": "Eight demo projects, AI learning in the cloud, help with pictures"
+            },
+            "text": {
+              "de": "Neue Demo-Projekte von klein bis ganz groß, ein persönlicherer KI-Helfer, eine klarere Pan/Tilt-Anzeige und über 30 neue Bilder im Handbuch. Projekte, Geräte, Szenen und Werte bleiben erhalten.",
+              "en": "New demo projects from small to very large, a more personal AI helper, a clearer pan/tilt display and more than 30 new pictures in the manual. Projects, fixtures, scenes and values are kept."
+            }
+          },
+          "sections": {
+            "new": [
+              {
+                "label": {
+                  "de": "Acht Demo-Projekte",
+                  "en": "Eight demo projects"
+                },
+                "text": {
+                  "de": "Vom Andachtsraum mit 8 Geräten bis zur Festival-Arena mit 190 Geräten. Sie stehen immer unter „Demo-Projekte“, auch wenn du sie zuletzt verwendet hast.",
+                  "en": "From a prayer room with 8 fixtures to a festival arena with 190. They are always under “Demo projects”, even if you used them last."
+                }
+              },
+              {
+                "label": {
+                  "de": "Der KI-Helfer lernt in der Cloud",
+                  "en": "The AI helper learns in the cloud"
+                },
+                "text": {
+                  "de": "Bist du angemeldet, speichert PGB Light Korrekturen und gute Antworten in der Cloud eurer Organisation, auch die bisherigen. Sie helfen dem ganzen Team. Abschalten unter Einstellungen → KI.",
+                  "en": "If you are signed in, PGB Light stores corrections and good answers in the cloud of your organisation, including earlier ones. They help the whole team. Switch it off under Settings → AI."
+                }
+              },
+              {
+                "label": {
+                  "de": "Begrüßung und neue Vorschläge",
+                  "en": "Greeting and new suggestions"
+                },
+                "text": {
+                  "de": "Der KI-Helfer begrüßt dich mit Namen und schlägt jedes Mal andere Fragen und Befehle vor, passend zu deinem Projekt.",
+                  "en": "The AI helper greets you by name and suggests different questions and commands every time, matching your project."
+                }
+              },
+              {
+                "label": {
+                  "de": "Bilder im Handbuch",
+                  "en": "Pictures in the manual"
+                },
+                "text": {
+                  "de": "Über 30 neue Bilder stehen zwischen den Abschnitten, große und kleine, auf Deutsch und Englisch.",
+                  "en": "More than 30 new pictures stand between the sections, large and small, in German and English."
+                }
+              }
+            ],
+            "improved": [
+              {
+                "label": {
+                  "de": "Pan/Tilt-Anzeige",
+                  "en": "Pan/tilt display"
+                },
+                "text": {
+                  "de": "Der Kreis zeigt den Moving Head von oben mit Lichtstrahl, Winkelskala und Drehbogen. Kleine Bilder bewegen sich mit, und die anderen ausgewählten Geräte erscheinen als Punkte.",
+                  "en": "The circle shows the moving head from above with its beam, an angle scale and the arc it has turned. Small pictures move along, and the other selected fixtures appear as dots."
+                }
+              },
+              {
+                "label": {
+                  "de": "Links mit Pfeil",
+                  "en": "Links with an arrow"
+                },
+                "text": {
+                  "de": "Ein Pfeil nach rechts oben zeigt, welche Knöpfe des KI-Helfers ins Handbuch oder an eine andere Stelle führen.",
+                  "en": "An arrow to the top right shows which buttons of the AI helper lead to the manual or another place."
+                }
+              },
+              {
+                "label": {
+                  "de": "„Mit Handy aufnehmen“ im KI-Helfer",
+                  "en": "“Take with phone” in the AI helper"
+                },
+                "text": {
+                  "de": "Der Fehler „Unbekanntes Bildfeld“ ist behoben.",
+                  "en": "The error “Unknown picture field” is fixed."
+                }
+              },
+              {
+                "label": {
+                  "de": "Tasten nach dem Öffnen",
+                  "en": "Buttons after opening"
+                },
+                "text": {
+                  "de": "Nach der Projektauswahl waren Cue-Tasten blass und GO fehlte. Jetzt ist die Live-Seite sofort bedienbar.",
+                  "en": "After choosing a project, cue buttons were pale and GO was missing. The Live page now works at once."
+                }
+              },
+              {
+                "label": {
+                  "de": "Menüs und Knöpfe unter der Maus",
+                  "en": "Menus and buttons under the mouse"
+                },
+                "text": {
+                  "de": "Im Menü ist immer nur ein Eintrag markiert. Farbige Knöpfe bleiben lesbar, und die Markierungen haben deine Akzentfarbe.",
+                  "en": "Only one menu entry is highlighted at a time. Coloured buttons stay readable, and highlights use your accent colour."
+                }
+              },
+              {
+                "label": {
+                  "de": "Cues mit Nummern und Anführungszeichen",
+                  "en": "Cues with numbers and quotation marks"
+                },
+                "text": {
+                  "de": "Der KI-Helfer versteht jetzt auch Namen wie „002 Countdown“ oder „Auszug“ richtig.",
+                  "en": "The AI helper now also understands names such as “002 Countdown” correctly."
+                }
+              }
+            ],
+            "known": [
+              {
+                "label": {
+                  "de": "Das Sprachmodell selbst lernt nicht",
+                  "en": "The language model itself does not learn"
+                },
+                "text": {
+                  "de": "Der KI-Helfer nutzt gespeicherte Korrekturen und Beispiele. Zum Speichern in der Cloud ist die Rolle Bearbeitung oder Administrator nötig.",
+                  "en": "The AI helper uses stored corrections and examples. Storing them in the cloud needs the editor or administrator role."
+                }
+              },
+              {
+                "label": {
+                  "de": "KI kann Fehler machen",
+                  "en": "AI can make mistakes"
+                },
+                "text": {
+                  "de": "Prüfe Antworten und Vorschläge, vor allem bei Strom, Traversen und Sicherheit.",
+                  "en": "Check answers and suggestions, above all for power, trusses and safety."
+                }
+              }
+            ],
+            "practice": [
+              {
+                "label": {
+                  "de": "Nichts Vertrauliches ins Feedback",
+                  "en": "Nothing confidential in feedback"
+                },
+                "text": {
+                  "de": "Was du als Korrektur schreibst, sehen nach der Anmeldung alle Mitglieder eurer Organisation.",
+                  "en": "After signing in, all members of your organisation can see what you write as a correction."
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
       "line": "0.38",
       "builds": [
         {

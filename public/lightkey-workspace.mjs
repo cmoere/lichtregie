@@ -1682,7 +1682,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     // Lower half
     const scroll = tabChanged ? 0 : body.scrollTop;
     if (tab === "live") {
-      const key = JSON.stringify([panes, activePane, editing, [...chosen], locked, lock.cues, touchRevision, program.pages.length]);
+      const key = JSON.stringify([panes, activePane, editing, [...chosen], locked, cuesLocked(), touchRevision, program.pages.length]);
       if (tabChanged || key !== pageKey || !body.firstElementChild) {
         const old = [...body.querySelectorAll(".lk-canvas-fit")].map(node => [node.scrollLeft, node.scrollTop]);
         pageKey = key;

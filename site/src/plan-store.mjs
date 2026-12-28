@@ -1,6 +1,7 @@
 /* The shared online plan of an organisation: scenes, stage and cables in one document. */
 import {doc, getDoc, serverTimestamp, setDoc} from "firebase/firestore/lite";
 import {cleanPlanHistory, extendPlanHistory} from "../../public/change-log.mjs";
+import {planUpToDate} from "../../public/ai-shared.mjs";
 import {auth} from "./account.mjs";
 import {db, gunzipBase64, gzipBase64} from "./firebase-web.mjs";
 
@@ -21,8 +22,10 @@ export async function saveScenePlan(organization, next, revision, uid) {
   const current = async () => (await getDoc(reference(organization))).data()?.revision ?? 0;
   const conflict = () => Object.assign(Error("Der Plan wurde inzwischen geändert."), {conflict: true});
   const before = await readScenePlan(organization);
-  if (before.revision !== revision) throw conflict();
-  const {history: _old, ...plain} = next, history = extendPlanHistory(before.plan, next, {who: auth.currentUser?.email ?? auth.currentUser?.displayName ?? "", source: "web"}), plan = {...plain, ...(history.length ? {history} : {})};
+  // Something the AI helper learned lies in the same document and does not make the plan out of date.
+  if (!planUpToDate(before.plan, before.revision, revision)) throw conflict();
+  revision = before.revision;
+  const {history: _old, ...plain} = next, history = extendPlanHistory(before.plan, next, {who: auth.currentUser?.email ?? auth.currentUser?.displayName ?? "", source: "web"}), plan = {...plain, ...(before.plan.ai ? {ai: before.plan.ai} : {}), ...(history.length ? {history} : {})};
   const payload = await gzipBase64(JSON.stringify(plan));
   if (payload.length > 921600) throw Error("Der Plan ist zu groß.");
   try {

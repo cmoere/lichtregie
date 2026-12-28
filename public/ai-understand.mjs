@@ -13,6 +13,8 @@ const switching = /(?<![a-z])(?:schalt\w*|mach\w*|knips\w*|turn|switch|start\w*|
 
 const common = new Set("links rechts mitte vorne hinten oben unten innen aussen left right center front back rot blau grun gelb lila violett pink magenta cyan turkis orange amber warmweiss kaltweiss weiss red blue green yellow purple white langsam schnell slow fast welle wave effekt effect".split(" "));
 
+const effectNames = new Set("atmen kreisen schwenken nicken regenbogen funkeln lauflicht blinken meteor feuer lagerfeuer ozean kreis rainbow breathe breathing circle sparkle chase fire".split(" "));
+
 /** Words of a sentence that only goes on ("und noch etwas dunkler"); any other word names something else. */
 const follow = /^(?:\d+|%|s|prozent|percent|und|and|noch|jetzt|now|dann|then|aber|but|doch|bitte|please|mach\w*|make|setz\w*|set|es|it|sie|das|die|den|der|the|this|that|alles|licht|light|cue|szene|scene|etwas|ein|bisschen|wenig|little|bit|slightly|a|viel|much|deutlich|starker|mehr|more|weniger|less|zu|too|auf|to|in|um|by|nicht|not|so|ganz|wieder|again|hell\w*|bright\w*|dunkl\w*|dark\w*|dimm\w*|warm\w*|kalt\w*|kuhl\w*|cool\w*|cold\w*|kraftig\w*|stark\w*|strong\w*|satt\w*|blass\w*|pale\w*|rot\w*|red\w*|blau\w*|blue\w*|grun\w*|green\w*|gelb\w*|yellow\w*|orange\w*|lila|violett\w*|purple|pink\w*|rosa|magenta|cyan\w*|turkis\w*|weiss\w*|white\w*|bernstein|amber|gold\w*|langsam\w*|slow\w*|schnell\w*|fast\w*|weich\w*|soft\w*|hart\w*|\w*blend\w*|fad\w*|farb\w*|colou?r\w*|helligkeit|brightness)$/;
 
@@ -37,7 +39,9 @@ export function understand(sentence, facts, context = {}) {
   }
   if (hasWord(text, "namen? (?:auf|auszu)?raum\\w*|aufraumen|namen? vereinheitlich\\w*|einheitliche? namen?|namen? ordnen|umbenennen|tidy (?:up )?(?:the )?names?|clean up (?:the )?names?|bessere namen")) return {intent: "names"};
 
-  const symptom = symptomIn(sentence);
+  // „Wo ist „Auszug“?“, „Mach „Lauflicht“ dunkler“: a cue in quotation marks is a name and says nothing about faults or effects.
+  const quoted = /[„“"]([^„“”"]{2,})[“”"]/.exec(sentence), named = quoted ? chooseCue(quoted[0], facts) : null, bare = named?.sure && plain(named.cue.name) === plain(quoted[1]) ? sentence.replace(quoted[0], " ") : sentence, isNamed = bare !== sentence;
+  const symptom = symptomIn(bare);
   if (symptom && (symptom === "move" || !hasWord(text, verbs))) { const chosen = chooseFixtures(sentence, facts); return {intent: "fault", symptom, fixtures: chosen.list, by: chosen.by}; }
   if (hasWord(text, "fehlerhilfe|fehler suchen|fehlersuche|storung|troubleshoot\\w*|problem mit|problem with")) return {intent: "fault", symptom: null, fixtures: chooseFixtures(sentence, facts).list, by: "name"};
   if (hasWord(text, "projekt prufen|pruf\\w* (?:das |mein )?projekt|check (?:the |my )?project")) return {intent: "check"};
@@ -48,9 +52,10 @@ export function understand(sentence, facts, context = {}) {
 
   const asks = isQuestion(sentence);
   if (!asks) {
-    const wish = readEffect(sentence), change = changeIn(sentence), found = chooseCue(sentence, facts);
+    const wish = readEffect(bare), change = changeIn(bare), found = isNamed ? named : chooseCue(sentence, facts);
     // A cue called "Rechts" or "Blau" is not meant when the words describe an effect.
-    const cue = wish && found && plain(found.cue.name).split(/[^a-z0-9]+/).every(word => !word || common.has(word)) && !hasWord(text, "cue|szene|taste|scene|button") ? null : found, moving = hasWord(text, verbs);
+    const only = found && !isNamed ? plain(found.cue.name).split(/[^a-z0-9]+/).filter(Boolean) : [];
+    const cue = wish && only.length && !hasWord(text, "cue|szene|taste|scene|button") && (only.every(word => common.has(word)) || only.every(word => common.has(word) || effectNames.has(word)) && !hasWord(text, "mach\\w*|make|setz\\w*|set|blend\\w*|dimm\\w*")) ? null : found, moving = hasWord(text, verbs);
     const scene = hasWord(text, "neue\\w* (?:szene|cue|stimmung|lichtstimmung)|szene (?:fur|zum|zur)|(?:lichtstimmung|stimmung) (?:fur|zum|zur)|new (?:scene|cue|look)|scene for|look for");
     if (scene) return {intent: "scene", text: sentence.trim()};
     if (moving && !(change && cue?.sure) && (!wish || trussIn(sentence, facts))) { const plan = planPlace(sentence, facts); if (plan) return {intent: "place", plan}; }

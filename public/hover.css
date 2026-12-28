@@ -1,0 +1,24 @@
+/* What happens under the pointer, the same everywhere: filled buttons stay filled, quiet text becomes readable,
+   everything that can be clicked answers. Loaded last. */
+:root { --accent-away:#fff; } :root[data-accent=blue] { --accent-away:#000; } :root:is([data-accent=green],[data-accent=purple],[data-accent=orange],[data-accent=cyan]) { --accent-away:light-dark(#000,#fff); }
+:root #lps button:is(.lk-primary,.pg-add,.sd-primary,.fl-primary,.le-primary,.pgb-lock-primary,.pgb-update-primary,.pgb-start-primary,.pgb-builtin-ai-download,.profile-ai-primary,.is-primary):hover:not(:disabled) { background:color-mix(in srgb,var(--accent-fill) 82%,var(--accent-away)); border-color:transparent; color:var(--accent-text); }
+:root #lps button:is([aria-pressed=true],[aria-selected=true],[aria-current=true],[aria-current=page]).pg-universe:hover, :root #lps .sd-pages button:is([aria-current],[aria-pressed=true],[aria-selected=true]):hover { background:color-mix(in srgb,var(--accent-fill) 82%,var(--accent-away)); }
+:root #lps button.pgb-safety-danger:hover:not(:disabled) { filter:brightness(1.14); }
+:root #lps :is(button.pg-cell,button.fl-choice,button.pgb-interface-chip,button.is-quiet):hover:not(:disabled) { color:var(--text); }
+:root #lps button.fl-choice:hover :is(span,small,p) { color:var(--text); }
+:root #lps button.is-quiet:hover { background:var(--tint); }
+:root #lps button.pgb-interface-chip:hover { background:color-mix(in srgb,var(--text) 6%,transparent); }
+:root #lps summary:not(.pgb-nav-group > summary,.dk-tool,.lk-tree summary):hover { color:var(--text); text-decoration:underline; text-decoration-color:color-mix(in srgb,currentColor 45%,transparent); text-underline-offset:3px; }
+:root #lps a[href]:hover { text-decoration:underline; text-underline-offset:3px; filter:brightness(light-dark(.86,1.16)); }
+:root #lps button.fl-profile-name:hover { text-decoration:underline; text-underline-offset:3px; }
+:root #lps .pgb-handbook button.pgb-handbook-chapter:hover:not([aria-current]) { background:var(--tint); }
+:root #lps .pgb-handbook button.pgb-handbook-chapter[aria-current]:hover { background:color-mix(in srgb,var(--selection) 88%,var(--text)); }
+:root #lps select:hover:not(:disabled) { border-color:color-mix(in srgb,var(--text) 34%,transparent); }
+:root #lps button.lk-fixture:hover .lk-name { outline:1px solid color-mix(in srgb,#fff 60%,transparent); outline-offset:1px; border-radius:3px; }
+:root #lps .lk-context > button:is(:focus,[aria-expanded=true]):not(:disabled) :is(kbd,small,.lp-icon) { color:inherit; opacity:.92; }
+:root #lps .lk-context > button.lk-danger:focus:not(:disabled) { background:light-dark(#c4262b,#d8494c); color:#fff; }
+@media (hover:none) { :root #lps :is(a[href],summary,button.fl-profile-name):hover { text-decoration:none; } }
+/* Generic buttons change their ground below the pointer; an entry of a menu only when it is marked. */
+:root #lps .lk-context > button:hover:not(:focus,[aria-expanded=true]) { background:none; border-color:transparent; }
+:root #lps .pgb-handbook button.pgb-handbook-enlarge, :root #lps .pgb-handbook button.pgb-handbook-enlarge:hover { min-height:0; height:auto; padding:0; border:0; background:none; box-shadow:none; }
+:root #lps .pgb-handbook button.pgb-handbook-enlarge:hover img { border-color:var(--accent-fill); }

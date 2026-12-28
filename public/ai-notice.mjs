@@ -3,7 +3,7 @@ import {attachIcon} from "./icons.mjs";
 
 const el = (tag, text = "", className = "") => { const node = document.createElement(tag); if (text) node.textContent = text; if (className) node.className = className; return node; };
 export const noticePoints = Object.freeze([
-  ["monitor", "Läuft nur auf diesem Computer", "Fragen, Fotos und dein Projekt werden für die KI nicht ins Internet geschickt."],
+  ["monitor", "Läuft nur auf diesem Computer", "Fragen, Fotos und dein Projekt werden für die KI nicht ins Internet geschickt. Nur dein Feedback speichert PGB Light nach der Anmeldung in eurer Cloud, abschaltbar unter Einstellungen → KI."],
   ["alert", "Kann sich irren", "Prüfe Antworten und Vorschläge, vor allem bei Strom, Traversen und Sicherheit."],
   ["check", "Schlägt nur vor", "Du siehst jede Änderung vorher, übernimmst sie selbst und kannst sie zurücknehmen. Die KI schaltet nie Licht."],
   ["download", "Einmaliger Download", "Das Sprachmodell ist etwa 2,5 GB groß und lädt im Hintergrund. Die Bild-KI für Fotos ist freiwillig und kommt extra."]

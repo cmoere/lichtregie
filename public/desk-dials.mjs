@@ -231,38 +231,79 @@ export function rangeScale({label, onInput, limit = Math.PI}) {
   return {node, get busy() { return drag.busy; }, set(next, range = most) { if (drag.busy || next === value && range === most) return; value = next; most = range; show(); }};
 }
 
+let dials = 0;
+/** A small head that moves along: for pan from above, for tilt from the side. set(angle, {hanging, sense}) in radians. */
+export function headPicture(kind) {
+  const face = svg("svg", {viewBox: "-20 -20 40 40", class: `dk-head dk-head-${kind}`}), part = svg("g", {}), whole = svg("g", {});
+  face.setAttribute("aria-hidden", "true");
+  if (kind === "pan") {
+    whole.append(svg("rect", {x: -11, y: -11, width: 22, height: 22, rx: 5, class: "is-base"}), part);
+    part.append(svg("path", {d: "M5 -3.5L19 -8V8L5 3.5z", class: "is-beam"}), svg("path", {d: "M-6 -10h12v4h-12zM-6 6h12v4h-12z", class: "is-arm"}), svg("rect", {x: -6, y: -5, width: 13, height: 10, rx: 3, class: "is-lens"}));
+  } else {
+    whole.append(svg("rect", {x: -9, y: 12, width: 18, height: 6, rx: 1.8, class: "is-base"}), part, svg("path", {d: "M-3.2 13V1a3.2 3.2 0 0 1 6.4 0v12z", class: "is-arm"}));
+    part.append(svg("path", {d: "M-4 -7L-9 -21H9L4 -7z", class: "is-beam"}), svg("rect", {x: -5.5, y: -8, width: 11, height: 15, rx: 3.4, class: "is-lens"}));
+  }
+  face.append(whole);
+  return {node: face, set(angle, {hanging = false, home = Math.PI / 2, sense = -1} = {}) {
+    part.setAttribute("transform", `rotate(${((kind === "pan" ? home + sense * angle : angle) / degree).toFixed(1)})`);
+    whole.setAttribute("transform", kind === "tilt" && hanging ? "scale(1 -1)" : "");
+  }};
+}
+
 /**
  * Position dial: the direction is pan, the distance from the centre is tilt; the shaded edge lies beyond 90°.
  * The dot is red on the negative side of pan and green on the positive one, lighter while the head is tilted to its other side.
+ * The head in the middle is seen from above; its light ends at the cross. others: more heads as small dots.
  * home: direction of pan 0 on the screen (radians, clockwise from the right).
  */
 export function positionDial({onInput, className = "", limits = {pan: 270 * degree, tilt: 135 * degree}}) {
   const node = el("div", "", `dk-dial ${className}`), face = svg("svg", {viewBox: "-112 -112 224 224"});
   const reach = 100, radius = tilt => Math.min(1, Math.abs(tilt) / (135 * degree)) * reach;
-  face.append(svg("circle", {r: reach, class: "dk-dial-edge"}), svg("circle", {r: radius(90 * degree), class: "dk-dial-face"}));
-  // Spokes every 30° of pan, rings every 30° of tilt; they turn with the home direction.
-  const grid = svg("g", {class: "dk-dial-grid"});
-  for (let step = 0; step < 12; step++) { const angle = step * 30 * degree; grid.append(svg("line", {x1: Math.cos(angle) * 9, y1: Math.sin(angle) * 9, x2: Math.cos(angle) * reach, y2: Math.sin(angle) * reach})); }
-  for (const tilt of [30, 60, 90, 120]) grid.append(svg("circle", {r: radius(tilt * degree)}));
-  grid.append(svg("circle", {r: 9, class: "dk-dial-hub"}), svg("line", {x1: 9, y1: 0, x2: reach, y2: 0, class: "dk-dial-axis"}), svg("path", {d: `M${reach + 1.5} 0l9 -5.5v11z`, class: "dk-dial-home"}));
-  const sweep = svg("path", {class: "dk-dial-sweep"}), cone = svg("path", {class: "dk-dial-cone"}), hand = svg("circle", {r: 7.5, class: "dk-dial-hand"});
-  face.append(grid, sweep, cone, hand);
+  const serial = ++dials, light = svg("radialGradient", {id: `dk-beam-${serial}`, gradientUnits: "userSpaceOnUse", cx: 0, cy: 0, r: reach}), spot = svg("radialGradient", {id: `dk-spot-${serial}`});
+  light.append(svg("stop", {offset: "0", "stop-color": "currentColor", "stop-opacity": ".95"}), svg("stop", {offset: "1", "stop-color": "currentColor", "stop-opacity": ".16"}));
+  spot.append(svg("stop", {offset: "0", "stop-color": "currentColor", "stop-opacity": ".85"}), svg("stop", {offset: "1", "stop-color": "currentColor", "stop-opacity": "0"}));
+  const defs = svg("defs", {});
+  defs.append(light, spot);
+  face.append(defs, svg("circle", {r: reach, class: "dk-dial-edge"}), svg("circle", {r: radius(90 * degree), class: "dk-dial-face"}));
+  // A scale on the rim like on a compass, spokes every 45° of pan, rings at 45° and 90° of tilt; all turns with the home direction.
+  const grid = svg("g", {class: "dk-dial-grid"}), words = svg("g", {class: "dk-dial-words"});
+  for (let step = 0; step < 72; step++) { const angle = step * 5 * degree, long = step % 9 === 0 ? 9 : step % 3 === 0 ? 5.5 : 3; grid.append(svg("line", {x1: Math.cos(angle) * (reach - long), y1: Math.sin(angle) * (reach - long), x2: Math.cos(angle) * reach, y2: Math.sin(angle) * reach, class: step % 9 === 0 ? "dk-dial-mark" : "dk-dial-tick"})); }
+  for (let step = 0; step < 8; step++) { const angle = step * 45 * degree; grid.append(svg("line", {x1: Math.cos(angle) * 9, y1: Math.sin(angle) * 9, x2: Math.cos(angle) * (reach - 9), y2: Math.sin(angle) * (reach - 9)})); }
+  for (const tilt of [45, 90]) grid.append(svg("circle", {r: radius(tilt * degree)}));
+  grid.append(svg("line", {x1: 9, y1: 0, x2: reach, y2: 0, class: "dk-dial-axis"}), svg("path", {d: `M${reach + 1.5} 0l9 -5.5v11z`, class: "dk-dial-home"}));
+  // Numbers stay upright: pan on the rim, tilt on its rings, and where the audience is.
+  const word = (text, className) => { const node = svg("text", {class: className, "text-anchor": "middle", "dominant-baseline": "central"}); node.textContent = text; words.append(node); return node; };
+  const panWords = [-135, -90, -45, 45, 90, 135, 180].map(value => [value * degree, word(`${value === 180 ? "±180" : value > 0 ? `+${value}` : String(value).replace("-", "−")}°`, "dk-dial-pan")]), tiltWords = [45, 90].map(value => [value * degree, word(`${value}°`, "dk-dial-tilt")]);
+  const others = svg("g", {class: "dk-dial-others"}), sweep = svg("path", {class: "dk-dial-sweep"}), arrow = svg("path", {class: "dk-dial-arrow"}), cone = svg("path", {class: "dk-dial-cone", fill: `url(#dk-beam-${serial})`}), glow = svg("ellipse", {class: "dk-dial-glow", fill: `url(#dk-spot-${serial})`}), hub = svg("g", {class: "dk-dial-head"}), hand = svg("g", {class: "dk-dial-hand"});
+  // The head from above: two arms and the lens; it turns with pan.
+  hub.append(svg("circle", {r: 12, class: "dk-dial-hub"}), svg("path", {d: "M-6 -9.5h12v3.4h-12zM-6 6.1h12v3.4h-12z"}), svg("rect", {x: -5.5, y: -4.6, width: 12, height: 9.2, rx: 2.6}));
+  hand.append(svg("circle", {r: 8.5}), svg("path", {d: "M-13 0h7M6 0h7M0 -13v7M0 6v7"}));
+  face.append(grid, words, cone, glow, others, sweep, arrow, hub, hand);
   node.append(face);
   node.tabIndex = 0;
   node.setAttribute("role", "slider");
   node.setAttribute("aria-label", localize("Position: Richtung ist Pan, Abstand zur Mitte ist Tilt"));
-  let pan = null, tilt = null, home = Math.PI / 2, flip = false, limit = limits;
+  let pan = null, tilt = null, home = Math.PI / 2, flip = false, limit = limits, rest = [], restKey = "";
   const way = value => home + (flip ? value : -value), screen = () => way(pan) + (tilt < 0 ? Math.PI : 0);
   const show = () => {
     grid.setAttribute("transform", `rotate(${home / degree})`);
+    for (const [value, text] of panWords) { const at = way(value), far = reach - 18; text.setAttribute("x", Math.cos(at) * far); text.setAttribute("y", Math.sin(at) * far); }
+    // The numbers of the rings stand beside the axis, where the light rarely points.
+    for (const [value, text] of tiltWords) { const at = way(158 * degree), far = radius(value); text.setAttribute("x", Math.cos(at) * far); text.setAttribute("y", Math.sin(at) * far); }
     node.dataset.empty = String(pan === null);
-    if (pan === null) { cone.setAttribute("d", ""); sweep.setAttribute("d", ""); hand.setAttribute("cx", 0); hand.setAttribute("cy", 0); return; }
-    const angle = screen(), far = radius(tilt), x = Math.cos(angle) * far, y = Math.sin(angle) * far, wide = Math.max(5, far * .2);
-    cone.setAttribute("d", far < 2 ? "" : `M0 0L${x + Math.sin(angle) * wide} ${y - Math.cos(angle) * wide}A${wide} ${wide} 0 0 1 ${x - Math.sin(angle) * wide} ${y + Math.cos(angle) * wide}Z`);
-    hand.setAttribute("cx", x); hand.setAttribute("cy", y);
+    others.replaceChildren(...rest.map(item => { const at = (item.home ?? home) + ((item.flip ?? flip) ? item.pan : -item.pan) + (item.tilt < 0 ? Math.PI : 0), far = radius(item.tilt); return svg("circle", {cx: Math.cos(at) * far, cy: Math.sin(at) * far, r: 4}); }));
+    if (pan === null) { for (const part of [cone, sweep, arrow]) part.setAttribute("d", ""); glow.setAttribute("rx", 0); hub.setAttribute("transform", `rotate(${home / degree})`); hand.setAttribute("transform", ""); return; }
+    const angle = screen(), far = radius(tilt), x = Math.cos(angle) * far, y = Math.sin(angle) * far, wide = Math.max(7, far * .24), turned = `translate(${x} ${y})`;
+    cone.setAttribute("d", far < 2 ? "" : `M${Math.sin(angle) * 3.5} ${-Math.cos(angle) * 3.5}L${x + Math.sin(angle) * wide} ${y - Math.cos(angle) * wide}A${wide} ${wide} 0 0 1 ${x - Math.sin(angle) * wide} ${y + Math.cos(angle) * wide}L${-Math.sin(angle) * 3.5} ${Math.cos(angle) * 3.5}Z`);
+    // The spot on the floor: round below the head, longer the flatter the light comes.
+    for (const [key, value] of Object.entries({rx: 15 + far * .1, ry: 15, transform: `${turned} rotate(${angle / degree})`})) glow.setAttribute(key, value);
+    hub.setAttribute("transform", `rotate(${way(pan) / degree})`);
+    hand.setAttribute("transform", turned);
     // The way the yoke has turned from its home position, on the rim: +300° and -60° look different.
     const steps = Math.max(1, Math.ceil(Math.abs(pan) / (6 * degree)));
     sweep.setAttribute("d", Math.abs(pan) < .5 * degree ? "" : "M" + Array.from({length: steps + 1}, (_, step) => { const at = way(pan * step / steps), rim = reach - 3 - (Math.abs(pan) * step / steps > Math.PI * 2 ? 4 : 0); return `${(Math.cos(at) * rim).toFixed(1)} ${(Math.sin(at) * rim).toFixed(1)}`; }).join("L"));
+    const tip = way(pan), sense = Math.sign(way(pan) - way(0)), rim = reach - 3 - (Math.abs(pan) > Math.PI * 2 ? 4 : 0);
+    arrow.setAttribute("d", Math.abs(pan) < 4 * degree ? "" : `M${[[rim - 6, -5], [rim, 3], [rim + 6, -5]].map(([far_, along]) => { const at = tip + sense * along / rim; return `${(Math.cos(at) * far_).toFixed(1)} ${(Math.sin(at) * far_).toFixed(1)}`; }).join("L")}Z`);
     node.dataset.side = sideOf(pan);
     node.dataset.other = String(tilt < 0);
     node.setAttribute("aria-valuetext", `Pan ${angleText(pan)}, Tilt ${angleText(tilt)}`);
@@ -314,9 +355,10 @@ export function positionDial({onInput, className = "", limits = {pan: 270 * degr
     set(next, view = {}) {
       if (view.limits) limit = view.limits;
       if (drag.busy) return;
-      const same = (next?.pan ?? null) === pan && (next?.tilt ?? null) === tilt && (view.home ?? home) === home && Boolean(view.flip) === flip;
+      const key = JSON.stringify(view.others ?? []);
+      const same = key === restKey && (next?.pan ?? null) === pan && (next?.tilt ?? null) === tilt && (view.home ?? home) === home && Boolean(view.flip) === flip;
       if (same) return;
-      pan = next?.pan ?? null; tilt = next?.tilt ?? null; home = view.home ?? home; flip = Boolean(view.flip);
+      pan = next?.pan ?? null; tilt = next?.tilt ?? null; home = view.home ?? home; flip = Boolean(view.flip); rest = view.others ?? []; restKey = key;
       show();
     }};
 }

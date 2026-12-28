@@ -26,6 +26,7 @@ const paths = {
   settings: "M4 6h16M4 12h16M4 18h16M8 3v6m8 0v6m-7 0v6",
   lamp: "M9 18h6m-5 3h4m-2-18a6 6 0 0 0-4 10c1 1 1 2 1 3h6c0-1 0-2 1-3a6 6 0 0 0-4-10z",
   lampOff: "M3 3l18 18M9 18h6m-5 3h4m-6-8a6 6 0 0 1-1-8m3-2a6 6 0 0 1 6 10l-1 1",
+  arrowOut: "M7 17 17 7M8.5 7H17v8.5",
   arrowRight: "M4 12h16m-7-7 7 7-7 7",
   arrowLeft: "M20 12H4m7-7-7 7 7 7",
   plug: "M8 3v5m8-5v5M5 8h14v2a7 7 0 0 1-7 7 7 7 0 0 1-7-7zm7 9v4",

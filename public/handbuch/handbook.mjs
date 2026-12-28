@@ -1,5 +1,6 @@
 import german from "./help-content-de.mjs";
 import english from "./help-content-en.mjs";
+import {bilingual,pictures} from "./help-pictures.mjs";
 
 const imageRoot = new URL("./help-media/",import.meta.url);
 
@@ -62,8 +63,9 @@ export function mountHandbook(host,{language="de",onSelect=()=>{}}={}) {
     nav.append(details);
   }
 
-  function picture([file,description]) {
-    const figure = node("figure");
+  const translated = file=>language === "en" ? file+"-en" : file;
+  function picture([file,description],size="wide") {
+    const figure = node("figure",null,"is-"+size);
     const image = node("img");
     const enlarge = node("button",null,"pgb-handbook-enlarge");
     const address = new URL(file+".webp",imageRoot).href;
@@ -106,13 +108,17 @@ export function mountHandbook(host,{language="de",onSelect=()=>{}}={}) {
     const output = [contents,node("h3",selected.title),node("p",selected.summary,"pgb-handbook-summary")];
     selected.sections.forEach(([heading,body,...steps],index)=>{
       output.push(node("h4",heading));
+      const between = (pictures[selected.id]?.[index] ?? []).map(([file,size,de,en])=>[size,picture([translated(file),language === "en" ? en : de],size)]);
+      // Small ones stand beside the text, wide ones follow it.
+      output.push(...between.filter(([size])=>size === "small").map(([,figure])=>figure));
       for (const paragraph of body.split("\n\n")) output.push(node("p",paragraph));
       if (steps.length) {
         const list = node("ol");
         list.append(...steps.map(step=>node("li",step)));
         output.push(list);
       }
-      if (index === 0 && selected.picture) output.push(picture(selected.picture));
+      output.push(...between.filter(([size])=>size === "wide").map(([,figure])=>figure));
+      if (index === 0 && selected.picture) output.push(picture([bilingual.has(selected.picture[0]) ? translated(selected.picture[0]) : selected.picture[0],selected.picture[1]]));
     });
     const pagination = node("div",null,"pgb-handbook-pagination");
     const index = chapters.indexOf(selected);

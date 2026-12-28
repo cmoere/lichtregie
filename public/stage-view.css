@@ -248,5 +248,5 @@
 .pgb-versions > div { display:grid; grid-template-columns:repeat(auto-fill,minmax(64px,1fr)); gap:5px; max-height:230px; overflow:auto; scrollbar-width:thin; }
 .pgb-versions button, #lps .pgb-versions button { display:grid; place-items:center; width:auto; min-width:0; height:58px; min-height:58px; margin:0; padding:4px; border:0; border-radius:8px; background:#2b3138; box-shadow:none; cursor:pointer; }
 .pgb-versions button:hover, #lps .pgb-versions button:hover { background:#38404a; }
-.pgb-versions button[aria-pressed=true], #lps .pgb-versions button[aria-pressed=true] { box-shadow:inset 0 0 0 2px #0a7aff; }
+.pgb-versions button[aria-pressed=true], #lps .pgb-versions button[aria-pressed=true] { box-shadow:inset 0 0 0 2px var(--accent-fill,#608f9a); }
 .pgb-versions canvas { display:block; max-width:100%; }

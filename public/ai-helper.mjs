@@ -15,7 +15,9 @@ import {cueNames, fixtureGroups, fixtureNames, mergeAiNames, schemes} from "./ai
 import {planPlace} from "./ai-place.mjs";
 import {addressText, factsText, isQuestion} from "./ai-project.mjs";
 import {fromPicture, layStage, readStage} from "./ai-stage.mjs";
-import {examples, understand} from "./ai-understand.mjs";
+import {understand} from "./ai-understand.mjs";
+import {suggestions} from "./ai-suggest.mjs";
+import {greeting} from "./start-season.mjs";
 import {inWords, manualHits} from "./ai-say.mjs";
 import {aboutDocument, documentTypes, imageTypes, isDocument, isImage, overview, passagesFor, passagesOf} from "./ai-document.mjs";
 import {plainText, richText} from "./ai-text.mjs";
@@ -26,6 +28,8 @@ const el = (tag, text = "", className = "") => { const node = document.createEle
 const raw = (tag, text, className = "") => { const node = el(tag, text, className); node.dataset.localized = ""; return node; };
 const said = (tag, text, className = "") => raw(tag, inWords(text), className);
 const button = (label, run, className = "", icon = null) => { const node = el("button", icon ? "" : label, className); node.type = "button"; if (icon) { attachIcon(node, icon); if (!/\bis-icon\b/.test(className)) node.append(el("span", label)); else { node.setAttribute("aria-label", label); node.title = label; } } node.addEventListener("click", run); return node; };
+/** Leads out of the conversation, to the manual or a place in the program: an arrow in front says so. */
+const link = (label, run, isName = false) => { const node = button("", run, "is-link"), text = isName ? raw("span", label) : el("span", label); attachIcon(node, "arrowOut"); node.append(text); return node; };
 const select = (entries, value, label, onChange) => { const node = document.createElement("select"); node.setAttribute("aria-label", localize(label)); for (const [id, text, name] of entries) node.append(new Option(name ? text : localize(text), id, false, String(id) === String(value))); node.dataset.localized = ""; node.addEventListener("change", () => onChange(node.value)); return node; };
 const svg = (parent, tag, attributes) => { const node = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value); parent.append(node); return node; };
 const shown = 6;
@@ -53,7 +57,7 @@ function miniPlan(facts, {news = [], moves = []} = {}) {
 /**
  * host: {facts(), allowed() (throws), desk: {program, lookOf, activeIds, replaceProgram, addPresetCue, openPreset, openCue, selectFixtures}, apply(kind, run) → {same(), undo()},
  *   placeItems(plan), addObjects(items), rename(list), group(list), renameCues(list), addDevices(options), reference(type), open(target), now(fixtureId),
- *   openScene(text), openCheck(), openHelp(chapter), openSettings(), openDevicePhoto(), openLibrary(), openProfile({files, text, manufacturer, model}), profiles(), request(name, body, {signal, onText}), learning, projectId(), live(), vision() → Promise<{supported, installed}>, aiReady() → Promise<boolean>, assertIdle()}
+ *   openScene(text), openCheck(), openHelp(chapter), openSettings(), openDevicePhoto(), openLibrary(), openProfile({files, text, manufacturer, model}), profiles(), request(name, body, {signal, onText}), learning, cloud() → name of the organisation what is learned is shared with or "", userName(), projectId(), live(), vision() → Promise<{supported, installed}>, aiReady() → Promise<boolean>, assertIdle()}
  */
 export function createAiHelper(root, host) {
   const panel = el("aside", "", "pgb-helper"), feed = el("div", "", "pgb-helper-feed"), form = el("form", "", "pgb-helper-form"), input = document.createElement("textarea"), send = button("Senden", () => {}, "lk-primary is-icon", "send");
@@ -86,7 +90,7 @@ export function createAiHelper(root, host) {
   const scroll = (always = true) => requestAnimationFrame(() => { if (always || stick) feed.scrollTop = feed.scrollHeight; });
   const bubble = (className = "") => { const node = el("div", "", `pgb-helper-said ${className}`); feed.append(node); while (feed.children.length > 60) feed.firstElementChild.remove(); if (!job && sent.length) requestAnimationFrame(() => { if (!job) placeBar(sent.at(-1)); }); scroll(); return node; };
   const reply = (text, ...rest) => { const node = bubble(); if (text) node.append(said("p", text)); node.append(...rest); scroll(); return node; };
-  const chips = entries => { const row = el("div", "", "pgb-helper-chips"); for (const [label, action, name] of entries) { const chip = button(name ? "" : label, action); if (name) { chip.textContent = label; chip.dataset.localized = ""; } row.append(chip); } return row; };
+  const chips = entries => { const row = el("div", "", "pgb-helper-chips"); for (const entry of entries) { if (entry instanceof Node) { row.append(entry); continue; } const [label, action, name] = entry; const chip = button(name ? "" : label, action); if (name) { chip.textContent = label; chip.dataset.localized = ""; } row.append(chip); } return row; };
   const fail = error => reply(error.message);
   const guard = action => async () => { try { await action(); } catch (error) { fail(error); } };
   const list = (rows, more = shown) => {
@@ -94,6 +98,7 @@ export function createAiHelper(root, host) {
     const draw = count => {
       box.replaceChildren(...rows.slice(0, count).map(row => {
         const item = el("li"), line = row.open ? button("", () => host.open(row.open)) : el("div");
+        if (row.open) attachIcon(line, "arrowOut");
         line.append(raw("b", row.general ? localize(row.label) : row.label), ...(row.detail ? [said("small", row.detail)] : []));
         item.append(line);
         return item;
@@ -103,15 +108,17 @@ export function createAiHelper(root, host) {
     draw(rows.length <= more + 2 ? rows.length : more);
     return box;
   };
-  /** Examples with names of the open project, so that each of them works. */
-  function samples() {
-    const facts = host.facts(), lamp = facts.fixtures.find(fixture => fixture.lamp), cue = facts.cues.find(({name}) => /predigt|sermon/i.test(name)) ?? facts.cues.find(({name}) => /\p{L}{4}/u.test(name)), pars = facts.fixtures.filter(({type}) => type === "led-par").length;
-    const swap = {"PAR 5": lamp?.name, "die Predigt": cue && `„${cue.name}“`, "the sermon": cue && `“${cue.name}”`, "6 PARs": pars ? `${Math.min(6, pars)} PARs` : null};
-    return examples.map(([, text]) => localize(text)).map(text => { for (const [from, to] of Object.entries(swap)) if (text.includes(from)) return to ? text.replace(from, to) : null; return text; }).filter(Boolean);
-  }
+  const seen = new Set();
+  let greeted = null;
+  /** Greets by name and offers other sentences every time; each of them fits the open project. */
   function welcome() {
-    const box = reply("Frag mich etwas zum Projekt oder sag, was du brauchst. Zum Beispiel:");
-    box.append(chips(samples().map(text => [text, () => { void handle(text); }, true])));
+    const [text, first] = greeting(new Date(), host.userName()), hello = text === "Gute Nacht" ? "Hallo" : text, offers = el("div");
+    const draw = () => offers.replaceChildren(chips([...suggestions(host.facts(), {language: uiLanguage, seen}).map(sentence => [sentence, () => { void handle(sentence); }, true]), other]));
+    const other = button("Andere Vorschläge", draw, "is-quiet", "refresh");
+    const box = greeted = bubble("is-welcome");
+    box.append(raw("h3", `${localize(hello)}${first ? ` ${first}` : ""}!`), el("p", "Frag mich etwas zum Projekt oder sag, was du brauchst. Zum Beispiel:"), offers);
+    draw();
+    scroll();
   }
   function reset() { if (job) { job.abort.abort(); finish(job); } run++; context = {}; last = null; docs = []; sent = []; drawFiles(); for (const timer of timers) clearInterval(timer); timers.clear(); feed.replaceChildren(); welcome(); }
 
@@ -140,7 +147,7 @@ export function createAiHelper(root, host) {
         };
         const undo = button("Rückgängig", back, "", "undo");
         last = {step, back};
-        foot.replaceChildren(el("span", "Übernommen.", "is-ok"), undo, ...(open || done?.open ? [button("Ansehen", () => host.open(done?.open ?? open))] : []), ...(done?.more ?? []));
+        foot.replaceChildren(el("span", "Übernommen.", "is-ok"), undo, ...(open || done?.open ? [link("Ansehen", () => host.open(done?.open ?? open))] : []), ...(done?.more ?? []));
         after?.(done);
         scroll();
       } catch (error) { note.textContent = error.message; }
@@ -263,7 +270,7 @@ export function createAiHelper(root, host) {
       stop();
       const title = name.value.trim() || localize("Effekt"), added = host.desk.addPresetCue({page: localize("Entwürfe"), name: title, preset: effectPreset(title, wish, this.uuids, host.desk.program)});
       context.cue = added.cue;
-      return {open: {kind: "cue", id: added.cue}, more: [button("In Design anpassen", () => host.open({kind: "preset", id: added.preset}))]};
+      return {open: {kind: "cue", id: added.cue}, more: [link("In Design anpassen", () => host.open({kind: "preset", id: added.preset}))]};
     }, after: () => reply("Der Cue liegt auf der Seite „Entwürfe“. Er ist noch nicht eingeschaltet.")});
   }
 
@@ -331,7 +338,7 @@ export function createAiHelper(root, host) {
   }
 
   function addFixture(sentence) {
-    const facts = host.facts(), types = typesIn(sentence)?.types ?? [], same = facts.fixtures.find(fixture => types.includes(fixture.type) && host.reference(fixture.id)), open = button("Gerät hinzufügen …", () => host.openLibrary());
+    const facts = host.facts(), types = typesIn(sentence)?.types ?? [], same = facts.fixtures.find(fixture => types.includes(fixture.type) && host.reference(fixture.id)), open = link("Gerät hinzufügen …", () => host.openLibrary());
     if (!same) { reply(facts.fixtures.length ? "Dieses Gerät gibt es im Projekt noch nicht. Wähle im Gerätekatalog das genaue Modell, damit Kanäle und Funktionen stimmen." : "Wähle im Gerätekatalog das genaue Modell, damit Kanäle und Funktionen stimmen.", open); return; }
     const device = host.reference(same.id), amount = Number(/(?<!\d)(\d{1,2})(?!\d)/.exec(sentence)?.[1] ?? 1);
     let count = Math.min(64, Math.max(1, amount)), universe = same.universe;
@@ -363,8 +370,8 @@ export function createAiHelper(root, host) {
     card.append(raw("h3", `${localize(symptomNames[symptom])}: ${fixture.name}${others.length ? localize(` und ${others.length} weitere`) : ""}`), said("small", `${addressText(fixture)}${fixture.mode ? ` · Modus ${fixture.mode}` : ""}`), el("p", "Ich prüfe zuerst, was im Projekt steht. Nach dem Rest frage ich dich."), done, current);
     let at = 0;
     const tick = (step, state, text) => { const row = el("li", "", `is-${state}`); row.append(el("b", step.title), said("small", text)); done.append(row); };
-    const finish = () => { current.replaceChildren(el("p", "Schön, dass es wieder geht."), ...(done.querySelector(".is-ask") ? [button("Als Störung festhalten", () => host.open({kind: "view", id: "fault"}))] : [])); scroll(); };
-    const openers = step => step.open ? [button({fixture: "Im Patch zeigen", cable: "Kabel zeigen", design: "In Design zeigen", test: "Gerätetest öffnen"}[step.open.kind] ?? "Öffnen", () => host.open(step.open))] : [];
+    const finish = () => { current.replaceChildren(el("p", "Schön, dass es wieder geht."), ...(done.querySelector(".is-ask") ? [link("Als Störung festhalten", () => host.open({kind: "view", id: "fault"}))] : [])); scroll(); };
+    const openers = step => step.open ? [link({fixture: "Im Patch zeigen", cable: "Kabel zeigen", design: "In Design zeigen", test: "Gerätetest öffnen"}[step.open.kind] ?? "Öffnen", () => host.open(step.open))] : [];
     function next() {
       while (at < steps.length && steps[at].state === "ok") { tick(steps[at], "ok", steps[at].text); at++; }
       const step = steps[at];
@@ -385,9 +392,9 @@ export function createAiHelper(root, host) {
   }
   async function picture(kind, given = null) {
     const state = await host.vision().catch(() => null);
-    if (!state?.supported) { reply("Die Bild-KI gibt es für diesen Computer nicht. Das Typenschild und die DMX-Anzeige lese ich trotzdem.", button("Typenschild oder DMX-Anzeige lesen …", () => host.openDevicePhoto())); return; }
+    if (!state?.supported) { reply("Die Bild-KI gibt es für diesen Computer nicht. Das Typenschild und die DMX-Anzeige lese ich trotzdem.", link("Typenschild oder DMX-Anzeige lesen …", () => host.openDevicePhoto())); return; }
     if (!state.installed) {
-      reply(`Dafür braucht PGB Light einmalig die Bild-KI (etwa ${(state.model.size / 1e9).toFixed(1).replace(".", uiLanguage === "en" ? "." : ",")} GB). Danach läuft sie ohne Internet auf diesem Computer.`, chips([["Bild-KI einrichten …", () => host.openSettings()], ...(kind === "device" ? [["Nur Typenschild oder DMX-Anzeige lesen …", () => host.openDevicePhoto()]] : [])]));
+      reply(`Dafür braucht PGB Light einmalig die Bild-KI (etwa ${(state.model.size / 1e9).toFixed(1).replace(".", uiLanguage === "en" ? "." : ",")} GB). Danach läuft sie ohne Internet auf diesem Computer.`, chips([link("Bild-KI einrichten …", () => host.openSettings()), ...(kind === "device" ? [link("Nur Typenschild oder DMX-Anzeige lesen …", () => host.openDevicePhoto())] : [])]));
       return;
     }
     const question = kind === "question" ? Object.assign(document.createElement("input"), {type: "text", maxLength: 500, placeholder: localize("Deine Frage zum Bild")}) : null;
@@ -407,12 +414,12 @@ export function createAiHelper(root, host) {
     const box = reply(given ? "Was möchtest du zu dem Bild wissen?" : kind === "stage" ? "Fotografiere die Bühne gerade von vorne." : "Wähle ein Foto oder nimm eines mit dem Handy auf.");
     if (question) box.append(question);
     if (given) { const go = button("Fragen", () => void look(given), "lk-primary"); box.append(go); question.addEventListener("keydown", event => { if (event.key === "Enter") { event.preventDefault(); go.click(); } }); question.focus(); }
-    else box.append(imagePicker(kind === "stage" ? "floorplan" : "nameplate", file => void look(file)));
+    else box.append(imagePicker(kind === "stage" ? "stage" : kind === "device" ? "nameplate" : "photo", file => void look(file)));
     scroll();
   }
   function seenDevice(answer) {
     const known = [answer.manufacturer, answer.model].filter(Boolean).join(" "), box = reply(answer.sure ? `Das ist vermutlich: ${localize(typeName(answer.type))}.` : `Ich bin nicht sicher. Es könnte sein: ${localize(typeName(answer.type))}.`);
-    box.append(raw("p", answer.description), ...(known ? [said("p", `Gelesen: ${known}. Vergleiche es mit dem Typenschild.`)] : []), chips([["Im Gerätekatalog suchen …", () => host.openLibrary(known)], ["Typenschild genau lesen …", () => host.openDevicePhoto()]]));
+    box.append(raw("p", answer.description), ...(known ? [said("p", `Gelesen: ${known}. Vergleiche es mit dem Typenschild.`)] : []), chips([link("Im Gerätekatalog suchen …", () => host.openLibrary(known)), link("Typenschild genau lesen …", () => host.openDevicePhoto())]));
     scroll();
   }
 
@@ -457,7 +464,7 @@ export function createAiHelper(root, host) {
     box.append(...hints([about.odd.length && `Prüfe den Modus: ${about.odd.slice(0, 4).map(({name}) => name).join(", ")} ist mit ${about.odd[0].channels} Kanälen gepatcht. Diese Zahl finde ich in der Datei nicht.`, doc.cut && "Die Datei ist sehr lang. Ich habe nur den Anfang gelesen."]),
       el("p", "Deine Fragen gehen jetzt an diese Datei. Entferne sie unten, um wieder nach dem Projekt zu fragen."),
       chips([["Zusammenfassen", () => void askAbout("Fasse die Datei kurz zusammen.", doc)], ...(about.modes.length || names.length || about.profiles.length ? [["DMX-Tabelle zeigen", () => void askAbout("Zeig mir die DMX-Tabelle: Welche Modi gibt es und was macht jeder Kanal?", doc)], ["Adresse einstellen", () => void askAbout("Wie stelle ich die DMX-Adresse und den DMX-Modus ein?", doc)], ["Geräteprofil erstellen …", () => profileFrom(doc)]] : []),
-        ...(names.length ? [["In Design auswählen", () => host.open({kind: "design", ids: about.fixtures.map(({id}) => id)})]] : [])]));
+        ...(names.length ? [link("In Design auswählen", () => host.open({kind: "design", ids: about.fixtures.map(({id}) => id)}))] : [])]));
     scroll();
   }
   /** Button below a file: the question appears like a typed one and can be changed. */
@@ -488,7 +495,7 @@ export function createAiHelper(root, host) {
     if (ready) {
       const box = await write("read", {question: whole ? localize("Fasse diese Datei kurz zusammen: Was für ein Gerät oder Thema ist es, welche DMX-Modi gibt es, was muss man beim Anschließen und bei der Sicherheit beachten?") : question, before: whole ? "" : before, passages: found}, record, whole ? "Ich schreibe die Zusammenfassung …" : "Ich lese die Stellen und schreibe die Antwort …");
       if (whole) { if (found.length < passages.length) box.append(el("small", "Aus den wichtigsten Teilen der Datei, nicht aus jeder Seite.", "pgb-helper-ai")); } else box.append(places(found));
-    } else if (whole) reply("Zum Zusammenfassen brauche ich die eingebaute KI. Du kannst sie unter Einstellungen → KI laden. Während der DMX-Ausgabe pausiert sie.", button("Einstellungen öffnen", () => host.openSettings()));
+    } else if (whole) reply("Zum Zusammenfassen brauche ich die eingebaute KI. Du kannst sie unter Einstellungen → KI laden. Während der DMX-Ausgabe pausiert sie.", link("Einstellungen öffnen", () => host.openSettings()));
     else {
       const box = reply("Das steht dazu in der Datei:");
       box.append(places(found.slice(0, 3), true), el("small", "Mit der eingebauten KI fasse ich die Stellen als Antwort zusammen. Du kannst sie unter Einstellungen → KI laden. Während der DMX-Ausgabe pausiert sie.", "pgb-helper-ai"));
@@ -603,10 +610,10 @@ export function createAiHelper(root, host) {
       context.answer = answer;
       if (answer.cue) context.cue = answer.cue;
       const box = reply(answer.text, ...(answer.rows.length ? [list(answer.rows)] : [])), buttons = [];
-      if (answer.fixtures?.length) buttons.push(["In Design auswählen", () => host.open({kind: "design", ids: answer.fixtures.map(({id}) => id)})]);
-      if (answer.universe) buttons.push(["Universum öffnen", () => host.open({kind: "universe", id: answer.universe})]);
-      if (answer.open) buttons.push(["Öffnen", () => host.open(answer.open)]);
-      if (answer.openFirst) buttons.unshift(["Öffnen", () => host.open(answer.openFirst)]);
+      if (answer.fixtures?.length) buttons.push(link("In Design auswählen", () => host.open({kind: "design", ids: answer.fixtures.map(({id}) => id)})));
+      if (answer.universe) buttons.push(link("Universum öffnen", () => host.open({kind: "universe", id: answer.universe})));
+      if (answer.open) buttons.push(link("Öffnen", () => host.open(answer.open)));
+      if (answer.openFirst) buttons.unshift(link("Öffnen", () => host.open(answer.openFirst)));
       if (buttons.length) box.append(chips(buttons));
       scroll();
     },
@@ -628,8 +635,8 @@ export function createAiHelper(root, host) {
       const box = reply("Welchen Cue soll ich ändern?"), pick = select([["", "Cue wählen …"], ...all.map(cue => [cue.id, `${cue.name}${cue.page ? ` · ${cue.page.name}` : ""}`, true])], "", "Cue", id => { if (id) { pick.disabled = true; look({change, only, cue: all.find(cue => cue.id === id)}); } });
       box.append(pick);
     },
-    switch: ({cue}) => reply("Licht schaltest immer du selbst. Ich zeige dir nur die Stelle.", button(cue ? "Cue zeigen" : "Live öffnen", () => host.open(cue ? {kind: "cue", id: cue.id} : {kind: "view", id: "live"}))),
-    delete: ({fixtures, cue}) => reply("Löschen musst du selbst. Ich zeige dir die Stelle.", button("Öffnen", () => host.open(cue ? {kind: "cue", id: cue.id} : fixtures.length ? {kind: "fixture", id: fixtures[0].id} : {kind: "view", id: "stage"})))
+    switch: ({cue}) => reply("Licht schaltest immer du selbst. Ich zeige dir nur die Stelle.", link(cue ? "Cue zeigen" : "Live öffnen", () => host.open(cue ? {kind: "cue", id: cue.id} : {kind: "view", id: "live"}))),
+    delete: ({fixtures, cue}) => reply("Löschen musst du selbst. Ich zeige dir die Stelle.", link("Öffnen", () => host.open(cue ? {kind: "cue", id: cue.id} : fixtures.length ? {kind: "fixture", id: fixtures[0].id} : {kind: "view", id: "stage"})))
   };
   /* ---------- own messages can be changed ---------- */
   function message(text) {
@@ -698,7 +705,7 @@ export function createAiHelper(root, host) {
     if (ready) {
       try {
         // A question goes straight to the answer; anything else is first turned into a command, if it is one.
-        const asks = isQuestion(text), {kind, sentence} = asks ? {kind: "question"} : await thinking(options => host.request("intent", {text, again: record.again === true, fixtures: facts.fixtures.map(({name}) => name), cues: facts.cues.map(({name}) => name), objects: [...new Set(facts.overlays.map(({name}) => name))]}, options), `Ich überlege, was du mit „${text.length > 60 ? `${text.slice(0, 57)}…` : text}“ meinst …`);
+        const asks = isQuestion(text), {kind, sentence} = asks ? {kind: "question"} : await thinking(options => host.request("intent", {text, again: record.again === true, examples: learning.examples(text), fixtures: facts.fixtures.map(({name}) => name), cues: facts.cues.map(({name}) => name), objects: [...new Set(facts.overlays.map(({name}) => name))]}, options), `Ich überlege, was du mit „${text.length > 60 ? `${text.slice(0, 57)}…` : text}“ meinst …`);
         if (!["question", "other"].includes(kind) && sentence) {
           const again = understand(sentence, facts, context);
           if (again.intent && !["answer", "switch", "delete"].includes(again.intent)) {
@@ -712,13 +719,13 @@ export function createAiHelper(root, host) {
         step(`Ich sehe in deinem Projekt nach: ${some(facts.fixtures.length, "ein Gerät", "Geräte")}, ${some(facts.cues.length, "ein Cue", "Cues")}, ${some(facts.overlays.length, "ein Objekt", "Objekte")}.`);
         if (hits.length) step(`Im Handbuch passt das Kapitel „${hits[0].chapterTitle}“.`);
         const box = await write("ask", {text, facts: factsText(text, facts), manual: hits.map(hit => `${hit.title}: ${hit.text}`).join("\n\n")}, record, "Ich schreibe die Antwort …");
-        if (hits.length) box.append(chips([[hits[0].chapterTitle, () => host.openHelp(hits[0].chapter), true]]));
+        if (hits.length) box.append(chips([link(`${localize("Im Handbuch")}: ${hits[0].chapterTitle}`, () => host.openHelp(hits[0].chapter), true)]));
         return;
       } catch (error) { if (error.gone) throw error; trouble = error.message; }
     }
     if (hits.length) {
       const box = reply(trouble || "Das steht dazu im Handbuch:");
-      box.append(...hits.slice(0, 2).map(hit => { const part = el("div", "", "pgb-helper-manual"); part.append(raw("b", hit.title), raw("p", hit.text.length > 320 ? `${hit.text.slice(0, 320).replace(/\s\S*$/, "")} …` : hit.text), button("Im Handbuch lesen", () => host.openHelp(hit.chapter))); return part; }));
+      box.append(...hits.slice(0, 2).map(hit => { const part = el("div", "", "pgb-helper-manual"); part.append(raw("b", hit.title), raw("p", hit.text.length > 320 ? `${hit.text.slice(0, 320).replace(/\s\S*$/, "")} …` : hit.text), link("Im Handbuch lesen", () => host.openHelp(hit.chapter))); return part; }));
     } else reply(trouble || "Das habe ich nicht verstanden. Schreib es bitte anders, zum Beispiel so:", chips(samples().slice(0, 4).map(example => [example, () => void handle(example), true])));
     if (!ready && !trouble) feed.lastElementChild.append(el("small", "Mit der eingebauten KI verstehe ich mehr. Du kannst sie unter Einstellungen → KI laden.", "pgb-helper-ai"));
     scroll();
@@ -773,7 +780,7 @@ export function createAiHelper(root, host) {
     const cancel = button("Abbrechen", () => { card.remove(); input.focus({preventScroll: true}); }), go = button(learning.on ? "Merken und neu versuchen" : "Neu versuchen", () => {}, "lk-primary");
     go.type = "submit";
     foot.append(go, cancel);
-    card.append(el("h3", "Was war nicht gut?"), row, label, note, foot, el("small", learning.on ? "Bleibt auf diesem Computer. Unter Einstellungen → KI kannst du es ansehen und löschen." : "Lernen aus Feedback ist unter Einstellungen → KI ausgeschaltet.", "pgb-helper-ai"));
+    card.append(el("h3", "Was war nicht gut?"), row, label, note, foot, el("small", learning.on ? host.cloud() ? "Wird in der Cloud eurer Organisation gespeichert und hilft allen im Team. Schreibe nichts Vertrauliches hinein. Unter Einstellungen → KI kannst du es ansehen und löschen." : "Bleibt auf diesem Computer. Unter Einstellungen → KI kannst du es ansehen und löschen." : "Lernen aus Feedback ist unter Einstellungen → KI ausgeschaltet.", "pgb-helper-ai"));
     card.addEventListener("submit", event => {
       event.preventDefault();
       const text = field.value.trim();
@@ -809,7 +816,7 @@ export function createAiHelper(root, host) {
   panel.addEventListener("keydown", event => { event.stopPropagation(); if (event.key === "Escape") { event.preventDefault(); if (job) stop(); else hide(); } });
   function hide() { if (panel.hidden) return; panel.hidden = true; root.dataset.helper = "false"; api.onToggle?.(false); opener?.focus?.({preventScroll: true}); opener = null; }
   const api = {
-    open(text = "") { opener ??= document.activeElement; if (!feed.childElementCount) welcome(); panel.hidden = false; root.dataset.helper = "true"; api.onToggle?.(true); if (text) void handle(text); input.focus({preventScroll: true}); scroll(); },
+    open(text = "") { opener ??= document.activeElement; if (!feed.childElementCount) welcome(); else if (panel.hidden && greeted && feed.children.length === 1 && feed.firstElementChild === greeted) { feed.replaceChildren(); welcome(); } panel.hidden = false; root.dataset.helper = "true"; api.onToggle?.(true); if (text) void handle(text); input.focus({preventScroll: true}); scroll(); },
     toggle() { if (panel.hidden) api.open(); else hide(); },
     close: hide, get shown() { return !panel.hidden; },
     /** Another project was opened: proposals of the one before must not reach it. */

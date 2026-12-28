@@ -1,7 +1,7 @@
 import {localize} from "./i18n.mjs";
 import {attachIcon} from "./icons.mjs";
 import {button, el, field, hex, iconButton, read, rgb, slider} from "./lightkey-ui.mjs";
-import {colorRing, dialMenu, levelBar, positionDial, rangeScale} from "./desk-dials.mjs";
+import {colorRing, dialMenu, headPicture, levelBar, positionDial, rangeScale} from "./desk-dials.mjs";
 import {headAngle, headPan, nearestTurn} from "./desk-geometry.mjs";
 import {fanValues} from "./lightkey-effects.mjs";
 import {channelTopic, rangeTile, tilePicture} from "./desk-tiles.mjs";
@@ -215,8 +215,9 @@ export function createDesign({engine, getProgram, selection, cellsOf, modeOf, st
       input.setAttribute("aria-label", `${name} °`);
       input.addEventListener("change", () => { if (Number.isFinite(input.valueAsNumber)) only(input.valueAsNumber * Math.PI / 180); });
       input.addEventListener("keydown", event => { event.stopPropagation(); if (event.key === "Enter") input.blur(); });
-      wrap.append(el("small", name), scale.node, input);
-      return {wrap, show(value) { scale.set(value, limit[key]); const text = String(Math.round(value * 1800 / Math.PI) / 10); if (document.activeElement !== input && input.value !== text) input.value = text; }};
+      const picture = headPicture(key);
+      wrap.append(picture.node, el("small", name), scale.node, input);
+      return {wrap, show(value, view) { picture.set(value, view); scale.set(value, limit[key]); const text = String(Math.round(value * 1800 / Math.PI) / 10); if (document.activeElement !== input && input.value !== text) input.value = text; }};
     };
     const pan = axis("Pan", "pan"), tilt = axis("Tilt", "tilt"), quick = el("div", "", "dk-position-quick");
     const half = button("180°", () => dial.put(dial.value.pan > 0 ? dial.value.pan - Math.PI : dial.value.pan + Math.PI, dial.value.tilt)), flip = button("Kippen", () => dial.put(dial.value.pan, -dial.value.tilt)), home = button("Mitte", () => dial.put(0, 0));
@@ -238,8 +239,11 @@ export function createDesign({engine, getProgram, selection, cellsOf, modeOf, st
     part.dial = dial;
     part.tick = () => {
       const value = {pan: now("PanTilt", "pan") ?? 0, tilt: now("PanTilt", "tilt") ?? Math.PI / 2}, item = stageItem(first);
-      dial.set(value, {home: item?.home, flip: item?.flip});
-      pan.show(value.pan); tilt.show(value.tilt);
+      // Where the other chosen heads point, as small dots.
+      const others = able("PanTilt").slice(1, 40).map(uuid => { const place = stageItem(uuid), at = values[uuid]; return {pan: at?.pan ?? 0, tilt: at?.tilt ?? Math.PI / 2, home: place?.home, flip: Boolean(place?.flip)}; });
+      dial.set(value, {home: item?.home, flip: item?.flip, others});
+      const view = {hanging: info.tiltZero < 0, home: item?.home, sense: item?.flip ? 1 : -1};
+      pan.show(value.pan, view); tilt.show(value.tilt, view);
     };
   }
   const aimMenu = () => aims.map(([key, name]) => [name, () => { aim = key; for (const node of strip.querySelectorAll(".dk-aims")) node.setAttribute("aria-pressed", String(aim !== "home")); }, {icon: aim === key ? "check" : null, gap: true, disabled: able("PanTilt").length < 2 && key !== "home"}]);

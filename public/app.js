@@ -60,7 +60,7 @@ import {mountStreamDeck} from "./streamdeck.mjs";
 import {mountHelp} from "./help.mjs";
 import {mountAppLock,liveViews,liveRoutes} from "./app-lock.mjs";
 import {mountProjectLibrary} from "./project-library.mjs";
-import {demoShow} from "./demo-show.mjs";
+import {demoList,demoProjectOf} from "./demo-shows.mjs";
 import {mountSettings} from "./settings-window.mjs";
 import {beamAngles,createStageView,fixtureHeight} from "./stage-view.mjs";
 import {cableEnds,documentedWatts,normalizeCablePlan,prunePlan} from "./cable-plan.mjs";
@@ -4324,7 +4324,24 @@ function openFromHelper({kind,id,ids,index}) {
 }
 const manualText=uiLanguage==="en" ? "/handbuch/help-content-en.mjs" : "/handbuch/help-content-de.mjs";
 const learning=createLearning({read:()=>localStorage.getItem(learnKey),write:value=>localStorage.setItem(learnKey,value)});
-mountLearning(field("learning-settings"),learning);
+const learnedCloud={organization:"",stored:false,at:0,error:""},learnedShown=mountLearning(field("learning-settings"),learning,{cloud:()=>learnedCloud,signIn:()=>showView("cloud"),sync:()=>syncLearned()});
+let learnedWork=null,learnedTimer=0,learnedSent="";
+/** Joins what the AI helper learned with the list of the organisation. Without a sign-in nothing leaves this computer. */
+function syncLearned() {
+  if (!learning.cloud) { Object.assign(learnedCloud,{organization:"",stored:false,error:""}); learnedShown.refresh(); return Promise.resolve(); }
+  return learnedWork ??= (async()=>{
+    try {
+      const answer=await localPost("/firebase/plan",{action:"learned",plan:learning.shared()},45000);
+      Object.assign(learnedCloud,{organization:answer.signedIn ? answer.organization : "",stored:answer.stored===true,at:Date.now(),error:""});
+      if (answer.signedIn && learning.cloud) { learning.join(answer); if (answer.stored) learnedSent=JSON.stringify(learning.shared()); }
+    } catch(error) { learnedCloud.error=error.message; }
+    learnedWork=null;
+    learnedShown.refresh();
+  })();
+}
+learning.onChange(()=>{ if (JSON.stringify(learning.shared())===learnedSent) return; clearTimeout(learnedTimer); learnedTimer=setTimeout(()=>void syncLearned(),2500); });
+setTimeout(()=>void syncLearned(),12000);
+setInterval(()=>void syncLearned(),5*60000);
 /** Requests of the AI helper: they can be stopped, and answers arrive while they are written (onText). */
 async function helperRequest(name,body,{signal,onText}={}) {
   const response=await fetch("/ai-tools/"+name,{method:"POST",headers:{"X-Lichtpult-Key":dmxKey,"Content-Type":"application/json"},body:JSON.stringify(body),signal:AbortSignal.any([...(signal?[signal]:[]),AbortSignal.timeout(900000)])})
@@ -4394,7 +4411,7 @@ aiHelper=createAiHelper(root,{
   openScene:text=>openSceneDraft(text),openCheck:()=>void aiDialogs.openCheck({findings:checkProject(state),open:openCheckResult}),openHelp,
   openSettings:()=>openSettings("ai"),openDevicePhoto:()=>field("ai-device").click(),openLibrary:search=>library.open(search ? {page:"library",search} : {page:"add"}),
   openProfile:start=>library.open({page:"ai",start}),profiles:()=>library.getProfiles(),
-  request:helperRequest,learning,projectId:()=>state.showId ?? "",live:()=>Boolean(session || busy),vision:()=>localPost("/ai/vision/status",{},5000),
+  request:helperRequest,learning,cloud:()=>learnedCloud.stored ? learnedCloud.organization : "",userName,projectId:()=>state.showId ?? "",live:()=>Boolean(session || busy),vision:()=>localPost("/ai/vision/status",{},5000),
   aiReady:()=>session || busy ? Promise.resolve(false) : localPost("/ai/builtin/status",{},5000).then(answer=>answer.installed===true,()=>false),
   assertIdle:(text="Während der DMX-Ausgabe werden keine Bilder ausgewertet. Schalte dafür unter DMX-Ausgabe die Ausgabe kurz aus.")=>{ if (session || busy) throw Error(text); },
   manual:()=>import(manualText).then(module=>module.default,()=>null)
@@ -4495,10 +4512,11 @@ projectLibrary=mountProjectLibrary(field("start-content"),{
   getProject:projectSnapshot,
   applyProject:openLibraryProject,
   emptyProject:()=>ensureShowIds(defaults()),
-  async demoProject() {
+  demos:demoList,
+  async demoProject(id) {
     const response=await fetch("/demo-geraete.json");
     if (!response.ok) throw Error("Die Geräte des Demo-Projekts fehlen in dieser Installation.");
-    return JSON.parse(JSON.stringify(demoShow((await response.json()).profiles)));
+    return JSON.parse(JSON.stringify(demoProjectOf(id,(await response.json()).profiles)));
   },
   async buildService() {
     const response=await fetch("/vorlagen/gottesdienst.lightkeyproj",{cache:"no-store"});

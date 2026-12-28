@@ -11,7 +11,9 @@ const activeKey = "pgb-light-library-active", closedKey = "pgb-light-library-clo
 const amounts = [6, 12, 24, 0];
 const count = value => Array.isArray(value) ? value.length : value && typeof value === "object" ? Object.keys(value).length : 0;
 const isEmpty = project => !count(project.fixtures) && !count(project.cues) && !count(project.lightkey?.cues) && !count(project.lightkey?.presets);
-const symbolOf = kind => kind === "template" ? "church" : kind === "demo" ? "sparkles" : "projects";
+const symbolOf = kind => kind === "template" ? "church" : kind.startsWith("demo") ? "sparkles" : "projects";
+/** Kind a demo project is stored with. */
+const demoKind = id => id === "template" ? "template" : id === "gemeinde" ? "demo" : `demo-${id}`;
 
 function element(tag, text = "", className = "") {
   const node = document.createElement(tag);
@@ -27,7 +29,7 @@ const readActive = () => readStore(activeKey), writeActive = id => writeStore(ac
 /**
  * host: container element. Callbacks from the app:
  *  getProject() current project (plain object), applyProject(project) loads one,
- *  emptyProject(name), demoProject(), buildService() imports the Lightkey template into the
+ *  emptyProject(name), demos: list of the demo projects, demoProject(id), buildService() imports the Lightkey template into the
  *  current (empty) project, importLightkey(bytes, name) another .lightkeyproj, readProject(value) checks a project file (null = not one),
  *  away() a project from the offline workspace is on the desk (this list is not in charge then),
  *  blocked() reason why switching is not possible right now ("" = ok), picture() small picture of the stage or null,
@@ -39,7 +41,7 @@ const readActive = () => readStore(activeKey), writeActive = id => writeStore(ac
 function openedBefore() {
   try { const before = sessionStorage.getItem("pgb-light-opened") === "1"; sessionStorage.setItem("pgb-light-opened", "1"); return before; } catch { return false; }
 }
-export function mountProjectLibrary(host, {request, getProject, applyProject, emptyProject, demoProject, buildService, importLightkey, readProject, blocked, away = () => false,
+export function mountProjectLibrary(host, {request, getProject, applyProject, emptyProject, demos: offered = [], demoProject, buildService, importLightkey, readProject, blocked, away = () => false,
   picture, lightsOn, lightsOff, onClosed, form, userName = () => "", openLive, openSettings, openHelp, status, version = ""}) {
   // Right after the start the app can be busy for a while (loading the AI, for example). What changes nothing twice is simply asked again.
   const repeatable = new Set(["list", "read", "touch"]);
@@ -208,13 +210,13 @@ export function mountProjectLibrary(host, {request, getProject, applyProject, em
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   }
 
-  async function createDemo() {
+  async function createDemo({id, name, fixtures}) {
     guard();
-    const existing = projects.find(item => item.kind === "demo");
+    const kind = demoKind(id), existing = projects.find(item => item.kind === kind);
     if (existing) return open(existing.id);
     await saveCurrent();
-    await createFrom(await demoProject(), {name: "Demo-Projekt", kind: "demo"});
-    status("Demo-Projekt angelegt: 25 Geräte, Effekte und drei Live-Seiten zum Ausprobieren.");
+    await createFrom(await demoProject(id), {name: localize(name), kind});
+    status(`Demo-Projekt „${localize(name)}“ angelegt: ${fixtures} Geräte zum Ausprobieren.`);
     enter();
   }
 
@@ -347,9 +349,9 @@ export function mountProjectLibrary(host, {request, getProject, applyProject, em
     if (record?.locked) { const badge = attachIcon(element("i", "", "pgb-start-lock"), "lock"); badge.title = localize("Schreibgeschützt"); view.append(badge); }
     const name = named("strong", entry.name), detail = element("span", "", "pgb-start-meta");
     if (running) detail.append(element("em", "Geöffnet"));
-    else detail.textContent = record ? when(record.opened) : entry.text;
+    else detail.textContent = record && !entry.demo ? when(record.opened) : entry.text;
     card.append(view, name, detail);
-    card.title = record ? [entry.name, localize(contents(record)), `${localize("Geändert")}: ${dateFormat.format(record.edited)}`].join("\n") : "";
+    card.title = entry.demo ? [entry.name, localize(entry.about), entry.text].join("\n") : record ? [entry.name, localize(contents(record)), `${localize("Geändert")}: ${dateFormat.format(record.edited)}`].join("\n") : "";
     card.addEventListener("pointerdown", event => { if (event.pointerType !== "touch") choose(entry.key, true); });
     card.addEventListener("click", event => { if (event.pointerType === "touch") void start(entry); else choose(entry.key, true); });
     card.addEventListener("dblclick", () => void start(entry));
@@ -381,12 +383,16 @@ export function mountProjectLibrary(host, {request, getProject, applyProject, em
   function renderShelf() {
     greet();
     const recent = amount ? projects.slice(0, amount) : projects;
-    const shown = recent.map(record => ({key: record.id, record, kind: record.kind, name: record.name, picture: record.picture}));
-    // The demos stay on offer until they are part of the list themselves.
+    const pictureOf = id => `/projekt-${id === "gemeinde" ? "demo" : id === "template" ? "gottesdienst" : id}.jpg`, madeFor = kind => offered.find(demo => demoKind(demo.id) === kind);
+    const shown = recent.map(record => ({key: record.id, record, kind: record.kind, name: record.name, picture: record.picture || (madeFor(record.kind) ? pictureOf(madeFor(record.kind).id) : "")}));
+    // The demo projects always stay together below, also those that were opened and are among the last used.
     const demos = [
-      {key: "new-demo", kind: "demo", name: localize("Demo-Projekt"), picture: "/projekt-demo.jpg", text: "25 Geräte, Effekte und drei Live-Seiten", make: createDemo},
-      {key: "new-template", kind: "template", name: localize("Gottesdienst"), picture: "/projekt-gottesdienst.jpg", text: "Aus der Lightkey-Datei, schreibgeschützt", make: createService}
-    ].filter(demo => !projects.some(record => record.kind === demo.kind));
+      ...offered.map(demo => {
+        const kind = demoKind(demo.id), record = projects.find(item => item.kind === kind) ?? null;
+        return {key: `demo:${demo.id}`, demo: true, kind, record, name: record?.name ?? localize(demo.name), picture: record?.picture || pictureOf(demo.id), text: `${localize(demo.size)} · ${localize(`${record?.fixtures ?? demo.fixtures} Geräte`)}`,
+          about: demo.text, make: demo.id === "template" ? createService : () => createDemo(demo)};
+      })
+    ];
     entries = [...shown, ...demos];
     const parts = [];
     if (projects.length) {

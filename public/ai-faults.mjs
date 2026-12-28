@@ -14,7 +14,7 @@ const symptoms = [
   ["dark", /leuchte\w* nicht|kein licht|bleib\w* (?:dunkel|aus)|ist (?:dunkel|aus|tot|kaputt|defekt)|sind (?:dunkel|aus|tot|kaputt|defekt)|geht nicht|gehen nicht|reagier\w* nicht|funktionier\w* nicht|ohne licht|kaputt|defekt|ausgefallen|(?:is|are) (?:[a-z0-9 ]+ )?dark(?![a-z])|(?:warum|wieso) .*(?:dunkel|aus)$|(?:no|without) light|stays? dark|not (?:work\w*|light(?:ing)? up|turn on)|does ?n.?t (?:work|light|turn on)|dead|broken/]
 ];
 /** What is wrong according to the sentence: id of the symptom, or null. */
-export const symptomIn = sentence => symptoms.find(([, words]) => words.test(plain(sentence).replace(/[?!. ]+$/, "")))?.[0] ?? null;
+export const symptomIn = sentence => /(?:flacker|blink|flicker)\w* (?:wie|like) /.test(plain(sentence)) ? null : symptoms.find(([, words]) => words.test(plain(sentence).replace(/[?!. ]+$/, "")))?.[0] ?? null;
 export const symptomNames = Object.freeze({dark: "Leuchtet nicht", color: "Falsche Farbe", flicker: "Flackert", move: "Bewegt sich nicht richtig", wrong: "Reagiert falsch", always: "Geht nicht aus"});
 export const symptomIds = Object.keys(symptomNames);
 

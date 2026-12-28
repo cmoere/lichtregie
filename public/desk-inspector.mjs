@@ -25,6 +25,8 @@ export const closeContextMenu = () => openedMenu?.();
  * the user), gap (room for an icon), key (text at the right), combo (shortcut such as "Primary+Shift+D"), checked,
  * sub (entries of a menu that opens at the side, or a function that returns them).
  */
+let byKeyboard = false;
+if (globalThis.document) { document.addEventListener("keydown", () => { byKeyboard = true; }, true); document.addEventListener("pointerdown", () => { byKeyboard = false; }, true); }
 export function openContextMenu(host, event, entries, {onClose = null, onSide = null} = {}) {
   event.preventDefault();
   event.stopPropagation();
@@ -38,6 +40,10 @@ export function openContextMenu(host, event, entries, {onClose = null, onSide = 
   function build(list, level) {
     const menu = el("div", "", "lk-menu lk-context");
     menu.setAttribute("role", "menu");
+    menu.tabIndex = -1;
+    // One entry is marked, never two: the pointer takes the mark along, and outside the menu there is none.
+    menu.addEventListener("pointermove", move => { if (move.pointerType === "touch") return; const node = move.target.closest("button:not(:disabled)"); if (node ? node !== document.activeElement : menu.contains(document.activeElement)) (node ?? menu).focus({preventScroll: true}); });
+    menu.addEventListener("pointerleave", () => { if (menus.at(-1) === menu && menu.contains(document.activeElement)) menu.focus({preventScroll: true}); });
     const usable = list.filter(entry => entry !== false && entry !== undefined);
     for (const entry of usable) {
       if (!entry) { if (menu.lastChild && menu.lastChild.tagName !== "HR") menu.append(document.createElement("hr")); continue; }
@@ -93,7 +99,8 @@ export function openContextMenu(host, event, entries, {onClose = null, onSide = 
   openedMenu = close;
   document.addEventListener("pointerdown", outside, true);
   addEventListener("blur", close);
-  first.querySelector("button:not(:disabled)")?.focus({preventScroll: true});
+  // Opened with the keyboard: the first entry is ready. With the mouse nothing is marked yet.
+  (byKeyboard ? first.querySelector("button:not(:disabled)") ?? first : first).focus({preventScroll: true});
   return close;
 }
 

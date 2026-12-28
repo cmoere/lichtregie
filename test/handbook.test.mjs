@@ -3,6 +3,7 @@ import {readFile} from "node:fs/promises";
 import {test} from "node:test";
 import german from "../public/handbuch/help-content-de.mjs";
 import english from "../public/handbuch/help-content-en.mjs";
+import {bilingual,pictures as between} from "../public/handbuch/help-pictures.mjs";
 
 test("Das Handbuch verwendet dieselben Kapitel-Links und vorhandene Bilder in beiden Sprachen",async()=>{
   const ids = german.chapters.map(({id})=>id);
@@ -25,4 +26,25 @@ test("Das Handbuch verwendet dieselben Kapitel-Links und vorhandene Bilder in be
     const data = await readFile(new URL(`../public/handbuch/help-media/${file}.webp`,import.meta.url));
     assert.equal(data.toString("ascii",8,12),"WEBP");
   }
+});
+
+test("Bilder zwischen den Abschnitten: Platz, Beschriftung und Datei in beiden Sprachen",async()=>{
+  const files = [...bilingual];
+  for (const [id,places] of Object.entries(between)) {
+    for (const edition of [german,english]) {
+      const chapter = edition.chapters.find(item=>item.id===id);
+      for (const index of Object.keys(places)) assert.ok(chapter.sections[index],`${id} ${index}`);
+    }
+    for (const list of Object.values(places)) for (const [file,size,de,en] of list) {
+      assert.match(file,/^[a-z0-9-]+$/);
+      assert.ok(["small","wide"].includes(size) && de && en && de !== en,file);
+      files.push(file);
+    }
+  }
+  assert.ok(files.length >= 30);
+  for (const file of files) for (const name of [file,`${file}-en`]) {
+    const data = await readFile(new URL(`../public/handbuch/help-media/${name}.webp`,import.meta.url));
+    assert.equal(data.toString("ascii",8,12),"WEBP",name);
+  }
+  for (const chapter of german.chapters) assert.equal(english.chapters.find(({id})=>id===chapter.id).sections.length,chapter.sections.length,chapter.id);
 });

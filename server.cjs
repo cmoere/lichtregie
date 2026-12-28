@@ -92,18 +92,18 @@ const scripts = ["ask-dialog", "show-model", "patch-model", "universe-output", "
   "login-light-test","daily-light-test","daily-test-history","daily-test-report",
   "commands", "keyboard-settings", "programmer-command", "show-project", "remote-workspace", "show-merge",
   "music-model", "music-audio", "music-engine", "music-workspace", "timecode", "ltc-worklet", "i18n", "safety-guide", "safety-procedures",
-  "demo-show", "ai-words", "ai-project", "ai-faults", "ai-look", "ai-stage", "ai-place", "ai-effect", "ai-names", "ai-understand", "ai-say", "ai-document", "ai-learn", "ai-learn-settings", "ai-text", "ai-helper", "ai-notice", "vision-ai", "desk-dress", "desk-model-kit", "desk-models-new", "desk-models-versions", "model-picture", "object-versions", "start-season", "settings-window", "protocol-model", "protocol-workspace", "lucide-icons", "update-settings", "lightkey-archive", "lightkey-import", "lightkey-engine", "lightkey-workspace", "desk-convert", "desk-edit", "documented-ranges", "auto-output", "page-windows", "desk-inspector", "desk-geometry", "menu-bar", "live-window", "menu-keys", "cue-list", "cable-plan", "cable-plugs", "cable-stock", "device-plugs", "change-log", "change-watch", "cable-ways", "cable-view", "login-name", "solid", "desk-models", "desk-models-more", "desk-model-sizes", "model-mesh", "model-outline", "desk-list", "desk-stage", "desk-stage3d", "desk-space", "desk-figures", "desk-dials", "desk-design", "desk-live", "desk-tiles", "desk-effects", "desk-curves", "desk-effect-editor", "desk-bodies", "desk-objects", "desk-stage-tools", "desk-inputs", "effect-curves", "lightkey-native", "lightkey-control", "lightkey-effects", "lightkey-fixtures", "lightkey-palette", "lightkey-ui", "lightkey-controls", "streamdeck", "streamdeck-model", "streamdeck-hid", "help", "app-lock", "builtin-ai", "fixture-type-icons", "fixture-catalogue-worker", "manufacturers", "inspection-page", "inspection-controls", "protocol-photos", "scan-qr", "language-flags", "project-library", "stage-view", "room-model", "room-props", "stage-share", "qr-code", "three", "print-stand", "eyedropper", "history", "ambient", "ambient-colors"];
+  "demo-show", "demo-shows", "ai-words", "ai-project", "ai-faults", "ai-look", "ai-stage", "ai-place", "ai-effect", "ai-names", "ai-understand", "ai-say", "ai-document", "ai-learn","ai-shared", "ai-suggest", "ai-learn-settings", "ai-text", "ai-helper", "ai-notice", "vision-ai", "desk-dress", "desk-model-kit", "desk-models-new", "desk-models-versions", "model-picture", "object-versions", "start-season", "settings-window", "protocol-model", "protocol-workspace", "lucide-icons", "update-settings", "lightkey-archive", "lightkey-import", "lightkey-engine", "lightkey-workspace", "desk-convert", "desk-edit", "documented-ranges", "auto-output", "page-windows", "desk-inspector", "desk-geometry", "menu-bar", "live-window", "menu-keys", "cue-list", "cable-plan", "cable-plugs", "cable-stock", "device-plugs", "change-log", "change-watch", "cable-ways", "cable-view", "login-name", "solid", "desk-models", "desk-models-more", "desk-model-sizes", "model-mesh", "model-outline", "desk-list", "desk-stage", "desk-stage3d", "desk-space", "desk-figures", "desk-dials", "desk-design", "desk-live", "desk-tiles", "desk-effects", "desk-curves", "desk-effect-editor", "desk-bodies", "desk-objects", "desk-stage-tools", "desk-inputs", "effect-curves", "lightkey-native", "lightkey-control", "lightkey-effects", "lightkey-fixtures", "lightkey-palette", "lightkey-ui", "lightkey-controls", "streamdeck", "streamdeck-model", "streamdeck-hid", "help", "app-lock", "builtin-ai", "fixture-type-icons", "fixture-catalogue-worker", "manufacturers", "inspection-page", "inspection-controls", "protocol-photos", "scan-qr", "language-flags", "project-library", "stage-view", "room-model", "room-props", "stage-share", "qr-code", "three", "print-stand", "eyedropper", "history", "ambient", "ambient-colors"];
 const styles = ["ai-tools", "ai-helper", "fixture-library", "profile-ai", "patch-grid", "profile-controls", "inventory", "inventory-planning", "inventory-operations",
-  "technical-table", "workspace", "local-assistant", "print-center", "label-editor", "monitor-window", "music-workspace","inspection","operator-design","controls","desk","settings-window","boot","streamdeck","help","app-lock","builtin-ai","start-page","stage-view","ambient"];
+  "technical-table", "workspace", "local-assistant", "print-center", "label-editor", "monitor-window", "music-workspace","inspection","operator-design","controls","desk","settings-window","boot","streamdeck","help","app-lock","builtin-ai","start-page","stage-view","ambient","hover"];
 const publicFiles = new Map([
   ["/", ["index.html", "text/html; charset=utf-8"]],
   ["/monitor", ["monitor-window.html", "text/html; charset=utf-8"]],
   ["/pruefung", ["inspection.html", "text/html; charset=utf-8"]],
   ["/handbuch/", ["handbuch/index.html","text/html; charset=utf-8"]],
   ["/handbuch/handbook.css", ["handbuch/handbook.css","text/css; charset=utf-8"]],
-  ...["handbook","handbook-page","help-content-de","help-content-en"].map(name=>
+  ...["handbook","handbook-page","help-content-de","help-content-en","help-pictures"].map(name=>
     [`/handbuch/${name}.mjs`,[`handbuch/${name}.mjs`,"text/javascript; charset=utf-8"]]),
-  ...readdirSync(join(__dirname,"public","handbuch","help-media")).filter(name=>/^[a-z-]+\.webp$/.test(name))
+  ...readdirSync(join(__dirname,"public","handbuch","help-media")).filter(name=>/^[a-z0-9-]+\.webp$/.test(name))
     .map(name=>[`/handbuch/help-media/${name}`,[`handbuch/help-media/${name}`,"image/webp"]]),
   ["/styles.css", ["styles.css", "text/css; charset=utf-8"]],
   ["/app.js", ["app.js", "text/javascript; charset=utf-8"]],
@@ -115,7 +115,7 @@ const publicFiles = new Map([
   ...styles.map(name => [`/${name}.css`, [`${name}.css`, "text/css; charset=utf-8"]]),
   ["/gemeinde.png", ["gemeinde.png", "image/png"]],
   ["/demo-geraete.json", ["demo-geraete.json", "application/json; charset=utf-8"]],
-  ["/projekt-demo.jpg", ["projekt-demo.jpg", "image/jpeg"]],
+  ...["demo", "andacht", "kleinkunst", "theater", "konzert", "openair", "festival"].map(name => [`/projekt-${name}.jpg`, [`projekt-${name}.jpg`, "image/jpeg"]]),
   ["/projekt-gottesdienst.jpg", ["projekt-gottesdienst.jpg", "image/jpeg"]],
   ["/fixture-catalogue-qlc.json.gz", ["fixture-catalogue-qlc.json.gz", "application/gzip"]],
   ["/fixture-catalogue-extra.json", ["fixture-catalogue-extra.json", "application/json; charset=utf-8"]],
@@ -270,6 +270,7 @@ async function route(req, res) {
         if (action==="save") return response(res,200,await firebaseWorkspace.plan.save(plan));
         if (action==="stage") return response(res,200,await firebaseWorkspace.plan.stage());
         if (action==="save-stage") return response(res,200,await firebaseWorkspace.plan.saveStage(plan));
+        if (action==="learned") return response(res,200,await firebaseWorkspace.plan.learned(plan ?? {}));
         if (action==="web-login" || action==="web-login-code") {
           if (appLock.status().locked) return response(res,423,{error:"PGB Light ist gesperrt."});
           const link=await firebaseWorkspace.webLogin({page});

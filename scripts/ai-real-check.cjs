@@ -75,6 +75,10 @@ Kanal   Funktion   Wert
   let right = 0;
   const sentences = [["Bei der Predigt ist es mir zu kalt", "look"], ["Der erste PAR tut keinen Mucks", "fault"], ["Ich brauche vorne ein Klavier und zwei Notenständer", "stage"], ["Lass die Lampen wie Meereswellen blau hin und her wogen", "effect"], ["Wie viele Scheinwerfer habe ich eigentlich?", "question"], ["Die drei PARs sollen an die Front-Traverse", "place"]];
   for (const [text, kind] of sentences) { const answer = await tools.run("intent", {text, ...names}); console.log(`${answer.kind === kind ? "✓" : "✗"} „${text}“ → ${answer.kind}: ${answer.sentence}`); right += answer.kind === kind; }
+  // What the person explained before helps with a sentence that is only a little alike.
+  const explained = await tools.run("intent", {text: "Mach es für das Gebet auch so richtig knuffig", ...names, examples: [{question: "Mach es bei der Predigt knuffig", text: "Mach die Predigt etwas wärmer und dunkler"}]});
+  console.log(`${explained.kind === "look" ? "✓" : "✗"} gelernt: „knuffig“ → ${explained.kind}: ${explained.sentence}`);
+  if (explained.kind !== "look") throw Error("Gelernte Beispiele helfen nicht.");
   if (right < 4) throw Error(`Nur ${right} von ${sentences.length} Sätzen richtig eingeordnet.`);
   const reply = await tools.run("ask", {text: "An welchem Universum hängt PAR 2 und welche Adresse hat er?", facts: "Gerät PAR 1: LED-PAR, Universum 1 · Adresse 1–8.\nGerät PAR 2: LED-PAR, Universum 3 · Adresse 117–124."});
   console.log(`Antwort: ${reply.text}`);

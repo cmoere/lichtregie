@@ -56,6 +56,7 @@
 #lps .pgb-learned li > div { display:grid; gap:1px; overflow-wrap:anywhere; } #lps .pgb-learned li span { color:var(--secondary); }
 #lps .pgb-learned li button { width:28px; min-width:0; padding:0; border-color:transparent; background:none; box-shadow:none; } #lps .pgb-learned li button svg { width:13px; height:13px; }
 #lps .pgb-learned > button { justify-self:start; } #lps .pgb-learned [hidden] { display:none; }
+#lps .pgb-learned-cloud { margin:0; color:var(--secondary); font-size:13px; }
 #lps [data-learning-settings] { margin:12px 0; }
 #lps .pgb-helper-said.is-card { border-color:color-mix(in srgb,var(--brand-accent) 45%,var(--hairline)); }
 #lps .pgb-helper-said.is-card.is-done { border-color:var(--hairline); }
@@ -143,3 +144,11 @@
 #lps .pgb-ai-notice .lp-dialog-actions { display:flex; justify-content:flex-end; gap:10px; margin-top:16px; }
 #lps .pgb-ai-notice .lp-caption { margin:0; }
 #lps .pgb-ai-notice li p { margin:2px 0 0; color:var(--secondary); line-height:1.4; }
+
+#lps .pgb-helper button.is-link { color:var(--brand-accent-text,var(--brand-accent)); }
+#lps .pgb-helper button.is-link svg { width:14px; height:14px; flex:none; }
+#lps .pgb-helper .pgb-helper-rows li > button:has(> svg) { grid-template-columns:14px minmax(0,1fr); column-gap:8px; }
+#lps .pgb-helper .pgb-helper-rows li > button > svg { grid-row:1 / span 2; width:14px; height:14px; margin-top:2px; color:var(--brand-accent); }
+#lps .pgb-helper .pgb-helper-rows li > button > :is(b,small) { grid-column:2; }
+#lps .pgb-helper button.is-quiet { border-color:transparent; background:none; box-shadow:none; color:var(--secondary); }
+#lps .pgb-helper-said.is-welcome h3 { font-size:19px; font-weight:600; }

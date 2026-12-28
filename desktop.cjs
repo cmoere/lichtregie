@@ -608,7 +608,7 @@ async function openWindow() {
       const library = field('start-content'), cards = () => [...library.querySelectorAll('.pgb-start-card')];
       // The AI, PDF and text recognition checks above can keep the program busy while the page loads its list.
       for (let i = 0; i < 450 && !cards().length; i++) await new Promise(resolve => setTimeout(resolve, 100));
-      expect(!field('start').hidden && cards().length === 2, 'Projektübersicht fehlt (ausgeblendet: ' + field('start').hidden + ', Inhalt: ' + library.textContent.slice(0, 200) + ')');
+      expect(!field('start').hidden && cards().length === 8, 'Projektübersicht fehlt (ausgeblendet: ' + field('start').hidden + ', Inhalt: ' + library.textContent.slice(0, 200) + ')');
       await Promise.all(cards().map(card => card.querySelector('img').decode()));
       press('Neues Projekt …', library);
       fill('Selbsttest');

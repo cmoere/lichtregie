@@ -40,7 +40,8 @@ export function findNamed(sentence, entries, names = entry => [entry.name]) {
     for (const raw of names(entry)) {
       const name = squash(plain(raw));
       if (!name || name.length < 2 && !/\d/.test(name)) continue;
-      const hit = new RegExp(`(?<![a-z0-9])${escape(name)}(?:s|n|en|es)?(?![a-z0-9])`).exec(text);
+      // "Mach 002 Countdown heller": a name that begins with a number stands apart from the word before.
+      const numbered = /^\d+[^a-z0-9]+[a-z]{2}/.test(name), hit = new RegExp(`${numbered ? "(?<!\\d)" : "(?<![a-z0-9])"}${escape(name)}(?:s|n|en|es)?(?![a-z0-9])`).exec(text);
       if (hit) { if (!best || name.length + 100 > best.score) best = {entry, score: 100 + name.length, at: hit.index, length: hit[0].length, name}; continue; }
       const parts = name.split(/[^a-z0-9]+/).filter(Boolean), allow = name.length >= 9 ? 2 : name.length >= 5 ? 1 : 0;
       if (!allow || !parts.length) continue;
@@ -91,7 +92,7 @@ export function placeIn(sentence) {
   return side || row || edges ? {side: edges ? null : side, row, edges} : null;
 }
 /** Colours in words, as #rrggbb with the word. */
-const tones = [["himmelblau|hellblau|light blue|sky blue", "#4fa8ff", "Hellblau"], ["dunkelblau\\w*|nachtblau\\w*|tiefblau\\w*|dark blue|deep blue", "#0a2aff", "Dunkelblau"], ["turkis\\w*|cyan|turquoise|teal", "#19d3c5", "Türkis"], ["blau\\w*|blue", "#1f4dff", "Blau"],
+const tones = [["himmelblau|hellblau|light blue|sky blue", "#4fa8ff", "Hellblau"], ["dunkelblau\\w*|nachtblau\\w*|tiefblau\\w*|dark blue|deep blue", "#0a2aff", "Dunkelblau"], ["turkis\\w*|cyan|turquoise|teal", "#19d3c5", "Türkis"], ["blau\\w*|blue|bluer", "#1f4dff", "Blau"],
   ["violett\\w*|lila|purpur\\w*|violet|purple", "#7a3cff", "Violett"], ["rosa|pink\\w*|magenta", "#ff2fa0", "Pink"], ["orange\\w*", "#ff7a1a", "Orange"], ["bernstein\\w*|amber", "#ff9a2e", "Bernstein"], ["gold\\w*|gelb\\w*|yellow", "#ffc21f", "Gelb"],
   ["dunkelrot\\w*|dark red", "#c40018", "Dunkelrot"], ["rot(?:e|es|er|en|em)?|red", "#ff1f1f", "Rot"], ["hellgrun\\w*|light green", "#7dff5a", "Hellgrün"], ["grun\\w*|green", "#1fd048", "Grün"], ["kaltweiss\\w*|tageslicht\\w*|cold white|cool white", "#dfeaff", "Kaltweiß"],
   ["warmweiss\\w*|warm white", "#ffc58f", "Warmweiß"], ["weiss\\w*|white", "#ffffff", "Weiß"]];
