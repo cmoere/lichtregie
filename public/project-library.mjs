@@ -35,6 +35,10 @@ const readActive = () => readStore(activeKey), writeActive = id => writeStore(ac
  *  form(title, fields, submit, label) asks for a name, openLive() jumps to live operation, openSettings(), openHelp(),
  *  status(text, level), version text or a promise of it, userName() for the greeting.
  */
+/** Whether the program was already open in this window; a new start of the program begins without it. */
+function openedBefore() {
+  try { const before = sessionStorage.getItem("pgb-light-opened") === "1"; sessionStorage.setItem("pgb-light-opened", "1"); return before; } catch { return false; }
+}
 export function mountProjectLibrary(host, {request, getProject, applyProject, emptyProject, demoProject, buildService, importLightkey, readProject, blocked, away = () => false,
   picture, lightsOn, lightsOff, onClosed, form, userName = () => "", openLive, openSettings, openHelp, status, version = ""}) {
   // Right after the start the app can be busy for a while (loading the AI, for example). What changes nothing twice is simply asked again.
@@ -47,7 +51,7 @@ export function mountProjectLibrary(host, {request, getProject, applyProject, em
   }
   const dateFormat = new Intl.DateTimeFormat(uiLocale, {dateStyle: "medium", timeStyle: "short"}), timeFormat = new Intl.DateTimeFormat(uiLocale, {timeStyle: "short"});
   let active = readActive();
-  let closed = readStore(closedKey) === "1";
+  let closed = readStore(closedKey) === "1", waiting = false;
   let amount = amounts.includes(Number(readStore(amountKey) ?? NaN)) ? Number(readStore(amountKey)) : 12;
   let projects = [];
   let working = false;
@@ -91,13 +95,13 @@ export function mountProjectLibrary(host, {request, getProject, applyProject, em
     if (reason) throw Error(reason);
   }
 
-  function setClosed(next) {
+  function setClosed(next, {keep = false} = {}) {
     closed = next;
     writeStore(closedKey, next ? "1" : null);
-    onClosed(next && !away());
+    onClosed(next && !away(), keep);
   }
   /** The desk plays: the browser is done. */
-  function enter() { setClosed(false); openLive(); }
+  function enter() { waiting = false; setClosed(false); openLive(); }
 
   /** Stores the open project in the list (write-protected projects stay unchanged). */
   async function saveCurrent() {
@@ -115,6 +119,8 @@ export function mountProjectLibrary(host, {request, getProject, applyProject, em
   async function open(id) {
     guard();
     if (id === active && !closed) { openLive(); return; }
+    // Still loaded since the program was opened: light that was restored after a crash stays on.
+    if (id === active && waiting) { setClosed(false, {keep: true}); waiting = false; await send("touch", {id, opened: true}); openLive(); return; }
     await saveCurrent();
     const record = await send("read", {id});
     applyProject(record.project);
@@ -481,11 +487,15 @@ export function mountProjectLibrary(host, {request, getProject, applyProject, em
           writeActive(null);
           await saveCurrent();
         }
-        // A project that was closed stays closed; the one that was open is the last one used.
-        // Without any content there is no open project either.
+        // The program always opens with the choice of projects; the one used last stands first. Loading the page
+        // again (e.g. after changing the language) goes on where it was, and so does a locked desk.
+        const first = !openedBefore();
         if (closed || !active) setClosed(true);
+        else if (first && !blocked()) { chosen = active; waiting = true; setClosed(true, {keep: true}); }
         else { setClosed(false); await send("touch", {id: active, opened: true}); }
         await refresh();
+        // Enter opens the project that was used last.
+        if (closed && (!document.activeElement || document.activeElement === document.body)) shelf.querySelector("[aria-selected=true]")?.focus({preventScroll: true});
       } catch (error) {
         // Without the list nobody could open a project again: the one that is loaded stays usable.
         setClosed(false);

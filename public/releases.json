@@ -6,6 +6,135 @@
   ],
   "versions": [
     {
+      "line": "0.38",
+      "builds": [
+        {
+          "version": "0.38.0",
+          "releaseDate": "2026-12-28",
+          "overview": {
+            "label": {
+              "de": "KI-Helfer zeigt seine Arbeit und lernt aus Feedback",
+              "en": "The AI helper shows its work and learns from feedback"
+            },
+            "text": {
+              "de": "Du siehst jeden Schritt, kannst Antworten beenden, kopieren, neu generieren und bewerten. PGB Light öffnet immer mit der Projektauswahl. Projekte, Geräte, Szenen und Werte bleiben erhalten.",
+              "en": "You see every step and can stop, copy, regenerate and rate answers. PGB Light always opens with the project selection. Projects, fixtures, scenes and values are kept."
+            }
+          },
+          "sections": {
+            "new": [
+              {
+                "label": {
+                  "de": "Schritte statt „Die KI denkt nach“",
+                  "en": "Steps instead of “The AI is thinking”"
+                },
+                "text": {
+                  "de": "Der KI-Helfer sagt in kurzen Sätzen, was er gerade tut, zum Beispiel welche Datei er liest und auf welchen Seiten er etwas gefunden hat. Die Antwort erscheint, während sie geschrieben wird.",
+                  "en": "The AI helper says in short sentences what it is doing, for example which file it is reading and on which pages it found something. The answer appears while it is being written."
+                }
+              },
+              {
+                "label": {
+                  "de": "Antwort beenden",
+                  "en": "Stop an answer"
+                },
+                "text": {
+                  "de": "Solange der KI-Helfer arbeitet, steht statt „Senden“ ein Knopf zum Beenden. Was schon geschrieben ist, bleibt stehen.",
+                  "en": "While the AI helper is working, a stop button replaces “Send”. What has already been written stays."
+                }
+              },
+              {
+                "label": {
+                  "de": "Kopieren und neu generieren",
+                  "en": "Copy and regenerate"
+                },
+                "text": {
+                  "de": "Unter jeder Antwort kannst du sie kopieren oder neu schreiben lassen.",
+                  "en": "Below each answer you can copy it or have it written again."
+                }
+              },
+              {
+                "label": {
+                  "de": "Aus Feedback lernen",
+                  "en": "Learn from feedback"
+                },
+                "text": {
+                  "de": "Mit Daumen hoch oder runter bewertest du Antworten. Korrekturen, gute Antworten und die gewünschte Länge merkt sich PGB Light auf diesem Computer und nutzt sie bei ähnlichen Fragen.",
+                  "en": "Rate answers with thumbs up or down. PGB Light remembers corrections, good answers and the length you prefer on this computer and uses them for similar questions."
+                }
+              }
+            ],
+            "improved": [
+              {
+                "label": {
+                  "de": "Projektauswahl beim Öffnen",
+                  "en": "Project selection at start"
+                },
+                "text": {
+                  "de": "PGB Light zeigt bei jedem Öffnen zuerst deine Projekte. Das zuletzt verwendete ist ausgewählt, die Eingabetaste öffnet es.",
+                  "en": "PGB Light shows your projects first every time it opens. The one used last is selected; Enter opens it."
+                }
+              },
+              {
+                "label": {
+                  "de": "Petrol als Standardfarbe",
+                  "en": "Petrol as the default colour"
+                },
+                "text": {
+                  "de": "Die Akzentfarbe Petrol (PGB) ist jetzt Standard. Eine selbst gewählte Farbe bleibt.",
+                  "en": "The accent colour Petrol (PGB) is now the default. A colour you chose yourself stays."
+                }
+              },
+              {
+                "label": {
+                  "de": "KI-Hinweis nur noch einmal",
+                  "en": "AI notice only once"
+                },
+                "text": {
+                  "de": "Der Hinweis auf mögliche Fehler steht unten im KI-Helfer und nicht mehr in jeder Antwort.",
+                  "en": "The note about possible mistakes is at the bottom of the AI helper and no longer in every answer."
+                }
+              }
+            ],
+            "known": [
+              {
+                "label": {
+                  "de": "Das Sprachmodell selbst lernt nicht",
+                  "en": "The language model itself does not learn"
+                },
+                "text": {
+                  "de": "Gelernt wird aus deinem Feedback auf diesem Computer. Andere Computer kennen es nicht.",
+                  "en": "Learning uses your feedback on this computer. Other computers do not know it."
+                }
+              },
+              {
+                "label": {
+                  "de": "KI kann Fehler machen",
+                  "en": "AI can make mistakes"
+                },
+                "text": {
+                  "de": "Prüfe Antworten und Vorschläge, vor allem bei Strom, Traversen und Sicherheit.",
+                  "en": "Check answers and suggestions, above all for power, trusses and safety."
+                }
+              }
+            ],
+            "practice": [
+              {
+                "label": {
+                  "de": "Gelerntes ansehen und löschen",
+                  "en": "View and delete what was learned"
+                },
+                "text": {
+                  "de": "Unter Einstellungen → KI → Aus Feedback lernen löschst du einzelne Einträge oder alles und schaltest das Lernen ab.",
+                  "en": "Under Settings → AI → Learn from feedback you delete single entries or everything and switch learning off."
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
       "line": "0.37",
       "builds": [
         {

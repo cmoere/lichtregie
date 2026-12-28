@@ -74,11 +74,19 @@ Kanal   Funktion   Wert
   const tools = createAiTools({builtinAi: ai}), names = {fixtures: ["PAR 1", "PAR 2", "PAR 3", "Moving Head 1"], cues: ["Predigt", "Lobpreis", "Gebet"], objects: ["Front-Traverse", "Altar"]};
   let right = 0;
   const sentences = [["Bei der Predigt ist es mir zu kalt", "look"], ["Der erste PAR tut keinen Mucks", "fault"], ["Ich brauche vorne ein Klavier und zwei Notenständer", "stage"], ["Lass die Lampen wie Meereswellen blau hin und her wogen", "effect"], ["Wie viele Scheinwerfer habe ich eigentlich?", "question"], ["Die drei PARs sollen an die Front-Traverse", "place"]];
-  for (const [text, kind] of sentences) { const answer = await tools.run("intent", {text, ...names}); console.log(`${answer.kind === kind ? "✓" : "✗"} „${text}“ → ${answer.kind}: ${answer.sentence}`); right += answer.kind === kind; }
+  for (const [text, kind] of sentences) { const answer = await tools.run("intent", {text, ...names}); console.log(`${answer.kind === kind ? "✓" : "✗"} „${text}“ → ${answer.kind}: ${answer.sentence} | ${answer.say}`); right += answer.kind === kind; }
   if (right < 4) throw Error(`Nur ${right} von ${sentences.length} Sätzen richtig eingeordnet.`);
   const reply = await tools.run("ask", {text: "An welchem Universum hängt PAR 2 und welche Adresse hat er?", facts: "Gerät PAR 1: LED-PAR, Universum 1 · Adresse 1–8.\nGerät PAR 2: LED-PAR, Universum 3 · Adresse 117–124."});
   console.log(`Antwort: ${reply.text}`);
   if (!/3/.test(reply.text) || !/117/.test(reply.text)) throw Error("Die Antwort nutzt die Projektdaten nicht.");
+  // The answer arrives in parts, a correction of the person counts and a new try works.
+  const question = {text: "Wie viele DMX-Kanäle braucht PAR 2?", facts: "Gerät PAR 2: LED-PAR, Universum 3 · Adresse 117."}, parts = [];
+  const live = await tools.run("ask", question, undefined, part => parts.push(part));
+  console.log(`Antwort in ${parts.length} Teilen: ${live.text}`);
+  if (parts.length < 2 || parts.join("").trim() !== live.text.trim()) throw Error("Die Antwort kommt nicht stückweise an.");
+  const corrected = await tools.run("ask", {...question, again: true, style: "short", learned: [{kind: "fact", question: question.text, text: "PAR 2 läuft im 8-Kanal-Modus und braucht 8 Kanäle."}]});
+  console.log(`Mit Korrektur: ${corrected.text}`);
+  if (!/8|acht/i.test(corrected.text)) throw Error("Die Korrektur wird nicht berücksichtigt.");
   const {passagesOf, passagesFor} = await import("../public/ai-document.mjs"), passages = passagesOf(["Safety: never open the housing.", "Setting the DMX address: press MENU until Addr appears, choose 001 to 512 with UP or DOWN and confirm with ENTER.", manual, "Weight: 0.9 kg. Fuse: T 1 A, 250 V."], {name: "Anleitung.pdf"});
   for (const [question, expected] of [["Wie stelle ich die Adresse ein?", /MENU/i], ["Wie schwer ist das Gerät?", /0[.,]9/], ["Welcher Kanal ist der Strobe im 8-Kanal-Modus?", /6/]]) {
     const {text: said} = await tools.run("read", {question, passages: passagesFor(question, passages)});

@@ -11,6 +11,8 @@ import {normalizeRoomLight, roomLightModes} from "./room-light.mjs";
 import {mountFixtureLibrary} from "./fixture-library.mjs";
 import {attachPhonePhoto,configurePhonePhoto} from "./phone-photo.mjs";
 import {createAiHelper} from "./ai-helper.mjs";
+import {createLearning,learnKey} from "./ai-learn.mjs";
+import {mountLearning} from "./ai-learn-settings.mjs";
 import {askAboutAi} from "./ai-notice.mjs";
 import {mountVisionAi} from "./vision-ai.mjs";
 import {projectFacts} from "./ai-project.mjs";
@@ -4321,6 +4323,33 @@ function openFromHelper({kind,id,ids,index}) {
   else { showView(id); if (id==="stage") setStageMode("2d"); }
 }
 const manualText=uiLanguage==="en" ? "/handbuch/help-content-en.mjs" : "/handbuch/help-content-de.mjs";
+const learning=createLearning({read:()=>localStorage.getItem(learnKey),write:value=>localStorage.setItem(learnKey,value)});
+mountLearning(field("learning-settings"),learning);
+/** Requests of the AI helper: they can be stopped, and answers arrive while they are written (onText). */
+async function helperRequest(name,body,{signal,onText}={}) {
+  const response=await fetch("/ai-tools/"+name,{method:"POST",headers:{"X-Lichtpult-Key":dmxKey,"Content-Type":"application/json"},body:JSON.stringify(body),signal:AbortSignal.any([...(signal?[signal]:[]),AbortSignal.timeout(900000)])})
+    .catch(error=>{ if (signal?.aborted) throw error; throw Error(error.name==="TimeoutError" ? "Die Auswertung hat zu lange gedauert. Versuche es mit weniger Text oder einem kleineren Bild." : "Die Verbindung zur lokalen App wurde unterbrochen."); });
+  if (!response.headers.get("Content-Type")?.includes("ndjson")) {
+    const result=await response.json();
+    if (!response.ok) throw Error(result.error || "Die lokale Anfrage ist fehlgeschlagen.");
+    return result;
+  }
+  const reader=response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let rest="";
+  for (;;) {
+    const {value,done}=await reader.read();
+    rest+=value ?? "";
+    const lines=rest.split("\n");
+    rest=lines.pop();
+    for (const line of lines.filter(Boolean)) {
+      const data=JSON.parse(line);
+      if (data.error) throw Error(data.error);
+      if (data.done) return data.done;
+      if (data.part) onText?.(data.part);
+    }
+    if (done) throw Error("Die Verbindung zur lokalen App wurde unterbrochen.");
+  }
+}
 const openHelper=()=>{ if (!appLock?.locked && !projectLibrary?.closed) aiHelper.open(); };
 aiHelper=createAiHelper(root,{
   facts:helperFacts,allowed() { if (appLock?.locked) throw Error("PGB Light ist gesperrt."); draftAllowed(); },desk:lightkeyWorkspace,open:openFromHelper,
@@ -4365,7 +4394,7 @@ aiHelper=createAiHelper(root,{
   openScene:text=>openSceneDraft(text),openCheck:()=>void aiDialogs.openCheck({findings:checkProject(state),open:openCheckResult}),openHelp,
   openSettings:()=>openSettings("ai"),openDevicePhoto:()=>field("ai-device").click(),openLibrary:search=>library.open(search ? {page:"library",search} : {page:"add"}),
   openProfile:start=>library.open({page:"ai",start}),profiles:()=>library.getProfiles(),
-  request:(name,body)=>localPost("/ai-tools/"+name,body,600000),vision:()=>localPost("/ai/vision/status",{},5000),
+  request:helperRequest,learning,projectId:()=>state.showId ?? "",live:()=>Boolean(session || busy),vision:()=>localPost("/ai/vision/status",{},5000),
   aiReady:()=>session || busy ? Promise.resolve(false) : localPost("/ai/builtin/status",{},5000).then(answer=>answer.installed===true,()=>false),
   assertIdle:(text="Während der DMX-Ausgabe werden keine Bilder ausgewertet. Schalte dafür unter DMX-Ausgabe die Ausgabe kurz aus.")=>{ if (session || busy) throw Error(text); },
   manual:()=>import(manualText).then(module=>module.default,()=>null)
@@ -4491,8 +4520,8 @@ projectLibrary=mountProjectLibrary(field("start-content"),{
     await shutdownLight();
     musicWorkspace?.stop();
   },
-  onClosed(closed) {
-    lightkeyWorkspace.setClosed(closed);
+  onClosed(closed,keep) {
+    lightkeyWorkspace.setClosed(closed,keep);
     root.dataset.projectClosed=String(closed);
     if (closed) aiHelper?.close();
     if (closed) showView("start");

@@ -13,12 +13,13 @@ import {faultSteps, symptomIds, symptomNames} from "./ai-faults.mjs";
 import {changeWords, planLook, toHex} from "./ai-look.mjs";
 import {cueNames, fixtureGroups, fixtureNames, mergeAiNames, schemes} from "./ai-names.mjs";
 import {planPlace} from "./ai-place.mjs";
-import {addressText, factsText} from "./ai-project.mjs";
+import {addressText, factsText, isQuestion} from "./ai-project.mjs";
 import {fromPicture, layStage, readStage} from "./ai-stage.mjs";
 import {examples, understand} from "./ai-understand.mjs";
 import {inWords, manualHits} from "./ai-say.mjs";
 import {aboutDocument, documentTypes, imageTypes, isDocument, isImage, overview, passagesFor, passagesOf} from "./ai-document.mjs";
-import {typeName, typesIn} from "./ai-words.mjs";
+import {plainText, richText} from "./ai-text.mjs";
+import {plain, typeName, typesIn} from "./ai-words.mjs";
 
 const el = (tag, text = "", className = "") => { const node = document.createElement(tag); if (text) node.textContent = text; if (className) node.className = className; return node; };
 /** Names and finished sentences: never translated a second time. */
@@ -52,7 +53,7 @@ function miniPlan(facts, {news = [], moves = []} = {}) {
 /**
  * host: {facts(), allowed() (throws), desk: {program, lookOf, activeIds, replaceProgram, addPresetCue, openPreset, openCue, selectFixtures}, apply(kind, run) → {same(), undo()},
  *   placeItems(plan), addObjects(items), rename(list), group(list), renameCues(list), addDevices(options), reference(type), open(target), now(fixtureId),
- *   openScene(text), openCheck(), openHelp(chapter), openSettings(), openDevicePhoto(), openLibrary(), openProfile({files, text, manufacturer, model}), profiles(), request(name, body), vision() → Promise<{supported, installed}>, aiReady() → Promise<boolean>, assertIdle()}
+ *   openScene(text), openCheck(), openHelp(chapter), openSettings(), openDevicePhoto(), openLibrary(), openProfile({files, text, manufacturer, model}), profiles(), request(name, body, {signal, onText}), learning, projectId(), live(), vision() → Promise<{supported, installed}>, aiReady() → Promise<boolean>, assertIdle()}
  */
 export function createAiHelper(root, host) {
   const panel = el("aside", "", "pgb-helper"), feed = el("div", "", "pgb-helper-feed"), form = el("form", "", "pgb-helper-form"), input = document.createElement("textarea"), send = button("Senden", () => {}, "lk-primary is-icon", "send");
@@ -71,14 +72,19 @@ export function createAiHelper(root, host) {
   const chooser = Object.assign(document.createElement("input"), {type: "file", multiple: true, hidden: true, accept: `${documentTypes},${imageTypes}`}), attach = button("Datei hinzufügen", () => chooser.click(), "is-icon", "clip"), files = el("div", "", "pgb-helper-files");
   chooser.addEventListener("change", () => { const chosen = [...chooser.files]; chooser.value = ""; void addFiles(chosen); });
   files.hidden = true;
-  form.append(files, input, attach, photo, send, chooser);
+  const halt = button("Antwort beenden", () => stop(), "is-icon pgb-helper-stop", "stop");
+  halt.hidden = true;
+  form.append(files, input, attach, photo, send, halt, chooser);
   panel.append(head, feed, form, el("p", "KI kann Fehler machen. Prüfe die Inhalte.", "pgb-helper-note"));
   root.append(panel);
-  let context = {}, last = null, opener = null, timers = new Set(), run = 0, docs = [], sent = [];
+  let context = {}, last = null, opener = null, timers = new Set(), run = 0, docs = [], sent = [], job = null, stick = true;
+  const {learning} = host, copies = new WeakMap(), gone = () => Object.assign(Error(""), {gone: true});
 
   /* ---------- feed ---------- */
-  const scroll = () => requestAnimationFrame(() => { feed.scrollTop = feed.scrollHeight; });
-  const bubble = (className = "") => { const node = el("div", "", `pgb-helper-said ${className}`); feed.append(node); while (feed.children.length > 60) feed.firstElementChild.remove(); scroll(); return node; };
+  // Somebody who scrolled up to read stays there while an answer is written.
+  feed.addEventListener("scroll", () => { stick = feed.scrollHeight - feed.scrollTop - feed.clientHeight < 60; }, {passive: true});
+  const scroll = (always = true) => requestAnimationFrame(() => { if (always || stick) feed.scrollTop = feed.scrollHeight; });
+  const bubble = (className = "") => { const node = el("div", "", `pgb-helper-said ${className}`); feed.append(node); while (feed.children.length > 60) feed.firstElementChild.remove(); if (!job && sent.length) requestAnimationFrame(() => { if (!job) placeBar(sent.at(-1)); }); scroll(); return node; };
   const reply = (text, ...rest) => { const node = bubble(); if (text) node.append(said("p", text)); node.append(...rest); scroll(); return node; };
   const chips = entries => { const row = el("div", "", "pgb-helper-chips"); for (const [label, action, name] of entries) { const chip = button(name ? "" : label, action); if (name) { chip.textContent = label; chip.dataset.localized = ""; } row.append(chip); } return row; };
   const fail = error => reply(error.message);
@@ -107,7 +113,7 @@ export function createAiHelper(root, host) {
     const box = reply("Frag mich etwas zum Projekt oder sag, was du brauchst. Zum Beispiel:");
     box.append(chips(samples().map(text => [text, () => { void handle(text); }, true])));
   }
-  function reset() { run++; context = {}; last = null; docs = []; sent = []; drawFiles(); for (const timer of timers) clearInterval(timer); timers.clear(); feed.replaceChildren(); welcome(); }
+  function reset() { if (job) { job.abort.abort(); finish(job); } run++; context = {}; last = null; docs = []; sent = []; drawFiles(); for (const timer of timers) clearInterval(timer); timers.clear(); feed.replaceChildren(); welcome(); }
 
   /* ---------- proposals ---------- */
   /** Card with preview and "Übernehmen"; options.draw(redraw) returns {nodes, disabled}, options.apply() does it and returns what was said afterwards. */
@@ -122,7 +128,7 @@ export function createAiHelper(root, host) {
         const step = host.apply(kind, () => { done = options.apply(); });
         card.classList.add("is-done", "is-applied");
         for (const control of body.querySelectorAll("button,input,select")) control.disabled = true;
-        const undo = button("Rückgängig", async () => {
+        const back = async () => {
           try {
             host.allowed();
             if (!step.same() && !await ask("Seitdem hat sich dort noch etwas geändert. Alles ab diesem Schritt zurücknehmen?", "Zurücknehmen")) return;
@@ -131,8 +137,9 @@ export function createAiHelper(root, host) {
             foot.replaceChildren(el("span", "Zurückgenommen."));
             if (last?.step === step) last = null;
           } catch (error) { note.textContent = error.message; }
-        }, "", "undo");
-        last = {step, undo};
+        };
+        const undo = button("Rückgängig", back, "", "undo");
+        last = {step, back};
         foot.replaceChildren(el("span", "Übernommen.", "is-ok"), undo, ...(open || done?.open ? [button("Ansehen", () => host.open(done?.open ?? open))] : []), ...(done?.more ?? []));
         after?.(done);
         scroll();
@@ -140,7 +147,7 @@ export function createAiHelper(root, host) {
     }, "lk-primary");
     foot.append(take, button("Verwerfen", () => { card.classList.add("is-done"); foot.replaceChildren(el("span", "Verworfen.")); }));
     const redraw = () => { const result = options.draw(redraw); body.replaceChildren(...result.nodes); take.disabled = result.disabled === true; scroll(); };
-    card.append(said("h3", heading), body, note, foot);
+    card.append(said("h3", heading), ...(options.lead ? [said("p", options.lead)] : []), body, note, foot);
     redraw();
     return {card, redraw};
   }
@@ -150,7 +157,7 @@ export function createAiHelper(root, host) {
     const all = [cue, ...others];
     let current = cue;
     context.cue = cue.id;
-    proposal("Lichtstimmung ändern", {kind: "desk", open: {kind: "cue", id: cue.id},
+    proposal("Lichtstimmung ändern", {lead: `So würde „${cue.name}“ danach aussehen:`, kind: "desk", open: {kind: "cue", id: cue.id},
       /** Always from the desk as it is now: it may have changed since the card was drawn. */
       work() {
         const program = host.desk.program, uuids = only ? new Set(Object.entries(program.fixtures).filter(([, info]) => only.list.some(({id}) => id === info.fixture)).map(([uuid]) => uuid)) : null;
@@ -174,7 +181,7 @@ export function createAiHelper(root, host) {
   function place(first) {
     let plan = first, trussName = null;
     const facts = host.facts();
-    proposal(plan.kind === "fixtures" ? "Geräte platzieren" : "Objekte verschieben", {kind: "room", open: {kind: "view", id: "stage"}, draw(redraw) {
+    proposal(plan.kind === "fixtures" ? "Geräte platzieren" : "Objekte verschieben", {lead: plan.target.name ? `Ich habe die ${plan.items.length} Geräte gleichmäßig auf der Traverse verteilt. So sieht es im Plan aus:` : "So sieht es im Plan aus:", kind: "room", open: {kind: "view", id: "stage"}, draw(redraw) {
       const news = plan.create ? [host.objectOf(plan.create)] : [];
       return {nodes: [raw("b", plan.items.map(item => item.name).join(", ")), ...(plan.target.name ? [raw("p", `${localize("Ziel")}: ${plan.target.name}`)] : []), miniPlan(facts, {news, moves: plan.kind === "fixtures" ? plan.moves : [], ...(plan.kind === "objects" ? {news: plan.moves.map(move => host.moved(move))} : {})}),
         ...(plan.trusses?.length > 1 && !plan.create ? [select(plan.trusses.map(item => [item.name, item.name, true]), trussName ?? plan.target.name, "Traverse", value => { const next = planPlace(`${plan.items.map(item => item.name).join(", ")} auf ${value}`, facts); trussName = value; if (next) plan = next; redraw(); })] : []), ...hints(plan.notes)]};
@@ -185,7 +192,7 @@ export function createAiHelper(root, host) {
     let read = first, chosen = read.entries.map(() => true);
     const facts = host.facts(), space = {room: facts.room, overlays: facts.project.overlays ?? []};
     let laid = [];
-    const card = proposal("Bühnenplan", {kind: "room", open: {kind: "view", id: "stage"}, draw(redraw) {
+    const card = proposal("Bühnenplan", {lead: read.entries.length === 1 ? "Das habe ich verstanden und in den Plan gesetzt:" : `Ich habe ${read.entries.length} Dinge verstanden und im Plan verteilt:`, kind: "room", open: {kind: "view", id: "stage"}, draw(redraw) {
       const entries = read.entries.filter((_, index) => chosen[index]);
       laid = layStage(entries, space).map(({item}) => item);
       const table = el("ul", "", "pgb-helper-things");
@@ -206,7 +213,7 @@ export function createAiHelper(root, host) {
       if (!ready || card.card.classList.contains("is-done")) return;
       const more = button("Mit KI genauer lesen", guard(async () => {
         more.disabled = true;
-        const {items} = await thinking(host.request("stage", {text: sentence})), better = readStage(items.map(item => `${item.count} ${item.what} ${item.side === "mitte" ? "in der Mitte" : item.side} ${item.row === "saal" ? "im Saal" : item.row === "mitte" ? "" : item.row}`.trim()).join(", "));
+        const {items} = await thinking(options => host.request("stage", {text: sentence}, options), "Ich lese deine Beschreibung noch einmal genauer …"), better = readStage(items.map(item => `${item.count} ${item.what} ${item.side === "mitte" ? "in der Mitte" : item.side} ${item.row === "saal" ? "im Saal" : item.row === "mitte" ? "" : item.row}`.trim()).join(", "));
         more.remove();
         if (better.entries.length) { read = better; chosen = read.entries.map(() => true); card.redraw(); } else reply("Die KI hat nichts Genaueres gefunden.");
       }));
@@ -225,7 +232,7 @@ export function createAiHelper(root, host) {
     const name = Object.assign(document.createElement("input"), {type: "text", maxLength: 40, value: `${text.charAt(0).toUpperCase()}${text.slice(1)}`.replace(/[.!]+$/, "").slice(0, 40)});
     name.setAttribute("aria-label", "Name");
     let stop = () => {};
-    proposal("Effekt", {kind: "desk", draw(redraw) {
+    proposal("Effekt", {lead: "Ich habe daraus einen Effekt gebaut. So läuft er:", kind: "desk", draw(redraw) {
       stop();
       const chosen = [...sets.find(([id]) => id === set)[2]].sort((a, b) => a.x - b.x), effect = buildEffect(wish, Array.from({length: 8}, (_, index) => String(index))), lamps = el("div", "", `pgb-helper-lamps${feature === "PanTilt" ? " is-moving" : ""}`);
       this.uuids = chosen.map(({id}) => info.get(id).uuid);
@@ -283,7 +290,7 @@ export function createAiHelper(root, host) {
   function deviceNames(lamps) {
     if (!lamps.length) { reply("Im Projekt gibt es noch keine Geräte."); return; }
     let scheme = "kind", state = {off: new Set(), edits: new Map()};
-    proposal("Gerätenamen", {kind: "names", open: {kind: "view", id: "patch"}, draw(redraw) {
+    proposal("Gerätenamen", {lead: `Ich habe ${lamps.length} Gerätenamen verglichen. Das würde ich ändern:`, kind: "names", open: {kind: "view", id: "patch"}, draw(redraw) {
       this.rows = fixtureNames(lamps, scheme);
       return {disabled: !this.rows.length, nodes: [select(schemes, scheme, "Muster", value => { scheme = value; state = {off: new Set(), edits: new Map()}; redraw(); }), ...(this.rows.length ? [nameRows(this.rows, state), ...hints(["Gezählt wird von hinten nach vorne und von links nach rechts."])] : [el("p", "Die Namen passen schon zu diesem Muster.")])]};
     }, apply() { host.rename(chosenNames(this.rows, state).map(({id, name}) => ({id, name}))); return null; }});
@@ -292,12 +299,12 @@ export function createAiHelper(root, host) {
     const facts = host.facts();
     let rows = cueNames(facts.cues);
     const state = {off: new Set(), edits: new Map()};
-    const card = proposal("Cue-Namen", {kind: "names", open: {kind: "view", id: "live"}, draw: () => ({disabled: !rows.length, nodes: rows.length ? [nameRows(rows, state)] : [el("p", "Die Cue-Namen sind schon ordentlich.")]}), apply() { host.renameCues(chosenNames(rows, state)); return null; }});
+    const card = proposal("Cue-Namen", {lead: `Ich habe ${facts.cues.length} Cue-Namen durchgesehen. Das würde ich ändern:`, kind: "names", open: {kind: "view", id: "live"}, draw: () => ({disabled: !rows.length, nodes: rows.length ? [nameRows(rows, state)] : [el("p", "Die Cue-Namen sind schon ordentlich.")]}), apply() { host.renameCues(chosenNames(rows, state)); return null; }});
     if (facts.cues.length) void host.aiReady().then(ready => {
       if (!ready || card.card.classList.contains("is-done")) return;
       const more = button("Mit KI prüfen", guard(async () => {
         more.disabled = true;
-        const short = facts.cues.slice(0, 80), {items} = await thinking(host.request("names", {items: short.map((cue, index) => ({id: String(index), name: cue.name}))}));
+        const short = facts.cues.slice(0, 80), {items} = await thinking(options => host.request("names", {items: short.map((cue, index) => ({id: String(index), name: cue.name}))}, options), `Ich vergleiche ${short.length} Cue-Namen …`);
         const count = rows.length;
         rows = mergeAiNames(rows, facts.cues, items.map(item => ({id: short[Number(item.id)]?.id, name: item.name})));
         more.remove();
@@ -328,7 +335,7 @@ export function createAiHelper(root, host) {
     if (!same) { reply(facts.fixtures.length ? "Dieses Gerät gibt es im Projekt noch nicht. Wähle im Gerätekatalog das genaue Modell, damit Kanäle und Funktionen stimmen." : "Wähle im Gerätekatalog das genaue Modell, damit Kanäle und Funktionen stimmen.", open); return; }
     const device = host.reference(same.id), amount = Number(/(?<!\d)(\d{1,2})(?!\d)/.exec(sentence)?.[1] ?? 1);
     let count = Math.min(64, Math.max(1, amount)), universe = same.universe;
-    proposal("Geräte hinzufügen", {kind: "patch", open: {kind: "view", id: "patch"}, draw(redraw) {
+    proposal("Geräte hinzufügen", {lead: "Ich nehme ein Gerät aus deinem Projekt als Vorlage und suche freie Adressen:", kind: "patch", open: {kind: "view", id: "patch"}, draw(redraw) {
       const plan = host.planDevices({...device, count, universe}), number = Object.assign(document.createElement("input"), {type: "number", min: 1, max: 64, value: count}), fields = el("div", "", "pgb-helper-fields");
       number.addEventListener("change", () => { count = Math.min(64, Math.max(1, Math.round(number.valueAsNumber) || 1)); redraw(); });
       const row = (label, control) => { const node = el("label"); node.append(el("span", label), control); return node; };
@@ -353,7 +360,7 @@ export function createAiHelper(root, host) {
     const twins = by === "name" && fixtures.length > 1 && new Set(fixtures.map(({name}) => name)).size < fixtures.length;
     if (twins) { reply("Diesen Namen gibt es mehrmals. Welches Gerät meinst du?", chips(fixtures.slice(0, 12).map(fixture => [`${fixture.name} · ${inWords(addressText(fixture))}`, () => fault({symptom, fixtures: [fixture], by: "one"}), true]))); return; }
     const [fixture, ...others] = fixtures, steps = faultSteps(fixture, facts, symptom, {now: host.now(fixture.id), others}), card = bubble("is-card"), done = el("ul", "", "pgb-helper-checks"), current = el("div", "", "pgb-helper-step");
-    card.append(raw("h3", `${localize(symptomNames[symptom])}: ${fixture.name}${others.length ? localize(` und ${others.length} weitere`) : ""}`), said("small", `${addressText(fixture)}${fixture.mode ? ` · Modus ${fixture.mode}` : ""}`), done, current);
+    card.append(raw("h3", `${localize(symptomNames[symptom])}: ${fixture.name}${others.length ? localize(` und ${others.length} weitere`) : ""}`), said("small", `${addressText(fixture)}${fixture.mode ? ` · Modus ${fixture.mode}` : ""}`), el("p", "Ich prüfe zuerst, was im Projekt steht. Nach dem Rest frage ich dich."), done, current);
     let at = 0;
     const tick = (step, state, text) => { const row = el("li", "", `is-${state}`); row.append(el("b", step.title), said("small", text)); done.append(row); };
     const finish = () => { current.replaceChildren(el("p", "Schön, dass es wieder geht."), ...(done.querySelector(".is-ask") ? [button("Als Störung festhalten", () => host.open({kind: "view", id: "fault"}))] : [])); scroll(); };
@@ -389,8 +396,8 @@ export function createAiHelper(root, host) {
       host.assertIdle();
       const canvas = await pictureOf(file, 1280);
       if (!given) bubble("is-me").append(Object.assign(new Image(), {src: canvas.toDataURL("image/jpeg", .7), alt: ""}));
-      const answer = await thinking(host.request("look", {data: await jpegData(canvas), kind, ...(question ? {question: question.value.trim() || localize("Was ist auf dem Bild zu sehen?")} : {})}), "Das Foto wird angesehen. Das kann ein paar Minuten dauern …");
-      if (kind === "question") return aiAnswer(answer.text);
+      const answer = await thinking(async options => host.request("look", {data: await jpegData(canvas), kind, ...(question ? {question: question.value.trim() || localize("Was ist auf dem Bild zu sehen?")} : {})}, options), kind === "stage" ? "Ich suche auf dem Foto nach Möbeln, Instrumenten und Personen. Das kann ein paar Minuten dauern …" : "Ich sehe mir das Foto an. Das kann ein paar Minuten dauern …");
+      if (kind === "question") { const box = bubble("is-ai"); box.append(richText(answer.text)); copies.set(box, answer.text); return; }
       if (kind === "device") return seenDevice(answer);
       const facts = host.facts(), found = fromPicture(answer.items, {room: facts.room, overlays: facts.project.overlays ?? []});
       if (!found.entries.length) { reply("Auf dem Foto habe ich keine Objekte sicher erkannt."); return; }
@@ -416,21 +423,25 @@ export function createAiHelper(root, host) {
     input.placeholder = localize(docs.length ? "Frage zur Datei …" : "Fragen oder sagen, was du brauchst …");
   }
   async function addFiles(chosen) {
-    const mine = run;
-    for (const file of chosen.slice(0, 4)) {
+    if (job || !chosen.length) return;
+    await during(async () => {
+    const mine = run, list = chosen.slice(0, 4);
+    for (const [index, file] of list.entries()) {
       if (mine !== run) return;
       try {
         if (isImage(file)) await imageStep(file);
         else if (!isDocument(file)) reply(`${file.name}: Diese Dateiart kann ich nicht lesen. Möglich sind PDF, Bilder und Textdateien (TXT, MD, CSV, LOG, JSON).`);
-        else await addDocument(file);
+        else await addDocument(file, list.length > 1 ? `Datei ${index + 1} von ${list.length}: ` : "");
       } catch (error) { if (error.gone) return; fail(error); }
     }
     if (chosen.length > 4) reply("Es gehen höchstens vier Dateien auf einmal.");
+    });
   }
-  async function addDocument(file) {
+  async function addDocument(file, count = "") {
     if (file.size > 25 * 1024 * 1024) throw Error("Die Datei ist zu groß. Möglich sind bis zu 25 MB.");
     host.assertIdle("Während der DMX-Ausgabe werden keine Dateien gelesen. Schalte dafür unter DMX-Ausgabe die Ausgabe kurz aus.");
-    const {pages, cut} = await thinking(fileData(file).then(data => host.request("document", {name: file.name, data})), "Die Datei wird gelesen …");
+    const {pages, cut} = await thinking(async options => host.request("document", {name: file.name, data: await fileData(file)}, options), `${count}Ich lese „${file.name}“ …`);
+    settle(pages.length === 1 ? `„${file.name}“ gelesen, 1 Seite.` : `„${file.name}“ gelesen, ${pages.length} Seiten.`);
     keepDocument({name: file.name, file, pages, cut});
   }
   function keepDocument(doc) {
@@ -439,13 +450,13 @@ export function createAiHelper(root, host) {
     doc.about = about;
     docs = [...docs.filter(({name}) => name !== doc.name), doc].slice(-4);
     drawFiles();
-    const box = bubble("is-card"), names = about.fixtures.map(({name}) => name);
+    const box = bubble("is-card is-file"), names = about.fixtures.map(({name}) => name);
     box.append(raw("h3", doc.name), said("p", doc.pages.length === 1 ? "1 Seite gelesen." : `${doc.pages.length} Seiten gelesen.`));
     if (about.modes.length) box.append(said("p", `DMX-Modi in der Datei: ${about.modes.map(({channels}) => channels).join(", ")} Kanäle.`));
     if (names.length) box.append(said("p", `Passt zu deinem Projekt: ${names.slice(0, 8).join(", ")}${names.length > 8 ? " …" : ""}.`));
     box.append(...hints([about.odd.length && `Prüfe den Modus: ${about.odd.slice(0, 4).map(({name}) => name).join(", ")} ist mit ${about.odd[0].channels} Kanälen gepatcht. Diese Zahl finde ich in der Datei nicht.`, doc.cut && "Die Datei ist sehr lang. Ich habe nur den Anfang gelesen."]),
       el("p", "Deine Fragen gehen jetzt an diese Datei. Entferne sie unten, um wieder nach dem Projekt zu fragen."),
-      chips([["Zusammenfassen", () => void summary(doc)], ...(about.modes.length || names.length || about.profiles.length ? [["DMX-Tabelle zeigen", () => void askAbout("Zeig mir die DMX-Tabelle: Welche Modi gibt es und was macht jeder Kanal?", doc)], ["Adresse einstellen", () => void askAbout("Wie stelle ich die DMX-Adresse und den DMX-Modus ein?", doc)], ["Geräteprofil erstellen …", () => profileFrom(doc)]] : []),
+      chips([["Zusammenfassen", () => void askAbout("Fasse die Datei kurz zusammen.", doc)], ...(about.modes.length || names.length || about.profiles.length ? [["DMX-Tabelle zeigen", () => void askAbout("Zeig mir die DMX-Tabelle: Welche Modi gibt es und was macht jeder Kanal?", doc)], ["Adresse einstellen", () => void askAbout("Wie stelle ich die DMX-Adresse und den DMX-Modus ein?", doc)], ["Geräteprofil erstellen …", () => profileFrom(doc)]] : []),
         ...(names.length ? [["In Design auswählen", () => host.open({kind: "design", ids: about.fixtures.map(({id}) => id)})]] : [])]));
     scroll();
   }
@@ -464,29 +475,25 @@ export function createAiHelper(root, host) {
     box.append(el("summary", "Stellen in der Datei"), ...passages.map(({name, page, text}) => { const part = el("div"); part.append(raw("b", `${docs.length > 1 ? `${name} · ` : ""}${localize(`Seite ${page}`)}`), raw("pre", text)); return part; }));
     return box;
   };
-  async function askDocument(question) {
-    const mine = run, passages = docs.flatMap(doc => doc.passages);
-    const found = passagesFor(question, passages, context.question), ready = await host.aiReady();
-    if (mine !== run) return;
-    const before = context.question ?? "";
-    if (!found.length) { reply("Dazu finde ich in der Datei nichts. Versuche es mit einem anderen Wort.", chips([["Im Projekt nachsehen", () => { docs = []; drawFiles(); void answerTo(question); }]])); return; }
+  const summaryWish = /zusammenfass|(?:fass\w*|fasse) .*zusammen|kurzfassung|uberblick|summar|overview/;
+  async function askDocument(question, record) {
+    const mine = run, passages = docs.flatMap(doc => doc.passages), names = docs.length === 1 ? `„${docs[0].name}“` : `${docs.length} Dateien`, whole = summaryWish.test(plain(question)), before = context.question ?? "";
+    step(whole ? `Ich gehe ${names} von vorne bis hinten durch …` : `Ich suche in ${names} nach passenden Stellen …`);
+    const found = whole ? overview(passages) : passagesFor(question, passages, before), ready = await host.aiReady();
+    if (mine !== run) throw gone();
+    if (!found.length) { settle("Nichts Passendes gefunden."); reply("Dazu finde ich in der Datei nichts. Versuche es mit einem anderen Wort.", chips([["Im Projekt nachsehen", () => { docs = []; drawFiles(); void resend(record, record.text, {again: true, files: []}); }]])); return; }
+    const pages = [...new Set(found.map(({page}) => page))];
+    settle(whole ? found.length < passages.length ? `${passages.length} Abschnitte gefunden, die wichtigsten ${found.length} lese ich.` : `Ich lese alle ${found.length} Abschnitte.` : pages.length === 1 ? `Gefunden auf Seite ${pages[0]}.` : `Gefunden auf den Seiten ${pages.join(", ")}.`);
     context.question = question;
     if (ready) {
-      const answer = await thinking(host.request("read", {question, before, passages: found}));
-      aiAnswer(answer.text).append(places(found));
-    } else {
+      const box = await write("read", {question: whole ? localize("Fasse diese Datei kurz zusammen: Was für ein Gerät oder Thema ist es, welche DMX-Modi gibt es, was muss man beim Anschließen und bei der Sicherheit beachten?") : question, before: whole ? "" : before, passages: found}, record, whole ? "Ich schreibe die Zusammenfassung …" : "Ich lese die Stellen und schreibe die Antwort …");
+      if (whole) { if (found.length < passages.length) box.append(el("small", "Aus den wichtigsten Teilen der Datei, nicht aus jeder Seite.", "pgb-helper-ai")); } else box.append(places(found));
+    } else if (whole) reply("Zum Zusammenfassen brauche ich die eingebaute KI. Du kannst sie unter Einstellungen → KI laden. Während der DMX-Ausgabe pausiert sie.", button("Einstellungen öffnen", () => host.openSettings()));
+    else {
       const box = reply("Das steht dazu in der Datei:");
       box.append(places(found.slice(0, 3), true), el("small", "Mit der eingebauten KI fasse ich die Stellen als Antwort zusammen. Du kannst sie unter Einstellungen → KI laden. Während der DMX-Ausgabe pausiert sie.", "pgb-helper-ai"));
+      ownCorrections(record);
     }
-    scroll();
-  }
-  async function summary(doc) {
-    try {
-      if (!await host.aiReady()) { reply("Zum Zusammenfassen brauche ich die eingebaute KI. Du kannst sie unter Einstellungen → KI laden. Während der DMX-Ausgabe pausiert sie.", button("Einstellungen öffnen", () => host.openSettings())); return; }
-      const passages = overview(doc.passages), answer = await thinking(host.request("read", {question: localize("Fasse diese Datei kurz zusammen: Was für ein Gerät oder Thema ist es, welche DMX-Modi gibt es, was muss man beim Anschließen und bei der Sicherheit beachten?"), passages}));
-      const box = aiAnswer(answer.text);
-      if (passages.length < doc.passages.length) box.append(el("small", "Aus den wichtigsten Teilen der Datei, nicht aus jeder Seite.", "pgb-helper-ai"));
-    } catch (error) { if (!error.gone) fail(error); }
   }
   /** A picture that was attached or dropped: what to do with it is asked first. */
   async function imageStep(file) {
@@ -494,7 +501,7 @@ export function createAiHelper(root, host) {
     bubble("is-me").append(view);
     reply("Was soll ich mit dem Bild machen?").append(chips([["Text lesen", () => void guard(async () => {
       host.assertIdle();
-      const {text} = await thinking(host.request("ocr", {data: await jpegData(await pictureOf(file, 2400)), words: false}), "Der Text im Bild wird gelesen …");
+      const {text} = await thinking(async options => host.request("ocr", {data: await jpegData(await pictureOf(file, 2400)), words: false}, options), "Ich lese den Text auf dem Bild …");
       if ((text ?? "").trim().length < 3) { reply("Auf dem Bild habe ich keinen Text erkannt."); return; }
       keepDocument({name: file.name, file, pages: [text], cut: false});
     })()], ["Bühnenaufbau", () => void picture("stage", file)], ["Gerät", () => void picture("device", file)], ["Frage zum Bild", () => void picture("question", file)]]));
@@ -502,16 +509,96 @@ export function createAiHelper(root, host) {
   }
 
   /* ---------- understanding ---------- */
-  /** Shows that something is being worked on until the promise is done. */
-  async function thinking(promise, text = "Die KI denkt nach …") {
-    const wait = bubble("is-wait"), mine = run;
-    wait.append(el("p", text));
-    try { const value = await promise; if (mine !== run) throw Object.assign(Error(""), {gone: true}); return value; } finally { wait.remove(); }
+  /** One piece of work at a time: until it is done or stopped nothing else can be sent. */
+  async function during(work) {
+    if (job) return work();
+    const own = job = {abort: new AbortController(), box: null, steps: [], partial: null, model: false, started: performance.now()};
+    setBusy(true);
+    // The light comes first: the language model pauses as soon as the DMX output starts.
+    const watch = setInterval(() => { if (own.model && host.live()) stop("Angehalten, weil die DMX-Ausgabe gestartet ist."); }, 400);
+    try { return await work(); } finally { clearInterval(watch); if (job === own) finish(own); }
   }
-  const aiAnswer = text => { const box = bubble(); box.append(raw("p", text, "is-free"), el("small", "Antwort der KI. Sie kann Fehler enthalten.", "pgb-helper-ai")); scroll(); return box; };
+  function setBusy(on) {
+    panel.classList.toggle("is-busy", on);
+    feed.setAttribute("aria-busy", String(on));
+    const focused = document.activeElement === (on ? send : halt);
+    send.hidden = on;
+    halt.hidden = !on;
+    attach.disabled = photo.disabled = on;
+    if (focused) (on ? halt : input).focus({preventScroll: true});
+  }
+  function finish(own) {
+    const {box, steps} = own;
+    if (box) {
+      const seconds = Math.round((performance.now() - own.started) / 1000);
+      steps.at(-1)?.node.classList.remove("is-now");
+      box.open = false;
+      box.classList.add("is-done");
+      box.querySelector("summary").replaceChildren(raw("span", steps.length === 1 ? steps[0].node.textContent.replace(/\s*…$/, "") : `${localize(`${steps.length} Schritte`)}${seconds > 1 ? ` · ${seconds} s` : ""}`));
+    }
+    job = null;
+    setBusy(false);
+    if (sent.length) placeBar(sent.at(-1));
+    scroll(false);
+  }
+  /** Ends the work: what is already written stays. */
+  function stop(text = "Beendet.") {
+    const own = job;
+    if (!own) return;
+    run++;
+    own.abort.abort();
+    if (own.partial) own.partial.append(el("small", text, "pgb-helper-ai")); else reply(text);
+    finish(own);
+  }
+  /** What is being done right now, in plain words: shown one below the other while the work goes on. */
+  function step(text) {
+    if (!job) return;
+    if (!job.box) { const box = job.box = el("details", "", "pgb-helper-work"), list = el("ol"); box.open = true; box.append(el("summary", "Arbeitet …"), list); feed.append(box); }
+    job.steps.at(-1)?.node.classList.remove("is-now");
+    const node = said("li", text, "is-now");
+    job.box.querySelector("ol").append(node);
+    job.steps.push({node});
+    scroll(false);
+  }
+  /** The step is done: says what came out of it. */
+  function settle(text) { const node = job?.steps.at(-1)?.node; if (!node) return; node.textContent = inWords(text); node.classList.remove("is-now"); }
+  /** Runs one request with its step; call gets {signal}. */
+  function thinking(call, text) {
+    return during(async () => {
+      const mine = run, own = job;
+      own.model = true;
+      step(text);
+      try { const value = await call({signal: own.abort.signal}); if (mine !== run) throw gone(); return value; }
+      catch (error) { throw mine !== run || own.abort.signal.aborted ? gone() : error; }
+      finally { own.model = false; }
+    });
+  }
+  const scope = () => docs.length ? `datei:${docs.map(({name}) => name).sort().join("|")}` : `projekt:${host.projectId()}`;
+  /** Lets the language model write an answer that appears word by word. Returns its bubble. */
+  async function write(name, body, record, text) {
+    let box = null, written = "", waiting = false;
+    const own = job, learned = learning.forQuestion(record.text, scope()), draw = () => { waiting = false; if (!box || own !== job) return; box.replaceChildren(richText(written)); scroll(false); };
+    const answer = await thinking(options => host.request(name, {...body, stream: true, again: record.again === true, learned, style: learning.style}, {...options, onText(part) {
+      if (own !== job) return;
+      written += part;
+      if (!box) { if (!written.trim()) return; box = own.partial = bubble("is-ai"); }
+      if (!waiting) { waiting = true; setTimeout(draw, 60); }
+    }}), text);
+    settle("Antwort geschrieben.");
+    box ??= bubble("is-ai");
+    box.replaceChildren(richText(answer.text), ...(learned.some(({kind}) => kind === "fact") ? [el("small", "Deine frühere Korrektur ist berücksichtigt.", "pgb-helper-ai")] : []));
+    copies.set(box, answer.text);
+    record.ai = answer.text;
+    return box;
+  }
+  /** Without the language model a correction is simply shown again. */
+  function ownCorrections(record) {
+    const own = learning.forQuestion(record.text, scope()).filter(({kind}) => kind === "fact");
+    if (own.length) { const box = reply("Das hast du dazu früher korrigiert:"); box.append(...own.map(({text}) => raw("p", text))); }
+  }
   const act = {
     hello: () => welcome(), examples: () => welcome(), thanks: () => reply("Gern."),
-    undo: () => last ? last.undo.click() : reply("Von mir gibt es gerade nichts zurückzunehmen. Nutze „Rückgängig“ im Menü „Bearbeiten“."),
+    undo: () => last ? last.back().then(() => { if (!last) reply("Ich habe den letzten Schritt zurückgenommen."); }) : reply("Von mir gibt es gerade nichts zurückzunehmen. Nutze „Rückgängig“ im Menü „Bearbeiten“."),
     answer({answer}) {
       context.answer = answer;
       if (answer.cue) context.cue = answer.cue;
@@ -557,6 +644,7 @@ export function createAiHelper(root, host) {
     record.node.replaceChildren(raw("p", record.text), ...(record.docs.length ? [raw("small", record.docs.map(({name}) => name).join(", "))] : []), ...(changed ? [el("small", "Nachträglich geändert")] : []), edit);
   }
   function editMessage(record) {
+    if (job) return;
     const field = Object.assign(document.createElement("textarea"), {value: record.text, maxLength: 1000, rows: 2}), row = el("div", "", "pgb-helper-chips");
     const back = () => { showMessage(record, record.changed); input.focus({preventScroll: true}); };
     const go = () => { const text = field.value.trim(); if (!text) return; void resend(record, text); input.focus({preventScroll: true}); };
@@ -569,44 +657,63 @@ export function createAiHelper(root, host) {
     field.setSelectionRange(field.value.length, field.value.length);
   }
   /** The conversation goes on from the changed message. What was taken over stays, with its "Rückgängig". */
-  async function resend(record, text) {
+  async function resend(record, text, {again = false, files: kept = record.docs} = {}) {
+    if (job) return;
     run++;
     for (let node = record.node.nextElementSibling; node;) { const next = node.nextElementSibling; if (!node.classList.contains("is-applied")) node.remove(); node = next; }
     sent = sent.slice(0, sent.indexOf(record) + 1);
     context = {...record.context};
-    docs = [...record.docs];
+    docs = [...kept];
     drawFiles();
-    Object.assign(record, {text, changed: true});
-    showMessage(record, true);
+    Object.assign(record, {docs: [...kept], changed: record.changed || text !== record.text, text, again, ai: "", meant: "", bar: null, vote: ""});
+    showMessage(record, record.changed);
     // Applied cards of the old conversation move above the changed message, so the new answer follows it.
     while (record.node.nextElementSibling) record.node.before(record.node.nextElementSibling);
-    await answerTo(text);
+    await answerTo(record);
   }
   async function handle(sentence) {
     const text = sentence.trim();
-    if (!text) return;
-    message(text);
-    await answerTo(text);
+    if (!text || job) return;
+    await answerTo(message(text));
   }
-  async function answerTo(text) {
+  const answerTo = record => during(async () => {
     const mine = run;
     try {
-      if (docs.length) { await askDocument(text); return; }
-      const facts = host.facts(), result = understand(text, facts, context);
-      if (result.intent) { await act[result.intent](result, text); return; }
-      await unknown(text, facts);
+      if (docs.length) { await askDocument(record.text, record); return; }
+      const meant = learning.meaning(record.text), text = meant ?? record.text, facts = host.facts();
+      if (meant) reply(`Du meinst damit: „${meant}“`).append(el("small", "Aus deinem Feedback gelernt.", "pgb-helper-ai"));
+      // "Neu generieren" asks the language model, if it is there, instead of giving the same answer again.
+      const result = understand(text, facts, context), fresh = record.again && !meant && result.intent !== "undo" && await host.aiReady();
+      if (mine !== run) return;
+      if (result.intent && !fresh) { await act[result.intent](result, text); if (result.intent === "answer") ownCorrections(record); return; }
+      await unknown(text, facts, record);
     } catch (error) { if (!error.gone && mine === run) fail(error); }
-  }
+  });
+  const some = (count, one, many) => localize(count === 1 ? one : `${count} ${many}`);
   /** The rules did not get it: the manual, and the language model if it is there and the output is off. */
-  async function unknown(text, facts) {
+  async function unknown(text, facts, record) {
     const mine = run, hits = manualHits(text, await host.manual()), ready = await host.aiReady();
-    if (mine !== run) return;
+    if (mine !== run) throw gone();
     let trouble = "";
     if (ready) {
       try {
-        const {kind, sentence} = await thinking(host.request("intent", {text, fixtures: facts.fixtures.map(({name}) => name), cues: facts.cues.map(({name}) => name), objects: [...new Set(facts.overlays.map(({name}) => name))]}));
-        if (!["question", "other"].includes(kind) && sentence) { const again = understand(sentence, facts, context); if (again.intent && again.intent !== "answer") { reply(`Verstanden als: ${sentence}`); await act[again.intent](again, sentence); return; } }
-        const answer = await thinking(host.request("ask", {text, facts: factsText(text, facts), manual: hits.map(hit => `${hit.title}: ${hit.text}`).join("\n\n")})), box = aiAnswer(answer.text);
+        // A question goes straight to the answer; anything else is first turned into a command, if it is one.
+        const asks = isQuestion(text), {kind, sentence, say} = asks ? {kind: "question"} : await thinking(options => host.request("intent", {text, again: record.again === true, fixtures: facts.fixtures.map(({name}) => name), cues: facts.cues.map(({name}) => name), objects: [...new Set(facts.overlays.map(({name}) => name))]}, options), `Ich überlege, was du mit „${text.length > 60 ? `${text.slice(0, 57)}…` : text}“ meinst …`);
+        if (!["question", "other"].includes(kind) && sentence) {
+          const again = understand(sentence, facts, context);
+          if (again.intent && !["answer", "switch", "delete"].includes(again.intent)) {
+            settle(`Verstanden als: „${sentence}“`);
+            record.meant = sentence;
+            const lead = String(say ?? "").trim();
+            if (lead) { const box = bubble(); box.append(raw("p", lead)); }
+            await act[again.intent](again, sentence);
+            return;
+          }
+        }
+        if (!asks) settle("Das ist keine Aufgabe für das Pult, ich beantworte es.");
+        step(`Ich sehe in deinem Projekt nach: ${some(facts.fixtures.length, "ein Gerät", "Geräte")}, ${some(facts.cues.length, "ein Cue", "Cues")}, ${some(facts.overlays.length, "ein Objekt", "Objekte")}.`);
+        if (hits.length) step(`Im Handbuch passt das Kapitel „${hits[0].chapterTitle}“.`);
+        const box = await write("ask", {text, facts: factsText(text, facts), manual: hits.map(hit => `${hit.title}: ${hit.text}`).join("\n\n")}, record, "Ich schreibe die Antwort …");
         if (hits.length) box.append(chips([[hits[0].chapterTitle, () => host.openHelp(hits[0].chapter), true]]));
         return;
       } catch (error) { if (error.gone) throw error; trouble = error.message; }
@@ -619,15 +726,89 @@ export function createAiHelper(root, host) {
     scroll();
   }
 
+  /* ---------- copy, again, feedback ---------- */
+  /** Bubbles between a message and the next one. */
+  const answersOf = record => { const list = []; for (let node = record.node.nextElementSibling; node && !node.matches(".is-me,.is-file"); node = node.nextElementSibling) if (node.classList.contains("pgb-helper-said")) list.push(node); return list; };
+  const wordsIn = node => copies.has(node) ? plainText(copies.get(node)) : [...node.querySelectorAll("h3,p,li,pre,.pgb-helper-look small")].filter(part => !part.closest("footer") && !part.parentElement.closest("li,p,pre")).map(part => part.innerText.trim()).filter(Boolean).join("\n");
+  /** The row below an answer moves along when something is added to it. */
+  function placeBar(record) {
+    const nodes = answersOf(record), end = nodes.at(-1);
+    if (!end || !record.node.isConnected) return;
+    record.bar ??= barFor(record);
+    if (end.nextElementSibling !== record.bar) end.after(record.bar);
+    scroll(false);
+  }
+  function barFor(record) {
+    const bar = el("div", "", "pgb-helper-bar"), note = el("small"), tell = text => { note.textContent = text; };
+    note.setAttribute("role", "status");
+    const copy = button("Kopieren", async () => { try { await navigator.clipboard.writeText(answersOf(record).map(wordsIn).filter(Boolean).join("\n\n")); tell("Kopiert."); } catch { tell("Kopieren ist hier nicht möglich."); } setTimeout(() => { if (/^(?:Kopiert|Copied)/.test(note.textContent)) tell(""); }, 2000); }, "is-icon", "copy");
+    const again = button("Neu generieren", () => void resend(record, record.text, {again: true}), "is-icon", "refresh");
+    const good = button("Gute Antwort", () => vote("good"), "is-icon", "thumbUp"), bad = button("Schlechte Antwort", () => vote("bad"), "is-icon", "thumbDown");
+    const show = () => { good.setAttribute("aria-pressed", String(record.vote === "good")); bad.setAttribute("aria-pressed", String(record.vote === "bad")); };
+    function vote(value) {
+      if (value === "bad") { record.vote = "bad"; show(); tell(""); feedback(record); return; }
+      record.vote = "good";
+      show();
+      // A sentence only the language model understood is understood at once from now on.
+      const kept = record.meant ? learning.add({kind: "meaning", question: record.text, text: record.meant}) : record.ai ? learning.add({kind: "good", question: record.text, text: record.ai, scope: scopeOf(record)}) : null;
+      tell(kept ? "Danke, das merke ich mir." : "Danke für dein Feedback.");
+    }
+    show();
+    bar.append(copy, again, good, bad, note);
+    return bar;
+  }
+  const scopeOf = record => record.docs.length ? `datei:${record.docs.map(({name}) => name).sort().join("|")}` : `projekt:${host.projectId()}`;
+  function feedback(record) {
+    feed.querySelector(".pgb-helper-feedback")?.remove();
+    const card = el("form", "", "pgb-helper-said is-card pgb-helper-feedback"), choices = [...(record.docs.length ? [] : [["meaning", "Falsch verstanden"]]), ["fact", "Der Inhalt stimmt nicht"], ...(record.ai ? [["short", "Zu lang"], ["long", "Zu kurz"]] : [])], field = Object.assign(document.createElement("textarea"), {rows: 2, maxLength: 500}), label = el("label"), row = el("div", "", "pgb-helper-chips"), foot = el("footer"), note = el("p", "", "pgb-helper-status");
+    let kind = choices[0][0];
+    const title = el("span"), buttons = choices.map(([id, text]) => { const node = button(text, () => { kind = id; draw(); field.focus(); }); node.dataset.kind = id; return node; });
+    function draw() {
+      for (const node of buttons) node.setAttribute("aria-pressed", String(node.dataset.kind === kind));
+      label.hidden = ["short", "long"].includes(kind);
+      title.textContent = kind === "meaning" ? "Was hast du gemeint?" : "Was wäre richtig? (freiwillig)";
+      field.placeholder = localize(kind === "meaning" ? "z. B. Mach die Predigt etwas wärmer" : "z. B. Das Gerät hat 8 Kanäle, nicht 6.");
+    }
+    label.append(title, field);
+    row.append(...buttons);
+    note.setAttribute("role", "status");
+    const cancel = button("Abbrechen", () => { card.remove(); input.focus({preventScroll: true}); }), go = button(learning.on ? "Merken und neu versuchen" : "Neu versuchen", () => {}, "lk-primary");
+    go.type = "submit";
+    foot.append(go, cancel);
+    card.append(el("h3", "Was war nicht gut?"), row, label, note, foot, el("small", learning.on ? "Bleibt auf diesem Computer. Unter Einstellungen → KI kannst du es ansehen und löschen." : "Lernen aus Feedback ist unter Einstellungen → KI ausgeschaltet.", "pgb-helper-ai"));
+    card.addEventListener("submit", event => {
+      event.preventDefault();
+      const text = field.value.trim();
+      if (kind === "meaning") {
+        if (!text) { note.textContent = "Schreib kurz, was du gemeint hast."; field.focus(); return; }
+        card.remove();
+        // Remembered or, if learning is off, just asked the other way.
+        if (learning.add({kind: "meaning", question: record.text, text})) void resend(record, record.text); else void resend(record, text);
+        return;
+      }
+      if (kind === "fact" && text) learning.add({kind: "fact", question: record.text, text, scope: scopeOf(record)});
+      if (["short", "long"].includes(kind)) learning.add({kind: "style", question: "", text: kind});
+      card.remove();
+      void resend(record, record.text, {again: true});
+    });
+    field.addEventListener("keydown", event => { event.stopPropagation(); if (event.key === "Enter" && !event.shiftKey && !event.isComposing) { event.preventDefault(); card.requestSubmit(); } });
+    draw();
+    (record.bar ?? record.node).after(card);
+    card.scrollIntoView({block: "nearest"});
+    field.focus({preventScroll: true});
+  }
+  // While something is being worked on, only reading is possible.
+  feed.addEventListener("click", event => { if (job && event.target.closest("button")) { event.preventDefault(); event.stopImmediatePropagation(); } }, true);
+
   /* ---------- panel ---------- */
-  function submit(event) { event?.preventDefault(); const text = input.value; if (!text.trim()) return; input.value = ""; void handle(text); }
+  function submit(event) { event?.preventDefault(); const text = input.value; if (!text.trim() || job) return; input.value = ""; void handle(text); }
   form.addEventListener("submit", submit);
-  input.addEventListener("keydown", event => { event.stopPropagation(); if (event.key === "Enter" && !event.shiftKey && !event.isComposing) submit(event); else if (event.key === "ArrowUp" && !input.value && sent.length) { event.preventDefault(); editMessage(sent.at(-1)); } });
+  input.addEventListener("keydown", event => { event.stopPropagation(); if (event.key === "Enter" && !event.shiftKey && !event.isComposing) submit(event); else if (event.key === "Escape") { event.preventDefault(); if (job) stop(); else hide(); } else if (event.key === "ArrowUp" && !input.value && sent.length && !job) { event.preventDefault(); editMessage(sent.at(-1)); } });
   input.addEventListener("paste", event => { const pasted = [...event.clipboardData?.files ?? []]; if (pasted.length) { event.preventDefault(); void addFiles(pasted); } });
-  for (const kind of ["dragenter", "dragover"]) panel.addEventListener(kind, event => { if (![...event.dataTransfer?.types ?? []].includes("Files")) return; event.preventDefault(); event.stopPropagation(); panel.classList.add("is-drop"); });
+  for (const kind of ["dragenter", "dragover"]) panel.addEventListener(kind, event => { if (job || ![...event.dataTransfer?.types ?? []].includes("Files")) return; event.preventDefault(); event.stopPropagation(); panel.classList.add("is-drop"); });
   panel.addEventListener("dragleave", event => { if (!panel.contains(event.relatedTarget)) panel.classList.remove("is-drop"); });
   panel.addEventListener("drop", event => { panel.classList.remove("is-drop"); const dropped = [...event.dataTransfer?.files ?? []]; if (!dropped.length) return; event.preventDefault(); event.stopPropagation(); void addFiles(dropped); });
-  panel.addEventListener("keydown", event => { event.stopPropagation(); if (event.key === "Escape") { event.preventDefault(); hide(); } });
+  panel.addEventListener("keydown", event => { event.stopPropagation(); if (event.key === "Escape") { event.preventDefault(); if (job) stop(); else hide(); } });
   function hide() { if (panel.hidden) return; panel.hidden = true; root.dataset.helper = "false"; api.onToggle?.(false); opener?.focus?.({preventScroll: true}); opener = null; }
   const api = {
     open(text = "") { opener ??= document.activeElement; if (!feed.childElementCount) welcome(); panel.hidden = false; root.dataset.helper = "true"; api.onToggle?.(true); if (text) void handle(text); input.focus({preventScroll: true}); scroll(); },

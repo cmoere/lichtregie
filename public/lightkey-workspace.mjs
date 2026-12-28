@@ -1860,10 +1860,12 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     /** Whether something is switched on in the desk. */
     get lit() { return Object.keys(program.cues).some(id => engine.cueActive(id)) || engine.overrides().size > 0; },
     /** The project was closed (everything off) or opened (the cues "Beim Start aktivieren" come on). */
-    setClosed(on) {
+    setClosed(on, keep = false) {
       if (on === projectClosed) return;
       projectClosed = on;
-      if (on) { liveWindows.closeAll(); engine.deactivateAll(); engine.clearOverrides(); editing = false; }
+      // keep: the program was just opened, nobody has closed anything.
+      if (keep) { if (on) liveWindows.closeAll(); }
+      else if (on) { liveWindows.closeAll(); engine.deactivateAll(); engine.clearOverrides(); editing = false; }
       else engine.startup();
       render();
       if (!on && globalThis.lichtregie?.platform) this.restoreWindows();

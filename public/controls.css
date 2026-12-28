@@ -15,7 +15,7 @@
   --font-ui:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
   --font-page:1.38rem;
 }
-:root[data-accent=blue], :root:not([data-accent]) { --brand-accent:light-dark(#0060d0,#5fb0ff); --accent-fill:light-dark(#0a6cf0,#0a78ff); --accent-text:#fff; --focus:light-dark(#0a6cf088,#3d97ffaa); --selection:light-dark(#d6e6fd,#1f4a80); }
+:root[data-accent=blue] { --brand-accent:light-dark(#0060d0,#5fb0ff); --accent-fill:light-dark(#0a6cf0,#0a78ff); --accent-text:#fff; --focus:light-dark(#0a6cf088,#3d97ffaa); --selection:light-dark(#d6e6fd,#1f4a80); }
 
 /* Push buttons */
 #lps button { min-height:26px; padding:2px 11px; border:0; border-radius:var(--radius-control); background:var(--control); color:var(--text);
