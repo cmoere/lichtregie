@@ -111,7 +111,6 @@
 }
 #lps button.pg-free-range { min-height: 28px; padding: 3px 7px; font-size: 12px; font-variant-numeric: tabular-nums; }
 .pg-grid {
-  --pg-columns: 32;
   display: grid;
   grid-template-columns: repeat(var(--pg-columns), minmax(0, 1fr));
   min-width: 0;
@@ -249,11 +248,7 @@
 #lps p.pg-status[data-error=true] { color: var(--pg-conflict); }
 .pg-print-sheet { display: none; }
 
-@container (max-width: 1060px) {
-  .pg-grid { --pg-columns: 16; }
-}
 @container (max-width: 560px) {
-  .pg-grid { --pg-columns: 8; }
   .pg-move { margin-left: 0; }
   .pg-exports .pg-popover { inset: calc(100% + 4px) auto auto 0; }
 }

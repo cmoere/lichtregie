@@ -11,7 +11,7 @@ export const pictures = {
     1: [["arbeit-farben", "small", "Hell, dunkel und Akzentfarbe unter Einstellungen → Darstellung.", "Light, dark and accent colour under Settings → Appearance."]]
   },
   projekte: {1: [["projekte-neu", "small", "Neues Projekt anlegen oder eine Datei öffnen.", "Create a new project or open a file."]]},
-  patch: {0: [["patch-neu", "wide", "Vier Wege zu einem neuen Gerät.", "Four ways to add a fixture."]]},
+  patch: {0: [["patch-neu", "wide", "Profil aus der Liste ins Raster ziehen, Modus und Anzahl wählen. Gestrichelt: die neuen Geräte.", "Drag a profile from the list into the grid, choose mode and number. Dashed: the new fixtures."]]},
   programmer: {
     1: [["programmer-design", "wide", "Vier Moving Heads sind ausgewählt. Darunter stehen Dimmer, Farbe, Position und Funktionen.", "Four moving heads are selected. Dimmer, colour, position and functions are below."], ["programmer-position", "small", "Position: Die Richtung ist Pan, der Abstand zur Mitte ist Tilt. Kleine Punkte zeigen die anderen ausgewählten Geräte.", "Position: the direction is pan, the distance from the centre is tilt. Small dots show the other selected fixtures."]],
     7: [["programmer-effekt", "wide", "Der Effekt-Editor zeigt jeden Effekt als Kurve oder Farbverlauf.", "The effect editor shows every effect as a curve or colour gradient."]],

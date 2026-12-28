@@ -95,3 +95,27 @@ test("Vorlagen: schreibgeschützt, eine je Art; eine früher veränderte Demo bl
   assert.throws(() => library.run("template", {kind: "project", name: "x", project: project("x")}), /Projektart/);
   assert.equal(library.run("list").length, 3);
 });
+
+test("Ersteller: steht in der Liste, bleibt beim Speichern und lässt sich bei älteren Projekten nachtragen", async t => {
+  const dir = await mkdtemp(join(tmpdir(), "pgb-library-")), file = join(dir, "projects.sqlite");
+  const {DatabaseSync} = require("node:sqlite"), old = new DatabaseSync(file);
+  old.exec(`CREATE TABLE projects (id TEXT PRIMARY KEY, name TEXT NOT NULL, kind TEXT NOT NULL, locked INTEGER NOT NULL, payload TEXT NOT NULL, fixtures INTEGER NOT NULL, cues INTEGER NOT NULL,
+    created INTEGER NOT NULL, edited INTEGER NOT NULL, opened INTEGER NOT NULL DEFAULT 0, picture TEXT NOT NULL DEFAULT '') STRICT`);
+  old.prepare("INSERT INTO projects (id,name,kind,locked,payload,fixtures,cues,created,edited) VALUES (?,?,?,?,?,?,?,?,?)").run("alt-projekt", "Alt", "project", 0, JSON.stringify({projectName: "Alt", fixtures: [{}], cues: []}), 1, 0, 5, 6);
+  old.close();
+  const library = createProjectLibrary(file);
+  t.after(async () => { library.close(); await rm(dir, {recursive: true, force: true}); });
+  assert.equal(library.run("list")[0].author, "", "ältere Projekte: nicht bekannt");
+  library.run("author", {id: "alt-projekt", name: "  Corbin   Mörchen "});
+  const read = library.run("read", {id: "alt-projekt"});
+  assert.equal(read.author, "Corbin Mörchen");
+  assert.equal(read.project.createdBy, "Corbin Mörchen", "steht auch im Projekt selbst");
+  assert.equal(read.edited, 6, "gilt nicht als Änderung am Projekt");
+  const {restoreProject} = await import("../public/show-model.mjs"), {demoProject} = await import("./demo-project.mjs");
+  assert.equal(restoreProject({...demoProject(), createdBy: " Anna  B "}).createdBy, "Anna B");
+  assert.equal("createdBy" in restoreProject(demoProject()), false);
+  const saved = library.run("save", {name: "Neu", project: {projectName: "Neu", createdBy: "Anna", fixtures: [], cues: []}});
+  assert.equal(library.run("save", {id: saved.id, project: {projectName: "Neu", createdBy: "Anna", fixtures: [{}], cues: []}}).author, "Anna");
+  const template = library.run("template", {kind: "demo", name: "Demo", project: {fixtures: [{}]}});
+  assert.throws(() => library.run("author", {id: template.id, name: "x"}), /schreibgeschützt/);
+});

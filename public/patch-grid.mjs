@@ -1,10 +1,12 @@
 import {uiLocale} from "./i18n.mjs";
 import {channelNames, deviceProfiles} from "./show-model.mjs";
 import {channelLimit as addressCount, universeLimit} from "./patch-model.mjs";
-import {attachActionIcon} from "./icons.mjs";
+import {attachActionIcon, attachIcon} from "./icons.mjs";
 import {fixtureTypes, functionNames} from "./profile-model.mjs";
 import {mountTechnicalTable, printTechnicalSheet} from "./technical-table.mjs";
 
+/** A profile that is dragged from the list of devices. */
+const profileType = "application/x-pgb-profile";
 const validAddress = value => Number.isInteger(value) && value >= 1 && value <= addressCount;
 const fixtureNames = fixture => [fixture.shortName, fixture.name].filter(Boolean).join(" · ");
 const fixtureGroups = fixture => Array.isArray(fixture.groups) ? fixture.groups : [];
@@ -181,6 +183,10 @@ export function mountPatchGrid(container, callbacks = {}) {
     <div class="pg-top">
       <nav class="pg-universes" aria-label="DMX-Universen"></nav>
       <div class="pg-actions">
+        <div class="pg-view-switch" role="group" aria-label="Patch-Ansicht">
+          <button type="button" data-pg="matrix" aria-pressed="true">Raster</button>
+          <button type="button" data-pg="table" aria-pressed="false">Tabelle</button>
+        </div>
         <button type="button" class="pg-add" data-pg="add">Gerät hinzufügen</button>
         <button type="button" data-pg="universe">Ausgabe bearbeiten</button>
         <button type="button" data-pg="undo">Rückgängig</button>
@@ -198,23 +204,17 @@ export function mountPatchGrid(container, callbacks = {}) {
       </div>
     </div>
     <div class="pg-map">
-      <div class="pg-map-heading">
-        <div class="pg-map-title"><h3>DMX-Adressen</h3><span data-pg="route"></span></div>
-        <div class="pg-map-controls">
-          <div class="pg-stats" data-pg="stats" aria-label="Adressbelegung"></div>
-          <div class="pg-view-switch" role="group" aria-label="Patch-Ansicht">
-            <button type="button" data-pg="matrix" aria-pressed="true">Matrix</button>
-            <button type="button" data-pg="table" aria-pressed="false">Tabelle</button>
-          </div>
-        </div>
+      <div class="pg-sheet">
+        <div class="pg-grid" role="group" aria-label="DMX-Adressen 1 bis 512"></div>
+        <div class="pg-bars" aria-hidden="true"></div>
       </div>
-      <p class="pg-total" data-pg="total" hidden></p>
-      <details class="pg-free-ranges" data-pg="free-ranges">
-        <summary>Freie Bereiche</summary>
-        <div class="pg-free-items"></div>
-      </details>
-      <div class="pg-grid" role="group" aria-label="DMX-Adressen 1 bis 512"></div>
     </div>
+    <div class="pg-stats" data-pg="stats" aria-label="Adressbelegung"></div>
+    <p class="pg-total" data-pg="total" hidden></p>
+    <details class="pg-free-ranges" data-pg="free-ranges">
+      <summary>Freie Bereiche</summary>
+      <div class="pg-free-items"></div>
+    </details>
     <div class="pg-inventory">
       <div class="pg-inventory-heading">
         <h3>Geräte im Universum</h3>
@@ -249,6 +249,8 @@ export function mountPatchGrid(container, callbacks = {}) {
   const field = name => container.querySelector(`[data-pg="${name}"]`);
   const universeNav = container.querySelector(".pg-universes");
   const grid = container.querySelector(".pg-grid");
+  const sheet = container.querySelector(".pg-sheet");
+  const bars = container.querySelector(".pg-bars");
   const fixtureList = container.querySelector(".pg-fixtures");
   const tableHost = container.querySelector(".pg-table");
   const moveForm = container.querySelector(".pg-move");
@@ -268,7 +270,7 @@ export function mountPatchGrid(container, callbacks = {}) {
     cell.type = "button";
     cell.dataset.address = address;
     cell.tabIndex = address === 1 ? 0 : -1;
-    cell.append(node(document, "span", "pg-address", address), node(document, "span", "pg-mark"));
+    cell.append(node(document, "span", "pg-address", String(address).padStart(3, "0")), node(document, "span", "pg-mark"));
     return cell;
   });
   grid.append(...cells);
@@ -289,6 +291,50 @@ export function mountPatchGrid(container, callbacks = {}) {
   let contextTrigger;
   let tooltipTrigger;
   let printPending = false;
+  let planned = null;
+  let columnCount = 0;
+  /** As many addresses in a row as fit: 24, on narrow windows 16, 12 or 8. */
+  function countColumns() {
+    const width = sheet.clientWidth, next = width >= 24 * 29 ? 24 : width >= 16 * 29 ? 16 : width >= 12 * 29 ? 12 : 8;
+    if (!width || next === columnCount) return;
+    columnCount = next;
+    sheet.style.setProperty("--pg-columns", String(next));
+    drawBars();
+  }
+  const columns = () => columnCount || 24;
+  /** One bar per row for addresses start … end. */
+  function barsOf(start, end, make) {
+    const count = columns(), list = [];
+    for (let row = Math.floor((start - 1) / count); row <= Math.floor((end - 1) / count); row += 1) {
+      const from = Math.max(start, row * count + 1), to = Math.min(end, (row + 1) * count), bar = make(from === start);
+      bar.style.gridArea = `${row + 1} / ${(from - 1) % count + 1} / auto / span ${to - from + 1}`;
+      bar.toggleAttribute("data-first", from === start);
+      bar.toggleAttribute("data-last", to === end);
+      list.push(bar);
+    }
+    return list;
+  }
+  /** Devices as bars under their addresses, with short name and profile; new ones dashed. */
+  function drawBars() {
+    if (!displayed) return;
+    const list = [];
+    const words = (bar, short, name) => { if (short) { const label = node(document, "b", "", short); label.dataset.localized = ""; bar.append(label); } const text = node(document, "span", "", name); text.dataset.localized = ""; bar.append(text); };
+    for (const device of displayed.fixtures) {
+      const {fixture, addresses, color} = device, conflict = addresses.some(address => displayed.conflictAddresses.has(address));
+      for (const [start, end] of contiguousRanges(addresses)) list.push(...barsOf(start, end, first => {
+        const bar = node(document, "div", "pg-bar");
+        bar.dataset.device = fixture.id;
+        bar.dataset.selected = String(selected.has(fixture.id));
+        bar.dataset.conflict = String(conflict);
+        bar.style.setProperty("--pg-color", color);
+        if (first && addresses.length < 2 && fixture.shortName) words(bar, fixture.shortName, "");
+        else if (first) words(bar, fixture.shortName, fixture.shortName ? profileName(fixture) || fixture.name : fixture.name);
+        return bar;
+      }));
+    }
+    if (planned && planned.universe === universeId) for (const {start, footprint, short, name} of planned.list) list.push(...barsOf(start, Math.min(addressCount, start + footprint - 1), first => { const bar = node(document, "div", "pg-bar is-new"); if (first) words(bar, short, name); return bar; }));
+    bars.replaceChildren(...list);
+  }
   const table = mountTechnicalTable(tableHost, {
     label: "DMX-Patch des aktiven Universums",
     onRowsChange(rows) {
@@ -382,7 +428,8 @@ export function mountPatchGrid(container, callbacks = {}) {
     const targetOptions = [];
     for (const {universe, fixtures} of patch.byUniverse.values()) {
       const label = universeName(universe);
-      const tab = button(label, () => selectUniverse(universe.id), "pg-universe");
+      const tab = button("", () => selectUniverse(universe.id), "pg-universe");
+      tab.append(node(document, "b", "", label), node(document, "small", "", outputLabel(universe)));
       tab.dataset.universe = universe.id;
       tab.setAttribute("aria-pressed", String(universe.id === universeId));
       tab.title = `${label} · ${outputKinds[universe.kind] || universe.kind || "Ausgabe"} · ${fixtures.length} Geräte`;
@@ -391,19 +438,22 @@ export function mountPatchGrid(container, callbacks = {}) {
     }
     let nextId = 1;
     while (patch.byUniverse.has(nextId)) nextId += 1;
-    const addUniverse = button("+ Universum", () => run("onUniverse", {id: nextId, name: `Universum ${nextId}`, kind: "virtual"}, true), "pg-new-universe");
+    const addUniverse = button("", () => run("onUniverse", {id: nextId, name: `Universum ${nextId}`, kind: "virtual"}, true), "pg-new-universe");
+    addUniverse.title = "Universum hinzufügen";
+    addUniverse.setAttribute("aria-label", "Universum hinzufügen");
+    attachIcon(addUniverse, "plus");
     addUniverse.disabled = nextId > universeLimit || Boolean(state.locked);
     tabs.push(addUniverse);
     universeNav.replaceChildren(...tabs);
     if (focusedUniverse) tabs.find(tab => tab.dataset.universe === focusedUniverse)?.focus();
     targetUniverse.replaceChildren(...targetOptions);
-    field("route").textContent = outputLabel(displayed.universe);
     const stats = field("stats");
     const values = [
       [`${displayed.occupied.length} belegt`, "occupied"],
       [`${addressCount - displayed.occupied.length} frei`, "free"],
       [`${displayed.conflicts.length} Konflikte`, "conflict"],
       [`${displayed.shared.length} gemeinsam`, "shared"],
+      [`in ${universeName(displayed.universe)}`, "where"],
       [`${displayed.fixtures.length} ${displayed.fixtures.length === 1 ? "Gerät" : "Geräte"} · ${formatUsage.format(displayed.occupied.length / addressCount)} belegt`, "usage"]
     ];
     const statsItems = values.map(([label, kind]) => {
@@ -451,7 +501,7 @@ export function mountPatchGrid(container, callbacks = {}) {
     view = next;
     hideTooltip();
     closeContext();
-    grid.hidden = next !== "matrix";
+    sheet.hidden = next !== "matrix";
     fixtureList.hidden = next !== "matrix";
     tableHost.hidden = next !== "table";
     field("matrix").setAttribute("aria-pressed", String(next === "matrix"));
@@ -535,6 +585,7 @@ export function mountPatchGrid(container, callbacks = {}) {
       mark.textContent = conflict ? "!" : shared ? "↔" : "";
       cell.toggleAttribute("data-fixture-start", Boolean(first && first.start === address));
     }
+    drawBars();
     updateSelection();
   }
 
@@ -549,6 +600,7 @@ export function mountPatchGrid(container, callbacks = {}) {
       if (devices.length) cell.setAttribute("aria-pressed", String(pressed));
       else cell.removeAttribute("aria-pressed");
     }
+    for (const bar of bars.children) if (bar.dataset.device) bar.dataset.selected = String(selected.has(bar.dataset.device));
     field("selection").textContent = devices.length ? `${devices.length} ${devices.length === 1 ? "Gerät" : "Geräte"} ausgewählt` : "Keine Geräte ausgewählt";
     field("select-all").disabled = !visibleDevices.length;
     field("print-visible").disabled = !visibleDevices.length;
@@ -607,7 +659,7 @@ export function mountPatchGrid(container, callbacks = {}) {
   }
 
   function showTooltip(cell) {
-    if (!cell || drag || !context.hidden || cell === tooltipTrigger) return;
+    if (!cell || drag || planned || !context.hidden || cell === tooltipTrigger) return;
     hideTooltip();
     const address = Number(cell.dataset.address);
     const kind = {free: "Frei", occupied: "Belegt", conflict: "Konflikt", shared: "Gemeinsam belegt"}[cell.dataset.kind];
@@ -756,6 +808,7 @@ export function mountPatchGrid(container, callbacks = {}) {
     if (!cell) return;
     const address = Number(cell.dataset.address);
     focusAddress(address, false);
+    if (!addressFixture(address) && callbacks.onFree?.(universeId, address)) return;
     choose(addressFixture(address)?.fixture.id, event);
   });
   grid.addEventListener("dblclick", event => {
@@ -772,12 +825,12 @@ export function mountPatchGrid(container, callbacks = {}) {
     const cell = event.target.closest(".pg-cell");
     if (!cell) return;
     const address = Number(cell.dataset.address);
-    const columns = Number(window.getComputedStyle(grid).getPropertyValue("--pg-columns")) || 16;
-    const offset = {ArrowLeft: -1, ArrowRight: 1, ArrowUp: -columns, ArrowDown: columns}[event.key];
+    const rowLength = columns();
+    const offset = {ArrowLeft: -1, ArrowRight: 1, ArrowUp: -rowLength, ArrowDown: rowLength}[event.key];
     let next = address;
     if (offset) next += offset;
-    else if (event.key === "Home") next = event.ctrlKey ? 1 : address - (address - 1) % columns;
-    else if (event.key === "End") next = event.ctrlKey ? addressCount : address + columns - 1 - (address - 1) % columns;
+    else if (event.key === "Home") next = event.ctrlKey ? 1 : address - (address - 1) % rowLength;
+    else if (event.key === "End") next = event.ctrlKey ? addressCount : address + rowLength - 1 - (address - 1) % rowLength;
     else return;
     event.preventDefault();
     focusAddress(next);
@@ -788,16 +841,29 @@ export function mountPatchGrid(container, callbacks = {}) {
   });
   grid.addEventListener("dragover", event => {
     const cell = event.target.closest(".pg-cell");
+    if (cell && event.dataTransfer.types.includes(profileType)) {
+      if (!callbacks.onProfileOver?.(universeId, Number(cell.dataset.address))) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = "copy";
+      return;
+    }
     if (!drag || !cell) return;
     event.preventDefault();
     event.dataTransfer.dropEffect = "move";
     previewMove(Number(cell.dataset.address));
   });
   grid.addEventListener("dragleave", event => {
-    if (!grid.contains(event.relatedTarget)) clearPreview();
+    if (grid.contains(event.relatedTarget)) return;
+    clearPreview();
+    if (event.dataTransfer.types.includes(profileType)) preview(null);
   });
   grid.addEventListener("drop", event => {
     const cell = event.target.closest(".pg-cell");
+    if (cell && event.dataTransfer.types.includes(profileType)) {
+      event.preventDefault();
+      callbacks.onProfileDrop?.(universeId, Number(cell.dataset.address));
+      return;
+    }
     if (!drag || !cell) return;
     event.preventDefault();
     const address = Number(cell.dataset.address) - drag.offset;
@@ -808,6 +874,8 @@ export function mountPatchGrid(container, callbacks = {}) {
 
   universeNav.addEventListener("dragover", event => {
     const tab = event.target.closest("[data-universe]");
+    // A device from the list that is held over another universe opens it.
+    if (tab && event.dataTransfer.types.includes(profileType)) { selectUniverse(Number(tab.dataset.universe)); return; }
     if (!drag || !tab || Number(tab.dataset.universe) === universeId) return;
     event.preventDefault();
     event.dataTransfer.dropEffect = "move";
@@ -950,9 +1018,30 @@ export function mountPatchGrid(container, callbacks = {}) {
     refreshView();
   }
 
+  new window.ResizeObserver(countColumns).observe(sheet);
+
+  /** Places of new devices, dashed; null takes them away. */
+  function preview(list, universe = universeId) {
+    planned = list?.length ? {list, universe} : null;
+    if (planned) hideTooltip();
+    if (planned && universe !== universeId) selectUniverse(universe);
+    else drawBars();
+    if (planned) setView("matrix");
+  }
+
   render(state);
   return {
     render,
+    preview,
+    /** Marks devices, for example those that were just patched. */
+    select(ids) { selected = new Set(ids.filter(id => patch.byId.get(id)?.universe === universeId)); rangeAnchor = ids[0]; updateSelection(true); },
+    /** Where the first new device is on the screen. */
+    anchor() {
+      const first = bars.querySelector(".is-new") ?? cells[(planned?.list[0]?.start ?? 1) - 1];
+      const box = first.getBoundingClientRect();
+      if (box.top < 90 || box.bottom > window.innerHeight - 40) first.scrollIntoView({block: "center"});
+      return first.getBoundingClientRect();
+    },
     print,
     selectUniverse,
     getView: () => ({

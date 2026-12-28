@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {beamOf, fitView, headAngle, headPan, nearestTurn, neighbour, normalizeRaster, otherPan, otherTilt, placeLabels, planDrawings, snapBox, snapValue, stageItems, stageTint, wrapAngle, distances} from "../public/desk-geometry.mjs";
+import {beamOf, fitView, headAngle, headPan, nearestTurn, neighbour, normalizeRaster, otherPan, otherTilt, placeLabels, planDrawings, cleanTag, tagAt, tagSpot, snapBox, snapValue, stageItems, stageTint, wrapAngle, distances} from "../public/desk-geometry.mjs";
 import {closeGaps, inkOn, roundCorners} from "../public/desk-live.mjs";
 import {importLightkeyProject, readStage} from "../public/lightkey-import.mjs";
 import {mergePrograms} from "../public/desk-convert.mjs";
@@ -140,4 +140,30 @@ test("distances between two boxes, side by side and above each other", () => {
 test("a name stays on the side it was dragged to", () => {
   const boxes = [{x: 100, y: 100, r: 10, width: 30, height: 15, side: "left"}, {x: 200, y: 100, r: 10, width: 30, height: 15}];
   assert.deepEqual(placeLabels(boxes).map(label => label.side), ["left", "top"]);
+});
+
+test("Kurzname rund um das Gerät: bleibt bei jeder Größe und Drehung direkt am Gerät", () => {
+  const name = {width: 30, height: 15}, round = {hw: 8, hh: 8, round: true}, bar = {hw: 60, hh: 5, turn: 0};
+  // Free corner of the name to the fixture: never overlapping, never far away.
+  const gapTo = (body, at) => { let near = Infinity; for (let i = 0; i <= 60; i++) for (let k = 0; k <= 30; k++) { const px = at.x - 15 + i / 2, py = at.y - 7.5 + k / 2, cos = Math.cos(body.turn ?? 0), sin = Math.sin(body.turn ?? 0), lx = px * cos + py * sin, ly = py * cos - px * sin; near = Math.min(near, body.round ? Math.hypot(px, py) - body.hw : Math.hypot(Math.max(0, Math.abs(lx) - body.hw), Math.max(0, Math.abs(ly) - body.hh))); } return near; };
+  for (const body of [round, bar, {...bar, turn: Math.PI / 2}, {...bar, turn: .6}, {hw: 26, hh: 12, turn: 0}]) for (let degrees = 0; degrees < 360; degrees += 11) for (const far of [5, 40, 900]) {
+    const tag = tagAt(Math.cos(degrees / 57.3) * far, Math.sin(degrees / 57.3) * far, body);
+    assert.deepEqual(cleanTag(tag), tag);
+    const gap = gapTo(body, tagSpot(tag, body, name));
+    assert.ok(gap > .9 && gap < 12, `${JSON.stringify(body)} ${degrees}° ${far}: ${gap}`);
+  }
+  assert.deepEqual(tagAt(2, -50, round), [0, -1], "oben rastet ein");
+  assert.notDeepEqual(tagAt(2, -50, round, true), [0, -1], "mit Strg frei");
+  assert.deepEqual(tagAt(30, -40, bar), [.5, -1], "entlang der langen Seite");
+  assert.deepEqual(tagAt(200, 1, bar), [1, 0]);
+  assert.deepEqual(tagSpot([1, 0], round, name), {x: 25, y: 0});
+  for (const wrong of [undefined, "top", [0, 0], [5, 0], [NaN, 1], [1]]) assert.equal(cleanTag(wrong), undefined);
+});
+test("Von Hand verschobene Kurznamen bleiben, andere weichen ihnen aus", () => {
+  const box = {x: 100, y: 100, rx: 8, ry: 8, width: 30, height: 15}, spots = placeLabels([{...box, y: 130}, {...box, spot: {x: 0, y: 17.5}}], {width: 400, height: 400});
+  assert.equal(spots[1].side, "free");
+  assert.notEqual(spots[0].side, "top");
+  const [item] = stageItems({fixtures: {a: {fixture: "f"}}, stage: {items: {a: {x: 1, y: 2, label: [0, -1]}}}}, [{id: "f", name: "PAR"}]);
+  assert.deepEqual(item.tag, [0, -1]);
+  assert.equal(item.side, undefined);
 });

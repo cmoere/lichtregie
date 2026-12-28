@@ -191,6 +191,8 @@ export function restoreProject(value, oldPatch) {
   const aimTargets = normalizeTargets(value.aimTargets);
   const cablePlan = normalizeCablePlan(value.cablePlan);
   const projectName = typeof value.projectName === "string" ? value.projectName.trim().slice(0,80) : "";
+  // Who made the project; absent in projects from before 0.43.
+  const createdBy = typeof value.createdBy === "string" ? value.createdBy.replace(/\s+/g," ").trim().slice(0,60) : "";
   const activeList=validShowId(value.cueListId) ? {cueListId:value.cueListId,
     cueListName:typeof value.cueListName==="string" && value.cueListName.trim().slice(0,60) || "Hauptliste",
     cueListRevision:Number.isSafeInteger(value.cueListRevision) && value.cueListRevision>0?value.cueListRevision:1} : {};
@@ -224,7 +226,7 @@ export function restoreProject(value, oldPatch) {
     ...(validShowId(value.showId) ? {showId:value.showId} : {}),...activeList,cueLists,macros,
     ...(shortcutProfile ? {shortcutProfile} : {}),
     ...(value.musicShow!==undefined ? {musicShow:normalizeMusic(value.musicShow)} : {}),
-    ...(projectName ? {projectName} : {}),...(value.locked===true ? {locked:true} : {}),...(value.eventLog ? {eventLog:normalizeEventLog(value.eventLog)} : {}),
+    ...(projectName ? {projectName} : {}),...(createdBy ? {createdBy} : {}),...(value.locked===true ? {locked:true} : {}),...(value.eventLog ? {eventLog:normalizeEventLog(value.eventLog)} : {}),
     ...(value.lightkey?.format===1 && typeof value.lightkey==="object" && !Array.isArray(value.lightkey) ? {lightkey:value.lightkey} : {}),
     ...(value.streamDeck?.version===1 ? {streamDeck:normalizeStreamDeck(value.streamDeck)} : {}),
     ...(value.room ? {room: normalizeRoom(value.room)} : {}),

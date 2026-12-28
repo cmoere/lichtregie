@@ -1,6 +1,6 @@
 import {button, el, iconButton, named} from "./lightkey-ui.mjs";
 import {localize} from "./i18n.mjs";
-import {beamOf, distances, fitView, headAngle, iconSize, neighbour, placeLabels, planDrawings, rasterSteps, snapBox, snapValue, stageItems} from "./desk-geometry.mjs";
+import {beamOf, distances, fitView, headAngle, iconSize, neighbour, placeLabels, planDrawings, tagAt, tagSpot, rasterSteps, snapBox, snapValue, stageItems} from "./desk-geometry.mjs";
 import {angleText, dialMenu, positionDial, rangeScale} from "./desk-dials.mjs";
 import {figure, figures, truss} from "./desk-figures.mjs";
 import {drawBody, drawMarks, glowsOnly, isFlat, isLong, isWide} from "./desk-bodies.mjs";
@@ -73,7 +73,7 @@ export function visibleColor(value, plain = false) {
 
 /** selection() returns the ordered Set, select(Set) stores it; values are read with paint(). */
 export function createStage({host, getProgram, getFixtures, getObjects, getRoom, cellsOf, selection, select, selectable, marked = () => false,
-  onOpen = () => {}, onMenu = () => {}, onScroll = () => {}, onPosition = () => {}, onStage = () => {}, onHome = () => {}, onEditing = () => {}, onObjects = () => {}, onDrop = () => {}, onText = () => {}, onDialMenu = () => {}, raster = () => ({snap: false, show: false, step: "middle"}), space3d = () => ({on: false}), onSpace = () => {}, onNotice = () => {}, groupOf = () => null, onSide = () => {}}) {
+  onOpen = () => {}, onMenu = () => {}, onScroll = () => {}, onPosition = () => {}, onStage = () => {}, onHome = () => {}, onEditing = () => {}, onObjects = () => {}, onDrop = () => {}, onText = () => {}, onDialMenu = () => {}, raster = () => ({snap: false, show: false, step: "middle"}), space3d = () => ({on: false}), onSpace = () => {}, onNotice = () => {}, groupOf = () => null, onTag = () => {}}) {
   const node = el("section", "", "lk-preview");
   node.setAttribute("aria-label", localize("Vorschau der Bühne"));
   const canvas = document.createElement("canvas"), context = canvas.getContext("2d");
@@ -139,6 +139,8 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
   }
   const byId = uuid => items.find(item => item.uuid === uuid);
   const px = item => clamp(item.width * map.scale, isLong(item.kind) ? 26 : 14, isWide(item.kind) || item.kind === "ring" ? 2000 : 60);
+  /** Outline of a fixture on screen, for the name around it. */
+  const bodyOf = item => ({hw: px(item) / 2, hh: py(item) / 2, turn: item.rotation * degree, round: !isWide(item.kind)});
   const py = item => isLong(item.kind) ? clamp(item.height * map.scale, item.kind === "hose" ? 4 : 7, 40) : isFlat(item.kind) ? Math.max(8, item.height * map.scale) : px(item);
 
   function refresh() {
@@ -179,6 +181,7 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
       item.order = el("small");
       name.append(el("i"), named("span", item.name), item.order);
       box.append(name);
+      name.title = editing ? localize("Ziehen: Kurzname um das Gerät herum verschieben") : "";
       Object.assign(item, {node: box, label: name});
     }
     field.replaceChildren(...items.map(item => item.node));
@@ -207,11 +210,12 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
       item.rx = Math.abs(Math.cos(turn)) * w + Math.abs(Math.sin(turn)) * h; item.ry = Math.abs(Math.sin(turn)) * w + Math.abs(Math.cos(turn)) * h;
       Object.assign(item.node.style, {left: `${x - item.rx - 2}px`, top: `${y - item.ry - 2}px`, width: `${item.rx * 2 + 4}px`, height: `${item.ry * 2 + 4}px`});
       item.wide ??= item.label.offsetWidth;
-      return {x, y, rx: item.rx, ry: item.ry, width: item.wide || 24, height: 15, side: item.side};
+      return {x, y, rx: item.rx, ry: item.ry, width: item.wide || 24, height: 15, side: item.side, ...(item.tag ? {spot: tagSpot(item.tag, bodyOf(item), {width: item.wide || 24, height: 15})} : {})};
     });
-    placeLabels(boxes, {width, height}).forEach(({side, crowded}, index) => { items[index].node.dataset.side = side; items[index].node.dataset.crowded = String(crowded);
+    placeLabels(boxes, {width, height}).forEach(({side, crowded}, index) => { const spot = boxes[index].spot; items[index].node.dataset.side = side; items[index].node.dataset.crowded = String(crowded);
+      Object.assign(items[index].label.style, spot ? {left: `calc(50% + ${spot.x}px)`, top: `calc(50% + ${spot.y}px)`} : {left: "", top: ""});
       // A name that lies on another light must not catch the click meant for that light.
-      const {x, y, rx, ry, width: wide, height: high} = boxes[index], cx = x + ({left: -1, right: 1}[side] ?? 0) * (rx + 2 + wide / 2), cy = y + ({top: -1, bottom: 1}[side] ?? 0) * (ry + 2 + high / 2);
+      const {x, y, rx, ry, width: wide, height: high} = boxes[index], cx = x + (spot?.x ?? ({left: -1, right: 1}[side] ?? 0) * (rx + 2 + wide / 2)), cy = y + (spot?.y ?? ({top: -1, bottom: 1}[side] ?? 0) * (ry + 2 + high / 2));
       items[index].node.dataset.over = String(boxes.some((other, at) => at !== index && Math.abs(other.x - cx) < wide / 2 + other.rx * .7 && Math.abs(other.y - cy) < high / 2 + other.ry * .7));
     });
     paintDrawings();
@@ -478,8 +482,13 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
     clearTimeout(held);
     if (press.kind === "pan") { view.x = press.view.x - dx / width / view.zoom; view.y = press.view.y - dy / height / view.zoom; limitView(); layout(); return; }
     if (press.kind === "name") {
-      const item = byId(press.uuid), x = at.x - map.x(item.x), y = at.y - map.y(item.y), side = Math.abs(x) / (item.rx + 14) > Math.abs(y) / (item.ry + 8) ? x > 0 ? "right" : "left" : y > 0 ? "bottom" : "top";
-      if (item.side !== side) { press.side = item.side = side; layout(); }
+      // The name slides around its fixture and never leaves it; with several chosen fixtures all names go to the same place.
+      const item = byId(press.uuid), tag = tagAt(at.x - map.x(item.x), at.y - map.y(item.y), bodyOf(item), event.metaKey || event.ctrlKey);
+      if (String(item.tag) === String(tag)) return;
+      press.tag = tag;
+      for (const one of selection().has(item.uuid) ? items.filter(other => selection().has(other.uuid) && isWide(other.kind) === isWide(item.kind)) : [item]) { one.tag = tag; one.side = undefined; (press.tags ??= new Set()).add(one.uuid); }
+      item.node.dataset.sliding = "true";
+      layout();
       return;
     }
     if (press.kind === "aim") { const item = byId([...selection()][0]); if (item) { const angle = Math.atan2(at.y - map.y(item.y), at.x - map.x(item.x)), step = 15 * degree, stop = Math.round(angle / step) * step; press.home = event.metaKey || event.ctrlKey || Math.abs(stop - angle) > 3 * degree ? angle : stop; item.home = press.home; placeArrow(); dirty = true; } return; }
@@ -523,7 +532,7 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
     if (event.type === "pointercancel") { signature = ""; refresh(); return; }
     if (done.kind === "hud") { if (done.moved) hud.close(); return; }
     if (done.kind === "pan") return;
-    if (done.kind === "name") { if (done.side) onSide(done.uuid, done.side); else pick(done.uuid, done.event); return; }
+    if (done.kind === "name") { delete byId(done.uuid)?.node.dataset.sliding; if (done.tag) onTag([...done.tags], done.tag); else pick(done.uuid, done.event); return; }
     if (done.kind === "aim") { if (done.home !== undefined) onHome([...selection()], done.home); return; }
     if (done.kind === "grip") { if (done.moved) store(done.thing.item ? [done.thing.item] : []); return; }
     if (done.kind === "fixture") {

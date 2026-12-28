@@ -73,7 +73,7 @@ export function stageItems(program, fixtures, {room, cellsOf = () => 1} = {}) {
     const long = isLong(kind), wide = long ? 26 : isFlat(kind) ? 13 : kind === "ring" ? 14 : iconSize, high = kind === "hose" ? 2 : kind === "chain" ? 8 : long ? 4 : kind === "matrix" ? 10 : isFlat(kind) ? 7 : kind === "ring" ? 14 : iconSize;
     return [{uuid, fixture, cells, moving, kind, name: fixture.shortName || fixture.name, x: spot.x, y: spot.y,
       width: at?.width > 0 && (!at.shape || at.sized) ? at.width : wide, height: at?.height > 0 && (!at.shape || at.sized) ? at.height : high, rotation: at?.rotation ?? fixture.rotation ?? 0,
-      home: Number.isFinite(at?.home) ? at.home : Math.PI / 2, flip: at?.flip === true, away: at?.away === true, spread: at?.spread > 0 ? at.spread : 0, hidden: at?.hidden === true, side: ["top", "bottom", "left", "right"].includes(at?.label) ? at.label : undefined, gel: /^#[0-9a-f]{6}$/i.test(at?.gel ?? "") ? [1, 3, 5].map(from => parseInt(at.gel.slice(from, from + 2), 16) / 255) : null}];
+      home: Number.isFinite(at?.home) ? at.home : Math.PI / 2, flip: at?.flip === true, away: at?.away === true, spread: at?.spread > 0 ? at.spread : 0, hidden: at?.hidden === true, side: ["top", "bottom", "left", "right"].includes(at?.label) ? at.label : undefined, tag: cleanTag(at?.label), gel: /^#[0-9a-f]{6}$/i.test(at?.gel ?? "") ? [1, 3, 5].map(from => parseInt(at.gel.slice(from, from + 2), 16) / 255) : null}];
   });
 }
 /** Place from the room plan. Next to an imported stage new fixtures line up below it. */
@@ -129,17 +129,61 @@ export function beamOf(item, value, level) {
 export const headAngle = (item, pan) => item.home + (item.flip ? pan : -pan);
 export const headPan = (item, angle) => item.flip ? angle - item.home : item.home - angle;
 
+/**
+ * Place of a short name that was put somewhere around its fixture by hand: [u, v], a point on the edge of the fixture in
+ * shares of its half width and height, turned with the fixture. So it stays at the fixture, whatever the zoom or size.
+ */
+export function cleanTag(value) {
+  if (!Array.isArray(value) || value.length !== 2 || !value.every(Number.isFinite)) return undefined;
+  const reach = Math.max(Math.abs(value[0]), Math.abs(value[1]));
+  return reach > .01 && reach <= 1.001 ? value.map(part => clamp(part, -1, 1)) : undefined;
+}
+/** Centre of the name, from the centre of the fixture (pixels). body: {hw, hh, turn (radians), round}, name: {width, height}. */
+export function tagSpot([u, v], {hw, hh, turn = 0, round = false}, {width, height}, gap = 2) {
+  const far = Math.hypot(u, v), sin = Math.sin(turn), cos = Math.cos(turn), radius = Math.max(hw, hh);
+  let edge, out;
+  if (round) { out = [u / far, v / far]; edge = [out[0] * radius, out[1] * radius]; }
+  else {
+    // On a long side the name stands above or below, on a short one beside it.
+    const side = Math.abs(u) >= .999 && Math.abs(v) < .999 ? [Math.sign(u), 0] : [0, Math.sign(v)];
+    const local = [u * hw, v * hh];
+    out = [side[0] * cos - side[1] * sin, side[0] * sin + side[1] * cos];
+    edge = [local[0] * cos - local[1] * sin, local[0] * sin + local[1] * cos];
+  }
+  // As far out as the name needs in this direction, not further.
+  const push = gap + Math.abs(out[0]) * width / 2 + Math.abs(out[1]) * height / 2;
+  return {x: edge[0] + out[0] * push, y: edge[1] + out[1] * push};
+}
+/** The nearest place around the fixture for a pointer at x, y (from the centre of the fixture). free: without the catch at the middles. */
+export function tagAt(x, y, {hw, hh, turn = 0, round = false}, free = false) {
+  const tidy = value => Math.round(value * 1000) / 1000 + 0;
+  if (round) {
+    let angle = Math.atan2(y, x);
+    const step = Math.PI / 4, stop = Math.round(angle / step) * step;
+    if (!free && Math.abs(stop - angle) < 7 * Math.PI / 180) angle = stop;
+    return [tidy(Math.cos(angle)), tidy(Math.sin(angle))];
+  }
+  const sin = Math.sin(turn), cos = Math.cos(turn), lx = x * cos + y * sin, ly = y * cos - x * sin;
+  const beyond = Math.abs(lx) - hw > Math.max(4, Math.abs(ly) - hh);
+  let u = beyond ? Math.sign(lx) : clamp(lx / hw, -.998, .998), v = beyond ? clamp(ly / hh, -.998, .998) : ly < 0 ? -1 : 1;
+  if (!free) { if (!beyond && Math.abs(u) * hw < 6) u = 0; if (beyond && Math.abs(v) * hh < 6) v = 0; }
+  return [tidy(u), tidy(v)];
+}
+
 /** Best side for each label so that names cover neither fixtures nor each other. boxes: [{x, y, r, width, height}] (pixels). */
 export function placeLabels(boxes, window = {width: Infinity, height: Infinity}) {
   const overlap = (a, b) => Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
   const bodies = boxes.map(({x, y, r, rx = r, ry = r}) => [x - rx, y - ry, x + rx, y + ry]);
-  const taken = [];
+  const handmade = ({x, y, width, height, spot}) => [x + spot.x - width / 2, y + spot.y - height / 2, x + spot.x + width / 2, y + spot.y + height / 2];
+  // Names that were placed by hand stay; the others keep clear of them.
+  const taken = boxes.filter(box => box.spot).map(handmade);
   return boxes.map((box, index) => {
     const {x, y, width, height, r, rx = r, ry = r} = box, gap = 2;
     const spots = {
       top: [x - width / 2, y - ry - gap - height, x + width / 2, y - ry - gap], bottom: [x - width / 2, y + ry + gap, x + width / 2, y + ry + gap + height],
       right: [x + rx + gap, y - height / 2, x + rx + gap + width, y + height / 2], left: [x - rx - gap - width, y - height / 2, x - rx - gap, y + height / 2]
     };
+    if (box.spot) return {side: "free", crowded: false};
     let best = null;
     // A side that was chosen by hand counts more than any overlap.
     for (const [side, spot] of Object.entries(spots).filter(([name]) => !box.side || name === box.side)) {

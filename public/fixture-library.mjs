@@ -268,7 +268,7 @@ function download(filename, payload) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-const emptyLibrary = () => ({entries: [], favorites: [], recent: []});
+const emptyLibrary = () => ({entries: [], favorites: [], recent: [], modes: {}});
 
 function loadLibrary() {
   const library = emptyLibrary();
@@ -283,6 +283,7 @@ function loadLibrary() {
       } catch { /* Recover the remaining profiles if an entry is damaged. */ }
     }
     if (Array.isArray(data?.favorites)) library.favorites = [...new Set(data.favorites.filter(item => typeof item === "string"))];
+    if (data?.modes && typeof data.modes === "object") library.modes = Object.fromEntries(Object.entries(data.modes).filter(([, mode]) => typeof mode === "string").slice(-200));
     if (Array.isArray(data?.recent)) library.recent = [...new Set(data.recent.filter(item => typeof item === "string"))];
   } catch { /* The built-in profiles remain available. */ }
   return library;
@@ -336,6 +337,9 @@ export function mountFixtureLibrary(container, {
   // Full Open Fixture Library catalogue (MIT License): loaded and converted in the background.
   let catalogue = {state: "idle", info: null};
   let libraryArgs = null;
+  // The browser beside the patch shows the same profiles.
+  const listeners = new Set(), searchTexts = new Map();
+  const textOf = ({profile, kind}) => { const key = `${profile.id}:${profile.revision}`; if (!searchTexts.has(key)) searchTexts.set(key, searchable([title(profile), typeName(profile.type), profileSource(profile, kind)].join(" "))); return searchTexts.get(key); };
   function loadCatalogue() {
     if (catalogue.state !== "idle" || typeof Worker === "undefined") return;
     catalogue.state = "loading";
@@ -348,6 +352,8 @@ export function mountFixtureLibrary(container, {
       const known = new Set(builtin.map(entry => entry.profile.id));
       for (const profile of data.profiles) if (!known.has(profile.id)) builtin.push({profile, kind: "reference"});
       catalogue = {state: "ready", info: data.info};
+      searchTexts.clear();
+      for (const heard of listeners) heard();
       manufacturerList();
       if (libraryArgs && dialog.open && ["library", "pick"].includes(screen)) {
         const search=content.querySelector(".fl-filters input[type=search]");
@@ -421,6 +427,7 @@ export function mountFixtureLibrary(container, {
       }
     } catch { persistenceNotice = "Der lokale Speicher ist nicht verfügbar. Änderungen gelten für diese Sitzung."; }
     onChange?.();
+    for (const heard of listeners) heard();
   }
 
   function announce(message = "") {
@@ -1476,12 +1483,28 @@ export function mountFixtureLibrary(container, {
     if (!dialog.open) dialog.showModal();
     if (page === "ai") showAI("library", start);
     else if (page === "add") showAdd();
+    else if (page === "new") openEditor(newProfile(), "own", "library");
+    else if (page === "import") showImport("library");
     else if (page === "patch" && entry) showPatch(entry.profile, "library");
     else showLibrary();
   }
 
   return {
     open,
+    /* For the browser beside the patch. The profiles are the stored ones, not copies: only for reading. */
+    browse({search = "", favorites = false, recent = false, own = false, types = null} = {}) {
+      const terms = searchable(search).trim().split(/\s+/).filter(Boolean);
+      return latestEntries().filter(entry => (!favorites || library.favorites.includes(entry.profile.id)) && (!recent || library.recent.includes(entry.profile.id))
+        && (!own || ["own", "ai", "imported"].includes(entry.kind)) && (!types || types.includes(entry.profile.type)) && terms.every(term => textOf(entry).includes(term)));
+    },
+    entry: id => entryFor(id),
+    favorite: id => library.favorites.includes(id),
+    toggleFavorite(id) { const entry = entryFor(id); if (entry) toggleFavorite(entry.profile); },
+    /** Remembers what was patched last, with its mode. */
+    used(id, mode) { library.recent = [id, ...library.recent.filter(item => item !== id)]; const {[id]: _before, ...modes} = library.modes; library.modes = {...modes, [id]: mode}; persist(); },
+    lastMode(id) { const mode = library.modes[id]; return entryFor(id)?.profile.modes.some(item => item.id === mode) ? mode : undefined; },
+    loading: () => catalogue.state === "loading",
+    onChange(heard) { listeners.add(heard); },
     /** Stores an own profile that was made elsewhere in the app; returns it checked. */
     addOwn(value) {
       const issues = validateProfile(value);

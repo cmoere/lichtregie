@@ -6,6 +6,117 @@
   ],
   "versions": [
     {
+      "line": "0.43",
+      "builds": [
+        {
+          "version": "0.43.0",
+          "releaseDate": "2026-12-29",
+          "overview": {
+            "label": {
+              "de": "Neue Geräteauswahl im Patch, Kurznamen verschieben, Ersteller der Projekte",
+              "en": "New fixture selection in the patch, movable short names, creators of projects"
+            },
+            "text": {
+              "de": "Geräte ziehst du jetzt direkt aus der Liste ins Kanalraster. Kurznamen lassen sich rund um ihr Gerät schieben, und unter jedem Projekt steht, wer es erstellt hat. Eigene Projekte, Geräte, Szenen und Werte bleiben erhalten.",
+              "en": "You now drag fixtures from the list straight into the channel grid. Short names can be moved around their fixture, and each project shows who created it. Your own projects, fixtures, scenes and values are kept."
+            }
+          },
+          "sections": {
+            "new": [
+              {
+                "label": {
+                  "de": "Geräteauswahl im Patch",
+                  "en": "Fixture selection in the patch"
+                },
+                "text": {
+                  "de": "Links stehen Suche, Favoriten, Filter, Hersteller und Profile. Zieh ein Profil auf eine Adresse und wähle Modus, Anzahl, Kurzname und Notizen. Die neuen Geräte siehst du vorher gestrichelt.",
+                  "en": "Search, favourites, filter, manufacturers and profiles are on the left. Drag a profile to an address and choose mode, number, short name and notes. The new fixtures are shown dashed beforehand."
+                }
+              },
+              {
+                "label": {
+                  "de": "Kurznamen verschieben",
+                  "en": "Move short names"
+                },
+                "text": {
+                  "de": "Unter „Bühne bearbeiten“ ziehst du den Kurznamen rund um das Gerät. Er bleibt immer direkt am Gerät.",
+                  "en": "Under “Edit stage” you drag the short name around the fixture. It always stays right at the fixture."
+                }
+              },
+              {
+                "label": {
+                  "de": "Ersteller der Projekte",
+                  "en": "Creators of projects"
+                },
+                "text": {
+                  "de": "Unter jedem Projekt steht „Erstellt von“ mit dem Namen aus den Einstellungen.",
+                  "en": "Below each project it says “Created by” with the name from the settings."
+                }
+              }
+            ],
+            "improved": [
+              {
+                "label": {
+                  "de": "Übersichtliches Kanalraster",
+                  "en": "Clear channel grid"
+                },
+                "text": {
+                  "de": "24 Kanäle pro Zeile, Geräte als Balken mit Kurzname und Profil, Universen als breite Reiter.",
+                  "en": "24 channels per row, fixtures as bars with short name and profile, universes as wide tabs."
+                }
+              },
+              {
+                "label": {
+                  "de": "Kurznamen von selbst",
+                  "en": "Automatic short names"
+                },
+                "text": {
+                  "de": "Neue Geräte bekommen fortlaufende Kurznamen, zum Beispiel P1 bis P4 für PARs und M1 für Moving Heads.",
+                  "en": "New fixtures get consecutive short names, for example P1 to P4 for PARs and M1 for moving heads."
+                }
+              }
+            ],
+            "fixed": [
+              {
+                "label": {
+                  "de": "Hersteller nicht mehr doppelt",
+                  "en": "Manufacturers no longer listed twice"
+                },
+                "text": {
+                  "de": "Unterschiedliche Schreibweisen wie „cameo“ und „Cameo“ stehen in der neuen Auswahl zusammen.",
+                  "en": "Different spellings such as “cameo” and “Cameo” are together in the new selection."
+                }
+              }
+            ],
+            "known": [
+              {
+                "label": {
+                  "de": "Kurznamen aus Lightkey-Dateien",
+                  "en": "Short names from Lightkey files"
+                },
+                "text": {
+                  "de": "Beim Import wird die verschobene Position eines Kurznamens noch nicht übernommen.",
+                  "en": "The moved position of a short name is not yet taken over when importing."
+                }
+              }
+            ],
+            "practice": [
+              {
+                "label": {
+                  "de": "Ersteller bei älteren Projekten",
+                  "en": "Creators of older projects"
+                },
+                "text": {
+                  "de": "Dort steht „Ersteller nicht bekannt“. Mit Rechtsklick → „Ersteller eintragen …“ trägst du den Namen nach.",
+                  "en": "They say “Creator unknown”. Enter the name with right-click → “Enter creator …”."
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
       "line": "0.42",
       "builds": [
         {

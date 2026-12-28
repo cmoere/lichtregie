@@ -156,8 +156,10 @@ export function mountProjectLibrary(host, {request, getProject, applyProject, em
     setClosed(true);
   }
 
-  async function createFrom(project, {name, kind = "project", locked = false}) {
-    applyProject({...project, projectName: name, ...(locked ? {locked: true} : {})});
+  /** New projects and copies belong to whoever makes them; a file keeps the name that is in it. */
+  async function createFrom(project, {name, kind = "project", locked = false, by = userName()}) {
+    const {createdBy: _earlier, ...rest} = project;
+    applyProject({...rest, ...(by ? {createdBy: by} : {}), projectName: name, ...(locked ? {locked: true} : {})});
     const saved = await send("create", {name, kind, locked, project: getProject(), opened: true});
     active = saved.id;
     writeActive(active);
@@ -204,7 +206,7 @@ export function mountProjectLibrary(host, {request, getProject, applyProject, em
       if (!project) throw Error("Diese Datei enthält kein Projekt von PGB Light oder Lightkey.");
       await saveCurrent();
       const {locked, ...rest} = project;
-      await createFrom(rest, {name: freeName((project.projectName || title).slice(0, 80))});
+      await createFrom(rest, {name: freeName((project.projectName || title).slice(0, 80)), by: project.createdBy ?? ""});
     }
     status(`Projekt „${getProject().projectName}“ geöffnet.`);
     enter();
@@ -252,6 +254,16 @@ export function mountProjectLibrary(host, {request, getProject, applyProject, em
     });
   }
 
+  function askAuthor(record) {
+    form("Ersteller des Projekts", [["name", "Name", record.author || userName(), {maxLength: 60}]], ({name}) => {
+      const next = name.trim();
+      if (next !== record.author) void perform(async () => {
+        projects = await send("author", {id: record.id, name: next});
+        if (record.id === active) { const {createdBy: _old, ...project} = getProject(); applyProject(next ? {...project, createdBy: next} : project, {keepView: true}); }
+      });
+    });
+  }
+
   async function remove(record) {
     if (record.id === active && !closed) throw Error("Das geöffnete Projekt kann nicht gelöscht werden. Öffne zuerst ein anderes.");
     if (!await ask(`„${record.name}“ von diesem Rechner löschen? Das lässt sich nicht rückgängig machen.`)) return;
@@ -283,6 +295,7 @@ export function mountProjectLibrary(host, {request, getProject, applyProject, em
       running ? ["Projekt schließen", () => perform(close), {icon: "close"}] : null,
       null,
       ["Umbenennen …", () => rename(record), {icon: "edit", disabled: record.locked, key: "F2"}],
+      ["Ersteller eintragen …", () => askAuthor(record), {icon: "team", disabled: record.locked}],
       ["Kopie anlegen", () => perform(() => copy(record.id)), {icon: "copy"}],
       ["Als Datei sichern …", () => perform(() => exportFile(record)), {icon: "download"}],
       null,
@@ -327,8 +340,11 @@ export function mountProjectLibrary(host, {request, getProject, applyProject, em
     const name = named("strong", entry.name), detail = element("span", "", "pgb-start-meta");
     if (running) detail.append(element("em", "Geöffnet"));
     else detail.textContent = record && !entry.demo ? when(record.opened) : entry.text;
-    card.append(view, name, detail);
-    card.title = entry.demo ? [entry.name, localize(entry.about), entry.text].join("\n") : record ? [entry.name, localize(contents(record)), `${localize("Geändert")}: ${dateFormat.format(record.edited)}`].join("\n") : "";
+    // Who made it. Templates come with the program.
+    const maker = entry.demo || record?.locked && templateOf(record) ? "PGB Light" : record?.author ?? "", by = element("span", maker ? "" : "Ersteller nicht bekannt", "pgb-start-by");
+    if (maker) by.append(element("span", "Erstellt von"), " ", named("b", maker));
+    card.append(view, name, detail, by);
+    card.title = entry.demo ? [entry.name, localize(entry.about), entry.text, `${localize("Erstellt von")}: PGB Light`].join("\n") : record ? [entry.name, localize(contents(record)), `${localize("Geändert")}: ${dateFormat.format(record.edited)}`, `${localize("Erstellt")}: ${dateFormat.format(record.created)}`, maker ? `${localize("Erstellt von")}: ${maker}` : localize("Ersteller nicht bekannt")].join("\n") : "";
     card.addEventListener("pointerdown", event => { if (event.pointerType !== "touch") choose(entry.key, true); });
     card.addEventListener("click", event => { if (event.pointerType === "touch") void start(entry); else choose(entry.key, true); });
     card.addEventListener("dblclick", () => void start(entry));

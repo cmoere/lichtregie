@@ -185,7 +185,7 @@ body { padding: 0; background: var(--canvas); }
 #lps .pgb-inspector details summary { font-weight:var(--weight-medium); }
 #lps .pgb-inspector dl { margin:0; padding:var(--space-2); }
 #lps .pgb-inspector dl div { display:grid; grid-template-columns: minmax(68px,.85fr) minmax(0,1fr); gap:var(--space-2); padding:3px 0; }
-#lps .pgb-inspector dt { color:var(--muted); }
+#lps .pgb-inspector dt { min-width:0; color:var(--muted); overflow-wrap:anywhere; hyphens:auto; }
 #lps .pgb-inspector dd { margin:0; overflow-wrap:anywhere; }
 #lps :is(.pgb-page,.lp-dmx,.lp-settings) { padding:var(--space-4); }
 #lps .pgb-page > h2 { padding-bottom:var(--space-3); }

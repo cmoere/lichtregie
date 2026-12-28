@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="/fixture-library.css">
   <link rel="stylesheet" href="/profile-ai.css">
   <link rel="stylesheet" href="/patch-grid.css">
+  <link rel="stylesheet" href="/patch-browser.css">
   <link rel="stylesheet" href="/profile-controls.css">
   <link rel="stylesheet" href="/inventory.css">
   <link rel="stylesheet" href="/inventory-planning.css">
@@ -243,7 +244,10 @@
     <button type="button" data-ai-check>Projekt prüfen</button>
     <button type="button" data-ai-device>Gerät per Foto prüfen …</button>
   </div>
-  <div data-patch-grid></div>
+  <div class="pgb-patch-desk">
+    <aside data-patch-browser aria-label="Geräteauswahl"></aside>
+    <div data-patch-grid></div>
+  </div>
   <details class="pgb-device-test" data-device-test>
     <summary>Gerät testen</summary>
     <div class="lp-test-tools">

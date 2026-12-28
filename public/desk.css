@@ -105,6 +105,7 @@
 #lps .lk-fixture[data-side=bottom] .lk-name { left:50%; top:100%; translate:-50% 0; }
 #lps .lk-fixture[data-side=left] .lk-name { right:100%; top:50%; translate:0 -50%; }
 #lps .lk-fixture[data-side=right] .lk-name { left:100%; top:50%; translate:0 -50%; }
+#lps .lk-fixture[data-side=free] .lk-name { translate:-50% -50%; }
 #lps .lk-fixture[data-crowded=true]:not(:hover,[aria-pressed=true]) .lk-name { opacity:0; }
 /* Ropes and strings of lights lie behind the other lights, so that these stay easy to hit. */
 #lps .lk-fixture { z-index:1; }
@@ -616,6 +617,9 @@
 #lps .dk-distance { position:absolute; background:#ff5a4d; } #lps .dk-distance[data-axis=x] { height:1px; } #lps .dk-distance[data-axis=y] { width:1px; }
 #lps .dk-distance > span { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); padding:0 5px; border-radius:4px; background:#ff5a4d; color:#fff; font:600 11px/16px var(--font-ui); }
 #lps .lk-preview[data-editing=true] .lk-name { cursor:grab; pointer-events:auto; }
+#lps .lk-preview[data-editing=true] .lk-name:hover, #lps .lk-fixture[data-sliding=true] .lk-name { background:#ffffff33; box-shadow:0 0 0 1px #ffffff66; }
+#lps .lk-fixture[data-sliding=true] .lk-name { cursor:grabbing; background:var(--dk-blue); }
+#lps .lk-fixture[data-sliding=true] { z-index:4; }
 
 /* ---------- list pages: one cuelist over the whole page ---------- */
 #lps .lk-pane > .dk-list { flex:1; min-height:0; height:100%; }

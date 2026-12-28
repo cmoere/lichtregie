@@ -33,6 +33,7 @@ import {describeRequest,watchSettings} from "./change-watch.mjs";
 import {setUserName,userName} from "./print-stand.mjs";
 import {mountUpdateSettings} from "./update-settings.mjs";
 import {mountPatchGrid} from "./patch-grid.mjs";
+import {mountPatchBrowser} from "./patch-browser.mjs";
 import {profileChannelHazard} from "./profile-controls.mjs";
 import {mountWorkspace} from "./workspace.mjs";
 import {deviceAddress, inspectedDevices, workspaceCounts, workspaceSearch} from "./workspace-data.mjs";
@@ -271,7 +272,7 @@ function showView(next,{route,tab} = {}) {
     next="live"; route=undefined; tab="live";
   }
   if (projectLibrary?.closed && !closedProjectViews.has(next)) { next="start"; route=undefined; }
-  if (next !== "patch") finishTest();
+  if (next !== "patch") { finishTest(); if (view === "patch") patchBrowser.cancel(); }
   if (view !== next) root.querySelector("main").scrollTop = 0;
   view = next;
   root.dataset.page = next;
@@ -1093,7 +1094,7 @@ function addProfileDevices(options) {
     const name = cleanText(override?.name, 40) || base.slice(0, 40 - suffix.length) + suffix;
     const fixture = normalizeFixture({id: reserveFixtureId(proposed), name, profile: "custom",
       profileRef: {id: profile.id, revision: profile.revision, modeId: mode.id}, start, universe, shared: Boolean(options.shared),
-      shortName: cleanText(options.shortName, 20 - suffix.length) + (options.shortName ? suffix : ""),
+      shortName: override?.shortName !== undefined ? cleanText(override.shortName, 20) : cleanText(options.shortName, 20 - suffix.length) + (options.shortName ? suffix : ""),
       number: options.number ? Number(options.number) + index : null, groups: groupList, location: options.location, notes: options.notes,
       x: 14 + (slot % 5) * 18, y: 20 + (Math.floor(slot / 5) % 8) * 9});
     proposed.push(bindDefinition(fixture, profile));
@@ -2447,10 +2448,17 @@ const patchGrid = mountPatchGrid(field("patch-grid"), {
   },
   onMove: moveDevices, onEdit: editDevices, onIdentify:startFixtureIdentification, onDuplicate: duplicateDevices, onDelete: deleteDevices,
   openPrint: options => printCenter.open(options),
-  onAdd: universe => { preferredUniverse = universe; library.open({page: "add"}); },
+  onAdd: universe => { preferredUniverse = universe; patchBrowser.focus(); },
+  onFree: (universe,address) => patchBrowser?.move(universe,address), onProfileOver: (universe,address) => patchBrowser.over(universe,address), onProfileDrop: (universe,address) => patchBrowser.drop(universe,address),
   onUniverse: configureUniverse,
   onUndo: () => stepPatch(undoPatch, redoPatch), onRedo: () => stepPatch(redoPatch, undoPatch)
 });
+const patchBrowser = mountPatchBrowser(field("patch-browser"), {
+  root, library, grid: () => patchGrid, getFixtures: () => state.fixtures, getUniverses: () => state.universes, addDevices: addProfileDevices,
+  locked: () => state.locked ? "Das ist eine Vorlage. Lege zuerst eine Kopie an, dann kannst du sie ändern." : patchLocked() ? "Beende zuerst den laufenden Test oder das gehaltene Signal." : "",
+  status: text => status(text)
+});
+const addDevices=()=>{ showView("patch"); if (view==="patch") patchBrowser.focus(); };
 const inventory = mountInventory(field("inventory"), {
   request,
   onContext: context=>{
@@ -2704,7 +2712,7 @@ const nav = [
   ["Geräte und DMX",[
     mainItem("patch","Patch","patch"),
     modal("library","Gerätebibliothek","library",()=>library.open(),"library-open"),
-    modal("add-fixture","Gerät hinzufügen","plus",()=>library.open({page:"add"})),
+    modal("add-fixture","Gerät hinzufügen","plus",()=>addDevices()),
     modal("manufacturers","Hersteller","factory",()=>library.open({page:"manufacturers"})),
     item("interfaces", "DMX-Ausgabe", "plug", () => showView("outputs"), {view:"outputs"}),
     subItem("dmx-monitor","DMX-Monitor","activity","patch","monitor-universe")
@@ -2752,7 +2760,7 @@ const simpleNav = [
     item("live","Live","play",openPlay,{view:"live",field:"live-tab"}),
     item("build","Design","palette",openBuild,{view:"live",field:"design-tab"}),
     mainItem("patch","Patch","patch"),
-    modal("add-fixture","Gerät hinzufügen","plus",()=>library.open({page:"add"})),
+    modal("add-fixture","Gerät hinzufügen","plus",()=>addDevices()),
     item("stage","Bühne und Kabel","stage",()=>showView("stage")),
     item("interfaces","DMX-Anschluss","plug",()=>showView("outputs"),{view:"outputs"}),
     modal("ai-helper","KI-Helfer","bot",()=>openHelper()),

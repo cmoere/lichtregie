@@ -395,7 +395,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     onStage: change => placeStage(change), onObjects: () => stageColumn(), onText: () => stageTools.focusText(),
     onDrop: ({key, file, x, y}) => { if (isLocked()) return; if (file) void stageTools.addPicture(file, {x, y}); else stageTools.add(key, {x, y}); },
     onHome: (uuids, home) => { ownStage(); for (const uuid of uuids) program.stage.items[uuid] = {...program.stage.items[uuid], home: Math.round(home * 1000) / 1000}; persist(); render(); },
-    raster: () => desk.raster.stage, onSide: (uuid, side) => { ownStage(); program.stage.items[uuid] = {...program.stage.items[uuid], label: side}; persist(); render(); }, groupOf: uuid => groupsOf().find(group => group.includes(uuid)) ?? null,
+    raster: () => desk.raster.stage, onTag: (uuids, tag) => { ownStage(); for (const uuid of uuids) program.stage.items[uuid] = {...program.stage.items[uuid], label: tag}; persist(); render(); }, groupOf: uuid => groupsOf().find(group => group.includes(uuid)) ?? null,
     space3d: () => desk.space, onNotice: error => status(error.message, "warning"),
     onSpace: change => { if (change.menu) return openContextMenu(root, change.menu, cameraMenu()); setSpace(change); },
     onDialMenu: (event, entries) => { if (!isLocked()) openContextMenu(root, event, entries); },
@@ -609,7 +609,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     const grouped = groupsOf().some(group => group.includes(uuid));
     return [["In Design einstellen", () => { tab = "design"; render(); }, {icon: "faders"}], ...from("control", "Position einstellen", "Effekt hinzufügen"), null, ...from("edit", "Gleiche Geräte auswählen", "Auswahl umkehren", "Auswahl aufheben"), ...from("view", "Auf die Auswahl zoomen"), ...from("control", "In der Vorschau hervorheben"), null,
       ...from("edit", "Kopieren", "Einfügen"), ...from("control", "Einstellungen der Auswahl löschen"), null, [grouped ? "Gruppe auflösen" : "Gruppieren", () => { if (grouped) { const group = groupsOf().find(list => list.includes(uuid)); selection = new Set(group); } groupFixtures(); }, {combo: "Primary+Alt+G", disabled: !grouped && chosen.length < 2}],
-      ...from("layout", "Strahlrichtung", "Strahlfarbe", "Lichtstrahl ausblenden", "Um 90° drehen", ...(chosen.length > 1 && stage.editing ? ["Ausrichten und verteilen"] : [])), stage.editing ? false : ["Bühne bearbeiten", () => stage.setEditing(true), {icon: "edit"}], null, ...from("control", "Ins Lager legen")];
+      ...from("layout", "Strahlrichtung", "Strahlfarbe", "Lichtstrahl ausblenden", "Um 90° drehen", ...(chosen.length > 1 && stage.editing ? ["Ausrichten und verteilen"] : [])), stage.editing && chosen.some(id => program.stage?.items?.[id]?.label) ? ["Kurznamen von selbst anordnen", () => { ownStage(); for (const id of chosen) { const next = {...program.stage.items[id]}; delete next.label; program.stage.items[id] = next; } persist(); render(); }] : false, stage.editing ? false : ["Bühne bearbeiten", () => stage.setEditing(true), {icon: "edit"}], null, ...from("control", "Ins Lager legen")];
   };
   const design = createDesign({engine, getProgram: () => program, selection: () => selection, cellsOf, modeOf: uuid => profileMode(lichtregieFixture(uuid)), stageItem: uuid => stage.items.find(item => item.uuid === uuid), isLocked, persist: () => persist(), onNothing: () => nothingChosen(),
     prefs: desk.columns, savePrefs: () => saveDesk(), menu: (event, entries) => openContextMenu(root, event, entries),
