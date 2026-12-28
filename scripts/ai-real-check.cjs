@@ -74,7 +74,7 @@ Kanal   Funktion   Wert
   const tools = createAiTools({builtinAi: ai}), names = {fixtures: ["PAR 1", "PAR 2", "PAR 3", "Moving Head 1"], cues: ["Predigt", "Lobpreis", "Gebet"], objects: ["Front-Traverse", "Altar"]};
   let right = 0;
   const sentences = [["Bei der Predigt ist es mir zu kalt", "look"], ["Der erste PAR tut keinen Mucks", "fault"], ["Ich brauche vorne ein Klavier und zwei Notenständer", "stage"], ["Lass die Lampen wie Meereswellen blau hin und her wogen", "effect"], ["Wie viele Scheinwerfer habe ich eigentlich?", "question"], ["Die drei PARs sollen an die Front-Traverse", "place"]];
-  for (const [text, kind] of sentences) { const answer = await tools.run("intent", {text, ...names}); console.log(`${answer.kind === kind ? "✓" : "✗"} „${text}“ → ${answer.kind}: ${answer.sentence} | ${answer.say}`); right += answer.kind === kind; }
+  for (const [text, kind] of sentences) { const answer = await tools.run("intent", {text, ...names}); console.log(`${answer.kind === kind ? "✓" : "✗"} „${text}“ → ${answer.kind}: ${answer.sentence}`); right += answer.kind === kind; }
   if (right < 4) throw Error(`Nur ${right} von ${sentences.length} Sätzen richtig eingeordnet.`);
   const reply = await tools.run("ask", {text: "An welchem Universum hängt PAR 2 und welche Adresse hat er?", facts: "Gerät PAR 1: LED-PAR, Universum 1 · Adresse 1–8.\nGerät PAR 2: LED-PAR, Universum 3 · Adresse 117–124."});
   console.log(`Antwort: ${reply.text}`);

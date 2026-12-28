@@ -698,14 +698,12 @@ export function createAiHelper(root, host) {
     if (ready) {
       try {
         // A question goes straight to the answer; anything else is first turned into a command, if it is one.
-        const asks = isQuestion(text), {kind, sentence, say} = asks ? {kind: "question"} : await thinking(options => host.request("intent", {text, again: record.again === true, fixtures: facts.fixtures.map(({name}) => name), cues: facts.cues.map(({name}) => name), objects: [...new Set(facts.overlays.map(({name}) => name))]}, options), `Ich überlege, was du mit „${text.length > 60 ? `${text.slice(0, 57)}…` : text}“ meinst …`);
+        const asks = isQuestion(text), {kind, sentence} = asks ? {kind: "question"} : await thinking(options => host.request("intent", {text, again: record.again === true, fixtures: facts.fixtures.map(({name}) => name), cues: facts.cues.map(({name}) => name), objects: [...new Set(facts.overlays.map(({name}) => name))]}, options), `Ich überlege, was du mit „${text.length > 60 ? `${text.slice(0, 57)}…` : text}“ meinst …`);
         if (!["question", "other"].includes(kind) && sentence) {
           const again = understand(sentence, facts, context);
           if (again.intent && !["answer", "switch", "delete"].includes(again.intent)) {
             settle(`Verstanden als: „${sentence}“`);
             record.meant = sentence;
-            const lead = String(say ?? "").trim();
-            if (lead) { const box = bubble(); box.append(raw("p", lead)); }
             await act[again.intent](again, sentence);
             return;
           }
