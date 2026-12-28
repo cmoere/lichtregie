@@ -75,3 +75,18 @@ test("vorhandene Inventarschlüssel bleiben gültig und ein Leseschlüssel richt
   await assert.rejects(run("auth-users",null,"bearbeiten"),{status:403});
   assert.equal((await run("auth-users",null,"wiederherstellen"))[0].username,"leitung");
 });
+
+test("„Angemeldet bleiben“ im Inventar gilt 30 Tage ab dem letzten Start, sonst acht Stunden", async t => {
+  const dir = await mkdtemp(join(tmpdir(),"lichtregie-stay-"));
+  const api = createInventoryApi(join(dir,"inventory.sqlite"),{});
+  t.after(async () => { await api.close(); await rm(dir,{recursive:true,force:true}); });
+  const credentials = {username:"Technik",password:"Ein Testpasswort 12"}, hours = result => (Date.parse(result.expiresAt) - Date.now()) / 3600000;
+  await api.run("auth-bootstrap",credentials);
+  assert.ok(Math.abs(hours(await api.run("auth-login",credentials)) - 8) < .1);
+  const stay = await api.run("auth-login",{...credentials,remember:true});
+  assert.ok(Math.abs(hours(stay) - 720) < .1);
+  assert.deepEqual(await api.renewSession(stay.token),{renewed:true});
+  await api.run("auth-logout",null,stay.token);
+  assert.deepEqual(await api.renewSession(stay.token),{renewed:false});
+  assert.deepEqual(await api.renewSession("x"),{renewed:false});
+});

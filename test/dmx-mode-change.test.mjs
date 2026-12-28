@@ -7,7 +7,7 @@ import {mapFits, mapFromMode, mixes} from "../public/lightkey-fixtures.mjs";
 import {bindDefinition, profileMode} from "../public/patch-model.mjs";
 import {normalizeProfile} from "../public/profile-model.mjs";
 
-const project = importLightkeyProject(readFileSync(new URL("../public/vorlagen/PGB-Gottesdienst.lightkeyproj", import.meta.url)));
+const project = importLightkeyProject(readFileSync(new URL("./fixtures/PGB-Gottesdienst.lightkeyproj", import.meta.url)));
 const profiles = new Map(project.profiles.map(profile => [profile.id, normalizeProfile(profile)]));
 const patched = (name, footprint) => {
   const fixture = project.fixtures.find(item => item.name === name), definition = profiles.get(fixture.profileRef.id);

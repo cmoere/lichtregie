@@ -1,5 +1,5 @@
 // Project browser, the first thing PGB Light shows: recently used projects with a small picture of their stage,
-// new projects, files from this computer, the demo project and the Gottesdienst project from the Lightkey file.
+// new projects, files from this computer and the demo projects side by side.
 import {ask} from "./ask-dialog.mjs";
 import {openContextMenu} from "./desk-inspector.mjs";
 import {attachIcon} from "./icons.mjs";
@@ -11,9 +11,9 @@ const activeKey = "pgb-light-library-active", closedKey = "pgb-light-library-clo
 const amounts = [6, 12, 24, 0];
 const count = value => Array.isArray(value) ? value.length : value && typeof value === "object" ? Object.keys(value).length : 0;
 const isEmpty = project => !count(project.fixtures) && !count(project.cues) && !count(project.lightkey?.cues) && !count(project.lightkey?.presets);
-const symbolOf = kind => kind === "template" ? "church" : kind.startsWith("demo") ? "sparkles" : "projects";
+const symbolOf = kind => kind.startsWith("demo") ? "sparkles" : "projects";
 /** Kind a demo project is stored with. */
-const demoKind = id => id === "template" ? "template" : id === "gemeinde" ? "demo" : `demo-${id}`;
+const demoKind = id => id === "gemeinde" ? "demo" : `demo-${id}`;
 
 function element(tag, text = "", className = "") {
   const node = document.createElement(tag);
@@ -29,8 +29,8 @@ const readActive = () => readStore(activeKey), writeActive = id => writeStore(ac
 /**
  * host: container element. Callbacks from the app:
  *  getProject() current project (plain object), applyProject(project) loads one,
- *  emptyProject(name), demos: list of the demo projects, demoProject(id), buildService() imports the Lightkey template into the
- *  current (empty) project, importLightkey(bytes, name) another .lightkeyproj, readProject(value) checks a project file (null = not one),
+ *  emptyProject(name), demos: list of the demo projects, demoProject(id),
+ *  importLightkey(bytes, name) a .lightkeyproj, readProject(value) checks a project file (null = not one),
  *  away() a project from the offline workspace is on the desk (this list is not in charge then),
  *  blocked() reason why switching is not possible right now ("" = ok), picture() small picture of the stage or null,
  *  lightsOn() whether closing changes the light, lightsOff() ends it, onClosed(closed) a project was closed or opened,
@@ -41,7 +41,7 @@ const readActive = () => readStore(activeKey), writeActive = id => writeStore(ac
 function openedBefore() {
   try { const before = sessionStorage.getItem("pgb-light-opened") === "1"; sessionStorage.setItem("pgb-light-opened", "1"); return before; } catch { return false; }
 }
-export function mountProjectLibrary(host, {request, getProject, applyProject, emptyProject, demos: offered = [], demoProject, buildService, importLightkey, readProject, blocked, away = () => false,
+export function mountProjectLibrary(host, {request, getProject, applyProject, emptyProject, demos: offered = [], demoProject, importLightkey, readProject, blocked, away = () => false,
   picture, lightsOn, lightsOff, onClosed, form, userName = () => "", openLive, openSettings, openHelp, status, version = ""}) {
   // Right after the start the app can be busy for a while (loading the AI, for example). What changes nothing twice is simply asked again.
   const repeatable = new Set(["list", "read", "touch"]);
@@ -133,6 +133,15 @@ export function mountProjectLibrary(host, {request, getProject, applyProject, em
     enter();
   }
 
+  /** The write-protected "Gottesdienst (Lightkey)" of earlier versions is gone; the history keeps it like any deleted project. Own copies stay. */
+  async function dropService() {
+    if (blocked()) return;
+    for (const record of projects.filter(item => item.kind === "template" && item.locked)) {
+      if (record.id === active) { active = null; writeActive(null); applyProject(emptyProject()); }
+      projects = await send("remove", {id: record.id});
+    }
+  }
+
   /** Back to the project browser. As in Lightkey the lights go off, so it asks first when some are on. */
   async function close() {
     guard();
@@ -220,41 +229,6 @@ export function mountProjectLibrary(host, {request, getProject, applyProject, em
     enter();
   }
 
-  async function createService() {
-    guard();
-    const existing = projects.find(item => item.kind === "template");
-    if (existing) return open(existing.id);
-    await saveCurrent();
-    say("Gottesdienst-Projekt wird aus der Lightkey-Datei erstellt …");
-    applyProject({...emptyProject(), projectName: "Gottesdienst (Lightkey)"});
-    await buildService();
-    const project = {...getProject(), projectName: "Gottesdienst (Lightkey)", locked: true};
-    applyProject(project);
-    const saved = await send("create", {name: "Gottesdienst (Lightkey)", kind: "template", locked: true, project: getProject(), opened: true});
-    active = saved.id;
-    writeActive(active);
-    say("");
-    status("Gottesdienst-Projekt aus der Lightkey-Datei erstellt. Es ist schreibgeschützt – für Änderungen eine Kopie anlegen.");
-    enter();
-  }
-
-  // Rebuilds the protected Gottesdienst project from the Lightkey file (e.g. after an update brought new import features).
-  async function rebuild(record) {
-    guard();
-    if (!await ask(`„${record.name}“ neu aus der Lightkey-Datei erstellen? Das schreibgeschützte Projekt wird ersetzt; bearbeitbare Kopien bleiben unverändert.`)) return;
-    await saveCurrent();
-    say("Gottesdienst-Projekt wird neu aus der Lightkey-Datei erstellt …");
-    applyProject({...emptyProject(), projectName: "Gottesdienst (Lightkey)"});
-    await buildService();
-    applyProject({...getProject(), projectName: "Gottesdienst (Lightkey)", locked: true});
-    const saved = await send("create", {name: "Gottesdienst (Lightkey)", kind: "template", locked: true, project: getProject(), opened: true});
-    active = saved.id;
-    writeActive(active);
-    projects = await send("remove", {id: record.id});
-    say("");
-    status("Gottesdienst-Projekt neu aus der Lightkey-Datei erstellt (inklusive Bühnenzeichnung).");
-  }
-
   async function copy(id) {
     guard();
     await saveCurrent();
@@ -307,7 +281,6 @@ export function mountProjectLibrary(host, {request, getProject, applyProject, em
       ["Umbenennen …", () => rename(record), {icon: "edit", disabled: record.locked, key: "F2"}],
       ["Kopie anlegen", () => perform(() => copy(record.id)), {icon: "copy"}],
       ["Als Datei sichern …", () => perform(() => exportFile(record)), {icon: "download"}],
-      record.kind === "template" ? ["Neu aus der Lightkey-Datei erstellen …", () => perform(() => rebuild(record)), {icon: "refresh"}] : null,
       null,
       ["Löschen …", () => perform(() => remove(record)), {icon: "trash", danger: true, disabled: running}]
     ].filter((item, index, all) => item || all[index - 1]);
@@ -319,7 +292,7 @@ export function mountProjectLibrary(host, {request, getProject, applyProject, em
       const on = card.dataset.entry === key;
       card.setAttribute("aria-selected", String(on));
       card.tabIndex = on ? 0 : -1;
-      if (on && focus) { card.focus({preventScroll: true}); card.scrollIntoView({block: "nearest"}); }
+      if (on && focus) { card.focus({preventScroll: true}); card.scrollIntoView({block: "nearest", inline: "nearest"}); }
     }
     if (!shelf.querySelector('.pgb-start-card[tabindex="0"]')) shelf.querySelector(".pgb-start-card")?.setAttribute("tabindex", "0");
     renderFoot();
@@ -369,28 +342,46 @@ export function mountProjectLibrary(host, {request, getProject, applyProject, em
     return card;
   }
 
-  function sectionOf(title, list, extra) {
-    const section = element("section"), head = element("header"), grid = element("div", "", "pgb-start-grid");
+  /** Cards in rows, or (row) all of them next to each other, with arrows where not all fit. */
+  function sectionOf(title, list, extra, row = false) {
+    const section = element("section"), head = element("header"), grid = element("div", "", `pgb-start-grid${row ? " is-row" : ""}`);
     head.append(element("h3", title));
     if (extra) head.append(extra);
     grid.setAttribute("role", "listbox");
     grid.setAttribute("aria-label", localize(title));
     grid.append(...list.map(cardOf));
     section.append(head, grid);
+    if (row) arrowsFor(grid, head);
     return section;
+  }
+
+  let rowAt = 0, sized = null;
+  function arrowsFor(grid, head) {
+    const arrow = (label, side) => { const node = element("button", "", `pgb-start-arrow is-${side}`); node.type = "button"; node.title = localize(label); node.setAttribute("aria-label", node.title); node.tabIndex = -1; attachIcon(node, "chevron");
+      node.addEventListener("click", () => grid.scrollBy({left: (side === "left" ? -.8 : .8) * grid.clientWidth, behavior: "smooth"})); return node; };
+    const left = arrow("Vorherige zeigen", "left"), right = arrow("Weitere zeigen", "right");
+    head.append(left, right);
+    const show = () => { rowAt = grid.scrollLeft; const rest = grid.scrollWidth - grid.clientWidth; left.hidden = right.hidden = rest < 4; left.disabled = rowAt < 4; right.disabled = rowAt > rest - 4; grid.dataset.more = `${rowAt < 4 ? "" : "left "}${rowAt > rest - 4 ? "" : "right"}`; };
+    grid.addEventListener("scroll", show, {passive: true});
+    // The wheel moves the row sideways only with Shift or a trackpad; otherwise the page scrolls as usual.
+    sized?.disconnect();
+    sized = new ResizeObserver(show);
+    sized.observe(grid);
+    const at = rowAt;
+    requestAnimationFrame(() => { grid.scrollLeft = at; show(); });
   }
 
   function renderShelf() {
     greet();
     const recent = amount ? projects.slice(0, amount) : projects;
-    const pictureOf = id => `/projekt-${id === "gemeinde" ? "demo" : id === "template" ? "gottesdienst" : id}.jpg`, madeFor = kind => offered.find(demo => demoKind(demo.id) === kind);
+    const pictureOf = id => `/projekt-${id === "gemeinde" ? "demo" : id}.jpg`, madeFor = kind => offered.find(demo => demoKind(demo.id) === kind);
     const shown = recent.map(record => ({key: record.id, record, kind: record.kind, name: record.name, picture: record.picture || (madeFor(record.kind) ? pictureOf(madeFor(record.kind).id) : "")}));
     // The demo projects always stay together below, also those that were opened and are among the last used.
     const demos = [
       ...offered.map(demo => {
         const kind = demoKind(demo.id), record = projects.find(item => item.kind === kind) ?? null;
         return {key: `demo:${demo.id}`, demo: true, kind, record, name: record?.name ?? localize(demo.name), picture: record?.picture || pictureOf(demo.id), text: `${localize(demo.size)} · ${localize(`${record?.fixtures ?? demo.fixtures} Geräte`)}`,
-          about: demo.text, make: demo.id === "template" ? createService : () => createDemo(demo)};
+          about: demo.text, make: () => createDemo(demo)};
       })
     ];
     entries = [...shown, ...demos];
@@ -414,7 +405,7 @@ export function mountProjectLibrary(host, {request, getProject, applyProject, em
         parts.push(all);
       }
     }
-    if (demos.length) parts.push(sectionOf("Demo-Projekte", demos));
+    if (demos.length) parts.push(sectionOf("Demo-Projekte", demos, null, true));
     shelf.replaceChildren(...parts);
     choose(entryOf(chosen) ? chosen : shown[0]?.key ?? demos[0]?.key ?? null);
   }
@@ -485,6 +476,7 @@ export function mountProjectLibrary(host, {request, getProject, applyProject, em
     async initialize() {
       try {
         projects = await send("list");
+        await dropService();
         const record = projects.find(item => item.id === active);
         if (record?.locked && !blocked()) applyProject((await send("read", {id: record.id})).project, {keepView: true});
         else if (!record) {

@@ -661,23 +661,24 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     } catch (error) { status(error.message, "error"); }
   });
   /** Takes places, light directions and the drawing of a Lightkey project; returns how many fixtures are known. */
-  function takeStage(bytes) {
-    const next = readStage(bytes), known = Object.entries(next.items ?? {}).filter(([uuid]) => program.fixtures[uuid]);
+  const takeStage = bytes => setStage(readStage(bytes));
+  function setStage(next) {
+    const known = Object.entries(next.items ?? {}).filter(([uuid]) => program.fixtures[uuid]);
     if (known.length) program.stage = {...program.stage, items: {...program.stage.items, ...Object.fromEntries(known)}, drawings: next.drawings, box: next.box};
     return known.length;
   }
-  /** Projects imported before 0.32 have no light directions yet. The template is read once more if it is the same project. */
+  /** Copies of the former Gottesdienst project from before 0.32 have no light directions yet; only its stage is still kept for them. */
   async function completeStage() {
     if (program.stage?.items || program.source?.fileName !== "PGB-Gottesdienst.lightkeyproj" || !Object.keys(program.fixtures).length) return;
     const now = program;
     try {
-      const answer = await fetch("/vorlagen/gottesdienst.lightkeyproj", {cache: "no-store"});
+      const answer = await fetch("/service-stage.json", {cache: "no-store"});
       if (!answer.ok) return;
-      const bytes = new Uint8Array(await answer.arrayBuffer());
-      if (now !== program || program.stage?.items || !takeStage(bytes)) return;
+      const next = await answer.json();
+      if (now !== program || program.stage?.items || !setStage(next)) return;
       persist(true);
       render();
-    } catch { /* Without the template the fixtures stand as in the room plan. */ }
+    } catch { /* Without it the fixtures stand as in the room plan. */ }
   }
 
   function setLock(on, {quiet = false} = {}) {

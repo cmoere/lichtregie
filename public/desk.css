@@ -15,6 +15,8 @@
   --dk-soft:light-dark(#00000099,#ffffff99); --dk-blue:var(--accent-fill,#608f9a); --dk-on:var(--accent-text,#10262b);
 }
 #lps[data-page=live]:not([data-tinted=true]) { --dk-tone:#7d7d88; }
+/* The Live page itself also takes a little of the light on the stage; "Fenster in der Farbe des Lichts" switches it off. */
+#lps[data-tinted=true] .lk-lower, #lps[data-tinted=true].dk-live-window { --dk-panel:light-dark(color-mix(in oklab,var(--dk-tone) 14%,#f6f6f9),color-mix(in oklab,var(--dk-tone) 29%,#111115)); --paper:var(--dk-panel); --pane:var(--dk-panel); transition:background-color .4s; }
 #lps[data-page=live] :is(.pgb-top,.pgb-lightkey,.lk-context,.dk-hud) {
   --control:light-dark(#fff,#ffffff24); --control-shadow:0 0 0 .5px light-dark(#0000002e,#0003), 0 1px 1px light-dark(#0001,#0002); --entry:light-dark(#fff,#0000004d); --field-line:light-dark(#0003,#ffffff24);
   --secondary:var(--dk-soft); --hairline:var(--dk-line); --well:light-dark(#0001,#0004); --window:transparent; --paper:var(--dk-panel); --pane:var(--dk-panel); --seam:transparent; --muted:var(--dk-soft); --line:var(--dk-line);

@@ -34,14 +34,14 @@ const squash = text => text.replace(/(?<=[a-z])[\s._-]+(?=\d)/g, "");
  * names(entry) → its names. A typing mistake is forgiven in longer names.
  */
 export function findNamed(sentence, entries, names = entry => [entry.name]) {
-  const text = squash(plain(sentence)), words = text.split(/[^a-z0-9]+/).filter(Boolean), found = [];
+  const loose = plain(sentence), text = squash(loose), words = text.split(/[^a-z0-9]+/).filter(Boolean), found = [];
   for (const entry of entries) {
     let best = null;
     for (const raw of names(entry)) {
       const name = squash(plain(raw));
       if (!name || name.length < 2 && !/\d/.test(name)) continue;
       // "Mach 002 Countdown heller": a name that begins with a number stands apart from the word before.
-      const numbered = /^\d+[^a-z0-9]+[a-z]{2}/.test(name), hit = new RegExp(`${numbered ? "(?<!\\d)" : "(?<![a-z0-9])"}${escape(name)}(?:s|n|en|es)?(?![a-z0-9])`).exec(text);
+      const numbered = /^\d+[^a-z0-9]+[a-z]{2}/.test(name), there = new RegExp(`${numbered ? "(?<!\\d)" : "(?<![a-z0-9])"}${escape(name)}(?:s|n|en|es)?(?![a-z0-9])`), hit = there.exec(text) ?? there.exec(loose);
       if (hit) { if (!best || name.length + 100 > best.score) best = {entry, score: 100 + name.length, at: hit.index, length: hit[0].length, name}; continue; }
       const parts = name.split(/[^a-z0-9]+/).filter(Boolean), allow = name.length >= 9 ? 2 : name.length >= 5 ? 1 : 0;
       if (!allow || !parts.length) continue;

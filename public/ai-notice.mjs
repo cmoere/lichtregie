@@ -5,7 +5,8 @@ const el = (tag, text = "", className = "") => { const node = document.createEle
 export const noticePoints = Object.freeze([
   ["monitor", "Läuft nur auf diesem Computer", "Fragen, Fotos und dein Projekt werden für die KI nicht ins Internet geschickt. Nur dein Feedback speichert PGB Light nach der Anmeldung in eurer Cloud, abschaltbar unter Einstellungen → KI."],
   ["alert", "Kann sich irren", "Prüfe Antworten und Vorschläge, vor allem bei Strom, Traversen und Sicherheit."],
-  ["check", "Schlägt nur vor", "Du siehst jede Änderung vorher, übernimmst sie selbst und kannst sie zurücknehmen. Die KI schaltet nie Licht."],
+  ["lock", "Kann kein Licht live steuern", "Die KI startet selbst keine Cues, bewegt keine Scheinwerfer und sendet keine DMX-Werte. Live steuerst immer nur du."],
+  ["check", "Schlägt nur vor", "Du siehst jede Änderung vorher, übernimmst sie selbst und kannst sie zurücknehmen."],
   ["download", "Einmaliger Download", "Das Sprachmodell ist etwa 2,5 GB groß und lädt im Hintergrund. Die Bild-KI für Fotos ist freiwillig und kommt extra."]
 ]);
 

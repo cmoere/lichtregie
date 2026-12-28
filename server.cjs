@@ -69,6 +69,21 @@ function aiModelDirectory(base) {
   return join(process.env.PUBLIC || "C:\\Users\\Public", "PGB Light", "ki-modelle");
 }
 let projectLibrary;
+let inventorySession = null;
+/** The personal inventory sign-in after a restart ("Angemeldet bleiben"), encrypted like the one for the cloud. */
+function keepInventory(token) {
+  try { if (token) inventorySession?.set("inventory", {token}); else inventorySession?.remove("inventory"); }
+  catch { /* The sign-in works, it is only not remembered. */ }
+}
+async function rememberedInventory() {
+  let available = false;
+  try { available = Boolean(inventorySession?.available()); } catch { /* No key store on this computer. */ }
+  const token = available ? inventorySession.get("inventory")?.token : null;
+  if (!token) return {available, token: ""};
+  if ((await inventory.renewSession(token)).renewed) return {available, token};
+  keepInventory(null);
+  return {available, token: ""};
+}
 let changeHistory;
 let dailyTestHistory;
 let inventory;
@@ -92,7 +107,7 @@ const scripts = ["ask-dialog", "show-model", "patch-model", "universe-output", "
   "login-light-test","daily-light-test","daily-test-history","daily-test-report",
   "commands", "keyboard-settings", "programmer-command", "show-project", "remote-workspace", "show-merge",
   "music-model", "music-audio", "music-engine", "music-workspace", "timecode", "ltc-worklet", "i18n", "safety-guide", "safety-procedures",
-  "demo-show", "demo-shows", "ai-words", "ai-project", "ai-faults", "ai-look", "ai-stage", "ai-place", "ai-effect", "ai-names", "ai-understand", "ai-say", "ai-document", "ai-learn","ai-shared", "ai-suggest", "ai-learn-settings", "ai-text", "ai-helper", "ai-notice", "vision-ai", "desk-dress", "desk-model-kit", "desk-models-new", "desk-models-versions", "model-picture", "object-versions", "start-season", "settings-window", "protocol-model", "protocol-workspace", "lucide-icons", "update-settings", "lightkey-archive", "lightkey-import", "lightkey-engine", "lightkey-workspace", "desk-convert", "desk-edit", "documented-ranges", "auto-output", "page-windows", "desk-inspector", "desk-geometry", "menu-bar", "live-window", "menu-keys", "cue-list", "cable-plan", "cable-plugs", "cable-stock", "device-plugs", "change-log", "change-watch", "cable-ways", "cable-view", "login-name", "solid", "desk-models", "desk-models-more", "desk-model-sizes", "model-mesh", "model-outline", "desk-list", "desk-stage", "desk-stage3d", "desk-space", "desk-figures", "desk-dials", "desk-design", "desk-live", "desk-tiles", "desk-effects", "desk-curves", "desk-effect-editor", "desk-bodies", "desk-objects", "desk-stage-tools", "desk-inputs", "effect-curves", "lightkey-native", "lightkey-control", "lightkey-effects", "lightkey-fixtures", "lightkey-palette", "lightkey-ui", "lightkey-controls", "streamdeck", "streamdeck-model", "streamdeck-hid", "help", "app-lock", "builtin-ai", "fixture-type-icons", "fixture-catalogue-worker", "manufacturers", "inspection-page", "inspection-controls", "protocol-photos", "scan-qr", "language-flags", "project-library", "stage-view", "room-model", "room-props", "stage-share", "qr-code", "three", "print-stand", "eyedropper", "history", "ambient", "ambient-colors"];
+  "demo-show", "demo-shows", "ai-words", "ai-project", "ai-faults", "ai-look", "ai-stage", "ai-place", "ai-effect", "ai-names", "ai-understand", "ai-spell", "ai-say", "ai-document", "ai-learn","ai-shared", "ai-suggest", "ai-learn-settings", "ai-text", "ai-helper", "ai-notice", "vision-ai", "desk-dress", "desk-model-kit", "desk-models-new", "desk-models-versions", "model-picture", "object-versions", "start-season", "settings-window", "protocol-model", "protocol-workspace", "lucide-icons", "update-settings", "lightkey-archive", "lightkey-import", "lightkey-engine", "lightkey-workspace", "desk-convert", "desk-edit", "documented-ranges", "auto-output", "page-windows", "desk-inspector", "desk-geometry", "menu-bar", "live-window", "menu-keys", "cue-list", "cable-plan", "cable-plugs", "cable-stock", "device-plugs", "change-log", "change-watch", "cable-ways", "cable-view", "login-name", "solid", "desk-models", "desk-models-more", "desk-model-sizes", "model-mesh", "model-outline", "desk-list", "desk-stage", "desk-stage3d", "desk-space", "desk-figures", "desk-dials", "desk-design", "desk-live", "desk-tiles", "desk-effects", "desk-curves", "desk-effect-editor", "desk-bodies", "desk-objects", "desk-stage-tools", "desk-inputs", "effect-curves", "lightkey-native", "lightkey-control", "lightkey-effects", "lightkey-fixtures", "lightkey-palette", "lightkey-ui", "lightkey-controls", "streamdeck", "streamdeck-model", "streamdeck-hid", "help", "app-lock", "builtin-ai", "fixture-type-icons", "fixture-catalogue-worker", "manufacturers", "inspection-page", "inspection-controls", "protocol-photos", "scan-qr", "language-flags", "project-library", "stage-view", "room-model", "room-props", "stage-share", "qr-code", "three", "print-stand", "eyedropper", "history", "ambient", "ambient-colors"];
 const styles = ["ai-tools", "ai-helper", "fixture-library", "profile-ai", "patch-grid", "profile-controls", "inventory", "inventory-planning", "inventory-operations",
   "technical-table", "workspace", "local-assistant", "print-center", "label-editor", "monitor-window", "music-workspace","inspection","operator-design","controls","desk","settings-window","boot","streamdeck","help","app-lock","builtin-ai","start-page","stage-view","ambient","hover"];
 const publicFiles = new Map([
@@ -114,12 +129,11 @@ const publicFiles = new Map([
   ...scripts.map(name => [`/${name}.mjs`, [`${name}.mjs`, "text/javascript; charset=utf-8"]]),
   ...styles.map(name => [`/${name}.css`, [`${name}.css`, "text/css; charset=utf-8"]]),
   ["/gemeinde.png", ["gemeinde.png", "image/png"]],
+  ["/service-stage.json", ["service-stage.json", "application/json; charset=utf-8"]],
   ["/demo-geraete.json", ["demo-geraete.json", "application/json; charset=utf-8"]],
-  ...["demo", "andacht", "kleinkunst", "theater", "konzert", "openair", "festival"].map(name => [`/projekt-${name}.jpg`, [`projekt-${name}.jpg`, "image/jpeg"]]),
-  ["/projekt-gottesdienst.jpg", ["projekt-gottesdienst.jpg", "image/jpeg"]],
+  ...["demo", "andacht", "kleinkunst", "theater", "gottesdienst", "konzert", "openair", "festival"].map(name => [`/projekt-${name}.jpg`, [`projekt-${name}.jpg`, "image/jpeg"]]),
   ["/fixture-catalogue-qlc.json.gz", ["fixture-catalogue-qlc.json.gz", "application/gzip"]],
-  ["/fixture-catalogue-extra.json", ["fixture-catalogue-extra.json", "application/json; charset=utf-8"]],
-  ["/vorlagen/gottesdienst.lightkeyproj", ["vorlagen/PGB-Gottesdienst.lightkeyproj", "application/octet-stream"]]
+  ["/fixture-catalogue-extra.json", ["fixture-catalogue-extra.json", "application/json; charset=utf-8"]]
 ].map(([route, [file, type]]) => [
   route, {type, body: type.startsWith("text/")
     ? readFileSync(join(__dirname, "public", file), "utf8").replace("__LOCAL_API_KEY__", secret).replace("__PRINT_STYLE_NONCE__",printStyleNonce)
@@ -296,9 +310,12 @@ async function route(req, res) {
     if (req.method === "POST" && req.url === "/inventory") {
       try {
         const {action, body, token} = await requestJson(req, 2 * 1024 * 1024);
+        if (action === "auth-remembered") return response(res, 200, await rememberedInventory());
         const result = await inventory.run(action, body, token, Boolean(openingOutputs || outputs.busy));
         // A revoked phone link also disappears from the HTTPS relay.
         if (action === "inspection-revoke" && typeof body?.token === "string") void firebaseWorkspace.relay.remove(body.token).catch(() => {});
+        if (action === "auth-login" && body?.remember === true) keepInventory(result.token);
+        if (["auth-logout", "auth-password"].includes(action)) keepInventory(null);
         return response(res, 200, result);
       } catch (error) {
         return response(res, error.status || 400, {error: error.message});
@@ -479,6 +496,8 @@ async function startServer({inventoryPath = process.env.LICHTREGIE_INVENTORY_DB 
   }});
   regieLink = createRegieLink({file: inventoryPath + ".gottesdienstregie.json"});
   firebaseWorkspace.setInventory(inventory);
+  inventorySession = secureStore ? createSessionStore({file:inventoryPath+".inventory-session.bin",
+    encrypt:secureStore.encrypt,decrypt:secureStore.decrypt,available:secureStore.available}) : null;
   if (secureStore) firebaseWorkspace.setSessionStore(createSessionStore({file:inventoryPath+(firebaseEmulator?".firebase-emulator-sessions.bin":".firebase-sessions.bin"),
     encrypt:secureStore.encrypt,decrypt:secureStore.decrypt,available:secureStore.available}));
   inspectionPortal = createInspectionPortal({inventory,files:publicFiles,readJson:requestJson,respond:response,

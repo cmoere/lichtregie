@@ -11,8 +11,8 @@ const warm = [1, .62, .3], cold = [.78, .88, 1];
 /** Change in a sentence: {level, warm, color, strength, less, saturate, fade}; null if it names none. */
 export function changeIn(sentence) {
   const text = withDigits(plain(sentence)), change = {}, amount = hasWord(text, "etwas|bisschen|ein wenig|leicht|minimal|slightly|a bit|a little|little") ? .5 : hasWord(text, "viel|deutlich|stark|sehr|much|a lot|very") ? 1.7 : 1;
-  const percent = /(?:auf\s*|to\s*)?(\d{1,3})\s*(?:%|prozent|percent)/.exec(text), up = hasWord(text, "heller\\w*|mehr licht|starker|brighter|more light"), down = hasWord(text, "dunkler\\w*|gedimmt\\w*|dimm\\w*|weniger licht|schwacher|darker|dimmer|less light");
-  if (percent) { const value = clamp(Number(percent[1]) / 100); change.level = /um\s*\d|by\s*\d/.test(text) ? {factor: down ? 1 - value : 1 + value} : {set: value}; }
+  const percent = /(?:auf\s*|to\s*)?(\d{1,3})\s*(?:%|prozent|percent)/.exec(text), up = hasWord(text, "heller\\w*|hell|mehr licht|starker|brighter|more light"), down = hasWord(text, "dunkler\\w*|dunkel|gedimmt\\w*|dimm\\w*|weniger licht|schwacher|darker|dimmer|less light");
+  if (percent) { const value = clamp(Number(percent[1]) / 100); change.level = /um\s*\d|by\s*\d/.test(text) || /(?:%|prozent|percent)\s*(?:heller|dunkler|mehr|weniger|brighter|darker|more|less)/.test(text) ? {factor: down ? 1 - value : 1 + value} : {set: value}; }
   else if (up) change.level = {factor: 1 + .3 * amount};
   else if (down) change.level = {factor: 1 - .3 * Math.min(1.6, amount)};
   if (hasWord(text, "warmer\\w*|gemutlicher")) change.warm = .3 * amount;

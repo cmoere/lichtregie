@@ -231,17 +231,18 @@ export function createLivePage({engine, getProgram, color, isBlocked, isLocked, 
     const editing = Boolean(edit), sheet = el("div", "", "lk-canvas"), withMods = [];
     // While playing, wide empty strips are closed so the buttons are larger; the page itself stays as it was built.
     const shown = !editing && compact() ? closeGaps(data.items) : null, items = data.items.filter(item => item.rect).map(item => shown ? {...item, rect: shown.get(item) ?? item.rect} : item);
-    const width = Math.max(320, ...items.map(item => item.rect.x + item.rect.width + 10)), height = Math.max(160, ...items.map(item => item.rect.y + item.rect.height + 10));
+    const width = Math.max(editing || !items.length ? 320 : 40, ...items.map(item => item.rect.x + item.rect.width + 10)), height = Math.max(160, ...items.map(item => item.rect.y + item.rect.height + 10));
     // Free space at the left and top is not shown while playing, so the buttons become as large as possible.
     const left = editing || !items.length ? 0 : Math.max(0, Math.min(...items.map(item => item.rect.x)) - 8), top = editing || !items.length ? 0 : Math.max(0, Math.min(...items.map(item => item.rect.y)) - 8);
     const wide = width - left + (editing ? 60 : 0), high = height - top + (editing ? 60 : 0);
     Object.assign(sheet.style, {width: `${wide}px`, height: `${high}px`});
-    const buttons = items.filter(item => item.kind === "button" || item.kind === "fader"), corners = roundCorners(buttons.map(item => item.rect));
+    const buttons = items.filter(item => item.kind === "button" || item.kind === "fader"), corners = roundCorners(buttons.map(item => item.rect)), placed = [];
     for (const item of [...items, ...data.items.filter(entry => !entry.rect)].sort((a, b) => (a.kind === "frame" ? -1 : 0) - (b.kind === "frame" ? -1 : 0))) {
       const node = item.kind === "frame" ? frame(item) : item.kind === "button" ? cueButton(item, {editing, choose: id => edit.choose(id, false)}) : item.kind === "fader" ? fader(item)
         : item.kind === "text" ? named("div", item.text ?? "", "lk-text") : item.kind === "cuelist" ? cuelist(item, editing) : el("div", `${item.class ?? "Element"} (aus Lightkey, gespeichert)`, "lk-unknown");
       const rect = item.rect ?? {x: 0, y: 0, width: 160, height: 40};
       Object.assign(node.style, {left: `${rect.x - left}px`, top: `${rect.y - top}px`, width: `${rect.width}px`, height: `${rect.height}px`});
+      placed.push([node, rect, item.kind === "fader" && item.vertical === true]);
       if (item.kind === "text" && ["left", "right"].includes(item.align)) node.dataset.align = item.align;
       if (item.kind === "text") node.style.fontSize = `min(calc(var(--page-text,13px)*.9),${Math.max(9, rect.height * .95)}px)`;
       const at = buttons.indexOf(item);
@@ -251,6 +252,7 @@ export function createLivePage({engine, getProgram, color, isBlocked, isLocked, 
         const mods = buttonMods(item, editing);
         Object.assign(mods.style, {left: `${rect.x - left}px`, top: `${rect.y - top}px`, width: `${rect.width}px`, height: `${rect.height}px`});
         withMods.push([node, mods, rect]);
+        placed.push([mods, rect, false]);
         queueMicrotask(() => node.after(mods));
       }
       if (editing && item.id) { node.append(el("i", "", "lk-resize")); if (edit.chosen.has(item.id)) node.dataset.selected = "true"; }
@@ -259,19 +261,30 @@ export function createLivePage({engine, getProgram, color, isBlocked, isLocked, 
     if (!data.items.length) sheet.append(el("p", editing ? "Leere Seite: Rechtsklick oder „+“ legt Tasten an, Presets kannst du aus der Palette hierher ziehen." : "Diese Seite ist noch leer. Klicke auf „Bearbeiten“, um Tasten anzulegen.", "dk-page-empty"));
     const fit = el("div", "", "lk-canvas-fit");
     fit.append(sheet);
-    let zoom = 1, fitted = 0;
+    let zoom = 1, stretch = 1, rise = 1, fitted = 0, spread = "1 1";
+    const first = items.length ? Math.min(...items.map(item => item.rect.x)) : 0, inner = Math.max(1, width - 10 - first), upper = items.length ? Math.min(...items.map(item => item.rect.y)) : 0, tallness = Math.max(1, height - 10 - upper);
     const resize = () => {
       const roomX = fit.clientWidth - 12, roomY = fit.clientHeight - 10;
       if (roomX < 20 || roomY < 20) return;
       // The page fills the window; more zoom scrolls it.
-      zoom = Math.max(.3, Math.min(1.5, roomX / wide, Math.max(roomY / high, roomX / wide * .62))) * zoomOf(data.id);
+      zoom = Math.max(.3, Math.min(1.5, roomX / wide, Math.max(roomY / high, Math.min(.75, roomX / wide * .62)))) * zoomOf(data.id);
       sheet.style.zoom = String(zoom);
+      // The page takes the whole width of the window, and more of its height: places and sizes are stretched, never the writing. While editing it shows its real measures.
+      stretch = editing || !items.length ? 1 : Math.min(12, Math.max(1, (roomX / zoom - wide + inner) / inner));
+      rise = editing || !items.length ? 1 : Math.min(2, Math.max(1, (roomY / zoom - high + tallness) / tallness));
+      const now = `${stretch.toFixed(3)} ${rise.toFixed(3)}`;
+      if (now !== spread) {
+        spread = now;
+        fitted = 0;
+        Object.assign(sheet.style, {width: `${wide + inner * (stretch - 1)}px`, height: `${high + tallness * (rise - 1)}px`});
+        for (const [node, rect, upright] of placed) { Object.assign(node.style, {left: `${first - left + (rect.x - first) * stretch}px`, width: `${rect.width * stretch}px`, top: `${upper - top + (rect.y - upper) * rise}px`, height: `${rect.height * rise}px`}); if (upright) node.dataset.slim = String(rect.width * stretch < 64); }
+      }
       // While editing, the page with its raster covers the whole space.
       const step = editing ? edit.rasterShown(zoom) : 0;
       if (step) { sheet.dataset.raster = "true"; sheet.style.backgroundSize = `${step}px ${step}px`; sheet.style.backgroundPosition = `${-step / 2}px ${-step / 2}px`; }
       if (editing) Object.assign(sheet.style, {width: `${Math.max(wide, Math.floor(roomX / zoom))}px`, height: `${Math.max(high, Math.floor(roomY / zoom))}px`});
       // Small buttons keep their name: the symbols show up when the pointer is over them or when they are set.
-      for (const [node, mods, rect] of withMods) { const count = mods.children.length, tall = count > 1 && rect.height * zoom >= 34, need = 58 + (tall ? Math.ceil(count / 2) : count) * 17; node.dataset.mods = mods.dataset.mods = rect.width * zoom < need ? "hover" : tall ? "column" : String(Math.min(4, count)); }
+      for (const [node, mods, rect] of withMods) { const count = mods.children.length, tall = count > 1 && rect.height * rise * zoom >= 34, need = 58 + (tall ? Math.ceil(count / 2) : count) * 17; node.dataset.mods = mods.dataset.mods = rect.width * stretch * zoom < need ? "hover" : tall ? "column" : String(Math.min(4, count)); }
       // The same size on screen, no matter how much the page had to shrink.
       const size = clamp(10.5 / zoom, 10.5, 21);
       if (Math.abs(size - fitted) > .8) { fitted = size; sheet.style.setProperty("--page-text", `${size}px`); fitLabels(sheet.querySelectorAll(".lk-cue"), size); }
@@ -279,7 +292,7 @@ export function createLivePage({engine, getProgram, color, isBlocked, isLocked, 
     new ResizeObserver(resize).observe(fit);
     fit.addEventListener("wheel", event => { if (!event.ctrlKey && !event.altKey) return; event.preventDefault(); onZoom(data.id, zoomOf(data.id) * Math.exp(-(event.deltaY || event.deltaX) * (Math.abs(event.deltaY) < 40 ? .012 : .003))); resize(); }, {passive: false});
     const near = value => Math.max(0, Math.round(value / (edit?.raster(zoom) || 5)) * (edit?.raster(zoom) || 5));
-    const spot = event => { const box = sheet.getBoundingClientRect(); return [near((event.clientX - box.left) / zoom + left), near((event.clientY - box.top) / zoom + top), zoom]; };
+    const spot = event => { const box = sheet.getBoundingClientRect(); return [near(((event.clientX - box.left) / zoom + left - first) / stretch + first), near(((event.clientY - box.top) / zoom + top - upper) / rise + upper), zoom]; };
     if (editing) {
       sheet.dataset.editing = "true";
       makeMovable(sheet, () => data.items, {zoom: () => zoom, raster: () => edit.raster(zoom), chosen: () => edit.chosen, onSelect: edit.choose, onArea: edit.area, onDone: edit.done, onRename: edit.rename});

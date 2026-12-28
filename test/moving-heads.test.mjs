@@ -87,7 +87,7 @@ test("Fehlende oder unerreichbare Werte werden begründet statt geraten", () => 
 });
 
 test("MH1 und MH2 verwenden den Bereich der Herstelleranleitung, andere Geräte keinen angenommenen", () => {
-  const project = importLightkeyProject(readFileSync(new URL("../public/vorlagen/PGB-Gottesdienst.lightkeyproj", import.meta.url)));
+  const project = importLightkeyProject(readFileSync(new URL("./fixtures/PGB-Gottesdienst.lightkeyproj", import.meta.url)));
   for (const name of ["MH1", "MH2"]) {
     const fixture = project.fixtures.find(item => item.name === name);
     const profile = normalizeProfile(project.profiles.find(item => item.id === fixture.profileRef.id));

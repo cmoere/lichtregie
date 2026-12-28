@@ -168,14 +168,21 @@ export function mountFirebaseWorkspace(host,{request,getProject,openDraft,onStat
     membersView.hidden=!workspace?.manager;
     inventoryView.hidden=!workspace;
   }
-  async function command(task,{background=false}={}) {
-    if (running) return;
+  let idle=Promise.resolve();
+  async function command(task,{background=false,wait=!background}={}) {
+    // What the person does, and the sign-in at the start, waits for a running task instead of getting lost.
+    if (running) {
+      if (!wait) return;
+      while (running) await idle;
+    }
+    let free;
+    idle=new Promise(resolve=>{free=resolve;});
     running=true;
     if (!background) message.textContent="";
     show();
     try {await task();}
     catch(error) {message.textContent=error.message;}
-    finally {running=false;show();}
+    finally {running=false;free();show();}
   }
   async function readDraft() {
     remoteDraft=await send("read");
@@ -463,7 +470,24 @@ export function mountFirebaseWorkspace(host,{request,getProject,openDraft,onStat
     inventoryView.append(button("Aktualisieren",loadInventory));
   }
   try {offlineScope=localStorage.getItem("pgb-last-sync-workspace") || "";} catch {}
+  let again=null;
+  /** The remembered sign-in, right after the start. Without a connection it tries again until it works or somebody signs in. */
+  async function signInAgain(scope) {
+    clearTimeout(again);
+    again=null;
+    if (workspace) return;
+    await command(async()=>{
+      if (workspace) return;
+      try {await adopt(await send("restore",scope));message.textContent="";}
+      catch (error) {
+        const over=[401,403,404].includes(error.status);
+        if (!over) again=setTimeout(()=>void signInAgain(scope),20000);
+        throw Error(over ? "Automatische Anmeldung nicht möglich: "+error.message : "Du bleibst angemeldet. Die Verbindung zur Cloud wird gleich noch einmal versucht.");
+      }
+    },{background:true,wait:true});
+  }
   void (async()=>{
+    if (offlineScope) await command(async()=>{journal=await local(offlineScope) || {};renderConflicts();},{background:true,wait:true});
     try {
       const remembered=await request("/firebase/workspace",{action:"remembered",body:{}});
       rememberAvailable=remembered.available;
@@ -472,15 +496,13 @@ export function mountFirebaseWorkspace(host,{request,getProject,openDraft,onStat
         fields.organization.value=preferred.organization;
         fields.project.value=preferred.project;
         fields.email.value=preferred.email ?? "";
-        await command(async()=>{
-          try {await adopt(await send("restore",{organization:preferred.organization,project:preferred.project}));}
-          catch (error) {throw Error("Automatische Anmeldung nicht möglich: "+error.message);}
-        },{background:true});
+        const scope={organization:preferred.organization,project:preferred.project};
+        window.addEventListener("online",()=>{if (again) void signInAgain(scope);});
+        await signInAgain(scope);
       }
     } catch {/* Without the desktop app there is no remembered sign-in. */}
     show();
   })();
-  if (offlineScope) void command(async()=>{journal=await local(offlineScope) || {};renderConflicts();},{background:true});
   setInterval(()=>{if (workspace) void command(poll,{background:true});},3000);
   window.addEventListener("offline",show);
   window.addEventListener("online",()=>{show();if (workspace) void command(poll,{background:true});});

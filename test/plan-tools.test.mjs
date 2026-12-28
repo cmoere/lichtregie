@@ -39,7 +39,7 @@ test("Gespiegelte Köpfe bekommen spiegelbildliche Pan-Werte und gleiche Tilt-We
 });
 
 test("Position im Lightkey-Bereich trifft denselben DMX-Wert wie die Berechnung", () => {
-  const data = importLightkeyProject(readFileSync(new URL("../public/vorlagen/PGB-Gottesdienst.lightkeyproj", import.meta.url)));
+  const data = importLightkeyProject(readFileSync(new URL("./fixtures/PGB-Gottesdienst.lightkeyproj", import.meta.url)));
   const movers = Object.values(data.lightkey.fixtures).filter(info => info.map?.pan);
   assert.equal(movers.length, 2);
   for (const info of movers) for (const zero of [Math.PI / 2, -Math.PI / 2]) for (const invertPan of [false, true]) {

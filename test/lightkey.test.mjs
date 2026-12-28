@@ -180,7 +180,7 @@ test("OSC-Adressen wie Lightkey", () => {
 
 test("Lightkey-Bühnenzeichnung wird zu Raumobjekten (Texte, Linien, Bögen, Flächen, Bilder)", async () => {
   const {readFileSync} = await import("node:fs");
-  const bytes = new Uint8Array(readFileSync(new URL("../public/vorlagen/PGB-Gottesdienst.lightkeyproj", import.meta.url)));
+  const bytes = new Uint8Array(readFileSync(new URL("./fixtures/PGB-Gottesdienst.lightkeyproj", import.meta.url)));
   const result = importLightkeyProject(bytes, {fileName: "PGB-Gottesdienst.lightkeyproj"});
   assert.equal(result.report.counts.drawings, 23);
   assert.ok(result.overlays.some(item => item.kind === "text" && item.text === "Ambienten Leuchten"));
@@ -190,7 +190,7 @@ test("Lightkey-Bühnenzeichnung wird zu Raumobjekten (Texte, Linien, Bögen, Fl�
 });
 
 test("Gespeicherte LED Pots erhalten nur die belegten sicheren Bereiche aus dem Handbuch", () => {
-  const bytes = readFileSync(new URL("../public/vorlagen/PGB-Gottesdienst.lightkeyproj", import.meta.url));
+  const bytes = readFileSync(new URL("./fixtures/PGB-Gottesdienst.lightkeyproj", import.meta.url));
   const imported = importLightkeyProject(bytes);
   const original = imported.profiles.find(profile => profile.id === "lightkey-fun-generation-led-pot-12x1w-rgbw-259322fe");
   const fixtures = imported.fixtures.filter(fixture => fixture.profileRef.id === original.id && fixture.start !== null);
@@ -216,7 +216,7 @@ test("Gespeicherte LED Pots erhalten nur die belegten sicheren Bereiche aus dem 
 });
 
 test("MH2 verwendet in beiden ZX-Modi den dokumentierten Reset-Ruhezustand", () => {
-  const project = importLightkeyProject(readFileSync(new URL("../public/vorlagen/PGB-Gottesdienst.lightkeyproj", import.meta.url)));
+  const project = importLightkeyProject(readFileSync(new URL("./fixtures/PGB-Gottesdienst.lightkeyproj", import.meta.url)));
   const original = project.profiles.find(profile => profile.model === "MW19x15ZX");
   const profile = normalizeProfile(original);
   const fixture = project.fixtures.find(item => item.name === "MH2");
@@ -238,7 +238,7 @@ test("MH2 verwendet in beiden ZX-Modi den dokumentierten Reset-Ruhezustand", () 
 });
 
 test("MH1 verwendet in beiden Modi den dokumentierten Reset-Ruhezustand", () => {
-  const project = importLightkeyProject(readFileSync(new URL("../public/vorlagen/PGB-Gottesdienst.lightkeyproj", import.meta.url)));
+  const project = importLightkeyProject(readFileSync(new URL("./fixtures/PGB-Gottesdienst.lightkeyproj", import.meta.url)));
   const original = project.profiles.find(profile => profile.model === "MW19x15Z");
   const profile = normalizeProfile(original);
   const fixture = project.fixtures.find(item => item.name === "MH1");
@@ -267,7 +267,7 @@ test("MH1 verwendet in beiden Modi den dokumentierten Reset-Ruhezustand", () => 
 });
 
 test("Die Geräteprüfung im kompletten Universum lässt unbestätigte Kanäle weiterhin gesperrt", () => {
-  const project = importLightkeyProject(readFileSync(new URL("../public/vorlagen/PGB-Gottesdienst.lightkeyproj", import.meta.url)));
+  const project = importLightkeyProject(readFileSync(new URL("./fixtures/PGB-Gottesdienst.lightkeyproj", import.meta.url)));
   const profiles = new Map(project.profiles.map(profile => [profile.id, normalizeProfile(profile)]));
   const active = project.fixtures.filter(fixture => fixture.universe === 1 && fixture.start !== null).map(fixture =>
     bindDefinition(fixture, profiles.get(fixture.profileRef.id)));
@@ -286,4 +286,9 @@ test("Die Geräteprüfung im kompletten Universum lässt unbestätigte Kanäle w
   });
   assert.doesNotThrow(() => validateRig(updated, project.universes));
   assert.doesNotThrow(() => assertSafeProfiles(updated));
+});
+
+test("das Bühnenbild für alte Kopien des Gottesdienst-Projekts entspricht der Lightkey-Datei", async () => {
+  const {readStage} = await import("../public/lightkey-import.mjs"), {items, drawings, box} = readStage(new Uint8Array(readFileSync(new URL("./fixtures/PGB-Gottesdienst.lightkeyproj", import.meta.url))));
+  assert.deepEqual(JSON.parse(readFileSync(new URL("../public/service-stage.json", import.meta.url), "utf8")), JSON.parse(JSON.stringify({items, drawings, box})));
 });

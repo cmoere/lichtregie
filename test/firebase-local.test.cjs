@@ -85,3 +85,37 @@ test("gespeicherte Anmeldung ist unabhängig vom zufälligen App-Namen", async (
   await second._remove("firebase:authUser:KEY:pgb-light-6fa459ea-ee8a-3ca4-894e-db77e160355e");
   assert.deepEqual(values, {});
 });
+
+test("Angemeldet bleiben: ein Neustart ohne Internet vergisst die Anmeldung nicht, ein gesperrtes Konto schon", async () => {
+  const folder = mkdtempSync(join(tmpdir(), "pgb-stay-")), scope = {organization: "gemeinde", project: "show"}, flip = data => Buffer.from(data).reverse();
+  const store = () => createSessionStore({file: join(folder, "sessions.bin"), encrypt: flip, decrypt: buffer => flip(buffer).toString()});
+  const client = {uid: "u1", email: "a@b.de", read: async () => null, close: async () => {}, roles: async () => ({organization: "admin", project: "lead"}), observe: () => () => {}, observeLatest: () => () => {}, recent: async () => []};
+  let fault = null;
+  const start = () => createFirebaseWorkspace({sessionStore: store(), verifyAccess: async () => {}, async openClient(credentials, _emulator, {persistence} = {}) {
+    if (fault) throw fault;
+    if (persistence && !credentials.restore) await new persistence()._set("firebase:authUser:key:pgb-light-1", {refreshToken: "r"});
+    if (credentials.restore) assert.deepEqual(await new persistence()._get("firebase:authUser:key:pgb-light-2"), {refreshToken: "r"});
+    return client;
+  }});
+  try {
+    let service = start();
+    assert.equal((await service.run("login", {...scope, email: "a@b.de", password: "geheim", remember: true})).remembered, true);
+    await service.close();
+    for (const code of ["auth/network-request-failed", "unavailable", "auth/internal-error"]) {
+      fault = Object.assign(Error("offline"), {code});
+      service = start();
+      await assert.rejects(service.run("restore", scope));
+      assert.equal((await service.run("remembered")).entries.length, 1, code);
+      await service.close();
+    }
+    fault = null;
+    service = start();
+    assert.equal((await service.run("restore", scope)).email, "a@b.de");
+    await service.close();
+    fault = Object.assign(Error("gesperrt"), {code: "auth/user-disabled"});
+    service = start();
+    await assert.rejects(service.run("restore", scope));
+    assert.equal((await service.run("remembered")).entries.length, 0);
+    await service.close();
+  } finally { rmSync(folder, {recursive: true, force: true}); }
+});

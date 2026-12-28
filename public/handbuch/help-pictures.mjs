@@ -27,7 +27,7 @@ export const pictures = {
   },
   live: {3: [["live-bearbeiten", "wide", "Im Bearbeiten-Modus ziehst du Tasten und stellst sie rechts ein.", "In edit mode you drag buttons and adjust them on the right."]]},
   assistent: {
-    0: [["ki-start", "small", "Der KI-Helfer begrüßt dich und schlägt jedes Mal etwas anderes vor.", "The AI helper greets you and suggests something different every time."], ["ki-vorschlag", "small", "Jede Änderung siehst du vorher. Erst „Übernehmen“ ändert das Projekt.", "You see every change first. Only “Apply” changes the project."]],
+    0: [["ki-start", "small", "Der KI-Helfer begrüßt dich und schlägt jedes Mal etwas anderes vor.", "The AI helper greets you and suggests something different every time."], ["ki-vorschlag", "small", "Jede Änderung siehst du vorher. Erst „Übernehmen“ ändert das Projekt.", "You see every change first. Only “Apply” changes the project."], ["ki-rueckfrage", "small", "Fehlt etwas, fragt der KI-Helfer nach.", "If something is missing, the AI helper asks back."]],
     1: [["ki-datei", "small", "Eine Anleitung ist gelesen, die passenden Fragen stehen darunter.", "A manual has been read, with matching questions below."]],
     3: [["ki-fehler", "small", "Die Fehlerhilfe prüft erst das Projekt und fragt dann nach.", "The fault helper checks the project first and then asks."]],
     4: [["ki-buehne", "small", "Aus einem Satz wird ein Bühnenplan.", "One sentence becomes a stage plan."]],

@@ -8,20 +8,20 @@ import {normalizeRoom, objectKinds, objectMeters, roomBodies} from "./room-model
 import {sampleEffect} from "./desk-effects.mjs";
 import {effectChoices, effectColorCount, effectFeature} from "./lightkey-effects.mjs";
 import {fileData, imagePicker, jpegData, pictureOf} from "./ai-tools.mjs";
-import {ableTo, buildEffect, effectPreset} from "./ai-effect.mjs";
+import {ableTo, buildEffect, effectPreset, lookPreset} from "./ai-effect.mjs";
 import {faultSteps, symptomIds, symptomNames} from "./ai-faults.mjs";
 import {changeWords, planLook, toHex} from "./ai-look.mjs";
 import {cueNames, fixtureGroups, fixtureNames, mergeAiNames, schemes} from "./ai-names.mjs";
 import {planPlace} from "./ai-place.mjs";
-import {addressText, factsText, isQuestion} from "./ai-project.mjs";
+import {addressText, chooseCue, factsText, isQuestion} from "./ai-project.mjs";
 import {fromPicture, layStage, readStage} from "./ai-stage.mjs";
-import {understand} from "./ai-understand.mjs";
+import {corrected, understand} from "./ai-understand.mjs";
 import {suggestions} from "./ai-suggest.mjs";
 import {greeting} from "./start-season.mjs";
 import {inWords, manualHits} from "./ai-say.mjs";
 import {aboutDocument, documentTypes, imageTypes, isDocument, isImage, overview, passagesFor, passagesOf} from "./ai-document.mjs";
 import {plainText, richText} from "./ai-text.mjs";
-import {plain, typeName, typesIn} from "./ai-words.mjs";
+import {canPan, plain, typeName, typesIn} from "./ai-words.mjs";
 
 const el = (tag, text = "", className = "") => { const node = document.createElement(tag); if (text) node.textContent = text; if (className) node.className = className; return node; };
 /** Names and finished sentences: never translated a second time. */
@@ -162,6 +162,17 @@ export function createAiHelper(root, host) {
 
   function look({change, cue, only, others = []}) {
     const all = [cue, ...others];
+    if (!others.length && !only) {
+      const plan = planLook(host.desk.program, cue.id, change);
+      // Before and after would look the same: ask instead of offering nothing.
+      const before = host.desk.lookOf(cue.id), after = host.desk.lookOf(cue.id, plan.program), alike = !change.fade && before.length === after.length && before.every((item, index) => Math.abs(item.level - after[index].level) < .03 && item.color.every((value, at) => Math.abs(value - after[index].color[at]) * Math.max(item.level, .3) < .09));
+      if ((!plan.any || alike) && !plan.noColor.length && !plan.sequences) {
+        const tone = change.color && !change.color.less ? localize(change.color.name) : null, say = (de, en) => [either(de, en), either(`Mach „${cue.name}“ ${de}`, `Make “${cue.name}” ${en}`)];
+        context.cue = cue.id;
+        question(`„${cue.name}“ sieht schon so aus. Was möchtest du stattdessen?`, [...(tone ? effectAnswers(`in ${tone}`).slice(0, 3) : []), say("heller", "brighter"), say("dunkler", "darker"), say("wärmer", "warmer")], null, link("Cue zeigen", () => host.open({kind: "cue", id: cue.id})));
+        return;
+      }
+    }
     let current = cue;
     context.cue = cue.id;
     proposal("Lichtstimmung ändern", {lead: `So würde „${cue.name}“ danach aussehen:`, kind: "desk", open: {kind: "cue", id: cue.id},
@@ -183,6 +194,64 @@ export function createAiHelper(root, host) {
         ...hints([!plan.any && !plan.noColor.length && "Daran ändert sich nichts. Vielleicht sind die Werte schon am Anschlag.", plan.noColor.length && `${plan.noColor.length} Geräte haben keine Farbmischung und behalten ihre Farbe.`, plan.shared && "Das Preset wird auch woanders benutzt. Dieser Cue bekommt deshalb eine eigene Kopie.",
           plan.sequences && "Der Cue enthält eine Sequenz. Deren Schritte bleiben unverändert.", host.desk.activeIds().has(current.id) && "Der Cue ist gerade an. Die Änderung wirkt sofort."])]};
     }, apply() { host.desk.replaceProgram(this.work().program); return {open: {kind: "cue", id: current.id}}; }});
+  }
+
+  /** Lights that get a colour or brightness without there being a cue for it yet: a new button. */
+  function paint({change, fixtures, text}) {
+    const program = host.desk.program, info = new Map(Object.entries(program.fixtures).map(([uuid, item]) => [item.fixture, {uuid, item}])), color = change.color?.hex ?? null;
+    const lamps = fixtures.filter(fixture => fixture.lamp && info.has(fixture.id) && ableTo(info.get(fixture.id).item, "Intensity")), colored = color ? lamps.filter(fixture => ableTo(info.get(fixture.id).item, "Color")) : lamps, plain = lamps.length - colored.length;
+    if (!colored.length) { reply(color ? "Diese Geräte haben keine Farbmischung. Frag mich zum Beispiel nach der Helligkeit." : "Diese Geräte kann ich nicht heller oder dunkler machen."); return; }
+    const level = change.level?.set ?? 1, uuids = colored.map(({id}) => info.get(id).uuid), name = Object.assign(document.createElement("input"), {type: "text", maxLength: 40, value: `${text.charAt(0).toUpperCase()}${text.slice(1)}`.replace(/[.!]+$/, "").slice(0, 40)});
+    name.setAttribute("aria-label", "Name");
+    proposal("Neue Lichtstimmung", {lead: colored.length === 1 ? `So sieht „${colored[0].name}“ danach aus:` : `So sehen ${colored.length} Geräte danach aus:`, kind: "desk", draw() {
+      const row = el("div", "", "pgb-helper-look"), dots = el("span"), field = el("label"), fields = el("div", "", "pgb-helper-fields");
+      for (const fixture of [...colored].sort((a, b) => a.x - b.x).slice(0, 24)) { const dot = el("i"); dot.title = fixture.name; dot.style.setProperty("--light", color ?? "#ffffff"); dot.style.setProperty("--level", String(.12 + .88 * level)); dots.append(dot); }
+      row.append(el("small", "Nachher"), dots);
+      field.append(el("span", "Name"), name);
+      fields.append(field);
+      return {nodes: [said("p", changeWords(change.color ? {...change, color: {...change.color, name: localize(change.color.name)}} : change).map(word => localize(word)).join(", ")), row, fields,
+        ...hints([plain > 0 && `${plain} Geräte haben keine Farbmischung und bleiben weg.`])]};
+    }, apply() {
+      const title = name.value.trim() || localize("Neue Lichtstimmung"), added = host.desk.addPresetCue({page: localize("Entwürfe"), name: title, preset: lookPreset(title, {color, level}, uuids, host.desk.program)});
+      context.cue = added.cue;
+      return {open: {kind: "cue", id: added.cue}, more: [link("In Design anpassen", () => host.open({kind: "preset", id: added.preset}))]};
+    }, after: () => reply("Der Cue liegt auf der Seite „Entwürfe“. Er ist noch nicht eingeschaltet.")});
+  }
+
+  /* ---------- asking back ---------- */
+  const english = uiLanguage === "en", either = (de, en) => english ? en : de;
+  /** A question with ready answers; whatever is typed next also counts as an answer to it. */
+  function question(text, sentences, sentence, ...links) {
+    context.pending = sentence ?? null;
+    const box = reply(text, chips([...sentences.map(([label, whole]) => [label, () => void handle(whole), true]), ...links]));
+    box.classList.add("is-question");
+    return box;
+  }
+  const effectAnswers = (words, heads = false) => [[either("Lauflicht", "Chase"), either("Lauflicht", "Chase")], [either("Welle", "Wave"), either("Welle", "Wave")], [either("Blitz", "Strobe"), either("Blitz", "Strobe")], [either("Funkeln", "Sparkle"), either("Funkeln", "Sparkle")], [either("Atmen", "Breathing"), either("Atmen", "Breathing")],
+    ...(words ? [] : [[either("Regenbogen", "Rainbow"), either("Regenbogen", "Rainbow")]]), ...(heads ? [[either("Moving Heads kreisen", "Moving heads circle"), either("Moving Heads kreisen", "Moving heads circle")]] : [])].map(([label, whole]) => [label, words ? `${whole} ${words}` : whole]);
+  function askBack({about, cue, fixtures = [], colors = [], text}) {
+    const tones = colors.map(name => localize(name)), words = tones.length ? either(`in ${tones.join(" und ")}`, `in ${tones.join(" and ")}`) : "", heads = host.facts().fixtures.some(({type}) => canPan(type));
+    if (about === "cue") {
+      const say = (de, en) => [either(de, en), either(`Mach „${cue.name}“ ${de}`, `Make “${cue.name}” ${en}`)];
+      question(`Was soll ich an „${cue.name}“ ändern?`, [say("heller", "brighter"), say("dunkler", "darker"), say("wärmer", "warmer"), say("kälter", "colder"), say("kräftiger", "more saturated"), say("blau", "blue"), say("warmweiß", "warm white")], text, link("Cue zeigen", () => host.open({kind: "cue", id: cue.id})));
+    } else if (about === "fixtures") {
+      const group = fixtures[0].groups.find(name => fixtures.every(({groups}) => groups.includes(name))), label = fixtures.length <= 6 ? fixtures.map(({name}) => name).join(", ") : group ?? null;
+      const say = (short, whole) => [short, whole];
+      question(fixtures.length === 1 ? `Was möchtest du mit „${fixtures[0].name}“ machen?` : `Was möchtest du mit den ${fixtures.length} Geräten machen?`, label ? [say(either("Blaues Licht", "Blue light"), `${label} ${either("blau", "blue")}`), say("50 %", `${label} ${either("auf", "to")} 50 %`), say(either("Lauflicht", "Chase"), either(`Lauflicht mit ${label}`, `Chase with ${label}`)),
+        say(either("Leuchtet nicht", "Does not light up"), either(`${label} leuchtet nicht`, `${label} does not light up`)), say(either("Daten zeigen", "Show details"), either(`Zeig mir ${label}`, `Show me ${label}`))] : [], text);
+    } else if (about === "color") {
+      question(`Was soll ${tones.join(` ${localize("und")} `)} werden?`, [...(tones.length === 1 ? [[either("Alle Scheinwerfer", "All lights"), either(`Alle Scheinwerfer ${tones[0].toLowerCase()}`, `All lights ${tones[0].toLowerCase()}`)]] : [[either("Farbwechsel", "Colour change"), `${either("Farbwechsel", "Colour change")} ${words}`]]), ...effectAnswers(words).slice(0, 4)], text);
+    } else if (about === "effect") question("Welche Art Effekt möchtest du?", effectAnswers(words, heads), text);
+    else {
+      // Nothing fits: first the kind of task, then the details.
+      const near = chooseCue(text, host.facts());
+      const topics = [["Licht ändern", () => host.facts().cues.length ? act["which-cue"]({change: null}) : reply("Im Projekt gibt es noch keinen Cue.")], ["Effekt bauen", () => askBack({about: "effect", text: null})],
+        ["Etwas auf die Bühne stellen", () => question("Was soll auf die Bühne? Zum Beispiel:", either([["Schlagzeug hinten links"], ["Kanzel rechts und 40 Stühle"], ["Klavier in die Mitte"]], [["Drums back left"], ["Lectern on the right and 40 chairs"], ["Piano in the middle"]]).map(([line]) => [line, line]))],
+        ["Fehler suchen", () => fault({symptom: null, fixtures: []})], ["Etwas fragen", () => question("Was möchtest du wissen? Zum Beispiel:", samples().slice(0, 4).map(line => [line, line]))]];
+      const box = question("Das habe ich nicht verstanden. Worum geht es?", [], text);
+      box.append(chips([...(near && !near.sure ? [[inWords(`Meinst du „${near.cue.name}“?`), () => void handle(`Mach „${near.cue.name}“`), true]] : []), ...topics.map(([label, run]) => button(label, () => { run(); scroll(); }))]));
+    }
+    scroll();
   }
 
   function place(first) {
@@ -234,7 +303,9 @@ export function createAiHelper(root, host) {
     const feature = wish.feature, usable = facts.fixtures.filter(fixture => fixture.lamp && info.has(fixture.id) && ableTo(info.get(fixture.id).item, feature));
     if (!usable.length) { reply("Im Projekt gibt es kein Gerät, das diesen Effekt kann."); return; }
     const named = fixtures.list.filter(fixture => usable.some(({id}) => id === fixture.id)), groups = [...new Set(usable.flatMap(fixture => fixture.groups))];
-    const sets = [...(named.length ? [["named", localize(`Genannte Geräte (${named.length})`), named]] : []), ["all", localize(`Alle passenden Geräte (${usable.length})`), usable], ...groups.map(group => [`g:${group}`, group, usable.filter(fixture => fixture.groups.includes(group))])];
+    // Coloured effects run on lights that mix colours; the lights of the hall and the white ones only when they are chosen.
+    const mixing = usable.filter(fixture => ableTo(info.get(fixture.id).item, "Color"));
+    const sets = [...(named.length ? [["named", localize(`Genannte Geräte (${named.length})`), named]] : []), ...(mixing.length > 1 && mixing.length < usable.length ? [["color", localize(`Geräte mit Farbmischung (${mixing.length})`), mixing]] : []), ["all", localize(`Alle passenden Geräte (${usable.length})`), usable], ...groups.map(group => [`g:${group}`, group, usable.filter(fixture => fixture.groups.includes(group))])];
     let set = sets[0][0];
     const name = Object.assign(document.createElement("input"), {type: "text", maxLength: 40, value: `${text.charAt(0).toUpperCase()}${text.slice(1)}`.replace(/[.!]+$/, "").slice(0, 40)});
     name.setAttribute("aria-label", "Name");
@@ -262,10 +333,10 @@ export function createAiHelper(root, host) {
       const tones = el("span"); tones.append(...colors);
       const fields = el("div", "", "pgb-helper-fields");
       fields.append(row("Name", name), row("Geräte", select(sets.map(([id, label]) => [id, label, id.startsWith("g:")]), set, "Geräte", value => { set = value; redraw(); })),
-        row("Art", select(effectChoices.filter(item => effectFeature(item) === feature && !/-curve$/.test(item.type) && item.key === item.type).map(item => [item.type, item.name]), type, "Art", value => { type = value; const count = effectColorCount({type}); wish = {...wish, type, colors: count ? [...wish.colors, wish.color, "#ff7a1a", "#1f4dff", "#7a3cff"].filter((color, index, all) => color && all.indexOf(color) === index).slice(0, count) : []}; redraw(); })),
+        row("Art", select(effectChoices.filter(item => effectFeature(item) === feature && !/-curve$/.test(item.type) && item.key === item.type).map(item => [item.type, item.name]).concat(first.curve ? [["dimmer-curve", "Blitz"]] : []), type, "Art", value => { type = value; const count = effectColorCount({type}); wish = {...wish, type, colors: count ? [...wish.colors, wish.color, "#ff7a1a", "#1f4dff", "#7a3cff"].filter((color, index, all) => color && all.indexOf(color) === index).slice(0, count) : []}; redraw(); })),
         row("Tempo", tempo), ...(feature === "PanTilt" ? [] : [row("Farbe", tones)]),
         row("Richtung", select([["1", "Nach rechts"], ["-1", "Nach links"], ["mirror", "Von der Mitte nach außen"]], wish.fanMode === "mirror" ? "mirror" : String(wish.direction), "Richtung", value => { wish = value === "mirror" ? {...wish, fanMode: "mirror", direction: 1} : {...wish, fanMode: "linear", direction: Number(value)}; redraw(); })));
-      return {nodes: [lamps, fields, ...hints([feature === "PanTilt" && "Der Effekt bewegt nur. Licht kommt weiter aus deinen anderen Cues."])]};
+      return {nodes: [lamps, fields, ...hints([feature === "PanTilt" && "Der Effekt bewegt nur. Licht kommt weiter aus deinen anderen Cues.", wish.flash && "Blitzendes Licht kann bei manchen Menschen Anfälle auslösen. Nutze es nur kurz und kündige es an."])]};
     }, apply() {
       stop();
       const title = name.value.trim() || localize("Effekt"), added = host.desk.addPresetCue({page: localize("Entwürfe"), name: title, preset: effectPreset(title, wish, this.uuids, host.desk.program)});
@@ -617,7 +688,7 @@ export function createAiHelper(root, host) {
       if (buttons.length) box.append(chips(buttons));
       scroll();
     },
-    fault, names, look, effect,
+    fault, names, look, effect, paint, ask: askBack,
     place: ({plan}) => plan.moves.length ? place(plan) : reply(plan.notes[0] ?? "Dafür habe ich keinen Platz gefunden."),
     "place-who": () => reply("Solche Geräte habe ich im Projekt nicht gefunden. Nenne sie so, wie sie im Patch heißen."),
     stage: ({stage: read, text}) => stage(read, text),
@@ -629,10 +700,11 @@ export function createAiHelper(root, host) {
     },
     group: ({fixtures, name}) => proposal("Gruppe", {kind: "names", open: {kind: "view", id: "patch"}, draw: () => ({nodes: [raw("b", name), raw("p", fixtures.map(fixture => fixture.name).join(", "))]}), apply() { host.group(fixtures.map(({id}) => ({id, group: name}))); return null; }}),
     "add-fixture": (_, sentence) => addFixture(sentence),
-    "which-cue"({change, only}) {
+    "which-cue"({change, only, text = null}) {
       const all = host.facts().cues;
+      context.pending = text;
       if (!all.length) { reply("Im Projekt gibt es noch keinen Cue."); return; }
-      const box = reply("Welchen Cue soll ich ändern?"), pick = select([["", "Cue wählen …"], ...all.map(cue => [cue.id, `${cue.name}${cue.page ? ` · ${cue.page.name}` : ""}`, true])], "", "Cue", id => { if (id) { pick.disabled = true; look({change, only, cue: all.find(cue => cue.id === id)}); } });
+      const box = reply("Welchen Cue soll ich ändern?"), pick = select([["", "Cue wählen …"], ...all.map(cue => [cue.id, `${cue.name}${cue.page ? ` · ${cue.page.name}` : ""}`, true])], "", "Cue", id => { if (id) { pick.disabled = true; const cue = all.find(cue => cue.id === id); if (change) look({change, only, cue}); else askBack({about: "cue", cue, text: null}); } });
       box.append(pick);
     },
     switch: ({cue}) => reply("Licht schaltest immer du selbst. Ich zeige dir nur die Stelle.", link(cue ? "Cue zeigen" : "Live öffnen", () => host.open(cue ? {kind: "cue", id: cue.id} : {kind: "view", id: "live"}))),
@@ -683,17 +755,51 @@ export function createAiHelper(root, host) {
     if (!text || job) return;
     await answerTo(message(text));
   }
+  /** Every answer takes at least this long; meanwhile the steps show what happens. */
+  const patience = 5000;
+  /** Waits until the work has taken so many milliseconds. */
+  async function until(time) {
+    const mine = run, own = job, rest = own ? own.started + time - performance.now() : 0;
+    if (rest > 0) await new Promise(resolve => { const timer = setTimeout(resolve, rest); own.abort.signal.addEventListener("abort", () => { clearTimeout(timer); resolve(); }, {once: true}); });
+    if (mine !== run) throw gone();
+  }
+  const plans = {effect: "Ich stelle den Effekt zusammen: Art, Farben und Tempo.", look: "Ich rechne die Änderung aus und vergleiche vorher und nachher.", paint: "Ich stelle die neue Lichtstimmung zusammen.", place: "Ich rechne Abstände und Platz auf der Traverse aus.", stage: "Ich suche freie Plätze im Bühnenplan.",
+    fault: "Ich gehe die häufigsten Ursachen durch.", names: "Ich prüfe die Namen.", rename: "Ich prüfe die Namen.", group: "Ich prüfe die Gruppen.", answer: "Ich stelle die Antwort zusammen.", ask: "Mir fehlt noch etwas, ich frage nach.", "which-cue": "Mir fehlt noch etwas, ich frage nach.", switch: "Ich suche die passende Stelle.", delete: "Ich suche die passende Stelle."};
+  const vague = new Set([null, "ask", "answer", "which-cue"]);
+  /** The sentence; if it only answers the question before, both together. */
+  function reading(text, facts, before) {
+    const alone = understand(text, facts, context);
+    if (!before || !(vague.has(alone.intent) || alone.intent === "effect" && alone.wish.colors.length + Boolean(alone.wish.color) === 0) || isQuestion(text) || text.split(/\s+/).length > 5) return {result: alone, text};
+    const whole = `${before.replace(/[.!?\s]+$/, "")} ${text}`, both = understand(whole, facts, context);
+    return vague.has(both.intent) ? {result: alone, text} : {result: both, text: whole, joined: true};
+  }
   const answerTo = record => during(async () => {
-    const mine = run;
+    const mine = run, before = context.pending;
+    context.pending = null;
     try {
-      if (docs.length) { await askDocument(record.text, record); return; }
-      const meant = learning.meaning(record.text), text = meant ?? record.text, facts = host.facts();
+      if (docs.length) { await askDocument(record.text, record); await until(patience); return; }
+      step("Ich lese deine Nachricht.");
+      const meant = learning.meaning(record.text), facts = host.facts(), {text: clear, read} = corrected(meant ?? record.text, facts);
+      await until(1200);
       if (meant) reply(`Du meinst damit: „${meant}“`).append(el("small", "Aus deinem Feedback gelernt.", "pgb-helper-ai"));
+      for (const [written, word] of read.slice(0, 3)) step(`„${written}“ lese ich als „${word}“.`);
+      const {result, text, joined} = reading(clear, facts, before);
+      if (joined) step("Ich nehme deine Nachricht davor dazu.");
       // "Neu generieren" asks the language model, if it is there, instead of giving the same answer again.
-      const result = understand(text, facts, context), fresh = record.again && !meant && result.intent !== "undo" && await host.aiReady();
+      const fresh = record.again && !meant && result.intent !== "undo" && await host.aiReady();
       if (mine !== run) return;
-      if (result.intent && !fresh) { await act[result.intent](result, text); if (result.intent === "answer") ownCorrections(record); return; }
+      if (result.intent && !fresh) {
+        await until(1900);
+        step(`Ich sehe in deinem Projekt nach: ${some(facts.fixtures.length, "ein Gerät", "Geräte")}, ${some(facts.cues.length, "ein Cue", "Cues")}, ${some(facts.overlays.length, "ein Objekt", "Objekte")}.`);
+        await until(3400);
+        step(plans[result.intent] ?? "Ich bereite die Antwort vor.");
+        await until(patience);
+        await act[result.intent]({text, ...result}, text);
+        if (result.intent === "answer") ownCorrections(record);
+        return;
+      }
       await unknown(text, facts, record);
+      await until(patience);
     } catch (error) { if (!error.gone && mine === run) fail(error); }
   });
   const some = (count, one, many) => localize(count === 1 ? one : `${count} ${many}`);
@@ -711,9 +817,18 @@ export function createAiHelper(root, host) {
           if (again.intent && !["answer", "switch", "delete"].includes(again.intent)) {
             settle(`Verstanden als: „${sentence}“`);
             record.meant = sentence;
+            await until(patience);
             await act[again.intent](again, sentence);
             return;
           }
+        }
+        // A short command that nobody understands: ask back instead of guessing.
+        if (!asks && (kind !== "question" || /^(?:bitte |please )?(?:mach|stell|setz|bau|änder|gestalt|verbesser|make|change|build|set)/i.test(text)) && text.split(/\s+/).length <= 8) {
+          settle("Das ist mir noch nicht klar.");
+          step("Mir fehlt noch etwas, ich frage nach.");
+          await until(patience);
+          askBack({about: null, text});
+          return;
         }
         if (!asks) settle("Das ist keine Aufgabe für das Pult, ich beantworte es.");
         step(`Ich sehe in deinem Projekt nach: ${some(facts.fixtures.length, "ein Gerät", "Geräte")}, ${some(facts.cues.length, "ein Cue", "Cues")}, ${some(facts.overlays.length, "ein Objekt", "Objekte")}.`);
@@ -723,10 +838,12 @@ export function createAiHelper(root, host) {
         return;
       } catch (error) { if (error.gone) throw error; trouble = error.message; }
     }
-    if (hits.length) {
+    step(hits.length ? `Im Handbuch passt das Kapitel „${hits[0].chapterTitle}“.` : "Mir fehlt noch etwas, ich frage nach.");
+    await until(patience);
+    if (hits.length && (isQuestion(text) || text.split(/\s+/).length > 2)) {
       const box = reply(trouble || "Das steht dazu im Handbuch:");
       box.append(...hits.slice(0, 2).map(hit => { const part = el("div", "", "pgb-helper-manual"); part.append(raw("b", hit.title), raw("p", hit.text.length > 320 ? `${hit.text.slice(0, 320).replace(/\s\S*$/, "")} …` : hit.text), link("Im Handbuch lesen", () => host.openHelp(hit.chapter))); return part; }));
-    } else reply(trouble || "Das habe ich nicht verstanden. Schreib es bitte anders, zum Beispiel so:", chips(samples().slice(0, 4).map(example => [example, () => void handle(example), true])));
+    } else if (trouble) reply(trouble); else askBack({about: null, text});
     if (!ready && !trouble) feed.lastElementChild.append(el("small", "Mit der eingebauten KI verstehe ich mehr. Du kannst sie unter Einstellungen → KI laden.", "pgb-helper-ai"));
     scroll();
   }

@@ -9,7 +9,7 @@ import {createLightkeyEngine} from "../public/lightkey-engine.mjs";
 
 const degree = Math.PI / 180;
 const near = (a, b, message) => assert.ok(Math.abs(a - b) < 1e-6, `${message ?? ""} ${a} ≠ ${b}`);
-const bytes = new Uint8Array(readFileSync(new URL("../public/vorlagen/PGB-Gottesdienst.lightkeyproj", import.meta.url)));
+const bytes = new Uint8Array(readFileSync(new URL("./fixtures/PGB-Gottesdienst.lightkeyproj", import.meta.url)));
 
 test("Bühnenbild aus Lightkey: alle Geräte, richtig herum, mit Lichtrichtung, Traversen und Figuren", () => {
   const stage = readStage(bytes), {lightkey, overlays} = importLightkeyProject(bytes, {fileName: "x"});

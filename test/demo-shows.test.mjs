@@ -7,7 +7,7 @@ import {fixtureLimit, restoreProject} from "../public/show-model.mjs";
 import {occupied} from "../public/patch-model.mjs";
 
 const {profiles} = JSON.parse(readFileSync(new URL("../public/demo-geraete.json", import.meta.url)));
-const made = demoList.filter(({id}) => id !== "template").map(entry => ({entry, project: JSON.parse(JSON.stringify(demoProjectOf(entry.id, profiles)))}));
+const made = demoList.map(entry => ({entry, project: JSON.parse(JSON.stringify(demoProjectOf(entry.id, profiles)))}));
 
 test("acht Demo-Projekte von klein bis ganz groß", () => {
   assert.equal(demoList.length, 8);

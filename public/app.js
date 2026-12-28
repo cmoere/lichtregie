@@ -4518,12 +4518,6 @@ projectLibrary=mountProjectLibrary(field("start-content"),{
     if (!response.ok) throw Error("Die Geräte des Demo-Projekts fehlen in dieser Installation.");
     return JSON.parse(JSON.stringify(demoProjectOf(id,(await response.json()).profiles)));
   },
-  async buildService() {
-    const response=await fetch("/vorlagen/gottesdienst.lightkeyproj",{cache:"no-store"});
-    if (!response.ok) throw Error("Die Lightkey-Vorlage für den Gottesdienst fehlt in dieser Installation.");
-    const counts=await lightkeyWorkspace.importBytes(new Uint8Array(await response.arrayBuffer()),"PGB-Gottesdienst.lightkeyproj",{ask:false,report:false});
-    if (!counts) throw Error("Die Lightkey-Vorlage konnte nicht übernommen werden.");
-  },
   blocked:()=>patchLocked() ? localize("Beende zuerst den laufenden Test oder das gehaltene Signal, dann kannst du das Projekt wechseln.") :
     workstation?.mode==="remote" ? localize("Du bist im Vorbereitungsmodus. Klicke oben auf „Zurück zum normalen Betrieb“, dann kannst du hier Projekte wechseln.") :
     appLock?.locked ? localize("PGB Light ist gesperrt.") : "",

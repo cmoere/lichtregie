@@ -138,7 +138,7 @@ export function mountInventory(container, {request, getFixtures, onContext, onPr
   dialog.append(group("iv-title",caption,close), identity, tabs, alert, screen, formArea);
   container.append(dialog);
   let snapshot = null;
-  let token = "";
+  let token = "", canRemember = false;
   let access;
   let page = "assets";
   let installation = "active";
@@ -165,7 +165,19 @@ export function mountInventory(container, {request, getFixtures, onContext, onPr
   };
   const showAccounts = () => Boolean(access?.canBootstrap || access?.account || can("auth-users"));
 
+  // Signed in before the last restart: the token comes back from the encrypted store of this computer.
+  const remembered = (async () => {
+    try {
+      const kept = await request("/inventory",{action:"auth-remembered"});
+      canRemember = kept.available === true;
+      if (!kept.token || token) return;
+      token = kept.token;
+      access = await send("auth-status");
+    } catch { /* In the browser version there is no remembered sign-in. */ }
+  })();
+
   async function load() {
+    await remembered;
     try {
       access = await send("auth-status");
       if (!dialog.open) return false;
@@ -228,7 +240,9 @@ export function mountInventory(container, {request, getFixtures, onContext, onPr
       username.autocomplete = "username";
       const password = input("password");
       password.autocomplete = "current-password";
-      form("Persönlicher Inventarzugang", [["username","Benutzername",username],["password","Passwort",password]],
+      const stay = input("checkbox");
+      stay.checked = true;
+      form("Persönlicher Inventarzugang", [["username","Benutzername",username],["password","Passwort",password],...(canRemember ? [["remember","Angemeldet bleiben",stay]] : [])],
         values => accountRequest("auth-login",values,async result=>{token=result.token; await load();}), "Anmelden");
       screen.append(button("Zugriffsschlüssel verwenden",showKeyEntry));
       return;
