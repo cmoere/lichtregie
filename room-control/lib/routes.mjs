@@ -24,7 +24,11 @@ const scene = {name: needed(60), nameEn: text(60), symbol: text(40), color, desc
 const zone = {name: needed(60), nameEn: text(60), roomId: idOrNull, room: {...text(60), description: "Name des Raums (statt roomId)"}, symbol: text(40), icon: text(40), fixtures: ids, groups: ids, visible: bool, colorable: bool, duringFoh: bool, maxLevel: percent};
 const zoneState = {on: bool, level: percent, brightness: {...percent, description: "Gleichbedeutend mit level"}, color, white, fade: seconds, panelId: id, id, universe: {type: "integer", minimum: 1, maximum: 63999}};
 const functions = object(Object.fromEntries(Object.keys(panelDefaults.functions).map(name => [name, bool])));
-const panel = {name: needed(60), room: text(60), scenes: {...ids, description: "Leer: alle freigegebenen Szenen"}, zones: ids, functions, maxBrightness: percent, locked: bool, appearance: {type: "string", enum: ["auto", "light", "dark"]}, tileSize: {type: "string", enum: ["large", "medium"]},
+const notices = {type:"array",maxItems:20,items:object({
+  match:needed(240),icon:text(16),title:needed(80),subtitle:text(120),description:needed(600),
+  titleEn:text(80),subtitleEn:text(120),descriptionEn:text(600)
+},["match","title","description"])};
+const panel = {notices,name: needed(60), room: text(60), scenes: {...ids, description: "Leer: alle freigegebenen Szenen"}, zones: ids, functions, maxBrightness: percent, locked: bool, appearance: {type: "string", enum: ["auto", "light", "dark"]}, tileSize: {type: "string", enum: ["large", "medium"]},
   id, enabled: bool, brightness: bool, zoneControl: bool, theme: {type: "string", enum: ["auto", "light", "dark"]},
   display: {type: ["object", "null"], additionalProperties: false, description: "Anzeige des iPads: Abdunkeln und Kalenderraum. Ändert nie das Raumlicht.", properties: {enabled: bool, roomId: text(120), roomName: text(100), eventBrightness: {type: "number", minimum: 20, maximum: 100}, standbyBrightness: {type: "number", minimum: 8, maximum: 100},
     beforeMinutes: {type: "number", minimum: 0, maximum: 180}, afterMinutes: {type: "number", minimum: 0, maximum: 180}, idleSeconds: {type: "number", minimum: 15, maximum: 600}, updatedAt: {type: "number", minimum: 0}, panelId: text(128)}}};
@@ -270,7 +274,7 @@ export function createRoutes(app) {
     if (!title.trim()) return {roomId: null};
     return {roomId: (store.list("room").find(item => item.name === title.trim()) ?? store.add("room", {name: title.trim()})).id};
   }
-  function ownPanel(actor) { const {id: key, name, room: place, functions: own, maxBrightness, appearance, tileSize, scenes: chosen, enabled, brightness, zoneControl, theme, display} = panelOut(get("panel", actor.id)); return {id: key, name, room: place, functions: own, maxBrightness, appearance, tileSize, scenes: chosen, enabled, brightness, zoneControl, theme, display: display ?? null}; }
+  function ownPanel(actor) { const {id: key, name, room: place, functions: own, maxBrightness, appearance, tileSize, scenes: chosen, enabled, brightness, zoneControl, theme, notices, display} = panelOut(get("panel", actor.id)); return {id: key, name, room: place, functions: own, maxBrightness, appearance, tileSize, scenes: chosen, enabled, brightness, zoneControl, theme, notices, display: display ?? null}; }
   function visibleScenes(actor) {
     const panelItem = actor?.kind === "panel" ? store.get("panel", actor.id) : null;
     const all = store.list("scene").filter(item => room.sceneVisible(panelItem, item)).map(shownScene);

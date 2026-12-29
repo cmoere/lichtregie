@@ -75,8 +75,12 @@ test("Server liefert die iPad-Seite, verbindet mit Code und trennt die Rechte", 
   assert.equal(login.status, 200); assert.equal(login.headers["set-cookie"], undefined); assert.equal(login.headers["access-control-allow-origin"], origin);
   const admin = login.body.token, panel = (await ask("POST", "/api/v1/panels", {token: admin, from: origin, body: {name: "Saal", display: {enabled: true, roomId: "saal", idleSeconds: 60, updatedAt: 5}}})).body;
   const paired = await ask("POST", "/api/v1/pair", {from: origin, body: {code: (await ask("POST", `/api/v1/panels/${panel.id}/pairing`, {token: admin, body: {}})).body.code, bearer: true}});
+  const notices=[{match:"stage",icon:"💡",title:"Test",subtitle:"STAGE 1",description:"Bitte einschalten.",descriptionEn:"Please switch on."}];
+  const update=body=>ask("PATCH", "/api/v1/panels/"+panel.id, {token:admin,body});
+  assert.equal((await update({notices})).status,200);
+  assert.equal((await update({notices:[{match:"stage"}]})).status,400);
   assert.equal(paired.headers["set-cookie"], undefined); assert.ok(paired.body.token);
-  const status = await ask("GET", "/api/v1/room/status", {token: paired.body.token, from: origin}); assert.equal(status.body.panel.display.roomId, "saal"); assert.equal(status.body.panel.display.idleSeconds, 60);
+  const status = await ask("GET", "/api/v1/room/status", {token: paired.body.token, from: origin}); assert.deepEqual(status.body.panel.notices,notices); assert.equal(status.body.panel.display.roomId, "saal"); assert.equal(status.body.panel.display.idleSeconds, 60);
   for (const [method, path] of [["GET", "/panels"], ["GET", "/logs"], ["GET", "/users"], ["PATCH", "/settings"]]) assert.equal((await ask(method, `/api/v1${path}`, {token: paired.body.token, ...(method === "PATCH" ? {body: {}} : {})})).status, 403, path);
   assert.equal((await ask("GET", "/api/v1/room/status", {token: paired.body.token, from: "https://boese.example"})).headers["access-control-allow-origin"], undefined);
   assert.equal((await ask("PATCH", `/api/v1/panels/${panel.id}`, {token: admin, body: {display: {idleSeconds: 2}}})).status, 400);

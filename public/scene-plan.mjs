@@ -83,6 +83,7 @@ const shareOf = ({channel, low, high}, values) => {
 /** Whether a fixture has a basic value; without a profile the list from the app decides. */
 export function can(fixture, property) {
   const mode = profileMode(fixture);
+  if (!mode && fixture.profileRef) return false;
   if (!mode) return (fixture.capabilities ?? ["level", "color"]).includes(property);
   if (property === "white") return roleChannels(mode, "white").length > 0;
   if (property === "color") return primaries.every(role => roleChannels(mode, role).length);
@@ -113,7 +114,7 @@ export function applyLook(light, fixture, patch) {
   const {white, ...basic} = patch;
   const next = {...light, ...basic, ...(light.values ? {values: {...light.values}} : {})};
   const mode = profileMode(fixture);
-  if (!mode) return next;
+  if (!mode) return fixture.profileRef ? light : next;
   const values = next.values ??= {};
   const set = ({channel, low, high}, share) => {
     const raw = Math.round(low + (high - low) * clamp(share, 1));
@@ -149,14 +150,35 @@ export function applyLook(light, fixture, patch) {
 
 const profileId = fixture => `${profileKey(fixture.profileRef.id, fixture.profileRef.revision)}:${fixture.profileRef.modeId}`;
 
+// Plans store individual modes. Project catalogues store all modes of one revision together.
+function resolveProfile(plan, fixture) {
+  const ref = fixture.profileRef;
+  if (!ref) return;
+  const key = profileKey(ref.id, ref.revision);
+  for (const profile of [plan.profiles?.[profileId(fixture)], plan.catalogue?.[key], plan.profiles?.[key]]) {
+    if (profile?.id !== ref.id || profile?.revision !== ref.revision || !Array.isArray(profile.modes)) continue;
+    const mode = profile.modes.find(item => item?.id === ref.modeId);
+    if (Array.isArray(mode?.channels) && mode.channels.length) return profile;
+  }
+}
+
 /** Upload from the app: scenes as before, plus groups, room and the used modes for the preview. */
-export function scenePlanExport({fixtures, scenes, projectName = "", room, overlays = [], targets = [], cablePlan = null, typeOf, addressOf = () => ""}) {
+export function scenePlanExport({fixtures, catalogue, scenes, projectName = "", room, overlays = [], targets = [], cablePlan = null, typeOf, addressOf = () => ""}) {
+  fixtures = fixtures.map(fixture => {
+    if (!fixture.profileRef) return fixture;
+    const profile = resolveProfile({catalogue}, fixture) ?? fixture.definition;
+    if (!profile || profile.id !== fixture.profileRef.id || profile.revision !== fixture.profileRef.revision ||
+        !Array.isArray(profile.modes) || !profile.modes.some(mode => mode.id === fixture.profileRef.modeId && mode.channels?.length)) {
+      throw Error("Geräteprofil oder DMX-Modus fehlt: " + fixture.name);
+    }
+    return bindDefinition({...fixture}, profile);
+  });
   const profiles = {};
   for (const fixture of fixtures) {
     const mode = fixture.profileRef && profileMode(fixture);
     if (!mode) continue;
-    const {id, revision, type, physical} = fixture.definition;
-    profiles[profileId(fixture)] ??= {id, revision, type, ...(physical ? {physical} : {}), modes: [mode]};
+    const {id, revision, type, physical, manufacturer, model} = fixture.definition;
+    profiles[profileId(fixture)] ??= {id, revision, type, manufacturer, model, ...(physical ? {physical} : {}), modes: [mode]};
   }
   const drawing = fixtures.map(fixture => {
     const {angle, length, segments} = fixtureOptics(fixture, typeOf(fixture));
@@ -177,13 +199,13 @@ export function planFixtures(plan) {
     const {id, name, type, x, y, z, aim, rotation, mount, short, address, angle, length, segments} = {type: typeByProfile[fixture.profile] ?? "led-par", ...fixture, ...drawn.get(fixture.id), name: fixture.name || fixture.id};
     const item = {id, name, type, x: x ?? 50, y: y ?? 50, z, aim, rotation, mount, short, address, angle, length, segments, profile: fixture.profile, profileRef: fixture.profileRef, capabilities: fixture.capabilities,
       groups: Array.isArray(fixture.groups) ? fixture.groups.filter(group => typeof group === "string") : [], channels: []};
-    const definition = fixture.profileRef && plan.profiles?.[profileId(fixture)];
+    const definition = resolveProfile(plan, fixture);
     return definition ? bindDefinition(item, definition) : item;
   });
 }
 
 /** Whether the app has uploaded what an exact preview needs. */
-export const planIsComplete = plan => Boolean(plan.stage && plan.fixtures.every(fixture => !fixture.profileRef || plan.profiles?.[profileId(fixture)]));
+export const planIsComplete = plan => Boolean(plan.stage && plan.fixtures.every(fixture => !fixture.profileRef || resolveProfile(plan, fixture)));
 
 /**
  * The web page before 0.29 changed only level and color, not the channels of the profile, so the

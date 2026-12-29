@@ -55,7 +55,7 @@ export function mountTouchPanel(trigger, host, {request, snapshot, apply, onErro
 
   function showConnection(connection) {
     const title = element("h3","iPad-Steuerung freigegeben");
-    const explanation = element("p","Scanne den QR-Code mit dem iPad im selben WLAN. Vergleiche bei der Zertifikatsprüfung den Fingerabdruck des Lichtrechners.");
+    const explanation = element("p","Scannen Sie den QR-Code mit dem iPad im selben WLAN. Vergleichen Sie bei der Zertifikatsprüfung den Fingerabdruck des Lichtrechners.");
     const image = Object.assign(element("img"),{src:connection.qr,alt:"QR-Code zur iPad-Steuerung",width:144,height:144});
     const link = Object.assign(element("input"),{value:connection.url,readOnly:true});
     link.setAttribute("aria-label",localize("Persönlicher Freigabelink"));
@@ -107,7 +107,10 @@ export function mountTouchPanel(trigger, host, {request, snapshot, apply, onErro
       note.setAttribute("role","status");
       const start = element("button","Freigabelink erstellen");
       attachIcon(start,"qr");
-      form.append(start,note);
+      let saved;
+      try {saved=JSON.parse(localStorage.getItem("pgbTouchNotices")||"null")} catch {}
+      const editor=PgbNotices.editor(saved,[...live.cues,...live.faders].map(item=>item.name));
+      form.append(editor,start,note);
       form.addEventListener("submit",async event=>{
         event.preventDefault();
         if (start.disabled) return;
@@ -116,8 +119,10 @@ export function mountTouchPanel(trigger, host, {request, snapshot, apply, onErro
         const cues = selected("cues");
         const faders = selected("faders");
         try {
-          const connection = await ask("start",{address:select.value,
+          const notices=editor.readNotices();
+          const connection = await ask("start",{address:select.value,notices,
             cues:cues.map(({id,name})=>({id,name})),faders:faders.map(({id,name})=>({id,name}))});
+          try { localStorage.setItem("pgbTouchNotices",JSON.stringify(notices)) } catch {}
           running = {session:live.session,cues:new Map(cues.map(cue=>[cue.id,cue.revision])),faders:new Set(faders.map(fader=>fader.id))};
           showConnection(connection);
           interval = setInterval(poll,300);
@@ -127,7 +132,7 @@ export function mountTouchPanel(trigger, host, {request, snapshot, apply, onErro
           start.disabled = false;
         }
       });
-      host.replaceChildren(title,element("p","Wähle die Szenentasten und Fader aus, die auf dem iPad sichtbar sein sollen."),form);
+      host.replaceChildren(title,element("p","Wählen Sie die Szenentasten und Fader aus, die auf dem iPad sichtbar sein sollen."),form);
     } catch (error) {
       host.replaceChildren(title,element("p",error.message),button("Neu laden",()=>void render(),"refresh"));
     }

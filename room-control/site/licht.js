@@ -55,24 +55,26 @@ async function req(path,method="GET",body,{base=connection.base,key=token(),wait
 }
 function validStatus(r){return !!r&&["room","foh"].includes(r.owner)&&Number.isFinite(r.brightness)&&typeof r.locked==="boolean"&&Array.isArray(r.scenes)&&Array.isArray(r.zones)&&!!r.panel&&Array.isArray(r.panel.scenes)}
 /* Fragt den tatsächlichen Zustand ab. Eine Antwort, die vor einem Befehl angefordert wurde, zählt danach nicht mehr. */
+let latestPoll=0;
 async function refreshLive(force=false){
- if(!configured()||networkOffline||(polling&&!force))return false;
- polling=true;const mine=epoch;
+ if(!configured()||(polling&&!force))return false;
+ polling=true;const mine=epoch,attempt=++latestPoll;
  try{
   const r=await req("/api/v1/room/status");
-  if(mine!==epoch)return false;
+  if(mine!==epoch||attempt!==latestPoll)return false;
   if(!validStatus(r)){const e=Error("contract");e.code="contract";throw e}
-  liveData=r;problem="";failures=0;lastAnswer=Date.now();
+  networkOffline=false;liveData=r;problem="";failures=0;lastAnswer=Date.now();
   if(connection.panel!==r.panel.id){connection.panel=r.panel.id;saveConnection()}
   if(r.panel.display)takeServerProfile(r.panel.id,r.panel.display);
+  if(!ready())PgbNotices.cancel();
   if(modal.open&&modal.dataset.kind==="light"&&!ready())modal.close();
   flushAudit();return true;
  }catch(e){
-  if(mine!==epoch)return false;
+  if(mine!==epoch||attempt!==latestPoll)return false;
   failures++;problem=e.status===401?"access":e.code==="contract"||e.status===404?"contract":"network";
   /* Alte Werte nie weiter als aktuellen Zustand zeigen. */
-  liveData=null;if(modal.open&&modal.dataset.kind==="light")modal.close();return false;
- }finally{polling=false;render()}
+  liveData=null;PgbNotices.cancel();if(modal.open&&modal.dataset.kind==="light")modal.close();return false;
+ }finally{if(attempt===latestPoll){polling=false;render()}}
 }
 const saveConnection=()=>keep.set(CONNECTION,JSON.stringify({base:connection.base,enabled:connection.enabled,panel:connection.panel}));
 /* Ein Lichtbefehl wird genau einmal gesendet und nie später nachgeholt. */
@@ -91,19 +93,27 @@ async function command(path,method,body,success){
  }finally{busy=false;render()}
 }
 
+function beforeLight(item,apply){
+ if(item.kind==="off"){apply();return}
+ const related=item.zones||[];
+ const notes=PgbNotices.matching(currentPanel()?.notices,[item,...related,...liveData.zones.filter(z=>related.includes(z.id))]);
+ const session=epoch;
+ PgbNotices.show(notes,roomLanguage==="en",()=>{if(session===epoch&&canRoom())apply()});
+}
+
 /* ---------- Anzeige ---------- */
 let lastHtml="",touching=false,touchTimer=null,renderPending=false,lastRoomAvailability="";
 function roomAvailability(){
  const p=currentPanel(),d=liveData;
- if(networkOffline)return {kind:"offline",icon:"wifi",title:roomText("Keine Internetverbindung","No network connection"),message:roomText("Die Lichtsteuerung ist nicht verfügbar. Die Verbindung wird automatisch wiederhergestellt.","Lighting controls are unavailable. Reconnection is automatic.")};
- if(!configured())return {kind:"offline",state:"setup",icon:"tablet",title:roomText("Lichtsteuerung nicht eingerichtet","Lighting control not set up"),message:roomText("Dieses Gerät ist noch nicht mit dem Lichtcontroller verbunden. Bitte wende dich an die Veranstaltungstechnik.","This device is not connected to the lighting controller yet. Please contact the technical team.")};
- if(d&&Date.now()-lastAnswer>FRESH||!d&&problem==="network"&&failures>1)return {kind:"offline",state:"server",icon:"server",title:roomText("Keine Verbindung zum Lichtcontroller","No connection to the lighting controller"),message:roomText("Das Licht bleibt, wie es ist. Die Verbindung wird automatisch wiederhergestellt.","The lights stay as they are. Reconnection is automatic.")};
- if(!d&&problem==="access")return {kind:"locked",state:"access",icon:"lock",title:roomText("Zugang nicht mehr gültig","Access no longer valid"),message:roomText("Dieses iPad wurde in der Verwaltung abgemeldet. Bitte wende dich an die Veranstaltungstechnik.","This iPad was signed out in the administration. Please contact the technical team.")};
- if(!d&&problem==="contract")return {kind:"offline",state:"contract",icon:"server",title:roomText("Lichtcontroller antwortet nicht richtig","Unexpected answer from the lighting controller"),message:roomText("Bitte wende dich an die Veranstaltungstechnik.","Please contact the technical team.")};
+ if(networkOffline)return {kind:"offline",icon:"wifi",title:roomText("Keine WLAN-Verbindung","Wi-Fi disconnected"),message:roomText("Die Lichtsteuerung ist nicht verfügbar. Die Verbindung wird automatisch wiederhergestellt.","Lighting controls will become available again when Wi-Fi reconnects.")};
+ if(!configured())return {kind:"offline",state:"setup",icon:"tablet",title:roomText("Lichtsteuerung nicht eingerichtet","Lighting control not set up"),message:roomText("Dieses Gerät ist noch nicht mit dem Lichtcontroller verbunden. Bitte wenden Sie sich an die Veranstaltungstechnik.","This device is not connected to the lighting controller yet. Please contact the technical team.")};
+ if(d&&Date.now()-lastAnswer>FRESH||!d&&problem==="network"&&failures>1)return {kind:"offline",state:"server",icon:"server",title:roomText("Keine Verbindung zum Lichtcontroller","No connection to the lighting controller"),message:roomText("Das Licht bleibt, wie es ist. Die Verbindung wird automatisch wiederhergestellt.","The lights will stay as they are while we reconnect.")};
+ if(!d&&problem==="access")return {kind:"locked",state:"access",icon:"lock",title:roomText("Zugang nicht mehr gültig","Access no longer valid"),message:roomText("Dieses iPad wurde in der Verwaltung abgemeldet. Bitte wenden Sie sich an die Veranstaltungstechnik.","An administrator has signed this iPad out. Please contact the technical team.")};
+ if(!d&&problem==="contract")return {kind:"offline",state:"contract",icon:"server",title:roomText("Lichtcontroller antwortet nicht richtig","Unexpected answer from the lighting controller"),message:roomText("Bitte wenden Sie sich an die Veranstaltungstechnik.","Please contact the technical team.")};
  if(!d)return {kind:"connecting",icon:"refresh",title:roomText("Verbindung wird hergestellt","Connecting"),message:roomText("Die Bedienung ist gleich verfügbar.","Controls will be available in a moment.")};
  if(d.owner==="foh")return {kind:"foh",icon:"monitor",title:roomText("FOH hat die Steuerung übernommen","FOH is in control"),message:roomText("Die Beleuchtung wird derzeit durch die Veranstaltungstechnik gesteuert. Die Raumsteuerung ist vorübergehend eingeschränkt.","The lighting is currently controlled by the technical team. Room control is temporarily restricted.")};
- if(!p.enabled)return {kind:"locked",state:"profile",icon:"tablet",title:roomText("iPad-Profil deaktiviert","iPad profile disabled"),message:roomText("Dieses iPad ist in der Verwaltung ausgeschaltet. Bitte wende dich an die Veranstaltungstechnik.","This iPad has been switched off in the administration. Please contact the technical team.")};
- if(d.locked)return {kind:"locked",icon:"lock",title:roomText("Lichtsteuerung gesperrt","Lighting control locked"),message:roomText("Die Bedienung wurde gesperrt. Bitte wende dich an die Veranstaltungstechnik.","Controls have been locked. Please contact the technical team.")};
+ if(!p.enabled)return {kind:"locked",state:"profile",icon:"tablet",title:roomText("iPad-Profil deaktiviert","iPad profile disabled"),message:roomText("Dieses iPad ist in der Verwaltung ausgeschaltet. Bitte wenden Sie sich an die Veranstaltungstechnik.","An administrator has disabled this iPad. Please contact the technical team.")};
+ if(d.locked)return {kind:"locked",icon:"lock",title:roomText("Lichtsteuerung gesperrt","Lighting control locked"),message:roomText("Die Bedienung wurde gesperrt. Bitte wenden Sie sich an die Veranstaltungstechnik.","Controls have been locked. Please contact the technical team.")};
  return {kind:"ready",icon:"check",title:roomText("Bedienung freigegeben","Controls available"),message:""};
 }
 const standalone=()=>window.navigator.standalone===true||window.matchMedia("(display-mode: standalone)").matches||window.matchMedia("(display-mode: fullscreen)").matches&&!document.fullscreenElement;
@@ -112,10 +122,11 @@ function roomSlider(value,max,disabled,blank){return '<div class="slider-row"><i
 function roomHtml(){
  const d=liveData,p=currentPanel(),a=roomAvailability(),on=a.kind==="ready",s=activeScene(),can=p?.functions||{},limit=p?.maxBrightness??100,unclear=!d||d.owner==="foh"||d.held||a.state==="server";
  const scenes=d&&can.scenes!==false?d.scenes.filter(x=>x.visible&&!(x.kind==="off"&&can.off!==false)):[],zones=d?d.zones.filter(z=>z.visible):[],off=can.off!==false;
- const heading=!d?roomText("Nicht verfügbar","Unavailable"):d.owner==="foh"?roomText("Veranstaltungstechnik","Technical team"):d.held?roomText("Licht der Veranstaltungstechnik","Lighting of the technical team"):s?itemText(s):d.brightness===0?roomText("Alles aus","All off"):roomText("Einzelne Lichtbereiche","Individual zones");
- const hint=on&&d.muted?roomText("Das Lichtpult ist ausgefallen. Wähle eine Szene, um das Licht wieder zu steuern.","The lighting desk has failed. Choose a scene to control the lights again."):on&&d.held?roomText("Das Licht steht noch so, wie es die Veranstaltungstechnik hinterlassen hat. Wähle eine Szene, wenn du es ändern möchtest.","The lights are still as the technical team left them. Choose a scene if you want to change them."):"";
+ const heading=!d?roomText("Nicht verfügbar","Unavailable"):d.owner==="foh"?roomText("Veranstaltungstechnik","Technical team"):d.held?roomText("Licht der Veranstaltungstechnik","Lighting set by the technical team"):s?itemText(s):d.brightness===0?roomText("Alles aus","All off"):roomText("Einzelne Lichtbereiche","Individual zones");
+ const hint=on&&d.muted?roomText("Das Lichtpult ist ausgefallen. Wählen Sie eine Szene, um das Licht wieder zu steuern.","The lighting console is offline. Select a scene to regain control."):on&&d.held?roomText("Das Licht steht noch so, wie es die Veranstaltungstechnik hinterlassen hat. Wählen Sie eine Szene, wenn Sie die Beleuchtung ändern möchten.","The previous lighting settings are still active. Select a scene to change the lighting."):"";
  return '<main class="room-shell"><header class="room-top"><div class="brand church-brand"><img class="church-logo" src="'+CHURCH_LOGO+'" alt="Philippus-Gemeinde Bielefeld"></div><h1 id="display-room-name" class="room-heading">'+esc(roomHeading())+'</h1><div class="room-top-right"><div class="room-clock"><span id="clock"></span><span id="calendar-date"></span></div></div></header>'+
  (on?"":'<div class="room-block '+a.kind+'" role="alert">'+ico(a.icon)+'<div><h2>'+esc(a.title)+'</h2><p>'+esc(a.message)+'</p>'+(a.state==="setup"&&(servedByServer||standalone())?'<button type="button" class="btn primary room-setup" data-action="room-api">'+roomText("Einrichten","Set up")+'</button>':"")+'</div></div>')+
+
  (hint?'<div class="notice'+(d.muted?" warn":"")+'" role="status">'+ico("info")+'<span>'+esc(hint)+'</span></div>':"")+
  '<div class="room-content '+(on?"":"room-unavailable")+'"><section><div class="section-title"><h2>'+roomText("Lichtszenen","Lighting scenes")+'</h2>'+(on?'<span role="status">'+tag(a.title,"green")+'</span>':"")+'</div><div class="room-scenes">'+scenes.map(sc=>{const active=!unclear&&d.active===sc.id;return '<button class="room-tile '+(active?"active":"")+'" type="button" aria-pressed="'+active+'" data-action="activate" data-id="'+esc(sc.id)+'" '+(on?"":"disabled")+'><span class="room-tile-top">'+ico(sc.icon,"tile-icon")+(active?'<span class="active-check">'+ico("check")+roomText("Aktiv","Active")+'</span>':"")+'</span><span><strong>'+esc(itemText(sc))+'</strong>'+(itemText(sc,"description")?'<small>'+esc(itemText(sc,"description"))+'</small>':"")+'</span></button>'}).join("")+'</div>'+(scenes.length?"":'<div class="empty">'+(d?roomText("Keine Szenen freigegeben.","No scenes available."):roomText("Die Szenen erscheinen, sobald der Lichtcontroller erreichbar ist.","Scenes appear as soon as the lighting controller is available."))+'</div>')+'</section>'+
  '<div class="room-side"><section class="card">'+cardHead(roomText("Helligkeit","Brightness"))+'<div class="room-active"><div class="room-now">'+ico(s?.icon||(unclear?"bulb":d.brightness>0?"bulb":"power"))+'<div><div class="small">'+roomText("Aktuelle Beleuchtung","Current lighting")+'</div><h2>'+esc(heading)+'</h2></div></div>'+(p?.brightness?roomSlider(d.brightness,limit,!on||unclear||d.brightness===0&&!s,unclear):'<strong class="room-level">'+(unclear?"–":percentText(d.brightness))+'</strong>')+'</div>'+
@@ -172,16 +183,16 @@ function action(a,id){
  if(!canRoom())return;
  const d=liveData,s=d.scenes.find(x=>x.id===id),z=d.zones.find(x=>x.id===id);
  switch(a){
-  case"activate":{if(!s)return;const go=()=>command("/api/v1/scenes/"+encodeURIComponent(id)+"/activate","POST",{},roomText("Szene aktiviert: ","Scene activated: ")+itemText(s));if(s.confirm)confirm(roomText("Szene einschalten?","Activate scene?"),itemText(s),roomText("Einschalten","Activate"),go);else go();return}
-  case"zone-power":if(z)command("/api/v1/zones/"+encodeURIComponent(id),"PATCH",{on:!z.on},itemText(z)+(z.on?roomText(": ausgeschaltet",": switched off"):roomText(": eingeschaltet",": switched on")));return;
-  case"blackout":confirm(roomText("Alles ausschalten?","Switch all lights off?"),roomText("Die freigegebene Raum- und Bühnenbeleuchtung wird ausgeschaltet. Sicherheits- und Notbeleuchtung bleibt an, sie gehört nicht zu dieser Steuerung.","The available hall and stage lights will be switched off. Safety and emergency lighting stays on, it is not part of this control."),roomText("Alles ausschalten","Switch all off"),()=>{recordUI("confirm");command("/api/v1/blackout","POST",{confirm:true},roomText("Beleuchtung ausgeschaltet","Lights switched off"))});return;
+  case"activate":{if(!s)return;const go=()=>beforeLight(s,()=>{recordUI(a,id);command("/api/v1/scenes/"+encodeURIComponent(id)+"/activate","POST",{},roomText("Szene aktiviert: ","Scene activated: ")+itemText(s))});if(s.confirm)confirm(roomText("Szene einschalten?","Activate scene?"),itemText(s),roomText("Einschalten","Activate"),go);else go();return}
+  case"zone-power":if(z){const apply=()=>{recordUI(a,id);command("/api/v1/zones/"+encodeURIComponent(id),"PATCH",{on:!z.on},itemText(z)+(z.on?roomText(": ausgeschaltet",": switched off"):roomText(": eingeschaltet",": switched on")))};if(z.on)apply();else beforeLight(z,apply)}return;
+  case"blackout":confirm(roomText("Alles ausschalten?","Switch all lights off?"),roomText("Die freigegebene Raum- und Bühnenbeleuchtung wird ausgeschaltet. Sicherheits- und Notbeleuchtung bleibt an, sie gehört nicht zu dieser Steuerung.","This turns off the hall and stage lights controlled by this iPad. Safety and emergency lighting will stay on."),roomText("Alles ausschalten","Switch all off"),()=>{recordUI("confirm");command("/api/v1/blackout","POST",{confirm:true},roomText("Beleuchtung ausgeschaltet","Lights switched off"))});return;
   case"timer":openModal(roomText("Automatisch ausschalten","Switch off automatically"),'<div class="room-choices">'+[[30,"in 30 Minuten","in 30 minutes"],[60,"in 1 Stunde","in 1 hour"],[120,"in 2 Stunden","in 2 hours"],[180,"in 3 Stunden","in 3 hours"],[240,"in 4 Stunden","in 4 hours"],[0,"Nicht automatisch","Not automatically"]].map(([m,de,en])=>btn(roomText(de,en),"set-timer","","",String(m))).join("")+'</div>');return;
   case"set-timer":modal.close();command("/api/v1/light","PATCH",{autoOff:Number(id)},Number(id)?roomText("Abschalttimer gestellt","Timer set"):roomText("Abschalttimer aus","Timer off"));return;
   case"tint":if(z)openModal(roomText("Farbe: ","Colour: ")+itemText(z),'<div class="room-tones">'+tones.map(([value,de,en])=>'<button type="button" data-action="set-tint" data-id="'+esc(z.id+"|"+value)+'"><i style="background:'+(value||"#ffffff")+'"></i>'+esc(roomText(de,en))+'</button>').join("")+'</div>');return;
-  case"set-tint":{const [zoneId,value]=id.split("|"),item=d.zones.find(x=>x.id===zoneId);modal.close();if(item)command("/api/v1/zones/"+encodeURIComponent(zoneId),"PATCH",{color:value||null,...(item.on?{}:{on:true})},roomText("Farbe geändert","Colour changed"));return}
+  case"set-tint":{const [zoneId,value]=id.split("|"),item=d.zones.find(x=>x.id===zoneId);modal.close();if(item){const apply=()=>{recordUI(a,id);command("/api/v1/zones/"+encodeURIComponent(zoneId),"PATCH",{color:value||null,...(item.on?{}:{on:true})},roomText("Farbe geändert","Colour changed"))};if(item.on)apply();else beforeLight(item,apply)}return}
  }
 }
-document.addEventListener("click",e=>{const b=e.target.closest?.("[data-action]");if(!b||b.disabled)return;e.preventDefault();recordUI(b.dataset.action,b.dataset.id||"");action(b.dataset.action,b.dataset.id||"")});
+document.addEventListener("click",e=>{const b=e.target.closest?.("[data-action]");if(!b||b.disabled)return;e.preventDefault();if(!["activate","zone-power","set-tint"].includes(b.dataset.action))recordUI(b.dataset.action,b.dataset.id||"");action(b.dataset.action,b.dataset.id||"")});
 document.addEventListener("input",e=>{const t=e.target;if(t.matches("input[data-range]"))t.parentElement.querySelector("[data-range-value]").textContent=percentText(t.value)});
 document.addEventListener("change",e=>{const t=e.target;if(!t.matches("input[data-range]")||!canRoom())return;const value=Math.min(clamp(t.value),currentPanel().maxBrightness);recordUI("brightness",String(value));lastHtml="";command("/api/v1/brightness","PATCH",{brightness:value},roomText("Helligkeit geändert","Brightness changed"))});
 document.addEventListener("submit",e=>{const f=e.target;if(!f.dataset.form)return;e.preventDefault();if(f.dataset.form==="screen")applyScreenConfig(f);else if(f.dataset.form==="device")applyDeviceConfig(f);else if(f.dataset.form==="firebase-login")firebaseFormLogin(f)});
@@ -245,7 +256,7 @@ function roomSpeechLines(){
   if(scenes.length){parts.push(roomText("Verfügbare Lichtszenen:","Available lighting scenes:"));for(const sc of scenes)parts.push(itemText(sc)+(itemText(sc,"description")?". "+itemText(sc,"description"):"")+".")}
   else parts.push(roomText("Keine Szenen freigegeben.","No scenes available."));
   if(p.zoneControl){const zones=d.zones.filter(z=>z.visible);if(zones.length){parts.push(roomText("Lichtbereiche:","Lighting zones:"));for(const z of zones)parts.push(itemText(z)+", "+(z.on?Math.round(clamp(z.brightness))+roomText(" Prozent"," percent"):roomText("aus","off"))+".")}}
-  if(p.functions?.off!==false)parts.push(roomText("Mit der großen Schaltfläche „Alles ausschalten“ schaltest du die Beleuchtung vollständig aus.","Use the large button “Switch all lights off” to turn everything off."));
+  if(p.functions?.off!==false)parts.push(roomText("Mit der großen Schaltfläche „Alles ausschalten“ schalten Sie die Beleuchtung vollständig aus.","Use the large button “Switch all lights off” to turn everything off."));
  }
  return parts.filter(Boolean);
 }
@@ -266,7 +277,7 @@ function startRoomSpeech(){
   roomSpeechQueue=chunks.map((part,index)=>{
    const u=new Utterance(part);u.lang=lang;u.rate=.93;if(voice)u.voice=voice;
    u.onend=()=>{if(generation===roomSpeechGeneration&&index===chunks.length-1){roomSpeechActive=false;roomSpeechQueue=[];roomSpeechAvailability="";updateRoomSpeechButton()}};
-   u.onerror=(e)=>{if(generation!==roomSpeechGeneration)return;stopRoomSpeech();if(!["canceled","interrupted"].includes(e?.error))notify(roomText("Vorlesen nicht möglich. Prüfe die Sprachausgabe des Geräts.","Reading aloud failed. Check the device speech settings."))};
+   u.onerror=(e)=>{if(generation!==roomSpeechGeneration)return;stopRoomSpeech();if(!["canceled","interrupted"].includes(e?.error))notify(roomText("Vorlesen nicht möglich. Prüfen Sie die Sprachausgabe des Geräts.","Reading aloud failed. Please check the speech settings on this iPad."))};
    return u;
   });
   const queued=[...roomSpeechQueue];
@@ -308,7 +319,7 @@ function releaseWakeShield(){
  const overlay=document.querySelector("#screen-dimmer");if(overlay)overlay.classList.remove("waking");
 }
 function dimScreen(percent=roomDimmingPlan().percent){
- if(screenDimmed||wakeShield||modal.open||document.hidden||roomSpeechActive||busy||touching||percent>=100)return;
+ if(screenDimmed||wakeShield||PgbNotices.open||modal.open||document.hidden||roomSpeechActive||busy||touching||percent>=100)return;
  const overlay=document.querySelector("#screen-dimmer");if(!overlay)return;
  screenDimmed=true;window.scrollTo(0,0);overlay.style.setProperty("--dim-opacity",String(1-Math.max(8,Math.min(100,percent))/100));overlay.classList.remove("waking");overlay.classList.add("dimmed");overlay.setAttribute("aria-hidden","false");overlay.tabIndex=0;
 }
@@ -405,9 +416,9 @@ async function applyScreenConfig(form){
  if(screenPrefs.mode==="camera"){
   // A deliberate setup interaction is required before requesting camera access.
   const granted=await startCamera();
-  if(!granted){notify(roomText("Kamera nicht aktiviert. Bitte die Kamerafreigabe in Safari prüfen.","Camera not activated. Please check the camera permission in Safari."));return}
+  if(!granted){notify(roomText("Kamera nicht aktiviert. Bitte die Kamerafreigabe in Safari prüfen.","Camera unavailable. Please check Safari’s camera permissions."));return}
  }
- notify(roomText("Bildschirm gespeichert","Screen saved"));
+ notify(roomText("Bildschirm gespeichert","Display settings saved"));
 }
 async function resumeCameraIfGranted(){
  if(screenPrefs.mode!=="camera"||camStream||camOpening||document.hidden)return;
@@ -415,9 +426,9 @@ async function resumeCameraIfGranted(){
  sensorMessage="Kamera aus – Freigabe erforderlich";updateScreenStatus();
 }
 function screenSetupHTML(){
- return '<div class="sensor-config">'+cardHead(roomText("Bildschirm und Anwesenheit","Screen and presence"),roomText("Optional, gilt nur für dieses iPad","Optional, for this iPad only"))+
+ return '<div class="sensor-config">'+cardHead(roomText("Bildschirm und Anwesenheit","Display and motion detection"),roomText("Optional, gilt nur für dieses iPad","Optional, for this iPad only"))+
  '<p class="inline-info">'+roomText("Die Frontkamera vergleicht nur, ob sich vor dem iPad etwas bewegt. Es werden keine Bilder gespeichert oder übertragen und keine Personen erkannt. Abgedunkelt wird nur diese Seite, nicht die Beleuchtung des iPad-Bildschirms.","The front camera only checks whether something moves in front of the iPad. No pictures are stored or sent and nobody is identified. Only this page is dimmed, not the backlight of the iPad.")+'</p>'+
- '<form data-form="screen" class="room-setup-form"><div class="form-grid">'+field(roomText("Abdunkeln","Dimming"),sel("screenMode",[["off",roomText("Aus","Off")],["touch",roomText("Nach Inaktivität (ohne Kamera)","When idle (no camera)")],["camera",roomText("Nach Inaktivität, Bewegung hellt auf (Frontkamera)","When idle, movement brightens (front camera)")]],screenPrefs.mode),true)+field(roomText("Inaktivität (Sekunden)","Idle time (seconds)"),inp("idleSeconds",screenPrefs.idleSeconds,"number",'min="15" max="600" required'))+field(roomText("Resthelligkeit (%)","Remaining brightness (%)"),inp("dimPercent",screenPrefs.dimPercent,"number",'min="8" max="70" required'))+'</div><p class="small">'+roomText("Sind in der Verwaltung Anzeigewerte für dieses iPad gespeichert, gelten diese.","If display values for this iPad are saved in the administration, those apply.")+'</p><div class="form-footer"><button class="btn" type="submit">'+roomText("Bildschirm speichern","Save screen")+'</button></div></form></div>';
+ '<form data-form="screen" class="room-setup-form"><div class="form-grid">'+field(roomText("Abdunkeln","Dimming"),sel("screenMode",[["off",roomText("Aus","Off")],["touch",roomText("Nach Inaktivität (ohne Kamera)","When idle (no camera)")],["camera",roomText("Nach Inaktivität, Bewegung hellt auf (Frontkamera)","Dim when idle and brighten when motion is detected (front camera)")]],screenPrefs.mode),true)+field(roomText("Inaktivität (Sekunden)","Idle time (seconds)"),inp("idleSeconds",screenPrefs.idleSeconds,"number",'min="15" max="600" required'))+field(roomText("Resthelligkeit (%)","Brightness when dimmed (%)"),inp("dimPercent",screenPrefs.dimPercent,"number",'min="8" max="70" required'))+'</div><p class="small">'+roomText("Sind in der Verwaltung Anzeigewerte für dieses iPad gespeichert, gelten diese.","Display settings saved by an administrator take priority on this iPad.")+'</p><div class="form-footer"><button class="btn" type="submit">'+roomText("Bildschirm speichern","Save display settings")+'</button></div></form></div>';
 }
 function initPresence(){
  installDimmer();if(screenPrefs.mode==="camera")resumeCameraIfGranted();
@@ -501,7 +512,7 @@ function updateSchedule(force=false){
 }
 function firebaseLoginModal(kind){
  if(!firebaseProjects[kind])return;
- openModal(kind==="light"?"PGB Light · Firebase":roomText("Gemeindekalender · Firebase","Parish calendar · Firebase"),'<p class="inline-info">'+roomText("Nur ein eigenes Lesekonto für dieses iPad verwenden, nie ein Administrator-Konto. Das Passwort wird nicht gespeichert.","Only use a separate read-only account for this iPad, never an administrator account. The password is not stored.")+'</p><form data-form="firebase-login" data-id="'+esc(kind)+'" class="room-setup-form"><div class="form-grid">'+field("E-Mail",inp("email","","email",'required autocomplete="username"'),true)+field(roomText("Passwort","Password"),inp("password","","password",'required autocomplete="current-password"'),true)+'</div><div class="form-footer">'+btn(roomText("Abbrechen","Cancel"),"close-modal","","ghost")+'<button class="btn primary" type="submit">'+roomText("Anmelden","Sign in")+'</button></div></form>',"setup");
+ openModal(kind==="light"?"PGB Light · Firebase":roomText("Gemeindekalender · Firebase","Church calendar · Firebase"),'<p class="inline-info">'+roomText("Nur ein eigenes Lesekonto für dieses iPad verwenden, nie ein Administrator-Konto. Das Passwort wird nicht gespeichert.","Only use a separate read-only account for this iPad, never an administrator account. The password is not stored.")+'</p><form data-form="firebase-login" data-id="'+esc(kind)+'" class="room-setup-form"><div class="form-grid">'+field("E-Mail",inp("email","","email",'required autocomplete="username"'),true)+field(roomText("Passwort","Password"),inp("password","","password",'required autocomplete="current-password"'),true)+'</div><div class="form-footer">'+btn(roomText("Abbrechen","Cancel"),"close-modal","","ghost")+'<button class="btn primary" type="submit">'+roomText("Anmelden","Sign in")+'</button></div></form>',"setup");
 }
 async function firebaseFormLogin(f){
  const fd=new FormData(f),kind=f.dataset.id;
@@ -515,22 +526,22 @@ function scheduleReload(delay=1500){
  clearTimeout(reloadTimer);
  reloadTimer=setTimeout(async()=>{
   if(!reloadPending||networkOffline)return;
-  if(busy||modal.open||touching||wakeShield||roomSpeechActive||!screenDimmed&&Date.now()-lastActivity<10000){scheduleReload(3000);return}
+  if(busy||PgbNotices.open||modal.open||touching||wakeShield||roomSpeechActive||!screenDimmed&&Date.now()-lastActivity<10000){scheduleReload(3000);return}
   try{
    /* Erst prüfen, ob die Seite erreichbar ist: ohne Internet bleibt die laufende Seite stehen und steuert das Licht weiter. */
    const probe=new URL(location.href);probe.searchParams.set("_reconnect",String(Date.now()));probe.hash="";
    const controller=new AbortController(),limit=setTimeout(()=>controller.abort(),6000);let response;
    try{response=await fetch(probe,{cache:"no-store",credentials:"omit",signal:controller.signal})}finally{clearTimeout(limit)}
    if(!response.ok||!(await response.text()).includes("Lichtsteuerung Gemeindesaal"))throw Error("not ready");
-   if(networkOffline||busy||modal.open||touching){scheduleReload(3000);return}
+   if(networkOffline||busy||PgbNotices.open||modal.open||touching){scheduleReload(3000);return}
    reloadPending=false;location.reload();
   }catch{reloadAttempt++;scheduleReload(Math.min(60000,2000*2**Math.min(reloadAttempt,5)))}
  },delay);
 }
 function initReload(){
  setInterval(()=>{reloadPending=true;reloadAttempt=0;if(!networkOffline)scheduleReload()},30*60*1000);
- window.addEventListener("offline",()=>{networkOffline=true;reloadPending=true;reloadAttempt=0;clearTimeout(reloadTimer);epoch++;liveData=null;problem="network";if(modal.open&&modal.dataset.kind==="light")modal.close();render()});
- window.addEventListener("online",()=>{networkOffline=false;failures=0;problem="";render();refreshLive(true);getCloudProfile();refreshCalendar(true);reloadPending=true;reloadAttempt=0;scheduleReload(4000)});
+ window.addEventListener("offline",()=>{PgbNotices.cancel();networkOffline=true;reloadPending=true;reloadAttempt=0;clearTimeout(reloadTimer);epoch++;liveData=null;problem="network";if(modal.open&&modal.dataset.kind==="light")modal.close();render()});
+ window.addEventListener("online",()=>{epoch++;liveData=null;networkOffline=false;failures=0;problem="";render();refreshLive(true);getCloudProfile();refreshCalendar(true);reloadPending=true;reloadAttempt=0;scheduleReload(4000)});
 }
 function initWallMode(){
  let gestureArmed=false,wakeLock=null;
@@ -545,7 +556,14 @@ function initWallMode(){
  document.addEventListener("click",()=>{keepAwake();if(gestureArmed&&!modal.open){gestureArmed=false;requestFull()}},{capture:true,passive:true});
  setTimeout(async()=>{keepAwake();if(!await requestFull())gestureArmed=true},8000);
  for(const type of ["fullscreenchange","webkitfullscreenchange"])document.addEventListener(type,()=>{if(!inFullscreen())gestureArmed=true});
- document.addEventListener("visibilitychange",()=>{if(!document.hidden){keepAwake();epoch++;refreshLive(true)}});
+ function resumeRoom(){
+  if(document.hidden)return;
+  keepAwake();
+  if(!configured())return;
+  PgbNotices.cancel();epoch++;liveData=null;render();refreshLive(true);
+ }
+ document.addEventListener("visibilitychange",resumeRoom);
+ window.addEventListener("pageshow",event=>{if(event.persisted)resumeRoom()});
  setInterval(keepAwake,30000);
 }
 document.fonts?.load('400 24px "Material Symbols Outlined"',"light_mode").then(f=>{if(f.length)document.documentElement.classList.add("material-ready")}).catch(()=>{});

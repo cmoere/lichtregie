@@ -217,7 +217,15 @@ export function openScenePlan(host, message, transport) {
     const items = members();
     const label = chosen.ids ? items.length === 1 ? named("h2", items[0].fixture.name) : el("h2", `${items.length} Geräte ausgewählt`)
       : chosen.group.startsWith("g:") ? named("h2", chosen.group.slice(2)) : el("h2", groups().find(group => group.id === chosen.group)?.label ?? "Alle Geräte");
+    const selected = items.length === 1 && items[0].fixture;
+    const profile = selected?.definition;
+    if (profile) {
+      const mode = profile.modes.find(item => item.id === selected.profileRef.modeId);
+      label.append(el("small", " · " + [profile.manufacturer, profile.model || profile.id, "Rev. " + profile.revision, mode.name || mode.id].filter(Boolean).join(" · ")));
+    }
     control.replaceChildren(label, controls(items, "all"));
+    const missing = items.filter(({fixture}) => fixture.profileRef && !fixture.definition);
+    if (missing.length) control.append(el("p", "Profil oder DMX-Modus fehlt. Bearbeitung gesperrt für " + missing.map(item => item.fixture.name).join(", ")));
   }
   function renderDetails() {
     const items = members();

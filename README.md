@@ -93,7 +93,7 @@ Unter **Inventar** verwaltest du Geräte, Kabel, Standorte und Behälter. Dort f
 
 Vorhandene Szenen und manuelle DMX-Zuordnungen werden beim Laden übernommen. **Einstellungen → Projekt sichern** exportiert Bühnenplan, Patch, angeheftete Profilrevisionen und Szenen. Die Bibliothek sichert ihre Revisionen separat. Bei Änderungen darf die App jeweils den vorigen Stand lokal als automatische Sicherung ablegen. Das Einlesen einer Bibliothekssicherung führt bestehende und gesicherte Revisionen zusammen.
 
-Der bestehende Online-Szenenplan bleibt für ältere Geräteprofile verfügbar. Projekte mit der neuen Profilbibliothek werden über die lokale Projektsicherung übertragen. Die neue Profilstruktur ist noch nicht auf dem bestehenden Online-Editor bereitgestellt.
+Der Online-Szenenplan übernimmt die verwendeten DMX-Modi aus dem Projektkatalog. Bei fehlenden Profilen oder Modi bleibt das betroffene Gerät für Änderungen gesperrt. Speichern Sie ältere Pläne bei Bedarf erneut aus dem Lichtpult online.
 
 RDM erfordert einen bidirektionalen Treiber und ein kompatibles Interface. Für die vorhandenen USB-Ausgabepfade einschließlich EUROLITE MK2 steht keine verifizierte RDM-Implementierung zur Verfügung. Art-Net- und sACN-Discovery sowie Multicast fehlen in diesem Stand. Die Inbetriebnahme an einem realen EUROLITE-Interface oder einem Netzwerk-Node steht aus.
 

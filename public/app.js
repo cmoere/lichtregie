@@ -415,7 +415,7 @@ async function publishLocalScenes() {
       showOnlineResult("Speichern abgebrochen.");
       return;
     }
-    const plan = scenePlanExport({fixtures: state.fixtures, scenes, projectName: state.projectName, room: state.room,
+    const plan = scenePlanExport({fixtures: state.fixtures, catalogue: state.catalogue, scenes, projectName: state.projectName, room: state.room,
       overlays: state.overlays, targets: state.aimTargets, cablePlan: state.cablePlan, typeOf: stageType, addressOf: stageAddress});
     const saved = await saveOnlinePlan({...plan, revision: current.revision});
     onlineRevision = saved.revision;

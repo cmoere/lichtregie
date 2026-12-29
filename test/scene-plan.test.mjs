@@ -114,3 +114,38 @@ test("Zwei Fassungen: Löschen, Umbenennen, Reihenfolge und geänderte Gerätere
   assert.deepEqual(merged.rows.map(row => [row.name, row.by]), [["A", "mine"]]);
   assert.deepEqual(merged.merge().scenes[0].lights.map(light => light.level), [77, 55, 0]);
 });
+
+test("Projektkatalog: nur den gewählten Modus übertragen und nach JSON-Rundlauf bearbeiten", () => {
+  const device = fixture("a", "generic-rgb");
+  const profile = device.definition;
+  const key = profile.id + ":" + profile.revision;
+  const catalogue = {[key]: {...profile, modes: [{...profile.modes[0], id: "unused"}, ...profile.modes]}};
+  const fixtures = [{...device}];
+  const plan = JSON.parse(JSON.stringify(scenePlanExport({fixtures, catalogue, scenes: [], typeOf: () => "led-par"})));
+  const [saved] = Object.values(plan.profiles);
+  assert.deepEqual(saved.modes.map(mode => mode.id), [device.profileRef.modeId]);
+  assert.equal(saved.model, profile.model);
+  assert.equal(fixtures[0].definition, undefined);
+  for (const data of [plan, {...plan, profiles: {}, catalogue}, {...plan, profiles: catalogue}]) {
+    assert.ok(planIsComplete(data));
+    const [item] = planFixtures(data);
+    const light = applyLook(newLight(), item, {level: 100, color: "#00ff00"});
+    assert.deepEqual(sceneOutputs([item], [light]).get("a").color, [0, 255, 0]);
+  }
+});
+
+test("Fehlende oder abweichende Profile bleiben bei Gruppenänderungen unangetastet", () => {
+  const device = fixture("a", "generic-rgb");
+  const config = {fixtures: [device], scenes: [], typeOf: () => "led-par"};
+  const plan = scenePlanExport(config);
+  const [key] = Object.keys(plan.profiles);
+  for (const change of [{revision: 99}, {id: "other"}, {modes: []}, {modes: null}]) {
+    const data = {...plan, profiles: {[key]: {...device.definition, ...change}}};
+    assert.equal(planIsComplete(data), false);
+    const [item] = planFixtures(data);
+    assert.equal(can(item, "color"), false);
+    const original = newLight();
+    assert.equal(applyLook(original, item, {level: 25}), original);
+  }
+  assert.throws(() => scenePlanExport({...config, fixtures: [{...device}]}), /DMX-Modus/);
+});

@@ -5,10 +5,11 @@ import {dirname, join} from "node:path";
 import {fileURLToPath} from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), ".."), site = name => readFileSync(join(root, "room-control", "site", name), "utf8").replace(/\r\n/g, "\n"), data = name => `data:image/svg+xml;base64,${Buffer.from(site(name)).toString("base64")}`;
+const shared = ext => readFileSync(join(root,"public","power-notices."+ext),"utf8").replace(/\r\n/g,"\n");
 export function buildPage(page) {
   // Functions as replacement: "$" in the sources must stay as it is.
   const put = (text, mark, value) => { if (text.split(mark).length !== 2) throw new Error(`${page}: ${mark}`); return text.replace(mark, () => value); };
-  const script = put(put(site(`${page}.js`), "/*COMMON*/", site("common.js").trimEnd()), "/*LOGO*/", data("logo.svg")), style = `${site("page.css").trimEnd()}\n${site(`${page}.css`).trim()}`;
+  const script = put(put(site(`${page}.js`), "/*COMMON*/", shared("js")+site("common.js").trimEnd()), "/*LOGO*/", data("logo.svg")), style = shared("css")+`${site("page.css").trimEnd()}\n${site(`${page}.css`).trim()}`;
   if (/<\/script/i.test(script)) throw new Error("</script> in the source");
   return put(put(put(site(`${page}.html`), "/*ICON*/", data("icon.svg")), "/*CSS*/", style), "/*JS*/", script.trimEnd());
 }
