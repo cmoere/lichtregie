@@ -81,6 +81,8 @@ Die Oberflächensprache wird unter **Einstellungen → Sprache** gewählt. Die M
 
 **Synchronisationszentrum** synchronisiert Lichtprojekte und freigegebene Revisionen über Firestore mit berechtigten Firebase-Konten. Die Cloud-Funktionen sind für den Spark-Tarif ausgelegt. **Projekte und Arbeitsplätze** speichert Offline-Projekte und lädt geprüfte Fassungen zur bewussten Übernahme vor Ort. Remote-Arbeitsplätze können Shows mit dem gespeicherten Rig programmieren und als 2D-Simulation abspielen. [Bedienung und Inbetriebnahme](docs/v7-remote.md)
 
+**Room Control** schaltet das Saallicht mit einem fest montierten iPad, auch wenn der Computer am FOH aus ist. Ein eigener Server für Raspberry Pi und Linux sendet dafür Art-Net und sACN, übergibt die Steuerung an PGB Light und bietet eine dokumentierte REST-API. [Einrichtung, Adressen und Betrieb](docs/room-control.md)
+
 **Sicherheit → Sicherheitsbeleuchtung** führt die unabhängige Anlage in einer eigenen Dokumentationsansicht. Die lokale Ausgabesperre berücksichtigt dokumentierte physische Pfade. Das Verfahren für einen zusätzlichen Notfallplan für freigegebene Veranstaltungsleuchten ist separat beschrieben. [Sicherheitsbeleuchtung](docs/sicherheitsbeleuchtung.md) · [Ausgabeschutz und Notfallplan](docs/ausgabeschutz.md)
 
 ## Inventar und Kabel

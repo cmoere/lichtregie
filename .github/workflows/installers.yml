@@ -120,7 +120,8 @@ jobs:
           sleep 6
           systemctl is-active pgb-room-control
           curl -fsk https://127.0.0.1/api/v1/ping
-          curl -fsk https://127.0.0.1/licht | grep -q "Lichtsteuerung Gemeindesaal"
+          curl -fsk -o /tmp/licht.html https://127.0.0.1/licht
+          grep -q "Lichtsteuerung Gemeindesaal" /tmp/licht.html
           sudo pgb-room-control backup /tmp/sicherung.json
           sudo /opt/pgb-room-control/current/install/install.sh
           systemctl is-active pgb-room-control

@@ -9300,6 +9300,7 @@
   "Öffne hier „Room Control“, wähle den gefundenen Server und gib den Code aus der Verwaltung ein (iPads → PGB Light verbinden). Danach kannst du Szenen und Geräte übertragen.": "Open “Room Control” here, choose the server that was found and enter the code from the administration (iPads → Connect PGB Light). Then you can send scenes and fixtures.",
   "iPad verbinden": "Connect the iPad",
   "Lege das iPad in der Verwaltung an und scanne mit seiner Kamera den QR-Code. Die Seite erklärt das Zertifikat Schritt für Schritt. Danach öffnest du pgbielefeld.neocities.org/licht?setup=1 und gibst den Code ein.": "Create the iPad in the administration and scan the QR code with its camera. The page explains the certificate step by step. Then open pgbielefeld.neocities.org/licht?setup=1 and enter the code.",
+  "Verbindung steht": "Connected",
   "iPads verwalten": "Manage iPads",
   "iPad-Seite ansehen": "View iPad page",
   "Bei einer Veranstaltung übernehmen": "Take over for an event",

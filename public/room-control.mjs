@@ -105,7 +105,7 @@ export function mountRoomControl(node, {request, outputs, scenes, project, take,
   }
   function connectedPage() {
     const page = el("div", "", "rc-stack"), state = link.state, foh = state?.control.owner === "foh", mine = link.owns, head = el("section", "", "rc-card rc-head"), dot = el("span", "", "rc-dot"), text = el("div");
-    dot.dataset.on = String(link.online); text.append(named("b", link.name || "Room Control"), named("small", `${link.origin.replace("https://", "")} · ${localize(link.online ? "Verbunden" : link.waiting ? "Verbindung wird aufgebaut …" : "Nicht erreichbar")}`)); head.append(dot, text, button("Verwaltung öffnen", () => openLink(`${link.origin}/admin`), "external"));
+    dot.dataset.on = String(link.online); text.append(named("b", link.name || "Room Control"), named("small", `${link.origin.replace("https://", "")} · ${localize(link.online ? "Verbindung steht" : link.waiting ? "Verbindung wird aufgebaut …" : "Nicht erreichbar")}`)); head.append(dot, text, button("Verwaltung öffnen", () => openLink(`${link.origin}/admin`), "external"));
     page.append(head);
     if (link.lost) page.append(note(link.lost, "error"));
     if (link.problem) page.append(note(link.problem, "error"));

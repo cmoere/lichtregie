@@ -338,7 +338,8 @@ test("Sicherung: verschlüsselt, falsches Passwort scheitert, Wiederherstellung 
   assert.deepEqual(next.store.list("scene").map(scene => scene.name), ["Gottesdienst", "Reinigung"]);
   assert.equal((await next.request("GET", "/panel", {cookie: pad.cookie})).status, 200);
   assert.equal(next.app.certificates().fingerprint, ca);
-  assert.equal(next.app.backup.list().length, 1);
+  // The nightly backup may have been written as well, depending on the time of day.
+  assert.equal(next.app.backup.list().filter(item => item.file.includes("vor-Wiederherstellung")).length, 1);
 });
 
 test("Vertrag der Seiten /licht und /admin-licht der Gemeinde-Website", async () => {
