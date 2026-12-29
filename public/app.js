@@ -1781,7 +1781,7 @@ function noteRequest(path,data,result) {
   } catch { /* The request itself went well. */ }
 }
 const viewAreas={start:"Startseite",live:"Live",setup:"Bühnenansicht",patch:"Geräte",outputs:"DMX-Ausgabe",settings:"Einstellungen",
-  overview:"Übersicht",assistant:"KI",notices:"Verlauf",incident:"Notfall",events:"Veranstaltungen",cloud:"Online",projects:"Projekte",
+  overview:"Übersicht",assistant:"LUMI",notices:"Verlauf",incident:"Notfall",events:"Veranstaltungen",cloud:"Online",projects:"Projekte",
   music:"Musik",protocols:"Protokolle",lightkey:"Lightkey",streamdeck:"Stream Deck","room-control":"Room Control",help:"Hilfe"};
 function status(label, level = "info") {
   field("dmx-status").textContent = label;
@@ -2775,8 +2775,8 @@ const nav = [
   ]],
   ["Werkzeuge",[
     item("help","Hilfe","book",()=>{showView("help");help?.refresh();}),
-    modal("ai-helper","KI-Helfer","bot",()=>openHelper()),
-    item("assistant","KI für Dokumente","sparkles",()=>showView("assistant")),
+    modal("ai-helper","LUMI","bot",()=>openHelper()),
+    item("assistant","LUMI für Dokumente","sparkles",()=>showView("assistant")),
     modal("labels","Etiketteneditor","qr",()=>printCenter.open({report:"labels"})),
     modal("print","Druckzentrum","print",()=>printCenter.open()),
     item("streamdeck","Stream Deck","streamdeck",()=>{showView("streamdeck");streamDeck?.refresh();}),
@@ -2803,7 +2803,7 @@ const simpleNav = [
     item("stage","Bühne und Kabel","stage",()=>showView("stage")),
     item("interfaces","DMX-Anschluss","plug",()=>showView("outputs"),{view:"outputs"}),
     item("room-control","Room Control","manage",()=>showView("room-control")),
-    modal("ai-helper","KI-Helfer","bot",()=>openHelper()),
+    modal("ai-helper","LUMI","bot",()=>openHelper()),
     item("help","Hilfe","book",()=>{showView("help");help?.refresh();}),
     item("incident","Notfall","siren",()=>showView("incident")),
     item("diagnostics","Änderungshistorie","listChecks",()=>showView("notices")),
@@ -3348,7 +3348,7 @@ function appMenus() {
       ["Vollbild",toggleFullScreen,{combo:isMac ? "Primary+Ctrl+F" : "F11",checked:Boolean(document.fullscreenElement) || root.dataset.fullScreen==="true"}]]],
     ["Fenster",[["Neues Live-Fenster",()=>lightkeyWorkspace.openWindow(),{combo:"Primary+Shift+L",disabled:closed || !lightkeyWorkspace.hasPages()}],null,...(isMac && native ? [["Im Dock ablegen",()=>{},{role:"minimize",combo:"Primary+M"}],["Zoomen",()=>{},{role:"zoom"}],null] : []),
       ...(window.lichtregie?.openMonitor ? [["Ausgabemonitor öffnen",()=>window.lichtregie.openMonitor()]] : []),...(window.lichtregie?.windowLayouts ? [["Bühnenfenster öffnen",()=>window.lichtregie.openMonitor("stage")],["Fensteranordnungen …",()=>openWindowLayoutSettings()]] : [])]],
-    ["Hilfe",[["KI-Helfer …",()=>openHelper(),{combo:"Primary+Shift+K",disabled:closed || locked}],["Handbuch",()=>openHelp("start"),{key:"F1"}],["Tastenkürzel",()=>{ openPlay(); lightkeyWorkspace.showShortcuts(); },{key:"?",disabled:closed}],["Sicherheitsleitfaden",()=>showView("safety-guide")],null,
+    ["Hilfe",[["LUMI …",()=>openHelper(),{combo:"Primary+Shift+K",disabled:closed || locked}],["Handbuch",()=>openHelp("start"),{key:"F1"}],["Tastenkürzel",()=>{ openPlay(); lightkeyWorkspace.showShortcuts(); },{key:"?",disabled:closed}],["Sicherheitsleitfaden",()=>showView("safety-guide")],null,
       ...(window.lichtregie?.updates ? [["Nach Updates suchen …",()=>window.lichtregie.update()]] : []),["Version und Updates",()=>openSettings("updates")]]]
   ].filter(([,entries])=>entries.some(Boolean));
 }
@@ -4408,7 +4408,7 @@ field("ai-device").addEventListener("click",()=>aiDialogs.openDevicePhoto({fixtu
   profiles:()=>library.getProfiles(),openProfile:profile=>library.open({page:"patch",profileId:profile.id,revision:profile.revision})}));
 field("ai-floorplan").addEventListener("click",()=>aiDialogs.openFloorPlan({room:normalizeRoom(state.room),hasWalls:state.overlays.some(item=>item.kind==="wall"),onApply:applyFloorPlan}));
 
-// AI helper: answers from the project, help with faults, commands in plain language. It only proposes; what is taken
+// LUMI: answers from the project, help with faults, commands in plain language. It only proposes; what is taken
 // over goes through the same functions as work by hand, and none of it switches light.
 const helperRoom=()=>normalizeRoom(state.room);
 const setNames=rows=>{ for (const {id,...values} of rows) { const fixture=state.fixtures.find(item=>item.id===id); if (fixture) Object.assign(fixture,values); } };
@@ -4459,7 +4459,7 @@ const manualText=uiLanguage==="en" ? "/handbuch/help-content-en.mjs" : "/handbuc
 const learning=createLearning({read:()=>localStorage.getItem(learnKey),write:value=>localStorage.setItem(learnKey,value)});
 const learnedCloud={organization:"",stored:false,at:0,error:""},learnedShown=mountLearning(field("learning-settings"),learning,{cloud:()=>learnedCloud,signIn:()=>showView("cloud"),sync:()=>syncLearned()});
 let learnedWork=null,learnedTimer=0,learnedSent="";
-/** Joins what the AI helper learned with the list of the organisation. Without a sign-in nothing leaves this computer. */
+/** Joins what LUMI learned with the list of the organisation. Without a sign-in nothing leaves this computer. */
 function syncLearned() {
   if (!learning.cloud) { Object.assign(learnedCloud,{organization:"",stored:false,error:""}); learnedShown.refresh(); return Promise.resolve(); }
   return learnedWork ??= (async()=>{
@@ -4475,7 +4475,7 @@ function syncLearned() {
 learning.onChange(()=>{ if (JSON.stringify(learning.shared())===learnedSent) return; clearTimeout(learnedTimer); learnedTimer=setTimeout(()=>void syncLearned(),2500); });
 setTimeout(()=>void syncLearned(),12000);
 setInterval(()=>void syncLearned(),5*60000);
-/** Requests of the AI helper: they can be stopped, and answers arrive while they are written (onText). */
+/** Requests of LUMI: they can be stopped, and answers arrive while they are written (onText). */
 async function helperRequest(name,body,{signal,onText}={}) {
   const response=await fetch("/ai-tools/"+name,{method:"POST",headers:{"X-Lichtpult-Key":dmxKey,"Content-Type":"application/json"},body:JSON.stringify(body),signal:AbortSignal.any([...(signal?[signal]:[]),AbortSignal.timeout(900000)])})
     .catch(error=>{ if (signal?.aborted) throw error; throw Error(error.name==="TimeoutError" ? "Die Auswertung hat zu lange gedauert. Versuche es mit weniger Text oder einem kleineren Bild." : "Die Verbindung zur lokalen App wurde unterbrochen."); });
@@ -4501,7 +4501,7 @@ async function helperRequest(name,body,{signal,onText}={}) {
   }
 }
 const openHelper=()=>{ if (!appLock?.locked && !projectLibrary?.closed) aiHelper.open(); };
-/** Whether the AI helper may ask for the internet at all; it asks before every single search. */
+/** Whether LUMI may ask for the internet at all; it asks before every single search. */
 const helperOnline=()=>{ try { return localStorage.getItem("pgb-light-ai-online")!=="off"; } catch { return true; } };
 field("ai-online").checked=helperOnline();
 field("ai-online").addEventListener("change",event=>{ try { localStorage.setItem("pgb-light-ai-online",event.target.checked ? "on" : "off"); } catch {} });

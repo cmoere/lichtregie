@@ -119,13 +119,13 @@ export function mountLocalAssistant(container, {apiKey}) {
       </div>
     </header>
     <div class="pgb-assistant-layout">
-      <section class="pgb-assistant-chat" aria-label="Chat">
+      <section class="pgb-assistant-chat" aria-label="Chat mit LUMI">
         <header class="pgb-assistant-section-header">
-          <h3>Chat</h3>
+          <h3>Chat mit LUMI</h3>
           <button type="button" data-la-new disabled>Neuer Chat</button>
         </header>
         <div class="pgb-assistant-log" data-la-log role="log" aria-label="Chatverlauf" tabindex="0">
-          <p data-la-empty>Stelle eine Frage oder wähle eine Quelle aus.</p>
+          <p data-la-empty>Hallo, ich bin LUMI! Was möchtest du über deine Geräte wissen? Du kannst mir auch ein Handbuch oder ein Foto zeigen.</p>
         </div>
         <form class="pgb-assistant-form" data-la-form>
           <label>Nachricht <textarea name="question" rows="3" maxlength="4000" required placeholder="Was möchtest du wissen? Enter sendet, Umschalt+Enter neue Zeile, ↑ holt die letzte Frage zurück. Bilder einfügen (Strg/Cmd+V) oder hineinziehen."></textarea></label>
@@ -453,7 +453,7 @@ export function mountLocalAssistant(container, {apiKey}) {
   function addMessage(role, text) {
     const message = element("article", "", `pgb-assistant-message pgb-assistant-message-${role}`);
     const copy = element("p", text, "pgb-assistant-content");
-    message.append(element("h4", role === "user" ? "Du" : "Lokales Modell"), copy);
+    message.append(element("h4", role === "user" ? "Du" : "LUMI"), copy);
     if (role === "assistant") {
       const copyButton = element("button", "Kopieren", "pgb-assistant-copy");
       copyButton.type = "button";
@@ -518,10 +518,10 @@ export function mountLocalAssistant(container, {apiKey}) {
     const user = addMessage("user", question);
     if (turn.scope) user.message.append(element("p", scopeText(turn.scope), "pgb-assistant-muted"));
     if (attachment) user.message.append(element("p", `Bild: ${attachment.name}`, "pgb-assistant-muted"));
-    const reply = addMessage("assistant", "Antwort wird lokal erzeugt …");
+    const reply = addMessage("assistant", "LUMI schreibt eine Antwort …");
     conversation.push(turn);
     questionInput.value = "";
-    elements["chat-status"].textContent = "Lokales Modell arbeitet …";
+    elements["chat-status"].textContent = "LUMI arbeitet …";
     updateChatControls();
     try {
       const answer = await api("chat", {body: payload, signal: current.signal});

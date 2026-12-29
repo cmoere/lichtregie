@@ -49,9 +49,10 @@ const moving = text => hasWord(text, verbs);
 export function understand(whole, facts, context = {}) {
   // "Nein, …": the rest counts; the answer before was not what was meant.
   const objection = /^\s*(?:nein|nee|nö|doch|falsch|stimmt nicht|no|nope|wrong)(?![a-zäöüß])[\s,.:!–-]*/i.exec(whole), sentence = objection && whole.slice(objection[0].length).trim() ? whole.slice(objection[0].length) : whole;
-  const text = withDigits(plain(sentence));
+  const text = withDigits(plain(sentence)).replace(/^lumi[,!: ]+/, "");
   if (!text) return {intent: null};
-  if (/^(?:hallo|hi|hey|guten (?:tag|morgen|abend)|servus|moin|hello)[!. ]*$/.test(text)) return {intent: "hello"};
+  if (/^(?:wer bist du|wie hei(?:ß|ss)t du|wie ist dein name|who are you|what is your name|lumi)[?!. ]*$/.test(text)) return {intent: "identity"};
+  if (/^(?:hallo|hi|hey|guten (?:tag|morgen|abend)|servus|moin|hello)(?:[, ]+lumi)?[!. ]*$/.test(text)) return {intent: "hello"};
   if (/^(?:danke\w*|vielen dank|super|top|ok(?:ay)?|passt|thanks?|thank you)[!. ]*$/.test(text)) return {intent: "thanks"};
   if (/^(?:hilfe|was kannst du(?: alles)?|help|what can you do)[?!. ]*$/.test(text)) return {intent: "examples"};
   if (/^(?:ruckgangig|mach (?:das|es) ruckgangig|undo(?: that)?)[!. ]*$/.test(text)) return {intent: "undo"};

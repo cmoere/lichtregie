@@ -1,4 +1,4 @@
-// AI helper: one panel for questions, help with faults and commands in plain language. Every command ends in a proposal
+// LUMI: one panel for questions, help with faults and commands in plain language. Every command ends in a proposal
 // with a preview; the person takes it over, and one click takes it back. Nothing in here switches light on or off.
 import {ask} from "./ask-dialog.mjs";
 import {localize, uiLanguage} from "./i18n.mjs";
@@ -63,15 +63,15 @@ function miniPlan(facts, {news = [], moves = []} = {}) {
 export function createAiHelper(root, host) {
   const panel = el("aside", "", "pgb-helper"), feed = el("div", "", "pgb-helper-feed"), form = el("form", "", "pgb-helper-form"), input = document.createElement("textarea"), send = button("Senden", () => {}, "lk-primary is-icon", "send");
   panel.hidden = true;
-  panel.setAttribute("aria-label", "KI-Helfer");
-  const head = el("header"), title = el("h2", "KI-Helfer");
+  panel.setAttribute("aria-label", "LUMI");
+  const head = el("header"), title = el("h2", "LUMI");
   const close = button("Schließen", () => hide(), "is-icon", "close"), clear = button("Neu beginnen", () => { reset(); input.focus(); }, "is-icon", "refresh");
   attachIcon(title, "bot");
   head.append(title, clear, close);
   feed.setAttribute("role", "log");
   feed.tabIndex = 0;
-  Object.assign(input, {rows: 2, maxLength: 1000, placeholder: localize("Fragen oder sagen, was du brauchst …")});
-  input.setAttribute("aria-label", "Nachricht an den KI-Helfer");
+  Object.assign(input, {rows: 2, maxLength: 1000, placeholder: localize("Frag LUMI oder beschreibe deine Lichtidee …")});
+  input.setAttribute("aria-label", "Nachricht an LUMI");
   send.type = "submit";
   const photo = button("Foto", () => photoStep(), "is-icon", "camera");
   const chooser = Object.assign(document.createElement("input"), {type: "file", multiple: true, hidden: true, accept: `${documentTypes},${imageTypes}`}), attach = button("Datei hinzufügen", () => chooser.click(), "is-icon", "clip"), files = el("div", "", "pgb-helper-files");
@@ -120,7 +120,7 @@ export function createAiHelper(root, host) {
     const draw = () => offers.replaceChildren(chips([...suggestions(host.facts(), {language: uiLanguage, seen}).map(sentence => [sentence, () => { void handle(sentence); }, true]), other]));
     const other = button("Andere Vorschläge", draw, "is-quiet", "refresh");
     const box = greeted = bubble("is-welcome");
-    box.append(raw("h3", `${localize(hello)}${first ? ` ${first}` : ""}!`), el("p", "Frag mich etwas zum Projekt oder sag, was du brauchst. Zum Beispiel:"), offers);
+    box.append(raw("h3", `${localize(hello)}${first ? ` ${first}` : ""}!`), el("p", "Ich bin LUMI, deine Lichtassistenz. Was möchtest du heute machen?"), offers);
     draw();
     scroll();
   }
@@ -504,7 +504,7 @@ export function createAiHelper(root, host) {
   function drawFiles() {
     files.hidden = !docs.length;
     files.replaceChildren(...docs.map(doc => { const chip = el("span", "", "pgb-helper-file"), remove = button("Datei entfernen", () => { docs = docs.filter(item => item !== doc); drawFiles(); input.focus(); }, "is-icon", "close"); chip.append(raw("b", doc.name), remove); return chip; }));
-    input.placeholder = localize(docs.length ? "Frage zur Datei …" : "Fragen oder sagen, was du brauchst …");
+    input.placeholder = localize(docs.length ? "Frage zur Datei …" : "Frag LUMI oder beschreibe deine Lichtidee …");
   }
   async function addFiles(chosen) {
     if (job || !chosen.length) return;
@@ -687,6 +687,7 @@ export function createAiHelper(root, host) {
     if (own.length) { const box = reply("Das hast du dazu früher korrigiert:"); box.append(...own.map(({text}) => raw("p", text))); }
   }
   const act = {
+    identity: () => reply("Ich bin LUMI, deine Lichtassistenz in PGB Light. Ich helfe dir bei Fragen zu deinem Projekt, zu Geräten und zu Lichtszenen."),
     hello: () => welcome(), examples: () => welcome(), thanks: () => reply("Gern."),
     undo: () => last ? last.back().then(() => { if (!last) reply("Ich habe den letzten Schritt zurückgenommen."); }) : reply("Von mir gibt es gerade nichts zurückzunehmen. Nutze „Rückgängig“ im Menü „Bearbeiten“."),
     answer({answer}) {

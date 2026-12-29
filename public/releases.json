@@ -6,6 +6,65 @@
   ],
   "versions": [
     {
+      "line": "0.46",
+      "builds": [
+        {
+          "version": "0.46.0",
+          "releaseDate": "2026-12-29",
+          "overview": {
+            "label": {
+              "de": "LUMI, deine Lichtassistenz",
+              "en": "Meet LUMI, your lighting assistant"
+            },
+            "text": {
+              "de": "LUMI begrüßt dich im Projektchat und hilft dir auch bei Fragen zu deinen Dokumenten.",
+              "en": "LUMI welcomes you to the project chat and helps you find answers in your documents."
+            }
+          },
+          "sections": {
+            "new": [
+              {
+                "label": {
+                  "de": "LUMI direkt ansprechen",
+                  "en": "Talk to LUMI"
+                },
+                "text": {
+                  "de": "Schreib „Hallo LUMI“ oder frag „Wie heißt du?“. LUMI stellt sich vor und erklärt, wobei du Hilfe bekommen kannst.",
+                  "en": "Type “Hello LUMI” or ask “Who are you?” to meet your assistant and learn what it can do."
+                }
+              }
+            ],
+            "improved": [
+              {
+                "label": {
+                  "de": "Ein Name in beiden Chats",
+                  "en": "One name for both chats"
+                },
+                "text": {
+                  "de": "Menüs, Einstellungen und Handbuch verwenden jetzt den Namen LUMI. Im deutschen Chat spricht LUMI dich mit du an.",
+                  "en": "Menus, settings and the manual now use the name LUMI. The German chat uses the informal form of address."
+                }
+              }
+            ],
+            "fixed": [],
+            "known": [],
+            "practice": [
+              {
+                "label": {
+                  "de": "LUMI öffnen",
+                  "en": "Open LUMI"
+                },
+                "text": {
+                  "de": "Klicke auf das Roboter-Symbol oben rechts. Für Fragen zu Handbüchern oder Bildern öffne „LUMI für Dokumente“.",
+                  "en": "Click the robot icon in the top right. For questions about manuals or images, open “LUMI for documents”."
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
       "line": "0.45",
       "builds": [
         {

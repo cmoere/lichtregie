@@ -3,7 +3,7 @@ import {attachIcon} from "./icons.mjs";
 
 const el = (tag, text = "", className = "") => { const node = document.createElement(tag); if (text) node.textContent = text; if (className) node.className = className; return node; };
 export const noticePoints = Object.freeze([
-  ["monitor", "Läuft auf diesem Computer", "Dein Projekt und deine Fotos gehen für die KI nicht ins Internet. Braucht der KI-Helfer etwas aus dem Internet, fragt er vorher jedes Mal und zeigt, was gesendet wird. Nur dein Feedback speichert PGB Light nach der Anmeldung in eurer Cloud, abschaltbar unter Einstellungen → KI."],
+  ["monitor", "Läuft auf diesem Computer", "Dein Projekt und deine Fotos gehen für die KI nicht ins Internet. Braucht LUMI etwas aus dem Internet, fragt LUMI vorher jedes Mal und zeigt, was gesendet wird. Nur dein Feedback speichert PGB Light nach der Anmeldung in eurer Cloud, abschaltbar unter Einstellungen → KI."],
   ["alert", "Kann sich irren", "Prüfe Antworten und Vorschläge, vor allem bei Strom, Traversen und Sicherheit."],
   ["lock", "Kann kein Licht live steuern", "Die KI startet selbst keine Cues, bewegt keine Scheinwerfer und sendet keine DMX-Werte. Live steuerst immer nur du."],
   ["check", "Schlägt nur vor", "Du siehst jede Änderung vorher, übernimmst sie selbst und kannst sie zurücknehmen."],
@@ -31,7 +31,7 @@ export function askAboutAi(root, {again = false} = {}) {
     const choose = (label, answer, className = "") => { const node = el("button", label, className); node.type = "button"; node.addEventListener("click", () => finish(answer)); return node; };
     const use = again ? choose("Schließen", null, "lk-primary") : choose("KI verwenden", "use", "lk-primary");
     actions.append(...(again ? [] : [choose("Ohne KI starten", "without")]), use);
-    dialog.append(head, list, el("p", "Du kannst das jederzeit unter Einstellungen → KI ändern. Der KI-Helfer für Fragen und Befehle arbeitet auch ohne den Download, versteht dann aber weniger.", "lp-caption"), actions);
+    dialog.append(head, list, el("p", "Du kannst das jederzeit unter Einstellungen → KI ändern. LUMI arbeitet auch ohne den Download, versteht dann aber weniger.", "lp-caption"), actions);
     dialog.addEventListener("cancel", event => { event.preventDefault(); finish(null); });
     root.append(dialog);
     dialog.showModal();

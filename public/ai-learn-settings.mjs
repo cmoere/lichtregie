@@ -1,4 +1,4 @@
-// Settings → AI: what the AI helper remembered from feedback, with a switch and a way to delete it.
+// Settings → AI: what LUMI remembered from feedback, with a switch and a way to delete it.
 import {ask} from "./ask-dialog.mjs";
 import {attachIcon} from "./icons.mjs";
 import {plainText} from "./ai-text.mjs";
@@ -18,17 +18,17 @@ export function mountLearning(container, learning, {cloud = () => ({organization
   login.addEventListener("click", signIn);
   shareBox.addEventListener("change", () => { learning.cloud = shareBox.checked; void sync(); });
   state.setAttribute("role", "status");
-  label.append(box, el("span", "Der KI-Helfer merkt sich Korrekturen und gute Antworten"));
+  label.append(box, el("span", "LUMI merkt sich Korrekturen und gute Antworten"));
   clear.type = "button";
   box.addEventListener("change", () => { learning.on = box.checked; });
-  clear.addEventListener("click", async () => { if (await ask(cloud().stored && learning.cloud ? "Alles vergessen, was der KI-Helfer gelernt hat? Das gilt auch in der Cloud für dein ganzes Team." : "Alles vergessen, was der KI-Helfer aus deinem Feedback gelernt hat?", "Vergessen")) learning.clear(); });
+  clear.addEventListener("click", async () => { if (await ask(cloud().stored && learning.cloud ? "Alles vergessen, was LUMI gelernt hat? Das gilt auch in der Cloud für dein ganzes Team." : "Alles vergessen, was LUMI aus deinem Feedback gelernt hat?", "Vergessen")) learning.clear(); });
   card.append(head, label, share, state, login, list, clear);
   container.replaceChildren(card);
   function draw() {
     const items = learning.items();
     box.checked = learning.on;
     const {organization, stored, error} = cloud();
-    detail.textContent = "Bei ähnlichen Fragen nutzt der KI-Helfer deine Korrekturen. Das Sprachmodell selbst wird nicht verändert.";
+    detail.textContent = "Bei ähnlichen Fragen nutzt LUMI deine Korrekturen. Das Sprachmodell selbst wird nicht verändert.";
     shareBox.checked = learning.cloud;
     shareBox.disabled = !learning.on;
     login.hidden = !learning.cloud || Boolean(organization) || Boolean(error);

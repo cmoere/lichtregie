@@ -6,7 +6,7 @@ const subtle = () => globalThis.crypto.subtle;
 export const photoLimit = 6 * 1024 * 1024;
 export const photoToken = /^[A-Za-z0-9_-]{43}$/;
 export const photoKinds = Object.freeze({
-  plan: "Grundriss", profile: "DMX-Tabelle oder Typenschild", assistant: "Bild für den KI-Assistenten", protocol: "Foto für das Protokoll",
+  plan: "Grundriss", profile: "DMX-Tabelle oder Typenschild", assistant: "Bild für LUMI", protocol: "Foto für das Protokoll",
   nameplate: "Typenschild", display: "DMX-Anzeige am Gerät", order: "Gottesdienstablauf", logo: "Logo", photo: "Foto", stage: "Foto der Bühne"
 });
 

@@ -79,7 +79,7 @@ export const helpTopics = [
       {title: "Modell lädt sich selbst", icon: "download", text: "Beim ersten Öffnen wählst du „KI verwenden“. Dann lädt PGB Light das Modell im Hintergrund (etwa 2,5 GB, per Prüfsumme kontrolliert). Den Fortschritt zeigen die Einstellungen unter „KI“; dort lässt sich der automatische Download auch abschalten.",
         actions: [["Einstellungen öffnen", "settings", "settings"]]},
       {title: "Geräteprofil aus Handbuch", icon: "file", text: "Gerätebibliothek → „Mit KI erstellen“: Handbuch-PDF, Foto oder Screenshot der DMX-Tabelle hinzufügen und „Mit KI auswerten“ klicken. Jeder Wert braucht einen Beleg im Dokument; den Entwurf trotzdem mit dem Handbuch vergleichen."},
-      {title: "Fragen stellen", icon: "bot", text: "Der KI-Helfer (Roboter-Symbol oben rechts) beantwortet Fragen zum Projekt, hilft bei Fehlern und bereitet Änderungen vor. Mit der Büroklammer fügst du Anleitungen, Bilder und Textdateien hinzu. Solange er arbeitet, beendest du ihn mit dem Knopf neben dem Textfeld."},
+      {title: "Fragen stellen", icon: "bot", text: "LUMI (Roboter-Symbol oben rechts) beantwortet Fragen zum Projekt, hilft bei Fehlern und bereitet Änderungen vor. Mit der Büroklammer fügst du Anleitungen, Bilder und Textdateien hinzu. Solange er arbeitet, beendest du ihn mit dem Knopf neben dem Textfeld."},
       {title: "Aus Feedback lernen", icon: "thumbUp", text: "Unter jeder Antwort kannst du sie kopieren, neu generieren oder mit Daumen hoch und runter bewerten. Korrekturen und gute Antworten helfen bei ähnlichen Fragen, nach der Anmeldung im ganzen Team. Ansehen, löschen und abschalten: Einstellungen → KI."}
     ],
     problems: [

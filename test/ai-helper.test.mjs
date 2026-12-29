@@ -183,3 +183,11 @@ test("Was gerade in Design ist: Der Helfer liest Auswahl und Handwerte", () => {
   assert.match(answer.rows[0].detail, /Dimmer 60 %/);
   assert.match(ask("Was ist gerade in Design ausgewählt?", {}).text, /nichts ausgewählt/);
 });
+
+test("LUMI erkennt den eigenen Namen und direkte Anreden", () => {
+  for (const question of ["Wer bist du?", "Wie heißt du?", "LUMI, wer bist du?", "Who are you?"]) {
+    assert.equal(understand(question, {}).intent, "identity");
+  }
+  assert.equal(understand("Hallo LUMI!", {}).intent, "hello");
+  assert.equal(understand("LUMI, hallo!", {}).intent, "hello");
+});
