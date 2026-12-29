@@ -975,11 +975,11 @@ async function openWindow() {
       const file=desk.querySelector('input[type=file]');
       file.files=transfer.files;
       file.dispatchEvent(new Event('change'));
-      for (let attempt=0;attempt<80 && !desk.querySelector('canvas[data-waveform=grid]');attempt++) {
+      for (let attempt=0;attempt<300 && !desk.querySelector('canvas[data-waveform=grid]');attempt++) {
         await new Promise(resolve=>setTimeout(resolve,35));
       }
       buttons.find(button=>button.textContent.includes('Wellenform berechnen')).click();
-      for (let attempt=0;attempt<80;attempt++) {
+      for (let attempt=0;attempt<300;attempt++) {
         if (desk.querySelector('canvas[data-waveform=ready]')) return;
         await new Promise(resolve=>setTimeout(resolve,35));
       }
