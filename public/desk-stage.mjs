@@ -5,6 +5,8 @@ import {angleText, dialMenu, positionDial, rangeScale} from "./desk-dials.mjs";
 import {figure, figures, truss} from "./desk-figures.mjs";
 import {drawBody, drawMarks, glowsOnly, isFlat, isLong, isWide} from "./desk-bodies.mjs";
 import {connectedTrusses, joinTruss, nearestOn, trussJoints, trussLine} from "./truss-join.mjs";
+import {modelSizes} from "./desk-model-sizes.mjs";
+import {fitPicture, hasScreen, screenFaces} from "./screen-signal.mjs";
 import {arcPoints, bendObject, hitObject, moveObject, normalizeObjects, resizeObject, toLocal, turnObject} from "./desk-objects.mjs";
 
 /* Preview of the desk: the stage with trusses and people, every fixture with its real light – position,
@@ -73,7 +75,7 @@ export function visibleColor(value, plain = false) {
 
 /** selection() returns the ordered Set, select(Set) stores it; values are read with paint(). */
 export function createStage({host, getProgram, getFixtures, getObjects, getRoom, cellsOf, selection, select, selectable, marked = () => false,
-  onOpen = () => {}, onMenu = () => {}, onScroll = () => {}, onPosition = () => {}, onStage = () => {}, onHome = () => {}, onEditing = () => {}, onObjects = () => {}, onDrop = () => {}, onText = () => {}, onDialMenu = () => {}, raster = () => ({snap: false, show: false, step: "middle"}), space3d = () => ({on: false}), onSpace = () => {}, onNotice = () => {}, groupOf = () => null, onTag = () => {}}) {
+  onOpen = () => {}, onMenu = () => {}, onScroll = () => {}, onPosition = () => {}, onStage = () => {}, onHome = () => {}, onEditing = () => {}, onObjects = () => {}, onDrop = () => {}, onText = () => {}, onDialMenu = () => {}, raster = () => ({snap: false, show: false, step: "middle"}), space3d = () => ({on: false}), onSpace = () => {}, onNotice = () => {}, groupOf = () => null, onTag = () => {}, signal = null, onSignal = () => {}}) {
   const node = el("section", "", "lk-preview");
   node.setAttribute("aria-label", localize("Vorschau der Bühne"));
   const canvas = document.createElement("canvas"), context = canvas.getContext("2d");
@@ -110,13 +112,17 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
   switchBox.append(flatButton, roomButton);
   const cameraButton = iconButton("Kamera und Raum", "camera", () => { const box = cameraButton.getBoundingClientRect(); onSpace({menu: {clientX: box.left, clientY: box.bottom + 5, preventDefault() {}, stopPropagation() {}}}); }, "dk-camera");
   cameraButton.setAttribute("aria-haspopup", "menu");
-  viewBox.append(zoomBox, cameraButton, switchBox);
+  const signalButton = iconButton("Beamer oder Videowall", "monitor", () => onSignal(), "dk-camera dk-signal-button");
+  signalButton.hidden = !signal;
+  signalButton.title = localize("Bild vom Beamer oder von der Videowall auf den Leinwänden zeigen");
+  viewBox.append(zoomBox, cameraButton, signalButton, switchBox);
   const arrow = el("i", "", "dk-aim");
   arrow.hidden = true;
   arrow.title = localize("Ziehen: Lichtrichtung in der Vorschau");
   node.append(canvas, field, grips, guides, arrow, frame, state, wait, viewBox);
 
-  let items = [], drawings = [], signature = "", map = null, back = null, front = null, dirty = true, lastKey = "", editing = false, highlight = false, given = null, chosen = new Set(), fixedView = null;
+  let items = [], drawings = [], signature = "", map = null, back = null, front = [], screens = [], dirty = true, lastKey = "", editing = false, highlight = false, given = null, chosen = new Set(), fixedView = null;
+  let hadPicture = false, forFile = false;
   let width = 0, height = 0, dpr = 1, last = {values: {}, master: 1};
   let room3 = null, loading = null;
   /** The room is shown while the stage is not being edited. */
@@ -134,7 +140,7 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
       onPick: (uuid, event) => { if (uuid) pick(uuid, event); else if (!event.shiftKey && selection().size) select(new Set()); },
       onOpen: uuid => { if (selectable()) onOpen(uuid); },
       onMenu: (event, uuid) => { if (uuid && !selection().has(uuid)) select(new Set([uuid])); onMenu(event, uuid); }}))
-      .then(made => { room3 = made; node.prepend(room3.node); room3.resize(width, height); dirty = true; refresh(); layout(); release(); })
+      .then(made => { room3 = made; if (hadPicture) room3.showPicture(signal); node.prepend(room3.node); room3.resize(width, height); dirty = true; refresh(); layout(); release(); })
       .catch(error => { loading = null; release(); onNotice(error); onSpace({on: false}); });
   }
   const byId = uuid => items.find(item => item.uuid === uuid);
@@ -236,9 +242,13 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
   /** Trusses, areas and texts lie behind the light, people and equipment in front of it. */
   function paintDrawings() {
     let behind, before;
-    [back, behind] = layer(); [front, before] = layer();
+    [back, behind] = layer(); front = []; screens = [];
+    const nextFront = () => { const [sheet, paint] = layer(); front.push(sheet); before = paint; };
+    nextFront();
     const trusses = drawings.filter(item => item.kind === "truss"), joints = trussJoints(trusses.map(trussLine), .6);
     for (const item of drawings) {
+      // What stands in front of a screen gets its own layer, so that the live picture is not drawn over it.
+      if (signal?.video && screens.length && front.length === screens.length && (item.kind === "figure" || item.front)) nextFront();
       const paint = item.kind === "figure" || item.front ? before : behind, w = item.width * map.scale, h = item.height * map.scale, color = item.color ?? "#fff", strong = item.alpha ?? null;
       paint.save();
       paint.translate(map.x(item.x), map.y(item.y));
@@ -273,6 +283,7 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
         const grow = Math.max(1, (figures[item.figure]?.group === "people" ? 26 : 9) / Math.max(1, h)), size = [w * grow, h * grow];
         paint.imageSmoothingQuality = "high";
         paint.drawImage(figure(item.figure, size[0] * dpr, size[1] * dpr, item.color?.slice(0, 7) ?? null), -size[0] / 2, -size[1] / 2, ...size);
+        if (signal?.video && hasScreen(item) && screens.length < 8) screens.push({item, size, layer: front.length - 1});
       } else if (item.kind === "image") {
         const picture = pictureOf(item.src);
         if (item.mirror || item.flipped) paint.scale(item.mirror ? -1 : 1, item.flipped ? -1 : 1);
@@ -295,6 +306,32 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
       behind.strokeStyle = trusses[members[0]].color ?? "#fff"; behind.globalAlpha = .75; behind.lineWidth = clamp(thick / 9, .8, 2); behind.stroke();
       behind.beginPath(); behind.moveTo(-half, -half); behind.lineTo(half, half); behind.moveTo(half, -half); behind.lineTo(-half, half); behind.globalAlpha = .4; behind.stroke();
       behind.restore();
+    }
+  }
+  /** The live picture of the projector or video wall on the screens of one layer. */
+  function paintScreens(layer) {
+    const picture = signal?.video, shown = signal?.size;
+    if (!picture || !shown || forFile) return;
+    for (const {item, size: [w, h]} of screens.filter(entry => entry.layer === layer)) {
+      const [wide, tall] = modelSizes[item.figure], stretch = w / h / figures[item.figure].ratio;
+      // The body keeps its proportions and stands at the bottom of its box, as in figure().
+      const sy = Math.min(w / wide / stretch, h / tall), sx = sy * stretch;
+      context.save();
+      context.translate(map.x(item.x), map.y(item.y));
+      if (item.rotation) context.rotate(item.rotation * degree);
+      if (item.flipped) context.scale(1, -1);
+      context.globalAlpha = item.alpha ?? 1;
+      for (const [middle, low, fw, fh, , turn = 0, from = 0, share = 1] of screenFaces[item.figure]) {
+        const width = fw * sx * Math.cos(turn * degree), height = fh * sy, x = (item.mirror ? -middle : middle) * sx - width / 2, y = h / 2 - (low + fh) * sy;
+        const fit = fitPicture(shown, {w: fw * sx, h: height}, {fill: signal.choice.fill, from, share});
+        if (!fit) continue;
+        context.fillStyle = "#000"; context.fillRect(x, y, width, height);
+        // Turned round (behind the stage) the picture still reads the right way.
+        context.save(); context.translate(0, y + height / 2); if (item.flipped) context.scale(1, -1);
+        context.drawImage(picture, fit.source.x, fit.source.y, fit.source.w, fit.source.h, x + fit.target.x * width, (fit.target.y - .5) * height, fit.target.w * width, fit.target.h * height);
+        context.restore();
+      }
+      context.restore();
     }
   }
   /** One beam: from the lens at (x, y) into `angle`; half: half width at the lens. */
@@ -355,7 +392,8 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
     }
     context.globalCompositeOperation = "source-over";
     context.globalAlpha = 1;
-    context.drawImage(front, 0, 0, width, height);
+    front.forEach((sheet, index) => { context.globalAlpha = 1; context.drawImage(sheet, 0, 0, width, height); if (screens.length) paintScreens(index); });
+    context.globalAlpha = 1;
     for (const entry of lit) body(entry);
   }
   const mix = cells => { const sum = [0, 0, 0]; let weight = 0; for (const {level, color} of cells) { for (let axis = 0; axis < 3; axis++) sum[axis] += color[axis] * level; weight += level; } return weight > 0 ? sum.map(value => value / weight) : cells[0].color; };
@@ -802,6 +840,9 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
     },
     /** Changes between the drawing and the room, with a note while it is built. */
     showRoom: on => change(on),
+    /** The window of the video input is open, or its picture is shown. */
+    signalShown(open) { signalButton.setAttribute("aria-pressed", String(open)); signalButton.dataset.on = String(Boolean(signal && !["off", "error"].includes(signal.state))); },
+    get hasScreens() { return drawings.some(hasScreen); },
     get highlight() { return highlight; },
     setHighlight(on) { highlight = Boolean(on); dirty = true; },
     openPosition(uuid) { hud.open(uuid); },
@@ -816,7 +857,8 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
       if (!width || !height || !canvas.width || !items.length) return null;
       if (onlyLit && !(last.master > .02 && items.some(item => { const value = last.values?.[item.uuid]; return value && (value.intensity ?? 0) > .05; }))) return null;
       // A new size or other fixtures leave the canvas empty until the next picture, which only comes while the desk is shown.
-      if (dirty) { if (!map) return null; draw(last.values, last.master, performance.now() / 1000); }
+      // The small picture is stored with the project, so the picture of the video input stays out of it.
+      if (dirty || screens.length && signal?.video) { if (!map) return null; forFile = true; try { draw(last.values, last.master, performance.now() / 1000); } finally { forFile = false; dirty = true; } }
       const sheet = document.createElement("canvas"), paint = sheet.getContext("2d");
       sheet.width = 480; sheet.height = 270;
       paint.fillStyle = "#101013";
@@ -832,6 +874,9 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
     /** Called for every picture; paints only when something looks different. */
     paint(values, master, time = performance.now() / 1000) {
       if (!map || !width) return;
+      const pictured = Boolean(signal?.video);
+      if (pictured !== hadPicture) { hadPicture = pictured; paintDrawings(); dirty = true; if (room3) { room3.showPicture(signal); if (inRoom()) room3.update(items, drawings, roomInfo); } }
+      if (pictured && signal.fresh(time * 1000) && (inRoom() ? room3?.newPicture() : screens.length)) dirty = true;
       let key = "", flashing = false;
       for (const item of items) {
         const value = values[item.uuid];

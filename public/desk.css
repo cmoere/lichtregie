@@ -127,6 +127,30 @@
 #lps .dk-view-switch button:disabled { opacity:.4; }
 #lps .dk-camera { min-width:28px; min-height:26px; padding:0 6px; border-radius:8px; background:#0007; box-shadow:0 0 0 .5px #ffffff26; color:#fff; } #lps .dk-camera[hidden] { display:none; }
 #lps .dk-camera .lp-icon { width:14px; height:14px; margin:0; }
+/* Picture of the projector or video wall. */
+#lps .dk-signal-button[aria-pressed=true] { background:#ffffff38; }
+#lps .dk-signal-button[data-on=true] { color:#7ee787; }
+#lps .dk-signal { position:absolute; z-index:7; right:8px; top:40px; width:268px; max-width:calc(100% - 16px); max-height:calc(100% - 48px); display:flex; flex-direction:column; border-radius:10px; background:#1e1f24f2; box-shadow:0 0 0 .5px #ffffff2e,0 10px 30px #000a; color:#fff; font-size:12px; line-height:1.4; cursor:default; }
+#lps .dk-signal[hidden] { display:none; }
+#lps .dk-signal header { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:6px 6px 4px 12px; font-size:12.5px; }
+#lps .dk-signal header .dk-tool { min-width:26px; min-height:24px; background:none; box-shadow:none; color:#fff; }
+#lps .dk-signal-body { display:grid; gap:9px; padding:2px 12px 12px; overflow-y:auto; overscroll-behavior:contain; }
+#lps .dk-signal video { display:block; width:100%; aspect-ratio:16/9; border-radius:6px; background:#000; object-fit:contain; }
+#lps .dk-signal p { margin:0; color:#ffffffc9; }
+#lps .dk-signal-source { overflow:hidden; color:#ffffffa6; text-overflow:ellipsis; white-space:nowrap; }
+#lps .dk-signal .dk-signal-note { padding:7px 9px; border-radius:7px; background:#ffb3401f; color:#ffd9a0; }
+#lps .dk-signal .dk-signal-note[hidden] { display:none; }
+#lps .dk-signal-row { display:flex; flex-wrap:wrap; align-items:center; gap:7px; }
+#lps .dk-signal-row > button { min-height:26px; padding:0 10px; border-radius:7px; background:#ffffff21; box-shadow:none; color:#fff; font-size:12px; }
+#lps .dk-signal-row > button:hover:not(:disabled) { background:#ffffff38; }
+#lps .dk-signal-row > button:disabled { opacity:.45; }
+#lps .dk-signal-row > .dk-signal-start:not(:disabled) { background:var(--dk-blue); }
+#lps .dk-signal-colors { display:flex; align-items:center; gap:6px; }
+#lps .dk-signal-colors button { width:26px; min-width:26px; height:20px; min-height:20px; padding:0; border-radius:6px; box-shadow:inset 0 0 0 1px #ffffff59; }
+#lps .dk-signal-colors button:hover { box-shadow:inset 0 0 0 1px #fff,0 0 0 2px #ffffff40; }
+#lps .dk-signal .lk-field { display:grid; gap:4px; } #lps .dk-signal select { width:100%; min-width:0; }
+#lps .dk-signal-help summary { cursor:pointer; color:#fffc; }
+#lps .dk-signal-help div { display:grid; gap:4px; padding-top:7px; }
 #lps .dk-stage3d { position:absolute; inset:0; width:100%; height:100%; display:none; cursor:grab; outline:none; touch-action:none; } #lps .dk-stage3d:active { cursor:grabbing; }
 #lps .lk-preview[data-space=true] { background:radial-gradient(120% 90% at 50% 30%,#23242b,#0c0c0f 75%); }
 #lps .lk-preview[data-space=true] > .dk-stage3d { display:block; }

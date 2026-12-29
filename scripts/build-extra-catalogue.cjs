@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const chauvet = require("./chauvet-profiles.cjs");
 const multibrand = require("./multibrand-profiles.cjs");
+const algamLight4me = require("./algam-light4me-profiles.cjs");
 
 const ch = (name, fn, extra = {}) => ({name, function: fn, ...extra});
 const apeSource = {id: "apelabs", title: "Ape Labs – Bedienungsanleitung, Kapitel „DMX Modes/DMX Sheets“",
@@ -18,8 +19,13 @@ const ape4 = {id: "4ch", name: "4C · Rot, Grün, Blau, Weiß (8 Bit, Standard)"
 const ape8 = {id: "8ch", name: "8C · Rot, Grün, Blau, Weiß (16 Bit)", channels: [
   ch("Rot", "red", {fine: 2}), ch("Rot fein", "fine"), ch("Grün", "green", {fine: 4}), ch("Grün fein", "fine"),
   ch("Blau", "blue", {fine: 6}), ch("Blau fein", "fine"), ch("Weiß", "white", {fine: 8}), ch("Weiß fein", "fine")]};
-const ape3 = {id: "3ch", name: "3C · Dimmer, Programm, Tempo", channels: [
-  ch("Dimmer", "dimmer"), ch("Programm", "effect"), ch("Tempo", "speed")]};
+// Channel 2 selects 20 colours and colour changes, first hard (from 0), then with a fade (from 128), six values each.
+const apeColours = ["Warmweiß", "Rot", "Orange", "Gelb", "Gelbgrün", "Grün", "Cyan", "Cyanblau", "Blau", "Blau-Magenta", "Magenta", "Pastellrot", "Pastellgrün",
+  "Pastellblau", "Blau > Rot", "Magenta > Warmweiß", "Warmweiß > Blau", "Pastellrot > Pastellgrün > Pastellblau", "Gelb > Magenta > Blau", "Regenbogen"];
+const apeSteps = (from, end, text) => apeColours.map((name, index) => ({min: from + index * 6, max: index === 19 ? end : from + index * 6 + 5,
+  name: name + text, function: "color-macro"}));
+const ape3 = {id: "3ch", name: "3C · Dimmer, Farbe, Tempo", channels: [ch("Dimmer", "dimmer"),
+  ch("Farbe / Farbwechsel", "color-macro", {default: 0, ranges: [...apeSteps(0, 127, ""), ...apeSteps(128, 255, " · weich")]}), ch("Tempo", "speed")]};
 
 const apeDevices = [
   ["lightcan", "LightCan", "uplight", [ape4, ape8, ape3], [apeLightCan, apeSource]],
@@ -58,6 +64,11 @@ const vegasText = mode("8 Kanäle · Symbole", [...apeEffect.channels,ch("Symbol
 ]})]);
 
 const currentApeDevices = [
+  // Maxi, Mini and LightCan: the current manual pages (2026) list the same three modes; the older devices stay above.
+  ["maxi","Maxi","uplight",0,[standard,fine,apeEffect]],
+  ["mini","Mini","uplight",0,[standard,fine,apeEffect]],
+  ["lightcan","LightCan 2 Plus","uplight",0,[standard,fine,apeEffect],"lightcan-2-plus"],
+  ["lightcan","TableLight 2 Plus","table-light",0,[standard,fine,apeEffect],"tablelight-2-plus"],
   ["apecoin","ApeCoin","uplight",0,[standard,fine,apeEffect]],
   ["flood15","Flood 15","wash",0,[standard,fine,apeEffect]],
   ["neon-tube","Neon Tube","led-tube",0,[standard,fine,apeEffect]],
@@ -67,9 +78,9 @@ const currentApeDevices = [
   ["marvel","Marvel","wash",9,[mode("6 Kanäle · RGB, Warmweiß, Neutralweiß, Lime",colors(marvelColours)),
     mode("12 Kanäle · Farbmischung (16 Bit)",fineColors(marvelColours)),apeEffect,pixelMode(9,rgbWarmWhite),pixelMode(9,marvelColours)]],
   ["vegas","Vegas","matrix",25,[standard,apeEffect,vegasText,pixelMode(25,rgbWarmWhite)]]
-].map(([slug,model,type,count,modes])=>{
+].map(([slug,model,type,count,modes,id=slug])=>{
   const manualUrl = `https://apelabs.com/en/manual/${slug}/dmx.html`;
-  return {id:`extra-apelabs-${slug}`,manufacturer:"Ape Labs",model,type,manualUrl,websiteUrl:"https://apelabs.com",
+  return {id:`extra-apelabs-${id}`,manufacturer:"Ape Labs",model,type,manualUrl,websiteUrl:"https://apelabs.com",
     sources:[{id:"apelabs",title:`Ape Labs ${model} · DMX modes`,url:manualUrl,status:"manual"}],
     ...(count ? {pixels:Array.from({length:count},(_,index)=>({id:pixelId(index),name:`Pixel ${index+1}`}))} : {}),modes};
 });
@@ -82,7 +93,7 @@ const botex = [{
   modes: [{id: "3ch", name: "3 Kanäle · Rot, Grün, Blau", channels: [ch("Rot", "red"), ch("Grün", "green"), ch("Blau", "blue")]}]
 }];
 
-const fixtures = [...apeDevices, ...currentApeDevices, ...botex, ...chauvet, ...multibrand].map(item => ({...item, revision: 1,
+const fixtures = [...apeDevices, ...currentApeDevices, ...botex, ...chauvet, ...multibrand, ...algamLight4me].map(item => ({...item, revision: 1,
   modes: item.modes.map(mode => ({...mode, footprint: mode.channels.length}))}));
 const out = {source: "Herstelleranleitungen", license: "Angaben der Hersteller", url: "https://cmoere.github.io/lichtregie/",
   date: new Date().toISOString().slice(0, 10), count: fixtures.length, fixtures};

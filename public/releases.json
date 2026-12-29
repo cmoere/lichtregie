@@ -9,6 +9,122 @@
       "line": "0.43",
       "builds": [
         {
+          "version": "0.43.1",
+          "releaseDate": "2026-12-29",
+          "overview": {
+            "label": {
+              "de": "Beamer oder Videowall im Lichtpult, Geräte von Algam Lighting, Light4Me und Ape Labs",
+              "en": "Projector or video wall on the desk, fixtures by Algam Lighting, Light4Me and Ape Labs"
+            },
+            "text": {
+              "de": "Das Bild vom Beamer oder von der Videowall erscheint auf den Leinwänden deiner Bühne, auch wenn es von einem anderen Computer kommt. Die Gerätebibliothek kennt jetzt Algam Lighting und mehr Geräte von Light4Me und Ape Labs.",
+              "en": "The picture of the projector or video wall appears on the screens of your stage, even if it comes from another computer. The fixture library now knows Algam Lighting and more fixtures by Light4Me and Ape Labs."
+            }
+          },
+          "sections": {
+            "new": [
+              {
+                "label": {
+                  "de": "Beamer oder Videowall",
+                  "en": "Projector or video wall"
+                },
+                "text": {
+                  "de": "Das Bildschirm-Symbol in der Vorschau öffnet einen Videoeingang, zum Beispiel einen HDMI-USB-Adapter oder NDI über das Netzwerk. Das Bild läuft auf Leinwänden, LED-Wänden und Bildschirmen, in 2D und 3D.",
+                  "en": "The screen symbol in the preview opens a video input, for example an HDMI-to-USB adapter or NDI over the network. The picture runs on projection screens, LED walls and displays, in 2D and 3D."
+                }
+              },
+              {
+                "label": {
+                  "de": "Farben im Bild",
+                  "en": "Colours in the picture"
+                },
+                "text": {
+                  "de": "Die wichtigsten Farben der Folie stehen als Felder bereit. Ein Klick gibt sie den ausgewählten Lampen. Von selbst schaltet das Bild kein Licht.",
+                  "en": "The main colours of the slide are ready as swatches. A click gives one to the selected lights. The picture never switches light by itself."
+                }
+              },
+              {
+                "label": {
+                  "de": "Algam Lighting, Light4Me und Ape Labs",
+                  "en": "Algam Lighting, Light4Me and Ape Labs"
+                },
+                "text": {
+                  "de": "21 Geräte von Algam Lighting, 11 neue von Light4Me und 4 neue von Ape Labs, alle mit den Kanälen aus der Anleitung.",
+                  "en": "21 fixtures by Algam Lighting, 11 new ones by Light4Me and 4 new ones by Ape Labs, all with the channels from the manual."
+                }
+              }
+            ],
+            "improved": [
+              {
+                "label": {
+                  "de": "Lampen nur mit Weiß oder UV",
+                  "en": "Lights with only white or UV"
+                },
+                "text": {
+                  "de": "Sie leuchten jetzt direkt mit dem Dimmer. Vorher musstest du Warmweiß, Kaltweiß oder UV zusätzlich aufziehen.",
+                  "en": "They now light up directly with the dimmer. Before, you also had to raise warm white, cold white or UV."
+                }
+              }
+            ],
+            "fixed": [
+              {
+                "label": {
+                  "de": "Ape Labs mit 3 Kanälen",
+                  "en": "Ape Labs with 3 channels"
+                },
+                "text": {
+                  "de": "Diese Betriebsart konnte die DMX-Ausgabe blockieren. Farben und Farbwechsel sind jetzt benannt und auswählbar.",
+                  "en": "This mode could block the DMX output. Colours and colour changes now have names and can be chosen."
+                }
+              },
+              {
+                "label": {
+                  "de": "LightCan nicht mehr doppelt",
+                  "en": "LightCan no longer listed twice"
+                },
+                "text": {
+                  "de": "Das Gerät steht nur noch einmal in der Bibliothek.",
+                  "en": "The fixture is in the library only once now."
+                }
+              }
+            ],
+            "known": [
+              {
+                "label": {
+                  "de": "Geschützte Filme",
+                  "en": "Protected films"
+                },
+                "text": {
+                  "de": "Filme mit Kopierschutz bleiben über einen HDMI-Adapter oft schwarz.",
+                  "en": "Copy-protected films often stay black through an HDMI adapter."
+                }
+              },
+              {
+                "label": {
+                  "de": "Unklare Angaben in Anleitungen",
+                  "en": "Unclear details in manuals"
+                },
+                "text": {
+                  "de": "Beim Reset des Algam MS100 und bei den Prismen des MB200 ist die Anleitung nicht eindeutig. Das steht beim jeweiligen Kanal.",
+                  "en": "For the reset of the Algam MS100 and the prisms of the MB200 the manual is not clear. The channel says so."
+                }
+              }
+            ],
+            "practice": [
+              {
+                "label": {
+                  "de": "Anderer Computer",
+                  "en": "Another computer"
+                },
+                "text": {
+                  "de": "Mit Kabel brauchst du einen HDMI-Verteiler und einen HDMI-USB-Adapter. Über das Netzwerk sendet Proclaim als NDI, und NDI Tools macht daraus eine Webcam.",
+                  "en": "With a cable you need an HDMI splitter and an HDMI-to-USB adapter. Over the network Proclaim sends NDI, and NDI Tools turns it into a webcam."
+                }
+              }
+            ]
+          }
+        },
+        {
           "version": "0.43.0",
           "releaseDate": "2026-12-29",
           "overview": {

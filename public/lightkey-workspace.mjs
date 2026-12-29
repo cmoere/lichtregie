@@ -15,6 +15,8 @@ import {attachIcon as attachIconTo} from "./icons.mjs";
 import {createDivider} from "./lightkey-desk.mjs";
 import {createStage} from "./desk-stage.mjs";
 import {cameraViews} from "./desk-space.mjs";
+import {screenSignal} from "./screen-signal.mjs";
+import {createSignalPanel} from "./signal-panel.mjs";
 import {createLiveWindows} from "./live-window.mjs";
 import {createListPage} from "./desk-list.mjs";
 import {clipLines, copyLines, groupLines, insertCues, isListPage, linesOf, listOf, numberAfter, pasteLines, removeLines, renumber, stripNumbers, treeOf, ungroupLines} from "./cue-list.mjs";
@@ -396,10 +398,25 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     onDrop: ({key, file, x, y}) => { if (isLocked()) return; if (file) void stageTools.addPicture(file, {x, y}); else stageTools.add(key, {x, y}); },
     onHome: (uuids, home) => { ownStage(); for (const uuid of uuids) program.stage.items[uuid] = {...program.stage.items[uuid], home: Math.round(home * 1000) / 1000}; persist(); render(); },
     raster: () => desk.raster.stage, onTag: (uuids, tag) => { ownStage(); for (const uuid of uuids) program.stage.items[uuid] = {...program.stage.items[uuid], label: tag}; persist(); render(); }, groupOf: uuid => groupsOf().find(group => group.includes(uuid)) ?? null,
+    signal: screenSignal(), onSignal: () => toggleSignal(),
     space3d: () => desk.space, onNotice: error => status(error.message, "warning"),
     onSpace: change => { if (change.menu) return openContextMenu(root, change.menu, cameraMenu()); setSpace(change); },
     onDialMenu: (event, entries) => { if (!isLocked()) openContextMenu(root, event, entries); },
     onEditing: on => { stageRaster.hidden = !on; stageButton.setAttribute("aria-pressed", String(on)); stageButton.lastChild.textContent = localize(on ? "Fertig" : "Bühne bearbeiten"); if (on) editing = false; else { keysShown = ""; corner.replaceChildren(); } render(); }});
+  /* ---------- picture of the projector or video wall ---------- */
+  const signalPanel = createSignalPanel({signal: screenSignal(), hasScreens: () => stage.hasScreens, onShown: open => stage.signalShown(open),
+    addScreen: key => { if (!isLocked()) editStage(() => stageTools.add(key))(); },
+    pickColor: color => {
+      if (isLocked()) return status("Das Lichtpult ist gesperrt.", "warning");
+      if (!selection.size) return status("Wähle zuerst Lampen aus. Dann bekommen sie die Farbe aus dem Bild.");
+      const count = design.setColor(color);
+      status(count ? `Farbe aus dem Bild eingestellt: ${count} von ${selection.size} Geräten.` : "Die ausgewählten Geräte können keine Farben mischen.", count ? "success" : "warning");
+    }});
+  stage.node.append(signalPanel.node);
+  const toggleSignal = () => { if (signalPanel.shown) signalPanel.close(); else { if (!desk.preview) { desk.preview = true; saveDesk(); render(); } signalPanel.open(); } };
+  const forgetSignal = screenSignal().onChange(() => stage.signalShown(signalPanel.shown));
+  stage.signalShown(false);
+  void screenSignal().resume();
   /* ---------- what the menu bar can do ---------- */
   const flip = key => () => { desk[key] = !desk[key]; saveDesk(); pageKey = ""; render(); };
   const editsPage = () => tab === "live" && editing && !onList();
@@ -487,7 +504,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
         ["Tap Tempo", () => { engine.tap(); persist(true); }, {combo: "Shift+B"}], ["Tempo setzen …", setTempo], ["Halbes Tempo", () => { engine.halveBeat(); persist(true); }], ["Doppeltes Tempo", () => { engine.doubleBeat(); persist(true); }], null,
         ["Tasten, MIDI, DMX und Joystick …", () => { tab = "control"; render(); }, {combo: "Primary+E", disabled: locked}], ["Gruppen und iPad …", () => { tab = "extras"; render(); }, {disabled: !extras}], mark("Lichtpult sperren", lock.on, () => lockButton.click(), {combo: "Primary+Alt+L"})],
       live: liveMenu(),
-      view: [mark("Vorschau zeigen", desk.preview, () => { desk.preview = !desk.preview; if (!desk.preview) tab = "live"; saveDesk(); render(); }, {combo: "Primary+Shift+R", disabled: locked && !desk.preview}), mark("Vorschau in 3D", desk.space.on, toggleRoom, {combo: "Primary+Shift+V", disabled: !open}), ["Kamera und Raum", null, {disabled: !desk.space.on || stage.editing, sub: cameraMenu}],
+      view: [mark("Vorschau zeigen", desk.preview, () => { desk.preview = !desk.preview; if (!desk.preview) tab = "live"; saveDesk(); render(); }, {combo: "Primary+Shift+R", disabled: locked && !desk.preview}), mark("Vorschau in 3D", desk.space.on, toggleRoom, {combo: "Primary+Shift+V", disabled: !open}), ["Kamera und Raum", null, {disabled: !desk.space.on || stage.editing, sub: cameraMenu}], mark("Beamer oder Videowall …", signalPanel.shown, toggleSignal, {disabled: locked && !desk.preview}),
         mark("Preset-Palette zeigen", desk.palette, flip("palette"), {combo: "Primary+Shift+P", disabled: locked}), mark("Tastenkürzel zeigen", desk.keys, flip("keys"), {disabled: locked}), mark("Master und Tempo zeigen", desk.master, flip("master"), {combo: "Primary+Shift+M"}), mark("Fenster in der Farbe des Lichts", desk.tint, () => { lastAmbient = ""; flip("tint")(); }), null,
         ["Vorschau vergrößern", () => stage.step(1.4), {combo: "Primary++", disabled: !open}], ["Vorschau verkleinern", () => stage.step(1 / 1.4), {combo: "Primary+-", disabled: !open}], ["Ganze Bühne zeigen", () => stage.step(0), {combo: "Primary+0", disabled: !open}], ["Auf die Auswahl zoomen", () => stage.zoomToSelection(), {combo: "Primary+Shift+0", disabled: !open || !some || desk.space.on}], null,
         ["Live-Seiten nebeneinander", null, {disabled: program.pages.length < 2, sub: [1, 2, 3].slice(0, Math.max(program.pages.length, 2)).map(count => mark(["Eine Live-Seite", "Zwei Seiten nebeneinander", "Drei Seiten nebeneinander"][count - 1], panes.length === count, () => splitTo(count)))}],
@@ -1789,6 +1806,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     host.dataset.override = String(engine.blind || engine.frozen || cuesLocked());
     if (tabChanged) onTabChange(tab);
     liveWindows.refresh();
+    if (signalPanel.shown) signalPanel.render();
     onRender();
   }
 
@@ -2244,6 +2262,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     destroy() {
       cancelAnimationFrame(frame);
       liveWindows.closeAll();
+      forgetSignal(); signalPanel.destroy();
       toolbar.remove();
       saveState();
       control.destroy();

@@ -15,6 +15,9 @@ const DEFAULT_TILT_ZERO = Math.PI / 2;
 export const featureKeys = {Intensity: ["intensity"], Color: ["color", "white"], PanTilt: ["pan", "tilt"], Shutter: ["shutter", "strobe"], Zoom: ["zoom"]};
 /** Keys that exist per pixel (cell); everything else belongs to the whole fixture. */
 const cellKeys = new Set(["intensity", "color", "white"]);
+const extraColors = ["amber", "uv", "lime", "cyan", "warm-white", "cold-white", "indigo"];
+// A lamp with nothing but warm/cold white or UV has no colour to mix: its dimmer is these channels.
+const plainLamp = color => !color.red && !color.green && !color.blue && !color.white;
 
 function rectsAttached(a, b) {
   const touchX = Math.abs(a.x + a.width - b.x) <= 1.5 || Math.abs(b.x + b.width - a.x) <= 1.5;
@@ -461,7 +464,7 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
       if (map.color.green) put(map.color.green, color[1] * gain);
       if (map.color.blue) put(map.color.blue, color[2] * gain);
       if (map.color.white) put(map.color.white, (state.white ?? 0) * gain);
-      for (const name of ["amber", "uv", "lime", "cyan", "warm-white", "cold-white", "indigo"]) if (map.color[name]) put(map.color[name], 0);
+      for (const name of extraColors) if (map.color[name]) put(map.color[name], plainLamp(map.color) ? gain : 0);
       const cells = cellMaps(fixture, mode);
       let cellOutput = null;
       if (cells.length) {
@@ -480,7 +483,7 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
           if (cellMap.color.green) put(cellMap.color.green, cellColor[1] * cellGain);
           if (cellMap.color.blue) put(cellMap.color.blue, cellColor[2] * cellGain);
           if (cellMap.color.white) put(cellMap.color.white, (states[cell].white ?? 0) * cellGain);
-          for (const name of ["amber", "uv", "lime", "cyan", "warm-white", "cold-white", "indigo"]) if (cellMap.color[name]) put(cellMap.color[name], 0);
+          for (const name of extraColors) if (cellMap.color[name]) put(cellMap.color[name], plainLamp(cellMap.color) ? cellGain : 0);
           cellOutput.push({intensity: levels[cell], color: cellColor});
         });
       }

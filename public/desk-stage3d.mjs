@@ -5,6 +5,7 @@ import {figures} from "./desk-figures.mjs";
 import {models} from "./desk-models.mjs";
 import {modelSizes} from "./desk-model-sizes.mjs";
 import {lampsPerModel, lightModel, litMaterial, modelGeometry} from "./model-mesh.mjs";
+import {fitPicture, hasScreen, screenFaces} from "./screen-signal.mjs";
 import {bulbs, glowsOnly, isLong, isWide} from "./desk-bodies.mjs";
 import {beamShader, beamEnd, cameraDistance, fixturePlace, isHanging, lightDirection, linePoints, objectPlace, stageSpace, unitsPerMetre} from "./desk-space.mjs";
 
@@ -31,7 +32,7 @@ export async function createStage3d({onPick = () => {}, onMenu = () => {}, onOpe
   scene.add(ambient, sun, fixed, lights);
 
   const option = {names: true, haze: .7, house: .35, wall: true, ...settings};
-  let space = stageSpace([], []), view = {yaw: .32, pitch: .16, zoom: 1, x: 0, y: 0}, width = 0, height = 0, dirty = true, units = [], people = [], lastKey = "", stageSignature = "", lightSignature = "", roomSignature = "", corners = [];
+  let space = stageSpace([], []), view = {yaw: .32, pitch: .16, zoom: 1, x: 0, y: 0}, width = 0, height = 0, dirty = true, units = [], people = [], pictures = [], signal = null, lastKey = "", stageSignature = "", lightSignature = "", roomSignature = "", corners = [];
 
   /* ---------- pictures and materials ---------- */
   const gradient = draw => { const sheet = document.createElement("canvas"); sheet.width = sheet.height = 128; draw(sheet.getContext("2d")); return new THREE.CanvasTexture(sheet); };
@@ -100,10 +101,33 @@ export async function createStage3d({onPick = () => {}, onMenu = () => {}, onOpe
       fixed.add(shade);
     }
     people.push({mesh, at: node.position, reach: Math.hypot(wide, high) / 2});
+    if (signal && hasScreen(item)) for (const face of screenFaces[key]) pictureOn(mesh, face, {mirror: Boolean(item.mirror) !== Boolean(item.flipped), ratio: stretch});
+  }
+  /** The live picture of the projector or video wall, just in front of the face of a screen. */
+  function pictureOn(body, [middle, low, w, h, front, turn = 0, from = 0, share = 1], {mirror, ratio}) {
+    const sheet = document.createElement("canvas"), wide = w * ratio, most = 1024;
+    sheet.width = Math.max(16, Math.round(wide >= h ? most : most * wide / h)); sheet.height = Math.max(16, Math.round(wide >= h ? most * h / wide : most));
+    const map = new THREE.CanvasTexture(sheet), mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({map}));
+    map.colorSpace = THREE.SRGBColorSpace;
+    mesh.position.set(middle, low + h / 2, front); mesh.rotation.y = turn * Math.PI / 180;
+    body.add(mesh);
+    pictures.push({sheet, map, from, share, mirror});
+  }
+  function drawPictures() {
+    const video = signal?.video, size = signal?.size;
+    if (!video || !size) return false;
+    for (const {sheet, map, from, share, mirror} of pictures) {
+      const paint = sheet.getContext("2d"), {width: w, height: h} = sheet, fit = fitPicture(size, {w, h}, {fill: signal.choice.fill, from, share});
+      paint.setTransform(mirror ? -1 : 1, 0, 0, 1, mirror ? w : 0, 0);
+      paint.fillStyle = "#000"; paint.fillRect(0, 0, w, h);
+      if (fit) paint.drawImage(video, fit.source.x, fit.source.y, fit.source.w, fit.source.h, fit.target.x * w, fit.target.y * h, fit.target.w * w, fit.target.h * h);
+      map.needsUpdate = true;
+    }
+    return pictures.length > 0;
   }
   function buildStage(drawings) {
     dispose(fixed);
-    people = [];
+    people = []; pictures = [];
     const wide = Math.max(14, space.width + 7), ground = box(60, .02, 60, floorMaterial);
     ground.position.set(0, -.36, 10);
     fixed.add(ground);
@@ -354,6 +378,10 @@ export async function createStage3d({onPick = () => {}, onMenu = () => {}, onOpe
       ambient.intensity = .45 + option.house * 3; sun.intensity = .25 + option.house * 2.1;
       dirty = true;
     },
+    /** The live picture was switched on or off: the screens are built anew. */
+    showPicture(source) { signal = source?.video ? source : null; stageSignature = ""; dirty = true; },
+    /** A new picture of the video input; true if a screen shows it. */
+    newPicture() { const drawn = drawPictures(); if (drawn) dirty = true; return drawn; },
     /** Paints only when the light or the view changed. */
     paint(lit, key) {
       if (!width || (!dirty && key === lastKey)) return;

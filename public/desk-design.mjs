@@ -430,6 +430,8 @@ export function createDesign({engine, getProgram, selection, cellsOf, modeOf, st
     reset() { prefs.hidden = []; prefs.order = []; savePrefs(); refresh(true); },
     get changed() { return prefs.hidden.length > 0 || prefs.order.length > 0; },
     /** Wheel over the preview. */
+    /** Gives a colour to the chosen fixtures that can mix colours; returns how many. */
+    setColor(color) { const count = able("Color").length; if (count) apply("Color", {color}); return count; },
     scroll(kind, delta) {
       const part = parts.find(item => item.name === (kind === "hue" ? "color" : "dimmer"));
       if (kind === "hue") part?.ring.nudge({hue: Math.sign(delta) / 90}); else part?.bar.put((part.bar.value ?? 0) + clamp(delta / 400, -.1, .1));

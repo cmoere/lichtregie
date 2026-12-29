@@ -15,7 +15,8 @@ export const pictures = {
   programmer: {
     1: [["programmer-design", "wide", "Vier Moving Heads sind ausgewählt. Darunter stehen Dimmer, Farbe, Position und Funktionen.", "Four moving heads are selected. Dimmer, colour, position and functions are below."], ["programmer-position", "small", "Position: Die Richtung ist Pan, der Abstand zur Mitte ist Tilt. Kleine Punkte zeigen die anderen ausgewählten Geräte.", "Position: the direction is pan, the distance from the centre is tilt. Small dots show the other selected fixtures."]],
     7: [["programmer-effekt", "wide", "Der Effekt-Editor zeigt jeden Effekt als Kurve oder Farbverlauf.", "The effect editor shows every effect as a curve or colour gradient."]],
-    11: [["sperre", "small", "Mit einem Passwort bleibt nur die Live-Bedienung frei.", "With a password only live operation stays available."]]
+    11: [["sperre", "small", "Mit einem Passwort bleibt nur die Live-Bedienung frei.", "With a password only live operation stays available."]],
+    13: [["beamer", "wide", "Die Folie vom anderen Computer steht auf der LED-Wand der Bühne. Rechts siehst du das Bild und seine Farben.", "The slide of the other computer appears on the LED wall of the stage. On the right you see the picture and its colours."]]
   },
   szenen: {
     2: [["szenen-ablauf", "small", "Ein Ablauf mit GO. Der Regler unten blendet von Hand.", "A running order with GO. The slider below crossfades by hand."]],

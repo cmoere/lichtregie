@@ -31,6 +31,8 @@ function extraProfile(item) {
   }))}))};
 }
 
+const deviceKey = profile => `${profile.manufacturer} ${profile.model}`.toLowerCase().replace(/[^a-z\d]+/g, "");
+
 self.addEventListener("message", async ({data}) => {
   try {
     const catalogue = await load(data.url);
@@ -58,7 +60,13 @@ self.addEventListener("message", async ({data}) => {
         const extra = await load(data.extraUrl);
         let count = 0;
         for (const item of extra.fixtures) {
-          try { profiles.push(importProfiles([extraProfile(item)])[0]); count++; } catch { /* skip */ }
+          try {
+            const profile = importProfiles([extraProfile(item)])[0];
+            // The same device from an open catalogue would only appear twice; the manufacturer's manual wins.
+            const same = profiles.findIndex(other => deviceKey(other) === deviceKey(profile));
+            if (same >= 0) profiles.splice(same, 1);
+            profiles.push(profile); count++;
+          } catch { /* skip */ }
         }
         sources.push({source: extra.source, license: extra.license, url: extra.url, date: extra.date, count});
       } catch { /* optional */ }
