@@ -20,6 +20,8 @@ const groups = [
   ["Show und Musik", [
     ["musikshow", "Musikshows programmieren und abspielen."],
     ["timecode-und-dj", "Timecode und DJ-Synchronisation."]]],
+  ["Raumlicht ohne Computer", [
+    ["room-control", "Room Control: Saallicht mit iPad und Raspberry Pi, alle Adressen und Schritte."]]],
   ["Sicherheit", [
     ["sicherheitsleitfaden", "Scheinwerfer, Aufhängung, Elektrik, Nebel, Effekte und Notfälle."],
     ["ausgabeschutz", "Ausgabeschutz, Notfallmodus und Wiederanlauf."],

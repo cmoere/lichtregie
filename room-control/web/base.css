@@ -1,0 +1,36 @@
+/* Shared look of the Room Control pages: graphite and petrol like PGB Light, sizes for fingers. */
+:root { color-scheme:light dark;
+  --page:light-dark(#f1f2f4,#111214); --card:light-dark(#fff,#1e1f22); --raised:light-dark(#fff,#2b2c30); --sunk:light-dark(#e6e8eb,#17181a); --line:light-dark(#d5d8dc,#35373b);
+  --text:light-dark(#1b1d20,#f3f4f5); --soft:light-dark(#5a6067,#a8adb3); --accent:light-dark(#2c727b,#7dbcc4); --fill:light-dark(#317983,#3c8790); --on-fill:#fff; --tint:light-dark(#317a8418,#5fb0ba26);
+  --bad:light-dark(#b3261e,#ff8a80); --bad-fill:#b3352c; --bad-tint:light-dark(#b3261e14,#ff6e6322); --warn:light-dark(#8a5a00,#f3bd5a); --warn-tint:light-dark(#d9930020,#e0a03028); --good:light-dark(#1f7a45,#6fcf97);
+  --shadow:0 1px 2px light-dark(#0000000d,#0004),0 4px 16px light-dark(#0000000a,#0003); --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",system-ui,sans-serif; }
+:root[data-appearance=light] { color-scheme:light; } :root[data-appearance=dark] { color-scheme:dark; }
+* { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+[hidden] { display:none !important; }
+html { height:100%; -webkit-text-size-adjust:100%; }
+body { margin:0; min-height:100%; font:400 16px/1.45 var(--font); color:var(--text); background:var(--page); }
+h1,h2,h3,p { margin:0; } h1 { font-size:1.5rem; line-height:1.2; font-weight:700; letter-spacing:-.01em; } h2 { font-size:1.12rem; font-weight:650; } h3 { font-size:1rem; font-weight:600; }
+button,input,select,textarea { font:inherit; color:inherit; }
+button { cursor:pointer; touch-action:manipulation; }
+.button { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:44px; padding:0 16px; border:1px solid var(--line); border-radius:11px; background:var(--raised); font-weight:560; text-decoration:none; color:var(--text); }
+.button:hover { background:color-mix(in srgb,var(--raised) 90%,var(--text)); } .button:active { transform:scale(.985); }
+.button.primary { background:var(--fill); border-color:transparent; color:var(--on-fill); } .button.primary:hover { background:color-mix(in srgb,var(--fill) 88%,#fff); }
+.button.danger { background:var(--bad-fill); border-color:transparent; color:#fff; } .button.quiet { background:none; border-color:transparent; } .button.quiet:hover { background:var(--tint); }
+.button:disabled { opacity:.45; cursor:default; transform:none; }
+.icon { width:20px; height:20px; flex:none; }
+:focus-visible { outline:3px solid color-mix(in srgb,var(--fill) 60%,transparent); outline-offset:2px; }
+input:not([type=checkbox],[type=radio],[type=color],[type=range],[type=file]),select,textarea { width:100%; min-height:44px; padding:9px 12px; border:1px solid var(--line); border-radius:10px; background:var(--card); }
+textarea { min-height:80px; resize:vertical; }
+label.field { display:grid; gap:5px; font-weight:560; font-size:.92rem; } label.field > small,.hint { color:var(--soft); font-weight:400; font-size:.86rem; }
+.check { display:flex; align-items:center; gap:10px; min-height:44px; } .check input { width:22px; height:22px; margin:0; accent-color:var(--fill); flex:none; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:18px; box-shadow:var(--shadow); }
+.note { display:flex; gap:11px; align-items:flex-start; padding:13px 15px; border-radius:13px; background:var(--tint); } .note .icon { margin-top:2px; } .note.warning { background:var(--warn-tint); } .note.warning .icon { color:var(--warn); } .note.error { background:var(--bad-tint); } .note.error .icon { color:var(--bad); }
+dialog { width:min(560px,calc(100vw - 28px)); max-height:calc(100dvh - 28px); padding:0; border:1px solid var(--line); border-radius:20px; background:var(--card); color:var(--text); box-shadow:0 24px 80px #0007; overflow:hidden; }
+dialog::backdrop { background:#0008; } dialog > form,dialog > .sheet { display:grid; gap:16px; padding:22px; max-height:calc(100dvh - 30px); overflow:auto; }
+.actions { display:flex; flex-wrap:wrap; gap:10px; justify-content:flex-end; } .actions.start { justify-content:flex-start; }
+.toast { position:fixed; z-index:50; left:50%; bottom:calc(22px + env(safe-area-inset-bottom)); translate:-50% 0; max-width:min(560px,calc(100vw - 28px)); padding:13px 18px; border-radius:14px; background:light-dark(#22252a,#f0f1f3); color:light-dark(#fff,#111); font-weight:560; box-shadow:0 10px 40px #0005; }
+/* A dialog lies above everything else in the page, so messages move into it while it is open. */
+dialog .toast { position:sticky; bottom:10px; left:auto; translate:none; margin:0 14px 14px; justify-self:center; }
+.toast[data-level=error] { background:var(--bad-fill); color:#fff; }
+.visually-hidden { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+@media (prefers-reduced-motion:reduce) { * { transition:none !important; animation:none !important; } }

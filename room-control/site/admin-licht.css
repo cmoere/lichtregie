@@ -1,0 +1,16 @@
+
+.room-shell{display:none}
+.scene-area{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:7px 0;border-bottom:1px solid var(--line)}.scene-area>.check{flex:1;min-width:150px}
+.scene-level{display:inline-flex;align-items:center;gap:7px;font-size:13px;color:var(--muted)}.scene-level input[type=number]{width:74px!important;min-height:34px!important;padding:5px 8px!important}.scene-level input[type=color]{width:44px!important;height:34px!important;min-height:0!important;padding:3px!important}
+.field label.check,.field .check{color:var(--text);padding:3px 0}.check small{color:var(--muted)}
+.check input{accent-color:#6a9d39;width:18px;height:18px;flex-shrink:0}
+input[type=range]{accent-color:#6a9d39}
+.pair-code{font-size:46px;font-weight:700;letter-spacing:5px;text-align:center;font-variant-numeric:tabular-nums;margin:4px 0}
+.pair-steps{line-height:1.55;font-size:14px;padding-left:20px;margin:16px 0}.pair-steps strong{word-break:break-all}
+.pair-qr{display:flex;align-items:center;gap:14px;margin-top:14px}.pair-qr img{width:128px;height:128px;background:#fff;padding:6px;border-radius:6px}
+.status-row .tag{text-align:right;white-space:normal}
+#toast{z-index:200}
+dialog{width:min(720px,calc(100% - 32px))}
+@media(max-width:760px){.zone-grid{grid-template-columns:1fr}.mobile-nav a.nav-btn{display:none}}
+
+@media(min-width:761px){.layout{grid-template-columns:248px minmax(0,1fr)}.sidebar .nav-btn{white-space:nowrap}}

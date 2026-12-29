@@ -1,6 +1,6 @@
 {
   "name": "lichtregie",
-  "version": "0.43.1",
+  "version": "0.44.0",
   "private": true,
   "productName": "Lichtregie",
   "main": "desktop.cjs",
@@ -20,17 +20,20 @@
     "node": ">=22.16.0"
   },
   "dependencies": {
+    "@peculiar/x509": "^1.14.3",
     "@tesseract.js-data/deu": "^1.0.0",
     "@tesseract.js-data/eng": "^1.0.0",
     "firebase": "13.5.0",
     "jsqr": "1.4.0",
+    "multicast-dns": "^7.2.5",
     "node-llama-cpp": "^3.22.4",
     "pdfjs-dist": "^6.5.438",
     "qrcode": "1.5.4",
     "selfsigned": "5.5.0",
     "serialport": "13.0.0",
     "tesseract.js": "^7.0.0",
-    "usb": "2.19.2"
+    "usb": "2.19.2",
+    "ws": "^8.23.4"
   },
   "devDependencies": {
     "@elgato-stream-deck/webhid": "7.9.0",
@@ -41,6 +44,7 @@
     "esbuild": "0.25.10",
     "lucide": "1.78.0",
     "marked": "^15.0.12",
+    "swagger-ui-dist": "^5.36.0",
     "three": "^0.182.0"
   },
   "build": {

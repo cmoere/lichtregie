@@ -1,0 +1,895 @@
+<!doctype html>
+<html lang="de" data-theme="dark">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1c1c1e"><meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Lichtsteuerung">
+<title>Lichtsteuerung Gemeindesaal</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxOTIgMTkyIj48cmVjdCB3aWR0aD0iMTkyIiBoZWlnaHQ9IjE5MiIgcng9IjMzIiBmaWxsPSIjMjUyNTI3Ii8+PHBhdGggZD0iTTc1IDEzMmg0Mk04MiAxNTNoMjhNNzIgMTE1YTM5IDM5IDAgMSAxIDQ4IDBsLTggMTdIODB6IiBmaWxsPSJub25lIiBzdHJva2U9IiM2YTlkMzkiIHN0cm9rZS13aWR0aD0iMTAiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjwvc3ZnPg==">
+<link rel="apple-touch-icon" href="https://cmoere.github.io/lichtregie/room-control/icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&amp;display=swap">
+<style>
+:root{color-scheme:dark;--bg:#101318;--sidebar:#14171d;--surface:#191d25;--surface2:#20252e;--line:#2b313c;--text:#f2f4f8;--muted:#9aa3b1;--accent:#a9caff;--blue:#8eb8ff;--green:#73d9ac;--amber:#eac383;--red:#ee8d95;--radius:15px;--scale:1}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:16px;min-height:100vh}button,input,select,textarea{font:inherit}button{cursor:pointer;color:inherit;border:0}button:disabled,input:disabled{opacity:.42;cursor:not-allowed}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:3px}a{color:inherit;text-decoration:none}h1,h2,h3,p{margin:0}h1{font-size:clamp(26px,3vw,34px);letter-spacing:-1.1px;font-weight:650}h2{font-size:18px;font-weight:650;letter-spacing:-.3px}h3{font-size:15px;font-weight:650}small,.small{font-size:13px;color:var(--muted)}.muted{color:var(--muted)}.label{font-size:13px;color:var(--muted);font-weight:550}.icon{width:20px;height:20px;display:inline-flex;flex-shrink:0;align-items:center;justify-content:center;vertical-align:middle}.icon svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}.logo{width:38px;height:38px;border-radius:11px;background:#a9caff1b;color:var(--accent);display:grid;place-items:center;flex-shrink:0}.logo .icon{width:23px;height:23px}.brand{display:flex;align-items:center;gap:12px}.brand strong{font-size:17px;letter-spacing:.6px}.brand small{display:block;font-size:11px;letter-spacing:1.6px;margin-top:3px;text-transform:uppercase}.layout{display:grid;grid-template-columns:244px minmax(0,1fr);min-height:100vh}.sidebar{background:var(--sidebar);border-right:1px solid var(--line);position:sticky;top:0;height:100dvh;padding:28px 18px 20px;display:flex;flex-direction:column;justify-content:space-between}.sidebar .brand{margin:0 6px 36px}.nav-label{font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#7e8999;margin:27px 12px 10px}.nav-btn{width:100%;border-radius:8px;display:flex;align-items:center;gap:11px;background:transparent;color:var(--muted);text-align:left;padding:11px 12px;margin:3px 0;font-size:14px;min-height:43px}.nav-btn:hover{background:#242b36;color:var(--text)}.nav-btn.active{background:#27384f;color:#c7ddff;box-shadow:inset 3px 0 0 #9cc2ff;font-weight:600}.sidebar-footer{display:grid;gap:12px}.room-link{display:flex;justify-content:space-between;align-items:center;background:var(--surface2);border:1px solid var(--line);border-radius:11px;padding:13px;font-size:14px}.room-link>span{display:flex;align-items:center;gap:10px}.footer-version{padding:0 7px;display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--muted)}.main{min-width:0}.topbar{height:74px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:16px;padding:0 32px}.crumb{display:flex;gap:10px;align-items:center;font-size:14px;color:var(--muted)}.crumb strong{color:var(--text);font-weight:550}.bar-right{display:flex;align-items:center;gap:14px}.tag{display:inline-flex;align-items:center;gap:7px;border-radius:99px;background:#28303b;padding:6px 10px;font-size:12px;font-weight:600;color:#c1cbd9;white-space:nowrap;line-height:1.25}.tag.green{color:var(--green);background:#19362d}.tag.amber{color:#f2cb91;background:#3a3123}.tag.red{color:var(--red);background:#492b33}.dot{width:7px;height:7px;border-radius:99px;background:currentColor}.avatar{height:35px;width:35px;display:grid;place-items:center;border-radius:50%;background:#293348;color:#c1d6fa;font-weight:600;font-size:13px}.content{max-width:1530px;margin:auto;padding:30px 32px 48px;display:grid;gap:24px}.page-head{display:flex;justify-content:space-between;align-items:end;gap:15px}.page-head p{margin-top:7px;color:var(--muted);font-size:14px;line-height:1.5}.btn{border-radius:9px;padding:10px 15px;display:inline-flex;align-items:center;justify-content:center;gap:8px;font-size:14px;font-weight:600;min-height:40px;background:var(--surface2);border:1px solid var(--line);white-space:nowrap}.btn:hover{filter:brightness(1.13)}.btn.primary{background:#b1d0ff;color:#15243a;border-color:transparent}.btn.danger{background:#41272d;color:#ffabb2;border-color:#61363e}.btn.ghost{background:transparent}.btn.icon-only{padding:9px;min-width:38px}.actions{display:flex;gap:9px;flex-wrap:wrap;align-items:center}.card{border:1px solid var(--line);background:var(--surface);border-radius:var(--radius);padding:21px;min-width:0}.card-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:19px}.card-head p{color:var(--muted);font-size:13px;margin-top:5px}.metric-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}.metric{padding:17px;display:flex;flex-direction:column;gap:11px;min-height:126px}.metric-top{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--muted);font-size:13px}.metric-mark{background:#252d3b;color:var(--blue);width:34px;height:34px;border-radius:9px;display:grid;place-items:center}.metric strong{font-size:20px;font-weight:650;letter-spacing:-.45px;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}.metric small{font-size:12px;line-height:1.4}.dashboard-grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px}.dashboard-grid>.card{min-height:270px}.scene-hero{position:relative;overflow:hidden;padding:22px;border:1px solid #536984;min-height:180px;border-radius:13px;background:radial-gradient(ellipse at 86% 20%,#4270a94f,transparent 58%),linear-gradient(120deg,#223149,#1d2735);display:flex;flex-direction:column;justify-content:space-between;gap:22px}.scene-hero:after{content:"";position:absolute;right:-68px;top:-84px;border:1px solid #b1d0ff21;width:258px;height:258px;border-radius:50%;box-shadow:0 0 0 33px #b1d0ff07,0 0 0 67px #b1d0ff04;pointer-events:none}.scene-hero h2{font-size:24px;letter-spacing:-.6px;margin:9px 0 3px}.scene-hero .big-icon{width:40px;height:40px;color:#b1d0ff}.slider-row{display:flex;align-items:center;gap:14px}.slider-row input{width:100%;flex:1;min-width:0;accent-color:var(--accent)}input[type=range]{height:24px;cursor:pointer}.slider-row strong{font-variant-numeric:tabular-nums;font-size:15px;min-width:45px;text-align:right}.control-line{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:7px}.quick-scenes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-top:16px}.quick{border:1px solid var(--line);background:#20252e;border-radius:9px;padding:12px 8px;display:flex;align-items:center;gap:8px;min-height:48px;text-align:left;font-size:13px;overflow:hidden}.quick .icon{width:18px;height:18px}.quick.current{border-color:#86b0f2;background:#283b53;color:#c9dfff}.control-owner{display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:10px;padding:14px;background:#20252d}.control-owner .metric-mark{width:40px;height:40px}.control-owner strong{display:block;font-size:15px}.control-owner small{display:block;margin-top:4px}.spacer{flex:1}.control-options{display:grid;gap:14px;margin-top:19px}.setting-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 0;border-bottom:1px solid var(--line)}.setting-row:last-child{border:0}.setting-row p{font-size:13px;margin-top:4px;color:var(--muted);line-height:1.4}.toggle{width:42px;height:25px;padding:3px;background:#414955;border-radius:99px;display:flex;align-items:center;flex-shrink:0}.toggle:after{content:"";width:19px;height:19px;border-radius:50%;background:#e5e8ed;transition:transform .15s}.toggle.on{background:#729dec}.toggle.on:after{transform:translateX(17px)}.log-item{display:flex;align-items:center;gap:11px;padding:13px 0;border-bottom:1px solid var(--line)}.log-item:last-child{border:0;padding-bottom:0}.log-item strong{display:block;font-size:14px;font-weight:550}.log-item small{display:block;margin-top:4px}.log-time{font-size:12px;color:var(--muted);margin-left:auto;white-space:nowrap}.status-list{display:grid;gap:0}.status-row{display:flex;align-items:center;justify-content:space-between;padding:15px 0;border-bottom:1px solid var(--line);gap:12px;font-size:14px}.status-row:last-child{border:0}.status-row>span:first-child{display:flex;align-items:center;gap:10px;color:#c5cbd6}.status-row .icon{color:var(--muted)}.notice{display:flex;align-items:center;gap:10px;padding:13px 15px;border:1px solid #45516a;border-radius:10px;background:#212a39;color:#c4d2ec;font-size:14px;line-height:1.45}.notice.warn{background:#352c20;color:#f0d2a0;border-color:#604c30}.notice .icon{flex-shrink:0}.table-wrap{overflow:auto}.table{width:100%;border-collapse:collapse;min-width:660px;text-align:left}.table th{font-size:12px;color:var(--muted);font-weight:600;padding:12px 14px;border-bottom:1px solid var(--line)}.table td{border-bottom:1px solid var(--line);padding:15px 14px;font-size:14px;vertical-align:middle}.table tr:last-child td{border:0}.table tr:hover td{background:#ffffff03}.table td:first-child{white-space:nowrap}.item-title{display:flex;align-items:center;gap:11px}.item-title .metric-mark{width:37px;height:37px}.item-title small{display:block;margin-top:4px}.search{max-width:310px;display:flex;align-items:center;gap:9px;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:8px 11px;color:var(--muted)}.search input{padding:3px!important;border:0!important;background:transparent!important;min-width:0;width:100%;outline:0}.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.field{display:grid;gap:8px;min-width:0}.field>span{font-size:13px;font-weight:600;color:var(--muted)}.field input:not([type=checkbox]),.field select,.field textarea,.search input{min-height:42px;border-radius:8px;background:#11151b;color:var(--text);border:1px solid var(--line);padding:10px 12px;width:100%}.field input[type=color]{height:45px;padding:5px}.field textarea{min-height:84px;resize:vertical}.field.full{grid-column:1/-1}.field label.check{display:flex;align-items:center;gap:10px;font-size:14px}.form-footer{margin-top:22px;display:flex;justify-content:flex-end;gap:10px}.empty{padding:40px 12px;text-align:center;color:var(--muted)}.zone-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.zone-card{display:grid;gap:15px}.zone-card .card-head{margin:0}.zone-card .zone-icon{width:45px;height:45px;background:#30394a;border:1px solid #42506c;border-radius:10px;display:grid;place-items:center;color:#b0d1ff}.zone-card .zone-icon .icon{width:25px;height:25px}.zone-card .swatch{width:23px;height:23px;border:1px solid #fff3;border-radius:6px}.modal-close{margin-left:auto}dialog{border:1px solid #3c4657;border-radius:17px;background:#1a1f28;color:var(--text);width:min(580px,calc(100% - 32px));max-height:calc(100dvh - 40px);padding:25px;box-shadow:0 30px 100px #000a}dialog::backdrop{background:#07090dbb;backdrop-filter:blur(4px)}dialog .card-head{margin-bottom:24px}#toast{position:fixed;bottom:25px;right:25px;max-width:calc(100% - 50px);z-index:20;border:1px solid #526079;background:#2c3546;color:#edf4ff;padding:13px 18px;border-radius:10px;box-shadow:0 10px 40px #0006;opacity:0;transform:translateY(12px);pointer-events:none;transition:.18s;font-size:14px}#toast.show{opacity:1;transform:translateY(0)}.mobile-nav{display:none}.room-shell{max-width:none;min-height:100dvh;margin:auto;padding:32px 44px 25px;display:flex;flex-direction:column;gap:30px}.room-top{display:flex;align-items:center;justify-content:space-between;gap:15px}.room-top .brand strong{font-size:20px;letter-spacing:1px}.room-top .logo{width:44px;height:44px}.room-top-right{display:flex;align-items:center;gap:12px}.room-clock{font-size:23px;font-weight:650;font-variant-numeric:tabular-nums}.room-title{display:flex;align-items:end;justify-content:space-between;gap:15px}.room-title h1{font-size:clamp(30px,5vw,47px);letter-spacing:-1.7px}.room-title p{margin-top:6px;color:var(--muted);font-size:16px}.room-content{display:grid;grid-template-columns:1.65fr 1fr;gap:22px;align-items:start}.room-scenes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}.room-tile{min-height:136px;padding:19px 21px;text-align:left;display:flex;flex-direction:column;justify-content:space-between;gap:18px;position:relative;overflow:hidden;border:1px solid #343b48;border-radius:16px;background:#1a1f28}.room-tile:before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 10% 10%,var(--tile-color,#b2ccff) 0%,transparent 65%);opacity:.055;pointer-events:none}.room-tile:hover{border-color:#677d9c}.room-tile.active{border:1.5px solid #a9caff;background:#253952;box-shadow:0 0 0 1px #a9caff30}.room-tile-top{display:flex;align-items:center;justify-content:space-between}.room-tile .tile-icon{color:var(--tile-color);width:31px;height:31px}.room-tile strong{font-size:20px;font-weight:600;letter-spacing:-.35px}.room-tile small{display:block;margin-top:4px;color:#acb5c5;font-size:13px}.room-tile.active small{color:#b9d6ff}.room-side{display:grid;gap:14px}.room-side .card{padding:23px}.room-active{padding:20px;background:linear-gradient(140deg,#283d58,#1a2535);border:1px solid #536b8e;border-radius:13px;display:grid;gap:18px}.room-active .icon{width:29px;height:29px;color:#bdd8ff}.room-active h2{font-size:25px;margin-top:5px}.room-side input[type=range]{height:35px}.room-zone{display:flex;align-items:center;gap:11px;padding:11px 0;border-bottom:1px solid var(--line);font-size:16px}.room-zone:last-child{border:0}.room-zone .icon{color:#a7b3c5}.room-off{background:#38252c;color:#f7b3b8;border:1px solid #68404a;min-height:62px;border-radius:13px;font-size:18px;font-weight:650;display:flex;align-items:center;justify-content:center;gap:10px}.room-off:hover{background:#4b2e37}.room-footer{margin-top:auto;display:flex;justify-content:space-between;align-items:center;gap:15px;color:var(--muted);font-size:13px;border-top:1px solid var(--line);padding-top:18px;flex-wrap:wrap}.room-footer strong{color:#bdc7d7;font-weight:550}.room-shell.light{--bg:#eef2f8;--surface:#fff;--surface2:#e8edf5;--line:#cbd4e3;--text:#16263b;--muted:#52647e;--accent:#3769ba;color-scheme:light}.room-shell.light .card,.room-shell.light .room-tile{background:#fff;color:#182a44;border-color:#d1dbe9}.room-shell.light .room-tile.active{background:#e0eaff;border-color:#729dec}.room-shell.light .room-tile small{color:#52647e}.room-shell.light .room-active{color:#eef5ff}.room-shell.light .room-title p,.room-shell.light .room-footer{color:#52647e}.room-shell.light .room-clock{color:#182a44}.room-shell.light .room-footer strong{color:#304663}.room-shell.light .room-tile .tile-icon{color:#597cab}body.light-body{background:#eef2f8}.section-title{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;gap:10px}.section-title h2{font-size:19px}.panel-preview{border:1px solid var(--line);border-radius:12px;padding:15px;background:#11151b;display:flex;align-items:center;gap:14px}.panel-preview .icon{width:36px;height:36px;color:var(--blue)}.code-text{font-family:ui-monospace,monospace;font-size:13px;word-break:break-all;color:#c4d5ef}.inline-info{font-size:14px;line-height:1.55;color:var(--muted)}@media(max-width:1100px){.layout{grid-template-columns:211px minmax(0,1fr)}.sidebar{padding:23px 13px}.content{padding:24px}.topbar{padding:0 24px}.metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.dashboard-grid{grid-template-columns:1fr}.dashboard-grid>.card{min-height:auto}.quick-scenes{grid-template-columns:repeat(3,minmax(0,1fr))}.room-shell{padding:24px 28px}.room-content{gap:16px;grid-template-columns:1.35fr 1fr}.room-tile{padding:16px;min-height:126px}}@media(max-width:720px){.layout{display:block}.sidebar{display:none}.mobile-nav{display:flex;overflow:auto;gap:6px;padding:9px 15px;border-bottom:1px solid var(--line);background:var(--sidebar)}.mobile-nav .nav-btn{width:auto;white-space:nowrap;padding:9px;font-size:12px}.mobile-nav .nav-btn .icon{width:16px;height:16px}.topbar{height:60px;padding:0 15px}.crumb{font-size:13px}.bar-right{gap:8px}.avatar{display:none}.content{padding:19px 15px 35px;gap:17px}.page-head{align-items:flex-start;flex-direction:column}.metric-grid{gap:10px}.metric{min-height:112px;padding:13px;gap:8px}.metric strong{font-size:18px}.card{padding:16px}.zone-grid,.form-grid{grid-template-columns:1fr}.room-shell{padding:19px 16px;gap:24px}.room-top .brand strong{font-size:16px}.room-top .brand small{font-size:10px}.room-top .logo{width:35px;height:35px}.room-clock{display:none}.room-content{grid-template-columns:1fr}.room-title{align-items:start}.room-title h1{font-size:32px}.room-title p{font-size:14px}.room-tile{min-height:116px;padding:15px}.room-tile strong{font-size:17px}.room-top-right{gap:6px}.room-top-right .tag{font-size:11px}.room-side .card{padding:18px}.room-footer{font-size:12px}.search{max-width:100%}.quick-scenes{grid-template-columns:repeat(2,minmax(0,1fr))}.room-title .tag{display:none}}@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.link-btn{background:transparent;color:inherit;padding:0;text-decoration:underline;font-size:inherit}.room-zone .toggle{position:relative;touch-action:manipulation}.room-zone .toggle:before{content:"";position:absolute;inset:-10px -8px}.room-shell .room-tile,.room-off{touch-action:manipulation}form>.card-head:not(:first-child){margin-top:27px}.room-shell.light .link-btn{color:#304663}@media (min-width:721px) and (max-width:900px) and (orientation:portrait){.room-content{grid-template-columns:1fr}.room-tile{min-height:110px}.room-side{grid-template-columns:1fr 1fr}.room-off{grid-column:1/-1}}
+
+
+/* PGB Light – kompakte Bedienoberfläche, einheitliche Design-Tokens */
+:root{color-scheme:dark;--bg:#1c1c1e;--sidebar:#232325;--surface:#252527;--surface2:#303032;--line:#404043;--text:#f5f5f7;--muted:#aeaeb2;--accent:#6a9d39;--blue:#8ebc61;--green:#a4d47b;--amber:#eab35b;--red:#ff7772;--radius:7px;--select:#35482a;--input:#202022;--accent-text:#d4ebc2;--accent-border:#6a9d39}
+:root[data-theme="light"]{color-scheme:light;--bg:#f2f2f4;--sidebar:#e8e8eb;--surface:#fff;--surface2:#f3f3f5;--line:#d5d5d9;--text:#1d1d1f;--muted:#636366;--accent:#6a9d39;--blue:#527d2d;--green:#3e7425;--amber:#98610a;--red:#b72f2b;--select:#e1ecd7;--input:#fff;--accent-text:#32591d;--accent-border:#6a9d39}
+body{background:var(--bg);color:var(--text);font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:15px}
+.material-symbols-outlined{font-family:"Material Symbols Outlined";font-weight:400;font-style:normal;font-size:inherit;line-height:1;letter-spacing:normal;text-transform:none;white-space:nowrap;word-wrap:normal;direction:ltr;-webkit-font-feature-settings:"liga";font-feature-settings:"liga";-webkit-font-smoothing:antialiased;font-variation-settings:"FILL" 0,"wght" 400,"GRAD" 0,"opsz" 24;display:none}
+.icon .material-symbols-outlined{font-size:inherit;width:100%;height:100%;line-height:1;align-items:center;justify-content:center}.material-ready .icon .material-symbols-outlined{display:flex}.material-ready .icon svg{display:none}.icon{font-size:20px}.logo .icon,.metric-mark .icon{font-size:20px}.room-tile .icon{font-size:30px}
+body.light-body{background:var(--bg)}.layout{grid-template-columns:224px minmax(0,1fr);padding-bottom:29px}.sidebar{padding:18px 12px 12px;height:calc(100dvh - 29px);background:var(--sidebar)}.sidebar .brand{margin:0 6px 26px}.logo{background:var(--select);color:var(--blue);border-radius:8px;width:34px;height:34px}.brand{gap:9px}.brand strong{font-size:15px;letter-spacing:0;font-weight:650}.brand small{font-size:11px;letter-spacing:0;text-transform:none;margin-top:3px}.nav-label{font-size:12px;letter-spacing:0;text-transform:none;margin:18px 12px 7px}.nav-btn{min-height:37px;border-radius:5px;padding:8px 10px;margin:2px 0;font-size:14px;color:var(--text);gap:10px}.nav-btn .icon{color:var(--muted);font-size:18px;width:18px;height:18px}.nav-btn.active{background:var(--select);box-shadow:none;color:var(--accent-text);font-weight:600}.nav-btn.active .icon{color:var(--blue)}.nav-btn:hover{background:var(--surface2);color:var(--text)}.room-link{background:var(--surface);border-radius:6px;padding:10px 11px}.sidebar-footer{gap:9px}.footer-version{font-size:11px}.topbar{height:53px;padding:0 22px;background:var(--surface);gap:10px}.crumb{font-size:13px;gap:6px}.crumb .icon{font-size:17px;width:17px;height:17px}.bar-right{gap:10px}.avatar{display:none}.tag{border-radius:4px;padding:5px 7px;background:var(--surface2);color:var(--muted);font-size:12px;font-weight:550;line-height:1.2}.tag.green{color:var(--green);background:transparent}.tag.amber{color:var(--amber);background:transparent}.tag.red{color:var(--red);background:transparent}.tag .dot{width:7px;height:7px}.content{max-width:1600px;margin:0 auto;padding:22px 24px 32px;gap:16px}.page-head{align-items:center}.page-head h1{font-size:26px;font-weight:650;letter-spacing:-.65px}.page-head p{font-size:14px;margin-top:4px}.btn{min-height:34px;padding:7px 11px;border-radius:5px;background:var(--surface2);border:1px solid var(--line);font-size:13px;font-weight:550;color:var(--text)}.btn .icon{font-size:17px;width:17px;height:17px}.btn.primary{background:#6a9d39;border-color:#6a9d39;color:#102008;font-weight:650}.btn.danger{background:transparent;color:var(--red);border-color:var(--red)}.btn:hover{filter:none;background:var(--select);color:var(--text)}.btn.primary:hover{background:#7dab4c;color:#102008}.btn.icon-only{min-width:32px;padding:7px}.card{border-radius:7px;padding:16px;background:var(--surface);border:1px solid var(--line)}.card-head{margin-bottom:13px;gap:9px}.card-head h2,h2{font-size:16px;letter-spacing:-.2px;font-weight:650}.card-head p{font-size:12px;margin-top:3px}.metric-grid{gap:0;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--line);border-radius:7px;overflow:hidden;background:var(--surface)}.metric-grid .metric{border:0;border-right:1px solid var(--line);border-radius:0;padding:13px 15px;min-height:84px;gap:5px}.metric-grid .metric:last-child{border-right:0}.metric strong{font-size:18px;line-height:1.15;letter-spacing:-.3px}.metric-top{font-size:12px}.metric-mark{width:27px;height:27px;border-radius:4px;background:var(--surface2);color:var(--blue)}.metric small{font-size:12px}.metric-grid .metric-mark{width:23px;height:23px;background:transparent}.metric-mark .icon{width:18px;height:18px;font-size:18px}.dashboard-grid{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:12px}.dashboard-grid>.card{min-height:0}.scene-hero{position:static;min-height:0;background:var(--bg);border:1px solid var(--line);border-radius:5px;padding:16px;gap:14px}.scene-hero:after{display:none}.scene-hero h2{font-size:22px;letter-spacing:-.3px;margin:4px 0}.scene-hero .big-icon{width:34px;height:34px;color:var(--blue);font-size:32px}.quick-scenes{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:12px}.quick{border-radius:5px;padding:11px 9px;min-height:42px;background:var(--surface2);font-size:13px}.quick.current{background:var(--select);border-color:var(--accent-border);color:var(--accent-text);font-weight:600}.control-owner{background:var(--bg);border:1px solid var(--line);border-radius:5px;padding:10px}.control-owner .metric-mark{width:34px;height:34px}.control-options{margin-top:7px;gap:0}.setting-row{padding:12px 0}.setting-row p{font-size:12px}.toggle{width:41px;height:24px;padding:3px;background:#737378}.toggle:after{width:18px;height:18px;background:#fff}.toggle.on{background:#6a9d39}.toggle.on:after{transform:translateX(17px)}.log-item{padding:10px 0}.status-row{padding:11px 0}.status-row>span:first-child{color:var(--text)}.status-row .icon{color:var(--muted)}.notice{border-radius:5px;border:1px solid var(--line);background:var(--surface);color:var(--muted);padding:10px 12px;font-size:13px}.notice.warn{background:var(--surface2);border:1px solid var(--amber);color:var(--amber)}.table th{font-size:12px;padding:9px 11px;background:var(--surface2);color:var(--muted)}.table td{padding:10px 11px;font-size:14px}.table tr:hover td{background:var(--surface2)}.item-title .metric-mark{width:32px;height:32px}.search,.field input:not([type=checkbox]),.field select,.field textarea,.search input{color:var(--text);background:var(--input);border-color:var(--line);border-radius:5px}.field input:not([type=checkbox]),.field select,.field textarea{min-height:37px;padding:8px 10px}.zone-grid{gap:12px}.zone-card .zone-icon{background:var(--select);color:var(--blue);border:1px solid var(--line);border-radius:6px}.panel-preview{background:var(--bg);border-color:var(--line);border-radius:5px}.code-text{color:var(--text)}.form-grid{gap:14px}dialog{border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:10px;padding:22px;box-shadow:0 15px 50px #0005}dialog::backdrop{background:#0007;backdrop-filter:none}#toast{background:var(--surface);border-color:var(--line);color:var(--text);border-radius:6px;box-shadow:0 8px 25px #0003}.admin-statusbar{position:fixed;bottom:0;left:0;right:0;height:29px;background:var(--sidebar);border-top:1px solid var(--line);display:flex;align-items:center;gap:11px;padding:0 15px;font-size:11px;color:var(--muted);z-index:5}.admin-statusbar .tag{font-size:11px;padding:0}.admin-statusbar span:last-child{margin-left:auto}.room-shell{max-width:none;padding:24px 34px 18px;gap:22px;min-height:100dvh}.room-top{padding:0 0 15px;border-bottom:1px solid var(--line)}.room-top .logo{width:37px;height:37px;background:var(--select);border-radius:7px}.room-top .brand strong{font-size:17px;letter-spacing:0}.room-top .brand small{font-size:12px;letter-spacing:0;text-transform:none;color:var(--muted)}.room-top-right{gap:17px}.room-clock{font-size:23px;font-weight:550;letter-spacing:-.5px}.room-title{align-items:center}.room-title h1{font-size:clamp(29px,4vw,36px);letter-spacing:-.7px;font-weight:650}.room-title p{font-size:14px;margin-top:5px}.room-content{display:flex;flex-direction:column;gap:20px;align-items:stretch}.section-title{margin:0 0 11px}.section-title h2{font-size:16px;font-weight:650}.room-scenes{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.room-tile{min-height:116px;padding:14px 15px;border-radius:7px;background:var(--surface);border-color:var(--line);gap:15px;justify-content:space-between;color:var(--text);text-align:left}.room-tile:before{display:none}.room-tile:hover{border-color:var(--accent)}.room-tile.active{background:var(--select);border:2px solid var(--accent-border);box-shadow:none;padding:13px 14px}.room-tile .tile-icon{color:var(--muted);font-size:28px;width:29px;height:29px}.room-tile.active .tile-icon{color:var(--blue)}.room-tile strong{font-size:18px;line-height:1.25;letter-spacing:-.25px}.room-tile small{font-size:12px;color:var(--muted);line-height:1.35;margin-top:5px}.room-tile.active small{color:var(--muted)}.room-tile.active .tag{color:var(--accent-text);font-size:12px;font-weight:600;background:none;padding:0}.room-tile .active-check{display:flex;align-items:center;gap:4px;color:var(--accent-text);font-size:12px;font-weight:600}.room-tile .active-check .icon{width:18px;height:18px;font-size:18px}.room-side{display:grid;grid-template-columns:1.15fr 1fr;gap:10px}.room-side .card{padding:16px 18px}.room-side .card-head{margin-bottom:12px}.room-active{background:transparent;border:0;border-radius:0;padding:0;gap:12px}.room-active .icon{color:var(--blue);font-size:25px;width:25px;height:25px}.room-active h2{font-size:21px;color:var(--text);font-weight:650;margin:3px 0 0;letter-spacing:-.2px}.room-active .small{color:var(--muted)}.room-side input[type=range]{accent-color:#6a9d39;height:34px}.room-side .slider-row strong{font-size:22px;min-width:60px;font-weight:650}.room-zone{font-size:16px;padding:10px 0;min-height:45px;border-color:var(--line)}.room-zone .icon{color:var(--muted);font-size:20px}.room-zone .zone-level{color:var(--muted);font-variant-numeric:tabular-nums;font-size:13px;min-width:33px;text-align:right}.room-zone .toggle{width:48px;height:28px}.room-zone .toggle:after{width:22px;height:22px}.room-zone .toggle.on:after{transform:translateX(20px)}.room-off{grid-column:1/-1;background:var(--surface);color:var(--red);border:1px solid var(--line);border-radius:6px;min-height:55px;gap:9px;font-size:17px;font-weight:600;justify-content:center}.room-off:hover{background:var(--surface2);border-color:var(--red)}.room-footer{margin-top:auto;padding-top:12px;gap:8px;color:var(--muted);font-size:12px}.room-footer strong{color:var(--text);font-weight:500}.room-footer .connection-note{display:flex;align-items:center;gap:7px}.room-footer .icon{width:16px;height:16px;font-size:16px}.room-shell .room-tile:disabled{opacity:.55}.room-shell .room-off:disabled{opacity:.45}.room-content>.notice{margin:0}.theme-btn{background:transparent;border:0;color:var(--muted);padding:6px;display:inline-flex;align-items:center;gap:5px;font-size:12px}.theme-btn:hover{color:var(--text)}.theme-btn .icon{font-size:18px;width:18px;height:18px}.network-label{display:flex;align-items:center;gap:6px}.network-label .icon{font-size:16px;width:16px;height:16px}.room-shell.light .card,.room-shell.light .room-tile{background:var(--surface);color:var(--text);border-color:var(--line)}.room-shell.light .room-tile.active{background:var(--select);border-color:var(--accent-border)}.room-shell.light .room-tile small,.room-shell.light .room-title p,.room-shell.light .room-footer{color:var(--muted)}.room-shell.light .room-active,.room-shell.light .room-clock,.room-shell.light .room-footer strong{color:var(--text)}.room-shell.light .room-tile .tile-icon{color:var(--muted)}.room-shell.light .room-tile.active .tile-icon{color:var(--blue)}
+@media(max-width:1120px){.layout{grid-template-columns:202px minmax(0,1fr)}.content{padding:18px}.sidebar{padding:16px 9px}.topbar{padding:0 16px}.metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.metric-grid .metric:nth-child(2){border-right:0}.metric-grid .metric:nth-child(-n+2){border-bottom:1px solid var(--line)}.dashboard-grid{grid-template-columns:1fr}.room-shell{padding:22px 25px 16px;gap:19px}.room-tile{min-height:105px;padding:12px}.room-tile.active{padding:11px}.room-tile strong{font-size:16px}.room-content{gap:16px}}
+@media(max-width:760px){.layout{display:block}.sidebar{display:none}.topbar{height:51px;padding:0 13px}.mobile-nav{background:var(--sidebar);gap:3px;padding:6px 10px}.mobile-nav .nav-btn{font-size:12px;padding:7px}.content{padding:15px 12px 38px;gap:12px}.page-head h1{font-size:23px}.page-head{align-items:flex-start}.card{padding:13px}.metric-grid .metric{min-height:80px;padding:10px}.room-shell{padding:17px 15px;gap:18px}.room-top{padding-bottom:12px}.room-top-right{gap:8px}.room-clock{display:none}.room-scenes{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.room-side{grid-template-columns:1fr}.room-tile{min-height:105px}.room-title h1{font-size:28px}.room-side .card{padding:13px 15px}.room-footer{font-size:11px}.theme-btn span.theme-caption{display:none}}
+@media(min-width:761px) and (max-width:900px) and (orientation:portrait){.room-scenes{grid-template-columns:repeat(3,minmax(0,1fr))}.room-side{grid-template-columns:1fr 1fr}}
+@media(orientation:landscape) and (max-height:680px) and (min-width:761px){.room-shell{padding:12px 22px;gap:12px}.room-top{padding-bottom:9px}.room-title h1{font-size:26px}.room-title p{font-size:12px}.room-content{gap:10px}.room-tile{min-height:84px;padding:9px;gap:8px}.room-tile.active{padding:8px}.room-tile .tile-icon{font-size:24px;width:24px;height:24px}.room-tile strong{font-size:15px}.room-tile small{font-size:11px;line-height:1.2;margin-top:3px}.room-side .card{padding:10px 13px}.room-zone{min-height:36px;padding:6px 0;font-size:14px}.room-off{min-height:44px}.room-footer{padding-top:8px}}
+
+.quick .icon{color:var(--blue)}.quick.current .icon{color:var(--accent-text)}.admin-statusbar>span:last-child{margin-left:auto}.admin-statusbar .tag>span{margin:0}.room-title .tag{font-size:13px}
+
+/* V3 – Original-Gemeindelogo, Datum/Uhrzeit, Bedienprotokoll und optionale Dimmung */
+.church-brand{display:flex;align-items:center;gap:12px;min-width:0}
+.church-brand .church-logo{display:block;width:151px;max-width:28vw;height:auto;object-fit:contain;flex-shrink:0}
+.sidebar .church-brand{display:flex;align-items:flex-start;flex-direction:column;gap:9px;padding:2px 6px}
+.sidebar .church-brand .church-logo{width:142px;max-width:100%}
+.sidebar .church-brand strong{font-size:15px;letter-spacing:0;font-weight:650}
+.sidebar .church-brand small{display:block;color:var(--muted);font-size:12px}
+.room-top .church-brand strong{font-size:16px;letter-spacing:0;font-weight:650}
+.room-top .church-brand small{display:block;color:var(--muted);font-size:12px;margin-top:3px}
+.room-clock{display:flex;flex-direction:column;align-items:flex-end;line-height:1.15;gap:4px;white-space:nowrap;color:var(--text);font-variant-numeric:tabular-nums}
+.room-clock #clock{font-size:26px;font-weight:650;letter-spacing:-.4px}
+.room-clock #calendar-date{font-size:12px;font-weight:500;letter-spacing:0;color:var(--muted)}
+.audit-time{font-variant-numeric:tabular-nums;white-space:nowrap}
+.audit-kind{display:block;font-size:12px;margin-top:3px;color:var(--muted)}
+.audit-pagination{display:flex;align-items:center;justify-content:space-between;padding-top:12px;gap:10px}
+.audit-table td{vertical-align:middle}
+.sensor-config{border-top:1px solid var(--line);margin-top:22px;padding-top:18px}
+.sensor-video{position:fixed;left:-100px;top:-100px;width:2px;height:2px;opacity:.001;pointer-events:none}
+#screen-status{color:var(--muted);font-size:12px}
+#screen-status:empty{display:none}
+#screen-dimmer{position:fixed;inset:0;z-index:90;pointer-events:none;opacity:0;border:0;border-radius:0;display:grid;place-items:end center;padding:22px 10px 24px;transition:opacity .32s ease;visibility:hidden;background:rgba(0,0,0,var(--dim-opacity,.78));color:#d1d1d1;font-size:12px;touch-action:manipulation}
+#screen-dimmer.dimmed{opacity:1;pointer-events:auto;visibility:visible}
+#screen-dimmer span{background:#0005;border-radius:4px;padding:6px 9px}
+.room-footer{align-items:center}
+@media(max-width:760px){.room-top .church-brand .church-logo{width:118px;max-width:30vw}.room-clock{display:flex}.room-clock #clock{font-size:19px}.room-clock #calendar-date{font-size:10px}.room-top-right{gap:7px}.room-top .church-brand small{display:none}.room-top .church-brand strong{font-size:13px}.church-brand{gap:8px}.room-top-right>.tag{font-size:10px;padding:4px 3px}}
+@media(max-width:400px){.room-top .church-brand strong{display:none}.room-top .church-brand .church-logo{width:110px}.room-top-right{gap:4px}.room-clock #clock{font-size:16px}.room-clock #calendar-date{font-size:10px}}
+@media(prefers-reduced-motion:reduce){#screen-dimmer{transition:none}}
+
+/* Kalendersteuerung: visuelle Dimmung, unabhängig von DMX */
+#calendar-status{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+#calendar-status:empty{display:none}
+
+/* Klarer Touch-Betrieb und auffällige Sperrhinweise */
+.room-shell .room-title h1{font-size:clamp(27px,3.8vw,42px);line-height:1.13;letter-spacing:-.7px;font-weight:700}
+.room-shell .room-top .church-logo{width:clamp(130px,17vw,195px);height:auto;max-height:62px;object-fit:contain}
+.room-shell .room-top .room-clock{display:flex;flex-direction:column;align-items:flex-end;white-space:nowrap}
+.room-shell .room-title{align-items:center;gap:12px;flex-wrap:wrap}
+.room-block{display:flex;align-items:center;gap:clamp(15px,3vw,30px);padding:clamp(22px,3.5vw,36px);border:2px solid #d1852d;background:#fff2dc;color:#663c08;border-radius:10px;min-height:145px}
+.room-block.foh{background:#e8effb;border-color:#587cad;color:#214569}.room-block.locked{background:#fce8e7;border-color:#bc5556;color:#872b30}
+html[data-theme=dark] .room-block{background:#362a1a;color:#ffdcaa;border-color:#b77c36}
+html[data-theme=dark] .room-block.foh{background:#1b2b42;color:#c3ddff;border-color:#6f96c9}html[data-theme=dark] .room-block.locked{background:#391f24;color:#ffbfc0;border-color:#b66067}
+.room-block>.icon{flex:0 0 auto;font-size:clamp(44px,6vw,68px);width:clamp(44px,6vw,68px);height:clamp(44px,6vw,68px)}
+.room-block h2{font-size:clamp(23px,3.5vw,36px);font-weight:700;line-height:1.16;letter-spacing:-.4px;margin-bottom:8px}.room-block p{font-size:clamp(16px,2.1vw,22px);line-height:1.4;max-width:950px}
+.room-unavailable{opacity:.64}.room-unavailable :disabled{opacity:.7}.room-tile{min-height:132px;padding:17px}.room-tile.active{padding:16px}.room-tile strong{font-size:clamp(17px,2vw,22px);line-height:1.22}.room-tile small{font-size:clamp(12px,1.35vw,15px);line-height:1.3}.room-off{min-height:64px;font-size:18px}.room-zone{min-height:51px}
+.room-footer{margin-top:auto;display:flex;flex-direction:column;align-items:stretch;gap:10px}.room-footer-info{display:flex;gap:12px;flex-wrap:wrap;justify-content:space-between;font-size:12px;color:var(--muted)}.room-footer-info span:empty{display:none}.room-controls{display:flex;align-items:center;justify-content:flex-end;gap:12px;flex-wrap:wrap}.room-segment{display:flex;gap:3px;border:1px solid var(--line);padding:3px;border-radius:9px;background:var(--surface)}.room-option{display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:8px 13px;border-radius:6px;background:transparent;color:var(--text);font-size:14px;font-weight:600;white-space:nowrap}.room-option.chosen{background:#6a9d39;color:#13250a;box-shadow:none}.room-option .icon{width:20px;height:20px;font-size:20px}.flag{width:25px;height:17px;border-radius:2px;box-shadow:0 0 0 1px #0002;flex-shrink:0}
+@media(max-width:760px){.room-shell .room-clock span:first-child{font-size:22px}.room-shell .room-clock span:last-child{font-size:11px}.room-shell .room-title h1{font-size:28px}.room-tile{min-height:110px;padding:12px}.room-tile.active{padding:11px}.room-controls{justify-content:space-between;gap:7px}.room-option{padding:8px 9px}.room-block{min-height:130px;padding:18px}.room-block h2{font-size:25px}}
+@media(orientation:landscape) and (max-height:680px) and (min-width:761px){.room-tile{min-height:95px;padding:10px}.room-tile.active{padding:9px}.room-tile strong{font-size:17px}.room-block{min-height:100px;padding:18px}.room-block h2{font-size:26px}.room-block p{font-size:16px}.room-off{min-height:50px}.room-zone{min-height:42px}.room-footer{gap:5px}}
+
+
+/* Symbole ohne sichtbare Beschriftung. Die vollständigen Namen bleiben für VoiceOver verfügbar. */
+.room-controls{justify-content:flex-end;gap:12px}
+.room-option{width:54px;height:50px;min-width:50px;min-height:48px;padding:0}
+.room-option .icon{width:25px;height:25px;font-size:25px}
+.room-option .flag{width:29px;height:20px}
+.room-option.room-speech{border:1px solid var(--line);background:var(--surface);border-radius:8px}
+.room-option.room-speech.chosen{background:#6a9d39;border-color:#6a9d39;color:#13250a}
+@media(max-width:760px){.room-controls{justify-content:flex-end;gap:8px}.room-option{width:45px;height:46px;min-width:44px;min-height:44px;padding:0}}
+
+
+/* Symmetrischer Kopf: Logo links, Titel exakt mittig, Datum/Uhrzeit rechts. */
+.room-shell .room-top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr) minmax(0,1fr);align-items:center;gap:12px}
+.room-shell .room-top .church-brand{justify-self:start;min-width:0}
+.room-shell .room-top .church-logo{width:clamp(110px,15vw,190px);max-width:100%;height:auto}
+.room-shell .room-top-right{justify-self:end;min-width:0}
+.room-heading{margin:0;text-align:center;font-size:clamp(22px,2.7vw,35px);line-height:1.13;font-weight:650;letter-spacing:-.7px;overflow-wrap:normal}
+.room-ready{display:flex;justify-content:flex-end;align-items:center;min-height:23px}
+.room-ready .tag{font-size:12px}
+.room-version{display:block;text-align:center;align-self:center;font-size:10px;font-weight:400;line-height:1.2;color:var(--muted);letter-spacing:.1px}
+#screen-dimmer{touch-action:none}
+#screen-dimmer.waking{opacity:0!important;visibility:visible!important;pointer-events:auto!important;transition:none!important}
+@media(max-width:760px){.room-shell .room-top{grid-template-columns:minmax(0,1fr) minmax(0,1.9fr) minmax(0,1fr);gap:8px}.room-heading{font-size:clamp(15px,3vw,23px);letter-spacing:-.2px}.room-shell .room-top .church-logo{width:100%;max-width:110px}.room-shell .room-clock span:first-child{font-size:clamp(14px,3vw,21px)}.room-shell .room-clock span:last-child{font-size:clamp(8px,1.5vw,10px);white-space:normal;text-align:right}.room-ready{min-height:19px}}
+
+
+/* Wand-iPad: volle nutzbare Fensterbreite, ohne Zentrierung oder feste Maximalbreite. */
+.room-shell{
+ width:100%;max-width:none;margin:0;
+ padding-left:12px;padding-right:12px;
+ padding-left:max(12px,env(safe-area-inset-left,0px));
+ padding-right:max(12px,env(safe-area-inset-right,0px));
+}
+.room-shell .room-top,.room-shell .room-content,.room-shell .room-footer,.room-shell .room-block{
+ width:100%;min-width:0;max-width:none;
+}
+.room-shell .room-content>*,.room-shell .room-scenes,.room-shell .room-side,.room-shell .room-tile,.room-shell .room-side .card{min-width:0}
+.room-shell .room-scenes{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.room-shell .room-side{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:12px}
+.room-shell .room-tile strong,.room-shell .room-tile small{overflow-wrap:anywhere}
+@media(min-width:1500px){.room-shell .room-scenes{grid-template-columns:repeat(5,minmax(0,1fr))}}
+@media(min-width:1800px){.room-shell .room-scenes{grid-template-columns:repeat(6,minmax(0,1fr))}}
+@media(max-width:1023px){.room-shell .room-scenes{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:700px){.room-shell .room-scenes{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.room-shell .room-side{grid-template-columns:minmax(0,1fr);gap:8px}}
+@media(max-width:380px){.room-shell{padding-left:max(8px,env(safe-area-inset-left,0px));padding-right:max(8px,env(safe-area-inset-right,0px))}}
+/* iPad-Seite: große Bedienelemente, keine Verläufe, keine Übergänge ohne Zweck */
+.room-shell .room-tile,.room-shell .room-off,.room-shell .toggle,.room-shell .room-option{-webkit-tap-highlight-color:transparent}
+html,body{overscroll-behavior:none;-webkit-text-size-adjust:100%}
+body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+input,textarea{-webkit-user-select:text;user-select:text}
+.room-shell{padding-top:max(14px,env(safe-area-inset-top,0px));padding-bottom:max(12px,env(safe-area-inset-bottom,0px))}
+.room-tile>span{display:block}.room-tile .room-tile-top{display:flex;min-height:30px}
+.room-now{display:flex;align-items:center;gap:12px}.room-level{font-size:26px}
+.room-side input[type=range]{-webkit-appearance:none;appearance:none;height:52px;background:transparent;touch-action:none}
+.room-side input[type=range]::-webkit-slider-runnable-track{height:14px;border-radius:7px;background:var(--surface2);border:1px solid var(--line)}
+.room-side input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:38px;height:38px;margin-top:-13px;border-radius:50%;background:#6a9d39;border:3px solid var(--surface);box-shadow:0 0 0 1px var(--line)}
+.room-side input[type=range]:disabled::-webkit-slider-thumb{background:var(--muted)}
+.room-shell .toggle{width:64px;height:36px;padding:3px}.room-shell .toggle:after{width:30px;height:30px}.room-shell .toggle.on:after{transform:translateX(28px)}
+.room-shell .room-zone{min-height:58px;font-size:18px}.room-shell .room-zone .zone-level{font-size:15px;min-width:52px}
+.room-timer{border-top:1px solid var(--line);margin-top:8px;padding-top:12px}.room-timer .btn{min-height:44px;padding:9px 16px;font-size:15px}
+.room-tint{width:44px;height:44px;border-radius:50%;background:transparent;display:grid;place-items:center;padding:0}.room-tint i,.room-tones i{display:block;width:28px;height:28px;border-radius:50%;border:2px solid var(--line)}
+.room-shell .room-off{min-height:76px;font-size:21px;border:2px solid var(--red)}
+.room-block.connecting{background:var(--surface);color:var(--text);border-color:var(--line)}html[data-theme=dark] .room-block.connecting{background:var(--surface);color:var(--text);border-color:var(--line)}
+.room-block{min-height:200px}.room-block h2{font-size:clamp(28px,4.4vw,48px)}.room-block p{font-size:clamp(18px,2.3vw,26px)}
+.room-setup{margin-top:18px;min-height:48px;font-size:17px;padding:10px 22px}
+.room-unavailable{opacity:1}.room-unavailable section,.room-unavailable .room-off{opacity:.45}.room-unavailable :disabled{opacity:1}
+.room-shell .notice{font-size:17px;color:var(--text);border-color:var(--line);padding:14px 16px}
+.room-shell .empty{font-size:17px}
+dialog{width:min(640px,calc(100% - 32px))}dialog .card-head h2{font-size:24px}dialog .btn{min-height:52px;font-size:17px;padding:12px 20px}dialog .btn.icon-only{min-width:52px}.room-question{font-size:18px}
+dialog .btn.danger{background:#b72f2b;border-color:#b72f2b;color:#fff}
+.room-choices{display:grid;grid-template-columns:1fr 1fr;gap:10px}.room-tones{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.room-tones button{display:flex;align-items:center;gap:10px;min-height:56px;padding:8px 12px;border-radius:6px;background:var(--surface2);border:1px solid var(--line);font-size:16px}
+.room-setup-form{margin-top:14px}.room-setup-form details{margin-top:12px}.room-setup-form summary,.sensor-config summary{cursor:pointer;padding:8px 0;color:var(--muted)}.room-setup-form input[name=code]{font-size:26px;letter-spacing:3px;font-variant-numeric:tabular-nums}
+#toast{font-size:17px;padding:14px 20px;top:max(18px,env(safe-area-inset-top,0px));bottom:auto;left:50%;right:auto;width:max-content;max-width:min(560px,calc(100% - 40px));transform:translate(-50%,-12px);border-color:#6a9d39}#toast.show{transform:translate(-50%,0)}
+@media(max-width:700px){.room-choices{grid-template-columns:1fr}.room-block{min-height:150px}}
+@media(orientation:landscape) and (min-width:1000px){.room-shell .room-content{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(330px,1fr);align-items:start}.room-shell .room-side{grid-template-columns:minmax(0,1fr)}.room-shell .room-scenes{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(orientation:landscape) and (min-width:1500px){.room-shell .room-scenes{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+.section-title .tag{font-size:14px;padding:0}
+@media(orientation:landscape) and (min-width:1000px){.room-shell{gap:16px}.room-shell .room-content{gap:16px}.room-shell .room-footer{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:14px}.room-shell .room-footer-info{justify-content:flex-start;gap:4px 16px}.room-shell .room-version{grid-column:2;grid-row:1}.room-shell .room-controls{grid-column:3}
+.room-shell .room-side{gap:10px}.room-shell .room-side .card{padding:13px 18px}.room-shell .room-side .card-head{margin-bottom:6px}}
+@media(orientation:landscape) and (min-width:1000px) and (max-height:900px){.room-shell .room-zone{min-height:50px;padding:6px 0}.room-tile{min-height:118px;gap:10px}.room-shell .room-off{min-height:64px}.room-shell .room-top{padding-bottom:10px}.room-side input[type=range]{height:44px}}
+@media(orientation:landscape) and (min-width:1000px) and (max-height:790px){.room-tile{min-height:104px;padding:13px}.room-tile.active{padding:12px}.room-shell .room-active h2{font-size:19px}.room-shell .room-zone{min-height:45px}}
+</style>
+</head>
+<body><div id="app"></div><div id="toast" role="status" aria-live="polite"></div><dialog id="modal"></dialog><noscript>Bitte JavaScript einschalten.</noscript>
+<script>
+"use strict";
+/* Lichtsteuerung Gemeindesaal: Oberfläche für das fest installierte iPad.
+   Spricht nur mit der REST-API von PGB Light Room Control (Raspberry Pi) und sendet selbst kein DMX.
+   Einrichtung: Adresse mit ?setup=1 öffnen und den Code aus der Verwaltung eintragen. */
+const view="room",$=s=>document.querySelector(s),root=$("#app"),modal=$("#modal");
+const keep={
+ get(key){try{return localStorage.getItem(key)}catch{return null}},
+ set(key,value){try{localStorage.setItem(key,value);return true}catch{return false}},
+ remove(key){try{localStorage.removeItem(key)}catch{}},
+ json(key,empty){try{return JSON.parse(localStorage.getItem(key)||"null")??empty}catch{return empty}}
+};
+const paths={speaker:'<path d="M3 9v6h4l5 4V5L7 9H3Z"/><path d="M15 8a6 6 0 0 1 0 8m2-11a10 10 0 0 1 0 14"/>',"speaker-off":'<path d="M3 9v6h4l5 4V5L7 9H3Z"/><path d="m16 9 5 6m0-6-5 6"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.93 4.93l2.12 2.12M16.95 16.95l2.12 2.12M4.93 19.07l2.12-2.12M16.95 7.05l2.12-2.12"/>',grid:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',layers:'<path d="m12 2 10 5-10 5L2 7l10-5ZM2 12l10 5 10-5M2 17l10 5 10-5"/>',zones:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 12h18M12 3v18"/>',tablet:'<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M11 18h2"/>',settings:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/><circle cx="12" cy="12" r="8"/>',activity:'<path d="M2 12h5l3-7 4 14 3-7h5"/>',server:'<rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h.01M7 17.5h.01M10 6.5h7M10 17.5h7"/>',network:'<rect x="8" y="2" width="8" height="5" rx="1"/><rect x="2" y="17" width="7" height="5" rx="1"/><rect x="15" y="17" width="7" height="5" rx="1"/><path d="M12 7v5M5.5 17v-5h13v5"/>',monitor:'<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>',lock:'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/>',unlock:'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0M12 14v3"/>',sparkles:'<path d="m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5L12 3ZM20 2v4M18 4h4"/>',book:'<path d="M12 6c-3-3-6-4-10-3v15c4-1 7 0 10 3 3-3 6-4 10-3V3c-4-1-7 0-10 3Zm0 0v15"/>',moon:'<path d="M20.9 13.35A9 9 0 0 1 10.65 3.1a9 9 0 1 0 10.25 10.25Z"/>',music:'<path d="M9 18V5l12-2v13M9 9l12-2"/><ellipse cx="6" cy="18" rx="3" ry="2"/><ellipse cx="18" cy="16" rx="3" ry="2"/>',spot:'<path d="m4 8 8-5 5 8-8 5-5-8ZM12 14l7 6M16 12l6 3M5 8 2 9M9 16l-1 3"/>',people:'<circle cx="9" cy="7" r="3"/><path d="M3 20v-3a6 6 0 0 1 12 0v3M16 4a3 3 0 0 1 0 6M17 14a5 5 0 0 1 4 5"/>',power:'<path d="M12 2v10M6 5a8.5 8.5 0 1 0 12 0"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',plus:'<path d="M12 5v14M5 12h14"/>',edit:'<path d="m14 5 5 5M3 21l5-1L21 7l-4-4L4 16l-1 5Z"/>',trash:'<path d="M3 6h18M8 6V3h8v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/>',copy:'<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 5V3H3v13h2"/>',search:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>',check:'<path d="m5 12 4 4L19 6"/>',chevron:'<path d="m9 6 6 6-6 6"/>',info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/>',wifi:'<path d="M2 9a16 16 0 0 1 20 0M5 12a11 11 0 0 1 14 0M8 15a6 6 0 0 1 8 0M12 19h.01"/>',close:'<path d="m6 6 12 12M6 18 18 6"/>',code:'<path d="m8 6-6 6 6 6m8-12 6 6-6 6M14 4l-4 16"/>',download:'<path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/>',upload:'<path d="M12 15V3m-5 5 5-5 5 5M4 17v4h16v-4"/>',up:'<path d="m6 15 6-6 6 6"/>',down:'<path d="m6 9 6 6 6-6"/>',bulb:'<path d="M8 17h8m-7 4h6M8 14a6 6 0 1 1 8 0l-1 3H9l-1-3Z"/>',refresh:'<path d="M20 11a8 8 0 0 0-14-5L3 9m0-5v5h5m-4 4a8 8 0 0 0 14 5l3-3m0 5v-5h-5"/>',color:'<circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18"/>',link:'<path d="m9 15 6-6M6 16l-2-2a4 4 0 0 1 0-6l4-4a4 4 0 0 1 6 0l2 2m2 2 2 2a4 4 0 0 1 0 6l-4 4a4 4 0 0 1-6 0l-2-2"/>'};
+const materialNames={"speaker":"volume_up","speaker-off":"volume_off","sun":"light_mode","grid":"dashboard","layers":"layers","zones":"view_quilt","tablet":"tablet_mac","settings":"settings","activity":"monitoring","server":"dns","network":"lan","monitor":"desktop_windows","lock":"lock","unlock":"lock_open","sparkles":"auto_awesome","book":"menu_book","moon":"dark_mode","music":"music_note","spot":"highlight","people":"groups","power":"power_settings_new","clock":"schedule","plus":"add","edit":"edit","trash":"delete","copy":"content_copy","search":"search","check":"check","chevron":"chevron_right","info":"info","wifi":"wifi","close":"close","code":"code","download":"download","upload":"upload","up":"keyboard_arrow_up","down":"keyboard_arrow_down","bulb":"lightbulb","refresh":"refresh","color":"palette","link":"link"};
+const ico=(name,cls="")=>'<span class="icon '+cls+'" aria-hidden="true"><span class="material-symbols-outlined">'+(materialNames[name]||"light_mode")+'</span><svg viewBox="0 0 24 24">'+(paths[name]||paths.sun)+'</svg></span>';
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const color=v=>/^#[0-9a-f]{6}$/i.test(v||"")?v:"#a9caff";
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const clamp=v=>Math.min(100,Math.max(0,Number(v)||0));
+const BERLIN_TZ="Europe/Berlin";
+const berlinHour=new Intl.DateTimeFormat("de-DE",{timeZone:BERLIN_TZ,hour:"2-digit",hourCycle:"h23"});
+const berlinClock=new Intl.DateTimeFormat("de-DE",{timeZone:BERLIN_TZ,hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"});
+const berlinDate=new Intl.DateTimeFormat("de-DE",{timeZone:BERLIN_TZ,weekday:"short",day:"2-digit",month:"long",year:"numeric"});
+const berlinFull=new Intl.DateTimeFormat("de-DE",{timeZone:BERLIN_TZ,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"});
+const dayTheme=()=>{const h=Number(berlinHour.formatToParts(new Date()).find(p=>p.type==="hour")?.value);return h>=7&&h<19?"light":"dark"};
+const fullDateTime=t=>{try{return berlinFull.format(new Date(t))}catch{return "–"}};
+const tag=(txt,style="",dot=true)=>'<span class="tag '+style+'">'+(dot?'<span class="dot"></span>':'')+esc(txt)+'</span>';
+const btn=(label,action,icon="",style="",id="",disabled=false)=>'<button type="button" class="btn '+style+'" data-action="'+action+'" '+(id?'data-id="'+esc(id)+'" ':'')+(disabled?'disabled ':'')+'>'+ (icon?ico(icon):"")+esc(label)+'</button>';
+const iconBtn=(label,action,icon,id,disabled=false)=>'<button type="button" class="btn icon-only ghost" aria-label="'+esc(label)+'" title="'+esc(label)+'" data-action="'+action+'" data-id="'+esc(id)+'" '+(disabled?'disabled':'')+'>'+ico(icon)+'</button>';
+const toggle=(on,action,id="",disabled=false,label="Umschalten")=>'<button type="button" class="toggle '+(on?"on":"")+'" role="switch" aria-label="'+esc(label)+'" aria-checked="'+!!on+'" data-action="'+action+'" data-id="'+esc(id)+'" '+(disabled?"disabled":"")+'></button>';
+function slider(value,action,id="",disabled=false,max=100){return '<div class="slider-row"><input aria-label="'+(view==="room"?roomText("Helligkeit","Brightness"):"Helligkeit")+'" data-range="'+action+'" data-id="'+esc(id)+'" type="range" min="0" max="'+max+'" value="'+clamp(value)+'" '+(disabled?"disabled":"")+'><strong data-range-value>'+clamp(value)+'%</strong></div>'}
+function cardHead(t,p="",right=""){return '<div class="card-head"><div><h2>'+esc(t)+'</h2>'+(p?'<p>'+esc(p)+'</p>':"")+'</div>'+right+'</div>'}
+const field=(label,html,full=false)=>'<label class="field '+(full?"full":"")+'"><span>'+esc(label)+'</span>'+html+'</label>';
+const inp=(name,value,type="text",extra="")=>'<input name="'+name+'" type="'+type+'" value="'+esc(value)+'" '+extra+'>';
+const options=(list,val)=>list.map(([k,v])=>'<option value="'+esc(k)+'" '+(String(k)===String(val)?"selected":"")+'>'+esc(v)+'</option>').join("");
+const sel=(name,list,val)=>'<select name="'+name+'">'+options(list,val)+'</select>';
+const check=(name,value,label)=>'<label class="check"><input name="'+name+'" type="checkbox" '+(value?"checked":"")+'> '+esc(label)+'</label>';
+const roomTranslations={"Saallicht":"Hall lighting","Reinigungslicht":"Cleaning lights","Gottesdienst":"Church service","Lobpreis":"Worship","Gebetsabend":"Prayer meeting","Bibelstunde":"Bible study","Bühnenlicht":"Stage lighting","Ambientelicht":"Ambient lighting","Bühne":"Stage","Helles Licht für den Alltag":"Bright everyday lighting","Maximale Ausleuchtung":"Maximum brightness","Warme Grundbeleuchtung":"Warm general lighting","Farbiges Bühnenlicht":"Coloured stage lighting","Gedämpfte Atmosphäre":"Dimmed lighting","Angenehmes Leselicht":"Comfortable reading light","Nur die Bühne beleuchten":"Stage lighting only","Indirekte Raumbeleuchtung":"Indirect room lighting"};
+const itemText=(item,key="name")=>roomLanguage==="en"?(item?.[key+"En"]||roomTranslations[item?.[key]]||item?.[key]||""):(item?.[key]||"");
+function calendarFlag(v){return v===true||v===1||["true","1","ja","yes","aktiv"].includes(String(v??"").toLowerCase().trim())}
+function enabledFlag(v){return v&&typeof v==="object"?calendarFlag(v.enabled??v.active??v.isActive??v.cancelled??v.canceled):calendarFlag(v)}
+function cleanString(v,max=160){return typeof v==="string"?v.trim().slice(0,max):""}
+function validPanelKey(id){return typeof id==="string"&&id.length>0&&id.length<=120&&!/[.#$\[\]\/\x00-\x1f\x7f]/.test(id)}
+function displayDefault(id){return {panelId:id,enabled:false,roomId:"",roomName:"",eventBrightness:100,standbyBrightness:22,beforeMinutes:30,afterMinutes:15,idleSeconds:45,updatedAt:0}}
+function normalizedDisplay(id,p){
+ const num=(v,d,min,max)=>Number.isFinite(Number(v))?Math.max(min,Math.min(max,Number(v))):d;
+ return {panelId:id,enabled:p?.enabled===true,roomId:cleanString(p?.roomId,120),roomName:cleanString(p?.roomName,100),eventBrightness:num(p?.eventBrightness,100,20,100),standbyBrightness:num(p?.standbyBrightness,22,8,100),beforeMinutes:num(p?.beforeMinutes,30,0,180),afterMinutes:num(p?.afterMinutes,15,0,180),idleSeconds:num(p?.idleSeconds,45,15,600),updatedAt:num(p?.updatedAt,0,0,9e15)};
+}
+const firebaseProjects={
+ calendar:{apiKey:"AIzaSyB0fmfjqC8aPyOEZxLjk1TfQal_s5xZFAM",authDomain:"philippusgemeindebie.firebaseapp.com",databaseURL:"https://philippusgemeindebie-default-rtdb.europe-west1.firebasedatabase.app",projectId:"philippusgemeindebie",storageBucket:"philippusgemeindebie.firebasestorage.app",messagingSenderId:"429968461937",appId:"1:429968461937:web:3c0f654404ec5d0e24cbd0",measurementId:"G-0Y54ZJ9WJK"},
+ light:{apiKey:"AIzaSyBbZC-oklu9sFQYK4xDAXsDB3tHoGFNfuw",authDomain:"pgb-light.firebaseapp.com",databaseURL:"https://pgb-light-default-rtdb.firebaseio.com",projectId:"pgb-light",storageBucket:"pgb-light.firebasestorage.app",messagingSenderId:"500715403541",appId:"1:500715403541:web:46714959213e068b71911c",measurementId:"G-RJ220X3BQR"}
+};
+async function fbJson(url,options={},timeout=15000){
+ const c=new AbortController(),timer=setTimeout(()=>c.abort(),timeout);
+ try{
+  const response=await fetch(url,{...options,signal:c.signal,cache:"no-store",referrerPolicy:"no-referrer"});
+  let result;try{result=await response.json()}catch{result=null}
+  if(!response.ok){const err=Error(response.status===401||response.status===403?"Keine Firebase-Berechtigung (Anmeldung / Security Rules)":String(result?.error?.message||result?.error||("HTTP "+response.status)).slice(0,200));err.status=response.status;throw err}return result;
+ }finally{clearTimeout(timer)}
+}
+async function firebaseSignIn(kind,email,password){
+ const cfg=firebaseProjects[kind];if(!cfg)throw Error("Unbekanntes Firebase-Projekt");
+ const r=await fbJson("https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key="+encodeURIComponent(cfg.apiKey),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email,password,returnSecureToken:true})});
+ if(!r?.idToken||!r?.refreshToken||!r?.localId)throw Error("Keine gültige Firebase-Sitzung");
+ fbSessions[kind]={uid:r.localId,idToken:r.idToken,refreshToken:r.refreshToken,expires:Date.now()+Number(r.expiresIn||3600)*1000};
+ persistFb(kind);return fbSessions[kind];
+}
+async function firebaseToken(kind){
+ const s=fbSessions[kind];if(!s)return null;
+ if(s.idToken&&Date.now()<s.expires-90000)return s.idToken;
+ if(fbRefreshes[kind])return fbRefreshes[kind];
+ const p=(async()=>{try{const cfg=firebaseProjects[kind];const r=await fbJson("https://securetoken.googleapis.com/v1/token?key="+encodeURIComponent(cfg.apiKey),{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({grant_type:"refresh_token",refresh_token:s.refreshToken}).toString()});
+ if(!r?.id_token)throw Error("Firebase-Sitzung nicht mehr gültig");
+ fbSessions[kind]={uid:r.user_id||s.uid,idToken:r.id_token,refreshToken:r.refresh_token||s.refreshToken,expires:Date.now()+Number(r.expires_in||3600)*1000};persistFb(kind);return fbSessions[kind].idToken;
+ }catch(e){if(e.status===400||e.status===401||e.status===403){delete fbSessions[kind];persistFb(kind)}throw e}})();
+ fbRefreshes[kind]=p;try{return await p}finally{delete fbRefreshes[kind]}
+}
+async function fbDatabase(kind,path,method="GET",body,authRequired=false){
+ const cfg=firebaseProjects[kind];
+ if(kind==="calendar"&&method!=="GET")throw Error("Der Veranstaltungskalender ist nur lesbar.");
+ if(kind==="light"&&!path.startsWith(DISPLAY_PATH+"/"))throw Error("Nicht erlaubter Firebase-Pfad.");
+ const auth=await firebaseToken(kind);
+ if((authRequired||method!=="GET")&&!auth)throw Error("Firebase-Anmeldung erforderlich.");
+ const url=new URL(cfg.databaseURL.replace(/\/+$/,"")+"/"+path+".json");
+ if(auth)url.searchParams.set("auth",auth);
+ return fbJson(url,{method,headers:body!==undefined?{"Content-Type":"application/json"}:{},...(body!==undefined?{body:JSON.stringify(body)}:{})},25000);
+}
+function toEntries(o){return o&&typeof o==="object"?Object.entries(o).filter(x=>x[1]&&typeof x[1]==="object"):[]}
+function formatRoomList(raw){return toEntries(raw).map(([id,r])=>({id,name:cleanString(r.raumname||r.name||r.localName||id,100),floor:cleanString(r.etage||r.Etage||"",40)})).filter(r=>r.id&&r.name).sort((a,b)=>a.name.localeCompare(b.name,"de"))}
+function roomKey(value){const s=cleanString(value,120);return s&&calendarRooms.some(r=>r.id===s)?s:""}
+function physicalRoom(v,allowLegacy=true){
+ if(!v||typeof v!=="object")return "";
+ let type=String(v.veranstaltungsort||v.locationType||v.ortTyp||v.typ||v.type||"").toLowerCase();
+ let hybrid=String(v.hybrid_vorort_typ||v.hybridVorortTyp||v.hybrid?.vorort_typ||v.hybrid?.onSiteType||"").toLowerCase();
+ let id=roomKey(v.raum||v.room||v.raumId||v.roomId||v.ort);
+ if(["online","digital","ort","extern","adresse"].includes(type))return "";
+ if(type==="hybrid"&&hybrid==="ort")return "";
+ if(type==="raum"||type==="hybrid")return id;
+ if(type==="inherit")return "";
+ return allowLegacy&&!calendarFlag(v.digital)?id:"";
+}
+function eventRoom(e){
+ const r=e.ersatzort;
+ if(r&&typeof r==="object"&&!Array.isArray(r)){
+  if(("enabled" in r||"active" in r)&&!enabledFlag(r))return physicalRoom(e);
+  if(r.typ||r.type||r.veranstaltungsort||r.raum||r.ort)return physicalRoom(r);
+ }else if(cleanString(r)||cleanString(e.ersatzortHybridRaum)||cleanString(e.ersatzOrt)){
+  const type=String(e.ersatzortType||"").toLowerCase();
+  if(["online","digital","ort","adresse","extern"].includes(type))return "";
+  if(type==="hybrid"&&String(e.ersatzortHybridVorortTyp||"").toLowerCase()==="ort")return "";
+  const id=roomKey(e.ersatzortHybridRaum||r||e.ersatzOrt);
+  if(id)return id;
+  if(cleanString(r))return ""; // Ersatzort extern oder unbekannt
+ }
+ return physicalRoom(e);
+}
+function eventCancelled(e){
+ if(!e||calendarFlag(e.trash)||calendarFlag(e.deleted)||e.findetStatt===false||e.findet_statt===false)return true;
+ return [e.cancel,e.cancellation,e.absage,e.status?.cancel,e.status?.cancellation,e.cancelled,e.canceled,e.abgesagt,e.entfaellt,e["entfällt"],e.entfallen,e.ausfall,e.ausgefallen,e.isCancelled].some(enabledFlag)||[e.status,e.eventStatus,e.terminStatus,e.zeitstatus].some(v=>typeof v==="string"&&/^(entf(a|ä|ae)llt|entfallen|abgesagt|ausgefallen|cancelled|canceled|ausfall)$/i.test(v.trim()));
+}
+const ISO_DATE=/^\d{4}-\d{2}-\d{2}$/; const CLOCK_TIME=/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/;
+const dtFormat=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Berlin",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"});
+function parseBerlin(date,time,end=false){
+ if(!ISO_DATE.test(String(date))||!CLOCK_TIME.test(String(time)))return NaN;
+ const [y,m,d]=date.split("-").map(Number),[h,mi,se=0]=time.split(":").map(Number);const nominal=Date.UTC(y,m-1,d,h,mi,se),candidates=[];
+ // Resolve actual local time, including the repeated hour at the autumn DST transition.
+ for(let offset of [60,120]){const v=nominal-offset*60000;const f=Object.fromEntries(dtFormat.formatToParts(new Date(v)).filter(x=>x.type!=="literal").map(x=>[x.type,Number(x.value)]));if(f.year===y&&f.month===m&&f.day===d&&f.hour===h&&f.minute===mi&&f.second===se)candidates.push(v)}
+ return candidates.length?(end?Math.max(...candidates):Math.min(...candidates)):NaN;
+}
+function shiftDay(date,n){if(!ISO_DATE.test(String(date)))return "";let t=Date.parse(date+"T12:00:00Z");if(!Number.isFinite(t))return "";return new Date(t+n*86400000).toISOString().slice(0,10)}
+function pickDate(...v){return v.find(x=>ISO_DATE.test(String(x||"")))||""}
+function pickTime(...v){return v.find(x=>CLOCK_TIME.test(String(x||"")))||""}
+function eventFields(e){
+ const delay=e.delay&&typeof e.delay==="object"?e.delay:null,active=!delay||!("enabled" in delay||"active" in delay)||enabledFlag(delay);
+ const baseStart=pickDate(e.start_datum,e.startDatum,e.startDate,e.date);
+ const baseEnd=pickDate(e.ende_datum,e.endeDatum,e.end_datum,e.endDate,e.endDatum,baseStart);
+ const sd=active?pickDate(delay?.start?.date,delay?.startDate,e.Verspaetungsanfangsdatum,e.verspaetungsanfangsdatum):"";
+ const ed=active?pickDate(delay?.end?.date,delay?.endDate,e.Verspaetungsenddatum,e.verspaetungsenddatum):"";
+ const st=active?pickTime(delay?.start?.time,delay?.startTime,e.Verspaetungsanfangsuhrzeit,e.verspaetungsanfangsuhrzeit):"";
+ const et=active?pickTime(delay?.end?.time,delay?.endTime,e.Verspaetungsenduhrzeit,e.verspaetungsenduhrzeit):"";
+ let startDate=sd||baseStart,endDate=ed||baseEnd;if(sd&&!ed&&baseStart&&baseEnd){const shift=Math.round((Date.parse(sd+"T12:00:00Z")-Date.parse(baseStart+"T12:00:00Z"))/86400000);endDate=shiftDay(baseEnd,shift)}
+ return {baseStart,startDate,endDate,startTime:st||pickTime(e.start_uhrzeit,e.startUhrzeit,e.startZeit,e.startTime),endTime:et||pickTime(e.ende_uhrzeit,e.end_uhrzeit,e.endeUhrzeit,e.endeZeit,e.endTime),st,et,ed};
+}
+function safeEventTitle(e){const visible=calendarFlag(e.sichtbar)||["öffentlich","public","sichtbar"].includes(String(e.sichtbar||"").toLowerCase());return visible?cleanString(e.titel||e.title||"Veranstaltung",80)||"Veranstaltung":"Veranstaltung"}
+function buildSlot(id,e,room,date,from,endDate,to){
+ if(!room||!date)return null;const allDay=calendarFlag(e.ganztag);let start=parseBerlin(date,allDay?"00:00":from),end=parseBerlin(allDay?shiftDay(endDate||date,1):endDate||date,allDay?"00:00":to,true);
+ if(!Number.isFinite(start))return null;if(!Number.isFinite(end)&&Number(e.basisDurationMin)>0&&Number(e.basisDurationMin)<=1440)end=start+Number(e.basisDurationMin)*60000;
+ if(Number.isFinite(end)&&end<start&&endDate===date&&to)end=parseBerlin(shiftDay(date,1),to,true);
+ if(!Number.isFinite(end)||end<=start)return null;
+ const admission=pickTime(e.einlassUhrzeit);let entry=admission?parseBerlin(date,admission):NaN;if(Number.isFinite(entry)&&entry>start)entry=NaN;
+ return {id,roomId:room,start,end,title:safeEventTitle(e),setup:Math.max(0,Math.min(720,Number(e.aufbauMin)||0)),teardown:Math.max(0,Math.min(720,Number(e.abbauMin)||0)),admission:Number.isFinite(entry)?entry:null};
+}
+function normalizeCalendar(raw){
+ const cutoff=Date.now()-3*86400000, horizon=Date.now()+14*86400000,slots=[];
+ for(const [id,e] of toEntries(raw)){
+  if(eventCancelled(e))continue;const f=eventFields(e);const baseRoom=eventRoom(e);
+  const md=e.mehrtaegig;let days=md&&(!("enabled" in md)||calendarFlag(md.enabled))&&md.tage?Object.values(md.tage).filter(d=>d&&ISO_DATE.test(d.date)).sort((a,b)=>a.date.localeCompare(b.date)):[];
+  if(days.length){
+   const delta=f.baseStart&&f.startDate?Math.round((Date.parse(f.startDate+"T12:00:00Z")-Date.parse(f.baseStart+"T12:00:00Z"))/86400000):0;
+   days.forEach((day,i)=>{if(eventCancelled(day))return;const st=day.status||{};if(enabledFlag(st.cancel))return;
+    const date=shiftDay(day.date,delta),delay=enabledFlag(st.delay)?st.delay:{};
+    const hasReplacement=enabledFlag(st.replacement),place=hasReplacement?st.replacement?.location:day.location;
+    let room=baseRoom;
+    if(place&&typeof place==="object"&&(hasReplacement||((place.veranstaltungsort||place.locationType||place.raum||place.room)&&String(place.veranstaltungsort||place.locationType||"").toLowerCase()!=="inherit")))room=physicalRoom(place);
+    const start=pickTime(delay.start,i===0?f.st:"",day.start,f.startTime);
+    const finish=pickTime(delay.end,i===days.length-1?f.et:"",day.end,f.endTime);
+    const endDate=i===days.length-1&&f.ed?f.ed:date;
+    const x=buildSlot(id+"-"+i,e,room,date,start,endDate,finish);if(x&&x.end>=cutoff&&x.start<=horizon)slots.push(x);
+   })
+  }else{const x=buildSlot(id,e,baseRoom,f.startDate,f.startTime,f.endDate,f.endTime);if(x&&x.end>=cutoff&&x.start<=horizon)slots.push(x)}
+ }
+ return slots.sort((a,b)=>a.start-b.start);
+}
+function eventWindow(s,p){return {start:Math.min(s.start-Math.max(p.beforeMinutes,s.setup)*60000,s.admission??Infinity),end:s.end+Math.max(p.afterMinutes,s.teardown)*60000}}
+function scheduleInfo(p=getDisplayProfile(),now=Date.now()){
+ if(!p.enabled||!p.roomId)return {state:"disabled",current:null,next:null};
+ if(networkOffline||calendarError||!calendarFetched||now-calendarFetched>CALENDAR_STALE)return {state:"unknown",current:null,next:null};
+ const relevant=calendarSlots.filter(s=>s.roomId===p.roomId&&eventWindow(s,p).end>=now);
+ const active=relevant.filter(s=>{const w=eventWindow(s,p);return w.start<=now&&now<=w.end});
+ const next=relevant.find(s=>eventWindow(s,p).start>now)||null;
+ if(active.length){let end=Math.max(...active.map(s=>eventWindow(s,p).end));return {state:"active",current:active[0],end,next}}
+ return {state:"idle",current:null,next};
+}
+function profilePath(id){if(!validPanelKey(id))throw Error("Ungültige iPad-ID");return DISPLAY_PATH+"/"+encodeURIComponent(id)}
+const CONNECTION="pgb-room-device-connection-v1",TOKEN="pgb-room-device-token",DEFAULT_SERVER="https://licht.local";
+/* Dieselbe Seite liegt auch auf dem Lichtserver selbst. Dort steht die Adresse schon fest und es braucht kein Internet. */
+const servedByServer=document.documentElement.dataset.server==="self";
+let connection={base:"",enabled:false,panel:"",...keep.json(CONNECTION,{})};
+if(servedByServer)connection={...connection,base:location.origin,enabled:true};
+/* Früher galt der Token nur bis zum Schließen der Seite. Ein fest installiertes iPad braucht ihn auch nach einem Neustart. */
+try{const old=sessionStorage.getItem(TOKEN);if(old){keep.set(TOKEN,old);sessionStorage.removeItem(TOKEN)}}catch{}
+const token=()=>keep.get(TOKEN)||"";
+const panelParam=new URLSearchParams(location.search).get("panel")||"";
+let roomAppearance=keep.get("pgb-light-room-appearance")||"",roomLanguage=keep.get("pgb-light-room-language")==="en"?"en":"de";
+const roomText=(de,en)=>roomLanguage==="en"?en:de;
+
+/* ---------- Zustand ---------- */
+const POLL=2000,FRESH=9000;
+let liveData=null,problem="",failures=0,lastAnswer=0,polling=false,epoch=0,busy=false,timer=null;
+let networkOffline=navigator.onLine===false,reloadPending=false,reloadAttempt=0,reloadTimer=null;
+const configured=()=>!!(connection.enabled&&connection.base&&token());
+const currentPanel=()=>liveData?.panel||null;
+const activeScene=()=>liveData?.owner==="room"&&!liveData.held?liveData.scenes.find(s=>s.id===liveData.active)||null:null;
+const ready=()=>roomAvailability().kind==="ready";
+const canRoom=()=>ready()&&!busy;
+const applyTheme=()=>{const p=currentPreference(),t=p==="light"||p==="dark"?p:dayTheme();document.documentElement.dataset.theme=t;$('meta[name="theme-color"]')?.setAttribute("content",t==="light"?"#f2f2f4":"#1c1c1e")};
+const currentPreference=()=>["auto","light","dark"].includes(roomAppearance)?roomAppearance:currentPanel()?.theme||"auto";
+const calendarDate=t=>(roomLanguage==="en"?berlinDateEn:berlinDate).format(new Date(t));
+const berlinDateEn=new Intl.DateTimeFormat("en-GB",{timeZone:BERLIN_TZ,weekday:"short",day:"2-digit",month:"long",year:"numeric"});
+const berlinShort=new Intl.DateTimeFormat("de-DE",{timeZone:BERLIN_TZ,hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
+const dateTime=t=>{try{return berlinClock.format(new Date(t))}catch{return "–"}};
+const shortTime=t=>{try{return berlinShort.format(new Date(t))}catch{return "–"}};
+function notify(message){const t=$("#toast");(modal.open?modal:document.body).appendChild(t);t.textContent=message;t.classList.add("show");clearTimeout(timer);timer=setTimeout(()=>t.classList.remove("show"),3600)}
+const CHURCH_LOGO="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGlkPSJFYmVuZV8xIiBkYXRhLW5hbWU9IkViZW5lIDEiIHZpZXdCb3g9IjAgMCA5NzMuODYgMzIxLjUiPgogIDxkZWZzPgogICAgPHN0eWxlPgogICAgICAuY2xzLTEgewogICAgICAgIGZpbGw6ICM4MTg0ODk7CiAgICAgIH0KCiAgICAgIC5jbHMtMiB7CiAgICAgICAgZmlsbDogIzZlYTE0MzsKICAgICAgfQoKICAgICAgLmNscy0zIHsKICAgICAgICBmaWxsOiAjNjI5MDliOwogICAgICB9CgogICAgICAuY2xzLTQgewogICAgICAgIGZpbGw6ICNiOGJmYzQ7CiAgICAgIH0KICAgIDwvc3R5bGU+CiAgPC9kZWZzPgogIDxwYXRoIGNsYXNzPSJjbHMtMyIgZD0iTTkzLjQxLDE0Mi44N2MtNS42OSw1Ny4zNy0xMS4yNSwxMjAuMTEtLjExLDE3Ny42LTMxLjA4LTQuNy01OC43Ni02LjItOTAuNjguMDEsNi41OS01OS4yLDUuOTctMTE4LjQ2LjA0LTE3Ny43NSwzMS44MiwyLjkxLDYwLjAxLDUuMzEsOTAuNzUuMTRaIj48L3BhdGg+CiAgPHBhdGggY2xhc3M9ImNscy0yIiBkPSJNMTkwLjIxLDI3MC4yMWMtMTMuMjMsMjQuNTctMzYuMDUsNDcuNjMtNjUuMTMsNTAuMzcsNi41OS01OS44Nyw1Ljk3LTExOC4xNi4wMy0xNzcuODksMzAuNDEsNS4wMSw2MC40Myw1LjcsOTAuNzUuMDItLjExLDI3LjIxLTIuNDQsNTMuMy04LjI2LDc5LjQxLTQuMDIsMTYuODktOS4xNiwzMi4zOS0xNy4zOSw0OC4wOVoiPjwvcGF0aD4KICA8cGF0aCBjbGFzcz0iY2xzLTQiIGQ9Ik05MC42NywyNy43OWMtMy44OCwyNy4yNy02LjkyLDU3LjE1LDIuNTIsODQuNDItMzAuMjYtMi40OS01OS41OS0zLjQzLTkwLjU1LjA2LDUuNC0yNy41Miw1LjgtNTQuMDQsMi44My04MS4zMS0uMjgtMi41My0xLjE4LTQuMzMtMy4wMy02LjA2TDAsNC42OWwxMi41Ny0xLjk5LjU5LDguMjcsNy4wMy0xLjA3LjE2LTguMjQsMTIuMzItLjkxLjY3LDcuNjEsNi44OS0uMjMuNDktNy44NywxNC41OS0uMjUuMzUsOC4wMiw3LjEyLjE4LjM3LTcuODMsMTIuNDIuOTcuMzksOC4xNSw3LjEzLjk4LjI3LTguMDYsMTIuOTgsMi4xNC0yLjYyLDIwLjE3LTMuMDQsMy4wN1oiPjwvcGF0aD4KICA8cGF0aCBjbGFzcz0iY2xzLTMiIGQ9Ik0yMDkuMzgsNzMuOGMuNDEsMTMuNDYsMS44MywyNS41Myw2LjE5LDM4LjMzLTMwLjg3LTIuNjQtNjAuMTMtMy4zNi05MC41LjA0LDYuNTQtMzMuMzQsNS45OC02Ni4yNCwwLTk5LjM5LDIyLjQ2LDEuMTksNDMuOTEsMS44LDY1Ljk3LDEuNjlsMjQuOC0xLjU1Yy0zLjksMjAuMjctNi41MywzOS45OS02LjQ2LDYwLjg4WiI+PC9wYXRoPgogIDxwb2x5Z29uIGNsYXNzPSJjbHMtMSIgcG9pbnRzPSI1NDcuNDkgMTYyLjQ3IDUxOS4yMSAyMzkuNTYgNTA0Ljg5IDIzOS4zNyA0NzcuMiAxNjAuNCA0NzcuOTUgMTg5LjY2IDQ3OC4wOSAyMzkuNSA0NjMuMjggMjM5LjQ4IDQ2My4yNiAxNDMuODUgNDg1LjkgMTQzLjcxIDUxMi41OCAyMTkuMjUgNTQwLjE2IDE0My44NCA1NjIuNzMgMTQzLjcxIDU2Mi43MyAyMzkuNSA1NDcuNDkgMjM5LjUgNTQ3LjQ5IDE2Mi40NyI+PC9wb2x5Z29uPgogIDxwb2x5Z29uIGNsYXNzPSJjbHMtMSIgcG9pbnRzPSI3ODQuNTEgMjM5LjQ1IDc2NC44OCAyMzkuMzkgNzE3Ljc3IDE2My40NCA3MTguNzUgMTg4LjY1IDcxOC44NiAyMzkuNSA3MDQuMDQgMjM5LjQ4IDcwNC4wMiAxNDMuODYgNzIzLjYzIDE0My43NCA3NzAuMzggMjE4Ljg4IDc3MC4wMSAxOTcuNjQgNzY5LjkzIDE0My44OSA3ODQuNSAxNDMuNzMgNzg0LjUxIDIzOS40NSI+PC9wb2x5Z29uPgogIDxwYXRoIGNsYXNzPSJjbHMtMSIgZD0iTTg4NS42NiwxNzEuMTVjNi45LDIzLjM1LDMsNTIuNzgtMjEuODksNjMuNjMtNy41OCwzLjMtMTUuOTEsNC44My0yNC4yOSw0Ljc5bC0yOS41Ny0uMTMuMDMtOTUuNzJjMzAuOTEuOCw2MS42MS02LjQ2LDc1LjcyLDI3LjQzWk04NzAuMDMsMTc3LjM1Yy01LjM5LTIxLjI4LTI2LjU2LTIxLjQ2LTQ0LjAyLTIwLjQxbC4wMyw2OS42YzcuODkuMDYsMTQuODcuMDQsMjEuOTUtMS4yMywyMy4yMi00LjE3LDI2LjcyLTI5LjQ1LDIyLjA0LTQ3Ljk2WiI+PC9wYXRoPgogIDxwb2x5Z29uIGNsYXNzPSJjbHMtMSIgcG9pbnRzPSI0NTUuMzkgMTExLjY3IDQzOC44NCAxMTEuODEgNDM4Ljg1IDY2Ljg3IDM5My41MSA2Ni44OCAzOTMuMzkgMTExLjc2IDM3Ni45MSAxMTEuNzcgMzc2LjkxIDEzIDM5My40MiAxMy4xMSAzOTMuNSA1Mi45MSA0MzguODUgNTIuOTIgNDM4Ljg0IDEyLjk1IDQ1NS4zOSAxMy4xNiA0NTUuMzkgMTExLjY3Ij48L3BvbHlnb24+CiAgPHBhdGggY2xhc3M9ImNscy0xIiBkPSJNMzQ5Ljk3LDIwMC42M2wtMjAuMDItLjAyLjAyLTE0LDM1Ljc0LjA4LS4wMyw0OC43NmMtMTQuODEsNC43Ni0yOS44NSw2LjQ4LTQ1LjA5LDQuMjUtMzAuNjctNC40OS0zOC45LTM3LjE1LTMzLjExLTYzLjYzLDcuNjItMzQuODMsNDcuOTctNDEuMTYsNzcuMzQtMjguNjFsLTUuNTUsMTMuOGMtMjAuMzEtOS40OS00Ni45OC03LjYtNTQuNDEsMTUuNDItNS44MywxOC4wNy0xLjYzLDQ1LjkyLDIyLjA0LDQ5LjE2LDcuNjUsMS4wNSwxNS4wOS4xOSwyMy4wMS0xLjE5bC4wNy0yNC4wM1oiPjwvcGF0aD4KICA8cGF0aCBjbGFzcz0iY2xzLTEiIGQ9Ik04NzQuODgsMTMuMmwxNi41NC0uMjMtLjMsNjcuODRjLS4wNywxNS4zMi0xMS41LDI3LjItMjUuODMsMzAuNTUtOC42OSwyLjAzLTE3LjIzLDIuMDQtMjUuOTMuMzMtMTUuNC0zLjAyLTI2LjYzLTE1Ljc3LTI2LjY4LTMxLjg5bC0uMjMtNjYuODIsMTYuNTIuMTYuMTMsNjMuNzJjLjAxLDYuMjMsMi4wNywxMi44LDYuNDksMTYuNzEsNS4yOSw0LjY4LDExLjk2LDUuMDUsMTguNzcsNSwxMS4xNi0uMDgsMjAuMjktNy45OCwyMC4zMy0xOS44bC4xOS02NS41N1oiPjwvcGF0aD4KICA8cGF0aCBjbGFzcz0iY2xzLTEiIGQ9Ik0zMzQuNjgsNzIuODljLTguOTIsMi40My0xNy40OSwyLjA3LTI3LjA3LDEuOTJsLS4xNCwzNi45NWgtMTYuNDdzMC05OC44LDAtOTguOGwzNS45OC4yMmM3Ljc4LjA1LDE1LjI0LDMuMjYsMjEuMTQsNy41Myw2LjUzLDUuODEsOC42NiwxMy42OSw4LjgyLDIyLjE5LjI4LDE0LjM5LTcuOCwyNi4wNi0yMi4yNiwyOS45OVpNMzM5Ljk0LDQzLjQ1Yy0uMDQtOC4wNS00LjYzLTE0LjA4LTEyLjMtMTUuNC02LjYtMS4xNC0xMy41LTEuMjEtMjAuMTMtLjkxbC4wNywzMy44MmMxMy4yMi0uMTYsMzIuNDUuODcsMzIuMzYtMTcuNVoiPjwvcGF0aD4KICA8cGF0aCBjbGFzcz0iY2xzLTEiIGQ9Ik02ODUuMzMsNzIuODljLTguOTIsMi40My0xNy40OSwyLjA3LTI3LjA3LDEuOTJsLS4xNCwzNi45NWgtMTYuNDdzMC05OC44LDAtOTguOGwzNS45OC4yMmM3Ljc4LjA1LDE1LjI0LDMuMjYsMjEuMTQsNy41Myw2LjUzLDUuODEsOC42NiwxMy42OSw4LjgyLDIyLjE5LjI4LDE0LjM5LTcuOCwyNi4wNi0yMi4yNiwyOS45OVpNNjkwLjU5LDQzLjQ1Yy0uMDQtOC4wNS00LjYzLTE0LjA4LTEyLjMtMTUuNC02LjYtMS4xNC0xMy41LTEuMjEtMjAuMTMtLjkxbC4wNywzMy44MmMxMy4yMi0uMTYsMzIuNDUuODcsMzIuMzYtMTcuNVoiPjwvcGF0aD4KICA8cGF0aCBjbGFzcz0iY2xzLTEiIGQ9Ik03NzEuMjQsNzIuODljLTguOTIsMi40My0xNy40OSwyLjA3LTI3LjA3LDEuOTJsLS4xNCwzNi45NWgtMTYuNDdzMC05OC44LDAtOTguOGwzNS45OC4yMmM3Ljc4LjA1LDE1LjI0LDMuMjYsMjEuMTQsNy41Myw2LjUzLDUuODEsOC42NiwxMy42OSw4LjgyLDIyLjE5LjI4LDE0LjM5LTcuOCwyNi4wNi0yMi4yNiwyOS45OVpNNzc2LjUxLDQzLjQ1Yy0uMDQtOC4wNS00LjYzLTE0LjA4LTEyLjMxLTE1LjQtNi42LTEuMTQtMTMuNS0xLjIxLTIwLjEzLS45MWwuMDcsMzMuODJjMTMuMjItLjE2LDMyLjQ1Ljg3LDMyLjM2LTE3LjVaIj48L3BhdGg+CiAgPHBvbHlnb24gY2xhc3M9ImNscy0xIiBwb2ludHM9IjY0MC42NSAxOTUuNjIgNjA0LjI3IDE5NS42MyA2MDQuMjYgMjI1LjU2IDY0Mi44NiAyMjUuNTYgNjQyLjgxIDIzOS41NiA1ODguMTQgMjM5LjQ5IDU4OC4xNCAxNDMuNzcgNjQyLjgxIDE0My43IDY0Mi44NyAxNTcuNyA2MDQuMjcgMTU3LjcgNjA0LjI4IDE4Mi42NSA2NDAuNjQgMTgyLjY0IDY0MC42NSAxOTUuNjIiPjwvcG9seWdvbj4KICA8cG9seWdvbiBjbGFzcz0iY2xzLTEiIHBvaW50cz0iNDQwLjg1IDE5NS42MiA0MDQuNDcgMTk1LjYzIDQwNC40NiAyMjUuNTYgNDQzLjA2IDIyNS41NiA0NDMuMDEgMjM5LjU2IDM4OC4zNCAyMzkuNDkgMzg4LjM0IDE0My43NyA0NDMuMDEgMTQzLjcgNDQzLjA3IDE1Ny43IDQwNC40NyAxNTcuNyA0MDQuNDggMTgyLjY1IDQ0MC44NCAxODIuNjQgNDQwLjg1IDE5NS42MiI+PC9wb2x5Z29uPgogIDxwb2x5Z29uIGNsYXNzPSJjbHMtMSIgcG9pbnRzPSI5NjEuMzMgMTk1LjYyIDkyNC45NSAxOTUuNjMgOTI0Ljk0IDIyNS41NiA5NjMuNTQgMjI1LjU2IDk2My40OSAyMzkuNTYgOTA4LjgyIDIzOS40OSA5MDguODIgMTQzLjc3IDk2My40OSAxNDMuNyA5NjMuNTUgMTU3LjcgOTI0Ljk1IDE1Ny43IDkyNC45NiAxODIuNjUgOTYxLjMyIDE4Mi42NCA5NjEuMzMgMTk1LjYyIj48L3BvbHlnb24+CiAgPHBhdGggY2xhc3M9ImNscy0xIiBkPSJNOTU1LjI0LDExMC4yMWMtMTQuNzQsNC42OS0yOS45OSwzLjE4LTQ0LjcyLTJsLS4zMS0xNi4wNGMxMS40OSw1LjEsNDMuMSwxMi44Niw0Ni43OS0zLjM2LDQuMjUtMTguNzMtMjUuNTItMTguMjEtMzguOTUtMzIuNjYtOC4xMy04Ljc0LTkuMjgtMjIuNTctMy4wMS0zMi42OSwxMC43NS0xNy4zNCw0MS45My0xNC4xNiw1Ny4yNi02LjE0bC01LjMxLDEzLjI5Yy0xMS43Ny01LjItMzYuMzYtMTAuNy0zOS4xOSw0LjMyLTEuMDQsNS41NCwxLjQ3LDExLjY3LDcuMjYsMTQuNGwyMy41MywxMS4xMWM5Ljk3LDQuNzEsMTUuNDIsMTMuNjMsMTUuMjgsMjQuNDMtLjE1LDExLjUxLTYuNjcsMjEuNTQtMTguNjIsMjUuMzRaIj48L3BhdGg+CiAgPHBvbHlnb24gY2xhc3M9ImNscy0xIiBwb2ludHM9IjU4Mi4xOSA5Ny44OCA1ODIuMjEgMTExLjc2IDUyMy43NiAxMTEuODEgNTIzLjc2IDEzLjAyIDU0MC4yOSAxMy4wMyA1NDAuMzEgOTcuNyA1ODIuMTkgOTcuODgiPjwvcG9seWdvbj4KICA8cmVjdCBjbGFzcz0iY2xzLTEiIHg9IjQ4MS44IiB5PSIxMi45OSIgd2lkdGg9IjE2LjU0IiBoZWlnaHQ9Ijk4LjgiPjwvcmVjdD4KICA8cmVjdCBjbGFzcz0iY2xzLTEiIHg9IjU5OS42OSIgeT0iMTIuOTkiIHdpZHRoPSIxNi41NCIgaGVpZ2h0PSI5OC44Ij48L3JlY3Q+CiAgPHJlY3QgY2xhc3M9ImNscy0xIiB4PSI2NjMuMDYiIHk9IjE0My43MyIgd2lkdGg9IjE2LjEiIGhlaWdodD0iOTUuODEiPjwvcmVjdD4KICA8cG9seWdvbiBjbGFzcz0iY2xzLTIiIHBvaW50cz0iMzA4Ljk0IDI5OS40MSAyODkuNzggMjk5LjQyIDI4OS43OCAzMTUuMzYgMzEwLjA4IDMxNS40MyAzMTAuMDQgMzIwLjM5IDI4NC4zNyAzMjAuMyAyODQuNDMgMjc0LjQ3IDMxMC4wNiAyNzQuNDggMzEwLjA5IDI3OS40MiAyODkuNzkgMjc5LjQ4IDI4OS43OCAyOTQuNDIgMzA4Ljk0IDI5NC40MyAzMDguOTQgMjk5LjQxIj48L3BvbHlnb24+CiAgPHBhdGggY2xhc3M9ImNscy0yIiBkPSJNNjMxLjExLDMyMC4xOWwtLjE0LTIzLjc4Yy0uMDMtNC4zMi0zLjQzLTYuODQtNy4yOS03LjA2LTYuMzgtLjM2LTEwLjk2LDMuNjgtMTEuMDIsMTAuMTZsLS4yLDIwLjYzLTUuMi0uMjN2LTQ4LjAxczUuMTYtLjI0LDUuMTYtLjI0bC4zNCwxNy45YzQuNzEtMy40NSw4Ljg1LTQuNjgsMTMuOTMtNC4wMiw1Ljc3Ljc1LDkuNTgsNS4wNCw5LjU3LDEwLjg2djIzLjY0cy01LjE0LjE0LTUuMTQuMTRaIj48L3BhdGg+CiAgPHBhdGggY2xhc3M9ImNscy0yIiBkPSJNNTI2LjYxLDMxOS42OGMtMS4yOS45LTUuNTEsMS4wNi02LjQ5LS4yOWwtMTEuMjUtMTUuMzZjLTIuOTMuNDUtNC40NiwzLjYzLTQuNDQsNi4xOGwuMDksOS45My01LjE0LjEtLjAyLTQ4LjI2YzEuMTEtLjYyLDQuNzktLjYyLDUuMDUuNjJsLjM5LDI4LjM0LDE0LjQ4LTE0LjY3YzEuMjMtMS4yNCw1LjE5LS44NCw2LjI5LS4yNWwtMTMuMzQsMTQuMzEsMTQuMzgsMTkuMzZaIj48L3BhdGg+CiAgPHBhdGggY2xhc3M9ImNscy0yIiBkPSJNNDcyLjI1LDMxNS43NHMtLjIzLDIuNzEtLjMyLDMuODNjLTYuNTUsMi4zLTE0LjQ5LDMuMTItMjAuNTUtLjg4LTEwLjIyLTYuNzQtOC44My0yNi45LDEuNjEtMzEuNzUsNS42Mi0yLjYxLDExLjkyLTIuMDksMTYuMzEsMi4wMiw0LjEyLDMuODYsNC45Nyw5LjYxLDQuNTIsMTUuNGwtMjMuNi4wOWMtLjEyLDIuODcuNjIsNi41MSwyLjIsOC44LDEuNzIsMi41LDYuMTMsNC43LDkuMjUsNC4xOWwxMC41OS0xLjcxWk00NjcuOSwzMDAuNDVjLjk2LTYuMzYtMi44OS0xMS42NS05LjM5LTExLjAxLTQuNS40NC04LjUxLDUuMDItOC4xOSwxMC44N2wxNy41OS4xNFoiPjwvcGF0aD4KICA8cGF0aCBjbGFzcz0iY2xzLTIiIGQ9Ik02NzMuMDUsMzE1Ljc0cy0uMjMsMi43MS0uMzIsMy44M2MtNi41NSwyLjMtMTQuNDksMy4xMi0yMC41NS0uODgtMTAuMjItNi43NC04LjgyLTI2LjkxLDEuNjEtMzEuNzUsNS42Mi0yLjYxLDExLjkyLTIuMDksMTYuMzEsMi4wMiw0LjEyLDMuODYsNC45Nyw5LjYxLDQuNTIsMTUuNGwtMjMuNi4wOWMtLjEyLDIuODcuNjIsNi41MSwyLjIsOC44LDEuNzIsMi41LDYuMTMsNC43LDkuMjUsNC4xOWwxMC41OS0xLjcxWk02NjguNywzMDAuNDVjLjk2LTYuMzYtMi44OS0xMS42NS05LjM5LTExLjAxLTQuNS40NC04LjUxLDUuMDItOC4xOSwxMC44N2wxNy41OS4xNFoiPjwvcGF0aD4KICA8cGF0aCBjbGFzcz0iY2xzLTIiIGQ9Ik00MTEuNzYsMjk2LjRsLjA5LDUtMTkuMTUuMDUtLjEsMTguMTZjLS43OC42Ny0zLjguNzMtNS4zMi4yOWwuMDQtNDUuNDJoMjUuNjNzLjAzLDQuOTQuMDMsNC45NGwtMjAuMy4wNi0uMDIsMTYuOTUsMTkuMDktLjAyWiI+PC9wYXRoPgogIDxwYXRoIGNsYXNzPSJjbHMtMiIgZD0iTTM0MC41MiwyODYuMzdjLjYxLS45Niw0LjE3LS45OSw1LjgtLjYxbC0xMi44MiwzNC4yOS02LjQ2LjEtMTIuODEtMzQuMDRjMS4xNS0uNDcsMy44Ny0uNTMsNS41Ny0uMTVsMTAuNDYsMjguODMsMTAuMjctMjguNDFaIj48L3BhdGg+CiAgPHBhdGggY2xhc3M9ImNscy0yIiBkPSJNNTgyLjE5LDMxMy4yN2M1Ljg4LDEwLjAzLDE5LjQzLTIuNDYsMTYuNjksNi4yNi01LjcsMi43My0xNC44MiwzLjIzLTE5Ljk2LTIuNS02LjQzLTcuMTYtNi4yOS0yMCwuMDctMjcuMTMsNS4xNy01LjgsMTMuNTYtNS4xMSwyMC4wMi0zLjAybC0uNzMsMy4xMWMtLjQ5LDIuMDgtMTEuOTItNC40Mi0xNi4yOCwzLjgzLTIuOTYsNS42MS0zLjIzLDEzLjYzLjE4LDE5LjQ1WiI+PC9wYXRoPgogIDxwYXRoIGNsYXNzPSJjbHMtMiIgZD0iTTQzNi43LDI4OS41NWMtNS4xNy0uNTMtMTAuNjksNC4zMy0xMC43OCwxMC4xbC0uMzQsMjAuNS01LjE1LS4xOC4wMy0zNC4zOCwzLjk3LS4xMywxLjcsNS40N2MzLjEyLTQuMTksOS4yNi02LjQ2LDEzLjMyLTUuMTQuNjYuMjEsMS4xNSwyLjEuNjcsMi42MXMtMi41NSwxLjI1LTMuNDIsMS4xNloiPjwvcGF0aD4KICA8cGF0aCBjbGFzcz0iY2xzLTIiIGQ9Ik01NjYuNzQsMjg5LjU3Yy01LjcxLS41OS0xMC44NCw0LjMyLTEwLjk0LDEwLjA4bC0uMzYsMjAuNS01LjE1LS4xOC4wMy0zNC4zOCwzLjk3LS4xMywxLjcsNS40N2MzLjEyLTQuMTksOS4yNS02LjQ2LDEzLjMyLTUuMTQuNjUuMjEsMS4xNCwyLjEuNjYsMi42MXMtMi41NSwxLjI1LTMuMjQsMS4xOFoiPjwvcGF0aD4KICA8cmVjdCBjbGFzcz0iY2xzLTIiIHg9IjQ4My4zNyIgeT0iMjg1LjQ0IiB3aWR0aD0iNS4zIiBoZWlnaHQ9IjM0LjkzIj48L3JlY3Q+CiAgPHJlY3QgY2xhc3M9ImNscy0yIiB4PSI1MzMuMzIiIHk9IjI4NS40NCIgd2lkdGg9IjUuMyIgaGVpZ2h0PSIzNC45MyI+PC9yZWN0PgogIDxwYXRoIGNsYXNzPSJjbHMtMiIgZD0iTTM1NC4zNCwzMjEuMDhjLTMuNDQtLjg4LTMuNTYtNy4xOS0uMjEtOC40MywyLjYxLS45Nyw1LjAxLDEuMTIsNS4yNCwzLjM0LjI3LDIuNTMtLjgyLDYuMTUtNS4wMyw1LjA4WiI+PC9wYXRoPgogIDxjaXJjbGUgY2xhc3M9ImNscy0yIiBjeD0iNDg2LjAxIiBjeT0iMjc1Ljk1IiByPSIzLjMyIj48L2NpcmNsZT4KICA8Y2lyY2xlIGNsYXNzPSJjbHMtMiIgY3g9IjUzNS45NiIgY3k9IjI3NS45NSIgcj0iMy4zMiI+PC9jaXJjbGU+Cjwvc3ZnPgo=";
+function roomHeading(){return roomText("Lichtsteuerung Gemeindesaal","Main hall lighting control")}
+
+/* ---------- Verbindung zum Lichtserver ---------- */
+async function req(path,method="GET",body,{base=connection.base,key=token(),wait=6500}={}){
+ const ctrl=new AbortController(),limit=setTimeout(()=>ctrl.abort(),wait);
+ try{
+  const r=await fetch((base||"").replace(/\/+$/,"")+path,{method,mode:"cors",credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer",signal:ctrl.signal,
+   headers:{Accept:"application/json","X-PGB-Client":"panel",...(body!==undefined?{"Content-Type":"application/json"}:{}),...(key?{Authorization:"Bearer "+key}:{})},...(body!==undefined?{body:JSON.stringify(body)}:{})});
+  let answer=null;try{answer=await r.json()}catch{}
+  if(!r.ok){const e=Error(answer?.error?.message||"HTTP "+r.status);e.status=r.status;e.code=answer?.error?.code||"";throw e}
+  return answer;
+ }finally{clearTimeout(limit)}
+}
+function validStatus(r){return !!r&&["room","foh"].includes(r.owner)&&Number.isFinite(r.brightness)&&typeof r.locked==="boolean"&&Array.isArray(r.scenes)&&Array.isArray(r.zones)&&!!r.panel&&Array.isArray(r.panel.scenes)}
+/* Fragt den tatsächlichen Zustand ab. Eine Antwort, die vor einem Befehl angefordert wurde, zählt danach nicht mehr. */
+async function refreshLive(force=false){
+ if(!configured()||networkOffline||(polling&&!force))return false;
+ polling=true;const mine=epoch;
+ try{
+  const r=await req("/api/v1/room/status");
+  if(mine!==epoch)return false;
+  if(!validStatus(r)){const e=Error("contract");e.code="contract";throw e}
+  liveData=r;problem="";failures=0;lastAnswer=Date.now();
+  if(connection.panel!==r.panel.id){connection.panel=r.panel.id;saveConnection()}
+  if(r.panel.display)takeServerProfile(r.panel.id,r.panel.display);
+  if(modal.open&&modal.dataset.kind==="light"&&!ready())modal.close();
+  flushAudit();return true;
+ }catch(e){
+  if(mine!==epoch)return false;
+  failures++;problem=e.status===401?"access":e.code==="contract"||e.status===404?"contract":"network";
+  /* Alte Werte nie weiter als aktuellen Zustand zeigen. */
+  liveData=null;if(modal.open&&modal.dataset.kind==="light")modal.close();return false;
+ }finally{polling=false;render()}
+}
+const saveConnection=()=>keep.set(CONNECTION,JSON.stringify({base:connection.base,enabled:connection.enabled,panel:connection.panel}));
+/* Ein Lichtbefehl wird genau einmal gesendet und nie später nachgeholt. */
+async function command(path,method,body,success){
+ if(!canRoom())return;
+ busy=true;epoch++;render();
+ try{
+  await req(path,method,{...body,panelId:currentPanel().id});
+  epoch++;
+  if(!await refreshLive(true))throw Error("unconfirmed");
+  notify(success);
+ }catch(e){
+  const known={locked:roomText("Die Bedienung ist gesperrt.","Controls are locked."),foh_active:roomText("Die Veranstaltungstechnik steuert das Licht.","The technical team is in control."),forbidden:roomText("Das ist für dieses iPad nicht freigegeben.","This is not enabled for this iPad."),too_many_requests:roomText("Bitte kurz warten und noch einmal tippen.","Please wait a moment and tap again.")};
+  notify(known[e.code]||roomText("Nicht bestätigt. Bitte noch einmal versuchen.","Not confirmed. Please try again."));
+  if(e.message!=="unconfirmed"){epoch++;await refreshLive(true)}
+ }finally{busy=false;render()}
+}
+
+/* ---------- Anzeige ---------- */
+let lastHtml="",touching=false,touchTimer=null,renderPending=false,lastRoomAvailability="";
+function roomAvailability(){
+ const p=currentPanel(),d=liveData;
+ if(networkOffline)return {kind:"offline",icon:"wifi",title:roomText("Keine Internetverbindung","No network connection"),message:roomText("Die Lichtsteuerung ist nicht verfügbar. Die Verbindung wird automatisch wiederhergestellt.","Lighting controls are unavailable. Reconnection is automatic.")};
+ if(!configured())return {kind:"offline",state:"setup",icon:"tablet",title:roomText("Lichtsteuerung nicht eingerichtet","Lighting control not set up"),message:roomText("Dieses Gerät ist noch nicht mit dem Lichtcontroller verbunden. Bitte wende dich an die Veranstaltungstechnik.","This device is not connected to the lighting controller yet. Please contact the technical team.")};
+ if(d&&Date.now()-lastAnswer>FRESH||!d&&problem==="network"&&failures>1)return {kind:"offline",state:"server",icon:"server",title:roomText("Keine Verbindung zum Lichtcontroller","No connection to the lighting controller"),message:roomText("Das Licht bleibt, wie es ist. Die Verbindung wird automatisch wiederhergestellt.","The lights stay as they are. Reconnection is automatic.")};
+ if(!d&&problem==="access")return {kind:"locked",state:"access",icon:"lock",title:roomText("Zugang nicht mehr gültig","Access no longer valid"),message:roomText("Dieses iPad wurde in der Verwaltung abgemeldet. Bitte wende dich an die Veranstaltungstechnik.","This iPad was signed out in the administration. Please contact the technical team.")};
+ if(!d&&problem==="contract")return {kind:"offline",state:"contract",icon:"server",title:roomText("Lichtcontroller antwortet nicht richtig","Unexpected answer from the lighting controller"),message:roomText("Bitte wende dich an die Veranstaltungstechnik.","Please contact the technical team.")};
+ if(!d)return {kind:"connecting",icon:"refresh",title:roomText("Verbindung wird hergestellt","Connecting"),message:roomText("Die Bedienung ist gleich verfügbar.","Controls will be available in a moment.")};
+ if(d.owner==="foh")return {kind:"foh",icon:"monitor",title:roomText("FOH hat die Steuerung übernommen","FOH is in control"),message:roomText("Die Beleuchtung wird derzeit durch die Veranstaltungstechnik gesteuert. Die Raumsteuerung ist vorübergehend eingeschränkt.","The lighting is currently controlled by the technical team. Room control is temporarily restricted.")};
+ if(!p.enabled)return {kind:"locked",state:"profile",icon:"tablet",title:roomText("iPad-Profil deaktiviert","iPad profile disabled"),message:roomText("Dieses iPad ist in der Verwaltung ausgeschaltet. Bitte wende dich an die Veranstaltungstechnik.","This iPad has been switched off in the administration. Please contact the technical team.")};
+ if(d.locked)return {kind:"locked",icon:"lock",title:roomText("Lichtsteuerung gesperrt","Lighting control locked"),message:roomText("Die Bedienung wurde gesperrt. Bitte wende dich an die Veranstaltungstechnik.","Controls have been locked. Please contact the technical team.")};
+ return {kind:"ready",icon:"check",title:roomText("Bedienung freigegeben","Controls available"),message:""};
+}
+const standalone=()=>window.navigator.standalone===true||window.matchMedia("(display-mode: standalone)").matches||window.matchMedia("(display-mode: fullscreen)").matches&&!document.fullscreenElement;
+const percentText=v=>Math.round(clamp(v))+" %";
+function roomSlider(value,max,disabled,blank){return '<div class="slider-row"><input aria-label="'+roomText("Helligkeit","Brightness")+'" aria-valuetext="'+(blank?roomText("unbekannt","unknown"):Math.round(clamp(value))+roomText(" Prozent"," percent"))+'" data-range="brightness" type="range" min="0" max="'+max+'" value="'+(blank?0:clamp(value))+'" '+(disabled?"disabled":"")+'><strong data-range-value>'+(blank?"–":percentText(value))+'</strong></div>'}
+function roomHtml(){
+ const d=liveData,p=currentPanel(),a=roomAvailability(),on=a.kind==="ready",s=activeScene(),can=p?.functions||{},limit=p?.maxBrightness??100,unclear=!d||d.owner==="foh"||d.held||a.state==="server";
+ const scenes=d&&can.scenes!==false?d.scenes.filter(x=>x.visible&&!(x.kind==="off"&&can.off!==false)):[],zones=d?d.zones.filter(z=>z.visible):[],off=can.off!==false;
+ const heading=!d?roomText("Nicht verfügbar","Unavailable"):d.owner==="foh"?roomText("Veranstaltungstechnik","Technical team"):d.held?roomText("Licht der Veranstaltungstechnik","Lighting of the technical team"):s?itemText(s):d.brightness===0?roomText("Alles aus","All off"):roomText("Einzelne Lichtbereiche","Individual zones");
+ const hint=on&&d.muted?roomText("Das Lichtpult ist ausgefallen. Wähle eine Szene, um das Licht wieder zu steuern.","The lighting desk has failed. Choose a scene to control the lights again."):on&&d.held?roomText("Das Licht steht noch so, wie es die Veranstaltungstechnik hinterlassen hat. Wähle eine Szene, wenn du es ändern möchtest.","The lights are still as the technical team left them. Choose a scene if you want to change them."):"";
+ return '<main class="room-shell"><header class="room-top"><div class="brand church-brand"><img class="church-logo" src="'+CHURCH_LOGO+'" alt="Philippus-Gemeinde Bielefeld"></div><h1 id="display-room-name" class="room-heading">'+esc(roomHeading())+'</h1><div class="room-top-right"><div class="room-clock"><span id="clock"></span><span id="calendar-date"></span></div></div></header>'+
+ (on?"":'<div class="room-block '+a.kind+'" role="alert">'+ico(a.icon)+'<div><h2>'+esc(a.title)+'</h2><p>'+esc(a.message)+'</p>'+(a.state==="setup"&&(servedByServer||standalone())?'<button type="button" class="btn primary room-setup" data-action="room-api">'+roomText("Einrichten","Set up")+'</button>':"")+'</div></div>')+
+ (hint?'<div class="notice'+(d.muted?" warn":"")+'" role="status">'+ico("info")+'<span>'+esc(hint)+'</span></div>':"")+
+ '<div class="room-content '+(on?"":"room-unavailable")+'"><section><div class="section-title"><h2>'+roomText("Lichtszenen","Lighting scenes")+'</h2>'+(on?'<span role="status">'+tag(a.title,"green")+'</span>':"")+'</div><div class="room-scenes">'+scenes.map(sc=>{const active=!unclear&&d.active===sc.id;return '<button class="room-tile '+(active?"active":"")+'" type="button" aria-pressed="'+active+'" data-action="activate" data-id="'+esc(sc.id)+'" '+(on?"":"disabled")+'><span class="room-tile-top">'+ico(sc.icon,"tile-icon")+(active?'<span class="active-check">'+ico("check")+roomText("Aktiv","Active")+'</span>':"")+'</span><span><strong>'+esc(itemText(sc))+'</strong>'+(itemText(sc,"description")?'<small>'+esc(itemText(sc,"description"))+'</small>':"")+'</span></button>'}).join("")+'</div>'+(scenes.length?"":'<div class="empty">'+(d?roomText("Keine Szenen freigegeben.","No scenes available."):roomText("Die Szenen erscheinen, sobald der Lichtcontroller erreichbar ist.","Scenes appear as soon as the lighting controller is available."))+'</div>')+'</section>'+
+ '<div class="room-side"><section class="card">'+cardHead(roomText("Helligkeit","Brightness"))+'<div class="room-active"><div class="room-now">'+ico(s?.icon||(unclear?"bulb":d.brightness>0?"bulb":"power"))+'<div><div class="small">'+roomText("Aktuelle Beleuchtung","Current lighting")+'</div><h2>'+esc(heading)+'</h2></div></div>'+(p?.brightness?roomSlider(d.brightness,limit,!on||unclear||d.brightness===0&&!s,unclear):'<strong class="room-level">'+(unclear?"–":percentText(d.brightness))+'</strong>')+'</div>'+
+ (d&&!unclear&&(d.deadline||can.autoOff)?'<div class="room-zone room-timer">'+ico("clock")+'<span>'+(d.deadline?roomText("Automatisch aus um ","Automatically off at ")+esc(shortTime(d.deadline)):roomText("Kein Abschalttimer","No switch-off timer"))+'</span><span class="spacer"></span>'+(can.autoOff?'<button type="button" class="btn" data-action="timer" '+(on&&d.brightness>0?"":"disabled")+'>'+roomText("Ändern","Change")+'</button>':"")+'</div>':"")+'</section>'+
+ (p?.zoneControl?'<section class="card">'+cardHead(roomText("Lichtbereiche","Lighting zones"))+(zones.map(z=>{const known=z.light?.available!==false&&!(d.owner==="foh"&&unclear),state=z.on?percentText(z.brightness):roomText("Aus","Off");return '<div class="room-zone">'+ico(z.icon)+'<span>'+esc(itemText(z))+'</span><span class="spacer"></span><span class="zone-level">'+(d.owner==="foh"?"–":esc(state))+'</span>'+(z.colorable?'<button type="button" class="room-tint" data-action="tint" data-id="'+esc(z.id)+'" aria-label="'+esc(itemText(z)+roomText(": Farbe wählen",": choose colour"))+'" '+(on&&known?"":"disabled")+'><i style="background:'+color(z.light?.color||"#ffffff")+'"></i></button>':"")+toggle(z.on&&d.owner!=="foh","zone-power",z.id,!on||!known,itemText(z)+roomText(" ein- oder ausschalten"," on or off"))+'</div>'}).join("")||'<p class="small">'+roomText("Keine Bereiche freigegeben.","No zones available.")+'</p>')+'</section>':"")+
+ (off?'<button type="button" class="room-off" data-action="blackout" '+(on?"":"disabled")+'>'+ico("power")+roomText("Alles ausschalten","Switch all lights off")+'</button>':"")+'</div></div>'+
+ '<footer class="room-footer"><div class="room-footer-info"><span id="screen-status">'+esc(screenStatus())+'</span><span id="calendar-status">'+esc(scheduleText())+'</span><span class="connection-note">'+ico(d&&a.state!=="server"&&!networkOffline?"check":"wifi")+(d&&a.state!=="server"&&!networkOffline?roomText("Verbunden","Connected"):a.kind==="connecting"?roomText("Verbindet …","Connecting …"):roomText("Nicht verbunden","Not connected"))+'</span></div>'+roomAppearanceControls()+'<small class="room-version">PGB Light · V43</small></footer></main>';
+}
+function tickClock(){const now=Date.now(),clock=$("#clock"),day=$("#calendar-date");if(clock)clock.textContent=dateTime(now);if(day&&day.textContent!==calendarDate(now))day.textContent=calendarDate(now)}
+/* Baut die Seite nur neu auf, wenn sich etwas geändert hat, und nie unter einem Finger. */
+function render(){
+ applyTheme();
+ if(touching){renderPending=true;return}
+ renderPending=false;
+ const kind=roomAvailability().kind,html=roomHtml();
+ if(lastRoomAvailability&&lastRoomAvailability!==kind){clearDim();$("#toast").classList.remove("show");window.scrollTo(0,0)}lastRoomAvailability=kind;
+ if(roomSpeechActive&&roomSpeechAvailability!==kind)stopRoomSpeech();
+ if(html===lastHtml){tickClock();return}
+ lastHtml=html;
+ const focus=document.activeElement,mark=root.contains(focus)?focus.dataset:null,where=mark?.action?'[data-action="'+mark.action+'"]'+(mark.id?'[data-id="'+CSS.escape(mark.id)+'"]':""):mark?.range?"input[data-range]":"";
+ document.documentElement.lang=roomLanguage;document.title=roomHeading();
+ root.innerHTML=html;tickClock();
+ if(where)root.querySelector(where)?.focus({preventScroll:true});
+}
+function touchStart(){touching=true;clearTimeout(touchTimer);touchTimer=setTimeout(touchEnd,15000)}
+function touchEnd(){clearTimeout(touchTimer);touchTimer=setTimeout(()=>{touching=false;if(renderPending)render()},220)}
+for(const type of ["pointerdown"])document.addEventListener(type,touchStart,{capture:true,passive:true});
+for(const type of ["pointerup","pointercancel"])document.addEventListener(type,touchEnd,{capture:true,passive:true});
+
+/* ---------- Dialoge und Bedienung ---------- */
+let modalTimer=null;
+function openModal(title,body,kind="light"){
+ modal.innerHTML='<div class="card-head"><h2 id="modal-title">'+esc(title)+'</h2>'+iconBtn(roomText("Schließen","Close"),"close-modal","close","")+'</div>'+body;modal.dataset.kind=kind;modal.setAttribute("aria-labelledby","modal-title");
+ if(!modal.open)modal.showModal();
+ /* Ein vergessener Dialog darf das Abdunkeln und Neuladen nicht dauerhaft verhindern. */
+ clearTimeout(modalTimer);modalTimer=setTimeout(()=>{if(modal.open)modal.close()},kind==="light"?30000:600000);
+}
+modal.addEventListener("close",()=>{document.body.appendChild($("#toast"));lastActivity=Date.now();render()});
+function confirm(title,description,label,fn){
+ openModal(title,'<p class="inline-info room-question">'+esc(description)+'</p><div class="form-footer room-answers">'+btn(roomText("Abbrechen","Cancel"),"close-modal","","ghost")+'<button class="btn danger" id="confirm-btn" type="button">'+esc(label)+'</button></div>');
+ $("#confirm-btn").onclick=()=>{modal.close();fn()};
+}
+const tones=[["","Weiß","White"],["#ffb46b","Warmweiß","Warm white"],["#ff8a00","Bernstein","Amber"],["#ff2a1a","Rot","Red"],["#ff3d9a","Rosa","Pink"],["#8a3dff","Violett","Violet"],["#2450ff","Blau","Blue"],["#17b6e6","Eisblau","Ice blue"],["#1f9c8f","Petrol","Teal"],["#27c24c","Grün","Green"]];
+function action(a,id){
+ switch(a){
+  case"close-modal":modal.close();return;
+  case"room-api":if(!configured()||id==="setup")openSetup();return;
+  case"room-theme":if(["auto","light","dark"].includes(id)){roomAppearance=id;keep.set("pgb-light-room-appearance",id);render()}return;
+  case"room-language":if(["de","en"].includes(id)){if(roomSpeechActive)stopRoomSpeech();roomLanguage=id;keep.set("pgb-light-room-language",id);$("#toast").classList.remove("show");render();const overlay=$("#screen-dimmer");if(overlay){overlay.setAttribute("aria-label",roomText("Bildschirm aufhellen","Brighten display"));overlay.innerHTML='<span>'+roomText("Zum Aufhellen antippen","Tap to brighten")+'</span>'}}return;
+  case"room-speech":if(roomSpeechActive)stopRoomSpeech();else startRoomSpeech();return;
+  case"fb-signin":firebaseLoginModal(id);return;
+  case"fb-signout":delete fbSessions[id];persistFb(id);if(id==="light")cloudProfiles={};notify(roomText("Abgemeldet","Signed out"));openSetup();return;
+ }
+ if(!canRoom())return;
+ const d=liveData,s=d.scenes.find(x=>x.id===id),z=d.zones.find(x=>x.id===id);
+ switch(a){
+  case"activate":{if(!s)return;const go=()=>command("/api/v1/scenes/"+encodeURIComponent(id)+"/activate","POST",{},roomText("Szene aktiviert: ","Scene activated: ")+itemText(s));if(s.confirm)confirm(roomText("Szene einschalten?","Activate scene?"),itemText(s),roomText("Einschalten","Activate"),go);else go();return}
+  case"zone-power":if(z)command("/api/v1/zones/"+encodeURIComponent(id),"PATCH",{on:!z.on},itemText(z)+(z.on?roomText(": ausgeschaltet",": switched off"):roomText(": eingeschaltet",": switched on")));return;
+  case"blackout":confirm(roomText("Alles ausschalten?","Switch all lights off?"),roomText("Die freigegebene Raum- und Bühnenbeleuchtung wird ausgeschaltet. Sicherheits- und Notbeleuchtung bleibt an, sie gehört nicht zu dieser Steuerung.","The available hall and stage lights will be switched off. Safety and emergency lighting stays on, it is not part of this control."),roomText("Alles ausschalten","Switch all off"),()=>{recordUI("confirm");command("/api/v1/blackout","POST",{confirm:true},roomText("Beleuchtung ausgeschaltet","Lights switched off"))});return;
+  case"timer":openModal(roomText("Automatisch ausschalten","Switch off automatically"),'<div class="room-choices">'+[[30,"in 30 Minuten","in 30 minutes"],[60,"in 1 Stunde","in 1 hour"],[120,"in 2 Stunden","in 2 hours"],[180,"in 3 Stunden","in 3 hours"],[240,"in 4 Stunden","in 4 hours"],[0,"Nicht automatisch","Not automatically"]].map(([m,de,en])=>btn(roomText(de,en),"set-timer","","",String(m))).join("")+'</div>');return;
+  case"set-timer":modal.close();command("/api/v1/light","PATCH",{autoOff:Number(id)},Number(id)?roomText("Abschalttimer gestellt","Timer set"):roomText("Abschalttimer aus","Timer off"));return;
+  case"tint":if(z)openModal(roomText("Farbe: ","Colour: ")+itemText(z),'<div class="room-tones">'+tones.map(([value,de,en])=>'<button type="button" data-action="set-tint" data-id="'+esc(z.id+"|"+value)+'"><i style="background:'+(value||"#ffffff")+'"></i>'+esc(roomText(de,en))+'</button>').join("")+'</div>');return;
+  case"set-tint":{const [zoneId,value]=id.split("|"),item=d.zones.find(x=>x.id===zoneId);modal.close();if(item)command("/api/v1/zones/"+encodeURIComponent(zoneId),"PATCH",{color:value||null,...(item.on?{}:{on:true})},roomText("Farbe geändert","Colour changed"));return}
+ }
+}
+document.addEventListener("click",e=>{const b=e.target.closest?.("[data-action]");if(!b||b.disabled)return;e.preventDefault();recordUI(b.dataset.action,b.dataset.id||"");action(b.dataset.action,b.dataset.id||"")});
+document.addEventListener("input",e=>{const t=e.target;if(t.matches("input[data-range]"))t.parentElement.querySelector("[data-range-value]").textContent=percentText(t.value)});
+document.addEventListener("change",e=>{const t=e.target;if(!t.matches("input[data-range]")||!canRoom())return;const value=Math.min(clamp(t.value),currentPanel().maxBrightness);recordUI("brightness",String(value));lastHtml="";command("/api/v1/brightness","PATCH",{brightness:value},roomText("Helligkeit geändert","Brightness changed"))});
+document.addEventListener("submit",e=>{const f=e.target;if(!f.dataset.form)return;e.preventDefault();if(f.dataset.form==="screen")applyScreenConfig(f);else if(f.dataset.form==="device")applyDeviceConfig(f);else if(f.dataset.form==="firebase-login")firebaseFormLogin(f)});
+
+/* ---------- Versteckte Einrichtung (?setup=1) ---------- */
+function openSetup(){
+ const linked=configured(),address=servedByServer?"":field(roomText("Adresse des Lichtcontrollers","Address of the lighting controller"),inp("base",connection.base||DEFAULT_SERVER,"url",'required placeholder="'+DEFAULT_SERVER+'" autocapitalize="off" spellcheck="false"'),true);
+ openModal(roomText("iPad einrichten","Set up iPad"),'<p class="inline-info">'+roomText("Den Code zeigt die Verwaltung unter „iPad-Verwaltung“ an. Er gilt 10 Minuten.","The administration shows the code under “iPad-Verwaltung”. It is valid for 10 minutes.")+'</p>'+
+ '<form data-form="device" class="room-setup-form"><div class="form-grid">'+address+field(roomText("Code (8 Ziffern)","Code (8 digits)"),inp("code","","text",'inputmode="numeric" autocomplete="one-time-code" maxlength="9" placeholder="0000 0000"'),true)+'</div><details><summary>'+roomText("Stattdessen einen Gerätetoken eintragen","Enter a device token instead")+'</summary>'+field(roomText("Gerätetoken","Device token"),inp("token","","password",'autocomplete="off"'),true)+'</details><p class="small" role="status" data-setup-state>'+(linked?esc(roomText("Verbunden mit ","Connected to ")+connection.base):"")+'</p><div class="form-footer"><button class="btn primary" type="submit">'+roomText("Verbinden","Connect")+'</button></div></form>'+screenSetupHTML()+firebaseSetupHTML(),"setup");
+}
+async function applyDeviceConfig(form){
+ const fd=new FormData(form),say=message=>{const node=form.querySelector("[data-setup-state]");if(node)node.textContent=message},code=String(fd.get("code")||"").replace(/\D/g,"");let base=servedByServer?location.origin:String(fd.get("base")||"").trim(),key=String(fd.get("token")||"").trim();
+ try{const u=new URL(base);if(u.protocol!=="https:"&&!(u.protocol==="http:"&&["localhost","127.0.0.1"].includes(u.hostname))||u.username||u.password||u.search||u.hash)throw Error();base=u.origin}catch{say(roomText("Bitte eine Adresse mit https:// eingeben.","Please enter an address with https://."));return}
+ if(!key&&code.length!==8){say(roomText("Bitte den Code mit 8 Ziffern eingeben.","Please enter the 8-digit code."));return}
+ say(roomText("Verbindung wird hergestellt …","Connecting …"));
+ try{
+  if(!key){const answer=await req("/api/v1/pair","POST",{code,bearer:true},{base,key:""});if(!answer?.token){const e=Error();e.code="contract";throw e}key=answer.token}
+  const status=await req("/api/v1/room/status","GET",undefined,{base,key});if(!validStatus(status)){const e=Error();e.code="contract";throw e}
+  connection={base,enabled:true,panel:status.panel.id};
+  if(!keep.set(TOKEN,key)||!saveConnection()){say(roomText("Safari darf hier nichts speichern. Bitte den privaten Modus ausschalten.","Safari may not store data here. Please turn off private browsing."));return}
+  epoch++;problem="";failures=0;liveData=status;lastAnswer=Date.now();modal.close();lastHtml="";render();notify(roomText("Verbunden als „","Connected as “")+status.panel.name+roomText("“","”"));refreshLive(true);getCloudProfile();
+ }catch(e){
+  say(e.status===401||e.code==="wrong_code"||e.code==="invalid_code"?roomText("Der Code ist falsch oder abgelaufen.","The code is wrong or has expired."):e.code==="contract"||e.status===404?roomText("Unter dieser Adresse antwortet kein passender Lichtcontroller.","No suitable lighting controller answers at this address."):e.status?e.message:roomText("Der Lichtcontroller ist nicht erreichbar. Ist das Zertifikat auf dem iPad installiert und als vertrauenswürdig eingestellt?","The lighting controller cannot be reached. Is the certificate installed and trusted on the iPad?"));
+ }
+}
+
+/* ---------- Fußzeile, Vorlesen, Abdunkeln, Bewegung ---------- */
+function roomAppearanceControls(){
+ const p=currentPreference(),themeOptions=[["auto","clock",roomText("Auto","Auto")],["light","sun",roomText("Hell","Light")],["dark","moon",roomText("Dunkel","Dark")]];
+ const flag=(lang)=>lang==="de"?'<svg class="flag" viewBox="0 0 30 20" aria-hidden="true"><path fill="#161616" d="M0 0h30v7H0z"/><path fill="#d00000" d="M0 7h30v7H0z"/><path fill="#ffc400" d="M0 14h30v6H0z"/></svg>':'<svg class="flag" viewBox="0 0 30 20" aria-hidden="true"><path fill="#21446e" d="M0 0h30v20H0z"/><path stroke="#fff" stroke-width="4" d="M0 0l30 20M30 0L0 20"/><path stroke="#c8102e" stroke-width="1.5" d="M0 0l30 20M30 0L0 20"/><path stroke="white" stroke-width="7" d="M15 0v20M0 10h30"/><path stroke="#c8102e" stroke-width="4" d="M15 0v20M0 10h30"/></svg>';
+ return '<div class="room-controls"><div class="room-segment" role="group" aria-label="'+roomText("Darstellung","Appearance")+'">'+themeOptions.map(([id,ic,label])=>'<button type="button" class="room-option '+(p===id?"chosen":"")+'" aria-pressed="'+(p===id)+'" aria-label="'+esc(label)+'" title="'+esc(label)+'" data-action="room-theme" data-id="'+id+'">'+ico(ic)+'</button>').join("")+'</div><div class="room-segment" role="group" aria-label="'+roomText("Sprache","Language")+'">'+["de","en"].map(lang=>'<button type="button" class="room-option '+(roomLanguage===lang?"chosen":"")+'" aria-label="'+(lang==="de"?"Deutsch":"English")+'" title="'+(lang==="de"?"Deutsch":"English")+'" aria-pressed="'+(roomLanguage===lang)+'" data-action="room-language" data-id="'+lang+'">'+flag(lang)+'</button>').join("")+'</div>'+roomSpeechButton()+'</div>';
+}
+/* Vorlesen ist eine bewusste Benutzeraktion. Keine Aufnahme, kein Mikrofon. */
+let roomSpeechActive=false,roomSpeechGeneration=0,roomSpeechQueue=[],roomSpeechAvailability="";
+function roomSpeechButton(){
+ const label=roomSpeechActive?roomText("Vorlesen stoppen","Stop reading"):roomText("Oberfläche vorlesen","Read screen aloud");
+ return '<button type="button" class="room-option room-speech '+(roomSpeechActive?"chosen":"")+'" aria-label="'+esc(label)+'" title="'+esc(label)+'" aria-pressed="'+roomSpeechActive+'" data-action="room-speech" data-id="'+(roomSpeechActive?"stop":"start")+'">'+ico(roomSpeechActive?"speaker-off":"speaker")+'</button>';
+}
+function updateRoomSpeechButton(){
+ const b=document.querySelector('[data-action="room-speech"]');
+ if(!b)return;
+ const label=roomSpeechActive?roomText("Vorlesen stoppen","Stop reading"):roomText("Oberfläche vorlesen","Read screen aloud");
+ b.setAttribute("aria-label",label);b.setAttribute("title",label);b.setAttribute("aria-pressed",String(roomSpeechActive));
+ b.dataset.id=roomSpeechActive?"stop":"start";b.classList.toggle("chosen",roomSpeechActive);b.innerHTML=ico(roomSpeechActive?"speaker-off":"speaker");
+}
+function stopRoomSpeech(){
+ roomSpeechGeneration++;
+ roomSpeechActive=false;roomSpeechQueue=[];roomSpeechAvailability="";
+ try{window.speechSynthesis?.cancel()}catch{}
+ updateRoomSpeechButton();
+}
+function roomSpeechLines(){
+ const a=roomAvailability(),d=liveData,p=currentPanel(),s=activeScene();
+ const parts=[roomHeading()+".",a.title+"."];if(a.message)parts.push(a.message);
+ // In an unavailable state do not read stale lighting values or invite light commands.
+ if(a.kind==="ready"&&liveData){
+  parts.push(roomText("Aktuelle Beleuchtung: ","Current lighting: ")+(d.held?roomText("Licht der Veranstaltungstechnik","lighting of the technical team"):s?itemText(s):d.brightness===0?roomText("alles aus","all off"):roomText("einzelne Lichtbereiche","individual zones"))+".");
+  if(!d.held)parts.push(roomText("Helligkeit: ","Brightness: ")+Math.round(clamp(d.brightness))+roomText(" Prozent."," percent."));
+  if(d.deadline)parts.push(roomText("Das Licht geht um ","The lights switch off automatically at ")+shortTime(d.deadline)+roomText(" Uhr automatisch aus.","."));
+  const scenes=p.functions?.scenes===false?[]:d.scenes.filter(x=>x.visible&&x.kind!=="off");
+  if(scenes.length){parts.push(roomText("Verfügbare Lichtszenen:","Available lighting scenes:"));for(const sc of scenes)parts.push(itemText(sc)+(itemText(sc,"description")?". "+itemText(sc,"description"):"")+".")}
+  else parts.push(roomText("Keine Szenen freigegeben.","No scenes available."));
+  if(p.zoneControl){const zones=d.zones.filter(z=>z.visible);if(zones.length){parts.push(roomText("Lichtbereiche:","Lighting zones:"));for(const z of zones)parts.push(itemText(z)+", "+(z.on?Math.round(clamp(z.brightness))+roomText(" Prozent"," percent"):roomText("aus","off"))+".")}}
+  if(p.functions?.off!==false)parts.push(roomText("Mit der großen Schaltfläche „Alles ausschalten“ schaltest du die Beleuchtung vollständig aus.","Use the large button “Switch all lights off” to turn everything off."));
+ }
+ return parts.filter(Boolean);
+}
+function startRoomSpeech(){
+ if(roomSpeechActive)return;
+ const synth=window.speechSynthesis,Utterance=window.SpeechSynthesisUtterance;
+ if(!synth||typeof Utterance!=="function"){notify(roomText("Vorlesen wird von diesem Browser nicht unterstützt.","Reading aloud is not supported by this browser."));return}
+ const lang=roomLanguage==="en"?"en-GB":"de-DE";
+ let voice=null;
+ try{const matching=synth.getVoices().filter(v=>v.lang.toLowerCase().split(/[-_]/)[0]===lang.slice(0,2));voice=matching.find(v=>v.localService&&v.lang.toLowerCase()===lang.toLowerCase())||matching.find(v=>v.localService)||matching.find(v=>v.lang.toLowerCase()===lang.toLowerCase())||matching[0]||null}catch{}
+ // Enqueue a few short utterances synchronously in the trusted tap, rather than one long one.
+ const chunks=[];let chunk="";
+ for(const line of roomSpeechLines()){if(chunk&&chunk.length+line.length>230){chunks.push(chunk);chunk=""}chunk+=(chunk?" ":"")+line}
+ if(chunk)chunks.push(chunk);
+ const generation=++roomSpeechGeneration;
+ roomSpeechActive=true;roomSpeechAvailability=roomAvailability().kind;updateRoomSpeechButton();
+ try{
+  roomSpeechQueue=chunks.map((part,index)=>{
+   const u=new Utterance(part);u.lang=lang;u.rate=.93;if(voice)u.voice=voice;
+   u.onend=()=>{if(generation===roomSpeechGeneration&&index===chunks.length-1){roomSpeechActive=false;roomSpeechQueue=[];roomSpeechAvailability="";updateRoomSpeechButton()}};
+   u.onerror=(e)=>{if(generation!==roomSpeechGeneration)return;stopRoomSpeech();if(!["canceled","interrupted"].includes(e?.error))notify(roomText("Vorlesen nicht möglich. Prüfe die Sprachausgabe des Geräts.","Reading aloud failed. Check the device speech settings."))};
+   return u;
+  });
+  const queued=[...roomSpeechQueue];
+  for(const u of queued){if(!roomSpeechActive||generation!==roomSpeechGeneration)break;synth.speak(u)}
+ }catch{stopRoomSpeech();notify(roomText("Vorlesen nicht möglich.","Reading aloud failed."))}
+}
+
+/* Optionale lokale Aktivierung; keine Aufnahme, keine Übermittlung von Kamerabildern. */
+const SCREEN_KEY="pgb-light-ipad-screen-mode-v1";
+let screenPrefs={mode:"touch",idleSeconds:45,dimPercent:22};
+screenPrefs={...screenPrefs,...keep.json(SCREEN_KEY,{})};
+let camStream=null,camVideo=null,camCanvas=null,camCtx=null,camTimer=null,camOpening=false,camGeneration=0,previousFrame=null,lastActivity=Date.now(),screenDimmed=false,sensorMessage="";
+function screenStatus(){
+ if(screenPrefs.mode==="off")return "";
+ if(screenPrefs.mode==="camera")return camStream?roomText("Kamera aktiv · lokale Bewegungserkennung","Camera active · local motion detection"):roomText("Kamera aus – Freigabe erforderlich","Camera off – permission required");
+ return roomText("Inaktivitätsdimmung","Idle dimming");
+}
+function updateScreenStatus(){const node=document.querySelector("#screen-status");if(node)node.textContent=screenStatus()}
+// One visual dimmer for both calendar and local idle modes.
+// The first interaction wakes the interface and is never passed through to lighting controls.
+let wakeShield=false,wakeReleaseTimer=null;
+function roomDimmingPlan(){
+ const p=getDisplayProfile(),schedule=scheduleInfo(p);
+ const delay=Math.max(15,Math.min(600,Number(p.idleSeconds)||45));
+ if(schedule.state==="active")return {percent:Math.max(20,Math.min(100,Number(p.eventBrightness)||100)),delay,source:"event"};
+ if(schedule.state==="idle")return {percent:Math.max(8,Math.min(100,Number(p.standbyBrightness)||22)),delay,source:"standby"};
+ if(screenPrefs.mode==="off")return {percent:100,delay:45,source:"off"};
+ /* Ohne Kalender gelten trotzdem die Werte, die in der Verwaltung für dieses iPad stehen. */
+ if(p.updatedAt>0)return {percent:Math.max(8,Math.min(100,Number(p.standbyBrightness)||22)),delay,source:"profile"};
+ return {percent:Math.max(8,Math.min(100,Number(screenPrefs.dimPercent)||22)),delay:Math.max(15,Math.min(600,Number(screenPrefs.idleSeconds)||45)),source:"local"};
+}
+function clearDim(){
+ lastActivity=Date.now();screenDimmed=false;
+ const overlay=document.querySelector("#screen-dimmer");
+ if(overlay){overlay.classList.remove("dimmed");overlay.classList.toggle("waking",wakeShield);overlay.setAttribute("aria-hidden","true");overlay.tabIndex=-1}
+}
+function releaseWakeShield(){
+ clearTimeout(wakeReleaseTimer);wakeReleaseTimer=null;wakeShield=false;
+ const overlay=document.querySelector("#screen-dimmer");if(overlay)overlay.classList.remove("waking");
+}
+function dimScreen(percent=roomDimmingPlan().percent){
+ if(screenDimmed||wakeShield||modal.open||document.hidden||roomSpeechActive||busy||touching||percent>=100)return;
+ const overlay=document.querySelector("#screen-dimmer");if(!overlay)return;
+ screenDimmed=true;window.scrollTo(0,0);overlay.style.setProperty("--dim-opacity",String(1-Math.max(8,Math.min(100,percent))/100));overlay.classList.remove("waking");overlay.classList.add("dimmed");overlay.setAttribute("aria-hidden","false");overlay.tabIndex=0;
+}
+function consumeWakeEvent(e){
+ if(e.cancelable!==false)e.preventDefault();e.stopImmediatePropagation();
+}
+function beginWake(e){
+ if(!screenDimmed&&!wakeShield){lastActivity=Date.now();return}
+ clearTimeout(wakeReleaseTimer);wakeReleaseTimer=null;wakeShield=true;
+ // Keep the transparent overlay hit-testable until the complete gesture has ended.
+ clearDim();consumeWakeEvent(e);
+ const overlay=document.querySelector("#screen-dimmer");
+ if(e.pointerId!==undefined)try{overlay?.setPointerCapture(e.pointerId)}catch{}
+}
+function finishWake(e){
+ if(!wakeShield){lastActivity=Date.now();return}
+ consumeWakeEvent(e);clearDim();
+ clearTimeout(wakeReleaseTimer);wakeReleaseTimer=setTimeout(releaseWakeShield,350);
+}
+function tickDimming(){
+ const plan=roomDimmingPlan();
+ if(plan.percent>=100){if(screenDimmed)clearDim();return}
+ if(Date.now()-lastActivity>=plan.delay*1000)dimScreen(plan.percent);
+}
+function installDimmer(){
+ const overlay=document.createElement("button");overlay.type="button";overlay.id="screen-dimmer";overlay.setAttribute("aria-label",roomText("Bildschirm aufhellen","Brighten display"));overlay.setAttribute("aria-hidden","true");overlay.tabIndex=-1;
+ overlay.innerHTML='<span>'+roomText("Zum Aufhellen antippen","Tap to brighten")+'</span>';document.body.appendChild(overlay);
+ const captive={capture:true,passive:false};
+ if("PointerEvent" in window){
+  document.addEventListener("pointerdown",beginWake,captive);
+  document.addEventListener("pointerup",finishWake,captive);
+  document.addEventListener("pointercancel",finishWake,captive);
+ }else{
+  document.addEventListener("touchstart",beginWake,captive);
+  document.addEventListener("touchend",finishWake,captive);
+  document.addEventListener("touchcancel",finishWake,captive);
+  document.addEventListener("mousedown",beginWake,captive);
+  document.addEventListener("mouseup",finishWake,captive);
+ }
+ // Also catches keyboard/assistive clicks and delayed synthetic touch clicks.
+ document.addEventListener("click",e=>{if(screenDimmed||wakeShield){consumeWakeEvent(e);clearDim();releaseWakeShield()}else lastActivity=Date.now()},captive);
+ document.addEventListener("keydown",e=>{if(screenDimmed||wakeShield){consumeWakeEvent(e);clearDim();releaseWakeShield()}else lastActivity=Date.now()},captive);
+ document.addEventListener("pointermove",e=>{if(!screenDimmed&&!wakeShield&&(e.buttons||e.pointerType==="touch"))lastActivity=Date.now()},{passive:true});
+ window.addEventListener("blur",()=>{if(wakeShield)releaseWakeShield()});
+ setInterval(tickDimming,1000);
+}
+
+function stopCamera(){
+ camGeneration++;
+ clearInterval(camTimer);camTimer=null;previousFrame=null;
+ if(camStream)camStream.getTracks().forEach(t=>t.stop());camStream=null;
+ if(camVideo){camVideo.srcObject=null;camVideo.remove();camVideo=null}
+ camCanvas=null;camCtx=null;clearDim();updateScreenStatus();
+}
+function sampleMotion(){
+ if(!camVideo||!camCtx||camVideo.readyState<2||document.hidden)return;
+ try{
+  const w=64,h=48;camCtx.drawImage(camVideo,0,0,w,h);
+  const rgba=camCtx.getImageData(0,0,w,h).data;let frame=new Uint8Array(w*h),mean=0;
+  for(let i=0;i<frame.length;i++){let j=i*4;frame[i]=Math.round(rgba[j]*.30+rgba[j+1]*.59+rgba[j+2]*.11);mean+=frame[i]}
+  mean/=frame.length;
+  if(previousFrame){
+   let changed=0,tested=0;const globalShift=mean-previousFrame.mean;
+   // Compare central field only and compensate for illumination changes.
+   for(let y=8;y<h-8;y++)for(let x=10;x<w-10;x++){const i=y*w+x;tested++;if(Math.abs(frame[i]-previousFrame.pixels[i]-globalShift)>20)changed++}
+   if(changed/tested>.075)clearDim();
+  }
+  previousFrame={pixels:frame,mean}; // replaces previous frame; never persisted
+ }catch{}
+}
+async function startCamera(){
+ if(camOpening||camStream)return !!camStream;
+ if(!navigator.mediaDevices?.getUserMedia){sensorMessage="Kamera in diesem Browser nicht verfügbar";updateScreenStatus();return false}
+ camOpening=true;const generation=++camGeneration;let stream=null;
+ try{
+  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"user"},width:{ideal:320},height:{ideal:240},frameRate:{ideal:4,max:10}},audio:false});
+  if(generation!==camGeneration||screenPrefs.mode!=="camera"){stream.getTracks().forEach(t=>t.stop());return false}
+  camVideo=document.createElement("video");camVideo.muted=true;camVideo.autoplay=true;camVideo.playsInline=true;camVideo.setAttribute("playsinline","");camVideo.className="sensor-video";camVideo.setAttribute("aria-hidden","true");document.body.appendChild(camVideo);camVideo.srcObject=stream;
+  await camVideo.play();if(generation!==camGeneration){stream.getTracks().forEach(t=>t.stop());return false}
+  camStream=stream;camCanvas=document.createElement("canvas");camCanvas.width=64;camCanvas.height=48;camCtx=camCanvas.getContext("2d",{willReadFrequently:true});if(!camCtx)throw Error("Bildanalyse nicht verfügbar");
+  camStream.getVideoTracks().forEach(t=>t.addEventListener("ended",()=>{sensorMessage="Kamera wurde beendet";stopCamera()}));
+  camTimer=setInterval(sampleMotion,400);sensorMessage="";clearDim();updateScreenStatus();return true;
+ }catch(e){if(stream)stream.getTracks().forEach(t=>t.stop());sensorMessage="Kamera nicht freigegeben oder nicht verfügbar";stopCamera();updateScreenStatus();return false}
+ finally{camOpening=false}
+}
+function saveScreenPrefs(){
+ keep.set(SCREEN_KEY,JSON.stringify(screenPrefs));
+ updateScreenStatus()
+}
+async function applyScreenConfig(form){
+ const fd=new FormData(form),mode=String(fd.get("screenMode")||"off");
+ stopCamera();screenPrefs={mode:["off","touch","camera"].includes(mode)?mode:"off",idleSeconds:Math.max(15,Math.min(600,Number(fd.get("idleSeconds"))||45)),dimPercent:Math.max(8,Math.min(70,Number(fd.get("dimPercent"))||22))};
+ saveScreenPrefs();clearDim();
+ if(screenPrefs.mode==="camera"){
+  // A deliberate setup interaction is required before requesting camera access.
+  const granted=await startCamera();
+  if(!granted){notify(roomText("Kamera nicht aktiviert. Bitte die Kamerafreigabe in Safari prüfen.","Camera not activated. Please check the camera permission in Safari."));return}
+ }
+ notify(roomText("Bildschirm gespeichert","Screen saved"));
+}
+async function resumeCameraIfGranted(){
+ if(screenPrefs.mode!=="camera"||camStream||camOpening||document.hidden)return;
+ try{const permission=await navigator.permissions?.query({name:"camera"});if(permission?.state==="granted"){await startCamera();return}}catch{}
+ sensorMessage="Kamera aus – Freigabe erforderlich";updateScreenStatus();
+}
+function screenSetupHTML(){
+ return '<div class="sensor-config">'+cardHead(roomText("Bildschirm und Anwesenheit","Screen and presence"),roomText("Optional, gilt nur für dieses iPad","Optional, for this iPad only"))+
+ '<p class="inline-info">'+roomText("Die Frontkamera vergleicht nur, ob sich vor dem iPad etwas bewegt. Es werden keine Bilder gespeichert oder übertragen und keine Personen erkannt. Abgedunkelt wird nur diese Seite, nicht die Beleuchtung des iPad-Bildschirms.","The front camera only checks whether something moves in front of the iPad. No pictures are stored or sent and nobody is identified. Only this page is dimmed, not the backlight of the iPad.")+'</p>'+
+ '<form data-form="screen" class="room-setup-form"><div class="form-grid">'+field(roomText("Abdunkeln","Dimming"),sel("screenMode",[["off",roomText("Aus","Off")],["touch",roomText("Nach Inaktivität (ohne Kamera)","When idle (no camera)")],["camera",roomText("Nach Inaktivität, Bewegung hellt auf (Frontkamera)","When idle, movement brightens (front camera)")]],screenPrefs.mode),true)+field(roomText("Inaktivität (Sekunden)","Idle time (seconds)"),inp("idleSeconds",screenPrefs.idleSeconds,"number",'min="15" max="600" required'))+field(roomText("Resthelligkeit (%)","Remaining brightness (%)"),inp("dimPercent",screenPrefs.dimPercent,"number",'min="8" max="70" required'))+'</div><p class="small">'+roomText("Sind in der Verwaltung Anzeigewerte für dieses iPad gespeichert, gelten diese.","If display values for this iPad are saved in the administration, those apply.")+'</p><div class="form-footer"><button class="btn" type="submit">'+roomText("Bildschirm speichern","Save screen")+'</button></div></form></div>';
+}
+function initPresence(){
+ installDimmer();if(screenPrefs.mode==="camera")resumeCameraIfGranted();
+ document.addEventListener("visibilitychange",()=>{if(document.hidden){releaseWakeShield();stopCamera()}else{clearDim();resumeCameraIfGranted()}});
+ window.addEventListener("pagehide",()=>{releaseWakeShield();stopCamera();if(roomSpeechActive)stopRoomSpeech()});
+ document.addEventListener("visibilitychange",()=>{if(document.hidden&&roomSpeechActive)stopRoomSpeech()});
+}
+
+/* ---------- Bedienprotokoll: nur senden, nie auf dem iPad anzeigen ---------- */
+const LOG_TTL=30*24*60*60*1000,AUDIT_KEY="pgb-room-ui-events-v3";
+let auditEntries=keep.json(AUDIT_KEY,[]),auditBusy=false,auditRetry=0;
+auditEntries=(Array.isArray(auditEntries)?auditEntries:[]).filter(e=>e&&e.source==="ipad"&&e.mode==="live"&&e.delivery!=="sent");
+function saveAudit(){
+ auditEntries=auditEntries.filter(e=>Date.now()-Date.parse(e.time)<LOG_TTL).slice(-3000);
+ if(!keep.set(AUDIT_KEY,JSON.stringify(auditEntries))){auditEntries=auditEntries.slice(-300);keep.set(AUDIT_KEY,JSON.stringify(auditEntries))}
+}
+function recordUI(act,id=""){
+ const light=["activate","blackout","confirm","zone-power","brightness","set-timer","set-tint"];
+ if(!light.includes(act)&&!["room-language","room-theme","room-speech"].includes(act)||light.includes(act)&&!canRoom())return;
+ const item=[...(liveData?.scenes||[]),...(liveData?.zones||[])].find(x=>x.id===id.split("|")[0]),name=item?.name||"",nameEn=item?.nameEn||roomTranslations[name]||name,off=item?.on;
+ const [text,textEn]={
+  activate:["Lichtszene gewählt: "+name,"Lighting scene selected: "+nameEn],blackout:["Alles ausschalten angetippt","Switch all lights off tapped"],confirm:["Alles ausschalten bestätigt","Switch all lights off confirmed"],
+  "zone-power":["Lichtbereich "+(off?"ausgeschaltet: ":"eingeschaltet: ")+name,"Lighting zone switched "+(off?"off: ":"on: ")+nameEn],brightness:["Helligkeit: "+Math.round(id)+" %","Brightness: "+Math.round(id)+" %"],
+  "set-timer":["Abschalttimer: "+(Number(id)?id+" Minuten":"aus"),"Timer: "+(Number(id)?id+" minutes":"off")],"set-tint":["Farbe geändert: "+name,"Colour changed: "+nameEn],
+  "room-language":["Sprache: "+(id==="en"?"Englisch":"Deutsch"),"Language: "+(id==="en"?"English":"German")],"room-theme":["Darstellung: "+({auto:"Automatik",light:"Hell",dark:"Dunkel"}[id]||id),"Appearance: "+id],"room-speech":[id==="stop"?"Vorlesen beendet":"Vorlesen gestartet",id==="stop"?"Reading aloud stopped":"Reading aloud started"]
+ }[act];
+ auditEntries.push({id:uid(),text,textEn,source:"ipad",kind:"ui_click",action:act,targetId:item?.id,panelId:selectedDisplayId(),time:new Date().toISOString(),mode:"live",delivery:"pending"});saveAudit();flushAudit();
+}
+async function flushAudit(){
+ if(auditBusy||!liveData||networkOffline||!auditEntries.length||Date.now()<auditRetry)return;
+ auditBusy=true;const part=auditEntries.slice(0,50);
+ try{await req("/api/v1/logs/events","POST",{events:part.map(({mode,delivery,panelId,...event})=>event)});const sent=new Set(part.map(e=>e.id));auditEntries=auditEntries.filter(e=>!sent.has(e.id));saveAudit()}
+ catch(e){auditRetry=Date.now()+30000;if(e.status===400){auditEntries=auditEntries.slice(part.length);saveAudit()}}
+ finally{auditBusy=false}
+}
+
+/* ---------- Anzeigeprofil und Veranstaltungskalender ---------- */
+const DISPLAY_PATH="roomControl/v1/displayProfiles",DISPLAY_LOCAL="pgb-room-display-profiles-v1",CALENDAR_POLL=300000,PROFILE_POLL=60000,CALENDAR_STALE=12*60000;
+let fbSessions={},fbRefreshes={},displayProfiles=keep.json(DISPLAY_LOCAL,{}),cloudProfiles={},serverProfiles={},calendarRooms=[],calendarSlots=[],calendarFetched=0,calendarRoomFetched=0,calendarError="",calendarBusy=false,profileBusy=false,scheduleState="disabled",lastScheduleSignature="";
+const firebaseSessionKey=kind=>"pgb-firebase-session-"+kind+"-device";
+for(const kind of ["calendar","light"]){const saved=keep.json(firebaseSessionKey(kind),null);if(saved?.refreshToken&&saved?.uid)fbSessions[kind]=saved}
+function persistFb(kind){if(fbSessions[kind])keep.set(firebaseSessionKey(kind),JSON.stringify(fbSessions[kind]));else keep.remove(firebaseSessionKey(kind))}
+function selectedDisplayId(){return currentPanel()?.id||connection.panel||panelParam||"ipad"}
+/* Das neuere Profil gilt: vom Lichtserver oder aus Firebase. Ohne beide gilt das zuletzt gespeicherte. */
+function getDisplayProfile(id=selectedDisplayId()){const found=[cloudProfiles[id],serverProfiles[id]].filter(Boolean).sort((a,b)=>b.updatedAt-a.updatedAt)[0]||displayProfiles[id]||{};return {...displayDefault(id),...found,panelId:id}}
+function saveLocalProfile(id){displayProfiles={[id]:getDisplayProfile(id)};keep.set(DISPLAY_LOCAL,JSON.stringify(displayProfiles))}
+function takeServerProfile(id,value){const next=normalizedDisplay(id,value);if(JSON.stringify(serverProfiles[id])===JSON.stringify(next))return;serverProfiles[id]=next;saveLocalProfile(id);updateSchedule(true);if(getDisplayProfile(id).enabled)refreshCalendar()}
+async function getCloudProfile(id=selectedDisplayId()){
+ if(!fbSessions.light||!validPanelKey(id)||networkOffline||profileBusy)return;
+ profileBusy=true;
+ try{const p=await fbDatabase("light",profilePath(id));if(p&&typeof p==="object"){cloudProfiles[id]=normalizedDisplay(id,p);saveLocalProfile(id)}else delete cloudProfiles[id]}
+ catch{/* das zuletzt gespeicherte Profil gilt weiter */}
+ finally{profileBusy=false}
+ updateSchedule(true);if(getDisplayProfile(id).enabled&&Date.now()-calendarFetched>CALENDAR_POLL)refreshCalendar();
+}
+async function refreshCalendar(force=false){
+ const wanted=getDisplayProfile().enabled;
+ if((!wanted&&!force)||networkOffline||calendarBusy)return;
+ calendarBusy=true;
+ try{
+  if(!calendarRoomFetched||Date.now()-calendarRoomFetched>=CALENDAR_POLL||force){let rr=await fbDatabase("calendar","rooms");calendarRooms=formatRoomList(rr);calendarRoomFetched=Date.now()}
+  // Existing database has no usable room/date indexes. Read the existing collection as
+  // the information screen does, discard raw rows immediately and retain only time/room metadata.
+  const raw=await fbDatabase("calendar","veranstaltungen");calendarSlots=normalizeCalendar(raw);
+  calendarFetched=Date.now();calendarError="";
+ }catch(e){calendarError=e.message}
+ finally{calendarBusy=false}
+ updateSchedule(true);
+}
+function scheduleText(info=scheduleInfo()){
+ if(info.state==="disabled")return "";
+ if(info.state==="unknown")return roomText("Kalender nicht verfügbar","Calendar unavailable");
+ if(info.state==="active")return (roomText("Veranstaltungsbetrieb bis ","Event mode until "))+shortTime(info.end);
+ if(info.next)return (roomText("Bereitschaft · nächste Belegung ","Standby · next booking "))+fullDateTime(info.next.start).replace(/:\d\d$/,"");
+ return roomText("Bereitschaft · keine kommende Belegung","Standby · no upcoming booking");
+}
+function updateSchedule(force=false){
+ const p=getDisplayProfile(),info=scheduleInfo(p),sig=[info.state,info.end,info.next?.id,info.next?.start,p.updatedAt].join("|");
+ if(sig===lastScheduleSignature&&!force)return;
+ if(info.state!==scheduleState)clearDim();scheduleState=info.state;lastScheduleSignature=sig;render();
+}
+function firebaseLoginModal(kind){
+ if(!firebaseProjects[kind])return;
+ openModal(kind==="light"?"PGB Light · Firebase":roomText("Gemeindekalender · Firebase","Parish calendar · Firebase"),'<p class="inline-info">'+roomText("Nur ein eigenes Lesekonto für dieses iPad verwenden, nie ein Administrator-Konto. Das Passwort wird nicht gespeichert.","Only use a separate read-only account for this iPad, never an administrator account. The password is not stored.")+'</p><form data-form="firebase-login" data-id="'+esc(kind)+'" class="room-setup-form"><div class="form-grid">'+field("E-Mail",inp("email","","email",'required autocomplete="username"'),true)+field(roomText("Passwort","Password"),inp("password","","password",'required autocomplete="current-password"'),true)+'</div><div class="form-footer">'+btn(roomText("Abbrechen","Cancel"),"close-modal","","ghost")+'<button class="btn primary" type="submit">'+roomText("Anmelden","Sign in")+'</button></div></form>',"setup");
+}
+async function firebaseFormLogin(f){
+ const fd=new FormData(f),kind=f.dataset.id;
+ try{await firebaseSignIn(kind,String(fd.get("email")||""),String(fd.get("password")||""));modal.close();notify(roomText("Angemeldet","Signed in"));await getCloudProfile();await refreshCalendar(true)}
+ catch{notify(roomText("Anmeldung fehlgeschlagen. Bitte E-Mail und Passwort prüfen.","Sign-in failed. Please check e-mail and password."))}
+}
+function firebaseSetupHTML(){return '<details class="sensor-config"><summary>'+roomText("Firebase (nur wenn nötig)","Firebase (only if required)")+'</summary><p class="inline-info">'+roomText("iPad-ID: ","iPad ID: ")+'<strong>'+esc(selectedDisplayId())+'</strong>. '+roomText("Raum, Helligkeit und Zeiten kommen normalerweise vom Lichtserver. Eine Anmeldung ist nur nötig, wenn die Profile über Firebase verteilt werden oder der Kalender nicht öffentlich lesbar ist.","Room, brightness and times normally come from the lighting server. Signing in is only needed if profiles are distributed through Firebase or the calendar is not publicly readable.")+'</p><div class="actions">'+btn(fbSessions.light?roomText("PGB Light abmelden","Sign out of PGB Light"):roomText("PGB Light anmelden","Sign in to PGB Light"),fbSessions.light?"fb-signout":"fb-signin","lock","","light")+btn(fbSessions.calendar?roomText("Kalender abmelden","Sign out of calendar"):roomText("Kalender anmelden","Sign in to calendar"),fbSessions.calendar?"fb-signout":"fb-signin","lock","ghost","calendar")+'</div></details>'}
+
+/* ---------- Dauerbetrieb ---------- */
+function scheduleReload(delay=1500){
+ clearTimeout(reloadTimer);
+ reloadTimer=setTimeout(async()=>{
+  if(!reloadPending||networkOffline)return;
+  if(busy||modal.open||touching||wakeShield||roomSpeechActive||!screenDimmed&&Date.now()-lastActivity<10000){scheduleReload(3000);return}
+  try{
+   /* Erst prüfen, ob die Seite erreichbar ist: ohne Internet bleibt die laufende Seite stehen und steuert das Licht weiter. */
+   const probe=new URL(location.href);probe.searchParams.set("_reconnect",String(Date.now()));probe.hash="";
+   const controller=new AbortController(),limit=setTimeout(()=>controller.abort(),6000);let response;
+   try{response=await fetch(probe,{cache:"no-store",credentials:"omit",signal:controller.signal})}finally{clearTimeout(limit)}
+   if(!response.ok||!(await response.text()).includes("Lichtsteuerung Gemeindesaal"))throw Error("not ready");
+   if(networkOffline||busy||modal.open||touching){scheduleReload(3000);return}
+   reloadPending=false;location.reload();
+  }catch{reloadAttempt++;scheduleReload(Math.min(60000,2000*2**Math.min(reloadAttempt,5)))}
+ },delay);
+}
+function initReload(){
+ setInterval(()=>{reloadPending=true;reloadAttempt=0;if(!networkOffline)scheduleReload()},30*60*1000);
+ window.addEventListener("offline",()=>{networkOffline=true;reloadPending=true;reloadAttempt=0;clearTimeout(reloadTimer);epoch++;liveData=null;problem="network";if(modal.open&&modal.dataset.kind==="light")modal.close();render()});
+ window.addEventListener("online",()=>{networkOffline=false;failures=0;problem="";render();refreshLive(true);getCloudProfile();refreshCalendar(true);reloadPending=true;reloadAttempt=0;scheduleReload(4000)});
+}
+function initWallMode(){
+ let gestureArmed=false,wakeLock=null;
+ const inFullscreen=()=>!!(document.fullscreenElement||document.webkitFullscreenElement)||standalone();
+ const keepAwake=async()=>{if(document.visibilityState!=="visible"||!navigator.wakeLock||wakeLock)return;try{wakeLock=await navigator.wakeLock.request("screen");wakeLock.addEventListener("release",()=>{wakeLock=null})}catch{}};
+ async function requestFull(){
+  if(inFullscreen())return true;
+  const el=document.documentElement,fn=el.requestFullscreen||el.webkitRequestFullscreen||el.webkitRequestFullScreen;if(!fn)return false;
+  try{await fn.call(el);return true}catch{return false}
+ }
+ /* Safari verlangt für Vollbild und Wachbleiben eine Berührung: dann beim nächsten Antippen. */
+ document.addEventListener("click",()=>{keepAwake();if(gestureArmed&&!modal.open){gestureArmed=false;requestFull()}},{capture:true,passive:true});
+ setTimeout(async()=>{keepAwake();if(!await requestFull())gestureArmed=true},8000);
+ for(const type of ["fullscreenchange","webkitfullscreenchange"])document.addEventListener(type,()=>{if(!inFullscreen())gestureArmed=true});
+ document.addEventListener("visibilitychange",()=>{if(!document.hidden){keepAwake();epoch++;refreshLive(true)}});
+ setInterval(keepAwake,30000);
+}
+document.fonts?.load('400 24px "Material Symbols Outlined"',"light_mode").then(f=>{if(f.length)document.documentElement.classList.add("material-ready")}).catch(()=>{});
+if(servedByServer&&"serviceWorker" in navigator)navigator.serviceWorker.register("/licht-sw.js",{scope:"/licht"}).catch(()=>{});
+initWallMode();initPresence();initReload();render();refreshLive();getCloudProfile();refreshCalendar();
+setInterval(()=>{tickClock();applyTheme();if(liveData&&Date.now()-lastAnswer>FRESH)render()},1000);
+setInterval(()=>refreshLive(),POLL);
+setInterval(()=>getCloudProfile(),PROFILE_POLL);setInterval(()=>refreshCalendar(),CALENDAR_POLL);setInterval(()=>updateSchedule(),1000);
+{const u=new URL(location.href);if(u.searchParams.get("setup")==="1"){u.searchParams.delete("setup");history.replaceState(null,"",u.href);openSetup()}}
+</script></body></html>

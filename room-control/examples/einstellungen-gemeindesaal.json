@@ -1,0 +1,6 @@
+{
+  "general": {"name": "Gemeindesaal", "contact": "Veranstaltungstechnik"},
+  "fades": {"scene": 3, "off": 5, "adjust": 0.4},
+  "control": {"heartbeatTimeout": 4, "fallback": "hold", "afterRelease": "hold", "panelsDuringFoh": "locked", "fohPriority": 110},
+  "autoOff": {"minutes": 240, "warn": 10}
+}

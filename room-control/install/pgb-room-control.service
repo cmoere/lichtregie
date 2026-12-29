@@ -1,0 +1,38 @@
+[Unit]
+Description=PGB Light Room Control (Raumlicht per iPad)
+Documentation=https://cmoere.github.io/lichtregie/
+# Starts without waiting for the network: the last picture must come back as early as possible.
+After=local-fs.target network.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=pgb-room
+Group=pgb-room
+WorkingDirectory=/opt/pgb-room-control/current
+Environment=NODE_ENV=production PGB_ROOM_CONFIG=/etc/pgb-room-control/config.json
+ExecStart=/opt/pgb-room-control/node/bin/node --no-warnings --max-old-space-size=256 /opt/pgb-room-control/current/server.mjs run
+Restart=always
+RestartSec=2
+TimeoutStopSec=8
+# Ports 80 and 443 without root rights
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+StateDirectory=pgb-room-control
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+RestrictSUIDSGID=true
+LockPersonality=true
+Nice=-5
+
+[Install]
+WantedBy=multi-user.target

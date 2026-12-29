@@ -28,6 +28,9 @@ fs.copyFileSync(path.join(root, "site", "account.css"), path.join(out, "assets",
 fs.copyFileSync(path.join(root, "site", "szenenplan", "szenenplan.css"), path.join(out, "assets", "szenenplan.css"));
 fs.copyFileSync(path.join(root, "public", "stage-view.css"), path.join(out, "assets", "stage-view.css"));
 fs.copyFileSync(path.join(root, "public", "gemeinde.png"), path.join(out, "assets", "gemeinde.png"));
+// Icon for the home screen of the iPad and the two pages that are also kept on the parish website
+fs.mkdirSync(path.join(out, "room-control"), {recursive: true});
+for (const name of ["icon-180.png", "licht.html", "admin-licht.html"]) fs.copyFileSync(path.join(root, "room-control", "web", name), path.join(out, "room-control", name));
 for (const name of ["pgb-light.webp", "vorschau.jpg"]) fs.copyFileSync(path.join(root, "site", "media", name), path.join(out, "assets", name));
 fs.writeFileSync(path.join(out, ".nojekyll"), "");
 

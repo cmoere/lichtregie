@@ -6,6 +6,136 @@
   ],
   "versions": [
     {
+      "line": "0.44",
+      "builds": [
+        {
+          "version": "0.44.0",
+          "releaseDate": "2026-12-29",
+          "overview": {
+            "label": {
+              "de": "Room Control: Saallicht mit iPad und Raspberry Pi",
+              "en": "Room Control: hall lighting with an iPad and a Raspberry Pi"
+            },
+            "text": {
+              "de": "Ein fest montiertes iPad schaltet jetzt das Saallicht, auch wenn der Computer am FOH aus ist. Bei Veranstaltungen übernimmt PGB Light die Steuerung und gibt sie danach zurück.",
+              "en": "A permanently mounted iPad now switches the hall lighting, even if the computer at FOH is off. For events PGB Light takes over control and hands it back afterwards."
+            }
+          },
+          "sections": {
+            "new": [
+              {
+                "label": {
+                  "de": "Room-Control-Server",
+                  "en": "Room Control server"
+                },
+                "text": {
+                  "de": "Ein eigenes Programm für Raspberry Pi und Linux sendet Art-Net und sACN, zum Beispiel an einen ENTTEC DIN Ethergate. Es startet von selbst und stellt nach einem Stromausfall das letzte Licht wieder her.",
+                  "en": "A separate program for Raspberry Pi and Linux sends Art-Net and sACN, for example to an ENTTEC DIN Ethergate. It starts by itself and restores the last lighting after a power failure."
+                }
+              },
+              {
+                "label": {
+                  "de": "iPad-Seite",
+                  "en": "iPad page"
+                },
+                "text": {
+                  "de": "Große Tasten für Szenen, Helligkeit und Lichtbereiche, Abschalttimer und „Alles ausschalten“ mit Rückfrage. Hell und dunkel, Deutsch und Englisch, Vorlesen und automatisches Abdunkeln sind dabei.",
+                  "en": "Large buttons for scenes, brightness and lighting zones, a switch-off timer and “Switch all lights off” with a question first. Light and dark, German and English, reading aloud and automatic dimming are included."
+                }
+              },
+              {
+                "label": {
+                  "de": "Bereich „Room Control“",
+                  "en": "“Room Control” page"
+                },
+                "text": {
+                  "de": "Hier findest du den Server im Netzwerk, übernimmst die Steuerung und gibst sie zurück. Du sperrst iPads und überträgst Szenen und Geräte aus dem Projekt.",
+                  "en": "Here you find the server on the network, take over control and hand it back. You lock iPads and transfer scenes and fixtures from the project."
+                }
+              },
+              {
+                "label": {
+                  "de": "Verwaltung",
+                  "en": "Administration"
+                },
+                "text": {
+                  "de": "Szenen, Bereiche, iPads, Zeitpläne, Benutzer und Sicherungen verwaltest du im Browser. Das Bedienprotokoll der iPads reicht 30 Tage zurück.",
+                  "en": "You manage scenes, zones, iPads, schedules, users and backups in the browser. The iPad activity log goes back 30 days."
+                }
+              },
+              {
+                "label": {
+                  "de": "Offene Schnittstelle",
+                  "en": "Open interface"
+                },
+                "text": {
+                  "de": "Eine dokumentierte REST-API mit WebSocket lässt auch Wandtaster oder andere Systeme Szenen schalten. Jeder Zugang hat eigene Rechte.",
+                  "en": "A documented REST API with WebSocket also lets wall buttons or other systems switch scenes. Every access has its own rights."
+                }
+              }
+            ],
+            "improved": [
+              {
+                "label": {
+                  "de": "Übergabe ohne Sprung",
+                  "en": "Handover without a jump"
+                },
+                "text": {
+                  "de": "Beim Übernehmen und Zurückgeben sendet immer nur ein Gerät. Das Licht blendet über und wird nicht dunkel.",
+                  "en": "Only one device sends at any time while taking over and handing back. The light fades and does not go dark."
+                }
+              }
+            ],
+            "fixed": [],
+            "known": [
+              {
+                "label": {
+                  "de": "Raspberry Pi nötig",
+                  "en": "Raspberry Pi required"
+                },
+                "text": {
+                  "de": "Das iPad kann selbst kein DMX senden. Es braucht den Raspberry Pi oder einen anderen Linux-Computer, der immer an ist.",
+                  "en": "The iPad cannot send DMX itself. It needs the Raspberry Pi or another Linux computer that is always on."
+                }
+              },
+              {
+                "label": {
+                  "de": "Seite auf der Gemeinde-Webseite",
+                  "en": "Page on the parish website"
+                },
+                "text": {
+                  "de": "Zum Öffnen braucht sie Internet. Ohne Internet öffnest du dieselbe Seite direkt vom Raspberry Pi unter licht.local/licht.",
+                  "en": "It needs the internet to open. Without internet you open the same page directly from the Raspberry Pi at licht.local/licht."
+                }
+              },
+              {
+                "label": {
+                  "de": "Sicherheitsbeleuchtung",
+                  "en": "Safety lighting"
+                },
+                "text": {
+                  "de": "Notbeleuchtung gehört nicht an dieses DMX-Netz. Sie braucht eine eigene Anlage.",
+                  "en": "Emergency lighting does not belong on this DMX network. It needs its own installation."
+                }
+              }
+            ],
+            "practice": [
+              {
+                "label": {
+                  "de": "Einrichten",
+                  "en": "Setting up"
+                },
+                "text": {
+                  "de": "Die Anleitung „Room Control“ auf der Webseite führt Schritt für Schritt durch Raspberry Pi, Ethergate und iPad.",
+                  "en": "The “Room Control” guide on the website leads you step by step through Raspberry Pi, Ethergate and iPad."
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
       "line": "0.43",
       "builds": [
         {

@@ -1,0 +1,17 @@
+/* Page „Room Control“ */
+#lps .rc-stack { display:grid; gap:14px; max-width:1180px; }
+#lps .rc-columns { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:14px; align-items:start; }
+#lps .rc-card { display:grid; gap:12px; justify-items:start; padding:18px; border:1px solid var(--line); border-radius:var(--radius-panel); background:var(--panel); }
+#lps .rc-card h3,#lps .rc-card p { margin:0; } #lps .rc-card p { max-width:72ch; line-height:1.5; } #lps .rc-hint,#lps .rc-field small { color:var(--muted); font-weight:400; }
+#lps .rc-head { grid-template-columns:auto 1fr auto; align-items:center; justify-items:stretch; } #lps .rc-head small { display:block; color:var(--muted); }
+#lps .rc-dot { width:12px; height:12px; border-radius:50%; background:var(--danger,#d4483b); } #lps .rc-dot[data-on=true] { background:var(--success); box-shadow:0 0 8px var(--success); }
+#lps .rc-big { font-size:1.25rem; font-weight:650; }
+#lps .rc-actions { display:flex; flex-wrap:wrap; gap:8px; justify-content:flex-end; } #lps .rc-actions.start { justify-content:flex-start; }
+#lps button.rc-primary { background:var(--accent-fill); border-color:var(--accent-fill); color:var(--accent-text); font-weight:600; }
+#lps .rc-list { display:grid; gap:6px; width:100%; } #lps button.rc-row { display:grid; justify-items:start; gap:2px; width:100%; height:auto; padding:11px 14px; text-align:left; } #lps .rc-row small { color:var(--muted); }
+#lps .rc-line { display:flex; flex-wrap:wrap; gap:10px; align-items:flex-start; width:100%; } #lps .rc-line > button { margin-top:22px; } #lps .rc-field { display:grid; gap:4px; font-weight:600; flex:0 1 380px; }
+#lps .rc-note { display:grid; gap:6px; width:100%; padding:11px 14px; border-radius:9px; border:1px solid color-mix(in srgb,var(--accent-fill) 35%,var(--line)); background:color-mix(in srgb,var(--accent-fill) 10%,var(--panel)); } #lps .rc-note p { margin:0; }
+#lps .rc-note[data-level=warning] { border-color:color-mix(in srgb,var(--warning) 45%,var(--line)); background:color-mix(in srgb,var(--warning) 12%,var(--panel)); } #lps .rc-note[data-level=error] { margin-bottom:14px; border-color:color-mix(in srgb,#d4483b 50%,var(--line)); background:color-mix(in srgb,#d4483b 12%,var(--panel)); }
+#lps .rc-qr { margin:0; display:grid; gap:8px; justify-items:start; } #lps .rc-qr img { border-radius:8px; } #lps .rc-qr figcaption { color:var(--muted); }
+#lps .rc-dialog { width:min(560px,calc(100vw - 40px)); padding:0; border:1px solid var(--line); border-radius:12px; background:var(--panel); color:var(--text); } #lps .rc-dialog form { display:grid; gap:14px; padding:20px; } #lps .rc-dialog h2,#lps .rc-dialog p { margin:0; }
+#lps .rc-picks { display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:2px 12px; max-height:46vh; overflow:auto; } #lps .rc-pick { display:flex; gap:9px; align-items:center; min-height:32px; }

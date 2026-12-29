@@ -1,0 +1,7 @@
+{
+  "dataFolder": "/var/lib/pgb-room-control",
+  "httpsPort": 443,
+  "httpPort": 80,
+  "mdns": true,
+  "allowPublic": false
+}

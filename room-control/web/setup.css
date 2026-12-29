@@ -1,0 +1,4 @@
+main { display:grid; gap:18px; width:min(640px,100%); margin:auto; padding:calc(28px + env(safe-area-inset-top)) 18px 60px; }
+main > img { border-radius:18px; } ol { display:grid; gap:14px; margin:0; padding:0; list-style:none; counter-reset:step; }
+li { counter-increment:step; display:grid; grid-template-columns:40px minmax(0,1fr); gap:4px 12px; } li::before { content:counter(step); grid-row:1/9; display:grid; place-items:center; width:36px; height:36px; border-radius:50%; background:var(--fill); color:#fff; font-weight:650; } li b { align-self:center; font-size:1.06rem; min-height:36px; display:flex; align-items:center; } li > :not(b) { grid-column:2; } li p { color:var(--soft); }
+code { overflow-wrap:anywhere; font-size:.86rem; } details summary { cursor:pointer; min-height:44px; display:flex; align-items:center; font-weight:560; } .big { min-height:54px; width:100%; }

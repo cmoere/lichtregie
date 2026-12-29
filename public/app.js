@@ -59,6 +59,8 @@ import {localize,saveLanguage,startLocalization,uiLanguage,uiLocale} from "./i18
 import {deviceSafetyTopicIds,mountSafetyGuide} from "./safety-guide.mjs";
 import {mountProtocols} from "./protocol-workspace.mjs";
 import {mountStreamDeck} from "./streamdeck.mjs";
+import {blendLevels,fadeMap} from "./frame-fade.mjs";
+import {mountRoomControl} from "./room-control.mjs";
 import {mountHelp} from "./help.mjs";
 import {mountAppLock,liveViews,liveRoutes} from "./app-lock.mjs";
 import {mountProjectLibrary} from "./project-library.mjs";
@@ -246,8 +248,8 @@ function toggleFullScreen() {
   else root.requestFullscreen().catch(()=>{});
 }
 // Without an open project there is only the project browser, and what belongs to the program itself.
-const closedProjectViews=new Set(["start","settings","outputs","help"]);
-const lockedProjectViews=new Set([...liveViews,"start","outputs","notices","ambient","help","safety-guide","protocols","events","incident","overview","streamdeck","cloud","projects","assistant"]);
+const closedProjectViews=new Set(["start","settings","outputs","help","room-control"]);
+const lockedProjectViews=new Set([...liveViews,"start","outputs","notices","ambient","help","safety-guide","protocols","events","incident","overview","streamdeck","room-control","cloud","projects","assistant"]);
 /** Asks before a template is copied; run() goes on in the copy. */
 async function copyTemplate(run) {
   if (!state.locked || appLock?.locked) return;
@@ -277,7 +279,7 @@ function showView(next,{route,tab} = {}) {
   view = next;
   root.dataset.page = next;
   dockOutput(next);
-  for (const page of ["start", "live", "stage", "patch", "outputs", "overview", "assistant", "notices", "incident", "events","cloud","projects","music","safety-guide","protocols","streamdeck","help","ambient-page"]) {
+  for (const page of ["start", "live", "stage", "patch", "outputs", "overview", "assistant", "notices", "incident", "events","cloud","projects","music","safety-guide","protocols","streamdeck","room-control","help","ambient-page"]) {
     field(page).hidden = page !== (next==="ambient" ? "ambient-page" : next);
   }
   workspace?.selectPage(next,route);
@@ -298,6 +300,7 @@ function showView(next,{route,tab} = {}) {
   }
   if (next === "stage") scheduleStageView();
   if (next === "ambient") ambient?.render();
+  roomControl?.show(next === "room-control");
   if (next === "overview") refreshInventory();
   if (next === "assistant") assistant.refresh();
   if (next === "notices") renderNotices();
@@ -1779,7 +1782,7 @@ function noteRequest(path,data,result) {
 }
 const viewAreas={start:"Startseite",live:"Live",setup:"Bühnenansicht",patch:"Geräte",outputs:"DMX-Ausgabe",settings:"Einstellungen",
   overview:"Übersicht",assistant:"KI",notices:"Verlauf",incident:"Notfall",events:"Veranstaltungen",cloud:"Online",projects:"Projekte",
-  music:"Musik",protocols:"Protokolle",lightkey:"Lightkey",streamdeck:"Stream Deck",help:"Hilfe"};
+  music:"Musik",protocols:"Protokolle",lightkey:"Lightkey",streamdeck:"Stream Deck","room-control":"Room Control",help:"Hilfe"};
 function status(label, level = "info") {
   field("dmx-status").textContent = label;
   if (view==="live") lightkeyWorkspace?.say(label,level);
@@ -1852,6 +1855,7 @@ function interfaceStatus() {
   if (!outputWanted) return {state:"off",text:"DMX ausgeschaltet",detail:"Klicken, um die Ausgabe unter DMX-Ausgabe wieder einzuschalten."};
   if (busy) return {state:"checking",text:"DMX wird verbunden …"};
   if (workstation?.mode==="remote") return {state:"none",text:"Vorbereitung ohne Licht",detail:"Im Vorbereitungsmodus wird kein echtes Licht angesteuert."};
+  if (!session && !outputProblem && roomWaits()) return {state:"ready",text:"Raumsteuerung hat das Licht",detail:"Übernimm die Steuerung unter „Room Control“, wenn du hier Licht machen willst."};
   if (outputProblem) return {state:"error",text:"DMX wartet · Grund ansehen",detail:outputProblem.split("\n")[0]};
   if (!portScanComplete && portScan) return {state:"checking",text:"Interface wird gesucht …"};
   if (usbUniverses.length > 1) {
@@ -1879,6 +1883,7 @@ function renderInterfaceChip() {
   chip.title=detail ? localize(detail) : "";
 }
 field("interface-chip").addEventListener("click",()=>{
+  if (!session && roomWaits()) return showView("room-control");
   if (!session && interfaceStatus().state==="ready" && !workstation?.authorized && authorizeComputer()) return;
   showView("outputs");
 });
@@ -2020,14 +2025,19 @@ async function watchOutput() {
     if ((!session || session.missing.length) && now>=nextScan) { nextScan=now+3000;await refreshPorts(); }
     if (outputPaused()) return;
     if (session) {
-      const {ready}=outputRoutes(state,usbPorts,session.usb);
+      const {ready}=openRoutes(state,usbPorts,session.usb);
       if (!ready.length) await stopDmx();
       else if (outputKey(state,ready)!==session.key) await reopenOutput();
       return;
     }
     if (!outputWanted || appLock?.mode==="full" || !workstation || workstation.mode==="remote" || workstation.remoteOnly) return;
-    if (!portScanComplete && !outputRoutes(state,usbPorts).ready.length) return;
-    if (!outputRoutes(state,usbPorts).ready.length) {
+    if (!portScanComplete && !openRoutes(state,usbPorts).ready.length) return;
+    if (!openRoutes(state,usbPorts).ready.length) {
+      if (roomWaits()) {
+        if (outputProblem) outputProblem="";
+        renderDmx();
+        return;
+      }
       if (isDemo() || !matchingInterface(state,usbPorts)) {
         // Nothing to connect: an old error message would only confuse.
         if (outputProblem) { outputProblem="";renderDmx(); }
@@ -2036,13 +2046,20 @@ async function watchOutput() {
       if (now<retryAt || (workstation.authorized && !await assignInterface())) return;
     }
     if (now<retryAt) return;
-    const {ready}=outputRoutes(state,usbPorts);
+    const {ready}=openRoutes(state,usbPorts);
     if (ready.length && outputKey(state,ready)===refusedKey) return;
     if (!workstation.authorized) { if (!authorizationAsked) authorizeComputer();return; }
     await startDmx({quiet:true});
   } finally { watching=false; }
 }
 /** The demo show belongs to an invented rig: it never takes over a real interface by itself. */
+/** Outputs this computer may open now: those of the room server only while the control is here. */
+let roomControl=null,roomPicture=null;
+function openRoutes(...rest) {
+  const routes=outputRoutes(...rest);
+  return roomControl ? {...routes,ready:routes.ready.filter(item=>!roomControl.blocks(item))} : routes;
+}
+const roomWaits=()=>Boolean(roomControl) && outputRoutes(state,usbPorts).ready.some(item=>roomControl.blocks(item));
 const isDemo=()=>state.projectName==="Demo-Projekt" || state.fixtures.some(fixture=>String(fixture.id).startsWith("demo-"));
 async function assignInterface() {
   const match=isDemo() ? null : matchingInterface(state,usbPorts);
@@ -2076,11 +2093,15 @@ async function reopenOutput() {
   busy=true;
   clearInterval(transmission);
   transmission=null;
-  try { await request("/outputs/stop",{id:current.id,safeFrames:hold}); } catch { /* The connection was already gone. */ }
+  try { await request("/outputs/stop",{id:current.id,safeFrames:hold,reopening:true}); } catch { /* The connection was already gone. */ }
   session=null;
   busy=false;
   await startDmx({quiet:true,hold});
-  if (!session) forgetSession();
+  if (!session) {
+    forgetSession();
+    // The outputs did not open again: the room server continues with the last picture.
+    if (roomControl?.link.owns) await request("/room-control",{action:"release"}).catch(()=>{});
+  }
 }
 /** Fixtures without a documented safe value stay dark instead of blocking the whole rig. */
 let blockedCache=new WeakMap();
@@ -2127,7 +2148,7 @@ async function startDmx({loginTest=false,quiet=false,hold=null}={}) {
   let nextView = "patch",connecting=false,key="";
   try {
     checkFixturePatch(state.fixtures);
-    let {ready,missing}=outputRoutes(state,usbPorts);
+    let {ready,missing}=openRoutes(state,usbPorts);
     key=outputKey(state,ready);
     nextView = "outputs";
     if (!ready.length) throw Error(missing.length ? "Das zugeordnete DMX-Interface ist nicht angeschlossen." : "Ordne einem gepatchten Universum einen physischen DMX-Ausgang zu.");
@@ -2156,7 +2177,7 @@ async function startDmx({loginTest=false,quiet=false,hold=null}={}) {
       appLock?.locked!==false || !loginAllowed())) return;
     if (state!==project || (!loginTest && !outputWanted)) return;
     const safeFrames = outputFrames({...state, blackout:true},0,null,null,null,universeIds);
-    const first = Object.fromEntries(Object.entries(safeFrames).map(([id,levels])=>[id,hold?.[id] ?? levels]));
+    const first = Object.fromEntries(Object.entries(safeFrames).map(([id,levels])=>[id,hold?.[id] ?? roomPicture?.frames.get(Number(id)) ?? levels]));
     const open=await request("/outputs/start", {outputs:destinations,frames:first,safeFrames,
       fixturePatch:incidentFixturePatch(activeFixtures.filter(fixture=>!outputBlock(fixture)))});
     state.blackout = true;
@@ -2201,6 +2222,22 @@ async function startDmx({loginTest=false,quiet=false,hold=null}={}) {
     if (!session && view === "outputs") void refreshInterfaces();
   }
 }
+/** After a takeover the light of the room stays until the desk has something to show; then it fades over. */
+const roomFade=3000;
+function blendRoomPicture(frames,universeIds,now) {
+  const {frames:held}=roomPicture;
+  if (!roomPicture.since) {
+    if (!state.blackout && now-(roomPicture.looked ?? 0)<200) { for (const [id,levels] of held) if (frames[id]) frames[id]=[...levels];return; }
+    roomPicture.looked=now;
+    const dark=outputFrames({...state,blackout:true},0,null,null,null,universeIds);
+    const shows=state.blackout || [...held.keys()].some(id=>frames[id]?.some((value,index)=>value!==dark[id]?.[index]));
+    if (!shows) { for (const [id,levels] of held) if (frames[id]) frames[id]=[...levels];return; }
+    roomPicture.since=now;roomPicture.maps=fadeMap(state.fixtures);
+  }
+  const share=Math.min(1,(now-roomPicture.since)/roomFade);
+  for (const [id,levels] of held) if (frames[id]) frames[id]=blendLevels(levels,frames[id],share,roomPicture.maps.get(id) ?? null);
+  if (share>=1) roomPicture=null;
+}
 async function transmit() {
   const current = session;
   if (!current || current.sending || busy) return;
@@ -2225,6 +2262,7 @@ async function transmit() {
     // Another project was just opened: keep the last picture until its own outputs are ready.
     const frames = incidentFrames || (current.showId!==state.showId ? current.lastFrames : run ? dailyTestFrames(run.baseline,run.plan,elapsed,state.master) :
       outputFrames(shown?{...state,lights:shown}:state,(now-liveClock)/1000,tester,mixer.mix,pulse,current.universeIds));
+    if (roomPicture && !incidentFrames && current.showId===state.showId) blendRoomPicture(frames,current.universeIds,now);
     const sent=await request("/outputs/frame", {id: current.id, frames});
     if (session === current) {
       current.lastSentAt = Date.now();
@@ -2715,6 +2753,7 @@ const nav = [
     modal("add-fixture","Gerät hinzufügen","plus",()=>addDevices()),
     modal("manufacturers","Hersteller","factory",()=>library.open({page:"manufacturers"})),
     item("interfaces", "DMX-Ausgabe", "plug", () => showView("outputs"), {view:"outputs"}),
+    item("room-control","Room Control","manage",()=>showView("room-control")),
     subItem("dmx-monitor","DMX-Monitor","activity","patch","monitor-universe")
   ]],
   ["Inventar und Betrieb",[
@@ -2763,6 +2802,7 @@ const simpleNav = [
     modal("add-fixture","Gerät hinzufügen","plus",()=>addDevices()),
     item("stage","Bühne und Kabel","stage",()=>showView("stage")),
     item("interfaces","DMX-Anschluss","plug",()=>showView("outputs"),{view:"outputs"}),
+    item("room-control","Room Control","manage",()=>showView("room-control")),
     modal("ai-helper","KI-Helfer","bot",()=>openHelper()),
     item("help","Hilfe","book",()=>{showView("help");help?.refresh();}),
     item("incident","Notfall","siren",()=>showView("incident")),
@@ -3016,6 +3056,41 @@ safetyWorkspace=mountSafetyGuide(field("safety-guide-content"),{language:uiLangu
 const liveRefusal=()=>!session ? "DMX-Ausgabe ist nicht gestartet." : busy ? "PGB Light ist gerade beschäftigt." :
   incidentFrames ? "Notfallmodus aktiv – Live-Bedienung gesperrt." : tester ? "Beende zuerst den Gerätetest." : "";
 const openHelp=topic=>{showView("help");help?.open(topic);};
+roomControl=mountRoomControl(field("room-control-content"),{
+  request,
+  outputs:()=>state ? outputRoutes(state,usbPorts).ready.filter(item=>["artnet","sacn"].includes(item.kind)) : [],
+  scenes:()=>lightkeyWorkspace?.scenes() ?? [],
+  project:()=>({name:state.projectName,fixtures:JSON.parse(JSON.stringify(state.fixtures)),
+    profiles:[...new Map(state.fixtures.filter(fixture=>fixture.definition).map(fixture=>[profileKey(fixture.definition.id,fixture.definition.revision),fixture.definition])).values()]}),
+  busy:()=>busy,
+  status,
+  openLink:url=>window.lichtregie?.openSource ? window.lichtregie.openSource(url) : window.open(url,"_blank","noopener"),
+  openHelp:()=>openHelp("room-control"),
+  async take(frames) {
+    if (!workstation?.authorized) { authorizeComputer();throw Error(localize("Gib zuerst diesen Computer für die Lichtausgabe frei.")); }
+    roomPicture={frames};
+    outputWanted=true;
+    if (session) await reopenOutput(); else await startDmx({hold:Object.fromEntries(frames)});
+    if (![...frames.keys()].some(id=>session?.universeIds.has(id))) { roomPicture=null;throw Error(outputProblem ? localize(outputProblem) : localize("Die DMX-Ausgabe konnte nicht gestartet werden.")); }
+    status("Dieses Lichtpult steuert das Licht. Das Bild der Raumsteuerung bleibt, bis du etwas einschaltest.");
+  },
+  async giveBack() {
+    roomPicture=null;
+    if (!session) return;
+    const id=session.id,last=session.lastFrames;
+    busy=true;
+    clearInterval(transmission);transmission=null;
+    try { await request("/outputs/stop",{id,safeFrames:last}); } finally { busy=false;forgetSession(); }
+  },
+  changed(before,now) {
+    if (before.owns && !now.owns) {
+      roomPicture=null;
+      if (now.lost) { status(now.lost,"error");if (session && !busy) void stopDmx(); }
+    }
+    outputProblem="";
+    renderDmx();
+  }
+});
 streamDeck=mountStreamDeck(field("streamdeck-content"),{
   loadDriver:()=>import("./streamdeck-hid.mjs"),
   openHelp,

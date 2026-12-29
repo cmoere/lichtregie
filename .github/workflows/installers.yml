@@ -95,9 +95,49 @@ jobs:
           path: dist/*-${{ matrix.platform }}-${{ matrix.arch }}.${{ matrix.extension }}
           if-no-files-found: error
 
+  room-control:
+    name: Room Control (Raspberry Pi)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NODE_LLAMA_CPP_SKIP_DOWNLOAD: 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: node --test test/room-control.test.mjs test/room-link.test.cjs test/room-pages.test.mjs
+      - run: node scripts/build-room-control.mjs
+      - name: Install the package with systemd, update it and remove it
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(node -p "require('./package.json').version")
+          sudo "dist/pgb-room-control-$version/install/install.sh"
+          systemctl is-active pgb-room-control
+          sudo kill -9 "$(systemctl show -p MainPID --value pgb-room-control)"
+          sleep 6
+          systemctl is-active pgb-room-control
+          curl -fsk https://127.0.0.1/api/v1/ping
+          curl -fsk https://127.0.0.1/licht | grep -q "Lichtsteuerung Gemeindesaal"
+          sudo pgb-room-control backup /tmp/sicherung.json
+          sudo /opt/pgb-room-control/current/install/install.sh
+          systemctl is-active pgb-room-control
+          sudo /opt/pgb-room-control/current/install/uninstall.sh --purge
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-room-control
+          path: |
+            dist/pgb-room-control-*.tar.gz
+            dist/room-control-install.sh
+            dist/licht.html
+            dist/admin-licht.html
+          if-no-files-found: error
+
   release:
     if: github.ref == 'refs/heads/main'
-    needs: installer
+    needs: [installer, room-control]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -116,9 +156,9 @@ jobs:
           set -euo pipefail
           version=$(node -p "require('./package.json').version")
           tag="v$version"
-          assets=("installers/Lichtregie-$version-mac-arm64.dmg" "installers/Lichtregie-$version-mac-x64.dmg" "installers/Lichtregie-$version-windows-x64.exe")
+          assets=("installers/Lichtregie-$version-mac-arm64.dmg" "installers/Lichtregie-$version-mac-x64.dmg" "installers/Lichtregie-$version-windows-x64.exe" "installers/pgb-room-control-$version.tar.gz" installers/room-control-install.sh installers/licht.html installers/admin-licht.html)
           for asset in "${assets[@]}"; do test -s "$asset"; done
-          (cd installers && sha256sum -- *.dmg *.exe > SHA256SUMS.txt)
+          (cd installers && sha256sum -- *.dmg *.exe *.tar.gz *.sh *.html > SHA256SUMS.txt)
           if draft=$(gh release view "$tag" --json isDraft --jq '.isDraft'); then
             if [[ "$draft" == false ]]; then exit 0; fi
           else

@@ -6,7 +6,8 @@ const {SerialPort} = require("serialport");
 const {readFileSync,readdirSync} = require("node:fs");
 const {join,dirname} = require("node:path");
 const {mkdir} = require("node:fs/promises");
-const {homedir} = require("node:os");
+const {homedir, hostname} = require("node:os");
+const QRCode = require("qrcode");
 const {widgetHandshake} = require("./lib/dmx.cjs");
 const {isSerialPort, availableSerialPorts, findSerialDevice, serialSettings, serialOpenError} = require("./lib/serial-ports.cjs");
 const {createEuroliteUsb, directProfile, isEuroliteUsbPath} = require("./lib/eurolite-usb.cjs");
@@ -24,6 +25,7 @@ const {createInventoryApi} = require("./lib/inventory-api.cjs");
 const {createFirebaseWorkspace} = require("./lib/firebase-workspace.cjs");
 const {createSessionStore} = require("./lib/firebase-session-store.cjs");
 const {createRegieLink} = require("./lib/regie-link.cjs");
+const {createRoomLink} = require("./lib/room-link.cjs");
 const {createIncidentControl} = require("./lib/incident-control.cjs");
 const {createShowWorkspace} = require("./lib/show-workspace.cjs");
 const {createProjectLibrary} = require("./lib/project-library.cjs");
@@ -50,7 +52,7 @@ const musicOsc = createMusicOsc();
 const lightkeyOsc = createLightkeyOsc();
 const dmxInput = createDmxInput();
 let showWorkspace;
-const outputs = createOutputManager({euroliteUsb, assertOutputAllowed:(definitions,context,platform)=>{
+const outputs = createOutputManager({euroliteUsb, handBack:picture=>roomLink?.handBack(picture) ?? null, assertOutputAllowed:(definitions,context,platform)=>{
   showWorkspace.assertPhysical();
   assertProtectedOutputs(definitions,context?.restrictions,context,platform);
 }});
@@ -61,6 +63,7 @@ let phonePhotos;
 let builtinAi;
 let visionAi;
 let regieLink;
+let roomLink;
 // llama.cpp cannot open model files below paths with umlauts on Windows (e.g. C:\Users\Jürgen):
 // use the public folder there.
 function aiModelDirectory(base) {
@@ -102,14 +105,14 @@ const scripts = ["ask-dialog", "show-model", "patch-model", "universe-output", "
   "gdtf-import", "profile-ai", "patch-grid", "patch-browser", "patch-plan", "lamp-pictures", "profile-controls", "inventory", "icons", "inventory-planning", "inventory-operations",
   "phone-photo", "web-plan", "photo-envelope", "photo-match", "scene-draft", "service-order", "project-check", "floor-plan", "ai-tools", "group-aim", "fixture-optics", "fixture-symbols", "segment-digits", "plan-edit", "plan-browser", "scene-plan", "lightkey-desk", "link-way", "head-check", "head-check-dialog",
   "room-layout", "moving-head-geometry", "moving-head-aim", "moving-head-symbols", "moving-head-panel", "stage-front-view",
-  "technical-table", "workspace", "workspace-data", "live-groups", "room-light", "touch-panel", "event-log", "brand-assets", "local-assistant",
+  "technical-table", "frame-fade", "room-control", "workspace", "workspace-data", "live-groups", "room-light", "touch-panel", "event-log", "brand-assets", "local-assistant",
   "print-document", "print-stand", "print-center", "print-sources", "label-editor", "label-model", "monitor-window","firebase-workspace",
   "login-light-test","daily-light-test","daily-test-history","daily-test-report",
   "commands", "keyboard-settings", "programmer-command", "show-project", "remote-workspace", "show-merge",
   "music-model", "music-audio", "music-engine", "music-workspace", "timecode", "ltc-worklet", "i18n", "safety-guide", "safety-procedures",
   "demo-show", "demo-shows", "demo-colors", "ai-words", "ai-project", "ai-faults", "ai-look", "ai-stage", "ai-place", "ai-effect", "ai-names", "ai-understand", "ai-spell", "wheel-colors", "truss-join", "ai-say", "ai-web", "ai-document", "ai-learn","ai-shared", "ai-suggest", "ai-learn-settings", "ai-text", "ai-helper", "ai-notice", "vision-ai", "desk-dress", "desk-model-kit", "desk-models-new", "desk-models-versions", "model-picture", "object-versions", "start-season", "settings-window", "protocol-model", "protocol-workspace", "lucide-icons", "update-settings", "lightkey-archive", "lightkey-import", "lightkey-engine", "lightkey-workspace", "desk-convert", "desk-edit", "documented-ranges", "auto-output", "page-windows", "desk-inspector", "desk-geometry", "menu-bar", "live-window", "menu-keys", "cue-list", "cable-plan", "cable-plugs", "cable-stock", "device-plugs", "change-log", "change-watch", "cable-ways", "cable-view", "login-name", "solid", "desk-models", "desk-models-more", "desk-model-sizes", "model-mesh", "model-outline", "desk-list", "desk-stage", "screen-signal", "signal-panel", "desk-stage3d", "desk-space", "desk-figures", "desk-dials", "desk-design", "desk-live", "desk-tiles", "desk-effects", "desk-curves", "desk-effect-editor", "desk-bodies", "desk-objects", "desk-stage-tools", "desk-inputs", "effect-curves", "lightkey-native", "lightkey-control", "lightkey-effects", "lightkey-fixtures", "lightkey-palette", "lightkey-ui", "lightkey-controls", "streamdeck", "streamdeck-model", "streamdeck-hid", "help", "app-lock", "builtin-ai", "fixture-type-icons", "fixture-catalogue-worker", "manufacturers", "inspection-page", "inspection-controls", "protocol-photos", "scan-qr", "language-flags", "project-library", "stage-view", "room-model", "room-props", "stage-share", "qr-code", "three", "print-stand", "eyedropper", "history", "ambient", "ambient-colors"];
 const styles = ["ai-tools", "ai-helper", "fixture-library", "profile-ai", "patch-grid", "patch-browser", "profile-controls", "inventory", "inventory-planning", "inventory-operations",
-  "technical-table", "workspace", "local-assistant", "print-center", "label-editor", "monitor-window", "music-workspace","inspection","operator-design","controls","desk","settings-window","boot","streamdeck","help","app-lock","builtin-ai","start-page","stage-view","ambient","hover"];
+  "technical-table", "room-control", "workspace", "local-assistant", "print-center", "label-editor", "monitor-window", "music-workspace","inspection","operator-design","controls","desk","settings-window","boot","streamdeck","help","app-lock","builtin-ai","start-page","stage-view","ambient","hover"];
 const publicFiles = new Map([
   ["/", ["index.html", "text/html; charset=utf-8"]],
   ["/monitor", ["monitor-window.html", "text/html; charset=utf-8"]],
@@ -337,6 +340,26 @@ async function route(req, res) {
         return response(res, error.status || 400, {error: error.message});
       }
     }
+    // Room Control: the server that keeps the hall light usable without this computer.
+    if (req.method === "POST" && req.url === "/room-control") {
+      const {action, address, resolve, fingerprint, code, outputs: wanted, force, on, data} = await requestJson(req, 16 * 1024 * 1024);
+      try {
+        if (action === "status") return response(res, 200, roomLink.status());
+        if (action === "discover") return response(res, 200, await roomLink.discover());
+        if (action === "inspect") return response(res, 200, await roomLink.inspect(address, resolve || null));
+        if (action === "pair") return response(res, 200, await roomLink.pair({address, resolve: resolve || null, fingerprint, code}));
+        if (action === "forget") return response(res, 200, roomLink.forget());
+        if (action === "acquire") { showWorkspace.assertPhysical(); const taken = await roomLink.acquire(Array.isArray(wanted) ? wanted.slice(0, 64) : [], force === true); outputs.setPriority(taken.priority); return response(res, 200, taken); }
+        if (action === "release") { await roomLink.handBack(); return response(res, 200, {}); }
+        if (action === "offline") return response(res, 200, roomLink.allowOffline());
+        if (action === "lock") { await roomLink.lock(on === true); return response(res, 200, {}); }
+        if (action === "import") return response(res, 200, await roomLink.send(data));
+        if (action === "qr") return response(res, 200, {qr: await QRCode.toDataURL(roomLink.setupUrl(), {margin: 1, width: 480}), url: roomLink.setupUrl()});
+        return response(res, 400, {error: "Unbekannte Aktion."});
+      } catch (error) {
+        return response(res, error.status || 400, {error: error.message});
+      }
+    }
     if (req.method === "POST" && req.url === "/app-lock") {
       const {action, password, current, mode, onStart, username} = await requestJson(req);
       try {
@@ -424,9 +447,16 @@ async function route(req, res) {
           const fixturePatch=Array.isArray(body.fixturePatch) ? body.fixturePatch.slice(0,256) : [];
           const fixtureIds=fixturePatch.flatMap(item=>typeof item?.id==="string" && item.id.length<=48 ? [item.id] : []);
           const context={outputs:body.outputs,fixturePatch,fixtureIds,restrictions};
+          const held=roomLink.blocked(Array.isArray(body.outputs) ? body.outputs : []);
+          if (held.length) throw Error("Die Raumsteuerung hat gerade das Licht. Übernimm zuerst die Steuerung unter „Room Control“.");
           const recovery=await incidentControl.restore(context);
           const started=await outputs.start(body.outputs,body.frames,{safeFrames:body.safeFrames,context,...recovery});
           activeOutput={...context,id:started.id};
+          if (roomLink.leased) {
+            roomLink.note(body.frames);
+            // Another project without these outputs: nobody would send there, so the room server gets them back.
+            if (body.outputs.some(roomLink.mine)) await roomLink.confirm(); else await roomLink.handBack();
+          }
           const plan=recovery.incidentPlan;
           const mode=recovery.incidentMode;
           return response(res,200,{...started,...(mode?{mode,version:plan.version,
@@ -437,11 +467,13 @@ async function route(req, res) {
       }
       if (typeof body.id !== "string" || !body.id) throw Error("Die DMX-Verbindung ist unterbrochen.");
       if (req.url === "/outputs/stop") {
-        await outputs.stop(body.id, body.safeFrames);
+        await outputs.stop(body.id, body.safeFrames, {reopening: body.reopening === true});
         activeOutput=null;
         return response(res, 200, {});
       }
-      return response(res, 200, await outputs.frame(body.id, body.frames) ?? {});
+      const answer = await outputs.frame(body.id, body.frames) ?? {};
+      if (!answer.mode) roomLink.note(body.frames);
+      return response(res, 200, answer);
     }
     if (req.method === "GET" && req.url === "/ports") {
       if (!["darwin", "win32"].includes(process.platform)) return response(res, 200, []);
@@ -496,6 +528,7 @@ async function startServer({inventoryPath = process.env.LICHTREGIE_INVENTORY_DB 
     const workplace = showWorkspace.status();
     return outputs.active && outputs.mode === "show" && workplace.mode === "local" && workplace.authorized && !appLock.status().locked && !shuttingDown;
   }});
+  roomLink = createRoomLink({file: inventoryPath + ".room-control.json", name:()=>`PGB Light (${hostname()})`});
   regieLink = createRegieLink({file: inventoryPath + ".gottesdienstregie.json"});
   firebaseWorkspace.setInventory(inventory);
   inventorySession = secureStore ? createSessionStore({file:inventoryPath+".inventory-session.bin",
@@ -558,7 +591,8 @@ async function stopServer() {
     server.close(error => error ? reject(error) : resolve());
     server.closeAllConnections();
   });
-  await Promise.all([closed, outputs.shutdown(), inspectionPortal?.stop(), touchControl?.stop(), inventory?.close(),firebaseWorkspace.close(),musicOsc.stop(),lightkeyOsc.stop(),dmxInput.stop()]);
+  await outputs.shutdown().catch(error => console.error(error.message));
+  await Promise.all([closed, roomLink?.close(), inspectionPortal?.stop(), touchControl?.stop(), inventory?.close(),firebaseWorkspace.close(),musicOsc.stop(),lightkeyOsc.stop(),dmxInput.stop()]);
   showWorkspace?.close();
   projectLibrary?.close();
   changeHistory?.close();

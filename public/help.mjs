@@ -143,6 +143,38 @@ export const helpTopics = [
     ],
     problems: [["Adressen überschneiden sich", "PGB Light legt neue Geräte dann auf Wunsch in freie virtuelle Universen. Prüfe danach den Patch."]],
     related: [["Lichtpult öffnen", "live", "play"], ["Patch", "patch", "patch"]]
+  },
+  {
+    id: "room-control",
+    icon: "manage",
+    title: "Room Control: Licht mit dem iPad",
+    intro: "So schaltet ein fest montiertes iPad das Saallicht, ohne dass dieser Computer läuft. Ein kleiner Server (Raspberry Pi oder Mini-PC) sendet dafür selbst DMX an das Gateway. Einmal einrichten dauert etwa eine Stunde.",
+    steps: [
+      {title: "Server installieren", icon: "download",
+        text: "Der Server ist ein eigenes Programm für Raspberry Pi oder Linux. Die Anleitung mit allen Befehlen steht auf der Webseite unter „Anleitungen → Room Control“.",
+        details: ["Am Ende zeigt die Installation die Adresse der Verwaltung und einen Einrichtungscode."]},
+      {title: "Verwaltung einrichten", icon: "settings",
+        text: "Öffne https://licht.local/admin, lege den ersten Administrator an und trage unter „Räume und Geräte → DMX-Universen“ die IP-Adresse des DMX-Gateways ein.",
+        details: ["Protokoll, IP-Adresse und Universum müssen genauso sein wie hier unter „DMX-Ausgabe“. Nur dann kann die Steuerung sauber übergeben werden."]},
+      {title: "PGB Light verbinden", icon: "plug",
+        text: "Öffne hier „Room Control“, wähle den gefundenen Server und gib den Code aus der Verwaltung ein (iPads → PGB Light verbinden). Danach kannst du Szenen und Geräte übertragen.",
+        actions: [["Room Control öffnen", "room-control", "manage"]]},
+      {title: "iPad verbinden", icon: "qr",
+        text: "Lege das iPad in der Verwaltung an und scanne mit seiner Kamera den QR-Code. Die Seite erklärt das Zertifikat Schritt für Schritt. Danach öffnest du pgbielefeld.neocities.org/licht?setup=1 und gibst den Code ein."},
+      {title: "Bei einer Veranstaltung übernehmen", icon: "faders",
+        text: "Klicke auf „Steuerung übernehmen“. Das Licht bleibt, wie es ist, bis du am Pult etwas einschaltest. Am Ende klickst du auf „Steuerung zurückgeben“ oder beendest PGB Light.",
+        details: ["Fällt dieser Computer aus, hält der Raumserver nach wenigen Sekunden das letzte Bild. Was dann passiert, stellst du in der Verwaltung ein."],
+        actions: [["Room Control öffnen", "room-control", "manage"]]}
+    ],
+    problems: [
+      ["Der Server wird nicht gefunden",
+        "Gib die Adresse von Hand ein (licht.local oder die IP-Adresse). Auf dem Mac muss PGB Light unter „Systemeinstellungen → Datenschutz und Sicherheit → Lokales Netzwerk“ erlaubt sein."],
+      ["„Keiner deiner DMX-Ausgänge gehört zur Raumsteuerung“",
+        "Das Projekt sendet an ein anderes Universum, eine andere IP-Adresse oder mit einem anderen Protokoll als der Raumserver. Gleiche beide unter „DMX-Ausgabe“ und in der Verwaltung an."],
+      ["Das Licht flackert",
+        "Dann senden zwei Geräte gleichzeitig. Beende andere Lichtprogramme oder übergib in der Verwaltung von Hand."]
+    ],
+    related: [["Room Control öffnen", "room-control", "manage"], ["DMX-Ausgabe einrichten", "interfaces", "plug"]]
   }
 ];
 
