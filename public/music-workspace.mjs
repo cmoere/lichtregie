@@ -359,7 +359,7 @@ export function mountMusicWorkspace(host,{getState,save,canLive,beforeLive,appro
     loadedFile=chosen;
     mediaUrl=URL.createObjectURL(chosen);
     audio.src=mediaUrl;
-    renderSource();drawWave();
+    renderSource();updateButtons();drawWave();
     try {
       if (await audioInput.listen("file") && attempt===audioRequest) {audioListening=true;setText(problem,"");}
     } catch(error) {if (attempt===audioRequest) tell(error);}

@@ -826,8 +826,8 @@ async function openWindow() {
       savePath = protocolPdfPath;
       await window.webContents.executeJavaScript(`(async () => {
         const find = (area,title)=>[...area.querySelectorAll('button')].find(button=>button.textContent===title);
-        const wait = async (check,reason)=>{
-          for (let attempt=0;attempt<130;attempt++) {
+        const wait = async (check,reason,attempts=130)=>{
+          for (let attempt=0;attempt<attempts;attempt++) {
             const result=check();
             if (result) return result;
             await new Promise(resolve=>setTimeout(resolve,35));
@@ -855,7 +855,7 @@ async function openWindow() {
         find(editor,'Druckvorschau / PDF').click();
         await wait(()=>document.querySelector('.pc-print-button:not(:disabled)'),'Druckvorschau des Protokolls fehlt');
         find(document.querySelector('.pc-dialog'),'Als PDF speichern').click();
-        await wait(()=>document.querySelector('.pc-status').textContent.includes('PDF gespeichert'),'PDF des Protokolls fehlt');
+        await wait(()=>document.querySelector('.pc-status').textContent.includes('PDF gespeichert'),'PDF des Protokolls fehlt',600);
         document.querySelector('.pc-dialog').close();
         find(editor,'Schließen').click();
       })()`);
@@ -975,10 +975,13 @@ async function openWindow() {
       const file=desk.querySelector('input[type=file]');
       file.files=transfer.files;
       file.dispatchEvent(new Event('change'));
-      for (let attempt=0;attempt<300 && !desk.querySelector('canvas[data-waveform=grid]');attempt++) {
+      const calculate=buttons.find(button=>button.textContent.includes('Wellenform berechnen'));
+      const canCalculate=()=>desk.querySelector('canvas[data-waveform=grid]') && calculate && !calculate.disabled;
+      for (let attempt=0;attempt<300 && !canCalculate();attempt++) {
         await new Promise(resolve=>setTimeout(resolve,35));
       }
-      buttons.find(button=>button.textContent.includes('Wellenform berechnen')).click();
+      if (!canCalculate()) throw Error('WAV-Metadaten oder freigegebene Wellenformtaste fehlen.');
+      calculate.click();
       for (let attempt=0;attempt<300;attempt++) {
         if (desk.querySelector('canvas[data-waveform=ready]')) return;
         await new Promise(resolve=>setTimeout(resolve,35));
