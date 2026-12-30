@@ -2504,6 +2504,7 @@ const inventory = mountInventory(field("inventory"), {
   request,
   onContext: context=>{
     setInventoryContext(context.snapshot,context.installation);
+    aiHelper?.checkScope();
     workspace?.setAccount(context.access?.account?.id);
     keyboard?.setAccount(context.access?.account?.id);
     if (view === "protocols") void protocolWorkspace.open();
@@ -2616,7 +2617,7 @@ mountFirebaseWorkspace(field("cloud-content"),{
   onReleases:()=>{void remoteWorkspace?.refresh();},
   getInventoryToken:()=>inventory.getToken(),
   onInventoryReplaced:()=>{void refreshInventory();},
-  onUser:user=>{cloudUser=user;}
+  onUser:user=>{cloudUser=user;aiHelper?.checkScope();}
 });
 
 function projectTitle() { return state.projectName || "Unbenanntes Projekt"; }
@@ -4638,6 +4639,10 @@ aiHelper=createAiHelper(root,{
   openStorage:()=>lightkeyWorkspace.openStorage(),
   openSettings:()=>openSettings("ai"),openDevicePhoto:()=>field("ai-device").click(),openLibrary:search=>library.open(search ? {page:"library",search} : {page:"add"}),
   openProfile:start=>library.open({page:"ai",start}),profiles:()=>library.getProfiles(),
+  allProfiles:()=>library.browse({}).map(entry=>entry.profile),
+  searchProfiles:search=>library.browse({search}).slice(0,8).map(entry=>entry.profile),
+  model:()=>localPost("/ai/builtin/status",{},5000),
+  memoryScope:()=>JSON.stringify([cloudUser?.uid||cloudUser?.email||inventory.userName()||"local",projectLibrary?.activeId||state.showId]),
   openUrl:url=>openPage(url),webAllowed:()=>helperOnline(),request:helperRequest,learning,cloud:()=>learnedCloud.stored ? learnedCloud.organization : "",userName,projectId:()=>state.showId ?? "",live:()=>Boolean(session || busy),vision:()=>localPost("/ai/vision/status",{},5000),
   aiReady:()=>session || busy ? Promise.resolve(false) : localPost("/ai/builtin/status",{},5000).then(answer=>answer.installed===true,()=>false),
   assertIdle:(text="Während der DMX-Ausgabe werden keine Bilder ausgewertet. Schalte dafür unter DMX-Ausgabe die Ausgabe kurz aus.")=>{ if (session || busy) throw Error(text); },

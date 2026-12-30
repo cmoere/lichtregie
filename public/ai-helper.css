@@ -162,3 +162,25 @@
 #lps .pgb-helper-sources { display:grid; gap:3px; padding-top:7px; border-top:1px solid var(--hairline); font-size:12px; }
 #lps .pgb-helper-said.is-web input { width:100%; box-sizing:border-box; min-height:30px; }
 #lps .pgb-helper-said.is-me p { white-space:pre-wrap; }
+/* Project memory and conversation management */
+#lps .pgb-helper { grid-template-rows:auto auto minmax(0,1fr) auto auto; }
+#lps .lumi-toolbar {display:flex;flex-wrap:wrap;gap:4px;padding:7px 10px;border-bottom:1px solid var(--hairline)}
+#lps .lumi-toolbar button {font-size:12px;padding:4px 7px;border-radius:7px}
+#lps .lumi-toolbar .lumi-model {color:var(--secondary);background:transparent;border:0;margin-inline-start:auto}
+#lps .lumi-toolbar small:empty {display:none}
+#lps .pgb-helper.lumi-floating {right:auto;bottom:auto;width:min(460px,100vw);height:min(740px,100dvh);border:1px solid var(--seam);border-radius:14px;overflow:hidden;box-shadow:0 12px 54px #0005}
+#lps .lumi-floating > header h2 {cursor:move;touch-action:none;flex:1}
+#lps[data-helper=true]:has(.lumi-floating) main {margin-inline-end:0}
+#lps .lumi-space.lp-local-dialog {width:min(600px,95vw);background:var(--window);color:var(--text)}
+#lps .lumi-space[open],#lps .lumi-space section,#lps .lumi-space article {display:grid;gap:10px;overflow-wrap:anywhere;grid-template-columns:minmax(0,1fr)}
+#lps .lumi-space article {padding:14px;background:var(--paper);border:1px solid var(--seam);border-radius:10px}
+#lps .lumi-space textarea {resize:vertical;min-height:120px;padding:10px;background:var(--inset);color:inherit;border:1px solid var(--line);border-radius:6px}
+#lps .lumi-space :is(h3,h4,p,pre) {margin:0}
+#lps .lumi-space summary {cursor:pointer;padding:6px 0}
+#lps .lumi-actions {display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#lps .lumi-actions h3 {margin-right:auto}
+#lps :is(.lumi-space,.pgb-helper-said) pre {white-space:pre-wrap;overflow-wrap:anywhere;max-height:36vh;overflow:auto;font:inherit;line-height:1.55}
+#lps .pgb-helper-said table {width:100%;table-layout:fixed;border-collapse:collapse;font-size:12px}
+#lps .pgb-helper-said th,#lps .pgb-helper-said td {white-space:pre-wrap;text-align:left;vertical-align:top;padding:6px;border-bottom:1px solid var(--seam)}
+#lps .pgb-helper-said th {width:30%}
+#lps .lumi-swatch {width:18px;height:18px;border-radius:50%;border:1px solid var(--line)}

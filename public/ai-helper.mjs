@@ -7,6 +7,8 @@ import {drawOutline} from "./model-outline.mjs";
 import {normalizeRoom, objectKinds, objectMeters, roomBodies} from "./room-model.mjs";
 import {sampleEffect} from "./desk-effects.mjs";
 import {effectChoices, effectColorCount, effectFeature} from "./lightkey-effects.mjs";
+import {mountLumiSpace} from "./lumi-space.mjs";
+import {photoActions} from "./lumi-photo.mjs";
 import {fileData, imagePicker, jpegData, pictureOf, readPhotoText} from "./ai-tools.mjs";
 import {ableTo, buildEffect, effectPreset, lookPreset} from "./ai-effect.mjs";
 import {faultSteps, symptomIds, symptomNames} from "./ai-faults.mjs";
@@ -89,14 +91,14 @@ export function createAiHelper(root, host) {
   // Somebody who scrolled up to read stays there while an answer is written.
   feed.addEventListener("scroll", () => { stick = feed.scrollHeight - feed.scrollTop - feed.clientHeight < 60; }, {passive: true});
   const scroll = (always = true) => requestAnimationFrame(() => { if (always || stick) feed.scrollTop = feed.scrollHeight; });
-  const bubble = (className = "") => { const node = el("div", "", `pgb-helper-said ${className}`); feed.append(node); while (feed.children.length > 60) feed.firstElementChild.remove(); if (!job && sent.length) requestAnimationFrame(() => { if (!job) placeBar(sent.at(-1)); }); scroll(); return node; };
+  const bubble = (className = "") => { const node = el("div", "", `pgb-helper-said ${className}`); feed.append(node); while (feed.children.length > 60) feed.firstElementChild.remove(); if (!job && sent.length) requestAnimationFrame(() => { if (!job && sent.length) placeBar(sent.at(-1)); }); scroll(); return node; };
   /** What links in an answer may open: places in the program, and web addresses that did not come from the language model alone. */
   const linksOf = (known = [], sources = []) => ({known, sources, open(url) { const place = /^pgb:([a-z-]+)$/.exec(url)?.[1]; if (!place) host.openUrl(url); else if (place === "help") host.openHelp("start"); else if (place === "settings") host.openSettings(); else if (["live", "build", "patch", "stage", "outputs", "cloud"].includes(place)) host.open({kind: "view", id: place}); }});
   const addresses = text => String(text ?? "").match(/https?:\/\/[^\s<>"“”„]+/g)?.map(url => url.replace(/[.,;:!?)]+$/, "")) ?? [];
   const reply = (text, ...rest) => { const node = bubble(); if (text) node.append(richText(inWords(text), linksOf())); node.append(...rest); scroll(); return node; };
   const chips = entries => { const row = el("div", "", "pgb-helper-chips"); for (const entry of entries) { if (entry instanceof Node) { row.append(entry); continue; } const [label, action, name] = entry; const chip = button(name ? "" : label, action); if (name) { chip.textContent = label; chip.dataset.localized = ""; } row.append(chip); } return row; };
   const fail = error => reply(error.message);
-  const guard = action => async () => { try { await action(); } catch (error) { fail(error); } };
+  const guard = action => async () => { try { await action(); } catch (error) { if(!error.gone)fail(error); } };
   const list = (rows, more = shown) => {
     const box = el("ul", "", "pgb-helper-rows");
     const draw = count => {
@@ -124,7 +126,7 @@ export function createAiHelper(root, host) {
     draw();
     scroll();
   }
-  function reset() { if (job) { job.abort.abort(); finish(job); } run++; context = {}; last = null; docs = []; sent = []; drawFiles(); for (const timer of timers) clearInterval(timer); timers.clear(); feed.replaceChildren(); welcome(); }
+  function reset() { if (job) drop(); space.reset(); input.value=""; run++; context = {}; last = null; docs = []; sent = []; drawFiles(); for (const timer of timers) clearInterval(timer); timers.clear(); feed.replaceChildren(); welcome(); }
 
   /* ---------- proposals ---------- */
   /** Card with preview and "Übernehmen"; options.draw(redraw) returns {nodes, disabled}, options.apply() does it and returns what was said afterwards. */
@@ -465,6 +467,7 @@ export function createAiHelper(root, host) {
   /* ---------- photos ---------- */
   function photoStep() {
     const box = reply("Was soll ich auf dem Foto erkennen?");
+    box.append(chips([[uiLanguage==="en"?"Analyse photos together":"Fotos gemeinsam auswerten",()=>chooser.click()]]));
     box.append(chips([["Bühnenaufbau", () => void picture("stage")], ["Gerät", () => void picture("device")], ["Frage zum Bild", () => void picture("question")]]));
   }
   async function picture(kind, given = null) {
@@ -508,8 +511,11 @@ export function createAiHelper(root, host) {
   }
   async function addFiles(chosen) {
     if (job || !chosen.length) return;
+    if(host.live()){reply("Während der DMX-Ausgabe werden keine Dateien gelesen. Schalte dafür unter DMX-Ausgabe die Ausgabe kurz aus.");return;}
     await during(async () => {
     const mine = run, list = chosen.slice(0, 4);
+    const images=list.filter(isImage);
+    if(images.length>1) reply(uiLanguage==="en"?"Select an analysis below the images.":"Wähle die gemeinsame Auswertung unter den Bildern.");
     for (const [index, file] of list.entries()) {
       if (mine !== run) return;
       try {
@@ -518,6 +524,7 @@ export function createAiHelper(root, host) {
         else await addDocument(file, list.length > 1 ? `Datei ${index + 1} von ${list.length}: ` : "");
       } catch (error) { if (error.gone) return; fail(error); }
     }
+    if(mine===run && images.length>1)photoChoices(images);
     if (chosen.length > 4) reply("Es gehen höchstens vier Dateien auf einmal.");
     });
   }
@@ -535,6 +542,11 @@ export function createAiHelper(root, host) {
     docs = [...docs.filter(({name}) => name !== doc.name), doc].slice(-4);
     drawFiles();
     const box = bubble("is-card is-file"), names = about.fixtures.map(({name}) => name);
+    const pin=button(uiLanguage==="en"?"Save to knowledge":"In Wissen speichern",async()=>{
+      pin.disabled=true;pin.textContent=await space.pin(doc);
+      pin.disabled=/^(Saved|Gespeichert)$/.test(pin.textContent);
+    });
+    if (!doc.storedId) box.append(pin);
     box.append(raw("h3", doc.name), said("p", doc.pages.length === 1 ? "1 Seite gelesen." : `${doc.pages.length} Seiten gelesen.`));
     if (about.modes.length) box.append(said("p", `DMX-Modi in der Datei: ${about.modes.map(({channels}) => channels).join(", ")} Kanäle.`));
     if (names.length) box.append(said("p", `Passt zu deinem Projekt: ${names.slice(0, 8).join(", ")}${names.length > 8 ? " …" : ""}.`));
@@ -556,7 +568,7 @@ export function createAiHelper(root, host) {
     const box = document.createElement("details");
     box.className = "pgb-helper-places";
     box.open = open;
-    box.append(el("summary", "Stellen in der Datei"), ...passages.map(({name, page, text}) => { const part = el("div"); part.append(raw("b", `${docs.length > 1 ? `${name} · ` : ""}${localize(`Seite ${page}`)}`), raw("pre", text)); return part; }));
+    box.append(el("summary", "Stellen in der Datei"), ...passages.map(({name, page, text}) => { const part = el("div"); part.append(raw("b", `${name ? `${name} · ` : ""}${localize(`Seite ${page}`)}`), raw("pre", text)); return part; }));
     return box;
   };
   const summaryWish = /zusammenfass|(?:fass\w*|fasse) .*zusammen|kurzfassung|uberblick|summar|overview/;
@@ -571,7 +583,7 @@ export function createAiHelper(root, host) {
     context.question = question;
     if (ready) {
       const box = await write("read", {question: whole ? localize("Fasse diese Datei kurz zusammen: Was für ein Gerät oder Thema ist es, welche DMX-Modi gibt es, was muss man beim Anschließen und bei der Sicherheit beachten?") : question, before: whole ? "" : before, passages: found}, record, whole ? "Ich schreibe die Zusammenfassung …" : "Ich lese die Stellen und schreibe die Antwort …");
-      if (whole) { if (found.length < passages.length) box.append(el("small", "Aus den wichtigsten Teilen der Datei, nicht aus jeder Seite.", "pgb-helper-ai")); } else box.append(places(found));
+      if (whole) { if (found.length < passages.length) box.append(el("small", "Aus den wichtigsten Teilen der Datei, nicht aus jeder Seite.", "pgb-helper-ai")); } box.append(places(found));
     } else if (whole) reply("Zum Zusammenfassen brauche ich die eingebaute KI. Du kannst sie unter Einstellungen → KI laden. Während der DMX-Ausgabe pausiert sie.", link("Einstellungen öffnen", () => host.openSettings()));
     else {
       const box = reply("Das steht dazu in der Datei:");
@@ -581,8 +593,9 @@ export function createAiHelper(root, host) {
   }
   /** A picture that was attached or dropped: what to do with it is asked first. */
   async function imageStep(file) {
-    const canvas = await pictureOf(file, 1280), view = Object.assign(new Image(), {src: canvas.toDataURL("image/jpeg", .7), alt: file.name});
+    const canvas = await thinking(()=>pictureOf(file, 1280),file.name), view = Object.assign(new Image(), {src: canvas.toDataURL("image/jpeg", .7), alt: file.name});
     bubble("is-me").append(view);
+    photoChoices([file]);
     reply("Was soll ich mit dem Bild machen?").append(chips([["Text lesen", () => void guard(async () => {
       host.assertIdle();
       const {text} = await thinking(async options => readPhotoText(await pictureOf(file, 2400), async image => host.request("ocr", {data:await jpegData(image), words:false}, options), host.assertIdle), "Ich lese den Text auf dem Bild …");
@@ -622,7 +635,8 @@ export function createAiHelper(root, host) {
     }
     job = null;
     setBusy(false);
-    if (sent.length) placeBar(sent.at(-1));
+    if (sent.length) { placeBar(sent.at(-1)); space.persist(); }
+    if(!panel.hidden)void space.model();
     scroll(false);
   }
   /** Ends the work: what is already written stays. */
@@ -780,6 +794,7 @@ export function createAiHelper(root, host) {
   async function handle(sentence) {
     const text = sentence.trim();
     if (!text || job) return;
+    if (space.changed()) reset();
     await answerTo(message(text));
   }
   /** Every answer takes at least this long; meanwhile the steps show what happens. */
@@ -804,6 +819,8 @@ export function createAiHelper(root, host) {
     const mine = run, before = context.pending;
     context.pending = null;
     try {
+      if (!docs.length && !webWish(record.text) && await space.respond(record.text,job.abort.signal)) return;
+      if (mine!==run) return;
       if (docs.length) { await askDocument(record.text, record); await until(patience); return; }
       step("Ich lese deine Nachricht.");
       const meant = learning.meaning(record.text), facts = host.facts(), {text: clear, read} = corrected(meant ?? record.text, facts);
@@ -959,7 +976,7 @@ export function createAiHelper(root, host) {
   /* ---------- copy, again, feedback ---------- */
   /** Bubbles between a message and the next one. */
   const answersOf = record => { const list = []; for (let node = record.node.nextElementSibling; node && !node.matches(".is-me,.is-file"); node = node.nextElementSibling) if (node.classList.contains("pgb-helper-said")) list.push(node); return list; };
-  const wordsIn = node => copies.has(node) ? plainText(copies.get(node)) : [...node.querySelectorAll("h3,p,li,pre,.pgb-helper-look small")].filter(part => !part.closest("footer") && !part.parentElement.closest("li,p,pre")).map(part => part.innerText.trim()).filter(Boolean).join("\n");
+  const wordsIn = node => copies.has(node) ? plainText(copies.get(node)) : [...node.querySelectorAll("h3,p,li,pre,tr,.pgb-helper-look small")].filter(part => !part.closest("footer") && !part.parentElement.closest("li,p,pre")).map(part => part.innerText.trim()).filter(Boolean).join("\n");
   /** The row below an answer moves along when something is added to it. */
   function placeBar(record) {
     const nodes = answersOf(record), end = nodes.at(-1);
@@ -984,7 +1001,8 @@ export function createAiHelper(root, host) {
       tell(kept ? "Danke, das merke ich mir." : "Danke für dein Feedback.");
     }
     show();
-    bar.append(copy, again, good, bad, note);
+    const remember=button(uiLanguage==="en"?"Remember":"Merken",()=>space.edit({title:record.text.slice(0,90),text:answersOf(record).map(wordsIn).join("\n").slice(0,12000)}));
+    bar.append(copy, again, good, bad, remember, note);
     return bar;
   }
   const scopeOf = record => record.docs.length ? `datei:${record.docs.map(({name}) => name).sort().join("|")}` : `projekt:${host.projectId()}`;
@@ -1039,11 +1057,41 @@ export function createAiHelper(root, host) {
   panel.addEventListener("dragleave", event => { if (!panel.contains(event.relatedTarget)) panel.classList.remove("is-drop"); });
   panel.addEventListener("drop", event => { panel.classList.remove("is-drop"); const dropped = [...event.dataTransfer?.files ?? []]; if (!dropped.length) return; event.preventDefault(); event.stopPropagation(); void addFiles(dropped); });
   panel.addEventListener("keydown", event => { event.stopPropagation(); if (event.key === "Escape") { event.preventDefault(); if (job) stop(); else hide(); } });
-  function hide() { if (panel.hidden) return; panel.hidden = true; root.dataset.helper = "false"; api.onToggle?.(false); opener?.focus?.({preventScroll: true}); opener = null; }
+  function photoChoices(images){
+    photoActions({images,host,bubble,chips,reply,guard,thinking,during,paint,keepDocument,message,visionName:space.visionName});
+  }
+  function readChat(){
+    return sent.map(record=>{
+      if(record.node.isConnected) record.savedAnswer=answersOf(record).map(wordsIn).filter(Boolean).join("\n\n");
+      return {question:record.text,answer:record.savedAnswer||"",files:record.docs.map(d=>d.name)};
+    });
+  }
+  function restore(messages){
+    reset();
+    if(messages.length)feed.replaceChildren();
+    for(const entry of messages){
+      const record=message(entry.question);
+      record.savedAnswer=entry.answer;
+      const node=bubble();
+      node.append(raw("pre",entry.answer));
+      if(entry.files?.length)node.append(raw("small",(uiLanguage==="en"?"Reattach files to ask again · ":"Für neue Fragen erneut anhängen · ")+entry.files.join(", ")));
+      placeBar(record);
+    }
+    scroll();input.focus();
+  }
+  const space=mountLumiSpace({panel,root,head,title,host,restore,readChat,reply,chips,busy:()=>Boolean(job),
+    detach:id=>{
+      docs=docs.filter(d=>d.storedId!==id);
+      for(const record of sent) record.docs=record.docs.filter(d=>d.storedId!==id);
+      drawFiles();
+    },
+    attach:doc=>doc?keepDocument(doc):chooser.click()});
+  function hide() { if(space.dialogOpen())space.close(); if (panel.hidden) return; panel.hidden = true; root.dataset.helper = "false"; api.onToggle?.(false); opener?.focus?.({preventScroll: true}); opener = null; }
   const api = {
     stagePhoto() { api.open(); return picture("stage"); },
-    open(text = "") { opener ??= document.activeElement; if (!feed.childElementCount) welcome(); else if (panel.hidden && greeted && feed.children.length === 1 && feed.firstElementChild === greeted) { feed.replaceChildren(); welcome(); } panel.hidden = false; root.dataset.helper = "true"; api.onToggle?.(true); if (text) void handle(text); input.focus({preventScroll: true}); scroll(); },
+    open(text = "") { if(space.changed())reset(); void space.model(); opener ??= document.activeElement; if (!feed.childElementCount) welcome(); else if (panel.hidden && greeted && feed.children.length === 1 && feed.firstElementChild === greeted) { feed.replaceChildren(); welcome(); } panel.hidden = false; root.dataset.helper = "true"; api.onToggle?.(true); if (text) void handle(text); input.focus({preventScroll: true}); scroll(); },
     toggle() { if (panel.hidden) api.open(); else hide(); },
+    checkScope(){if(space.changed() && !panel.hidden)reset();},
     close: hide, get shown() { return !panel.hidden; },
     /** Another project was opened: proposals of the one before must not reach it. */
     reset, onToggle: null, ask: handle
