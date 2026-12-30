@@ -6,6 +6,177 @@
   ],
   "versions": [
     {
+      "line": "0.50",
+      "builds": [
+        {
+          "version": "0.50.0",
+          "releaseDate": "2026-12-30",
+          "overview": {
+            "label": {
+              "de": "LUMI-Lichtdiagnose und mehr Kontrolle am Pult",
+              "en": "LUMI light check and live desk controls"
+            },
+            "text": {
+              "de": "Prüfe mit LUMI, welche Einstellungen auf eine Leuchte wirken, und vergleiche zwei Szenen ohne Live-Ausgabe. Am Pult kannst du Regler begrenzen, Übergänge je Eigenschaft gestalten und Kamerapositionen speichern.",
+              "en": "Use LUMI to check which settings affect a fixture and compare two cues without changing live output. Set control limits, adjust fades by property and save camera views on the desk."
+            }
+          },
+          "sections": {
+            "new": [
+              {
+                "label": {
+                  "de": "Lichtdiagnose",
+                  "en": "Light check"
+                },
+                "text": {
+                  "de": "LUMI zeigt Patch, Lagerstatus, aktive Cues, Presets und manuelle Werte. Bei laufender Ausgabe siehst du die letzten DMX-Werte. Mit „Erneut vergleichen“ erkennst du, was sich geändert hat.",
+                  "en": "LUMI shows the patch, storage status, active cues, presets and manual values. During output you can inspect the latest DMX values. Select “Compare again” to see what changed."
+                }
+              },
+              {
+                "label": {
+                  "de": "Szenenvergleich",
+                  "en": "Scene comparison"
+                },
+                "text": {
+                  "de": "Wähle zwei Cues und einen Zeitpunkt. LUMI zeigt Unterschiede je Gerät und berechnet die Szenen getrennt mit sofortigem Start. Geräte im Lager bleiben außen vor.",
+                  "en": "Choose two cues and a time. LUMI shows differences by fixture and calculates each cue separately with an immediate start. Fixtures in storage are excluded."
+                }
+              },
+              {
+                "label": {
+                  "de": "MIDI-Rückmeldung",
+                  "en": "MIDI feedback"
+                },
+                "text": {
+                  "de": "Wähle nach dem Verbinden einen MIDI-Ausgang für LEDs und Motorfader. Die Rückmeldung verwendet die gelernten Noten und CC-Nummern und gilt für diese Sitzung.",
+                  "en": "After connecting, select a MIDI output for LEDs and motor faders. Feedback uses the learned notes and CC numbers for this session."
+                }
+              },
+              {
+                "label": {
+                  "de": "sACN-Multicast",
+                  "en": "sACN multicast"
+                },
+                "text": {
+                  "de": "Die Gruppenadresse folgt der gewählten Universumsnummer. PGB Light prüft doppelte Ziele und berücksichtigt gesperrte Empfänger im selben sACN-Universum.",
+                  "en": "The group address follows the selected universe number. PGB Light checks for duplicate destinations and protected receivers in the same sACN universe."
+                }
+              },
+              {
+                "label": {
+                  "de": "WLED direkt steuern",
+                  "en": "Direct WLED control"
+                },
+                "text": {
+                  "de": "Unter DMX-Ausgabe kannst du über die private IPv4-Adresse eine feste Segmentfarbe setzen, die Gerätehelligkeit ändern oder das ganze Gerät ausschalten. Jeder Befehl erfordert deine Bestätigung.",
+                  "en": "Under DMX output, enter a private IPv4 address to set a solid segment colour, adjust device brightness or switch off the entire device. Each command requires confirmation."
+                }
+              },
+              {
+                "label": {
+                  "de": "OS2L für DJ-Software",
+                  "en": "OS2L for DJ software"
+                },
+                "text": {
+                  "de": "Der lokale TCP-Eingang übernimmt Tempo und Beats. Trage in deiner DJ-Software auf demselben Rechner 127.0.0.1 und den gewählten Port ein.",
+                  "en": "The local TCP input receives tempo and beats. In DJ software on the same computer, enter 127.0.0.1 and the selected port."
+                }
+              }
+            ],
+            "improved": [
+              {
+                "label": {
+                  "de": "Live-Regler und Fader",
+                  "en": "Live controls and faders"
+                },
+                "text": {
+                  "de": "Lege Grenzen für Regler auf Tasten, Rahmen und Cue-Listen fest. Auf Ablaufseiten stehen die Regler ebenfalls bereit. Für Fader kannst du ein Maximum in Prozent setzen.",
+                  "en": "Set limits for controls on buttons, frames and cue lists, including full-page running orders. Set a maximum percentage for faders."
+                }
+              },
+              {
+                "label": {
+                  "de": "DMX-Modus und Profilversion",
+                  "en": "DMX mode and profile version"
+                },
+                "text": {
+                  "de": "Prüfe vor dem Wechsel, welche Kanäle sich verschieben, welche Werte entfallen und welche Presets du kontrollieren solltest. Mehrere Dimmer bleiben bei der Zuordnung getrennt.",
+                  "en": "Before switching, review channel moves, values that cannot be transferred and presets to check. Separate dimmers retain distinct mappings."
+                }
+              },
+              {
+                "label": {
+                  "de": "3D-Vorschau",
+                  "en": "3D preview"
+                },
+                "text": {
+                  "de": "Speichere drei eigene Blickwinkel, wähle zwischen vier Auflösungsstufen und blende den simulierten Nebel bei Bedarf aus.",
+                  "en": "Save three custom camera views, choose from four resolution levels and turn off simulated haze."
+                }
+              },
+              {
+                "label": {
+                  "de": "Überblendungen und Sequenzen",
+                  "en": "Fades and sequences"
+                },
+                "text": {
+                  "de": "Wähle eigene Fade-Kurven für Dimmer, Farbe, Position, Zoom und Shutter. Du kannst Sequenzschritte duplizieren und Übergangskurve sowie Schlagzahl pro Schritt einstellen.",
+                  "en": "Choose individual fade curves for dimmer, colour, position, zoom and shutter. Duplicate sequence steps and set a transition curve and beat count for each step."
+                }
+              },
+              {
+                "label": {
+                  "de": "Vier neue Farbfolgen",
+                  "en": "Four new colour sequences"
+                },
+                "text": {
+                  "de": "Probiere Advent, Morgenlicht, Besinnung oder warmes Kerzenlicht in der Effektbibliothek aus.",
+                  "en": "Try Advent, Morning light, Reflection or Warm candlelight in the effects library."
+                }
+              }
+            ],
+            "fixed": [
+              {
+                "label": {
+                  "de": "LUMI-Symbol",
+                  "en": "LUMI shortcut"
+                },
+                "text": {
+                  "de": "Bei gesperrtem Pult und nach „Ohne KI starten“ ohne installiertes Modell bleibt das Symbol oben ausgeblendet. Eine deaktivierte Internetsuche lässt die lokale Hilfe verfügbar.",
+                  "en": "The toolbar shortcut stays hidden while the desk is locked and after starting without AI when no model is installed. Disabling web search leaves local help available."
+                }
+              }
+            ],
+            "known": [
+              {
+                "label": {
+                  "de": "Direkte Gerätebefehle",
+                  "en": "Direct device commands"
+                },
+                "text": {
+                  "de": "DMX-Master und Blackout wirken nicht auf direkte WLED-Befehle. Beim Aktivieren der MIDI-Rückmeldung können sich Motorfader bewegen. Prüfe die Zuordnung vor dem Einsatz.",
+                  "en": "The DMX master and blackout do not affect direct WLED commands. Motor faders may move when MIDI feedback is enabled. Check the mapping before use."
+                }
+              }
+            ],
+            "practice": [
+              {
+                "label": {
+                  "de": "Eine dunkle Leuchte prüfen",
+                  "en": "Check a dark fixture"
+                },
+                "text": {
+                  "de": "Frag LUMI zum Beispiel „Warum leuchtet Front 1 nicht?“. Die Diagnose zeigt den Zustand in PGB Light. Prüfe Strom, Kabel und die tatsächliche Lichtausgabe vor Ort.",
+                  "en": "Ask LUMI “Why is Front 1 dark?” to inspect the state in PGB Light. Check power, cables and actual light output in person."
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
       "line": "0.49",
       "builds": [
         {
