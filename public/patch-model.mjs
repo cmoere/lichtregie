@@ -77,6 +77,10 @@ export function normalizeUniverse(item) {
   if (item.kind === "artnet" || item.kind === "sacn") {
     const min = item.kind === "sacn" ? 1 : 0;
     const max = item.kind === "sacn" ? 63999 : 32767;
+    if (item.kind === "sacn" && item.multicast === true) {
+      if (!Number.isInteger(item.address) || item.address < min || item.address > max) return null;
+      return {...universe, multicast:true, address:item.address, host:"239.255."+(item.address>>8)+"."+(item.address&255)};
+    }
     const parts = typeof item.host === "string" ? item.host.split(".") : [];
     if (parts.length !== 4 || parts.some(part => !/^(0|[1-9]\d{0,2})$/.test(part) || Number(part) > 255) ||
         Number(parts[0]) === 0 || Number(parts[0]) >= 224 ||
@@ -175,16 +179,46 @@ function matchValue(source, target, value) {
   return Math.round(to[0] + (to[1] - to[0]) * ratio);
 }
 
-export function migrateLook(light, oldMode, newMode) {
-  if (!oldMode || !newMode) return {...light, values: {}};
+function migrationMap(oldMode,newMode) {
   const previous = oldMode.channels.filter(channel => !oldMode.channels.some(coarse => coarse.fine === channel.number));
   const next = newMode.channels.filter(channel => !newMode.channels.some(coarse => coarse.fine === channel.number));
   const channelMap = new Map();
-  for (const source of previous) {
-    const equivalent = next.filter(target => target.function === source.function && target.pixel === source.pixel);
-    const match = equivalent.find(target => target.id === source.id) ?? (equivalent.length === 1 ? equivalent[0] : null);
-    if (match) channelMap.set(source.id, {source, match});
+  const used=new Set();
+  // Reserve exact matches before migrating renamed channels. Never collapse
+  // two independent dimmers into the same DMX channel.
+  for (const by of ["id","name",null]) {
+    const same=(a,b)=>a.function===b.function && a.pixel===b.pixel && (!by || (a[by] && a[by]===b[by]));
+    for (const source of previous) {
+      if (channelMap.has(source.id)) continue;
+      const candidates=next.filter(target=>!used.has(target.id) && same(source,target));
+      if (candidates.length!==1 || previous.some(other=>other!==source && !channelMap.has(other.id) && same(other,candidates[0]))) continue;
+      const match=candidates[0];
+      channelMap.set(source.id,{source,match});
+      used.add(match.id);
+    }
   }
+  return {previous,next,channelMap};
+}
+
+export function previewMigration(oldMode,newMode,looks=[]) {
+  const {previous,next,channelMap}=migrationMap(oldMode,newMode);
+  const changes=previous.map(source=>({source,target:channelMap.get(source.id)?.match}));
+  let lost=0,affected=0,effects=0;
+  for (const light of looks.filter(Boolean)) {
+    const before=lost;
+    for (const [id,value] of Object.entries(light.values ?? {})) {
+      const pair=channelMap.get(id);
+      if (!pair || matchValue(pair.source,pair.match,value)===null) lost++;
+    }
+    if (before!==lost) affected++;
+    if (light.pixelEffect?.steps.some(step=>step.some(id=>!channelMap.has(id)))) effects++;
+  }
+  return {changes,added:next.length-channelMap.size,lost,affected,effects};
+}
+
+export function migrateLook(light, oldMode, newMode) {
+  if (!oldMode || !newMode) return {...light, values: {}};
+  const {channelMap}=migrationMap(oldMode,newMode);
   const values = {};
   for (const [id, raw] of Object.entries(light.values ?? {})) {
     const pair = channelMap.get(id);

@@ -2,6 +2,7 @@ import {button, decimal, el, hex, iconButton, named} from "./lightkey-ui.mjs";
 import {localize} from "./i18n.mjs";
 import {attachIcon} from "./icons.mjs";
 import {fitLabels, makeMovable} from "./lightkey-desk.mjs";
+import {controlRange} from "./lightkey-engine.mjs";
 import {frameControls, frameShows} from "./desk-inspector.mjs";
 import {barScale, typedValue} from "./desk-dials.mjs";
 
@@ -52,6 +53,7 @@ export const inkOn = color => { const [r, g, b] = [1, 3, 5].map(at => parseInt(c
 export function createLivePage({engine, getProgram, color, isBlocked, isLocked, status, render, compact = () => false, zoomOf, onZoom, saved = () => {}, openCue = () => {}}) {
   /** Small symbol that is dragged up and down; a click opens a slider, a double click resets. */
   function modifier(item, [key, label, min, max, step, neutral], blocked) {
+    [min,max]=controlRange(item,[key,label,min,max]);
     const node = iconButton(label, symbols[key], () => {}, "dk-mod"), bubble = el("output");
     node.append(bubble);
     const value = () => engine.frameModifierValues(item.id)[key] ?? neutral;
@@ -114,7 +116,7 @@ export function createLivePage({engine, getProgram, color, isBlocked, isLocked, 
     node.setAttribute("role", "slider");
     node.setAttribute("aria-label", cue?.name ?? localize("Fader"));
     node.setAttribute("aria-valuemin", "0");
-    node.setAttribute("aria-valuemax", "100");
+    node.setAttribute("aria-valuemax", String(Math.round((item.faderMax ?? 1)*100)));
     let typed = null;
     const show = () => { const value = engine.fader(item.id); node.style.setProperty("--share", String(value)); const words = typed !== null ? `${typed}_` : `${Math.round(value * 100)} %`; if (text.textContent !== words) { text.textContent = words; node.setAttribute("aria-valuenow", String(Math.round(value * 100))); node.setAttribute("aria-valuetext", words); } };
     const set = value => { if (isBlocked()) return; engine.setFader(item.id, clamp(value)); show(); };
@@ -196,9 +198,14 @@ export function createLivePage({engine, getProgram, color, isBlocked, isLocked, 
     return box;
   }
 
+  function listControls(item,blocked) {
+    return frameControls.filter(([key])=>item.controls?.includes(key)).map(entry=>modifier(item,entry,blocked));
+  }
+
   function cuelist(item, editing) {
     const program = getProgram(), blocked = isBlocked(), node = el("section", "", "lk-cuelist"), head = el("header"), list = el("ol");
     head.append(named("b", item.name));
+    head.append(...listControls(item,blocked || editing));
     if (!blocked) head.append(button("GO", () => engine.cuelistGo(item.id), "lk-go"), iconButton("Zurück", "arrowLeft", () => engine.cuelistBack(item.id), "dk-mod"), iconButton("Stopp", "stop", () => engine.cuelistStop(item.id), "dk-mod"));
     const open = !blocked && !isLocked();
     item.cues.forEach((id, index) => {
@@ -350,6 +357,6 @@ export function createLivePage({engine, getProgram, color, isBlocked, isLocked, 
     }
     for (const node of root.querySelectorAll(".lk-fader,.lk-cuelist,.dk-list")) node.show?.();
   }
-  return {page, tick, rename};
+  return {page, tick, rename, listControls};
 }
 export {hex, attachIcon};

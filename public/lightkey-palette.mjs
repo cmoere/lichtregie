@@ -542,6 +542,24 @@ export function createPaletteEditor({getProgram, engine, persist, render, status
       };
       li.append(choice.wrap, duration.wrap, fade.wrap, iconButton("Schritt nach oben", "up", () => move(-1)), iconButton("Schritt nach unten", "down", () => move(1)),
         iconButton("Schritt entfernen", "trash", () => { sequence.steps.splice(index, 1); changed(); }));
+      const options=el("details");
+      options.style.gridColumn="1 / -1";
+      const shape=field("Kurve zum nächsten Schritt","select",step.curve ?? "",{choices:[["","Wie Sequenz"],...curveNames]});
+      const beatCount=field("Schläge im Taktmodus","number",step.beats ?? "",{min:.25,max:64,step:.25,placeholder:localize("Standard")});
+      shape.input.addEventListener("change",()=>{
+        if (shape.input.value) step.curve=shape.input.value;
+        else delete step.curve;
+        changed({rerender:false});
+      });
+      beatCount.input.addEventListener("change",()=>{
+        if (!beatCount.input.checkValidity()) {beatCount.input.value=step.beats ?? "";return;}
+        if (beatCount.input.value) step.beats=read(beatCount.input);
+        else delete step.beats;
+        changed({rerender:false});
+      });
+      options.append(el("summary","Übergang und Takt"),shape.wrap,beatCount.wrap,
+        button("Schritt duplizieren",()=>{sequence.steps.splice(index+1,0,structuredClone(step));changed();}));
+      li.append(options);
       table.append(li);
     });
     const addChoice = field("Preset", "select", presets[0]?.[0] ?? "", {choices: presets});

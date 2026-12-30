@@ -28,7 +28,7 @@ export function frameOutput(fixture, frame) {
   }
   const readings = mode.channels.map(channel => ({...channel, value: frame[fixture.start + channel.number - 2] ?? 0}));
   let color = primaries.map(key => Math.max(0, ...readings.filter(channel => channel.function === key).map(channel => channel.value)));
-  const white = Math.max(0, ...readings.filter(channel => channel.function === "white").map(channel => channel.value));
+  const white = Math.max(0, ...readings.filter(channel => ["white","warm-white","cold-white"].includes(channel.function)).map(channel => channel.value));
   if (white) color = color.map(value => Math.min(255, value + white));
   const dimmers = readings.filter(channel => channel.function === "dimmer");
   const axis = key => { const channel = readings.find(item => item.function === key); return channel ? channel.value / 255 : undefined; };

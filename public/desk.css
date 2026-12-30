@@ -402,7 +402,9 @@
 #lps .lk-text { display:flex; align-items:center; justify-content:center; font-size:calc(var(--page-text,13px)*.85); font-weight:600; color:var(--dk-soft); white-space:nowrap; pointer-events:none; line-height:1; }
 #lps .lk-text[data-align=left] { justify-content:flex-start; } #lps .lk-text[data-align=right] { justify-content:flex-end; }
 #lps .lk-cuelist { display:grid; grid-template-rows:auto minmax(0,1fr); border-radius:9px; background:light-dark(#0000000d,#0000003b); overflow:hidden; font-size:var(--page-text,12px); }
-#lps .lk-cuelist header { display:flex; align-items:center; gap:3px; padding:6px 6px 6px 9px; } #lps .lk-cuelist header b { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#lps .lk-form details { grid-column:1 / -1; }
+#lps :is(.lk-form,.lk-steps) summary { cursor:pointer; padding:5px 0; font-weight:600; }
+#lps .lk-cuelist header { display:flex; flex-wrap:wrap; align-items:center; gap:3px; padding:6px 6px 6px 9px; } #lps .lk-cuelist header b { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 #lps .lk-cuelist header .dk-mod { min-width:24px; min-height:24px; }
 #lps .lk-cuelist .lk-go { min-height:2em; font-size:1em; padding:0 14px; border-radius:7px; background:#30d158; color:#00290c; font-weight:700; box-shadow:none; }
 #lps .lk-cuelist ol { margin:0; padding:0 5px 5px; overflow:auto; list-style:none; }
@@ -649,7 +651,7 @@
 #lps .lk-pane > .dk-list { flex:1; min-height:0; height:100%; }
 #lps .dk-list { --row:28px; display:grid; grid-template-rows:auto minmax(0,1fr) auto; gap:8px; min-width:0; font-size:13px; outline:none; container-type:inline-size; }
 #lps .dk-list[data-size=large] { --row:42px; font-size:18px; }
-#lps .dk-list > header { display:flex; align-items:center; gap:6px; min-height:40px; }
+#lps .dk-list > header { display:flex; flex-wrap:wrap; align-items:center; gap:6px; min-height:40px; }
 #lps .dk-list > header .lk-go { min-width:96px; min-height:38px; border-radius:9px; background:#30d158; color:#00290c; box-shadow:none; font-size:17px; font-weight:700; }
 #lps .dk-list > header .lk-go:hover:not(:disabled) { background:#46e06c; } #lps .dk-list > header .lk-go:active:not(:disabled) { background:#24b349; }
 #lps .dk-list > header .dk-tool { min-height:30px; }

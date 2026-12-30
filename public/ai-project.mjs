@@ -22,7 +22,8 @@ export function projectFacts(project, {program = project.lightkey, typeOf = fixt
       names: [fixture.name, ...(fixture.shortName ? [fixture.shortName] : [])], aliases: number ? shortType(type).map(word => `${word} ${Number(number[2])}`) : []};
   });
   const owner = new Map(Object.entries(program?.fixtures ?? {}).map(([uuid, info]) => [uuid, info.fixture])), presets = program?.presets ?? {}, sequences = program?.sequences ?? {};
-  const lit = preset => Object.keys(preset?.fixtures ?? {}).map(uuid => owner.get(uuid)).filter(Boolean);
+  const lit = preset => [...Object.keys(preset?.fixtures ?? {}),
+    ...(preset?.effects ?? []).flatMap(effect=>effect.fixtures ?? [])].map(uuid => owner.get(uuid)).filter(Boolean);
   const pages = (program?.pages ?? []).map(page => ({id: page.id, name: page.name, items: page.items ?? []}));
   const pageOf = new Map(pages.flatMap(page => page.items.flatMap(item => [item.cue, ...(item.cues ?? [])].filter(Boolean).map(id => [id, page]))));
   const cues = Object.entries(program?.cues ?? {}).map(([id, cue]) => {

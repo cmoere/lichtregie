@@ -34,7 +34,7 @@ export function mountRoomControl(node, {request, outputs, scenes, project, take,
   async function search() { searching = true; render(); try { found = await send("discover"); } catch (error) { problem = error.message; found = []; } finally { searching = false; render(); } }
   const pick = (address, resolve = null) => run("inspect", async () => { chosen = {...await send("inspect", {address, resolve}), resolve, address}; });
   const pair = code => run("pair", async () => { accept(await send("pair", {address: chosen.address, resolve: chosen.resolve, fingerprint: chosen.fingerprint, code})); chosen = null; qr = ""; status("Room Control verbunden"); });
-  const covered = () => outputs().filter(item => link.outputs.some(other => other.protocol === item.kind && other.address === item.address && (other.mode === "multicast" || other.host === item.host)));
+  const covered = () => outputs().filter(item => link.outputs.some(other => other.protocol === item.kind && other.address === item.address && (other.mode === "multicast" || item.multicast === true || other.host === item.host)));
 
   async function acquire() {
     let force = false;
@@ -45,7 +45,7 @@ export function mountRoomControl(node, {request, outputs, scenes, project, take,
     await run("take", async () => {
       const wanted = outputs();
       if (!wanted.length) throw Error(localize("Dieses Projekt hat keinen Netzwerk-DMX-Ausgang. Richte ihn unter „DMX-Ausgabe“ ein."));
-      const {frames} = await send("acquire", {outputs: wanted.map(({id, kind, host, address}) => ({universe: id, kind, host, address})), force});
+      const {frames} = await send("acquire", {outputs: wanted.map(({id, kind, host, address, multicast}) => ({universe: id, kind, host, address, multicast})), force});
       await poll();
       try { await take(new Map(Object.entries(frames).map(([id, levels]) => [Number(id), levels]))); }
       catch (error) { await send("release"); await poll(); throw error; }
@@ -66,7 +66,7 @@ export function mountRoomControl(node, {request, outputs, scenes, project, take,
     dialog.addEventListener("close", () => { const yes = dialog.returnValue === "yes", picked = boxes.filter(([, check]) => check.checked).map(([scene]) => scene); dialog.remove(); if (yes) void push(picked); });
     dialog.showModal();
     const push = picked => run("send", async () => {
-      const universes = outputs().map(({id, name: label, kind, host, address}) => ({id, name: label, protocol: kind, host, address, mode: "unicast"}));
+      const universes = outputs().map(({id, name: label, kind, host, address, multicast}) => ({id, name: label, protocol: kind, host, address, mode: multicast ? "multicast" : "unicast"}));
       const answer = await send("import", {data: {project: name || "PGB Light", universes, profiles, fixtures, scenes: picked.map(scene => ({key: scene.cue, name: scene.name, color: scene.tile?.color ?? null, fade: scene.fade, looks: Object.fromEntries(fixtures.map((fixture, index) => [fixture.id, scene.lights[index]]).filter(([, light]) => light))}))}});
       const skipped = answer.fixtures.skipped;
       result = `${sentence("{0} Szenen und {1} Geräte übertragen.", answer.scenes.added + answer.scenes.updated, answer.fixtures.added + answer.fixtures.updated)}${skipped.length ? ` ${localize("Nicht übernommen:")} ${skipped.slice(0, 6).map(item => `${item.name} (${localize(item.reason)})`).join(", ")}` : ""}`;
@@ -153,6 +153,6 @@ export function mountRoomControl(node, {request, outputs, scenes, project, take,
     get link() { return link; },
     show(visible) { shown = visible; if (!visible) return; signature = ""; render(); void poll().then(() => { if (!link.configured && !found && !searching) void search(); }); },
     /** This output belongs to the room server right now and must not be opened here. */
-    blocks: item => link.configured && !link.owns && !link.bypass && link.outputs.some(other => other.protocol === item.kind && other.address === item.address && (other.mode === "multicast" || other.host === item.host))
+    blocks: item => link.configured && !link.owns && !link.bypass && link.outputs.some(other => other.protocol === item.kind && other.address === item.address && (other.mode === "multicast" || item.multicast === true || other.host === item.host))
   };
 }

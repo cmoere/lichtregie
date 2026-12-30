@@ -112,6 +112,8 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
   for (const key of ["haze", "house"]) if (storedDesk?.space?.[key] >= 0 && storedDesk.space[key] <= 1.5) desk.space[key] = storedDesk.space[key];
   if (Array.isArray(storedDesk?.windows)) desk.windows = storedDesk.windows.filter(item => typeof item?.page === "string" && ["x", "y", "width", "height"].every(key => Number.isFinite(item[key]))).slice(0, 4);
   const part = () => tab === "live" ? "live" : "design";
+  desk.space.quality=[.75,1,1.5,2].includes(storedDesk?.space?.quality) ? storedDesk.space.quality : 1.5;
+  desk.space.cameras=Array.from({length:3},(_,i)=>storedDesk?.space?.cameras?.[i] ?? null);
   const saveDesk = () => writeStore(deskKey, desk);
 
   // sync: the desk only followed the patch, nobody edited anything.
@@ -517,8 +519,13 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
   function cameraMenu() {
     const set = desk.space, level = (key, title, steps) => steps.map(([value, name]) => [`${localize(title)}: ${localize(name)}`, () => setSpace({[key]: value}), {icon: set[key] === value ? "check" : null, gap: true, own: true}]);
     return [["Ansicht zurücksetzen", () => stage.look(""), {icon: "refresh", combo: "Primary+0"}], ...Object.entries(cameraViews).map(([key, name]) => [name, () => stage.look(key), {gap: true}]), null,
+      ["Eigene Blickwinkel",null,{sub:set.cameras.flatMap((pose,i)=>[
+        ["Kamera "+(i+1)+" aufrufen",()=>stage.look(pose),{disabled:!pose}],
+        ["Ansicht als Kamera "+(i+1)+" speichern",()=>{const current=stage.cameraPose(); if (current) {set.cameras[i]=current;saveDesk();status("Kamera "+(i+1)+" gespeichert.");}}],
+        ["Kamera "+(i+1)+" löschen",()=>{set.cameras[i]=null;saveDesk();},{disabled:!pose}],null]).slice(0,-1)}],
+      ["Renderqualität",null,{sub:level("quality","Auflösung",[[.75,"Sparmodus"],[1,"Standard"],[1.5,"Fein"],[2,"Sehr fein"]])}],
       checked(set.names, "Namen zeigen", () => setSpace({names: !set.names})), checked(set.wall, "Rückwand zeigen", () => setSpace({wall: !set.wall})), null,
-      ...level("haze", "Nebel", [[.3, "wenig"], [.7, "mittel"], [1.2, "viel"]]), null, ...level("house", "Raumlicht", [[.08, "dunkel"], [.35, "gedimmt"], [.9, "hell"]])];
+      ...level("haze", "Nebel", [[0,"aus"],[.3, "wenig"], [.7, "mittel"], [1.2, "viel"]]), null, ...level("house", "Raumlicht", [[.08, "dunkel"], [.35, "gedimmt"], [.9, "hell"]])];
   }
   /** Keeps a changed stage: objects of the drawing (null: unchanged) and fixtures with a new place, size or direction. */
   function placeStage({objects, items}) {
@@ -642,7 +649,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     saved: () => { engine.setProgram(program); persist(); }, openCue: id => { if (isLocked()) return; const at = program.pages.findIndex(page => page.items.some(item => item.id === id)); if (at < 0) return; editing = true; tab = "live"; activePane = Math.max(0, panes.indexOf(program.pages[at].id)); chosen = new Set([id]); render(); },
     zoomOf: id => pageZoom[id] ?? 1, onZoom: (id, value) => { pageZoom[id] = Math.min(4, Math.max(1, value)); }});
 
-  const listPages = createListPage({engine, getProgram: () => program, color: id => contentColor(id), content: cue => contentWords(cue), isBlocked: () => cuesLocked(), isLocked: () => isLocked(), status,
+  const listPages = createListPage({engine, listControls:livePages.listControls, getProgram: () => program, color: id => contentColor(id), content: cue => contentWords(cue), isBlocked: () => cuesLocked(), isLocked: () => isLocked(), status,
     chosen: page => lineChoice(page), choose: (page, ids) => { const pane = panes.indexOf(page.id); if (pane >= 0) activePane = pane; Object.assign(lines, {page: page.id, ids: new Set(ids)}); if (ids.length) lines.panel = false; render(); },
     saved: (item, running, quiet) => { if (quiet) { save(program, true); touchRevision++; render(); } else savedList(item, running); }, menu: (event, page, line) => listMenu(event, page, line), newCue: (page, place) => newLine(page, place), copyCue: (page, ids, place) => copyInList(page, ids, place),
     removeCues: (page, ids) => removeFromList(page, ids), drop: (page, entry, place) => dropOnList(page, entry, place), settings: page => listSettings(page)});
@@ -2170,6 +2177,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
       }
       return {tab, blind: engine.blind, frozen: engine.frozen, selected: [...selection].map(fixtureOf).filter(Boolean), manual};
     },
+    activePresetIds() { return new Set(Object.keys(program.presets).filter(id=>engine.presetActive(id))); },
     activeIds() { return new Set(Object.keys(program.cues).filter(id => engine.cueActive(id))); },
     /** One edit made elsewhere (AI helper): undo and redo treat it like every other edit, running cues go on. */
     replaceProgram(next) {

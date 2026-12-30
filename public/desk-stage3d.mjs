@@ -322,6 +322,12 @@ export async function createStage3d({onPick = () => {}, onMenu = () => {}, onOpe
     for (const child of fixed.children) if (child.material === wallMaterial) child.visible = camera.position.z > wall;
   }
   function look(name) {
+    if (name && typeof name==="object") {
+      if (!["yaw","pitch","zoom","x","y"].every(k=>Number.isFinite(name[k]))) return;
+      view={yaw:name.yaw,pitch:clamp(name.pitch,-.12,1.5),zoom:clamp(name.zoom,.4,6),x:clamp(name.x,-20,20),y:clamp(name.y,-6,10)};
+      dirty=true;
+      return;
+    }
     Object.assign(view, {zoom: 1, x: 0, y: 0}, {front: {yaw: 0, pitch: .1}, left: {yaw: -.62, pitch: .2}, right: {yaw: .62, pitch: .2}, audience: {yaw: .12, pitch: -.02, zoom: 1.12}, top: {yaw: 0, pitch: 1.45}, back: {yaw: Math.PI + .25, pitch: .16, zoom: 1.2}}[name] ?? {yaw: .32, pitch: .16});
     dirty = true;
   }
@@ -360,12 +366,16 @@ export async function createStage3d({onPick = () => {}, onMenu = () => {}, onOpe
   const zoom = next => { view.zoom = clamp(next, .4, 6); dirty = true; };
 
   return {
-    node: canvas, look, zoom,
+    node: canvas, look, zoom, cameraPose:()=>({...view}),
     get zoomed() { return view.zoom; },
     get options() { return {...option}; },
-    set({on, ...changes}) { Object.assign(option, changes); },
+    set({on, ...changes}) {
+      const resize=changes.quality!==option.quality;
+      Object.assign(option, changes);
+      if (resize && width && height) this.resize(width,height);
+    },
     needs: key => key !== lastKey,
-    resize(w, h) { if (!w || !h) return; width = w; height = h; renderer.setPixelRatio(Math.min(1.5, globalThis.devicePixelRatio || 1)); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); dirty = true; },
+    resize(w, h) { if (!w || !h) return; width = w; height = h; renderer.setPixelRatio(Math.min(option.quality ?? 1.5, globalThis.devicePixelRatio || 1)); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); dirty = true; },
     /** The stage or the selection may have changed; infoOf(uuid) → {tiltZero, depth}. */
     update(items, drawings, infoOf) {
       const nextStage = JSON.stringify([items.map(({uuid, x, y, width: w, height: h}) => [uuid, x, y, w, h]), drawings, option.wall, drawings.filter(item => item.kind === "image").map(item => Boolean(picture(item.src)))]);

@@ -11,6 +11,7 @@ import {mountLumiSpace} from "./lumi-space.mjs";
 import {photoActions} from "./lumi-photo.mjs";
 import {fileData, imagePicker, jpegData, pictureOf, readPhotoText} from "./ai-tools.mjs";
 import {ableTo, buildEffect, effectPreset, lookPreset} from "./ai-effect.mjs";
+import {isDiagnosis,lightDiagnostic,comparisonQuery,compareScenes} from "./lumi-diagnosis.mjs";
 import {faultSteps, symptomIds, symptomNames} from "./ai-faults.mjs";
 import {changeWords, planLook, toHex} from "./ai-look.mjs";
 import {cueNames, fixtureGroups, fixtureNames, mergeAiNames, schemes} from "./ai-names.mjs";
@@ -119,7 +120,7 @@ export function createAiHelper(root, host) {
   /** Greets by name and offers other sentences every time; each of them fits the open project. */
   function welcome() {
     const [text, first] = greeting(new Date(), host.userName()), hello = text === "Gute Nacht" ? "Hallo" : text, offers = el("div");
-    const draw = () => offers.replaceChildren(chips([...suggestions(host.facts(), {language: uiLanguage, seen}).map(sentence => [sentence, () => { void handle(sentence); }, true]), other]));
+    const draw = () => offers.replaceChildren(chips([[uiLanguage==="en"?"Light check":"Lichtdiagnose",()=>void handle(uiLanguage==="en"?"Light check":"Lichtdiagnose"),true],[uiLanguage==="en"?"Scene comparison":"Szenenvergleich",()=>void handle(uiLanguage==="en"?"Scene comparison":"Szenenvergleich"),true],...suggestions(host.facts(), {language: uiLanguage, seen}).map(sentence => [sentence, () => { void handle(sentence); }, true]), other]));
     const other = button("Andere Vorschläge", draw, "is-quiet", "refresh");
     const box = greeted = bubble("is-welcome");
     box.append(raw("h3", `${localize(hello)}${first ? ` ${first}` : ""}!`), el("p", "Ich bin LUMI, deine Lichtassistenz. Was möchtest du heute machen?"), offers);
@@ -819,6 +820,19 @@ export function createAiHelper(root, host) {
     const mine = run, before = context.pending;
     context.pending = null;
     try {
+      if (!docs.length && !webWish(record.text) && /^(?:vergleich|szenenvergleich|cue-vergleich|compare|scene comparison)/i.test(record.text)) {
+        const ids=comparisonQuery(record.text,host.facts());
+        if (ids) {compareScenes({host,ids,chips,raw,select,reply,language:uiLanguage});scroll();return;}
+      }
+      if (!docs.length && !webWish(record.text) && isDiagnosis(record.text)) {
+        lightDiagnostic({host,text:record.text,chips,raw,select,reply,fault,language:uiLanguage});
+        scroll();
+        return;
+      }
+      if (!docs.length && /^wled(?: steuern| öffnen)?[.!?]?$/i.test(record.text)) {
+        reply(uiLanguage==="en" ? "Direct WLED control is independent of the DMX master and blackout." : "Die direkte WLED-Steuerung läuft unabhängig von DMX-Master und Blackout.",chips([["WLED",()=>host.openWled()]]));
+        return;
+      }
       if (!docs.length && !webWish(record.text) && await space.respond(record.text,job.abort.signal)) return;
       if (mine!==run) return;
       if (docs.length) { await askDocument(record.text, record); await until(patience); return; }

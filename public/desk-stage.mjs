@@ -832,6 +832,7 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
     },
     /** Camera of the 3D view: "front", "left", "top" …; nothing: as at the start. */
     look(name) { room3?.look(name); },
+    cameraPose:()=>room3?.cameraPose(),
     /** Chooses every truss that is connected with the chosen ones. */
     chooseConnected() {
       const trusses = drawings.filter(item => item.kind === "truss"), start = trusses.flatMap((item, index) => chosen.has(item.id) ? [index] : []);

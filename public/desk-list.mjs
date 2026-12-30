@@ -21,7 +21,7 @@ function curvePicture(curve) {
  * chosen(page): Set of chosen lines, kept by the desk; choose(page, ids) changes it. saved(item, running): the project
  * changed, running is the cue that was on. content(cue) → [names]. menu(event, page, ids). newCue(page, place), drop(page, entry, place).
  */
-export function createListPage({engine, getProgram, color, content, isBlocked, isLocked, chosen, choose, saved, menu, newCue, copyCue, removeCues, drop, settings, status}) {
+export function createListPage({engine, listControls = () => [], getProgram, color, content, isBlocked, isLocked, chosen, choose, saved, menu, newCue, copyCue, removeCues, drop, settings, status}) {
   const queries = new Map(); // page → search text
   let naming = null;
 
@@ -46,7 +46,7 @@ export function createListPage({engine, getProgram, color, content, isBlocked, i
     const loop = iconButton("Nach dem letzten Cue von vorn beginnen", "repeat", () => { edit(() => { item.loops = !item.loops; }); }, "dk-tool");
     loop.setAttribute("aria-pressed", String(item.loops === true));
     for (const control of [go, back, stop]) control.disabled = blocked;
-    head.append(back, go, stop, now, search);
+    head.append(back, go, stop, now, ...listControls(item,blocked), search);
     if (open) {
       const add = button("Cue", () => newCue(data, placeAfterChoice()), "dk-tool dk-text", "plus"), group = iconButton("Neue Gruppe", "group", () => newGroup(), "dk-tool");
       add.title = localize("Neuer Cue aus aktiven Presets und Einstellungen von Hand");

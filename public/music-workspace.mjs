@@ -441,16 +441,19 @@ export function mountMusicWorkspace(host,{getState,save,canLive,beforeLive,appro
   }
 
   const oscPanel=el("details");
-  oscPanel.append(el("summary","OSC-Zeitsynchronisation"));
+  oscPanel.append(el("summary","OSC und OS2L · lokale Musiksynchronisation"));
   const oscPort=number(1024,65535);oscPort.value=49170;
   const oscLabel=el("p");oscLabel.setAttribute("role","status");
   function showOsc() {
-    setText(oscLabel,osc.port?`OSC hört lokal auf 127.0.0.1:${osc.port}`:"OSC-Eingang aus");
+    setText(oscLabel,osc.port?`${osc.protocol==="os2l" ? "OS2L · TCP" : "OSC · UDP"} · 127.0.0.1:${osc.port} · ${osc.bpm ? osc.bpm+" BPM" : "Warte auf Tempo"}${osc.pos!=null ? " · Beat "+osc.pos : ""}`:"Musikeingang aus");
   }
-  oscPanel.append(field("UDP-Port",oscPort),button("OSC-Eingang öffnen",async()=>{
+  oscPanel.append(el("p","Wähle OSC / OS2L als Tempoquelle. Für OS2L im DJ-Programm 127.0.0.1 und denselben TCP-Port eintragen. Nur Beats und Tempo werden übernommen. Schließe vor einem Wechsel den Eingang."),field("Port",oscPort),button("OSC-Eingang öffnen",async()=>{
     osc=await request("/music/osc",{action:"start",port:oscPort.valueAsNumber});
     showOsc();
-  }),button("OSC-Eingang schließen",async()=>{
+  }),button("OS2L-Eingang öffnen",async()=>{
+    osc=await request("/music/osc",{action:"start",protocol:"os2l",port:oscPort.valueAsNumber});
+    showOsc();
+  }),button("Eingang schließen",async()=>{
     osc=await request("/music/osc",{action:"stop"});
     showOsc();
   }),oscLabel);

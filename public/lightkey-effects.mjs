@@ -17,13 +17,16 @@ export const fadeCurves = Object.freeze({
   linear: t => t,
   s: t => t * t * (3 - 2 * t),
   fast: t => 1 - (1 - t) ** 2,
-  slow: t => t * t
+  slow: t => t * t,
+  sine: t => (1-Math.cos(Math.PI*t))/2,
+  late: t => smooth((t-.35)/.65),
+  early: t => smooth(t/.65)
 });
-export const curveNames = [["linear", "Linear"], ["s", "S-Kurve"], ["fast", "Schnell starten"], ["slow", "Langsam starten"]];
+export const curveNames = [["linear", "Linear"], ["s", "S-Kurve"], ["fast", "Schnell starten"], ["slow", "Langsam starten"], ["sine","Sinus"], ["late","Spät einsetzen"], ["early","Früh abschließen"]];
 /** name: one of the curves above or a drawn one ({points, bends}). */
 export function applyCurve(name, progress) {
   if (Array.isArray(name?.points) && name.points.length > 1) return progress >= 1 ? name.points.at(-1)[1] : curveValue(name, clamp(progress));
-  return (fadeCurves[name] ?? fadeCurves.linear)(clamp(progress));
+  return (Object.hasOwn(fadeCurves,name) ? fadeCurves[name] : fadeCurves.linear)(clamp(progress));
 }
 
 export const effectTemplates = Object.freeze([
@@ -73,6 +76,10 @@ export const effectLooks = Object.freeze([
   curved("dimmer-curve", "attack", "Schnell an, langsam aus"), curved("dimmer-curve", "swell", "Langsam an, schnell aus"),
   curved("dimmer-curve", "heart", "Herzschlag", {fan: 0, speed: .5}), curved("dimmer-curve", "stairs", "Treppe"), curved("dimmer-curve", "waves", "Zwei Wellen"),
   curved("dimmer-curve", "lightning", "Gewitter", {fanMode: "random", speed: .125}), {key: "dimmer-curve:middle", type: "dimmer-curve", name: "Welle aus der Mitte", extra: {curve: curveTemplates.sine, fanMode: "mirror"}},
+  steps("advent", "Advent · Violett und Gold", ["#54207c","#71368b","#f1a948","#71368b"], {speed:.025,beatSync:false,fan:.25}),
+  steps("dawn", "Morgenlicht", ["#283965","#ec8163","#ffcf86","#fff1d2","#ffcf86","#ec8163"], {speed:.015,beatSync:false,fan:0}),
+  steps("sanctuary", "Besinnung · Blau und Petrol", ["#183476","#225482","#187689","#225482"], {speed:.02,beatSync:false,fan:.2,fanMode:"mirror"}),
+  steps("candle-glow", "Warmes Kerzenlicht", ["#ff9730","#ffbc65","#ffae49","#ffd27e"], {speed:.12,beatSync:false,fanMode:"random"}),
   steps("ocean", "Ozean", ["#0a3cff", "#0a8cff", "#12d6e0", "#0a8cff"]), steps("sunset", "Sonnenuntergang", ["#ff3a1c", "#ff7a1c", "#ffb84a", "#ff5a6a"]),
   steps("forest", "Wald", ["#0c8a2a", "#5ac83a", "#c8e04a", "#1c9a5a"]), steps("ice", "Eis", ["#e6f6ff", "#8cd8ff", "#3a9aff", "#8cd8ff"]),
   steps("campfire", "Lagerfeuer", ["#ff2a00", "#ff7a14", "#ffb03a", "#ff5a0a"], {speed: .25}), steps("pastel", "Pastell", ["#ffb8c8", "#ffe0b0", "#c8f0c0", "#b8d8ff", "#e0c8ff"]),

@@ -9,10 +9,8 @@ import {curveNames} from "./lightkey-effects.mjs";
    right click. Every change applies at once, there is nothing to confirm. */
 
 /** Live controls a frame can show for the cues inside it: [key, label, min, max, step, neutral]. */
-export const frameControls = Object.freeze([
-  ["speed", "Tempo", 0, 4, .05, 1], ["fadeTime", "Fade", 0, 2, .05, 1], ["intensity", "Dimmer", 0, 1, .01, 1],
-  ["hue", "Farbton", -.5, .5, .01, 0], ["warmth", "Farbwärme", -1, 1, .02, 0], ["pan", "Pan", -1, 1, .01, 0], ["tilt", "Tilt", -1, 1, .01, 0]
-]);
+import {frameControls,controlRange} from "./lightkey-engine.mjs";
+export {frameControls};
 export const frameShows = item => Array.isArray(item.controls) ? item.controls : ["speed", "fadeTime", "intensity"];
 export const elementNames = {button: "Cue-Taste", fader: "Fader", cuelist: "Cueliste", frame: "Rahmen", text: "Text"};
 
@@ -144,6 +142,24 @@ export function createInspector({getProgram, commit, palette, activeItems, openD
   }
 
   /** Fade curve of cues: a ready-made one, or an own one that is drawn below the form. */
+  function propertyCurves(form,cues) {
+    const section=el("details");
+    section.append(el("summary","Fade-Kurven je Eigenschaft"));
+    for (const [feature,label] of [["Intensity","Dimmer"],["Color","Farbe"],["PanTilt","Position"],["Zoom","Zoom"],["Shutter","Shutter"]]) {
+      const current=cues[0].propertyCurves?.[feature] ?? "default";
+      const mixed=cues.some(cue=>(cue.propertyCurves?.[feature] ?? "default")!==current);
+      control(section,"fade-"+feature,label,"select",mixed ? "" : current,
+        {choices:[...(mixed ? [["","Verschieden"]] : []),["default","Wie Cue"],...curveNames]},value=>{
+          if (!value) return;
+          for (const cue of cues) {
+            cue.propertyCurves ??= {};
+            if (value==="default") delete cue.propertyCurves[feature];
+            else cue.propertyCurves[feature]=value;
+          }
+        });
+    }
+    form.append(section);
+  }
   function fadeCurve(form, key, label, cues, usual) {
     const words = cues.map(cue => typeof cue[key] === "object" && cue[key] ? "own" : cue[key] ?? usual), value = words.every(word => word === words[0]) ? words[0] : "";
     control(form, key, label, "select", value, {choices: [...(value ? [] : [["", "Verschieden"]]), ...(usual === "same" ? [["same", "Wie beim Einblenden"]] : []), ...curveNames, ["own", "Eigene Kurve"]]}, next => {
@@ -178,6 +194,7 @@ export function createInspector({getProgram, commit, palette, activeItems, openD
     if (item.kind === "button" || item.kind === "line") {
       number("fadeIn", "Einblendzeit (s)", cue.fadeIn, {min: 0, step: .1}, value => { cue.fadeIn = Math.max(0, value); });
       number("fadeOut", "Ausblendzeit (s)", cue.fadeOut, {min: 0, step: .1}, value => { cue.fadeOut = Math.max(0, value); });
+      propertyCurves(form,[cue]);
       drawn.push(fadeCurve(form, "curve", "Kurve beim Einblenden", [cue], "linear"), fadeCurve(form, "curveOut", "Kurve beim Ausblenden", [cue], "same"));
       number("hold", "Haltezeit (s, leer = bis zum Ausschalten)", cue.hold > 0 ? cue.hold : "", {min: 0, step: .1, empty: true}, value => { cue.hold = value > 0 ? value : -1; });
       if (item.kind === "button") control(form, "behavior", "Verhalten", "select", item.behavior ?? "toggle", {choices: [["toggle", "Umschalten"], ["flash", "Flash (solange gedrückt)"]]}, value => { item.behavior = value; });
@@ -185,6 +202,9 @@ export function createInspector({getProgram, commit, palette, activeItems, openD
       const upright = value === "1";
       if (upright !== (item.vertical === true)) Object.assign(item.rect, {width: item.rect.height, height: item.rect.width});
       item.vertical = upright;
+    });
+    if (item.kind==="fader") number("faderMax","Fader-Maximum (%)",Math.round((item.faderMax ?? 1)*100),{min:1,max:100,step:1},value=>{
+      item.faderMax=Math.max(1,Math.min(100,Math.round(value)))/100;
     });
     number("priority", "Priorität", cue.priority, {step: 1}, value => { cue.priority = Math.trunc(value); });
     number("intensity", "Intensität (%)", Math.round(cue.intensity * 100), {min: 0, max: 100, step: 1}, value => { cue.intensity = Math.min(1, Math.max(0, value / 100)); });
@@ -207,13 +227,29 @@ export function createInspector({getProgram, commit, palette, activeItems, openD
     if (item.kind === "button") panel.append(liveControls([item]));
   }
   /** Which live controls the chosen buttons show. */
+  function bounds(form,item,shown) {
+    for (const entry of frameControls) {
+      const [key,label,min,max,step]=entry;
+      if (!shown.includes(key)) continue;
+      const [lo,hi]=controlRange(item,entry);
+      for (const [side,title] of ["Minimum","Maximum"].entries()) {
+        control(form,key+"-"+side,label+" · "+title,"number",side ? hi : lo,
+          {min:side ? +(lo+step).toFixed(3) : min,max:side ? max : +(hi-step).toFixed(3),step},value=>{
+            if (value<min || value>max || (side ? value<=lo : value>=hi)) return;
+            item.controlBounds ??= {};
+            item.controlBounds[key]=side ? [lo,value] : [value,hi];
+          });
+      }
+    }
+  }
   function liveControls(items) {
     const box = el("section", "", "lk-content-box"), form = el("div", "", "lk-form");
     for (const [key, label] of frameControls) {
       const count = items.filter(item => item.controls?.includes(key)).length;
-      control(form, `show-${key}`, label, "checkbox", count === items.length, {}, value => { for (const item of items) { const next = frameControls.map(([name]) => name).filter(name => name === key ? value : item.controls?.includes(name)); if (next.length) item.controls = next; else delete item.controls; } }).input.indeterminate = count > 0 && count < items.length;
+      control(form, `show-${key}`, label, "checkbox", count === items.length, {}, value => { for (const item of items) { const next = frameControls.map(([name]) => name).filter(name => name === key ? value : item.controls?.includes(name)); if (next.length) item.controls = next; else delete item.controls; if (!value && item.controlBounds) delete item.controlBounds[key]; } }).input.indeterminate = count > 0 && count < items.length;
     }
-    box.append(el("h4", "Regler auf der Taste"), form);
+    if (items.length===1) bounds(form,items[0],items[0].controls ?? []);
+    box.append(el("h4", items[0].kind==="cuelist" ? "Regler der Cue-Liste" : "Regler auf der Taste"), form);
     return box;
   }
 
@@ -237,6 +273,7 @@ export function createInspector({getProgram, commit, palette, activeItems, openD
     number("fadeIn", "Einblendzeit (s)", cue => cue.fadeIn, {min: 0, step: .1}, (cue, value) => { cue.fadeIn = Math.max(0, value); });
     number("fadeOut", "Ausblendzeit (s)", cue => cue.fadeOut, {min: 0, step: .1}, (cue, value) => { cue.fadeOut = Math.max(0, value); });
     if (items.every(item => item.kind === "line")) number("hold", "Haltezeit (s, 0 = bis GO)", cue => cue.hold > 0 ? cue.hold : 0, {min: 0, step: .1}, (cue, value) => { cue.hold = value > 0 ? value : -1; });
+    propertyCurves(form,cues);
     fadeCurve(form, "curve", "Kurve beim Einblenden", cues, "linear");
     fadeCurve(form, "curveOut", "Kurve beim Ausblenden", cues, "same");
     number("priority", "Priorität", cue => cue.priority, {step: 1}, (cue, value) => { cue.priority = Math.trunc(value); });
@@ -273,7 +310,7 @@ export function createInspector({getProgram, commit, palette, activeItems, openD
       commit();
     }, "", "list"));
     box.append(row);
-    panel.append(box, form);
+    panel.append(box, form,liveControls([item]));
   }
 
   function frameSettings(panel, item) {
@@ -284,6 +321,7 @@ export function createInspector({getProgram, commit, palette, activeItems, openD
     for (const [key, label] of frameControls) control(form, `show-${key}`, label, "checkbox", shown.includes(key), {}, value => {
       item.controls = frameControls.map(([name]) => name).filter(name => name === key ? value : frameShows(item).includes(name));
     });
+    bounds(form,item,shown);
     panel.append(el("p", "Die Regler wirken live auf alle Cues im Rahmen. Tasten gehören zum Rahmen, sobald du sie hineinziehst.", "lk-hint"), form);
   }
 
@@ -304,7 +342,7 @@ export function createInspector({getProgram, commit, palette, activeItems, openD
       control(form, "loops", "Nach dem letzten Cue von vorn beginnen", "checkbox", list.loops === true, {}, value => { list.loops = value; });
       control(form, "tools", "Plus und Minus in den Zeilen", "checkbox", list.tools !== false, {}, value => { if (value) delete list.tools; else list.tools = false; });
       control(form, "xfade", "Regler zum Überblenden von Hand", "checkbox", list.xfade !== false, {}, value => { if (value) delete list.xfade; else list.xfade = false; });
-      panel.append(form);
+      panel.append(form,liveControls([list]));
       return panel;
     }
     const head = el("div", "", "lk-inspector-head");

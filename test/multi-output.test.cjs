@@ -107,6 +107,20 @@ function usbFixture() {
 const art = {kind: "artnet", host: "192.168.10.15", address: 0, universe: 1};
 const sacn = {kind: "sacn", host: "192.168.10.20", address: 15, universe: 2};
 
+test("Multicast erlaubt nur die ausdrücklich gewählte sACN-Gruppe",async()=>{
+  const {createSocket,sent}=udpFixture((message,done)=>done());
+  const manager=createOutputManager({createSocket,repeatDelayMs:1});
+  const route={...sacn,host:"239.255.0.15",multicast:true};
+  for (const bad of [{...route,multicast:false},{...route,address:16},{...route,kind:"artnet"}]) {
+    await assert.rejects(manager.start([bad],{2:levels(25)}),/IPv4/);
+  }
+  assert.throws(()=>assertProtectedOutputs([route],{blockedDestinations:[sacn]}),/Schutzsperre/);
+  await assert.rejects(manager.start([route,{...sacn,universe:3}],{2:levels(25),3:levels(30)}),/mehrfach/);
+  await manager.start([route],{2:levels(25)});
+  await manager.shutdown();
+  assert.ok(sent.length && sent.every(msg=>msg.host===route.host && msg.port===5568));
+});
+
 test("mehrere USB- und Netzwerk-Ausgänge starten erst nach dem ersten geschriebenen Frame", async () => {
   let releaseArt;
   const {createSocket, sockets, sent} = udpFixture((message, done) => {

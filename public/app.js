@@ -3,7 +3,7 @@ import {
   channelNames, cueLimit, deviceProfiles, emptyChannels, fixtureLimit, legacyFixtures, newLight, normalizeCues, normalizeFixture,
   profileChannels, restoreProject, supports, validNumber, validatePatch
 } from "./show-model.mjs";
-import {assignedUsbPort, resolveUsbRoutes, bindDefinition, cleanText, defaultUniverses, migrateLook, moveFixture, nextAddress, normalizeMovementLimits, normalizeUniverse,
+import {assignedUsbPort, resolveUsbRoutes, bindDefinition, cleanText, defaultUniverses, previewMigration, migrateLook, moveFixture, nextAddress, normalizeMovementLimits, normalizeUniverse,
   occupied, profileKey, profileMode, validateRig} from "./patch-model.mjs";
 import {importProfiles,normalizeProfile} from "./profile-model.mjs";
 import {nameWheels,namesLost} from "./wheel-colors.mjs";
@@ -1256,11 +1256,12 @@ function configureUniverse(universe, create = false, method = "") {
   const probe = attachIcon(button("Interface prüfen", () => checkPort()), "check");
   const inputs = showForm(create ? "Universum hinzufügen" : universe.name + " konfigurieren", [
     ["name", "Name", universe.name, {required: true, maxLength: 50}],
-    ["kind", "Ausgang", kind, [["virtual", "Kein DMX-Ausgang"], ["usb", "USB-DMX"], ["artnet", "Art-Net · Unicast"], ["sacn", "sACN · Unicast"]]],
+    ["kind", "Ausgang", kind, [["virtual", "Kein DMX-Ausgang"], ["usb", "USB-DMX"], ["artnet", "Art-Net · Unicast"], ["sacn", "sACN"]]],
     ["path", "Erkannter serieller Anschluss", "", [["", "Anschluss wählen"]]],
     ["profile", "Interface-Protokoll", profile, [["", "Protokoll wählen"], ["eurolite-mk2", "EUROLITE MK2 · seriell (VCP)"],
       ["eurolite-direct", "EUROLITE MK2 · direktes USB (macOS)"], ["usb-dmx-pro", "Enttec USB-DMX Pro oder kompatibel"]]],
-    ["host", "IPv4-Adresse des Nodes", universe.host, {placeholder: "192.168.1.50", maxLength: 15}],
+    ["multicast","sACN-Multicast · an alle Empfänger dieses Universums senden",universe.multicast,{type:"checkbox"}],
+    ["host", "IPv4-Adresse des Nodes", universe.multicast ? "" : universe.host, {placeholder: "192.168.1.50", maxLength: 15}],
     ["address", "Universum am Node", universe.address ?? 1, {type: "number", min: 0, max: 63999}]
   ], values => {
     editingPatch();
@@ -1298,11 +1299,15 @@ function configureUniverse(universe, create = false, method = "") {
   function selectedPort() {
     return assignedUsbPort({kind:"usb", profile:inputs.profile.value, path:chosenPath, identity:chosenIdentity}, usbPorts);
   }
+  inputs.multicast.addEventListener("change",visibleFields);
   function visibleFields() {
     const usb = inputs.kind.value === "usb";
     const network = ["artnet", "sacn"].includes(inputs.kind.value);
     for (const key of ["profile", "path"]) inputs[key].parentElement.hidden = !usb;
     for (const key of ["host", "address"]) inputs[key].parentElement.hidden = !network;
+    inputs.multicast.parentElement.hidden = inputs.kind.value !== "sacn";
+    inputs.host.parentElement.hidden = !network || inputs.kind.value==="sacn" && inputs.multicast.checked;
+    inputs.address.min = inputs.kind.value==="sacn" ? 1 : 0;
     const current = selectedPort();
     const protocol = inputs.profile.value;
     const direct = [...inputs.profile.options].find(option => option.value === "eurolite-direct");
@@ -1358,6 +1363,28 @@ function configureUniverse(universe, create = false, method = "") {
 }
 
 /** Carries the values of a fixture over to the matching channels of another mode. Call it before the patch changes. */
+function modeReport(device,next) {
+  const old=profileMode(device), index=state.fixtures.indexOf(device);
+  if (!old || !next) return "Kein Vergleich möglich. Vorhandene Kanalwerte können verloren gehen.";
+  const looks=[state.lights[index],...Array.from(allCues(state),cue=>cue.lights[index]),...state.presets.map(preset=>preset.lights[device.id])];
+  const {changes,added,lost,affected,effects}=previewMigration(old,next,looks);
+  const moved=changes.filter(({source,target})=>!target || source.number!==target.number || source.fine!==target.fine);
+  const slot=c=>c.number+(c.fine ? "/"+c.fine : "");
+  const program=lightkeyWorkspace.program;
+  const ids=Object.keys(program.fixtures).filter(uuid=>program.fixtures[uuid]?.fixture===device.id);
+  const review=Object.values(program.presets).filter(preset=>ids.some(uuid=>
+    preset.fixtures?.[uuid] || preset.effects?.some(effect=>effect.fixtures?.includes(uuid))));
+  const titles=review.slice(0,4).map(p=>p.name || "Preset").join(", ");
+  return [old.name+" → "+next.name+" · "+old.footprint+" → "+next.footprint+" DMX-Kanäle",
+    changes.filter(c=>c.target).length+" zugeordnet · "+added+" neu · "+changes.filter(c=>!c.target).length+" ohne Ziel",
+    lost ? "Achtung! "+lost+" Werte in "+affected+" Lichtständen, Szenen oder Presets entfallen." : "Keine Verluste bei den geprüften DMX-Einzelwerten.",
+    review.length ? "Prüfe im Pult "+review.length+" verwendete Presets · "+titles+(review.length>4 ? " …" : "") : "",
+    effects ? effects+" Pixeleffekte verlieren Kanäle." : "",
+    ...moved.sort((a,b)=>Number(!!a.target)-Number(!!b.target)).slice(0,8).map(({source,target})=>
+      (source.name||source.function)+" · "+slot(source)+" → "+(target ? slot(target) : "entfällt")),
+    moved.length>8 ? "… und "+(moved.length-8)+" weitere Änderungen" : ""].filter(Boolean).join("\n");
+}
+
 function migrateMode(device, next) {
   const index = state.fixtures.indexOf(device);
   const previous = profileMode(device);
@@ -1421,7 +1448,11 @@ function editDevices(ids) {
       return bindDefinition(clean, definition);
     });
     checkFixturePatch(proposed);
-    if (modeChanges && !await ask("DMX-Modus oder Profilversion wechseln? Passende Kanalwerte werden übernommen. Prüfe anschließend die Szenen und stelle am Gerät den gewählten Modus ein.")) return false;
+    if (modeChanges) {
+      const report=modeReport(device,profileMode(proposed[state.fixtures.indexOf(device)]));
+      if (!await ask(report+"\nPrüfe anschließend die Szenen und stelle am Gerät den gewählten Modus ein.","Modus wechseln")) return false;
+      editingPatch();
+    }
     rememberPatch();
     if (modeChanges) {
       migrateMode(device, profileMode(proposed[state.fixtures.indexOf(device)]));
@@ -1460,7 +1491,7 @@ const outputMethods = [
   ["eurolite", "EUROLITE PRO", "plug", "Für das EUROLITE USB-DMX512 PRO Interface MK2 (Art.-Nr. 51860121). Wähle auf dem Mac direktes USB oder einen erkannten seriellen FTDI-Anschluss. Unter Windows wählst du den FTDI-COM-Anschluss."],
   ["serial", "Serielles USB-DMX Pro", "cable", "Für Interfaces mit USB-DMX-Pro-Geräteabfrage, etwa Enttec USB-DMX Pro."],
   ["artnet", "Art-Net", "node", "Unicast an die IPv4-Adresse und Port-Adresse des Art-Net-Nodes."],
-  ["sacn", "sACN (E1.31)", "node", "Unicast an die IPv4-Adresse und Universumsnummer des sACN-Empfängers."]
+  ["sacn", "sACN (E1.31)", "node", "Unicast an einen Empfänger oder Multicast für ein ganzes Universum."]
 ];
 let deviceRows = [];
 const addDevice = field("add-device");
@@ -2462,6 +2493,26 @@ field("dmx-assignment-probe").addEventListener("click", async () => {
   result.textContent = `${universe.name} · Interface wird geprüft …`;
   result.textContent = `${universe.name} · ${await probeInterface(universe)}`;
 });
+function openWled() {
+  if (appLock?.locked) return;
+  let last;
+  try {last=JSON.parse(localStorage.getItem("pgb-wled"));} catch {}
+  showForm("WLED direkt steuern",[
+    ["host","Private IPv4-Adresse",last?.host,{required:true,maxLength:15,placeholder:"192.168.1.50"}],
+    ["on","Gerät", "on",[["on","Einschalten und Farbe setzen"],["off","Ganzes Gerät ausschalten"]]],
+    ["segment","Segment für die feste Farbe",last?.segment ?? 0,{type:"number",min:0,max:31,required:true}],
+    ["color","Farbe",last?.color ?? "#ffbd72",{type:"color"}],
+    ["brightness","Gerätehelligkeit (1–255)",last?.brightness ?? 80,{type:"number",min:1,max:255,required:true}]
+  ],async values=>{
+    const on=values.on==="on";
+    if (!await ask("WLED "+values.host+(on ? " einschalten und Segment "+values.segment+" auf eine feste Farbe setzen?" : " vollständig ausschalten?")+" Diese direkte Steuerung ist unabhängig von DMX, Master und Blackout.","Jetzt senden")) return false;
+    if (appLock?.locked) throw Error("PGB Light ist gesperrt.");
+    await request("/wled/state",{...values,on});
+    try {localStorage.setItem("pgb-wled",JSON.stringify(values));} catch {}
+    status("WLED hat die Änderung bestätigt.");
+  },null,"Weiter");
+}
+field("wled").addEventListener("click",openWled);
 field("dmx-refresh").addEventListener("click", () => {
   void refreshInterfaces();
   renderEurolitePath();
@@ -4517,7 +4568,7 @@ function renameCues(rows) {
 function helperFacts() {
   ensureShowIds(state);
   const fixtures=stageViewFixtures(),room=helperRoom();
-  return projectFacts(state,{program:lightkeyWorkspace.program,typeOf:stageType,runtime:{output:Boolean(session),interface:Boolean(session) || usbPorts.length>0,master:state.master,blackout:state.blackout,active:lightkeyWorkspace.activeIds(),design:lightkeyWorkspace.designState()},
+  return projectFacts(state,{program:lightkeyWorkspace.program,typeOf:stageType,runtime:{output:Boolean(session),universeIds:session?.universeIds,presetIds:lightkeyWorkspace.activePresetIds(),interface:Boolean(session) || usbPorts.length>0,master:state.master,blackout:state.blackout,active:lightkeyWorkspace.activeIds(),design:lightkeyWorkspace.designState()},
     ends:cableEnds({room:state.room,fixtures,overlays:state.overlays ?? [],heightOf:fixture=>fixtureHeight(fixture,room,state.overlays ?? [])})});
 }
 const deviceOf=id=>{ const fixture=state.fixtures.find(item=>item.id===id),ref=fixture?.profileRef,profile=ref && state.catalogue[profileKey(ref.id,ref.revision)]; return profile ? {profile,modeId:ref.modeId,name:fixture.name.replace(/\s*\d+$/,"") || profile.model} : null; };
@@ -4631,6 +4682,17 @@ aiHelper=createAiHelper(root,{
     return {starts};
   },
   addDevices:options=>addProfileDevices({...options,automatic:true,start:1}),
+  fixtureOutputs:()=>{
+    if (!session) return stageViewOutputs().outputs;
+    const values=new Map();
+    for (const fixture of state.fixtures) {
+      const frame=session.lastFrames?.[fixture.universe];
+      if (!frame || !session.universeIds.has(fixture.universe)) continue;
+      const channels=occupied(fixture).map(n=>[n,frame[n-1]]);
+      values.set(fixture.id,{...frameOutput(fixture,frame),channels});
+    }
+    return values;
+  },openWled,
   now:id=>{ const output=stageViewOutputs().outputs.get(id); return output ? {level:output.level,color:output.color} : null; },
   openScene:text=>openSceneDraft(text),openCheck:()=>void aiDialogs.openCheck({findings:checkProject(state),open:openCheckResult}),openHelp,
   webScan:()=>{ showView("stage"); startWebScan(); },

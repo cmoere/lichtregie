@@ -2,7 +2,7 @@ import {timecodeRates} from "./timecode.mjs";
 
 export const musicModes={
   auto:"AutoShow",assisted:"Halbautomatisch",sound:"Sound to Light",beat:"Beat Sync",
-  bpm:"Festes BPM",tap:"Tap Tempo",midi:"MIDI Clock",osc:"OSC-Tempo",timeline:"Musik-Zeitachse",shuffle:"Effektfolgen",manual:"Manuell"
+  bpm:"Festes BPM",tap:"Tap Tempo",midi:"MIDI Clock",osc:"OSC / OS2L · Tempo",timeline:"Musik-Zeitachse",shuffle:"Effektfolgen",manual:"Manuell"
 };
 export const musicTransports={audio:"Lokale Audiospur",mtc:"MIDI Timecode",ltc:"SMPTE LTC über Audio",osc:"OSC-Zeitposition"};
 export const generators={
