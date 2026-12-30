@@ -76,7 +76,7 @@ export const helpTopics = [
     title: "Eingebaute KI einrichten",
     intro: "PGB Light bringt eine eigene KI mit. Sie läuft auf diesem Computer – kostenlos, ohne Konto, ohne Internet und ohne zusätzliche Installation. Nur das Sprachmodell wird einmalig geladen.",
     steps: [
-      {title: "Modell lädt sich selbst", icon: "download", text: "Beim ersten Öffnen wählst du „KI verwenden“. Dann lädt PGB Light das Modell im Hintergrund (etwa 2,5 GB, per Prüfsumme kontrolliert). Den Fortschritt zeigen die Einstellungen unter „KI“; dort lässt sich der automatische Download auch abschalten.",
+      {title: "LUMI-Leistungsstufen", icon: "download", text: "Unter Einstellungen → KI prüft PGB Light RAM, logische Prozessoren und freien Speicher. LUMI Basic (4B) ist voreingestellt. Standard (8B) wird ab etwa 16 GiB RAM und sechs logischen Prozessoren empfohlen, Pro (14B) ab etwa 24 GiB und acht. Wähle eine Stufe und lade das Modell bei Bedarf separat herunter. Vorhandene Modelle bleiben erhalten.",
         actions: [["Einstellungen öffnen", "settings", "settings"]]},
       {title: "Geräteprofil aus Handbuch", icon: "file", text: "Gerätebibliothek → „Mit KI erstellen“: Handbuch-PDF, Foto oder Screenshot der DMX-Tabelle hinzufügen und „Mit KI auswerten“ klicken. Jeder Wert braucht einen Beleg im Dokument; den Entwurf trotzdem mit dem Handbuch vergleichen."},
       {title: "Fragen stellen", icon: "bot", text: "LUMI (Roboter-Symbol oben rechts) beantwortet Fragen zum Projekt, hilft bei Fehlern und bereitet Änderungen vor. Mit der Büroklammer fügst du Anleitungen, Bilder und Textdateien hinzu. Solange er arbeitet, beendest du ihn mit dem Knopf neben dem Textfeld."},

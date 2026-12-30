@@ -63,15 +63,37 @@ export async function pictureOf(file, side = 2400) {
   let bitmap;
   try { bitmap = await createImageBitmap(file, {imageOrientation: "from-image"}); }
   catch { throw Error("Das Bild konnte nicht geöffnet werden. Wähle eine JPEG-, PNG- oder WebP-Datei."); }
-  const scale = Math.min(1, side / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
-  canvas.getContext("2d", {willReadFrequently: true}).drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  bitmap.close();
-  return canvas;
+  try {
+    const scale = Math.min(1, side / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1,Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1,Math.round(bitmap.height * scale));
+    const ctx = canvas.getContext("2d", {willReadFrequently:true});
+    if (!ctx) throw Error("Das Bild konnte nicht verarbeitet werden.");
+    ctx.imageSmoothingQuality = "high";
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    return canvas;
+  } finally { bitmap.close(); }
 }
-const jpegOf = canvas => new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", 0.88));
+const jpegOf = canvas => new Promise((resolve,reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(Error("Das Bild konnte nicht verarbeitet werden.")), "image/jpeg", 0.92));
+
+// Only retry an empty read. Preserve coordinates for word boxes and keep the original for colour and segment recognition.
+export async function readPhotoText(canvas, read, assertIdle) {
+  assertIdle();
+  const first = await read(canvas);
+  if (first.text?.trim() || first.words?.length) return first;
+  assertIdle();
+  const copy = document.createElement("canvas");
+  copy.width = canvas.width;
+  copy.height = canvas.height;
+  const ctx = copy.getContext("2d");
+  if (!ctx) return first;
+  ctx.filter = "grayscale(100%) contrast(180%)";
+  ctx.drawImage(canvas,0,0);
+  return read(copy);
+}
 export const jpegData = async canvas => readBase64(await jpegOf(canvas));
 export function imagePicker(kind, onFile, accept = "image/png,image/jpeg,image/webp") {
   const wrap = el("div", "", "pgb-ai-pick");
@@ -85,7 +107,7 @@ export function imagePicker(kind, onFile, accept = "image/png,image/jpeg,image/w
 
 /** options: request(path, body), aiReady() → Promise<boolean>, assertIdle() throws while DMX is running (image analysis would delay the frames). */
 export function createAiDialogs({request, aiReady, assertIdle = () => {}}) {
-  const recognise = async (canvas, words = false) => request("ocr", {data: await readBase64(await jpegOf(canvas)), words});
+  const recognise = async (canvas, words = false) => readPhotoText(canvas, async image => request("ocr", {data:await jpegData(image), words}), assertIdle);
 
   /* ---------- Name plate and device display ---------- */
   function openDevicePhoto({fixtures, selected = null, profiles, openProfile}) {

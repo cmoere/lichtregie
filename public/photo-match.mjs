@@ -72,7 +72,7 @@ export function compareDisplay({address, channels}, fixture, fixtures = []) {
   if (Number.isInteger(channels) && mode) {
     if (mode.footprint === channels) results.push({ok: true, message: `Der ${channels}-Kanal-Modus stimmt mit dem Patch überein.`});
     else {
-      const fitting = fixture.definition.modes.find(item => item.footprint === channels);
+      const fitting = fixture.definition.modes.find(item => item?.footprint === channels);
       results.push({ok: false, message: `Am Gerät ist ein ${channels}-Kanal-Modus eingestellt, im Patch „${mode.name}“ mit ${mode.footprint} Kanälen.`});
       results.push({ok: false, message: fitting ? `Im Geräteprofil gibt es dafür „${fitting.name}“.` : `Das Geräteprofil enthält keinen Modus mit ${channels} Kanälen.`});
     }

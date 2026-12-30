@@ -373,6 +373,18 @@ async function openWindow() {
   if (process.platform !== "darwin") window.setMenuBarVisibility(false);
   let canClose=false;
   let closingWindow=false;
+  window.webContents.on("render-process-gone", async (_event, details) => {
+    if (quitting || smokeTest || details.reason === "clean-exit" || window.isDestroyed()) return;
+    console.error("PGB Light renderer", details.reason, details.exitCode);
+    const owner = window;
+    try {
+      const {response} = await messageBox(owner, {type:"error", title:"PGB Light",
+        message:"Die Oberfläche wurde unerwartet beendet.",
+        detail:"Ungespeicherte Änderungen können verloren sein. Prüfe nach dem Neuladen die DMX-Ausgabe.",
+        buttons:["Neu laden","Abbrechen"], cancelId:1});
+      if (response === 0 && !quitting && !owner.isDestroyed()) owner.reload();
+    } catch (error) { console.error(error.message); }
+  });
   window.on("close", event=>{
     if (canClose || quitting) {
       if (!closingWorkspace) {
@@ -483,6 +495,15 @@ async function openWindow() {
   });
   ipcMain.handle("pgb-light:full-screen",(event,change)=>{
     if (!isLocal(event) || quitting) return undefined;
+    if (change==="close") { window.close(); return; }
+    if (change==="minimize") {
+      const owner = window;
+      if (process.platform === "darwin" && owner.isFullScreen()) {
+        owner.once("leave-full-screen", () => { if (!owner.isDestroyed()) owner.minimize(); });
+        owner.setFullScreen(false);
+      } else owner.minimize();
+      return;
+    }
     if (change==="toggle") window.setFullScreen(!window.isFullScreen());
     return window.isFullScreen();
   });

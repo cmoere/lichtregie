@@ -618,10 +618,12 @@ if (window.lichtregie) {
   field("online-signin").addEventListener("click", openOnline);
   window.lichtregie.onAppearance(setAppearance);
   // Full screen belongs to the window there: the way back stays in sight, and the space for the Mac's window buttons is free.
+  const windowActions = root.querySelectorAll("[data-window-action]");
+  for (const button of windowActions) button.addEventListener("click",()=>void window.lichtregie.fullScreen(button.dataset.windowAction));
   const showFullScreen=on=>{
     const node=field("fullscreen");
     root.dataset.fullScreen=String(on);
-    node.toggleAttribute("data-pro-only",!on);
+    for (const button of windowActions) button.hidden = !on;
     attachIcon(node,on?"shrink":"expand");
     node.title=localize(on?"Vollbild beenden":"Vollbild");
     node.setAttribute("aria-label",node.title);
@@ -3014,6 +3016,8 @@ lightkeyWorkspace=mountLightkeyWorkspace(field("lightkey-desk"),{
   flipPlan,
   menuNodes:[field("ai-order"),field("ai-scene")],
   openPatch:()=>workspace.navigate("patch"),
+  openStorageHelp:()=>openHelp("lager"),
+  askStorage:()=>aiHelper.open(localize("Wie hole ich Geräte aus dem Lager zurück?")),
   onTabChange:tab=>{ if (view==="live") workspace?.selectPage("live",tab==="live" || tab==="extras" ? "live" : "build"); },
   onConverted:({scenes,presets})=>{
     // The desk starts dark; the scenes themselves stay in the project as they were.
@@ -4546,6 +4550,8 @@ aiHelper=createAiHelper(root,{
   addDevices:options=>addProfileDevices({...options,automatic:true,start:1}),
   now:id=>{ const output=stageViewOutputs().outputs.get(id); return output ? {level:output.level,color:output.color} : null; },
   openScene:text=>openSceneDraft(text),openCheck:()=>void aiDialogs.openCheck({findings:checkProject(state),open:openCheckResult}),openHelp,
+  storedFixtures:()=>lightkeyWorkspace.storedFixtures(),
+  openStorage:()=>lightkeyWorkspace.openStorage(),
   openSettings:()=>openSettings("ai"),openDevicePhoto:()=>field("ai-device").click(),openLibrary:search=>library.open(search ? {page:"library",search} : {page:"add"}),
   openProfile:start=>library.open({page:"ai",start}),profiles:()=>library.getProfiles(),
   openUrl:url=>openPage(url),webAllowed:()=>helperOnline(),request:helperRequest,learning,cloud:()=>learnedCloud.stored ? learnedCloud.organization : "",userName,projectId:()=>state.showId ?? "",live:()=>Boolean(session || busy),vision:()=>localPost("/ai/vision/status",{},5000),

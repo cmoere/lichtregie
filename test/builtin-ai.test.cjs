@@ -215,3 +215,63 @@ test("das Zeilenformat der KI wird tolerant gelesen", () => {
   assert.equal(parsed.modes[1].footprint, null);
   assert.equal(parsed.modes[1].channels[0].ranges[0].max, 255);
 });
+
+test("LUMI empfiehlt anhand von RAM, CPU und Platz nur verfügbare Stufen", () => {
+  const {recommendTier, tiers} = require("../lib/builtin-ai.cjs");
+  const options = Object.keys(tiers).map(key=>({key,available:true}));
+  const choose=(ram,threads)=>recommendTier(ram*1024**3,threads,options);
+  assert.equal(choose(8,12),"basic");
+  assert.equal(choose(16,6),"standard");
+  assert.equal(choose(32,8),"pro");
+  assert.equal(choose(32,4),"basic");
+  options[2].available=false;
+  assert.equal(choose(32,8),"standard");
+  options.forEach(item=>item.available=false);
+  assert.equal(choose(32,8),null);
+  for (const info of Object.values(tiers)) {
+    assert.match(info.url,/^https:\/\/huggingface\.co\/unsloth\/.+\/resolve\/[a-f0-9]{40}\//);
+    assert.match(info.sha256,/^[a-f0-9]{64}$/);
+    assert.ok(info.url.endsWith("/"+info.file));
+  }
+});
+
+test("LUMI wechselt offline, lädt erst nach Auswahl, behält Basic und merkt sich die Stufe", async t=>{
+  const directory=await folder(t);
+  const catalogue={basic:testModel,standard:{...testModel,name:"Standard",file:"std.gguf"},pro:{...testModel,file:"pro.gguf"}};
+  let calls=0,live=true;
+  const start=()=>createBuiltinAi({directory,catalogue,totalMemory:()=>32*1024**3,isLive:()=>live,fetchImpl:async()=>{calls++;return respond(bytes)}});
+  await writeFile(join(directory,testModel.file),bytes);
+  const ai=start();
+  assert.equal(ai.status().tier,"basic");
+  assert.equal(ai.installed(),true);
+  await assert.rejects(ai.selectTier("pro"),{status:409});
+  live=false;
+  await assert.rejects(ai.selectTier("__proto__"),{status:400});
+  await ai.selectTier("standard");
+  assert.equal(ai.model.name,"Standard");
+  assert.equal(ai.installed(),false);
+  assert.equal(ai.status().auto,false);
+  assert.equal(calls,0);
+  assert.equal(start().status().tier,"standard");
+  await ai.setAuto(true);
+  await assert.rejects(ai.selectTier("basic"),{status:409});
+  assert.equal((await waitFor(ai)).installed,true);
+  await ai.selectTier("basic");
+  assert.equal(ai.installed(),true);
+  await ai.selectTier("standard");
+  assert.equal(ai.installed(),true);
+  assert.equal(calls,1);
+  await ai.remove();
+  assert.ok(fs.existsSync(join(directory,testModel.file)));
+});
+
+test("LUMI blockiert zu große Stufen auch am lokalen API-Endpunkt", async t=>{
+  const directory=await folder(t);
+  const ai=createBuiltinAi({directory,totalMemory:()=>8*1024**3});
+  const req={method:"POST",url:"/ai/builtin/tier-pro"};
+  assert.ok(ai.matches(req));
+  assert.equal(ai.matches({...req,method:"GET"}),false);
+  const code=await ai.handle(req,{}, {response:(_,status)=>status});
+  assert.equal(code,409);
+  assert.equal(ai.status().tier,"basic");
+});

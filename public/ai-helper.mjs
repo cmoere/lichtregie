@@ -7,7 +7,7 @@ import {drawOutline} from "./model-outline.mjs";
 import {normalizeRoom, objectKinds, objectMeters, roomBodies} from "./room-model.mjs";
 import {sampleEffect} from "./desk-effects.mjs";
 import {effectChoices, effectColorCount, effectFeature} from "./lightkey-effects.mjs";
-import {fileData, imagePicker, jpegData, pictureOf} from "./ai-tools.mjs";
+import {fileData, imagePicker, jpegData, pictureOf, readPhotoText} from "./ai-tools.mjs";
 import {ableTo, buildEffect, effectPreset, lookPreset} from "./ai-effect.mjs";
 import {faultSteps, symptomIds, symptomNames} from "./ai-faults.mjs";
 import {changeWords, planLook, toHex} from "./ai-look.mjs";
@@ -585,7 +585,7 @@ export function createAiHelper(root, host) {
     bubble("is-me").append(view);
     reply("Was soll ich mit dem Bild machen?").append(chips([["Text lesen", () => void guard(async () => {
       host.assertIdle();
-      const {text} = await thinking(async options => host.request("ocr", {data: await jpegData(await pictureOf(file, 2400)), words: false}, options), "Ich lese den Text auf dem Bild …");
+      const {text} = await thinking(async options => readPhotoText(await pictureOf(file, 2400), async image => host.request("ocr", {data:await jpegData(image), words:false}, options), host.assertIdle), "Ich lese den Text auf dem Bild …");
       if ((text ?? "").trim().length < 3) { reply("Auf dem Bild habe ich keinen Text erkannt."); return; }
       keepDocument({name: file.name, file, pages: [text], cut: false});
     })()], ["Bühnenaufbau", () => void picture("stage", file)], ["Gerät", () => void picture("device", file)], ["Frage zum Bild", () => void picture("question", file)]]));
@@ -687,6 +687,16 @@ export function createAiHelper(root, host) {
     if (own.length) { const box = reply("Das hast du dazu früher korrigiert:"); box.append(...own.map(({text}) => raw("p", text))); }
   }
   const act = {
+    storage() {
+      const names = host.storedFixtures();
+      const box = reply("Öffne im Lichtpult über das Gerätesymbol „Lager öffnen“. Prüfe laufende Cues, bevor du „Zurück auf die Bühne“ oder „Alle zurück“ wählst. Die Adressen bleiben erhalten.");
+      box.append(raw("p", names.length ? localize("Im Lager") + " (" + names.length + ") · " + names.slice(0,8).join(", ") + (names.length>8?" …":"") : localize("Lager ist leer")),
+        chips([...(names.length ? [["Lager öffnen", () => host.openStorage()]] : []), ["Hilfe", () => host.openHelp("lager")]]));
+    },
+    equipment: () => reply("Beim Botex MPX-405 im Empfangsmodus braucht Separate vier DMX-Adressen, Parallel nur eine. Ab Adresse 10 sind das 10 bis 13 oder nur 10. Recorder, Lichtpulte und Wings findest du als Vorlagen im Inventar und im Raumplan.", chips([["Botex MPX-405",()=>host.openLibrary("MPX-405")],["DMX-Dimmerpack",()=>host.openLibrary("Dimmerpack")],["Inventar",()=>host.openHelp("inventar")]])),
+    photoTips: () => reply("Fotografiere das Typenschild gerade und ohne Blitz. Fülle das Bild mit Modell und Hersteller. Prüfe Adresse und Modus am Display, bevor du das Profil übernimmst.", link("Gerät per Foto prüfen",()=>host.openDevicePhoto())),
+    tiers: () => reply("In den KI-Einstellungen findest du die Hardwareempfehlung für Basic, Standard und Pro. Wähle eine kleinere Stufe, wenn dein Rechner zu langsam reagiert.", link("Einstellungen",()=>host.openSettings())),
+    windowHelp: () => reply("Über Ansicht und Vollbild wechselst du zurück ins Fenster. Unter Windows geht das auch mit F11. Im Vollbild findest du Minimieren und Schließen oben rechts."),
     identity: () => reply("Ich bin LUMI, deine Lichtassistenz in PGB Light. Ich helfe dir bei Fragen zu deinem Projekt, zu Geräten und zu Lichtszenen."),
     hello: () => welcome(), examples: () => welcome(), thanks: () => reply("Gern."),
     undo: () => last ? last.back().then(() => { if (!last) reply("Ich habe den letzten Schritt zurückgenommen."); }) : reply("Von mir gibt es gerade nichts zurückzunehmen. Nutze „Rückgängig“ im Menü „Bearbeiten“."),

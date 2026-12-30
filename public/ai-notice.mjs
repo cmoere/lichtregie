@@ -7,7 +7,7 @@ export const noticePoints = Object.freeze([
   ["alert", "Kann sich irren", "Prüfe Antworten und Vorschläge, vor allem bei Strom, Traversen und Sicherheit."],
   ["lock", "Kann kein Licht live steuern", "Die KI startet selbst keine Cues, bewegt keine Scheinwerfer und sendet keine DMX-Werte. Live steuerst immer nur du."],
   ["check", "Schlägt nur vor", "Du siehst jede Änderung vorher, übernimmst sie selbst und kannst sie zurücknehmen."],
-  ["download", "Einmaliger Download", "Das Sprachmodell ist etwa 2,5 GB groß und lädt im Hintergrund. Die Bild-KI für Fotos ist freiwillig und kommt extra."]
+  ["download", "Einmaliger Download", "LUMI Basic lädt beim ersten Start etwa 2,5 GB. Unter Einstellungen → KI siehst du die Empfehlung für deinen Rechner und kannst Standard (5 GB) oder Pro (9 GB) wählen. Die Bild-KI bleibt separat."]
 ]);
 
 /** Resolves to "use", "without" or null (closed without an answer; the question comes again next time). */

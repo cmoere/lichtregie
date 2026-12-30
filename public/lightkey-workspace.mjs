@@ -70,7 +70,7 @@ function writeStore(key, value) {
   try { localStorage.setItem(key, JSON.stringify(value)); } catch {/* Storage full or blocked: state is not remembered. */}
 }
 
-export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowed, applyImport, profileMode, visible, dialog, status, liveAllowed, openPatch = () => {}, request, reservedKey = () => false, startOutput = null, stopOutput = () => {}, lockUser = null, template = null, extras = null, menuNodes = [], chrome = null, grand = null, room = () => null, flipPlan = null, onTabChange = () => {}, onRender = () => {}, onConverted = () => {}}) {
+export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowed, applyImport, profileMode, visible, dialog, status, liveAllowed, openPatch = () => {}, openStorageHelp = () => {}, askStorage = () => {}, request, reservedKey = () => false, startOutput = null, stopOutput = () => {}, lockUser = null, template = null, extras = null, menuNodes = [], chrome = null, grand = null, room = () => null, flipPlan = null, onTabChange = () => {}, onRender = () => {}, onConverted = () => {}}) {
   host.classList.add("lk-desk");
   let program = normalizeLightkey(getState().lightkey) ?? emptyProgram();
   const engine = createLightkeyEngine(program);
@@ -555,17 +555,24 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
   }
   /** Storage: fixtures that are not in use. They leave the preview and stay dark; presets, cues and patch keep them. */
   function toStorage(list) {
+    if (isLocked() || !list.length) return;
     program.storage = [...new Set([...(program.storage ?? []), ...list])];
     for (const uuid of list) engine.clearOverrides(uuid);
     selection = new Set();
     engine.setProgram(program);
     persist();
     render();
-    say(list.length === 1 ? "Gerät liegt im Lager und bleibt dunkel." : `${list.length} Geräte liegen im Lager und bleiben dunkel.`);
+    clearTimeout(storageTimer);
+    storageHint.hidden = false;
+    storageTimer = setTimeout(dismissStorage, 60000);
   }
   function openStorage() {
+    if (isLocked() || !program.storage?.length) return;
+
     dialog("Lager", [], () => {}, ({dialog: modal, actions}) => {
       const list = el("ul", "", "dk-storage"), back = uuids => {
+        if (isLocked() || !program.storage?.length) return;
+        dismissStorage();
         program.storage = program.storage.filter(uuid => !uuids.includes(uuid));
         if (!program.storage.length) delete program.storage;
         engine.setProgram(program);
@@ -673,7 +680,16 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
   toast.setAttribute("role", "status");
   toast.hidden = true;
   if (chrome) chrome.append(toolbar); else host.append(toolbar);
-  host.append(main, toast);
+  let storageTimer;
+  const storageHint = el("div", "", "dk-toast dk-storage-hint");
+  storageHint.setAttribute("role", "status");
+  function dismissStorage() { clearTimeout(storageTimer); storageHint.hidden = true; }
+  const dismiss = button("×", dismissStorage);
+  dismiss.setAttribute("aria-label",localize("Hinweis schließen"));
+  storageHint.append(el("span","Im Lager bleiben Geräte dunkel."), button("Lager öffnen",openStorage),
+    button("Hilfe",openStorageHelp), button("LUMI",askStorage), dismiss);
+  dismissStorage();
+  host.append(main, toast, storageHint);
 
   // Blind and Freeze: a coloured frame around the desk and a band that says what is going on and how to leave it.
   const modeBand = el("div", "", "dk-mode"), modeWords = el("span"), modeName = el("b"), modeKeep = button("Auf die Bühne übernehmen", () => { engine.setBlind("exit"); render(); }, "dk-mode-go"), modeDrop = button("Verwerfen", () => { engine.setBlind("cancel"); render(); }), modeOff = button("Freeze beenden", () => { engine.setFreeze(false); render(); }, "dk-mode-go"), modeIcon = el("i");
@@ -1879,7 +1895,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
       const before = program.settings.id;
       program = normalizeLightkey(next) ?? emptyProgram();
       // Another project: nothing of the one before stays switched on.
-      if (before !== program.settings.id) { engine.deactivateAll(); engine.clearOverrides(); }
+      if (before !== program.settings.id) { dismissStorage(); engine.deactivateAll(); engine.clearOverrides(); }
       engine.setProgram(program);
       selection = new Set([...selection].filter(uuid => program.fixtures[uuid]));
       engine.setBpm(program.settings.bpm ?? 120);
@@ -2092,6 +2108,8 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     },
     /** Existing cues as [{id, name}] for matching a service order. */
     cueNames() { return Object.entries(program.cues).map(([id, cue]) => ({id, name: cue.name})); },
+    openStorage,
+    storedFixtures: () => (program?.storage ?? []).map(uuid => lichtregieFixture(uuid)?.name || localize("Gerät fehlt")),
     get locked() { return isLocked(); },
     /**
      * Adds a live page with one button per look. looks: [{name, fade, cue (existing cue ID or null),

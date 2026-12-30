@@ -247,7 +247,7 @@ export function incidentFixturePatch(fixtures) {
     id, universe, start,
     profile: profileRef && profileKey(profileRef.id, profileRef.revision),
     mode: profileRef?.modeId,
-    footprint: definition?.modes.find(item => item.id === profileRef?.modeId)?.footprint
+    footprint: profileMode({definition,profileRef})?.footprint
   }));
 }
 

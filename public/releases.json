@@ -6,6 +6,97 @@
   ],
   "versions": [
     {
+      "line": "0.47",
+      "builds": [
+        {
+          "version": "0.47.0",
+          "releaseDate": "2026-12-30",
+          "overview": {
+            "label": {
+              "de": "LUMI und deine Lichttechnik",
+              "en": "LUMI and your lighting equipment"
+            },
+            "text": {
+              "de": "LUMI hilft beim Zurückholen von Geräten und empfiehlt eine passende KI-Stufe.",
+              "en": "LUMI helps restore fixtures and recommends an AI tier for your computer."
+            }
+          },
+          "sections": {
+            "new": [
+              {
+                "label": {
+                  "de": "Dimmerpacks und Steuergeräte",
+                  "en": "Dimmer packs and controllers"
+                },
+                "text": {
+                  "de": "Patche den Botex MPX-405 oder generische Dimmerpacks mit 2 bis 12 Ausgängen. Erfasse Recorder, Lichtpulte und Wings im Inventar und im Raumplan.",
+                  "en": "Patch the Botex MPX-405 or generic dimmer packs with 2 to 12 outputs. Add recorders, consoles and wings to inventory and room plans."
+                }
+              },
+              {
+                "label": {
+                  "de": "Drei Stufen für LUMI",
+                  "en": "Three tiers for LUMI"
+                },
+                "text": {
+                  "de": "Basic, Standard und Pro mit Empfehlung anhand von Arbeitsspeicher und Prozessor.",
+                  "en": "Basic, Standard and Pro with a recommendation based on RAM and processor capacity."
+                }
+              }
+            ],
+            "improved": [
+              {
+                "label": {
+                  "de": "Fotos und Lager",
+                  "en": "Photos and storage"
+                },
+                "text": {
+                  "de": "Bei leerem Textergebnis versucht es die Erkennung erneut mit mehr Kontrast. LUMI zeigt dir die Geräte im Lager.",
+                  "en": "Empty text scans are retried with higher contrast. LUMI lists your stored fixtures."
+                }
+              }
+            ],
+            "fixed": [
+              {
+                "label": {
+                  "de": "Fenster und Profile",
+                  "en": "Window controls and profiles"
+                },
+                "text": {
+                  "de": "Auch im Vollbild sind Minimieren und Schließen erreichbar. Fehlerhafte Moduslisten werden beim Nachschlagen abgefangen.",
+                  "en": "Minimize and Close are available in full screen. Profile lookups handle malformed mode lists."
+                }
+              }
+            ],
+            "known": [
+              {
+                "label": {
+                  "de": "Steuergeräte",
+                  "en": "Controllers"
+                },
+                "text": {
+                  "de": "Die Vorlagen für Recorder, Pulte und Wings dienen der Planung und Bestandsverwaltung.",
+                  "en": "Recorder, console and wing templates support planning and inventory management."
+                }
+              }
+            ],
+            "practice": [
+              {
+                "label": {
+                  "de": "Lager öffnen",
+                  "en": "Open storage"
+                },
+                "text": {
+                  "de": "Nutze den Hinweis unten oder das Gerätesymbol im Lichtpult. Prüfe laufende Cues vor der Rückholung.",
+                  "en": "Use the notice at the bottom or the fixture icon on the lighting desk. Check active cues before restoring fixtures."
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
       "line": "0.46",
       "builds": [
         {

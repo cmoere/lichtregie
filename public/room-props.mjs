@@ -167,6 +167,11 @@ export const roomProps = Object.freeze({
   multiSocket: prop("Mehrfachsteckdose", "power", .42, .07, 0, .06, "desk", [
     box(1,.8,1,0,.4,0), ...[-.36,-.18,0,.18,.36].map(x=>cylinder(.12,.2,.62,x,.85,0,"dark")), box(.05,.25,.4,.47,.85,0,"accent")
   ], "Steckdosenleiste Verteilerdose Strom"),
+  dmxRecorder: prop("DMX-Recorder", "power", .24, .16, .82, .05, "metal", enclosure(3), "Aufzeichnung Wiedergabe DMX"),
+  dmxDesk: prop("DMX-Lichtpult", "power", .82, .48, .82, .13, "desk", enclosure(12), "DMX Konsole Steuerung FOH"),
+  faderWing: prop("Fader-Wing", "power", .34, .35, .82, .08, "desk", enclosure(10), "Lichtpult DMX USB"),
+  programmerWing: prop("Programmer-Wing", "power", .38, .35, .82, .08, "desk", enclosure(4), "Lichtpult DMX USB"),
+  playbackWing: prop("Playback-Wing", "power", .42, .35, .82, .08, "desk", enclosure(8), "Lichtpult DMX USB"),
   dimmerPack: prop("Dimmerpack", "power", .48, .3, 0, .13, "metal", enclosure(4), "Dimmer Switchpack Strom DMX"),
   dmxWall: prop("DMX-Wanddose", "power", .09, .05, .3, .09, "metal", [
     box(1,1,.6,0,.5,-.2), cylinder(.6,.1,.5,0,.5,.2,"dark")

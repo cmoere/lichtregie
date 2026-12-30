@@ -25,3 +25,10 @@
 
 #lps .pgb-builtin-ai-auto { display:flex; align-items:center; gap:8px; font-size:13px; color:var(--secondary); }
 #lps .pgb-builtin-ai-auto[hidden] { display:none; }
+
+.pgb-builtin-ai .lumi-tiers {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));gap:8px}
+.pgb-builtin-ai button.lumi-tier {display:grid;align-content:start;gap:5px;text-align:left;white-space:normal;height:auto;padding:12px;border:1px solid var(--line,#8896a5);border-radius:10px;line-height:1.35}
+.pgb-builtin-ai .lumi-tier[aria-pressed=true] {border-color:var(--accent-fill,#5273b5);box-shadow:inset 0 0 0 1px var(--accent-fill,#5273b5)}
+.pgb-builtin-ai .lumi-tier small {font-size:12px}
+.pgb-builtin-ai .lumi-tier small:last-child {font-weight:600;min-height:1.35em}
+.pgb-builtin-ai .lumi-tier:disabled {opacity:.68}

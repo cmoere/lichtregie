@@ -445,12 +445,27 @@ function pixelStrip(count) {
   return {id: `generic-pixel-strip-${count}`, model: `Pixel-Streifen RGB · ${count} Pixel`, type: "led-strip", pixels, modes: [mode]};
 }
 
+function dimmerPack(count, botex = false) {
+  const pixels = Array.from({length: count}, (_, i) => ({id: "output-" + (i+1), name: "Ausgang " + (i+1), x:i+1, y:1}));
+  const separate = genericMode("separate", (botex ? "Separate · " : "") + count + " Kanäle", Array(count).fill("dimmer"));
+  separate.channels.forEach((channel, i) => { channel.pixel = pixels[i].id; channel.name = pixels[i].name; });
+  return {id: "generic-dimmer-pack-" + count, type:"dimmer", model:"DMX-Dimmerpack · " + count + " Ausgänge", pixels, modes:[separate]};
+}
+
+const botexSeparate = dimmerPack(4, true);
+export const botexPack = normalizeProfile({...botexSeparate, id:"botex-mpx-405", manufacturer:"Botex", model:"MPX-405",
+  description:"DMX-Dimmerpack. Im Empfangsmodus steuert Separate die vier Ausgänge einzeln, Parallel alle gemeinsam.",
+  manualUrl:"https://images.thomann.de/pics/atg/atgdata/document/manual/152999_mpx_405_uk.pdf",
+  websiteUrl:"https://www.thomann.de/de/botex_mpx405v.htm",
+  modes:[...botexSeparate.modes, genericMode("parallel", "Parallel · 1 Kanal", ["dimmer"])]});
+
 export const genericProfiles = [
   ...genericPatterns.map(([id, model, type, functions]) => ({id, model, type,
     modes: [genericMode("standard", `${functions.length} ${functions.length === 1 ? "Kanal" : "Kanäle"}`, functions)]})),
   {id: "generic-pan-tilt", model: "Pan / Tilt", type: "moving-head", modes: [
     genericMode("8-bit", "8 Bit · 2 Kanäle", ["pan", "tilt"]), panTilt]},
   {id: "generic-rgb-pixels", model: "RGB-Pixel · 4 Zellen", type: "pixel-bar", pixels: rgbPixels, modes: [rgbPixelMode]},
+  ...[2,4,6,8,12].map(count => dimmerPack(count)),
   ...[10, 30, 60, 170].map(count => pixelStrip(count))
 ].map(profile => normalizeProfile({...profile, description: genericDescription}));
 

@@ -1,6 +1,10 @@
 // Shared setup card for the built-in AI: shows whether the language model is on this
 // computer, downloads it on request (with progress, resumable) and can remove it again.
 import {ask} from "./ask-dialog.mjs";
+import {localize, uiLocale} from "./i18n.mjs";
+const names = {basic:"Basic", standard:"Standard", pro:"Pro"};
+const number = n => n.toLocaleString(uiLocale,{maximumFractionDigits:1});
+const gb = bytes => number(bytes/1e9) + " GB";
 const route = "/ai/builtin/";
 
 function element(tag, className, text) {
@@ -39,7 +43,52 @@ export function mountBuiltinAi(container, {request, onChange, compact = false} =
   autoBox.type = "checkbox";
   autoLabel.append(autoBox, document.createTextNode(" Automatisch herunterladen und aktuell halten"));
   const note = element("p", "pgb-builtin-ai-note");
-  card.append(head, progress, actions, autoLabel, note);
+  const tiers = element("div","lumi-tiers");
+  const specs = element("p","pgb-builtin-ai-note");
+  const guidance = element("p","pgb-builtin-ai-note","Beim Wechsel bleiben geladene Modelle erhalten. Ein neues Modell lädst du separat herunter.");
+  const tierButtons = new Map();
+  let switching = false;
+  function showTiers(next) {
+    const hw=next.hardware;
+    if (!hw || compact) return;
+    specs.textContent = [
+      number(hw.memory / 1024 ** 3)+" GiB RAM",
+      hw.threads+" "+localize("logische Prozessoren"),hw.arch,
+      hw.free===null ? "" : gb(hw.free)+" "+localize("frei"),
+      hw.recommended ? localize("Empfehlung")+" · LUMI "+names[hw.recommended] : localize("Keine passende Stufe")
+    ].filter(Boolean).join(" · ");
+    for(const option of hw.options) {
+      const key=option.key;
+      if(!tierButtons.has(key)){
+        const button=element("button","lumi-tier");
+        button.type="button";
+        button.append(element("strong","","LUMI "+names[key]),element("span"),element("small"),element("small"));
+        button.addEventListener("click",async()=>{
+          if(switching || state.tier===key) return;
+          switching=true;
+          try {
+            if(!state.hardware.options.find(item=>item.key===key).installed && !await ask(localize("Stufe wechseln? Bis zum Download ist das gewählte Sprachmodell nicht verfügbar."))) return;
+            await call("tier-"+key);
+          } finally { switching=false; }
+        });
+        tierButtons.set(key,button);
+        tiers.append(button);
+      }
+      const button=tierButtons.get(key);
+      const selected=next.tier===key;
+      button.setAttribute("aria-pressed",String(selected));
+      button.disabled=!option.available || !!next.download || next.busy || next.changing || next.live;
+      button.children[1].textContent=option.name+" · "+gb(option.size);
+      button.children[2].textContent=localize("Mindestens")+" "+number(option.minimumMemory/1024**3)+" GiB RAM";
+      button.children[3].textContent=[selected ? localize("Ausgewählt") : "",
+        option.installed ? localize("Installiert") : "",!option.available ?
+        localize(hw.memory<option.minimumMemory ? "Zu wenig RAM" : "Zu wenig Speicherplatz") :
+        key===hw.recommended ? localize("Empfohlen") : ""].filter(Boolean).join(" · ");
+    }
+  }
+  card.append(head);
+  if(!compact) card.append(element("strong","","LUMI · "+localize("Leistungsstufe")),specs,tiers,guidance);
+  card.append(progress, actions, autoLabel, note);
   container.replaceChildren(card);
 
   let state = null;
@@ -48,7 +97,9 @@ export function mountBuiltinAi(container, {request, onChange, compact = false} =
   let lastInstalled = null;
 
   function render(next) {
+    const previousTier = state?.tier;
     state = next;
+    showTiers(next);
     const {installed, download: running, model, error, memoryWarning} = next;
     // Before the notice about the AI was answered nothing loads by itself.
     const size = `${gigabytes(model.size)} GB`, auto = next.auto !== false && next.asked !== false;
@@ -75,16 +126,22 @@ export function mountBuiltinAi(container, {request, onChange, compact = false} =
     note.textContent = error || memoryWarning || (installed ? "" :
       `Modell: ${model.name} (${model.vendor}, Lizenz ${model.license}). Wird von Hugging Face geladen und per Prüfsumme kontrolliert. Es läuft nur auf diesem Computer.`);
     note.dataset.error = String(Boolean(error));
-    if (lastInstalled !== null && lastInstalled !== installed) onChange?.(next);
+    const unavailable = next.hardware?.options.find(item=>item.key===next.tier)?.available===false;
+    download.disabled=autoBox.disabled=!installed && unavailable && !running;
+    if(lastInstalled !== null && (lastInstalled !== installed || previousTier !== next.tier)) onChange?.(next);
     lastInstalled = installed;
     clearTimeout(timer);
-    if (!disposed && (running || (!installed && auto))) timer = setTimeout(refresh, running ? 800 : 5000);
+    if (!disposed && (running || next.busy || next.live || next.changing || (!installed && auto))) timer = setTimeout(refresh, running ? 800 : 5000);
   }
 
   async function call(action) {
     try {
-      render(await request(route + action, action === "status" ? {} : {}));
+      const next = await request(route + action, {});
+      if (!disposed) render(next);
+      if (action !== "status") window.dispatchEvent(new CustomEvent("lumi-model-change",{detail:card}));
+
     } catch (error) {
+      if(action !== "status") await call("status");
       note.textContent = error.message || "Die eingebaute KI ist nicht erreichbar.";
       note.dataset.error = "true";
     }
@@ -97,6 +154,8 @@ export function mountBuiltinAi(container, {request, onChange, compact = false} =
   remove.addEventListener("click", async () => {
     if (await ask("KI-Modell von diesem Computer entfernen? Es kann jederzeit erneut geladen werden.")) call("remove");
   });
+  const sync = event => { if(event.detail!==card) void refresh(); };
+  window.addEventListener("lumi-model-change",sync);
   refresh();
-  return {refresh, get state() { return state; }, dispose() { disposed = true; clearTimeout(timer); }};
+  return {refresh, get state() { return state; }, dispose() { disposed = true; window.removeEventListener("lumi-model-change",sync); clearTimeout(timer); }};
 }

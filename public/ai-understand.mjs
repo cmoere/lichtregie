@@ -51,6 +51,11 @@ export function understand(whole, facts, context = {}) {
   const objection = /^\s*(?:nein|nee|nö|doch|falsch|stimmt nicht|no|nope|wrong)(?![a-zäöüß])[\s,.:!–-]*/i.exec(whole), sentence = objection && whole.slice(objection[0].length).trim() ? whole.slice(objection[0].length) : whole;
   const text = withDigits(plain(sentence)).replace(/^lumi[,!: ]+/, "");
   if (!text) return {intent: null};
+  if (/\b(lager|eingelagert\w*|storage|stored fixtures)\b/.test(text) && !/\b(inventar|inventory|kabel|cable)\b/.test(text)) return {intent:"storage"};
+  if (/dimmer[ -]?pack|mpx[ -]?405|dmx[ -]?(recorder|lichtpult|console)|(?:fader|programmer|playback)[ -]?wing/.test(text)) return {intent:"equipment"};
+  if (/bilderkennung|typenschild|foto.*erkenn|image recognition|read.*nameplate/.test(text)) return {intent:"photoTips"};
+  if (/leistungsstufe|hardwareerkennung|lumi.*(?:basic|standard|pro\b)|performance tier/.test(text)) return {intent:"tiers"};
+  if (/vollbild|minimieren|fensterknopfe|full screen|minimi[sz]e/.test(text)) return {intent:"windowHelp"};
   if (/^(?:wer bist du|wie hei(?:ß|ss)t du|wie ist dein name|who are you|what is your name|lumi)[?!. ]*$/.test(text)) return {intent: "identity"};
   if (/^(?:hallo|hi|hey|guten (?:tag|morgen|abend)|servus|moin|hello)(?:[, ]+lumi)?[!. ]*$/.test(text)) return {intent: "hello"};
   if (/^(?:danke\w*|vielen dank|super|top|ok(?:ay)?|passt|thanks?|thank you)[!. ]*$/.test(text)) return {intent: "thanks"};

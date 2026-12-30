@@ -2,7 +2,7 @@ import {plugLabel, plugsFor} from "./cable-plugs.mjs";
 import {documentedPlugs, plugEntries, withPlugs} from "./device-plugs.mjs";
 import {localize,uiLocale} from "./i18n.mjs";
 import {
-  fixtureTypes, functionNames, genericProfiles, importProfiles, importQlc, normalizeProfile, validateProfile
+  fixtureTypes, functionNames, botexPack, genericProfiles, importProfiles, importQlc, normalizeProfile, validateProfile
 } from "./profile-model.mjs";
 import {mountProfileAI,validateAiEvidenceCoverage} from "./profile-ai.mjs";
 import {catalogueProfiles} from "./fixture-catalogue.mjs";
@@ -331,7 +331,7 @@ export function mountFixtureLibrary(container, {
   dialog.append(group("fl-header", heading, closeButton), status, errorPanel, content);
   container.append(dialog);
 
-  const builtin = [...genericProfiles.map(profile => ({profile, kind: "generic"})),
+  const builtin = [{profile:botexPack, kind:"generic"}, ...genericProfiles.map(profile => ({profile, kind: "generic"})),
     ...catalogueProfiles.map(profile => ({profile, kind: "reference"}))];
   const library = loadLibrary();
   // Full Open Fixture Library catalogue (MIT License): loaded and converted in the background.

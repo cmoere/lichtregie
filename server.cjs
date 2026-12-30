@@ -540,7 +540,7 @@ async function startServer({inventoryPath = process.env.LICHTREGIE_INVENTORY_DB 
   inspectionPortal = createInspectionPortal({inventory,files:publicFiles,readJson:requestJson,respond:response,
     publicUrl:process.env.PGB_INSPECTION_PUBLIC_URL,cloud:{site:siteUrl,status:()=>firebaseWorkspace.cloudStatus()}});
   const knowledge=getLocalKnowledge(process.env.LICHTREGIE_KNOWLEDGE_FILE || inventoryPath+".knowledge.json");
-  builtinAi=createBuiltinAi({directory:process.env.PGB_LIGHT_AI_MODELS || aiModelDirectory(dirname(inventoryPath)),
+  builtinAi=createBuiltinAi({isLive:()=>Boolean(openingOutputs || outputs.busy),directory:process.env.PGB_LIGHT_AI_MODELS || aiModelDirectory(dirname(inventoryPath)),
     // In the desktop app use Chromium's network stack: it follows the system proxy settings.
     ...(process.versions.electron ? {fetchImpl:(url,options)=>require("electron").net.fetch(url,options)} : {})});
   // Desktop app: fetch the AI model in the background on its own, nobody has to start it.

@@ -21,6 +21,7 @@ const auditNames = {create:"Angelegt",edit:"Bearbeitet",port:"Anschluss angelegt
   "safety-inspection-add":"Prüfprotokoll der Sicherheitsanlage erfasst"};
 const roleNames = {admin:"Administration",editor:"Inventarbearbeitung",maintenance:"Wartung",loans:"Ausleihe",
   buyer:"Beschaffung",planner:"Planung",viewer:"Lesen"};
+const lightingEquipment = {DPK:"DMX-Dimmerpack", DMR:"DMX-Recorder", DMP:"DMX-Lichtpult", FDW:"Fader-Wing", PGW:"Programmer-Wing", PBW:"Playback-Wing"};
 const signals = ["DMX", "Strom", "Netzwerk", "Audio", "Video", "USB", "Sonstiges"];
 const count = new Intl.NumberFormat(uiLocale);
 const money = new Intl.NumberFormat(uiLocale, {style:"currency",currency:"EUR"});
@@ -362,7 +363,7 @@ export function mountInventory(container, {request, getFixtures, onContext, onPr
     const refreshPrefixes = () => {
       const custom = snapshot.customCategories.filter(entry=>entry.kind===kind.value);
       const keys = snapshot.categories[kind.value].filter(key=>!custom.some(entry=>entry.code===key)).map(key=>[key,
-        kind.value === "device" && safetyCategories[key] ? key + " · " + safetyCategories[key] : key]);
+        kind.value === "device" && (lightingEquipment[key] || safetyCategories[key]) ? key + " · " + (lightingEquipment[key] || safetyCategories[key]) : key]);
       const own = custom.map(entry=>[entry.code,entry.code+" · "+entry.name]);
       prefix.replaceChildren(...[...keys,...own].map(([key,title])=>new Option(title,key)));
       if (item) prefix.value = item.code;
@@ -388,13 +389,27 @@ export function mountInventory(container, {request, getFixtures, onContext, onPr
     ];
     if (item) fields.push(["label","Sichtbare Kennung",input("text",item.label)],["reason","Grund einer Freigabe",input("text")]);
     else fields.push(["count","Anzahl identischer Objekte",amount]);
+    if (!item) {
+      const template = select([["","Ohne Vorlage"],["botex","Botex MPX-405"],...Object.entries(lightingEquipment)]);
+      template.addEventListener("change", () => {
+        if (!template.value) return;
+        const botex = template.value === "botex", code = botex ? "DPK" : template.value;
+        kind.value = "device";
+        refreshPrefixes();
+        prefix.value = code;
+        for (const [key,value] of Object.entries({name:lightingEquipment[code],maker:botex?"Botex":"",model:botex?"MPX-405":"",signal:["DPK","DMR","DMP"].includes(code)?"DMX":""})) {
+          fields.find(([id])=>id===key)[2].value = value;
+        }
+      });
+      fields.unshift(["equipment","Lichttechnik-Vorlage",template]);
+    }
     const rigs = getFixtures();
     const references = [...new Set(rigs.filter(item=>item.profile).map(item=>JSON.stringify([item.profile,item.mode])))].map(item=>JSON.parse(item));
     const preset = select([["","Ohne bestätigtes Profil"],...references.map(parts=>[JSON.stringify(parts),parts.join(" · ")])],
       currentData.profile ? JSON.stringify([currentData.profile,currentData.mode]) : "");
     fields.push(["confirmed","Am Gerät geprüftes Profil und Modus", preset]);
     form(item ? "Objekt bearbeiten" : "Bestand erfassen", fields, values => {
-      const {confirmed,...details} = values;
+      const {confirmed,equipment,...details} = values;
       const [profile,mode] = confirmed ? JSON.parse(confirmed) : ["",""];
       write(item ? "edit" : "create",{...details,id:item?.id,version:item?.version,profile,mode});
     });

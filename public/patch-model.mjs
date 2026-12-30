@@ -88,7 +88,9 @@ export function normalizeUniverse(item) {
 }
 
 export function profileMode(fixture) {
-  return fixture.definition?.modes.find(mode => mode.id === fixture.profileRef?.modeId);
+  const modes = fixture?.definition?.modes, id = fixture?.profileRef?.modeId;
+  if (!id || !Array.isArray(modes)) return;
+  return modes.find(mode => mode?.id === id && Number.isInteger(mode.footprint) && mode.footprint > 0 && mode.footprint <= 512);
 }
 
 export function bindDefinition(fixture, definition) {
