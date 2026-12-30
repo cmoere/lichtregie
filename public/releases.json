@@ -6,6 +6,127 @@
   ],
   "versions": [
     {
+      "line": "0.49",
+      "builds": [
+        {
+          "version": "0.49.0",
+          "releaseDate": "2026-12-30",
+          "overview": {
+            "label": {
+              "de": "LUMI WebScan und Projektwissen",
+              "en": "LUMI WebScan and project knowledge"
+            },
+            "text": {
+              "de": "Vermesse Räume mit dem Handy und greife in LUMI auf gespeicherte Chats, Notizen und Dokumente zurück.",
+              "en": "Measure rooms with your phone and use saved conversations, notes and documents in LUMI."
+            }
+          },
+          "sections": {
+            "new": [
+              {
+                "label": {
+                  "de": "WebScan im WLAN",
+                  "en": "WebScan over Wi-Fi"
+                },
+                "text": {
+                  "de": "Drucke den A4-Messmarker und scanne den QR-Code. Die geführte Messung unterstützt Fotos, Videos und Teilstrecken. Nur die drei Maße gehen an den Computer.",
+                  "en": "Print the A4 marker and scan the QR code. Guided measurements support photos, video and sections. Only the three dimensions go to the computer."
+                }
+              },
+              {
+                "label": {
+                  "de": "LiDAR-Import",
+                  "en": "LiDAR import"
+                },
+                "text": {
+                  "de": "Übernimm Bauteile aus RoomPlan-JSON oder berechne Maße aus OBJ und PLY. Die Draufsicht der Punkte lässt sich als Grundriss speichern.",
+                  "en": "Import structural elements from RoomPlan JSON or calculate dimensions from OBJ and PLY. Save a top view of the points as a floor plan."
+                }
+              },
+              {
+                "label": {
+                  "de": "Chats und Gedächtnis",
+                  "en": "Chats and memory"
+                },
+                "text": {
+                  "de": "LUMI speichert Chattexte lokal pro Projekt. Suche, bearbeite und exportiere Unterhaltungen. Hinterlege eigene Notizen für Veranstaltungen, Lichtstimmungen und Fehlerlösungen.",
+                  "en": "LUMI saves chat text locally by project. Search, edit and export conversations. Keep notes on events, lighting looks and troubleshooting."
+                }
+              },
+              {
+                "label": {
+                  "de": "Wissensdatenbank",
+                  "en": "Knowledge base"
+                },
+                "text": {
+                  "de": "Speichere gelesene Dokumentseiten und finde passende Stellen mit Quellenangaben. Durchsuche auch Handbuch und Geräteprofile.",
+                  "en": "Save extracted document pages and find passages with source references. Search the handbook and fixture profiles too."
+                }
+              }
+            ],
+            "improved": [
+              {
+                "label": {
+                  "de": "Bilder gemeinsam prüfen",
+                  "en": "Review photos together"
+                },
+                "text": {
+                  "de": "Vergleiche bis zu vier Gerätefotos. Prüfe Modell, Anschlüsse, Nennwerte und DMX-Anzeige. Nutze Farben aus Fotos für Lichtentwürfe.",
+                  "en": "Compare up to four fixture photos. Check model, ports, ratings and DMX display. Use image colours for lighting drafts."
+                }
+              },
+              {
+                "label": {
+                  "de": "LUMI verschieben",
+                  "en": "Move LUMI"
+                },
+                "text": {
+                  "de": "Löse LUMI aus der Seitenleiste und verschiebe das Panel im Programmfenster. Die Modellanzeige führt zu den KI-Einstellungen.",
+                  "en": "Undock LUMI and move the panel within the app window. Use the model indicator to open AI settings."
+                }
+              }
+            ],
+            "fixed": [
+              {
+                "label": {
+                  "de": "Projektwechsel",
+                  "en": "Switching projects"
+                },
+                "text": {
+                  "de": "Die Chatleiste prüft beim Wechsel, ob die letzte Nachricht noch verfügbar ist.",
+                  "en": "The chat toolbar checks that the last message is still available after a project switch."
+                }
+              }
+            ],
+            "known": [
+              {
+                "label": {
+                  "de": "Messungen und Erkennung prüfen",
+                  "en": "Check measurements and recognition"
+                },
+                "text": {
+                  "de": "WebScan schätzt Maße mit einem Marker auf derselben Ebene. Der Browser greift nicht direkt auf LiDAR zu. Prüfe Maße und Geräteangaben vor der Übernahme.",
+                  "en": "WebScan estimates dimensions using a marker in the same plane. The browser has no direct LiDAR access. Verify measurements and fixture details before applying."
+                }
+              }
+            ],
+            "practice": [
+              {
+                "label": {
+                  "de": "WebScan starten",
+                  "en": "Start WebScan"
+                },
+                "text": {
+                  "de": "Wähle unter Bühne und Kabel zuerst Bearbeiten, dann Orte & Fotos und LUMI WebScan. Drucke den Marker bei 100 % und prüfe die Kontrolllinie.",
+                  "en": "In the stage and cabling view choose Edit, Venues & photos and LUMI WebScan. Print at 100% and check the reference line."
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
       "line": "0.48",
       "builds": [
         {
