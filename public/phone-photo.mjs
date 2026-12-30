@@ -21,13 +21,16 @@ const button = (label, run, className = "") => {
 };
 
 /** Opens the QR code dialog. Resolves with a File, or null when it was closed. */
-export function takePhonePhoto(kind = "photo") {
+export function takePhonePhoto(kind = "photo") { return phoneTransfer(kind,false); }
+/** The WebScan page only returns validated dimensions, never a photo. */
+export function takeWebScan() { return phoneTransfer("webscan",true); }
+function phoneTransfer(kind,scan) {
   const dialog = el("dialog", "", "pgb-phone-dialog");
   const status = el("p");
   status.setAttribute("role", "status");
   const code = el("div", "", "pgb-phone-code");
   const actions = el("div", "", "lp-dialog-actions");
-  const title = el("h2", "Mit Handy aufnehmen");
+  const title = el("h2", scan?"LUMI WebScan":"Mit Handy aufnehmen");
   title.id = "pgb-phone-title";
   dialog.setAttribute("aria-labelledby", title.id);
   const connection = el("div");
@@ -58,7 +61,7 @@ export function takePhonePhoto(kind = "photo") {
       status.textContent = "QR-Code wird erstellt …";
       try {
         if (!choice) {
-          choice = await linkWay(settings.request, begin);
+          choice = await linkWay(settings.request, begin, scan);
           connection.replaceChildren(choice.element);
         }
         if (closed || mine !== round) return;
@@ -67,7 +70,7 @@ export function takePhonePhoto(kind = "photo") {
         current = link;
         const image = Object.assign(new Image(320, 320), {src: link.image, alt: localize("QR-Code für das Handy")});
         code.append(image, choice.hint(link));
-        status.textContent = "Scanne den Code mit der Handy-Kamera und nimm das Foto auf. Es erscheint danach hier am PC. Der Code gilt zehn Minuten und nur einmal.";
+        status.textContent = scan ? localize("Scanne den QR-Code im selben WLAN. Der Link gilt einmalig für 30 Minuten. Nur Maße werden übertragen.") : "Scanne den Code mit der Handy-Kamera und nimm das Foto auf. Es erscheint danach hier am PC. Der Code gilt zehn Minuten und nur einmal.";
         poll();
       } catch (error) {
         if (closed || mine !== round) return;
@@ -85,12 +88,13 @@ export function takePhonePhoto(kind = "photo") {
           const answer = await settings.request("status", {id: asked.id});
           if (closed || current !== asked) return;
           if (answer.state === "done") {
+            if(scan) return finish(answer.room);
             const bytes = Uint8Array.from(atob(answer.data), char => char.charCodeAt(0));
             return finish(new File([bytes], `Handyfoto-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.jpg`, {type: "image/jpeg"}));
           }
           if (answer.opened && status.dataset.opened !== asked.id) {
             status.dataset.opened = asked.id;
-            status.textContent = "Das Handy ist verbunden. Nimm jetzt dort das Foto auf und tippe auf „An den PC senden“.";
+            status.textContent = scan ? localize("Verbunden. Folge der Messanleitung auf dem Mobilgerät.") : "Das Handy ist verbunden. Nimm jetzt dort das Foto auf und tippe auf „An den PC senden“.";
           }
           if (answer.state !== "waiting") {
             current = null;

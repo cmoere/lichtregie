@@ -260,3 +260,12 @@
 @media (prefers-reduced-motion:reduce) { .pgb-stage-wait > i { animation-duration:2.4s; } }
 
 #lps .pgb-venue-actions { display:flex; flex-wrap:wrap; gap:8px; margin-block:8px 14px; }
+
+#lps .ws-dialog.lp-local-dialog { width:min(600px,94vw); }
+#lps .ws-dialog :is(h2,p) { margin:0; }
+#lps .ws-dialog section:not([hidden]) { display:grid; gap:12px; }
+#lps .ws-dialog canvas { width:100%; border-radius:9px; }
+#lps .ws-dialog .ws-fields:not([hidden]) { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
+#lps .ws-dialog label.ws-choice { display:flex; align-items:center; gap:8px; }
+#lps .ws-dialog small { color:var(--secondary); }
+#lps .ws-dialog [hidden] { display:none !important; }

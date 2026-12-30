@@ -10,6 +10,7 @@ import {nameWheels,namesLost} from "./wheel-colors.mjs";
 import {assertSafeProfiles, assertShowFixture, identifyDimmer, incidentFixturePatch,outputUniverseLevels,previewUniverseLevels} from "./universe-output.mjs";
 import {normalizeRoomLight, roomLightModes} from "./room-light.mjs";
 import {mountFixtureLibrary} from "./fixture-library.mjs";
+import {openWebScan} from "./webscan-dialog.mjs";
 import {attachPhonePhoto,configurePhonePhoto} from "./phone-photo.mjs";
 import {createAiHelper} from "./ai-helper.mjs";
 import {createLearning,learnKey} from "./ai-learn.mjs";
@@ -4245,6 +4246,18 @@ async function compressPlanImage(file) {
   }
   throw Error("Das Bild lässt sich nicht klein genug speichern.");
 }
+function startWebScan(){
+  if(state.locked)return status("Das ist eine Vorlage. Lege zuerst eine Kopie an, dann kannst du sie ändern.","warning");
+  const project=state;
+  openWebScan({hasWalls:state.overlays.some(item=>item.kind==="wall"),apply:({size,objects,outerWalls,background})=>{
+    if(state!==project) throw Error(localize("Das Projekt wurde gewechselt."));
+    if(outerWalls){
+      for(const cy of [0,size.depth]) objects.push({kind:"wall",w:size.width,d:.12,cx:size.width/2,cy});
+      for(const cx of [0,size.width]) objects.push({kind:"wall",w:.12,d:size.depth,cx,cy:size.depth/2});
+    }
+    applyFloorPlan({size,background,outerWalls:false,objects:objects.map(o=>({...o,name:localize(objectKinds[o.kind].label)}))});
+  }});
+}
 function openVenues() {
   const key="pgb-light-venues-v1";
   let venues;
@@ -4285,7 +4298,7 @@ function openVenues() {
     const start=action=>()=>{dialog.close();action();};
     const tools=document.createElement("div");
     tools.className="pgb-venue-actions";
-    tools.append(button("Maße & Vorlagen",start(openRoomSettings)),
+    tools.append(button("LUMI WebScan",start(startWebScan)),button("Maße & Vorlagen",start(openRoomSettings)),
       button("Grundriss fotografieren",start(()=>field("ai-floorplan").click())),
       button("Bühnenfoto mit LUMI",start(()=>void aiHelper.stagePhoto())));
     queueMicrotask(()=>dialog.querySelector("h2")?.after(tools));
@@ -4467,7 +4480,7 @@ function applyFloorPlan({size,background,outerWalls,objects}) {
   const room=normalizeRoom(state.room);
   const added=objects.map(item=>objectFromMeters(item,room)).filter(Boolean);
   state.overlays.push(...outer,...added);
-  if (background.length<=2_000_000) state.room={...room,background:{src:background,opacity:0.35}};
+  if (background && background.length<=2_000_000) state.room={...room,background:{src:background,opacity:0.35}};
   roomSelection=null;
   roomKeys=[];
   setStageMode("2d");
@@ -4619,6 +4632,7 @@ aiHelper=createAiHelper(root,{
   addDevices:options=>addProfileDevices({...options,automatic:true,start:1}),
   now:id=>{ const output=stageViewOutputs().outputs.get(id); return output ? {level:output.level,color:output.color} : null; },
   openScene:text=>openSceneDraft(text),openCheck:()=>void aiDialogs.openCheck({findings:checkProject(state),open:openCheckResult}),openHelp,
+  webScan:()=>{ showView("stage"); startWebScan(); },
   openVenues:()=>{ showView("stage"); openVenues(); },
   storedFixtures:()=>lightkeyWorkspace.storedFixtures(),
   openStorage:()=>lightkeyWorkspace.openStorage(),

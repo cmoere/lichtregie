@@ -9396,5 +9396,9 @@
   "Kapelle · 8 × 15 m": "Chapel · 8 × 15 m",
   "Gemeindesaal · 12 × 18 m": "Community hall · 12 × 18 m",
   "Konzertsaal · 20 × 32 m": "Concert hall · 20 × 32 m",
-  "Kleine Bühne · 8 × 6 m": "Small stage · 8 × 6 m"
+  "Kleine Bühne · 8 × 6 m": "Small stage · 8 × 6 m",
+  "Keine WLAN-Adresse gefunden.": "No Wi-Fi address found.",
+  "Scanne den QR-Code im selben WLAN. Der Link gilt einmalig für 30 Minuten. Nur Maße werden übertragen.": "Scan the QR code on the same Wi-Fi. This single-use link lasts 30 minutes. Only measurements are transferred.",
+  "Verbunden. Folge der Messanleitung auf dem Mobilgerät.": "Connected. Follow the measuring instructions on your mobile device.",
+  "Drucke den A4-Messmarker bei 100 % und prüfe die Außenkante. Scanne den QR-Code im WLAN. Lege den Marker für Bodenmaße auf den Boden und für die Höhe an die Wand. Prüfe jede Schätzung. Auch externe LiDAR-Dateien kannst du öffnen.": "Print the A4 marker at 100% and check the outer edge. Scan the QR code on Wi-Fi. Place the marker on the floor for floor dimensions or on the wall for height. Check each estimate. You can also import external LiDAR files."
 }

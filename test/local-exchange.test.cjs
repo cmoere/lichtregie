@@ -69,7 +69,7 @@ test("Foto im selben WLAN: ohne Anmeldung, genau einmal, danach ist der Link tot
   assert.equal((await photos.run("status", {id: link.id})).state, "closed");
 });
 
-test("fremde Zugriffe im WLAN erreichen nichts außer den beiden Seiten", async t => {
+test("fremde Zugriffe im WLAN erreichen nichts außer den Freigabeseiten", async t => {
   const {photos} = setup(t);
   const link = await photos.run("start", {kind: "plan", via: "wlan", address: "127.0.0.1"});
   const {origin, auth} = parts(link.url);
@@ -142,4 +142,18 @@ test("die Seiten für das WLAN entsprechen dem Quelltext (npm run local-pages)",
   // Git may check files out with other line ends on Windows.
   const text = data => data.toString("utf8").replace(/\r\n/g, "\n");
   for (const [name, data] of await localPages()) assert.ok(text(readFileSync(join(__dirname, "..", "public", "handy", name))) === text(data), `${name} ist veraltet`);
+});
+
+test("WebScan: WLAN, nur gültige Maße und einmalige Rückgabe",async t=>{
+  const {photos}=setup(t);
+  await assert.rejects(photos.run("start",{kind:"webscan",via:"online"}),/WLAN/);
+  const link=await photos.run("start",{kind:"webscan",via:"wlan",address:"127.0.0.1"});
+  const {origin,auth,token}=parts(link.url),phone=await sealed(token);
+  for(const path of ["/webscan/","/assets/webscan.js","/assets/webscan.css"])assert.equal((await ask(origin+path)).status,200);
+  const send=async value=>ask(origin+"/api/submit",{method:"POST",headers:{...auth,Origin:origin},body:await phone.seal(JSON.stringify(value))});
+  assert.equal((await send({height:-3})).status,400);
+  const room={width:12,depth:15,height:5};
+  assert.equal((await send({...room,extra:true})).status,200);
+  assert.deepEqual(await photos.run("status",{id:link.id}),{state:"done",room});
+  assert.equal((await send(room)).status,401);
 });

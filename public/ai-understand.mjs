@@ -52,6 +52,7 @@ export function understand(whole, facts, context = {}) {
   const text = withDigits(plain(sentence)).replace(/^lumi[,!: ]+/, "");
   if (!text) return {intent: null};
   if (/\b(lager|eingelagert\w*|storage|stored fixtures)\b/.test(text) && !/\b(inventar|inventory|kabel|cable)\b/.test(text)) return {intent:"storage"};
+  if (/web[ -]?scan|raum vermessen|raumvermessung|messmarker|lidar|measure (a |the )?room/.test(text)) return {intent:"webscan"};
   if (/raum (einrichten|anlegen|hinzufugen|speichern)|ort (anlegen|speichern|hinzufugen)|buhnenfoto|grundriss fotografieren|save venue|set up (a )?room|stage photo/.test(text)) return {intent:"venues"};
   if (/dimmer[ -]?pack|mpx[ -]?405|dmx[ -]?(recorder|lichtpult|console)|(?:fader|programmer|playback)[ -]?wing/.test(text)) return {intent:"equipment"};
   if (/bilderkennung|typenschild|foto.*erkenn|image recognition|read.*nameplate/.test(text)) return {intent:"photoTips"};

@@ -1,0 +1,6 @@
+*{box-sizing:border-box}body{margin:0;background:#10161e;color:#edf5ff;font:16px/1.45 system-ui,sans-serif}
+main{max-width:680px;margin:auto;padding:20px 16px 48px}header{font-weight:750;font-size:21px;border-bottom:1px solid #354050;padding-bottom:14px}strong,#tip{color:#7ee6d7}header span{float:right;font-size:13px;border:1px solid #41847a;color:#7ee6d7;padding:4px 10px;border-radius:20px}
+h1{font-size:23px;margin:18px 0 6px}p{margin:10px 0 14px}button,input{color:inherit;background:#253549;border:1px solid #475972;font:inherit;border-radius:10px;padding:11px;min-height:46px;max-width:100%}button{cursor:pointer;flex:1}button:disabled{opacity:.55}button:active{background:#304d64}
+input{display:block;width:100%;margin:5px 0 12px;background:#16222f}input[hidden]{display:none}
+nav,#tools,#parttools,#edit>div,#values{display:flex;gap:7px;margin:12px 0}nav button{padding:7px 3px;font-size:14px}nav button[aria-current=true],.primary{background:#7ee6d7;color:#091c24;font-weight:650}#values{flex-direction:column}.primary{width:100%}details{margin:14px 0;color:#7ee6d7}#method{color:#d8e4ed}#tools{flex-wrap:wrap}#tools button{padding:10px 6px;font-size:15px}
+canvas{display:block;width:100%;touch-action:none;border-radius:10px;box-shadow:0 0 0 1px #556477}footer,label{display:block;font-size:14px;color:#b8c6d6;margin-top:16px}#status{color:#ffc977}

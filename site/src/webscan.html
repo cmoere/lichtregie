@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="de"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex">
+<title>LUMI WebScan</title><link rel="stylesheet" href="../assets/webscan.css">
+<script type="module" src="../assets/webscan.js"></script></head>
+<body><main>
+<header>✦ LUMI <strong>WebScan</strong> <span>WLAN</span></header>
+<p id="status" role="status">…</p>
+<section hidden id="scan">
+<nav></nav><h1></h1><p id="guide"></p>
+<div id="tools"><button id="photo"></button><button id="video"></button><button id="gallery"></button></div>
+<input type="file" accept="image/*" capture="environment" hidden id="camera">
+<input type="file" accept="video/*" capture="environment" hidden id="record">
+<input type="file" accept="image/*,video/*" hidden id="files">
+<div hidden id="edit">
+<label id="size"></label><input id="side" type="number" min="1" max="200" value="180" inputmode="decimal">
+<p id="tip" aria-live="polite"></p>
+<canvas></canvas><div><button id="undo"></button><button id="reset"></button></div>
+</div>
+<label id="entry"></label><input id="meters" type="number" min="2" step="0.01" inputmode="decimal">
+<details id="parts"><summary></summary><p id="method"></p>
+<p id="sum"></p><div id="parttools"><button id="add"></button><button id="clear"></button></div></details>
+<button id="next" class="primary"></button>
+</section>
+<section hidden id="review"><h1></h1><div id="values"></div><button id="send" class="primary"></button></section>
+<footer></footer>
+</main></body></html>
