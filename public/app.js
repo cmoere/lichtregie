@@ -83,7 +83,7 @@ import {groupPoints,lightkeyPosition} from "./group-aim.mjs";
 import {fixtureOptics} from "./fixture-optics.mjs";
 import {detailedOutput,frameOutput,repairScenes,scenePlanExport} from "./scene-plan.mjs";
 import {versionChoice} from "./object-versions.mjs";
-import {objectKinds,mainKindIds,mainKind,kindVersions,otherVersion,objectGroups,objectMeters,objectFromMeters,createObject,interfaceRouteObjects,normalizeObject,normalizeRoom,resizeRoom,roomTemplates,buildRoomTemplate,searchRoomObjects} from "./room-model.mjs";
+import {objectKinds,mainKindIds,mainKind,kindVersions,otherVersion,objectGroups,objectMeters,objectFromMeters,createObject,interfaceRouteObjects,normalizeObject,normalizeRoom,resizeRoom,venueLayout,roomTemplates,buildRoomTemplate,searchRoomObjects} from "./room-model.mjs";
 import {stageShareUrl} from "./stage-share.mjs";
 import {dailyTestDuration,dailyTestFrames,dailyTestPhase,dailyTestPlan} from "./daily-light-test.mjs";
 import {collectTestFrame,dailyPhaseLabels,makeTestReport,testReportTitle} from "./daily-test-report.mjs";
@@ -4245,6 +4245,63 @@ async function compressPlanImage(file) {
   }
   throw Error("Das Bild lässt sich nicht klein genug speichern.");
 }
+function openVenues() {
+  const key="pgb-light-venues-v1";
+  let venues;
+  try {
+    venues=JSON.parse(localStorage.getItem(key) || "[]");
+    if (!Array.isArray(venues) || venues.some(v=>!v?.room || !Array.isArray(v.overlays) || typeof v.name!=="string")) throw Error();
+  } catch { return status("Gespeicherte Orte konnten nicht gelesen werden.","warning"); }
+  const options=venues.map((v,i)=>[String(i),v.name+" · "+v.room.width+" × "+v.room.depth+" m"]);
+  const fields=showForm("Orte & Fotos",[
+    ["mode","Aktion","new",[["new","Aktuellen Ort speichern"],...(venues.length?[["load","Ort übernehmen"],["remove","Gespeicherten Ort löschen"]]:[])]],
+    ["venueName","Name des Ortes","",{maxLength:64}],
+    ["venue","Gespeicherte Orte",options[0]?.[0] ?? "",options]
+  ],async values=>{
+    const index=Number(values.venue), name=values.venueName.trim();
+    if (values.mode==="load") {
+      if (state.locked) throw Error(localize("Das ist eine Vorlage. Lege zuerst eine Kopie an, dann kannst du sie ändern."));
+      if (!await ask("Raumobjekte und Grundriss ersetzen? Kabel zu entfernten Objekten entfallen. Geräte und DMX-Adressen bleiben erhalten.","Ort übernehmen")) return false;
+      const layout=venueLayout(venues[index]);
+      rememberRoom();
+      resizeRoom(state,layout.room);
+      state.room=layout.room;
+      state.overlays=layout.overlays;
+      roomKeys=[]; roomSelection=null;
+      roomChanged();
+      return;
+    }
+    if (values.mode==="remove") {
+      if (!await ask("Diesen gespeicherten Ort löschen? Das Projekt bleibt erhalten.","Löschen")) return false;
+      venues.splice(index,1);
+    } else {
+      if (!name || venues.some(v=>v.name.toLowerCase()===name.toLowerCase())) throw Error(localize("Wähle einen freien Namen für den Ort."));
+      venues.push({name,...venueLayout(state)});
+    }
+    try { localStorage.setItem(key,JSON.stringify(venues)); }
+    catch { throw Error(localize("Ort konnte nicht gespeichert werden.")); }
+    status(values.mode==="remove"?"Ort gelöscht.":"Ort gespeichert.");
+  },({dialog,actions})=>{
+    const start=action=>()=>{dialog.close();action();};
+    const tools=document.createElement("div");
+    tools.className="pgb-venue-actions";
+    tools.append(button("Maße & Vorlagen",start(openRoomSettings)),
+      button("Grundriss fotografieren",start(()=>field("ai-floorplan").click())),
+      button("Bühnenfoto mit LUMI",start(()=>void aiHelper.stagePhoto())));
+    queueMicrotask(()=>dialog.querySelector("h2")?.after(tools));
+  });
+  const hint=document.createElement("p");
+  hint.textContent=localize("Orte speichern Maße und Raumobjekte auf diesem Computer. Fotos bleiben im Projekt. Prüfe die Maße vor Ort.");
+  fields.mode.closest("label").before(hint);
+  const sync=()=>{
+    fields.venueName.closest("label").hidden=fields.mode.value!=="new";
+    fields.venue.closest("label").hidden=fields.mode.value==="new";
+  };
+  fields.mode.addEventListener("change",sync);
+  sync();
+}
+field("venues").addEventListener("click",openVenues);
+
 function openRoomSettings() {
   if (state.locked) return status("Das ist eine Vorlage. Lege zuerst eine Kopie an, dann kannst du sie ändern.","warning");
   const room=normalizeRoom(state.room);
@@ -4296,6 +4353,18 @@ function openRoomSettings() {
   });
   form.template.form.insertBefore(note,form.template.form.querySelector("[role=alert]"));
   form.template.form.append(file);
+  const quick=document.createElement("div");
+  quick.className="pgb-venue-actions";
+  for (const [label,template,width,depth,height,chancel] of [
+    ["Kapelle","church",8,15,5,3],["Gemeindesaal","hall",12,18,4,4],
+    ["Konzertsaal","hall",20,32,8,7],["Kleine Bühne","stage",8,6,4,4]
+  ]) quick.append(button(label+" · "+width+" × "+depth+" m",()=>{
+    form.template.value=template;
+    form.template.dispatchEvent(new Event("change"));
+    for (const [key,value] of Object.entries({width,depth,height,chancel,aisle:1.4,balcony:0,pillars:0,chancelHeight:template==="church" ? 0.45 : 0.6})) form[key].value=value;
+    form.replace.checked=!state.overlays.length;
+  }));
+  form.template.closest("label").before(quick);
   const sync=()=>{
     const church=form.template.value==="church";
     for (const key of ["aisle","balcony","pillars"]) form[key].closest("label").hidden=!church && !(key==="aisle" && form.template.value==="hall");
@@ -4550,6 +4619,7 @@ aiHelper=createAiHelper(root,{
   addDevices:options=>addProfileDevices({...options,automatic:true,start:1}),
   now:id=>{ const output=stageViewOutputs().outputs.get(id); return output ? {level:output.level,color:output.color} : null; },
   openScene:text=>openSceneDraft(text),openCheck:()=>void aiDialogs.openCheck({findings:checkProject(state),open:openCheckResult}),openHelp,
+  openVenues:()=>{ showView("stage"); openVenues(); },
   storedFixtures:()=>lightkeyWorkspace.storedFixtures(),
   openStorage:()=>lightkeyWorkspace.openStorage(),
   openSettings:()=>openSettings("ai"),openDevicePhoto:()=>field("ai-device").click(),openLibrary:search=>library.open(search ? {page:"library",search} : {page:"add"}),

@@ -21,6 +21,7 @@ const auditNames = {create:"Angelegt",edit:"Bearbeitet",port:"Anschluss angelegt
   "safety-inspection-add":"Prüfprotokoll der Sicherheitsanlage erfasst"};
 const roleNames = {admin:"Administration",editor:"Inventarbearbeitung",maintenance:"Wartung",loans:"Ausleihe",
   buyer:"Beschaffung",planner:"Planung",viewer:"Lesen"};
+import {addBrand} from "./brand-assets.mjs";
 const lightingEquipment = {DPK:"DMX-Dimmerpack", DMR:"DMX-Recorder", DMP:"DMX-Lichtpult", FDW:"Fader-Wing", PGW:"Programmer-Wing", PBW:"Playback-Wing"};
 const signals = ["DMX", "Strom", "Netzwerk", "Audio", "Video", "USB", "Sonstiges"];
 const count = new Intl.NumberFormat(uiLocale);
@@ -334,7 +335,7 @@ export function mountInventory(container, {request, getFixtures, onContext, onPr
       summary.textContent = count.format(rows.length) + " Objekte · " + cables.length + " Kabel · " + count.format(meters.reduce((a,b)=>a+b,0))
         + " m erfasst · " + (prices.length ? money.format(prices.reduce((a,b)=>a+b,0)) : "kein Inventarwert erfasst");
       items.replaceChildren(rows.length ? table(["Kennung","Name","Standort","Status",""],rows.map(item =>
-        [item.label + (item.inventory ? " · " + item.inventory : ""),item.data.name,assetName(stored(item.place)),stateNames[item.status],
+        [item.label + (item.inventory ? " · " + item.inventory : ""),addBrand(element("span",item.data.name),item.data.maker),assetName(stored(item.place)),stateNames[item.status],
           button("Details",()=>objectDetail(item))])) : element("p","Für diese Auswahl sind keine Bestandsdaten erfasst."));
     };
     criterion.addEventListener("input", update);
@@ -417,7 +418,7 @@ export function mountInventory(container, {request, getFixtures, onContext, onPr
 
   function objectDetail(item) {
     const section = element("section");
-    const heading = element("h3",assetName(item));
+    const heading = addBrand(element("h3",assetName(item)),item.data.maker);
     const note = element("p",[
       item.inventory, "ID " + item.id, item.data.maker, item.data.model, item.data.serial,
       item.data.historicCategory ? "Historisches Kürzel · " + item.data.historicCategory : "",

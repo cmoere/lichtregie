@@ -693,6 +693,7 @@ export function createAiHelper(root, host) {
       box.append(raw("p", names.length ? localize("Im Lager") + " (" + names.length + ") · " + names.slice(0,8).join(", ") + (names.length>8?" …":"") : localize("Lager ist leer")),
         chips([...(names.length ? [["Lager öffnen", () => host.openStorage()]] : []), ["Hilfe", () => host.openHelp("lager")]]));
     },
+    venues: () => reply("Unter „Orte & Fotos“ kannst du einen Ort speichern oder einen Grundriss fotografieren. Auf einem Bühnenfoto suche ich nach Objekten. Prüfe meine Vorschläge und miss Breite, Länge und Höhe vor Ort.",chips([["Orte & Fotos",()=>host.openVenues()],["Bühnenfoto mit LUMI",()=>void picture("stage")]])),
     equipment: () => reply("Beim Botex MPX-405 im Empfangsmodus braucht Separate vier DMX-Adressen, Parallel nur eine. Ab Adresse 10 sind das 10 bis 13 oder nur 10. Recorder, Lichtpulte und Wings findest du als Vorlagen im Inventar und im Raumplan.", chips([["Botex MPX-405",()=>host.openLibrary("MPX-405")],["DMX-Dimmerpack",()=>host.openLibrary("Dimmerpack")],["Inventar",()=>host.openHelp("inventar")]])),
     photoTips: () => reply("Fotografiere das Typenschild gerade und ohne Blitz. Fülle das Bild mit Modell und Hersteller. Prüfe Adresse und Modus am Display, bevor du das Profil übernimmst.", link("Gerät per Foto prüfen",()=>host.openDevicePhoto())),
     tiers: () => reply("In den KI-Einstellungen findest du die Hardwareempfehlung für Basic, Standard und Pro. Wähle eine kleinere Stufe, wenn dein Rechner zu langsam reagiert.", link("Einstellungen",()=>host.openSettings())),
@@ -1039,6 +1040,7 @@ export function createAiHelper(root, host) {
   panel.addEventListener("keydown", event => { event.stopPropagation(); if (event.key === "Escape") { event.preventDefault(); if (job) stop(); else hide(); } });
   function hide() { if (panel.hidden) return; panel.hidden = true; root.dataset.helper = "false"; api.onToggle?.(false); opener?.focus?.({preventScroll: true}); opener = null; }
   const api = {
+    stagePhoto() { api.open(); return picture("stage"); },
     open(text = "") { opener ??= document.activeElement; if (!feed.childElementCount) welcome(); else if (panel.hidden && greeted && feed.children.length === 1 && feed.firstElementChild === greeted) { feed.replaceChildren(); welcome(); } panel.hidden = false; root.dataset.helper = "true"; api.onToggle?.(true); if (text) void handle(text); input.focus({preventScroll: true}); scroll(); },
     toggle() { if (panel.hidden) api.open(); else hide(); },
     close: hide, get shown() { return !panel.hidden; },

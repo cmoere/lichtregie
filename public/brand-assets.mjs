@@ -5,21 +5,42 @@ const variants = [["color","Farbversion"],["monochrome","Monochrom"],["light","F
 const validUrl = value => /^https?:\/\//i.test(value) && !new URL(value).username && !new URL(value).password;
 const pictures = ["image/png","image/webp","image/svg+xml"];
 
+const brandKey = value => String(value ?? "").toLowerCase().replace(/[^a-z0-9]/g,"");
+const bundled = new Map(["adj","akg","allen_heath","american_dj","behringer","bose","botex","cameo","chauvet_dj","chauvet_professional","dbx","dpa","elation","enttec","etc","eurolite","godox","harley_benton","jbl","korg","ld_systems","martin","ma_lighting","neutrik","pioneer_dj","prolyte","robe","roland","sennheiser","showtec","shure","soundcraft","stairville","varytec","yamaha","zoom"].map(id=>[brandKey(id),id]));
+for (const [alias,id] of [["martinprofessional","martin"],["robelighting","robe"],["elationprofessional","elation"],["etcconnect","etc"]]) bundled.set(alias,id);
+
+export function addBrand(node,maker) {
+  const logo=brandLogo(maker);
+  if (logo) {
+    const img=Object.assign(new Image(),{src:logo.url,alt:"",title:maker,loading:"lazy",className:"pgb-brand"});
+    img.addEventListener("error",()=>img.remove(),{once:true});
+    node.prepend(img);
+  }
+  return node;
+}
+
+let lastData, cached;
 function read() {
   try {
-    const data = JSON.parse(localStorage.getItem(key)) || {};
-    return Object.assign(Object.create(null),Object.fromEntries(Object.entries(data).filter(([,entry])=>entry && typeof entry==="object")));
+    const raw=localStorage.getItem(key);
+    if (raw===lastData && cached) return {...cached};
+    const data = JSON.parse(raw) || {};
+    lastData=raw;
+    cached = Object.assign(Object.create(null),Object.fromEntries(Object.entries(data).filter(([,entry])=>entry && typeof entry==="object")));
+    return {...cached};
   } catch { return Object.create(null); }
 }
 function imageData(entry) {
   return typeof entry?.url === "string" && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(entry.url) ? entry : null;
 }
 export function brandLogo(maker, appearance) {
-  const versions = read()[String(maker ?? "").trim()];
-  if (!versions) return null;
+  const entries = read(), name = String(maker ?? "").trim(), id=bundled.get(brandKey(name));
+  const versions = entries[name] || entries[Object.keys(entries).find(item=>item.toLowerCase()===name.toLowerCase())];
+  const fallback=id ? {url:"/brands/"+id+".gif",source:"https://images.static-thomann.de/pics/herstlogos/"+id+".gif"} : null;
+  if (!versions) return fallback;
   const mode = appearance || document.documentElement.dataset.appearance;
   const dark = ["dark","night"].includes(mode) || (mode !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
-  return imageData(versions[dark?"dark":"light"]) || imageData(versions.color) || imageData(versions.monochrome) || imageData(versions[dark?"light":"dark"]);
+  return imageData(versions[dark?"dark":"light"]) || imageData(versions.color) || imageData(versions.monochrome) || imageData(versions[dark?"light":"dark"]) || fallback;
 }
 async function rasterize(file) {
   if (!file || !pictures.includes(file.type) || file.size > 2 * 1024 * 1024) throw Error("Wähle ein PNG-, WebP- oder SVG-Logo bis 2 MB.");

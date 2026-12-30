@@ -258,3 +258,5 @@
 .pgb-stage-wait > i { width:20px; height:20px; border:2.5px solid #ffffff4d; border-top-color:#fff; border-radius:50%; animation:pgb-stage-turn .8s linear infinite; }
 @keyframes pgb-stage-turn { to { rotate:360deg; } }
 @media (prefers-reduced-motion:reduce) { .pgb-stage-wait > i { animation-duration:2.4s; } }
+
+#lps .pgb-venue-actions { display:flex; flex-wrap:wrap; gap:8px; margin-block:8px 14px; }

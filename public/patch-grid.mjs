@@ -6,6 +6,7 @@ import {fixtureTypes, functionNames} from "./profile-model.mjs";
 import {mountTechnicalTable, printTechnicalSheet} from "./technical-table.mjs";
 
 /** A profile that is dragged from the list of devices. */
+import {addBrand} from "./brand-assets.mjs";
 const profileType = "application/x-pgb-profile";
 const validAddress = value => Number.isInteger(value) && value >= 1 && value <= addressCount;
 const fixtureNames = fixture => [fixture.shortName, fixture.name].filter(Boolean).join(" · ");
@@ -538,7 +539,7 @@ export function mountPatchGrid(container, callbacks = {}) {
       trigger.draggable = Boolean(device.start) && !state.locked;
       trigger.style.setProperty("--pg-color", color);
       const names = node(document, "span", "pg-fixture-names");
-      names.append(node(document, "strong", "", fixture.name));
+      names.append(addBrand(node(document, "strong", "", fixture.name),fixture.profileManufacturer));
       const details = [fixture.shortName, profileName(fixture), fixture.modeName || fixture.modeId, locationName(fixture), ...fixtureGroups(fixture)].filter(Boolean);
       if (details.length) names.append(node(document, "small", "", details.join(" · ")));
       const range = addressRanges(addresses) || "Ungepatcht";

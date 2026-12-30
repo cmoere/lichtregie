@@ -133,6 +133,7 @@ const publicFiles = new Map([
   ["/fixture-catalogue-data.json", ["fixture-catalogue-data.json", "application/json; charset=utf-8"]],
   ...scripts.map(name => [`/${name}.mjs`, [`${name}.mjs`, "text/javascript; charset=utf-8"]]),
   ...styles.map(name => [`/${name}.css`, [`${name}.css`, "text/css; charset=utf-8"]]),
+  ...["adj","akg","allen_heath","american_dj","behringer","bose","botex","cameo","chauvet_dj","chauvet_professional","dbx","dpa","elation","enttec","etc","eurolite","godox","harley_benton","jbl","korg","ld_systems","martin","ma_lighting","neutrik","pioneer_dj","prolyte","robe","roland","sennheiser","showtec","shure","soundcraft","stairville","varytec","yamaha","zoom"].map(name=>["/brands/"+name+".gif",["brands/"+name+".gif","image/gif"]]),
   ["/gemeinde.png", ["gemeinde.png", "image/png"]],
   ["/service-stage.json", ["service-stage.json", "application/json; charset=utf-8"]],
   ["/demo-geraete.json", ["demo-geraete.json", "application/json; charset=utf-8"]],

@@ -47,7 +47,7 @@ export function inspectedDevices(fixtures, snapshot, installation, edit) {
   const logoSource = link("Logoquelle öffnen",logo?.source);
   return {
     title:single?.name || `${fixtures.length} Geräte ausgewählt`,
-    type,image:single?.definition?.imageUrl || logo?.url,edit,deviceId:single?.id,
+    type,image:logo?.url || single?.definition?.imageUrl,edit,deviceId:single?.id,
     safetyTopics:[...new Set(fixtures.flatMap(deviceSafetyTopicIds))],
     sections:[
       ["Gerät",[

@@ -35,3 +35,23 @@ test("OCR wiederholt keine Treffer und prüft vor erneutem Lesen die Ausgabe",as
   assert.equal(calls,1);
   await assert.rejects(readPhotoText({},async()=>({text:""}),()=>{if(++calls===3)throw Error("live");}),/live/);
 });
+
+import {venueLayout,createObject} from "../public/room-model.mjs";
+import {brandLogo} from "../public/brand-assets.mjs";
+import {existsSync} from "node:fs";
+test("Orte behalten Maße und Objekte ohne Bilder und Kabelverweise",()=>{
+  const room={width:12,height:5,depth:20,background:{src:"data:image/png;base64,ABCD"}};
+  const item={...createObject("cameraTripod",room),id:"example"};
+  const layout=venueLayout({room,overlays:[item,null]});
+  assert.equal(layout.room.background,undefined);
+  assert.equal(layout.overlays.length,1);
+  assert.equal(layout.overlays[0].kind,"cameraTripod");
+  assert.equal(layout.overlays[0].id,undefined);
+  assert.equal(item.id,"example");
+  assert.deepEqual(venueLayout(layout),layout);
+  assert.equal(understand("Wie kann ich einen Raum hinzufügen?",{}).intent,"venues");
+});
+test("Herstellerlogos sind offline und unabhängig von der Schreibweise",()=>{
+  for(const name of ["Chauvet DJ","botex","CAMEO","Stairville","MA Lighting"])assert.ok(existsSync(new URL("../public"+brandLogo(name).url,import.meta.url)));
+  assert.equal(brandLogo("Unbekannt"),null);
+});

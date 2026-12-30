@@ -1,3 +1,4 @@
+import {addBrand} from "./brand-assets.mjs";
 // Devices at the left of the patch: search, favourites and filter, manufacturers next to their profiles. A profile is dragged
 // into the channel grid; a small window then asks for mode, number and names, while the grid already shows the places.
 import {el, named} from "./lightkey-ui.mjs";
@@ -84,7 +85,7 @@ export function mountPatchBrowser(container, host) {
     const list = [...names.keys()].sort(collator.compare);
     if (!names.has(maker)) maker = list[0] ?? null;
     makers.replaceChildren(...list.map(name => {
-      const node = named("button", name, "pb-row");
+      const node = addBrand(named("button", name, "pb-row"), name);
       node.type = "button";
       node.setAttribute("role", "option");
       node.setAttribute("aria-selected", String(name === maker));
@@ -238,7 +239,7 @@ export function mountPatchBrowser(container, host) {
     const modes = select(profile.modes.map(mode => [mode.id, `${localize(mode.name)} (${localize(channels(mode.footprint))})`]), pending.modeId, value => { pending.modeId = value; refresh(); });
     if (pending.tab === "kind") {
       const title = el("div", "", "pb-title");
-      if (profile.manufacturer) title.append(named("span", profile.manufacturer));
+      if (profile.manufacturer) title.append(addBrand(named("span", profile.manufacturer),profile.manufacturer));
       title.append(profile.manufacturer ? named("b", profile.model) : el("b", profile.model));
       const top = el("div", "", "pb-kind");
       top.append(lampPicture(profile.type), title);

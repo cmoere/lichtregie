@@ -331,3 +331,6 @@ body { margin: 0; padding: 18px; background: var(--canvas); }
   .lp-calibration-label strong { font-size: 11px; }
   .lp-calibration-rule { display: block; box-sizing: border-box; width: 30mm; height: 2mm; border: 1px solid #000; border-bottom: 0; }
 }
+
+#lps img.pgb-brand { display:inline-block; width:42px; height:21px; padding:2px; object-fit:contain; background:white; border-radius:4px; vertical-align:middle; margin-right:6px; flex:none; }
+#lps .fl-visual img[src*="/brands/"] { background:white; }

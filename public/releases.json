@@ -6,6 +6,86 @@
   ],
   "versions": [
     {
+      "line": "0.48",
+      "builds": [
+        {
+          "version": "0.48.0",
+          "releaseDate": "2026-12-30",
+          "overview": {
+            "label": {
+              "de": "Orte und Fotos",
+              "en": "Venues and photos"
+            },
+            "text": {
+              "de": "Speichere wiederkehrende Veranstaltungsorte und nutze LUMI für den Bühnenaufbau.",
+              "en": "Save regular venues and use LUMI to plan a stage."
+            }
+          },
+          "sections": {
+            "new": [
+              {
+                "label": {
+                  "de": "Ort wiederverwenden",
+                  "en": "Reuse a venue"
+                },
+                "text": {
+                  "de": "Speichere Maße und Raumobjekte lokal. Starte mit Kapelle, Gemeindesaal, Konzertsaal oder kleiner Bühne.",
+                  "en": "Save dimensions and objects locally. Start with a chapel, community hall, concert hall or small stage."
+                }
+              },
+              {
+                "label": {
+                  "de": "Planung und Lichttechnik",
+                  "en": "Planning and lighting"
+                },
+                "text": {
+                  "de": "Acht neue Raumobjekte und acht generische Geräteprofile ergänzen die Bibliothek.",
+                  "en": "Eight new props and eight generic fixture profiles expand the library."
+                }
+              }
+            ],
+            "improved": [
+              {
+                "label": {
+                  "de": "Hersteller erkennen",
+                  "en": "Recognize manufacturers"
+                },
+                "text": {
+                  "de": "36 Logos sind offline verfügbar. Eigene Logos haben Vorrang.",
+                  "en": "36 logos are available offline. Custom logos take priority."
+                }
+              }
+            ],
+            "fixed": [],
+            "known": [
+              {
+                "label": {
+                  "de": "Maße prüfen",
+                  "en": "Verify dimensions"
+                },
+                "text": {
+                  "de": "Ein Bühnenfoto liefert Vorschläge für Objekte. Miss den Raum vor Ort aus.",
+                  "en": "A stage photo suggests objects. Measure the room on site."
+                }
+              }
+            ],
+            "practice": [
+              {
+                "label": {
+                  "de": "Orte & Fotos",
+                  "en": "Venues & photos"
+                },
+                "text": {
+                  "de": "Öffne im Raumplan Orte & Fotos für einen Grundriss oder ein Bühnenfoto mit LUMI.",
+                  "en": "Open Venues & photos in the room plan for a floor plan or stage photo with LUMI."
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
       "line": "0.47",
       "builds": [
         {

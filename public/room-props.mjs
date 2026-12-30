@@ -49,6 +49,21 @@ const prop = (label, group, w, d, z, h, material, parts, keywords = "") =>
   ({label, group, w, d, z, h, shape:"prop", material, parts, keywords});
 
 export const roomProps = Object.freeze({
+  cameraTripod: prop("Kamera auf Stativ", "stage", .78,.78,0,1.65,"metal",tallStand([
+    box(.42,.14,.42,0,.91,0,"dark"),box(.26,.1,.18,0,.91,.29,"face")]),"Livestream Video Kamera Stream"),
+  confidenceMonitor: prop("Vorschaumonitor", "stage", .84,.36,0,.54,"screen",[
+    box(1,.9,.22,0,.55,0,"frame"),box(.94,.8,.06,0,.55,.13,"dark"),box(.6,.1,1,0,.05,0,"frame")],"Bühnenmonitor Text Lied Proclaim"),
+  subwooferBox: prop("Subwoofer", "audio", .68,.72,0,.76,"desk",[
+    box(1,1,.95,0,.5,0),box(.93,.92,.05,0,.5,.47,"dark")],"Bass Lautsprecher PA"),
+  monitorWedge: prop("Bodenmonitor", "audio", .54,.44,0,.32,"desk",[
+    box(1,.62,1,0,.31,0),box(1,.38,.55,0,.81,-.22,"dark")],"Wedge Bühnenmonitor PA"),
+  baptismFont: prop("Taufbecken", "church", .86,.86,0,1.05,"metal",[
+    cylinder(.74,.12,.74,0,.06,0),cylinder(.34,.62,.34,0,.42,0),cylinder(1,.26,1,0,.86,0),cylinder(.83,.02,.83,0,.99,0,"dark")],"Taufe Kirche Taufstein"),
+  offeringTable: prop("Beistelltisch", "furniture", .85,.52,0,.78,"wood",desk([box(1,.14,1,0,.93,0)]),"Ablage Tisch"),
+  receptionCounter: prop("Empfangstheke", "event", 1.65,.7,0,1.1,"wood",[
+    box(.94,.9,.91,0,.45,0),box(1,.1,1,0,.95,0,"frame")],"Foyer Anmeldung Info Garderobe"),
+  acousticPanel: prop("Akustikpaneel", "building",1.2,.09,.65,1.8,"curtain",[
+    box(1,1,1,0,.5,0),...[-.36,-.12,.12,.36].map(x=>box(.17,.95,.1,x,.5,.49,"dark"))],"Schallschutz Absorber Wand"),
   doubleDoor: prop("Doppeltür", "building", 2, .24, 0, 2.2, "door", [
     box(1,1,.6,0,.5,0), ...[-.47,0,.47].map(x => box(.05,1,1,x,.5,0,"frame"))
   ], "Eingang"),

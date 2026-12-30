@@ -253,6 +253,14 @@ export function resizeRoom(state, next) {
 /* ---------- Room templates: so a church or hall does not have to be drawn by hand ---------- */
 const rect = (kind, name, x, y, w, d, extra = {}) => ({kind, name, cx: x + w / 2, cy: y + d / 2, w, d, ...extra});
 
+// Venue presets contain reusable geometry only. Device IDs, cable references and photos stay in the project.
+export function venueLayout({room,overlays}) {
+  const {width,depth,height}=normalizeRoom(room);
+  const objects=(Array.isArray(overlays)?overlays:[]).slice(0,300).map(normalizeObject).filter(Boolean);
+  for (const object of objects) delete object.id;
+  return {room:{width,depth,height},overlays:objects};
+}
+
 export const roomTemplates = Object.freeze({
   church: "Kirche (Altarraum vorne, Bankreihen, Mittelgang)",
   hall: "Saal mit Bühne",
