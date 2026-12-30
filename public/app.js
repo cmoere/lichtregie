@@ -40,7 +40,7 @@ import {mountWorkspace} from "./workspace.mjs";
 import {deviceAddress, inspectedDevices, workspaceCounts, workspaceSearch} from "./workspace-data.mjs";
 import {mountPrintCenter} from "./print-center.mjs";
 import {mountLocalAssistant} from "./local-assistant.mjs";
-import {mountBuiltinAi} from "./builtin-ai.mjs";
+import {mountBuiltinAi,showLumiShortcut} from "./builtin-ai.mjs";
 import {mountGroupMixer} from "./live-groups.mjs";
 import {mountEvents,normalizeEventLog} from "./event-log.mjs";
 import {mountFirebaseWorkspace} from "./firebase-workspace.mjs";
@@ -2572,7 +2572,10 @@ const inventory = mountInventory(field("inventory"), {
   })
 });
 const assistant = mountLocalAssistant(field("assistant-content"),{apiKey:dmxKey});
-const aiSettings = mountBuiltinAi(field("ai-settings"),{request:(path,body)=>request(path,body ?? {})});
+const aiSettings = mountBuiltinAi(field("ai-settings"),{
+  request:(path,body)=>request(path,body ?? {}),
+  onStatus:state=>{ field("ai-helper").hidden=!showLumiShortcut(state); }
+});
 const visionSettings = mountVisionAi(field("vision-settings"),{request:(path,body)=>request(path,body ?? {})});
 /** First start: what the AI does, before anything is downloaded. Closing it asks again next time. */
 async function showAiNotice(again=false) {

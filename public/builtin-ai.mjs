@@ -16,7 +16,13 @@ function element(tag, className, text) {
 
 const gigabytes = bytes => (bytes / 1e9).toLocaleString("de-DE", {minimumFractionDigits: 1, maximumFractionDigits: 1});
 
-export function mountBuiltinAi(container, {request, onChange, compact = false} = {}) {
+// The first-run default is auto=true even before the user answers. Switching
+// to an installed tier can turn auto off without disabling the local model.
+export function showLumiShortcut({installed, asked, auto}) {
+  return installed === true || (asked === true && auto === true);
+}
+
+export function mountBuiltinAi(container, {request, onChange, onStatus, compact = false} = {}) {
   const card = element("section", "pgb-builtin-ai" + (compact ? " is-compact" : ""));
   card.setAttribute("aria-live", "polite");
   const head = element("div", "pgb-builtin-ai-head");
@@ -99,6 +105,7 @@ export function mountBuiltinAi(container, {request, onChange, compact = false} =
   function render(next) {
     const previousTier = state?.tier;
     state = next;
+    onStatus?.(next);
     showTiers(next);
     const {installed, download: running, model, error, memoryWarning} = next;
     // Before the notice about the AI was answered nothing loads by itself.

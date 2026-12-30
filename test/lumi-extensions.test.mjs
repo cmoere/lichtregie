@@ -5,11 +5,22 @@ import {once} from "node:events";
 import {setTimeout as delay} from "node:timers/promises";
 import {migrateLook,previewMigration,normalizeUniverse} from "../public/patch-model.mjs";
 import {inspectLight,isDiagnosis,lightChanges,compareLooks,comparisonQuery} from "../public/lumi-diagnosis.mjs";
+import {showLumiShortcut} from "../public/builtin-ai.mjs";
 import {projectFacts} from "../public/ai-project.mjs";
 import {createLightkeyEngine} from "../public/lightkey-engine.mjs";
 import {midiFeedback} from "../public/lightkey-control.mjs";
 import {sendWled} from "../lib/wled.cjs";
 import {createMusicOsc,os2lStream} from "../lib/music-osc.cjs";
+
+test("LUMI-Symbol folgt der Startauswahl, dem Download und dem installierten Modell",()=>{
+  const initial={asked:false,auto:true,installed:false};
+  const without={...initial,asked:true,auto:false};
+  assert.equal(showLumiShortcut(initial),false);
+  assert.equal(showLumiShortcut(without),false);
+  assert.equal(showLumiShortcut({...without,auto:true}),true);
+  assert.equal(showLumiShortcut({...without,installed:true}),true);
+  assert.equal(showLumiShortcut({...without,download:{stage:"retry"}}),false);
+});
 
 test("LUMI trennt Vorschau, aktives Universum und manuelle Eingriffe",()=>{
   assert.ok(isDiagnosis("Warum leuchtet PAR 1 nicht?"));
