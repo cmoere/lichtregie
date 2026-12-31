@@ -187,3 +187,12 @@
 #lps .lumi-swatch {width:18px;height:18px;border-radius:50%;border:1px solid var(--line)}
 
 [data-lumi-off] :is([data-lumi-tool], [data-ai-helper], [data-ai-device], [data-ai-scene], [data-ai-order], [data-ai-floorplan]) { display:none !important; }
+
+#lps .lumi-work-toolbar select {max-width:70%; min-width:0;}
+#lps .lumi-work label {display:grid; gap:4px; margin-block:8px;}
+#lps .lumi-work label:has(input[type=checkbox]) {display:flex; align-items:center;}
+#lps .lumi-work header {display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:8px;}
+#lps .lumi-work header h3 {margin-right:auto;}
+#lps .lumi-work article {padding:8px; margin-block:8px; border:1px solid var(--line); border-radius:8px;}
+#lps .lumi-work article :is(h4,p,small) {display:block; margin:4px 0; overflow-wrap:anywhere;}
+#lps .lumi-work textarea {width:100%; min-height:90px; box-sizing:border-box;}

@@ -2,7 +2,7 @@
 // the returned changes for confirmation. Waiting continues in the background when the window closes.
 import {localize} from "./i18n.mjs";
 import {linkWay} from "./link-way.mjs";
-import {mergePlan, packPlan, planChanges, planCopy, planTransferLimit, unpackPlan} from "./plan-edit.mjs";
+import {mergePlan, packPlan, planChanges, planCopy, planTransferLimit, planWithoutPhotos, unpackPlan} from "./plan-edit.mjs";
 
 const el = (tag, text = "", className = "") => Object.assign(document.createElement(tag), {textContent: text, ...(className ? {className} : {})});
 const button = (label, run, className = "") => { const node = el("button", label, className); node.type = "button"; node.addEventListener("click", run); return node; };
@@ -64,14 +64,14 @@ export function createPlanBrowser({request, getProject, apply, openCloud, notify
     const mine = dialog;
     try {
       const {project, ...source} = getProject();
-      const sent = planCopy(source);
+      const sent = planWithoutPhotos(planCopy(source));
       const packed = await packPlan(sent);
       if (packed.length > planTransferLimit) throw Error("Der Plan ist für die Übertragung zu groß.");
       const choice = known ?? await linkWay(request, () => restart(choice));
       choices = choice;
       const link = await request("start-plan", {plan: packed, ...choice.way});
       if (dialog !== mine) { void request("cancel", {id: link.id}).catch(() => {}); return; }
-      job = {link, sent, project, choice, timer: 0};
+      job = {link, sent, project, choice, timer: 0, includePhotos: false};
       onWaiting(true);
       showLink();
       wait();
@@ -112,16 +112,22 @@ export function createPlanBrowser({request, getProject, apply, openCloud, notify
     try {
       if (project !== current.project) throw Error("Inzwischen ist ein anderes Projekt geöffnet. Die Änderungen wurden nicht übernommen.");
       if (JSON.stringify(planCopy(getProject()).room) !== JSON.stringify(current.sent.room)) throw Error("Die Raummaße wurden inzwischen am PC geändert. Die Änderungen passen nicht mehr.");
-      merged = mergePlan(project, planChanges(current.sent, plan));
+      const includePhotos = current.includePhotos !== false;
+      const returned = includePhotos ? plan : planWithoutPhotos(plan);
+      if (!includePhotos) {
+        const names = new Map(current.sent.fixtures.map(item => [item.id, item.name]));
+        returned.fixtures = returned.fixtures.filter(item => names.has(item.id)).map(item => ({...item, name: names.get(item.id)}));
+      }
+      merged = mergePlan(project, planChanges(current.sent, returned), {includePhotos});
     } catch (error) {
       status.textContent = error.message;
       actions.append(button("Schließen", hide));
       return;
     }
-    status.textContent = merged.count ? "Prüfe die Liste. Szenen und DMX-Werte bleiben unverändert." : "Es gibt nichts zu übernehmen.";
+    status.textContent = merged.count ? "Prüfe die Liste vor der Übernahme. Neue Geräte kannst du anschließend im Patch zuordnen." : "Es gibt nichts zu übernehmen.";
     const list = el("ul", "", "pgb-ai-findings");
     const row = (kind, name) => { const item = el("li"); const label = el("strong", name); label.dataset.localized = ""; item.append(label, el("small", kind)); return item; };
-    list.append(...merged.fixtures.map(item => row("Gerät", item.name)), ...merged.overlays.map(item => row(item.to ? "Objekt" : "Objekt gelöscht", (item.to ?? item.from).name || (item.to ?? item.from).kind)),
+    list.append(...merged.fixtures.map(item => row("Gerät", item.name)), ...merged.addedFixtures.map(item => row("Neues Gerät", item.name)), ...merged.overlays.map(item => row(item.to ? "Objekt" : "Objekt gelöscht", (item.to ?? item.from).name || (item.to ?? item.from).kind)),
       ...merged.added.map(item => row("Neues Objekt", item.name || item.kind)), ...merged.cables.map(({from, to}) => row(!to ? "Kabel gelöscht" : from ? "Kabel" : "Neues Kabel", (to ?? from).name)), ...(merged.cableData ? [row("Kabelplan", "Leistungen und Reserve")] : []),
       ...merged.targets.map(item => row(item.from ? "Zielpunkt" : "Neuer Zielpunkt", item.to.name)));
     body.append(list);

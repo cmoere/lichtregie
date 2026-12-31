@@ -10,6 +10,8 @@ import {normalizeProfile} from "./profile-model.mjs";
 import {profileChannelHazard} from "./profile-controls.mjs";
 import {bindDefinition, cleanChannelValues, defaultUniverses, normalizeFixtureDetails, normalizeUniverse, profileKey, profileMode} from "./patch-model.mjs";
 import {normalizeEventLog} from "./event-log.mjs";
+import {normalizeLumiWork} from "./lumi-work.mjs";
+import {withPlanPhotos} from "./plan-photos.mjs";
 
 export const channelNames = ["Dimmer", "Rot", "Grün", "Blau", "Pan", "Tilt", "Zoom", "Gobo", "Shutter"];
 export const fixtureLimit = 256;
@@ -142,9 +144,9 @@ export function normalizeFixture(fixture) {
   if (!fixture || typeof fixture.id !== "string" || !/^[a-z0-9-]{1,48}$/i.test(fixture.id) ||
     typeof fixture.name !== "string" || !fixture.name.trim() || fixture.name.length > 40 ||
     !Object.hasOwn(deviceProfiles, fixture.profile)) return null;
-  return {id: fixture.id, name: fixture.name, profile: fixture.profile, ...normalizeFixtureDetails(fixture),
+  return withPlanPhotos({id: fixture.id, name: fixture.name, profile: fixture.profile, ...normalizeFixtureDetails(fixture),
     channels: normalizeChannels(fixture.channels), x: validNumber(fixture.x, 100) ? fixture.x : 50,
-    y: validNumber(fixture.y, 100) ? fixture.y : 36};
+    y: validNumber(fixture.y, 100) ? fixture.y : 36}, fixture.photos);
 }
 
 export function legacyFixtures(patch = []) {
@@ -227,6 +229,7 @@ export function restoreProject(value, oldPatch) {
     ...(shortcutProfile ? {shortcutProfile} : {}),
     ...(value.musicShow!==undefined ? {musicShow:normalizeMusic(value.musicShow)} : {}),
     ...(projectName ? {projectName} : {}),...(createdBy ? {createdBy} : {}),...(value.locked===true ? {locked:true} : {}),...(value.eventLog ? {eventLog:normalizeEventLog(value.eventLog)} : {}),
+    ...(value.lumiWork ? {lumiWork:normalizeLumiWork(value.lumiWork)} : {}),
     ...(value.lightkey?.format===1 && typeof value.lightkey==="object" && !Array.isArray(value.lightkey) ? {lightkey:value.lightkey} : {}),
     ...(value.streamDeck?.version===1 ? {streamDeck:normalizeStreamDeck(value.streamDeck)} : {}),
     ...(value.room ? {room: normalizeRoom(value.room)} : {}),

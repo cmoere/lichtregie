@@ -1,6 +1,7 @@
 // Fixed rules that look for gaps in a project. No AI involved; the built-in AI may explain the result.
 import {newCue} from "./desk-convert.mjs";
 import {createLightkeyEngine} from "./lightkey-engine.mjs";
+import {darkMoveTiming} from "./dark-move.mjs";
 import {localize} from "./i18n.mjs";
 import {isMovingHead} from "./moving-head-geometry.mjs";
 import {movementAxes} from "./moving-head-aim.mjs";
@@ -172,4 +173,46 @@ export function createDimmerCopy(program,id,page) {
   const item={kind:"fader",id:crypto.randomUUID(),cue,vertical:true,behavior:"toggle",rect:{x:20,y:20,width:118,height:220}};
   page.items.push(item);
   return item;
+}
+
+/** Model the press of the second button on a private clock and retain the transmitted values. */
+export function rehearseTransition(program, from, to, {source, destination} = {}) {
+  const cueA = program?.cues?.[from], cueB = program?.cues?.[to];
+  if (!cueA || !cueB || from === to) return null;
+  const buttons = program.pages?.flatMap(page => page.items).filter(item => item.kind === "button") ?? [];
+  const first = source ?? buttons.find(item => item.cue === from)?.id;
+  const next = destination ?? buttons.find(item => item.cue === to)?.id;
+  let at = 0;
+  const engine = createLightkeyEngine(program, {now: () => at});
+  engine.setCue(from, true, {source: first, fade: 0});
+  const before = engine.preview().values;
+  const started = engine.setCue(to, true, {source: next || null, release: next ? null : from});
+  const failure = engine.darkMoveProblem;
+  const configured = Object.keys(cueB.darkMove ?? {});
+  const possible = Object.entries(program.fixtures ?? {}).filter(([id, fixture]) => (fixture.map?.pan || fixture.map?.tilt) &&
+    !program.storage?.includes(id));
+  const rows = new Map(possible.map(([id, fixture]) => [id, {id, name: fixture.name || id, before: before[id] ?? {},
+    configured: configured.includes(id), phases: [], samples: [], litMove: false, last: before[id] ?? {}, timing: cueB.darkMove?.[id]}]));
+  const guardSpan = Math.max(0, ...configured.map(id => Object.values(darkMoveTiming(cueB.darkMove[id])).reduce((sum, n) => sum + n, 0)));
+  const ends = Math.min(95, Math.max(1, cueB.fadeIn || 0, cueA.fadeOut || 0, guardSpan + .4));
+  for (let tick = 0; tick <= Math.ceil(ends * 20); tick++) {
+    at = tick / 20;
+    const frame = engine.preview();
+    for (const row of rows.values()) {
+      const current = frame.values[row.id] ?? {};
+      const guard = frame.darkMoves[row.id];
+      const phase = guard?.phase ?? "normal";
+      const changed = ["pan", "tilt"].some(axis => Math.abs((current[axis] ?? row.last[axis] ?? 0) - (row.last[axis] ?? current[axis] ?? 0)) > .0001);
+      const lit = value => value.shutter !== 0 && (value.intensity ?? 0) > .001;
+      if (changed && lit(current) && (!guard || lit(row.last))) row.litMove = true;
+      const phaseChanged = phase !== row.phases.at(-1)?.phase;
+      if (phaseChanged) row.phases.push({at, phase});
+      if (phaseChanged || tick % 5 === 0 || tick === Math.ceil(ends * 20)) {
+        row.samples.push({at, phase, pan: current.pan, tilt: current.tilt, level: lit(current) ? current.intensity : 0});
+      }
+      row.last = current;
+    }
+  }
+  return {started, failure, from: cueA.name, to: cueB.name, ends, rows: [...rows.values()].filter(row =>
+    row.configured || row.litMove || ["pan","tilt"].some(axis => row.before[axis] !== row.last[axis]))};
 }

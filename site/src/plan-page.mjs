@@ -3,9 +3,13 @@
 import {localize} from "../../public/i18n.mjs";
 import {createStageView, fixtureHeight} from "../../public/stage-view.mjs";
 import {createCableDesk, wiringGroups} from "../../public/cable-view.mjs";
+import {cableTypes} from "../../public/cable-plan.mjs";
 import {routeKinds} from "../../public/cable-ways.mjs";
 import {mountTypes, targetLimit} from "../../public/moving-head-geometry.mjs";
-import {addPlanObject, editPlan, packPlan, planChanges, readPlan, removePlanObject, unpackPlan, withCables} from "../../public/plan-edit.mjs";
+import {addPlanFixture, addPlanObject, editPlan, packPlan, planChanges, readPlan, removePlanFixture, removePlanObject, unpackPlan, withCables} from "../../public/plan-edit.mjs";
+import {deviceProfiles, fixtureLimit} from "../../public/show-model.mjs";
+import {planPhotoGallery} from "../../public/protocol-photos.mjs";
+import {withPlanPhotos} from "../../public/plan-photos.mjs";
 import {alignItems, alignModes, distributeItems, gridSteps, defaultGrid} from "../../public/room-layout.mjs";
 import {versionChoice} from "../../public/object-versions.mjs";
 import {besideOthers, createObject, kindVersions, mainKindIds, objectGroups, objectKinds, otherVersion} from "../../public/room-model.mjs";
@@ -31,11 +35,11 @@ const ghost = {kind: "box", name: "", x: 0, y: 0, width: 0.2, height: 0.2, locke
  */
 export function editPlanPage({id: relayId, sent, handOver, online = false, readonly = false}) {
   // Phones reload pages in the background; the draft belongs to this one link.
-  const draftKey = `pgb-light-plan-${relayId.slice(0, 16)}`;
+  const draftKey = `pgb-light-plan-${online ? relayId : relayId.slice(0, 16)}`;
   let plan = sent;
-  try { const draft = sessionStorage.getItem(draftKey); if (draft) plan = readPlan(JSON.parse(draft)); } catch { plan = sent; }
+  try { const draft = sessionStorage.getItem(draftKey); if (draft && !readonly) plan = readPlan(JSON.parse(draft)); } catch { plan = sent; }
   const undo = [], redo = [];
-  let selected = null, keys = [], done = readonly;
+  let selected = null, keys = [], done = readonly, pendingPhotos = 0;
   for (const host of ["tools", "edit", "view", "inspector"]) at(host).replaceChildren();
   const options = {grid: defaultGrid, snap: true, frame: false};
   const chosen = () => keys.length > 1 && keys.includes(selected) ? keys : selected ? [selected] : [];
@@ -51,6 +55,7 @@ export function editPlanPage({id: relayId, sent, handOver, online = false, reado
   function set(next) {
     plan = next;
     try { sessionStorage.setItem(draftKey, JSON.stringify(plan)); } catch { /* Private mode: the draft lives only in this tab. */ }
+    if (selected?.startsWith("f:") && !plan.fixtures.some(item => `f:${item.id}` === selected)) { selected = null; keys = []; }
     draw();
     inspect();
   }
@@ -59,10 +64,12 @@ export function editPlanPage({id: relayId, sent, handOver, online = false, reado
 
   const objects = () => plan.overlays.map(item => item ?? ghost);
   const heightOf = fixture => fixtureHeight(fixture, plan.room, objects());
+  const photoBusy = busy => { pendingPhotos += busy ? 1 : -1; draw(); };
   const cables = createCableDesk({getScene: () => ({room: plan.room, fixtures: plan.fixtures, overlays: plan.overlays, plan: plan.cablePlan}), heightOf,
     commit: ({plan: next, ids}) => change(withCables({...plan, overlays: plan.overlays.map((item, index) => ids.has(index) ? {...item, id: ids.get(index)} : item)}, next)),
     addObject, changeObject: (index, values) => change({...plan, overlays: plan.overlays.map((item, position) => position === index ? clean({...item, ...values}) : item)}),
-    editable: () => !done, tell: say, refresh: () => { cables.renderBar(); draw(); inspect(); }, select: key => { selected = key; keys = []; view.select(key); }});
+    editable: () => !done, tell: say, refresh: () => { cables.renderBar(); draw(); inspect(); }, select: key => { selected = key; keys = []; view.select(key); },
+    photos: online, onPhotoBusy: photoBusy});
   const clean = item => Object.fromEntries(Object.entries(item).filter(([, value]) => value !== null && value !== ""));
   function addObject(kind) {
     if (done) return;
@@ -106,8 +113,9 @@ export function editPlanPage({id: relayId, sent, handOver, online = false, reado
       selected, selection: chosen().length > 1 ? chosen() : []});
     back.disabled = done || !undo.length;
     again.disabled = done || !redo.length;
+    refreshWiring();
     const count = changes();
-    send.disabled = done || !count;
+    send.disabled = done || pendingPhotos > 0 || !count;
     const label = online ? "Speichern" : "An den PC senden";
     send.textContent = localize(count ? `${label} (${count})` : label);
   }
@@ -135,6 +143,7 @@ export function editPlanPage({id: relayId, sent, handOver, online = false, reado
     change({...plan, targets: [...plan.targets, {id, name: `${localize("Zielpunkt")} ${number}`, x: 50, y: 50, z: 1.6}]});
   });
   const send = button(online ? "Speichern" : "An den PC senden", async () => {
+    if (done || pendingPhotos) return;
     send.disabled = true;
     if (online) {
       // Nothing can be changed while the plan is on its way; it may come back with the changes of others.
@@ -174,9 +183,65 @@ export function editPlanPage({id: relayId, sent, handOver, online = false, reado
     return box;
   }));
   add.addEventListener("change", () => { const kind = add.value; add.value = ""; if (kind) addObject(kind); });
+  const wiringMenu = el("details", "", "plan-layers");
+  const jump = document.createElement("select"), from = document.createElement("select"), to = document.createElement("select"), type = document.createElement("select");
+  for (const [key, info] of Object.entries(cableTypes)) type.add(new Option(localize(info.label),key));
+  const connect = button("Kabel anlegen", () => { if (!done && from.value && to.value) cables.connectBySelection(type.value,from.value,to.value); });
+  const control = (name, input) => {const node=el("label","","plan-layer");node.append(el("span",name),input);input.setAttribute("aria-label",localize(name));return node;};
+  const deviceMenu = el("details", "", "plan-layers");
+  const deviceForm = el("form");
+  const deviceName = Object.assign(document.createElement("input"), {type: "text", maxLength: 40, required: true});
+  const deviceProfile = document.createElement("select");
+  deviceProfile.append(...Object.entries(deviceProfiles).map(([id, profile]) => new Option(localize(profile.name), id, false, id === "custom")));
+  const addDevice = el("button", "In den Plan setzen", "primary");
+  addDevice.type = "submit";
+  deviceForm.append(control("Gerätename", deviceName), control("Grundprofil", deviceProfile),
+    el("p", "Die DMX-Adresse richtest du nach der Übernahme in PGB Light ein.", "hint"), addDevice);
+  deviceMenu.append(el("summary", "Gerät hinzufügen"), deviceForm);
+  deviceForm.addEventListener("submit", event => {
+    event.preventDefault();
+    if (done || !deviceName.value.trim()) return;
+    if (plan.fixtures.length >= fixtureLimit) return say("Im Projekt ist kein Platz für weitere Geräte.");
+    const id = crypto.randomUUID();
+    const slot = plan.fixtures.length;
+    const next = addPlanFixture(plan, {id, name: deviceName.value, profile: deviceProfile.value,
+      x: 14 + (slot % 5) * 18, y: 20 + (Math.floor(slot / 5) % 8) * 9});
+    if (next === plan) return;
+    cables.dropChoice();
+    selected = `f:${id}`;
+    keys = [];
+    change(next);
+    deviceName.value = "";
+    deviceMenu.open = false;
+    say("Gerät zum Plan hinzugefügt.");
+  });
+  jump.onchange=()=>{
+    if (!jump.value) return;
+    cables.dropChoice();selected=jump.value;keys=[];view.select(selected);draw();inspect();
+  };
+  from.onchange=to.onchange=()=>{connect.disabled=done || !from.value || !to.value || from.value===to.value;};
+  function refreshWiring() {
+    if (!online) return;
+    const entries = [
+      ...plan.fixtures.map(item=>["f:"+item.id,item.name]),
+      ...plan.overlays.flatMap((item,index)=>item?[["o:"+index,item.name||localize(objectKinds[item.kind]?.label ?? item.kind)]]:[]),
+      ...plan.targets.map(item=>["t:"+item.id,item.name])
+    ];
+    const ends = entries.filter(([key])=>cables.hooks.can(key));
+    for (const [select, options] of [[jump,entries],[from,ends],[to,ends]]) {
+      const current = select===jump ? selected : select.value;
+      select.replaceChildren(new Option(localize("Auswählen …"),""),...options.map(([key,name])=>new Option(name,key)));
+      select.value = options.some(([key])=>key===current) ? current : "";
+      select.disabled = select!==jump && done;
+    }
+    type.disabled=done;
+    connect.disabled=done || !from.value || !to.value || from.value===to.value;
+  }
+  wiringMenu.append(el("summary","Strom und Kabel bearbeiten"),control("Gerät oder Objekt auswählen",jump),
+    ...(readonly?[]:[control("Kabelart",type),control("Kabelanfang",from),control("Kabelende",to),connect]));
   const more = el("details", "", "plan-layers");
   more.append(el("summary", "Mehr"), ...[frame, target, snap].map(node => { const line = el("div", "", "plan-layer"); line.append(node); return line; }));
-  at("edit").append(...(readonly ? [] : [add, back, again, more, send]));
+  at("edit").append(...(online ? [...(readonly ? [] : [deviceMenu]), wiringMenu] : []), ...(readonly ? [] : [add, back, again, more, send]));
   at("edit").after(cables.bar);
   cables.renderBar();
   const kinds = el("div", "", "plan-layer");
@@ -210,7 +275,19 @@ export function editPlanPage({id: relayId, sent, handOver, online = false, reado
     let title;
     if (key.startsWith("f:")) {
       const fixture = plan.fixtures.find(item => `f:${item.id}` === key);
+      if (!fixture) return host.replaceChildren();
       title = fixture.name;
+      if (online) {
+        const name = Object.assign(document.createElement("input"), {type: "text", maxLength: 40, value: fixture.name, disabled: done});
+        name.addEventListener("change", () => { if (name.value.trim()) update({name: name.value}); });
+        nodes.unshift(control("Gerätename", name));
+        nodes.push(planPhotoGallery({photos: fixture.photos, editable: !done, onBusy: photoBusy, save: photos => update({photos})}));
+        if (!done && !sent.fixtures.some(item => item.id === fixture.id)) nodes.push(button("Neues Gerät entfernen", () => {
+          selected = null;
+          keys = [];
+          change(removePlanFixture(plan, fixture.id));
+        }));
+      }
       const mount = document.createElement("select");
       mount.setAttribute("aria-label", localize("Montageart"));
       mount.disabled = done;
@@ -241,6 +318,8 @@ export function editPlanPage({id: relayId, sent, handOver, online = false, reado
       if (versions.length && !item.locked) nodes.push(versionChoice(versions.map(({kind, body}) => ({id: kind, body, name: objectKinds[kind].label})), item.kind, next => { change({...plan, overlays: plan.overlays.map((entry, index) => index === Number(key.slice(2)) ? otherVersion(entry, next, plan.room) : entry)}); inspect(); }, {disabled: done}));
       if (item.locked) nodes.unshift(el("p", "Dieses Objekt ist am PC gesperrt und bleibt stehen.", "hint"));
       if (item.locked) for (const node of nodes.slice(1)) node.querySelector("input").disabled = true;
+      if (online) nodes.push(planPhotoGallery({photos: item.photos, editable: !done && !item.locked, onBusy: photoBusy,
+        save: photos => change({...plan, overlays: plan.overlays.map((entry, index) => index === Number(key.slice(2)) ? withPlanPhotos(entry, photos) : entry)})}));
     }
     if (key.startsWith("o:") && !plan.overlays[Number(key.slice(2))].locked && !done) nodes.push(button("Objekt löschen", removeObjects));
     const wiring = cables.deviceNodes(key), kind = key.startsWith("o:") ? plan.overlays[Number(key.slice(2))].kind : "";
@@ -252,7 +331,7 @@ export function editPlanPage({id: relayId, sent, handOver, online = false, reado
   if (sent.name && !online) at("status").after(named("p", sent.name));
   inspect();
   void tools.select("2d");
-  const leave = event => { if (online && changes()) event.preventDefault(); };
+  const leave = event => { if (online && (changes() || pendingPhotos)) event.preventDefault(); };
   addEventListener("beforeunload", leave);
   return {changes, destroy() { removeEventListener("beforeunload", leave); view.setMode(null); cables.bar.remove(); for (const id of ["tools", "edit", "work", "help"]) at(id).hidden = true; for (const host of ["tools", "edit", "view", "inspector"]) at(host).replaceChildren(); }};
 }

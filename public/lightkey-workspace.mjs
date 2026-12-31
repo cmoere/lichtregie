@@ -1,4 +1,5 @@
 import {auditCues,rehearseList,createDimmerCopy,dimmerTargets} from "./project-check.mjs";
+import {darkMoveView} from "./dark-move-view.mjs";
 import {ask, askSecret} from "./ask-dialog.mjs";
 import {readNativeEffects} from "./lightkey-native.mjs";
 import {localize,uiLocale} from "./i18n.mjs";
@@ -874,6 +875,12 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     });
   }
 
+  function showTransition(item) {
+    const current = program;
+    infoDialog("Übergang prüfen", darkMoveView({getProgram: () => program, to: item?.cue, destination: item?.id,
+      valid: () => current === program}));
+  }
+
   function cueAudit() {
     const rows=auditCues(program), section=el("section","","dk-audit");
     const groups=[
@@ -1393,7 +1400,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     const locked = isLocked(), page = pageOf(activePane), listed = onList(), ids = listed ? [...lineChoice(page)] : [], cues = listed ? ids.filter(id => listOf(page).cues.includes(id)) : [], step = by => { const at = program.pages.indexOf(page); tab = "live"; showPage(program.pages[(at + by + program.pages.length) % program.pages.length].id); };
     const list = firstCuelist(), off = cuesLocked() || !list;
     return [["GO · Nächster Cue", nextCue, {key: localize("Leertaste"), disabled: off}], ["Voriger Cue", () => engine.cuelistBack(list.id), {combo: "Shift+Enter", disabled: off}], [list && engine.cuelistState(list.id).paused ? "Fortsetzen" : "Pause",()=>engine.cuelistPause(list.id,!engine.cuelistState(list.id).paused),{disabled:off || !engine.cuelistState(list.id).running}], ["Ablauf stoppen", () => engine.cuelistStop(list.id), {disabled: off}],
-      ["Virtuelle Generalprobe …",()=>rehearsal(list),{disabled:!list}],["Cues prüfen …",()=>infoDialog("Cues prüfen",cueAudit())], ["Gewählten Cue starten", () => activeList()?.key({key: "Enter"}, true), {combo: "Primary+Enter", disabled: off || !cues.length}], ["Alle Cues aus", () => { engine.deactivateAll(); render(); }, {combo: "Shift+Backspace", disabled: cuesLocked()}], null,
+      ["Virtuelle Generalprobe …",()=>rehearsal(list),{disabled:!list}],["Cues prüfen …",()=>infoDialog("Cues prüfen",cueAudit())], ["Übergang prüfen …", () => showTransition(), {disabled: Object.keys(program.cues).length < 2}], ["Gewählten Cue starten", () => activeList()?.key({key: "Enter"}, true), {combo: "Primary+Enter", disabled: off || !cues.length}], ["Alle Cues aus", () => { engine.deactivateAll(); render(); }, {combo: "Shift+Backspace", disabled: cuesLocked()}], null,
       ["Neuer Cue", () => listed ? newLine(page, ids.length ? {near: ids.at(-1), side: "after"} : {}) : cueFromPalette(page), {combo: "Primary+Alt+N", disabled: locked || !page}], ["Neue Gruppe", () => cues.length ? groupChoice(page) : activeList() && changeList(page, item => { const made = groupLines(item, localize("Neue Gruppe"), [], ids.length ? {near: ids.at(-1), side: "after"} : {}); listPages.nameNext(made); return [made]; }, next => next), {combo: "Primary+Shift+N", disabled: locked || !listed}],
       ["Neu nummerieren", () => changeList(page, item => renumber(program, item, cues.length > 1 ? cues : item.cues)), {disabled: locked || !listed}], ["Nummern entfernen", () => changeList(page, item => stripNumbers(program, item, cues.length > 1 ? cues : [...item.cues])), {disabled: locked || !listed}], null,
       ["Vorige Seite", () => step(-1), {combo: "Primary+ArrowUp", disabled: program.pages.length < 2}], ["Nächste Seite", () => step(1), {combo: "Primary+ArrowDown", disabled: program.pages.length < 2}], null,
@@ -1455,7 +1462,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
   };
   elementActions.move = moveElements;
   const inspector = createInspector({getProgram: () => program, commit, persist: () => persist(), palette: () => flatten(program.palette).filter(node => (node.kind === "sequence" ? program.sequences : program.presets)[node.id]),
-    activeItems: () => activeItems(), openDesign: id => editPresetInDesign(id), actions: elementActions});
+    activeItems: () => activeItems(), openDesign: id => editPresetInDesign(id), actions: elementActions, showTransition});
 
   function elementMenu(event, page, item, spot) {
     if (isLocked()) return;
@@ -1468,6 +1475,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
       const only = items.length === 1 && cue?.items.length === 1 && cue.items[0].kind === "preset" && program.presets[cue.items[0].id] ? cue.items[0].id : null;
       if (items.length === 1) entries.push(["Umbenennen", () => { const id = items[0].id; editing = true; tab = "live"; chosen = new Set([id]); render(); renameElement(page, id); }, {icon: "edit", key: "F2"}]);
       if (only) entries.push(["Werte in Design bearbeiten", () => editPresetInDesign(only), {icon: "edit"}]);
+      if (cue && items.length === 1) entries.push(["Übergang prüfen …", () => showTransition(item)]);
       if (items.length > 1 && items.some(entry => entry.kind === "button")) entries.push(["Rahmen um die Auswahl", () => frameAround(page, items), {icon: "box"}]);
       const adjustable=items.filter(entry=>["frame","button","fader","cuelist"].includes(entry.kind));
       if (adjustable.length===1) entries.push(["Reglereinstellungen kopieren",()=>{modifierClipboard=copyModifiers(adjustable[0]);}]);
@@ -1921,10 +1929,14 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     frame = requestAnimationFrame(animate);
     if (!visible()) return;
     if (!live) engine.follow();
-    const plain = engine.preview(), result = {...plain, values: withWheels(plain.values)}, level = engine.master * (grand ? grand.get() / 100 : 1);
+    const plain = engine.preview(undefined, {advanceDark: !live || !liveAllowed() || engine.blind}), result = {...plain, values: withWheels(plain.values)}, level = engine.master * (grand ? grand.get() / 100 : 1);
     if (!stage.node.hidden) {
       stage.paint(result.values, level);
-      stage.label(localize(engine.blind ? "Blind: nur Vorschau" : engine.frozen ? "Ausgabe eingefroren" : grand?.dark?.() ? "Licht aus" : live ? "" : "Vorschau"));
+      const moves = Object.values(plain.darkMoves);
+      const moving = moves.some(move => move.phase !== "cancelled" && move.phase !== "waiting");
+      const held = moves.some(move => ["waiting", "cancelled"].includes(move.phase));
+      stage.label(localize(engine.blind ? "Blind: nur Vorschau" : engine.frozen ? "Ausgabe eingefroren" : grand?.dark?.() ? "Licht aus" :
+        held ? "Dunkelfahrt hält Geräte dunkel" : moving ? "Dunkelfahrt läuft" : live ? "" : "Vorschau"));
     }
     palette.tick();
     if (tab === "design") design.tick(result.values);
@@ -2009,7 +2021,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
       return this.asLights(engine.output(), fixtures);
     },
     /** What the desk shows right now, for the stage view. */
-    previewLights(fixtures) { return this.asLights(engine.preview(), fixtures).map(light => light ?? newLight()); },
+    previewLights(fixtures) { return this.asLights(engine.preview(undefined, {advanceDark: !live || !liveAllowed() || engine.blind}), fixtures).map(light => light ?? newLight()); },
     asLights(result, fixtures) {
       return engine.lights(result, fixtures, profileMode).map((out, index) => !out ? null : fixtures[index].profileRef ? {...newLight(), values: out.values} : simpleLight(newLight(), out));
     },

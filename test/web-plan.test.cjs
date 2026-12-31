@@ -17,6 +17,40 @@ function cloud(role = "admin", docs = new Map()) {
 const room = {width: 10, depth: 8, height: 5};
 const table = name => ({kind: "table", name, x: 10, y: 10, width: 10, height: 10});
 
+test("Neue Web-Geräte kommen ohne DMX-Patch an und behalten ihre Kabel und Fotos", async () => {
+  const {addPlanFixture, editPlan, planChanges, planCopy, mergePlan, mergedObjects, rebasePlan, readPlan, unpatchedPlanFixture, withCables} = await import("../public/plan-edit.mjs");
+  const {addCable, emptyPlan, changeCable} = await import("../public/cable-plan.mjs");
+  const photo = {src: "data:image/jpeg;base64,/9j/2Q==", caption: "Typenschild"};
+  const socket = {...table("Dose"), kind: "powerSocket", id: "s1"};
+  const base = planCopy({room, overlays: [socket]});
+  const mine = editPlan(addPlanFixture(base, {id: "web-1", name: "Saallicht", profile: "rgb", address: "U1.1"}), "f:web-1", {photos: [photo]});
+  const cable = addCable(emptyPlan(), {type: "power", from: "o:s1", to: "f:web-1", id: "k1"});
+  const saved = readPlan(withCables(mine, changeCable(cable, "k1", {photos: [photo]})));
+  const {plan, skipped} = rebasePlan({...base, overlays: [...base.overlays, table("Neu")]}, base, saved);
+  assert.deepEqual(skipped, []);
+  const project = {fixtures: [], overlays: [socket], aimTargets: []};
+  const merged = mergePlan(project, planChanges(base, plan));
+  const fixture = unpatchedPlanFixture(merged.addedFixtures[0]);
+  assert.deepEqual([fixture.name, fixture.channels.filter(Boolean), fixture.photos], ["Saallicht", [], [photo]]);
+  const result = mergedObjects({...project, fixtures: [fixture]}, merged);
+  assert.deepEqual(result.cablePlan.cables[0].photos, [photo]);
+});
+
+test("Planfotos sind begrenzt und bleiben bei der Bearbeitung über einen QR-Link erhalten", async () => {
+  const {editPlan, mergePlan, planChanges, planCopy, planWithoutPhotos} = await import("../public/plan-edit.mjs");
+  const {normalizePlanPhotos} = await import("../public/plan-photos.mjs");
+  const photo = {src: "data:image/jpeg;base64,/9j/2Q==", caption: "Stecker"};
+  assert.equal(normalizePlanPhotos(Array(16).fill(photo)).length, 15);
+  assert.deepEqual(normalizePlanPhotos([{src:"https://example.test/a.jpg"}, {src:"data:image/jpeg;base64,"+"a".repeat(24000)}]), []);
+  const fixture = {id: "a", name: "A", x: 20, y: 20, photos: [photo]};
+  const project = {room, fixtures: [fixture], overlays: [{...table("A"), photos: [photo]}]};
+  const base = planWithoutPhotos(planCopy(project));
+  const mine = editPlan(editPlan(base, "f:a", {cx: 5}), "o:0", {cx: 5});
+  const merged = mergePlan(project, planChanges(base, mine), {includePhotos: false});
+  assert.deepEqual(merged.skipped, []);
+  assert.deepEqual([merged.fixtures[0].to.photos, merged.overlays[0].to.photos], [[photo], [photo]]);
+});
+
 test("Online-Plan: Änderungen aus dem Web bleiben, bis die App sie geholt hat", async () => {
   const {planCopy, addPlanObject, planChanges, readPlan} = await import("../public/plan-edit.mjs");
   const {service, login, docs} = cloud();
@@ -132,4 +166,16 @@ test("Anmelden mit Benutzername: anlegen, benutzen, ändern, doppelte ablehnen",
     const {token} = await other.login();
     await assert.rejects(other.service.run("set-login-name", {token, name: "leser"}), {status: 403});
   } finally { await other.service.close(); }
+});
+
+test("Online-Plan behält unabhängige Änderungen an Leistung und Reserve bei", async () => {
+  const {planCopy, rebasePlan, withCables} = await import("../public/plan-edit.mjs");
+  const fixtures = ["a","b"].map((id,index)=>({id,name:id,type:"par",x:20+index*20,y:20}));
+  const base = planCopy({room,fixtures,overlays:[],cablePlan:{reserve:10,cables:[],watts:{"f:a":10,"f:b":20}}});
+  const theirs = withCables(base,{...base.cablePlan,reserve:15,watts:{"f:a":11,"f:b":20}});
+  const mine = withCables(base,{...base.cablePlan,watts:{"f:a":12,"f:b":21}});
+  const {plan,skipped} = rebasePlan(theirs,base,mine);
+  assert.deepEqual(plan.cablePlan.watts,{"f:a":11,"f:b":21});
+  assert.equal(plan.cablePlan.reserve,15);
+  assert.deepEqual(skipped,["Leistung · f:a"]);
 });

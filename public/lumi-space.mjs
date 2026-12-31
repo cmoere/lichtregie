@@ -195,7 +195,7 @@ export function mountLumiSpace({panel,root,head,title,host,restore,attach,detach
     let timer;search.oninput=()=>{clearTimeout(timer);timer=setTimeout(draw,180);};draw();
   }
   async function respond(text,signal){
-    const owner=scope,round=generation;
+    const owner=scope,round=generation,venue=host.venueScope?.();
     const command=/^(?:merke (?:dir|dazu)|merk dir|remember)\s*[:,]?\s+(.+)/is.exec(text);
     if(command){
       reply(t("Prüfe die Notiz vor dem Speichern.","Review before saving."),chips([[noteLabel,()=>edit({text:command[1]})]]));return true;
@@ -228,15 +228,18 @@ export function mountLumiSpace({panel,root,head,title,host,restore,attach,detach
     const question=text.endsWith("?")||technical;
     let items;
     try{
-      const data=await Promise.all([records(scope,"list","note"),...(question&&!host.live()?[records(scope,"list","doc")]:[])]);
+      const data=await Promise.all([records(scope,"list","note"),...(question&&!host.live()?[records(scope,"list","doc")]:[]),
+        ...(venue?[records(venue,"list","note").then(notes=>notes.map(note=>({...note,venue:true})))]:[])]);
       items=data.flat();
     }catch{fail();return false;}
-    if(signal.aborted||owner!==current()||round!==generation)return true;
+    if(signal.aborted||owner!==current()||round!==generation||venue!==host.venueScope?.())return true;
     const notes=memories(text,items,items.some(n=>n.snapshot)?projectNotes(host.facts()):null),hits=question?sources(text,items):[];
     if(notes.length){
       const box=reply(t("Aus deinem Projektgedächtnis","From project memory"));
       for(const n of notes){
-        box.append(el("h3",n.title),el("pre",n.text),chips([[t("Darauf aufbauen","Use for scene"),()=>host.openScene(n.text)], [noteLabel,()=>open("note",n.title)]]));
+        const location=n.venue?t("Quelle · Veranstaltungsort, lokal","Source · venue, local"):t("Quelle · persönliches Projektgedächtnis","Source · personal project memory");
+        box.append(el("h3",n.title),el("small",location),el("pre",n.text),chips([[t("Darauf aufbauen","Use for scene"),()=>host.openScene(n.text)],
+          ...(n.venue ? [] : [[noteLabel,()=>open("note",n.title)]]) ]));
       }
     }
     if(hits.length){

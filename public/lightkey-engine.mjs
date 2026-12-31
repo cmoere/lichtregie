@@ -5,6 +5,7 @@
 
 import {applyCurve, applyPgbEffect, effectFeature} from "./lightkey-effects.mjs";
 import {cellMaps} from "./lightkey-fixtures.mjs";
+import {darkMoveTarget, darkMoveTiming} from "./dark-move.mjs";
 
 const TAU = Math.PI * 2;
 
@@ -104,6 +105,7 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
   const cues = new Map();          // cueId → activation
   const presets = new Map();       // presetId → activation (Preset Palette)
   const sequences = new Map();     // sequenceId → activation (Preset Palette)
+  const darkMoves = new Map();
   const overrides = new Map();     // fixtureUuid → {feature → values}
   const faders = new Map();        // buttonId → 0..1
   const frameModifiers = new Map();// frameId → {speed, fadeTime, intensity}
@@ -243,7 +245,82 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
     return values;
   }
 
-  function setCue(cueId, on, {source = null, fade, force = false, synchronized = false} = {}) {
+  const axes = ["pan", "tilt"];
+  const positionOf = (id, value) => ({pan: value?.pan ?? 0, tilt: value?.tilt ?? lightkey.fixtures[id]?.tiltZero ?? DEFAULT_TILT_ZERO});
+  const samePosition = (a, b) => axes.every(axis => Math.abs(a[axis] - b[axis]) < 0.0001);
+  let darkMoveProblem = null;
+
+  function prepareDarkMoves(cue, cueId, source, at) {
+    const configurations = Object.entries(cue.darkMove ?? {});
+    const plans = [];
+    for (const [id, config] of configurations) {
+      const fixture = lightkey.fixtures[id];
+      if (lightkey.storage?.includes(id) || !fixture) continue;
+      const {position, problem} = darkMoveTarget(lightkey, cue, id);
+      if (problem) {
+        darkMoveProblem = {id, reason: problem};
+        return null;
+      }
+      plans.push({id, position, timing: darkMoveTiming(config)});
+    }
+    if (!plans.length) return plans;
+    // Read the present command before attached buttons or complete scenes are released.
+    const picture = evaluate(at, {advance: false}).values;
+    const shift = sourceModifier(source);
+    return plans.flatMap(({id, position, timing}) => {
+      const from = positionOf(id, picture[id]);
+      const target = {...from};
+      for (const axis of axes) if (position[axis] !== undefined) target[axis] = position[axis] + (shift[axis] || 0);
+      if (samePosition(from, target) && !darkMoves.has(id)) return [];
+      return [[id, {cue: cueId, from, target, phase: "close", since: null, timing}]];
+    });
+  }
+
+  function cancelDarkMove(cueId) {
+    for (const move of darkMoves.values()) if (move.cue === cueId && move.phase !== "cancelled") {
+      move.from = move.phase === "close" ? move.from : move.target;
+      move.phase = "cancelled";
+    }
+  }
+
+  function applyDarkMoves(values, at, advance) {
+    const moves = {};
+    for (const [id, original] of darkMoves) {
+      const value = values[id];
+      if (!value) {
+        if (advance) darkMoves.delete(id);
+        continue;
+      }
+      const move = advance ? original : {...original};
+      const {timing} = move;
+      const underlying = positionOf(id, value);
+      const matched = samePosition(underlying, move.target);
+      move.since ??= at;
+      function phase(next) { move.phase = next; move.since = at; }
+      // Start each wait when its command first appears in a rendered frame.
+      if (advance) {
+        if (move.phase === "close" && at - move.since >= timing.before) phase("travel");
+        else if (move.phase === "travel" && at - move.since >= timing.travel) phase(matched ? "fade" : "waiting");
+        else if (move.phase === "waiting" && matched) phase("fade");
+        else if (move.phase === "fade" && !matched) phase("waiting");
+      }
+      const gain = move.phase === "fade" ? (timing.fade > 0 ? clamp((at - move.since) / timing.fade) : 1) : 0;
+      if (gain === 1) {
+        if (advance) darkMoves.delete(id);
+        continue;
+      }
+      Object.assign(value, move.phase === "close" || move.phase === "cancelled" ? move.from : move.target);
+      value.intensity = (value.intensity ?? 0) * gain;
+      if (value.cells) value.cells = value.cells.map(cell => ({...cell, intensity: (cell?.intensity ?? 0) * gain}));
+      const instantShutter = !lightkey.fixtures[id]?.map?.intensity && !lightkey.fixtures[id]?.map?.dimmers?.length;
+      const closed = gain === 0 || instantShutter;
+      if (closed) { value.shutter = 0; value.strobe = 0; }
+      moves[id] = {phase: move.phase, gain, closed, cue: move.cue, from: move.from, target: move.target, timing};
+    }
+    return moves;
+  }
+
+  function setCue(cueId, on, {source = null, fade, force = false, synchronized = false, release = null} = {}) {
     const cue = lightkey.cues[cueId];
     if (!cue || (locked && cue.requiresUnlock && !force)) return false;
     const at = time();
@@ -253,6 +330,13 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
     const fixtureFrom = fixtureLevels(current, at);
     const origin = on ? source ?? current?.source ?? null : current?.source;
     const timing = cueTransition(cue, on ? "in" : "out", origin, fade, fade !== undefined && !synchronized);
+    darkMoveProblem = null;
+    const plans = on && fade === undefined ? prepareDarkMoves(cue, cueId, origin, at) : [];
+    if (!plans) return false;
+    for (const previous of Array.isArray(release) ? release : release ? [release] : []) {
+      if (previous !== cueId) setCue(previous, false);
+    }
+    if (!on) cancelDarkMove(cueId);
     // A previous direction can have an override even when the new direction inherits the base time.
     // Keep its starting level so changing direction does not jump.
     for (const feature of Object.keys(featureFrom ?? {})) {
@@ -288,6 +372,8 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
       }
       cues.set(cueId, {from, featureFrom, fixtureFrom, target: 1, changed: at, ...timing, order: ++order, source: origin,
         started: current?.target > 0 ? current.started : at, ...shared});
+      for (const [id, move] of plans) darkMoves.set(id, move);
+      if (plans.length) cues.get(cueId).darkSpan = Math.max(...plans.map(([, {timing}]) => timing.before + timing.travel + timing.fade));
     } else if (current) {
       cues.set(cueId, {...current, manual: undefined, from, featureFrom, fixtureFrom, target: 0, changed: at, ...timing});
     }
@@ -405,7 +491,7 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
     if (to && state.weight > 0) push(to.fixtures, to.effects, state.weight);
   }
 
-  function evaluate(at = time()) {
+  function evaluate(at = time(), {advance = true, advanceDark = advance} = {}) {
     if (frozen) return frozen.result;
     const layers = [];
     const push = (precedence, weight, intensity, speed, run, modifier = null, weights = null, byFixture = null) => (fixtures, effects, stepWeight) => {
@@ -415,7 +501,7 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
     for (const [cueId, activation] of cues) {
       const value = level(activation, at);
       if (value <= 0 && activation.target === 0 && at - activation.changed >= (activation.span ?? activation.duration)) {
-        cues.delete(cueId);
+        if (advance) cues.delete(cueId);
         continue;
       }
       const cue = lightkey.cues[cueId];
@@ -429,10 +515,12 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
       const speed = modifier.speed * (cue.modifiers?.speed ?? 1);
       // A list owns its hold time, including pause and resume.
       const owner = cuelists.get(activation.source);
-      if (!(owner?.running && button?.cues?.[owner.index] === cueId) && cue.hold > 0 && activation.target > 0 && at - activation.started >= (activation.span ?? cueTransition(cue, "in", activation.source).span) + cue.hold) {
+      if (advance && !(owner?.running && button?.cues?.[owner.index] === cueId) && cue.hold > 0 && activation.target > 0 &&
+          !(activation.darkSpan && [...darkMoves.values()].some(move => move.cue === cueId && move.phase !== "cancelled")) &&
+          at - activation.started >= Math.max(activation.span ?? cueTransition(cue, "in", activation.source).span, activation.darkSpan ?? 0) + cue.hold) {
         setCue(cueId, false);
       }
-      const run = runTime(activation, at, speed);
+      const run = runTime(advance ? activation : {...activation}, at, speed);
       const weights = featureLevels(activation, at, activation.properties, activation.featureFrom);
       const byFixture = fixtureLevels(activation, at);
       let ended = cue.items.length > 0;
@@ -440,7 +528,7 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
         nodeContributions(item, at - run, at, 1, push([1, page?.priority ?? 0, priority, activation.order], value, cue.intensity * modifier.intensity * fader * (cue.modifiers?.intensity ?? 1), speed, run, modifier, weights, byFixture));
         if (item.kind !== "sequence" || !sequenceState(lightkey.sequences[item.id], at - run, at, 1)?.ended) ended = false;
       }
-      if (ended && activation.target > 0) setCue(cueId, false);
+      if (advance && ended && activation.target > 0) setCue(cueId, false);
     }
     for (const [presetId, activation] of presets) nodeContributions({kind: "preset", id: presetId}, activation.started, at, 1, push([2, 0, 0, activation.order], 1, 1, 1, at - activation.started));
     for (const [sequenceId, activation] of sequences) nodeContributions({kind: "sequence", id: sequenceId}, activation.started, at, 1, push([2, 0, 0, activation.order], 1, 1, 1, at - activation.started));
@@ -531,7 +619,7 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
         }
       }
     }
-    const result = {values, at};
+    const result = {values, at, darkMoves: darkMoves.size ? applyDarkMoves(values, at, advanceDark) : {}};
     return result;
   }
 
@@ -548,6 +636,7 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
       const [uuid, info] = entry;
       const mode = profileMode(fixture);
       const map = {color: {}, ...info.map};
+      const guard = result.darkMoves?.[uuid];
       const state = lightkey.storage?.includes(uuid) ? {} : result.values[uuid] ?? {}; // in storage: stays dark
       const channelById = new Map((mode?.channels ?? []).map(channel => [channel.id, channel]));
       const raw = {};
@@ -559,7 +648,9 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
       };
       // Options of the fixture: usable range of the dimmer. The master works on the result, so it can still switch off.
       const stored = lightkey.storage?.includes(uuid), low = stored ? 0 : clamp(info.minDimmer ?? 0), high = clamp(info.maxDimmer ?? 1), within = value => clamp(low + (high - low) * clamp(value));
-      const intensity = clamp(within(state.intensity ?? 0) * (info.ignoresMaster ? 1 : master));
+      const guardGain = guard?.gain ?? 1;
+      const scaleLevel = value => clamp((guard ? low * guardGain + (high - low) * clamp(value) : within(value)) * (info.ignoresMaster ? 1 : master));
+      const intensity = scaleLevel(state.intensity ?? 0);
       if (map.intensity) put(map.intensity, intensity);
       for (const id of map.dimmers ?? []) put(id, intensity);
       const gain = map.intensity ? 1 : intensity;
@@ -572,9 +663,8 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
       const cells = cellMaps(fixture, mode);
       let cellOutput = null;
       if (cells.length) {
-        const factor = info.ignoresMaster ? 1 : master;
         const states = cells.map((_, cell) => state.cells?.[cell] ?? state);
-        const levels = states.map(cell => clamp(within(cell.intensity ?? state.intensity ?? 0) * factor));
+        const levels = states.map(cell => scaleLevel(cell.intensity ?? state.intensity ?? 0));
         const peak = Math.max(0, ...levels);
         if (map.intensity) put(map.intensity, peak);
         cellOutput = [];
@@ -606,15 +696,23 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
           if (channel) raw[map.shutter.channel] = channel.fine ? byte * 256 : byte;
         }
       }
+      const guardedChannels = guard ? new Set([map.pan?.channel, map.tilt?.channel, map.intensity, ...(map.dimmers ?? []),
+        ...cells.map(cell => cell.intensity)].filter(Boolean)) : null;
       for (const [key, value] of Object.entries(state.custom ?? {})) {
         // Shutter value of a former scene: open again (0) or exactly as it was (1).
         const target = key === "custom--shutter" && map.shutter ? {channel: map.shutter.channel, settings: [map.shutter.modes["1"] ?? [0, 255], [0, 255]]} : map.custom?.[key];
         const range = target?.settings[value?.[0] ?? 0] ?? target?.settings[0];
         const channel = target && channelById.get(target.channel);
-        if (!range || !channel) continue;
+        if (!range || !channel || guardedChannels?.has(channel.id)) continue;
         // Colour channels of fixtures without a dimmer get darker together with the others.
         const byte = Math.round((range[0] + (range[1] - range[0]) * clamp(value?.[1] ?? 0)) * (target.gain ? intensity : 1));
         raw[target.channel] = channel.fine ? byte * 256 : byte;
+      }
+      if (guard?.closed) {
+        // Enforce darkness after raw/custom channels, including minimum-dimmer and pixel mappings.
+        for (const id of [map.intensity, ...(map.dimmers ?? []), ...cells.map(cell => cell.intensity)]) put(id, 0);
+        const closed = map.shutter?.modes?.[0]?.[0], channel = channelById.get(map.shutter?.channel);
+        if (channel && Number.isInteger(closed) && closed >= 0 && closed <= 255) raw[channel.id] = channel.fine ? closed * 256 : closed;
       }
       out.push({values: raw, intensity, color, pan: state.pan, tilt: state.tilt, shutter: state.shutter ?? 1, cells: cellOutput});
     }
@@ -637,8 +735,9 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
     if (list.scenes) state.index = list.cues.findIndex(id => cueActive(id));
     cancelFade(listId);
     const next = cuelistNext(list, state.index, direction);
-    if (state.index >= 0 && list.cues[state.index] && state.index !== next) setCue(list.cues[state.index], false);
-    if (next >= 0) setCue(list.cues[next], true, {source:listId});
+    const previous = list.cues[state.index];
+    if (next >= 0 && !setCue(list.cues[next], true, {source:listId, release:previous})) return false;
+    if (next < 0 && previous) setCue(previous, false);
     cuelists.set(listId, {index: next, running: next >= 0, changed: time()});
     changed();
     return true;
@@ -662,7 +761,7 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
     if (!list?.cues.length) return false;
     if (list.scenes) state.index = list.cues.findIndex(id => cueActive(id) && id !== fades.get(listId));
     const next = cuelistNext(list, state.index, 1), id = list.cues[next];
-    if (id === undefined || next === state.index) return false;
+    if (id === undefined || next === state.index || Object.keys(lightkey.cues[id]?.darkMove ?? {}).length) return false;
     if (share <= 0) { cancelFade(listId); changed(); return false; }
     const at = time();
     if (share < 1) {
@@ -703,7 +802,10 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
       const list = cuelist(listId);
       const cueId = list?.cues[state.index];
       const cue = cueId && lightkey.cues[cueId];
-      if (state.running && !state.paused && cue?.hold > 0 && at - state.changed >= (cues.get(cueId)?.span ?? cueTransition(cue, "in", listId).span) + cue.hold) cuelistGo(listId, 1);
+      const active = cues.get(cueId);
+      const moving = active?.darkSpan && [...darkMoves.values()].some(move => move.cue === cueId && move.phase !== "cancelled");
+      if (state.running && !state.paused && cue?.hold > 0 && !moving &&
+          at - state.changed >= Math.max(active?.span ?? cueTransition(cue, "in", listId).span, active?.darkSpan ?? 0) + cue.hold) cuelistGo(listId, 1);
     }
   }
 
@@ -716,9 +818,8 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
     if (!members.length) return false;
     const current = members.findIndex(button => cueActive(button.cue));
     const next = members[(current + direction + members.length) % members.length];
-    for (const button of members) if (button !== next && cueActive(button.cue)) setCue(button.cue, false, {source: button.id});
-    setCue(next.cue, true, {source: next.id});
-    return true;
+    const release = members.filter(button => button !== next && cueActive(button.cue)).map(button => button.cue);
+    return setCue(next.cue, true, {source: next.id, release});
   }
 
   function startup() {
@@ -755,11 +856,12 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
 
   function snapshot() {
     return {cues: new Map([...cues].map(([key,state])=>[key,{...state}])),
+      darkMoves: new Map([...darkMoves].map(([id, move]) => [id, {...move}])),
       cuelists:new Map([...cuelists].map(([key,state])=>[key,{...state}])),fades:new Map(fades),presets: new Map(presets), sequences: new Map(sequences), overrides: new Map([...overrides].map(([k, v]) => [k, structuredClone(v)])),
       faders: new Map(faders), frameModifiers: new Map([...frameModifiers].map(([k, v]) => [k, {...v}])), master};
   }
   function restore(state) {
-    for (const [target, source] of [[cues, state.cues], [cuelists,state.cuelists], [fades,state.fades], [presets, state.presets], [sequences, state.sequences], [overrides, state.overrides], [faders, state.faders], [frameModifiers, state.frameModifiers]]) {
+    for (const [target, source] of [[cues, state.cues], [darkMoves, state.darkMoves], [cuelists,state.cuelists], [fades,state.fades], [presets, state.presets], [sequences, state.sequences], [overrides, state.overrides], [faders, state.faders], [frameModifiers, state.frameModifiers]]) {
       target.clear();
       for (const [key, value] of source) target.set(key, value);
     }
@@ -769,8 +871,20 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
   return {
     get program() { return lightkey; },
     setProgram(next) { lightkey = next; index(); for (const id of [...cues.keys()]) if (!lightkey.cues[id]) cues.delete(id); changed(); },
-    toggleCue: (cueId, options) => setCue(cueId, !cueActive(cueId), options),
+    toggleCue(cueId, options) {
+      const current = cues.get(cueId);
+      if (!(current?.target > 0)) return setCue(cueId, true, options);
+      const cue = lightkey.cues[cueId];
+      if (options?.fade === undefined && Object.keys(cue?.darkMove ?? {}).length) {
+        const list = prepareDarkMoves(cue, cueId, options?.source ?? current.source, time());
+        // Independent buttons can both stay active. Recall the earlier look if its head has
+        // since been taken over by another destination. Clicking the current move still cancels it.
+        if (list?.some(([id]) => darkMoves.get(id)?.cue !== cueId)) return setCue(cueId, true, options);
+      }
+      return setCue(cueId, false, options);
+    },
     setCue, cueActive,
+    get darkMoveProblem() { return darkMoveProblem; },
     cueLevel: cueId => level(cues.get(cueId), time()),
     togglePreset: presetId => setPreset(presetId, !presets.has(presetId)),
     setPreset, presetActive: presetId => presets.has(presetId),
@@ -832,8 +946,7 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
       const list = cuelist(listId);
       if (!list?.cues[index] || !lightkey.cues[list.cues[index]]) return false;
       const state = cuelists.get(listId) ?? {index: -1};
-      if (state.index >= 0 && state.index !== index && list.cues[state.index] !== list.cues[index]) setCue(list.cues[state.index], false);
-      setCue(list.cues[index], true, {source:listId});
+      if (!setCue(list.cues[index], true, {source:listId, release:list.cues[state.index]})) return false;
       cuelists.set(listId, {index, running: true, changed: time()});
       changed();
       return true;
@@ -845,7 +958,7 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
       const index = !list ? -1 : list.scenes ? list.cues.findIndex(id => cueActive(id)) : state?.index ?? -1, cue = lightkey.cues[list?.cues[index]];
       const active = cue && cues.get(list.cues[index]);
       return {index, elapsed: cue && state?.running && state.index === index ? Math.max(0, (state.pausedAt ?? time()) - state.changed) : Infinity,
-        fade: cue ? active?.span ?? cueTransition(cue, "in", listId).span : 0, hold: cue?.hold > 0 ? cue.hold : 0,
+        fade: cue ? Math.max(active?.span ?? cueTransition(cue, "in", listId).span, active?.darkSpan ?? 0) : 0, hold: cue?.hold > 0 ? cue.hold : 0,
         release: cue ? cueTransition(cue, "out", listId).span : 0};
     },
     /** The order of a list was edited while it runs: the running cue has another place now. Changes no light. */
@@ -911,7 +1024,7 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
         return live;
       } finally {restore(editing);}
     },
-    preview: at => evaluate(at ?? time()),
+    preview: (at, options) => evaluate(at ?? time(), options),
     /** Without DMX output nobody asks for output(): lists with hold times go on in the preview too. */
     follow: cuelistAutoFollow,
     /** Running state for "restore last state on start" (no fades, no Design overrides). */
@@ -923,7 +1036,7 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
     },
     importState(state) {
       if (state?.version !== 1) return false;
-      cues.clear(); presets.clear(); sequences.clear(); faders.clear(); frameModifiers.clear(); cuelists.clear(); fades.clear();
+      cues.clear(); darkMoves.clear(); presets.clear(); sequences.clear(); faders.clear(); frameModifiers.clear(); cuelists.clear(); fades.clear();
       const at = time();
       for (const [id, value] of Array.isArray(state.faders) ? state.faders : []) if (buttonOf.has(id) && Number.isFinite(value)) faders.set(id, clamp(value));
       for (const [id, value] of Array.isArray(state.frameModifiers) ? state.frameModifiers : []) if (value && typeof value === "object") frameModifiers.set(id, {...value});

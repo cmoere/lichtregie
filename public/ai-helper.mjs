@@ -1,6 +1,5 @@
 // LUMI: one panel for questions, help with faults and commands in plain language. Every command ends in a proposal
 // with a preview; the person takes it over, and one click takes it back. Nothing in here switches light on or off.
-import {ask} from "./ask-dialog.mjs";
 import {localize, uiLanguage} from "./i18n.mjs";
 import {attachIcon} from "./icons.mjs";
 import {drawOutline} from "./model-outline.mjs";
@@ -8,11 +7,13 @@ import {normalizeRoom, objectKinds, objectMeters, roomBodies} from "./room-model
 import {sampleEffect} from "./desk-effects.mjs";
 import {effectChoices, effectColorCount, effectFeature} from "./lightkey-effects.mjs";
 import {mountLumiSpace} from "./lumi-space.mjs";
+import {mountLumiWork,evidenceCard} from "./lumi-work-view.mjs";
+import {addPrepared,preparation,contextualFixture} from "./lumi-work.mjs";
 import {orderDraftText} from "./service-order.mjs";
 import {photoActions} from "./lumi-photo.mjs";
 import {fileData, imagePicker, jpegData, pictureOf, readPhotoText} from "./ai-tools.mjs";
 import {ableTo, buildEffect, effectPreset, lookPreset} from "./ai-effect.mjs";
-import {isDiagnosis,lightDiagnostic,comparisonQuery,compareScenes} from "./lumi-diagnosis.mjs";
+import {isDiagnosis,lightDiagnostic,comparisonQuery,compareScenes,transitionQuery,inspectTransition} from "./lumi-diagnosis.mjs";
 import {faultSteps, symptomIds, symptomNames} from "./ai-faults.mjs";
 import {changeWords, planLook, toHex} from "./ai-look.mjs";
 import {cueNames, fixtureGroups, fixtureNames, mergeAiNames, schemes} from "./ai-names.mjs";
@@ -134,11 +135,13 @@ export function createAiHelper(root, host) {
   /** Card with preview and "Übernehmen"; options.draw(redraw) returns {nodes, disabled}, options.apply() does it and returns what was said afterwards. */
   function proposal(heading, options) {
     const {kind, open = null, after = null} = options;
+    const project = host.projectId(), revision = host.version?.(kind);
     const card = bubble("is-card"), body = el("div", "", "pgb-helper-body"), foot = el("footer"), note = el("p", "", "pgb-helper-status");
     note.setAttribute("role", "status");
     const take = button("Übernehmen", () => {
       try {
         host.allowed();
+        if (host.projectId()!==project || host.version?.(kind)!==revision) throw Error(localize("Das Projekt hat sich seit der Vorschau geändert. Erstelle den Vorschlag erneut."));
         let done;
         const step = host.apply(kind, () => { done = options.apply(); });
         card.classList.add("is-done", "is-applied");
@@ -146,7 +149,7 @@ export function createAiHelper(root, host) {
         const back = async () => {
           try {
             host.allowed();
-            if (!step.same() && !await ask("Seitdem hat sich dort noch etwas geändert. Alles ab diesem Schritt zurücknehmen?", "Zurücknehmen")) return;
+            if (host.projectId()!==project || !step.same()) throw Error(localize("Seit der Übernahme hat sich dieser Bereich geändert. Die neueren Änderungen bleiben erhalten."));
             step.undo();
             card.classList.remove("is-applied");
             foot.replaceChildren(el("span", "Zurückgenommen."));
@@ -555,8 +558,32 @@ export function createAiHelper(root, host) {
     box.append(...hints([about.odd.length && `Prüfe den Modus: ${about.odd.slice(0, 4).map(({name}) => name).join(", ")} ist mit ${about.odd[0].channels} Kanälen gepatcht. Diese Zahl finde ich in der Datei nicht.`, doc.cut && "Die Datei ist sehr lang. Ich habe nur den Anfang gelesen."]),
       el("p", "Deine Fragen gehen jetzt an diese Datei. Entferne sie unten, um wieder nach dem Projekt zu fragen."),
       chips([["Zusammenfassen", () => void askAbout("Fasse die Datei kurz zusammen.", doc)], ...(about.modes.length || names.length || about.profiles.length ? [["DMX-Tabelle zeigen", () => void askAbout("Zeig mir die DMX-Tabelle: Welche Modi gibt es und was macht jeder Kanal?", doc)], ["Adresse einstellen", () => void askAbout("Wie stelle ich die DMX-Adresse und den DMX-Modus ein?", doc)], ["Geräteprofil erstellen …", () => profileFrom(doc)]] : []),
-        ...(names.length ? [link("In Design auswählen", () => host.open({kind: "design", ids: about.fixtures.map(({id}) => id)}))] : [])]));
+        ...(names.length ? [["Patch mit Handbuch vergleichen",()=>compareDocumentPatch(readWorkContext())],link("In Design auswählen", () => host.open({kind: "design", ids: about.fixtures.map(({id}) => id)}))] : [])]));
     scroll();
+  }
+  function compareDocumentPatch(context) {
+    const project=host.projectId(), facts=host.facts(), fixture=contextualFixture(context,facts);
+    const entries=[];
+    for(const doc of docs){
+      const about=aboutDocument(doc,{fixtures:facts.fixtures});
+      for(const row of about.fixtures.filter(row=>!fixture || row.id===fixture.id)){
+        entries.push({row,doc,modes:about.modes});
+      }
+    }
+    const box=reply(localize("Patch und Handbuch vergleichen"));
+    if(!entries.length){
+      box.append(said("p","Ich kann die angehängten Dateien keinem passenden Gerätemodell zuordnen. Öffne das Handbuch für das genaue Modell."));
+      return;
+    }
+    for(const {row,doc,modes} of entries.slice(0,12)){
+      box.append(raw("b",row.name),raw("p",localize("Quelle · Patch im geöffneten Projekt")+" · "+row.channels+" CH · "+row.mode));
+      const words=modes.map(mode=>mode.channels+" CH ("+localize(/\.docx$/i.test(doc.name)?"Haupttext":"Seite "+mode.page)+")");
+      box.append(raw("p",localize("Quelle")+" · "+doc.name+" · "+(words.join(", ")||localize("Keine DMX-Modi erkannt."))));
+      box.append(said("p",!words.length?"Prüfe die DMX-Tabelle im Originalhandbuch.":modes.some(mode=>mode.channels===row.channels)
+        ?"Die Kanalzahl passt zu mindestens einem gefundenen Modus. Vergleiche zusätzlich den Modusnamen am Gerät."
+        :"Abweichung: Die Kanalzahl aus dem Patch wurde im Handbuchtext nicht gefunden. Prüfe Modell, Modus und Handbuchausgabe."));
+      box.append(chips([["Patch öffnen",()=>{if(host.projectId()===project)host.open({kind:"fixture",id:row.id});}]]));
+    }
   }
   /** Button below a file: the question appears like a typed one and can be changed. */
   function askAbout(question, doc) { if (!docs.includes(doc)) { docs = [...docs, doc].slice(-4); drawFiles(); } return handle(localize(question)); }
@@ -739,7 +766,20 @@ export function createAiHelper(root, host) {
       if (cue) { proposal("Cue umbenennen", {kind: "names", open: {kind: "cue", id: cue.id}, draw: () => ({nodes: [raw("p", `${cue.name} → ${name}`)]}), apply() { host.renameCues([{id: cue.id, name}]); return null; }}); return; }
       proposal("Gerät umbenennen", {kind: "names", open: {kind: "fixture", id: fixtures[0].id}, draw: () => ({nodes: fixtures.map((fixture, index) => raw("p", `${fixture.name} → ${fixtures.length > 1 ? `${name} ${index + 1}` : name}`))}), apply() { host.rename(fixtures.map((fixture, index) => ({id: fixture.id, name: fixtures.length > 1 ? `${name} ${index + 1}` : name}))); return null; }});
     },
-    group: ({fixtures, name}) => proposal("Gruppe", {kind: "names", open: {kind: "view", id: "patch"}, draw: () => ({nodes: [raw("b", name), raw("p", fixtures.map(fixture => fixture.name).join(", "))]}), apply() { host.group(fixtures.map(({id}) => ({id, group: name}))); return null; }}),
+    group: ({fixtures, name}) => {
+      const picked=new Set(fixtures.filter(fixture=>!fixture.groups?.includes(name)).map(fixture=>fixture.id));
+      proposal("Gruppe", {kind:"names",open:{kind:"view",id:"patch"},draw(redraw) {
+        const list=el("div","","pgb-helper-rows");
+        for (const fixture of fixtures) {
+          const label=el("label"), exists=fixture.groups?.includes(name);
+          const check=Object.assign(el("input"),{type:"checkbox",checked:picked.has(fixture.id),disabled:exists===true});
+          check.onchange=()=>{if(check.checked)picked.add(fixture.id);else picked.delete(fixture.id);redraw();};
+          label.append(check,raw("b",fixture.name),raw("small",exists?localize("Bereits in der Gruppe"):(fixture.groups?.join(", ")||"—")+" → "+[...(fixture.groups??[]),name].join(", ")));
+          list.append(label);
+        }
+        return {nodes:[raw("b",name),list],disabled:!picked.size};
+      },apply(){host.group([...picked].map(id=>({id,group:name})));return null;}});
+    },
     "add-fixture": (_, sentence) => addFixture(sentence),
     "which-cue"({change, only, text = null}) {
       const all = host.facts().cues;
@@ -817,10 +857,55 @@ export function createAiHelper(root, host) {
     const whole = `${before.replace(/[.!?\s]+$/, "")} ${text}`, both = understand(whole, facts, context);
     return vague.has(both.intent) ? {result: alone, text} : {result: both, text: whole, joined: true};
   }
+  function prepareTeam() {
+    const plan=preparation(host.facts(),uiLanguage,host.workFindings?.() ?? []), existing=new Set((host.work?.().tasks??[]).map(row=>row.key));
+    const selected=new Set(plan.rows.filter(row=>!existing.has(row.key)).map(row=>row.key));
+    proposal(plan.title,{kind:"work",lead:"Aufgabenentwurf für das Team",draw(redraw){
+      const list=el("div","","pgb-helper-rows");
+      for(const row of plan.rows){
+        const already=existing.has(row.key), line=el("label"),check=Object.assign(el("input"),{type:"checkbox",checked:selected.has(row.key),disabled:already});
+        check.onchange=()=>{if(check.checked)selected.add(row.key);else selected.delete(row.key);redraw();};
+        line.append(check,raw("b",row.title),raw("small",row.detail+" · "+row.source));
+        list.append(line);
+      }
+      return {nodes:[list],disabled:!selected.size};
+    },apply(){
+      host.writeWork(addPrepared(host.work(),plan.rows.filter(row=>selected.has(row.key))));
+      return {more:[link("Teamboard öffnen",()=>workBoard.open())]};
+    }});
+  }
   const answerTo = record => during(async () => {
     const mine = run, before = context.pending;
     context.pending = null;
     try {
+      if (!docs.length && !webWish(record.text) && host.work) {
+        const question=record.text.trim();
+        const focus=readWorkContext();
+        if (/^(?:inventarentwurf|inventory draft)(?:\s*[:–-]?\s*(.*))$/i.test(question) && host.openInventoryDraft) {
+          const project=host.projectId(), fixture=contextualFixture(focus,host.facts());
+          const name=question.replace(/^(?:inventarentwurf|inventory draft)\s*[:–-]?\s*/i,"").trim() || fixture?.name || "";
+          const box=reply(localize("Prüfe den Eintrag im Inventarformular. Du speicherst ihn dort selbst."));
+          if(name)box.append(raw("b",name));
+          box.append(chips([[localize("Inventarentwurf öffnen"),guard(()=>{if(host.projectId()===project)host.openInventoryDraft({name,maker:fixture?.manufacturer,model:fixture?.model});})]]));
+          return;
+        }
+        const knowledge=/^(?:fürs team merken|für das team merken|teamwissen ergänzen|share with team)\s*[:–-]?\s+(.+)/is.exec(question);
+        if(knowledge){
+          reply(localize("Prüfe den Wissenseintrag vor dem Speichern."),chips([[localize("Teamwissen öffnen"),()=>workBoard.open("notes",{title:knowledge[1].slice(0,120),detail:knowledge[1]})]]));
+          scroll();return;
+        }
+        if (/^(?:teamboard|aufgaben fürs team|teamaufgaben|team tasks|dienstübergabe|handover)\s*[?!.]?$/i.test(question)) {
+          const mode=/übergabe|handover/i.test(question)?"handover":"tasks";
+          reply(localize("Im Teamboard kannst du Aufgaben und Übergaben weiterbearbeiten."),chips([[localize("Teamboard öffnen"),()=>workBoard.open(mode)]]));
+          scroll();return;
+        }
+        if (/^(?:bereite\b.*(?:sonntag|gottesdienst|veranstaltung)|(?:was|welche).*vor sonntag.*prüf|checkliste (?:für|vor)\b|prepare (?:sunday|the service)|event checklist)/i.test(question)) {prepareTeam();return;}
+        if (evidenceCard({host,message:question,context:focus,reply,chips})) {scroll();return;}
+      }
+      if (!docs.length && !webWish(record.text)) {
+        const ids = transitionQuery(record.text, host.facts());
+        if (ids) { inspectTransition({host, ids, reply, chips, language:uiLanguage}); scroll(); return; }
+      }
       if (!docs.length && !webWish(record.text) && /^(?:vergleich|szenenvergleich|cue-vergleich|compare|scene comparison)/i.test(record.text)) {
         const ids=comparisonQuery(record.text,host.facts());
         if (ids) {compareScenes({host,ids,chips,raw,select,reply,language:uiLanguage});scroll();return;}
@@ -843,10 +928,15 @@ export function createAiHelper(root, host) {
       }
       if (!docs.length && !webWish(record.text) && await space.respond(record.text,job.abort.signal)) return;
       if (mine!==run) return;
+      if (docs.length && /^(?:prüfe|prufe|vergleiche|compare|check)\b/i.test(record.text) && /\bpatch\b/i.test(record.text)) {
+        compareDocumentPatch(readWorkContext());return;
+      }
       if (docs.length) { await askDocument(record.text, record); await until(patience); return; }
       step("Ich lese deine Nachricht.");
-      const meant = learning.meaning(record.text), facts = host.facts(), {text: clear, read} = corrected(meant ?? record.text, facts);
-      await until(1200);
+      const meant = learning.meaning(record.text), facts = host.facts();
+      const fixture=contextualFixture(readWorkContext(),facts);
+      const phrased=!meant && fixture ? record.text.replace(/\b(?:diese[snr]? (?:gerät|leuchte|scheinwerfer)|this (?:fixture|light))\b/gi,fixture.name) : record.text;
+      const {text: clear, read} = corrected(meant ?? phrased, facts);
       const online = webWish(record.text);
       if (online) { step("Dafür brauche ich das Internet."); await until(patience); askWeb(online.url ? online : {...online, question: record.text}, record); return; }
       if (meant) reply(`Du meinst damit: „${meant}“`).append(el("small", "Aus deinem Feedback gelernt.", "pgb-helper-ai"));
@@ -857,11 +947,7 @@ export function createAiHelper(root, host) {
       const fresh = record.again && !meant && result.intent !== "undo" && await host.aiReady();
       if (mine !== run) return;
       if (result.intent && !fresh) {
-        await until(1900);
-        step(`Ich sehe in deinem Projekt nach: ${some(facts.fixtures.length, "ein Gerät", "Geräte")}, ${some(facts.cues.length, "ein Cue", "Cues")}, ${some(facts.overlays.length, "ein Objekt", "Objekte")}.`);
-        await until(3400);
         step(plans[result.intent] ?? "Ich bereite die Antwort vor.");
-        await until(patience);
         // The same answer a second time helps nobody: ask what is missing instead.
         const print = result.intent === "answer" ? JSON.stringify([result.answer.text, result.answer.rows]) : null, repeated = print && print === context.printed && !record.again;
         context.printed = print;
@@ -946,7 +1032,9 @@ export function createAiHelper(root, host) {
   const some = (count, one, many) => localize(count === 1 ? one : `${count} ${many}`);
   /** The rules did not get it: the manual, and the language model if it is there and the output is off. */
   async function unknown(text, facts, record) {
-    const mine = run, hits = manualHits(text, await host.manual()), ready = await host.aiReady();
+    const mine = run;
+    const [manual, ready] = await Promise.all([host.manual(),host.aiReady()]);
+    const hits = manualHits(text,manual);
     if (mine !== run) throw gone();
     let trouble = "";
     if (ready) {
@@ -979,6 +1067,10 @@ export function createAiHelper(root, host) {
         const further = hits.length ? [link(`${localize("Im Handbuch")}: ${hits[0].chapterTitle}`, () => host.openHelp(hits[0].chapter), true)] : [];
         if (host.webAllowed() && searchWords(text) && /steht nicht in (?:deinem|dem) Projekt|not in (?:your|the) project/i.test(box.textContent)) further.push(["Im Internet nachsehen", () => askWeb({query: searchWords(text), question: text}, record)]);
         if (further.length) box.append(chips(further));
+        const evidence = el("details","","pgb-helper-sources");
+        evidence.append(el("summary","Grundlage der KI-Antwort"),raw("p",localize("Projekt und Pultstatus zum Zeitpunkt der Frage")));
+        for (const hit of hits.slice(0,4)) evidence.append(link(hit.chapterTitle+" · "+hit.title,()=>host.openHelp(hit.chapter),true));
+        box.append(evidence);
         return;
       } catch (error) { if (error.gone) throw error; trouble = error.message; }
     }
@@ -1024,7 +1116,11 @@ export function createAiHelper(root, host) {
     }
     show();
     const remember=button(uiLanguage==="en"?"Remember":"Merken",()=>space.edit({title:record.text.slice(0,90),text:answersOf(record).map(wordsIn).join("\n").slice(0,12000)}));
-    bar.append(copy, again, good, bad, remember, note);
+    const teamNote=button(uiLanguage==="en"?"Save for the team":"Fürs Team merken",()=>{
+      const detail=answersOf(record).map(wordsIn).filter(Boolean).join("\n").slice(0,3000);
+      if(detail) workBoard.open("notes",{title:record.text.slice(0,120),detail,source:localize("LUMI-Antwort · vor Übernahme prüfen")});
+    });
+    bar.append(copy, again, good, bad, remember, ...(host.work?[teamNote]:[]), note);
     return bar;
   }
   const scopeOf = record => record.docs.length ? `datei:${record.docs.map(({name}) => name).sort().join("|")}` : `projekt:${host.projectId()}`;
@@ -1101,6 +1197,36 @@ export function createAiHelper(root, host) {
     }
     scroll();input.focus();
   }
+  let focusMode="auto", focusScope="";
+  const focusControl=Object.assign(el("select","","lumi-context"),{ariaLabel:localize("Kontext für LUMI")});
+  function readWorkContext(){
+    if(focusMode==="project") return null;
+    if(focusMode==="auto") return host.workContext?.();
+    const fixture=host.facts().fixtures.find(row=>row.id===focusMode);
+    return fixture ? {kind:"fixture",id:fixture.id,label:fixture.name} : null;
+  }
+  function refreshContext(){
+    const scope=host.projectId();
+    if(scope!==focusScope){focusScope=scope;focusMode="auto";focusControl.value="auto";if(workBoard.isOpen())workBoard.close();}
+    const context=host.workContext?.(), caption=context?.label ? localize("Kontext")+" · "+context.label : localize("Projektkontext");
+    if(focusControl.options[0]?.textContent!==caption) focusControl.options[0].textContent=caption;
+  }
+  function contextOptions(){
+    if(!host.workContext) return;
+    refreshContext();
+    const fixtures=host.facts().fixtures;
+    focusControl.replaceChildren(new Option("", "auto"),new Option(localize("Nur Projekt"), "project"),
+      ...fixtures.map(row=>new Option(row.name,row.id)));
+    if(!["auto","project"].includes(focusMode) && !fixtures.some(row=>row.id===focusMode)) focusMode="auto";
+    focusControl.value=focusMode;
+    refreshContext();
+  }
+  focusControl.append(new Option(localize("Projektkontext"),"auto"),new Option(localize("Nur Projekt"),"project"));
+  focusControl.onchange=()=>{focusMode=focusControl.value;};
+  const workBoard=mountLumiWork({root,host});
+  const team=button("Teamboard",()=>{if(!job)workBoard.open();});
+  const focusBar=el("div","","lumi-toolbar lumi-work-toolbar");
+  focusBar.append(focusControl,team);
   const space=mountLumiSpace({panel,root,head,title,host,restore,readChat,reply,chips,busy:()=>Boolean(job),
     detach:id=>{
       docs=docs.filter(d=>d.storedId!==id);
@@ -1108,10 +1234,12 @@ export function createAiHelper(root, host) {
       drawFiles();
     },
     attach:doc=>doc?keepDocument(doc):chooser.click()});
-  function hide() { if(space.dialogOpen())space.close(); if (panel.hidden) return; panel.hidden = true; root.dataset.helper = "false"; api.onToggle?.(false); opener?.focus?.({preventScroll: true}); opener = null; }
+  head.after(focusBar);
+  setInterval(()=>{if(!panel.hidden)refreshContext();},450);
+  function hide() { if(workBoard.isOpen())workBoard.close(); if(space.dialogOpen())space.close(); if (panel.hidden) return; panel.hidden = true; root.dataset.helper = "false"; api.onToggle?.(false); opener?.focus?.({preventScroll: true}); opener = null; }
   const api = {
     stagePhoto() { api.open(); return picture("stage"); },
-    open(text = "") { if(space.changed())reset(); void space.model(); opener ??= document.activeElement; if (!feed.childElementCount) welcome(); else if (panel.hidden && greeted && feed.children.length === 1 && feed.firstElementChild === greeted) { feed.replaceChildren(); welcome(); } panel.hidden = false; root.dataset.helper = "true"; api.onToggle?.(true); if (text) void handle(text); input.focus({preventScroll: true}); scroll(); },
+    open(text = "") { if(space.changed())reset(); void space.model(); contextOptions(); opener ??= document.activeElement; if (!feed.childElementCount) welcome(); else if (panel.hidden && greeted && feed.children.length === 1 && feed.firstElementChild === greeted) { feed.replaceChildren(); welcome(); } panel.hidden = false; root.dataset.helper = "true"; api.onToggle?.(true); if (text) void handle(text); input.focus({preventScroll: true}); scroll(); },
     toggle() { if (panel.hidden) api.open(); else hide(); },
     checkScope(){if(space.changed() && !panel.hidden)reset();},
     close: hide, get shown() { return !panel.hidden; },

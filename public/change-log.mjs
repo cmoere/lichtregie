@@ -44,7 +44,7 @@ function written(value) {
   if (Array.isArray(value) && value.length <= 12 && value.every(item => ["string", "number"].includes(typeof item))) return short(value.map(written).join(", "));
   return null;
 }
-const label = key => Object.hasOwn(names, key) ? names[key] : key;
+const label = key => key === "photos" ? "Fotos" : Object.hasOwn(names, key) ? names[key] : key;
 const lineLimit = 40;
 
 /** Lists all differences inside one thing: [{label, from, to}]; labels of nested things are joined with " › ". */
@@ -55,6 +55,7 @@ export function differences(before, after, {rename = new Map(), special = {}, sk
   const hex = value => Array.isArray(value) && value.length === 3 && value.every(part => typeof part === "number" && part >= 0 && part <= 1) ? `#${value.map(part => Math.round(part * 255).toString(16).padStart(2, "0")).join("")}` : null;
   function walk(a, b, path, depth) {
     if (same(a, b) || found.length > lineLimit) return;
+    if (path.at(-1) === "Fotos") return add(path, String(a?.length ?? 0), `${b?.length ?? 0} (geändert)`);
     if (path.at(-1) === "Farbe" && (hex(a) || hex(b))) return add(path, hex(a) ?? "–", hex(b) ?? "–");
     const known = value => typeof value === "string" && rename.has(value) ? String(rename.get(value)) : written(value), from = known(a), to = known(b);
     if (from !== null && to !== null) return add(path, from, to);

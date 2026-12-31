@@ -5,6 +5,7 @@ import {fitLabels, makeMovable} from "./lightkey-desk.mjs";
 import {controlRange} from "./lightkey-engine.mjs";
 import {frameControls, frameShows} from "./desk-inspector.mjs";
 import {barScale, typedValue} from "./desk-dials.mjs";
+import {darkMoveReason} from "./dark-move.mjs";
 
 /* Page of the Live view: buttons that touch each other form one block, active buttons light up in their
    colour, faders are bars, frames carry their controls as small symbols in the title. */
@@ -79,7 +80,9 @@ export function createLivePage({engine, getProgram, color, isBlocked, isLocked, 
       // While editing, the page handles clicks itself (see makeMovable); this is for the keyboard.
       if (editing) return choose(item.id);
       if (isBlocked()) return;
-      if (item.behavior !== "flash" && !engine.toggleCue(item.cue, {source: item.id}) && cue?.requiresUnlock && isLocked()) status("Dieser Cue ist nur entsperrt auslösbar.", "warning");
+      if (item.behavior === "flash" || engine.toggleCue(item.cue, {source: item.id})) return;
+      if (cue?.requiresUnlock && isLocked()) status("Dieser Cue ist nur entsperrt auslösbar.", "warning");
+      else if (engine.darkMoveProblem) status(darkMoveReason(engine.darkMoveProblem.reason), "warning");
     }, "lk-cue");
     if (item.behavior === "flash") {
       node.addEventListener("pointerdown", event => { if (!editing && !isBlocked() && !event.ctrlKey && !event.metaKey) { node.setPointerCapture(event.pointerId); engine.setCue(item.cue, true, {source: item.id}); } });
@@ -93,6 +96,10 @@ export function createLivePage({engine, getProgram, color, isBlocked, isLocked, 
     const tone = item.color ?? color(item.cue);
     if (tone) { node.style.setProperty("--cue-color", tone); node.style.setProperty("--cue-ink", inkOn(tone)); node.dataset.tone = "true"; }
     node.append(el("i", "", "lk-cue-level"), cue ? named("span", cue.name, "lk-cue-name") : el("span", "Cue fehlt", "lk-cue-name"));
+    if (Object.keys(cue?.darkMove ?? {}).length) {
+      node.dataset.darkMove = "true";
+      node.append(el("small", "Dunkelfahrt", "lk-dark-move-badge"));
+    }
     node.title = cue?.name ?? "";
     return node;
   }

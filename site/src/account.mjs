@@ -34,6 +34,7 @@ async function takeHandover(token) {
   if (!head || head.expiresAt?.toMillis() < Date.now()) throw Error(expired);
   let user, organization;
   try { ({user, organization} = JSON.parse(await openText(token, JSON.parse(head.open).account, "account"))); } catch { throw Error(expired); }
+  await auth.authStateReady();
   if (auth.currentUser && auth.currentUser.uid !== user.uid && !confirm(localize(`Hier ist ${auth.currentUser.email} angemeldet. Zu ${user.email} wechseln?`))) return;
   // A second Firebase app reads the account like a stored sign-in; the page's own one then takes the user over.
   const second = initializeApp(firebaseConfig, `handover-${Date.now()}`);
@@ -121,7 +122,7 @@ export function startAccount({host, page, say, open, close}) {
     try {
       const role = (await getDoc(doc(db, "pgbLightV7", organization, "members", user.uid))).data()?.role ?? null;
       if (!role) throw Error("Dein Konto ist für diese Organisation nicht freigeschaltet. Beantrage den Zugang in PGB Light.");
-      if (mine === turn) await open({organization, role, editable: role === "admin" || role === "editor", email: user.email, uid: user.uid, signOut: leave});
+      if (mine === turn) await open({organization, role, editable: role === "admin" || role === "editor", email: user.email, uid: user.uid, current:()=>mine===turn && auth.currentUser?.uid===user.uid, signOut: leave});
       if (problem && mine === turn) say(problem);
       problem = "";
     } catch (error) {

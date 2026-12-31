@@ -257,3 +257,155 @@ test("delayed release outlives the base fade and can reverse with no jump", t =>
   engine.setCue("a", false, {fade: 0});
   assert.equal(engine.preview().values.u.intensity ?? 0, 0);
 });
+
+function movingDesk(grouped) {
+  let now = 0;
+  const preset = (pan, intensity, extra) => ({fixtures: {
+    head: {features: ["PanTilt", "Intensity"], segments: [{pan, tilt: Math.PI / 2, intensity}]},
+    room: {features: ["Intensity"], segments: [{intensity: extra}]}
+  }});
+  const cue = id => ({name: id, items: [{kind: "preset", id}], fadeIn: 0, fadeOut: 0, hold: -1, intensity: 1});
+  const rect = x => ({x, y: 0, width: 100, height: 50});
+  const p = {
+    settings: {}, sequences: {}, presets: {Lobpreis: preset(-.7, 1, .4), Predigt: preset(.7, .8, .5)},
+    fixtures: {head: {name: "Spot", fixture: "mh", minDimmer: .3, map: {intensity: "d", pan: {channel: "p", range: 540}}},
+      room: {name: "Saallicht", fixture: "room"}},
+    cues: {Lobpreis: cue("Lobpreis"), Predigt: {...cue("Predigt"), darkMove: {head: {before: .2, travel: 1, fade: .4}}}},
+    pages: [{id: "live", name: "Sonntag", items: [
+      {id: "L", kind: "button", cue: "Lobpreis", rect: rect(0)},
+      {id: "P", kind: "button", cue: "Predigt", rect: rect(grouped ? 100 : 130)}
+    ]}]
+  };
+  const desk = createLightkeyEngine(p, {now: () => now});
+  return {p, desk, at(value) { now = value; return desk.output(); }};
+}
+
+for (const grouped of [true, false]) test("clicking the destination button moves only the selected head in black, group=" + grouped, () => {
+  const {p, desk, at} = movingDesk(grouped);
+  desk.toggleCue("Lobpreis", {source: "L"});
+  at(0);
+  desk.toggleCue("Predigt", {source: "P"});
+  let frame = at(.1);
+  assert.equal(frame.values.head.pan, -.7);
+  assert.equal(frame.values.head.intensity, 0);
+  assert.equal(frame.values.room.intensity, .5);
+  const output = desk.lights(frame, [{id:"mh"}], () => ({channels:[{id:"d"}, {id:"p"}]}))[0];
+  assert.equal(output.values.d, 0, "Dunkelfahrt bypasses fixture minimum");
+  assert.equal(desk.cueActive("Lobpreis"), !grouped);
+  assert.equal(at(.29).values.head.intensity, 0);
+  assert.equal(at(.31).values.head.pan, .7);
+  assert.equal(at(1.05).values.head.intensity, 0);
+  at(1.4);
+  assert.ok(Math.abs(at(1.6).values.head.intensity - .4) < 1e-6);
+  assert.equal(at(1.85).values.head.intensity, .8);
+});
+
+test("cancel stays dark and a second configured button can take over without reopening mid-travel", () => {
+  const {p, desk, at} = movingDesk(true);
+  p.cues.Lobpreis.darkMove = {head: {before: .2, travel: 1, fade: .4}};
+  desk.toggleCue("Lobpreis", {source: "L", fade: 0});
+  at(0);
+  desk.toggleCue("Predigt", {source: "P"});
+  at(.01);
+  assert.equal(at(.3).values.head.pan, .7);
+  desk.toggleCue("Predigt", {source: "P"});
+  assert.equal(at(2).values.head.intensity, 0);
+  desk.toggleCue("Lobpreis", {source: "L"});
+  assert.equal(at(2).values.head.pan, .7);
+  assert.equal(at(2.3).values.head.pan, -.7);
+  assert.equal(at(2.5).values.head.intensity, 0);
+  at(3.4);
+  assert.equal(at(4).values.head.intensity, 1);
+});
+
+test("rehearsal and LUMI use the same Lobpreis to Predigt transition without touching live state", async () => {
+  const {transitionQuery} = await import("../public/lumi-diagnosis.mjs");
+  const {p, desk, at} = movingDesk(false);
+  const names = Object.entries(p.cues).map(([id, cue]) => ({id, name: cue.name}));
+  assert.deepEqual(transitionQuery("Prüfe den Übergang Lobpreis → Predigt", {cues:names}), ["Lobpreis", "Predigt"]);
+  desk.toggleCue("Lobpreis", {source:"L"});
+  const before = JSON.stringify([p, desk.exportState(), at(0).values]);
+  const result = checks.rehearseTransition(p, "Lobpreis", "Predigt");
+  assert.ok(result.started);
+  const [head] = result.rows;
+  assert.equal(head.name, "Spot");
+  assert.deepEqual(head.phases.map(step => step.phase), ["close", "travel", "fade", "normal"]);
+  assert.ok(head.samples.filter(sample => sample.phase === "travel").every(sample => sample.level === 0));
+  assert.equal(head.litMove, false);
+  assert.equal(JSON.stringify([p, desk.exportState(), at(0).values]), before);
+  delete p.cues.Predigt.darkMove;
+  assert.equal(checks.rehearseTransition(p, "Lobpreis", "Predigt").rows[0].litMove, true);
+});
+
+test("rejected target and temporary override cannot expose a moving beam", () => {
+  const {p, desk, at} = movingDesk(false);
+  const segment = p.presets.Predigt.fixtures.head.segments[0];
+  const tilt = segment.tilt;
+  p.fixtures.head.map.tilt = {channel: "t", range: 270};
+  delete segment.tilt;
+  desk.toggleCue("Lobpreis", {source:"L"});
+  at(0);
+  assert.equal(desk.toggleCue("Predigt", {source:"P"}), false);
+  assert.equal(desk.darkMoveProblem.reason, "position");
+  assert.equal(at(0).values.head.intensity, 1);
+  segment.tilt = tilt;
+  desk.override("head", "PanTilt", {pan: .3, tilt});
+  desk.toggleCue("Predigt", {source:"P"});
+  at(.01);
+  at(.3);
+  assert.equal(at(1.5).darkMoves.head.phase, "waiting");
+  assert.equal(at(2).values.head.intensity, 0);
+  desk.clearOverrides("head");
+  at(2.1);
+  assert.equal(at(2.55).values.head.intensity, .8);
+});
+
+test("preview refresh cannot consume the live blackout before an output frame", () => {
+  const {desk, at} = movingDesk(false);
+  desk.toggleCue("Lobpreis", {source:"L"});
+  at(0);
+  desk.toggleCue("Predigt", {source:"P"});
+  assert.equal(desk.preview(60, {advanceDark:false}).darkMoves.head.phase, "close");
+  assert.equal(at(60).darkMoves.head.phase, "close");
+  assert.equal(at(60.05).values.head.pan, -.7);
+  assert.equal(at(60.25).darkMoves.head.phase, "travel");
+  assert.equal(at(100).darkMoves.head.phase, "fade");
+  assert.equal(at(100.01).values.head.pan, .7);
+});
+
+test("shutter closes for a fixture without a dimmer and a custom shutter value cannot reopen it", () => {
+  const {p, desk, at} = movingDesk(false);
+  p.fixtures.head.map = {pan:{channel:"p",range:540}, shutter:{channel:"s",modes:{0:[9,17],1:[200,255]}}};
+  p.presets.Predigt.fixtures.head.features.push("custom--shutter");
+  p.presets.Predigt.fixtures.head.custom = {"custom--shutter":[0,1]};
+  desk.toggleCue("Lobpreis", {source:"L"});
+  at(0);
+  desk.toggleCue("Predigt", {source:"P"});
+  const raw = time => desk.lights(at(time), [{id:"mh"}], () => ({channels:[{id:"s"}, {id:"p"}]}))[0].values.s;
+  assert.equal(raw(.1), 9);
+  assert.equal(raw(.35), 9);
+  assert.equal(raw(1.41), 9);
+  assert.equal(raw(1.71), 9);
+  assert.equal(raw(1.9), 255);
+});
+
+test("clicking the other independent button recalls its active cue for the return move", () => {
+  const {p, desk, at} = movingDesk(false);
+  p.cues.Lobpreis.darkMove = {head: {before: .2, travel: 1, fade: .4}};
+  desk.toggleCue("Lobpreis", {source: "L", fade: 0});
+  at(0);
+  desk.toggleCue("Predigt", {source: "P"});
+  at(.01);
+  at(.3);
+  at(1.4);
+  assert.equal(at(2).values.head.intensity, .8);
+  assert.equal(desk.cueActive("Lobpreis"), true);
+
+  desk.toggleCue("Lobpreis", {source: "L"});
+  const closed = at(2.1).values.head;
+  assert.equal(closed.pan, .7);
+  assert.equal(closed.intensity, 0);
+  assert.equal(at(2.4).values.head.pan, -.7);
+  at(3.5);
+  assert.equal(at(4).values.head.intensity, 1);
+});

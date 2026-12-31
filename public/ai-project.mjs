@@ -17,7 +17,7 @@ export function projectFacts(project, {program = project.lightkey, typeOf = fixt
   const fixtures = (project.fixtures ?? []).map((fixture, index) => {
     const used = occupied(fixture), mode = profileMode(fixture), type = typeOf(fixture), number = trailing(fixture.name) ?? trailing(fixture.shortName);
     return {id: fixture.id, index, name: fixture.name, short: fixture.shortName || "", number: fixture.number ?? null, type, typeName: typeName(type), universe: fixture.universe ?? null,
-      start: used.length ? Math.min(...used) : null, end: used.length ? Math.max(...used) : null, channels: mode?.footprint ?? used.length, mode: (mode?.name ?? "").replace(/^(?:modus|mode)\s+/i, ""), manufacturer: fixture.definition?.manufacturer ?? "", model: fixture.definition?.model ?? "",
+      addresses: used, start: used.length ? Math.min(...used) : null, end: used.length ? Math.max(...used) : null, channels: mode?.footprint ?? used.length, mode: (mode?.name ?? "").replace(/^(?:modus|mode)\s+/i, ""), manufacturer: fixture.definition?.manufacturer ?? "", model: fixture.definition?.model ?? "",
       groups: fixture.groups ?? [], location: fixture.location ?? "", x: fixture.x ?? 50, y: fixture.y ?? 50, z: fixture.z, mount: fixture.mount?.type ?? null, shared: fixture.shared === true, lamp: isLamp(type), raw: fixture,
       names: [fixture.name, ...(fixture.shortName ? [fixture.shortName] : [])], aliases: number ? shortType(type).map(word => `${word} ${Number(number[2])}`) : []};
   });

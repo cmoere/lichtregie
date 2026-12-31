@@ -714,3 +714,12 @@
 #lps .lk-transition-timing > .lk-field { margin-bottom:8px; }
 #lps .lk-transition-timing .lk-form { align-items:start; }
 #lps .lk-inspector .lk-transition-timing .lk-form.dk-two { grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr)); }
+
+#lps .lk-dark-move-badge { opacity:.9; font-size:.72em; line-height:1; }
+#lps .lk-transition-preview { display:grid; gap:.55rem; max-width:42rem; }
+#lps .lk-transition-result { display:grid; gap:.4rem; }
+#lps .lk-transition-result > input { width:100%; }
+#lps .lk-transition-fixture { border:1px solid var(--line); border-radius:8px; padding:.45rem .7rem; }
+#lps .lk-transition-fixture :is(h4,p) { margin:.25rem 0; }
+#lps .lk-transition-fixture strong { color:var(--warn,#e1ae55); font-size:.9em; }
+#lps .lk-dark-move-settings :is(p,label,button) { margin-block:.3rem; }

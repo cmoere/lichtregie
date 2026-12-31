@@ -1,5 +1,6 @@
 import {decimal, button, el, field, iconButton, named, read, slider} from "./lightkey-ui.mjs";
 import {curveEditor} from "./desk-curves.mjs";
+import {darkMoveFields, darkMoveReason, darkMoveTarget, darkMoveTiming} from "./dark-move.mjs";
 import {copyCurve, fadeTemplates} from "./effect-curves.mjs";
 import {localize} from "./i18n.mjs";
 import {shortcutText} from "./menu-keys.mjs";
@@ -102,7 +103,7 @@ export function openContextMenu(host, event, entries, {onClose = null, onSide = 
   return close;
 }
 
-export function createInspector({getProgram, commit, palette, activeItems, openDesign, actions, persist = commit}) {
+export function createInspector({getProgram, commit, palette, activeItems, openDesign, actions, persist = commit, showTransition = null}) {
   /** Field that stores its value as soon as it changes. */
   function control(form, key, label, kind, value, options, store) {
     const entry = field(label, kind, value, options);
@@ -216,6 +217,67 @@ export function createInspector({getProgram, commit, palette, activeItems, openD
     form.append(section);
   }
 
+  function darkMoveSettings(form, cue, item) {
+    const program = getProgram();
+    const section = el("details", "", "lk-transition-timing lk-dark-move-settings");
+    const devices = Object.entries(program.fixtures ?? {}).filter(([id, fixture]) =>
+      fixture.map?.pan || fixture.map?.tilt || Object.hasOwn(cue.darkMove ?? {}, id));
+    section.append(el("summary", "Dunkelfahrt je Moving Head"));
+    section.append(el("p", "Ein Klick auf diese Zieltaste startet die Dunkelfahrt. Speichere eine feste Zielposition und trage die gemessene Fahrzeit mit Reserve ein.", "lk-hint"));
+    if (!devices.length) section.append(el("p", "Im Projekt ist kein Moving Head mit Pan oder Tilt zugeordnet."));
+    else {
+      const fixture = field("Moving Head", "select", "", {choices: [["", "Gerät auswählen …"]]});
+      for (const [id, info] of devices) {
+        const option = new Option((Object.hasOwn(cue.darkMove ?? {}, id) ? "● " : "") + (info.name || id), id);
+        option.dataset.localized = "";
+        fixture.input.add(option);
+      }
+      const fields = el("div", "", "lk-form dk-two");
+      function refresh() {
+        fields.replaceChildren();
+        const id = fixture.input.value;
+        if (!id) return;
+        const enabled = Object.hasOwn(cue.darkMove ?? {}, id);
+        const {problem} = darkMoveTarget(program, cue, id);
+        const toggle = field("Bei Aktivierung im Dunkeln fahren", "checkbox", enabled);
+        toggle.input.disabled = Boolean(problem) && !enabled;
+        toggle.input.addEventListener("change", () => {
+          if (toggle.input.checked) {
+            cue.darkMove = {...cue.darkMove, [id]: darkMoveTiming()};
+          } else {
+            delete cue.darkMove[id];
+            if (!Object.keys(cue.darkMove).length) delete cue.darkMove;
+          }
+          const info = program.fixtures[id];
+          fixture.input.selectedOptions[0].textContent = (toggle.input.checked ? "● " : "") + (info?.name || id);
+          persist();
+          refresh();
+        });
+        fields.append(toggle.wrap);
+        if (problem) fields.append(el("p", darkMoveReason(problem), "lk-hint"));
+        if (!enabled) return;
+        const timing = darkMoveTiming(cue.darkMove[id]);
+        for (const [key, label, , min, max] of darkMoveFields) {
+          const fieldEntry = field(label, "number", timing[key], {min, max, step: .01, required: true});
+          fieldEntry.input.addEventListener("change", () => {
+            if (!fieldEntry.input.validity.valid) {
+              fieldEntry.input.reportValidity();
+              fieldEntry.input.value = cue.darkMove[id][key];
+              return;
+            }
+            cue.darkMove[id][key] = read(fieldEntry.input);
+            persist();
+          });
+          fields.append(fieldEntry.wrap);
+        }
+      }
+      fixture.input.addEventListener("change", refresh);
+      section.append(fixture.wrap, fields);
+    }
+    if (showTransition) section.append(button("Übergang prüfen …", () => showTransition(item)));
+    form.append(section);
+  }
+
   /** Fade curve of cues: a ready-made one, or an own one that is drawn below the form. */
   function propertyCurves(form,cues) {
     const section=el("details");
@@ -300,6 +362,7 @@ export function createInspector({getProgram, commit, palette, activeItems, openD
       number("fadeOut", "Ausblendzeit (s)", cue.fadeOut, {min: 0, step: .1}, value => { cue.fadeOut = Math.max(0, value); });
       propertyCurves(form,[cue]);
       transitionTiming(form,[cue]);
+      darkMoveSettings(form, cue, item);
       drawn.push(fadeCurve(form, "curve", "Kurve beim Einblenden", [cue], "linear"), fadeCurve(form, "curveOut", "Kurve beim Ausblenden", [cue], "same"));
       number("hold", "Haltezeit (s, leer = bis zum Ausschalten)", cue.hold > 0 ? cue.hold : "", {min: 0, step: .1, empty: true}, value => { cue.hold = value > 0 ? value : -1; });
       if (item.kind === "button") control(form, "behavior", "Verhalten", "select", item.behavior ?? "toggle", {choices: [["toggle", "Umschalten"], ["flash", "Flash (solange gedrückt)"]]}, value => { item.behavior = value; });

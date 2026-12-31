@@ -4,6 +4,7 @@ import {localize, uiLocale} from "./i18n.mjs";
 import {attachActionIcon} from "./icons.mjs";
 import {renderInventoryOperations} from "./inventory-operations.mjs";
 import {renderInventoryPlanning} from "./inventory-planning.mjs";
+import {planPhotoGallery} from "./protocol-photos.mjs";
 
 const kindNames = {device:"Gerät", cable:"Kabel", location:"Standort", case:"Behälter", consumable:"Verbrauchsmaterial"};
 const stateNames = {active:"Aktiv",storage:"Eingelagert",reserve:"Reserve",maintenance:"Wartung",repair:"In Reparatur",defective:"Defekt",loan:"Ausgeliehen",blocked:"Gesperrt",archived:"Archiviert"};
@@ -149,7 +150,7 @@ export function mountInventory(container, {request, getFixtures, onContext, onPr
   let query = "";
   let groupFilter = "";
   let statusFilter = "";
-  let openAsset;
+  let openAsset, openAssetDraft;
   let openSubview;
 
   const views = {assets:["Bestand",renderAssets], patch:["Patch-Zuordnung",renderPatch], cables:["Verkabelung",renderCables],
@@ -197,6 +198,11 @@ export function mountInventory(container, {request, getFixtures, onContext, onPr
           const item = stored(openAsset);
           openAsset = null;
           if (item) objectDetail(item);
+        }
+        if (openAssetDraft && can("create")) {
+          const draft = openAssetDraft;
+          openAssetDraft = null;
+          editObject(null, draft);
         }
       }
       return true;
@@ -280,18 +286,23 @@ export function mountInventory(container, {request, getFixtures, onContext, onPr
     onContext?.({snapshot,access,installation});
   }
 
-  function form(title, fields, submit, verb = "Speichern") {
+  function form(title, fields, submit, verb = "Speichern", photoDraft = null) {
     const editor = element("form");
     const save = element("button",verb);
     save.type = "submit";
     attachActionIcon(save, verb);
-    editor.append(element("h3",title), group("iv-fields", ...fields.map(([,label,node])=>field(label,node))),
+    let preparingPhotos = false;
+    const gallery = photoDraft ? planPhotoGallery({photos: photoDraft.photos, editable: true, save: photos => { photoDraft.photos = photos; },
+      onBusy: busy => { preparingPhotos = busy; save.disabled = busy; }}) : null;
+    editor.append(element("h3",title), group("iv-fields", ...fields.map(([,label,node])=>field(label,node))), ...(gallery ? [gallery] : []),
       group("iv-actions",save,button("Abbrechen", () => formArea.replaceChildren())));
     editor.addEventListener("submit", event => {
       event.preventDefault();
+      if (preparingPhotos) return;
       const values = Object.fromEntries(fields.map(([key,,node]) => [key, node.type === "number" ? (node.value === "" ? null : node.valueAsNumber)
         : node.type === "checkbox" ? node.checked : node.value]));
       for (const [,,node] of fields) if (node.type === "password") node.value = "";
+      if (photoDraft?.photos !== undefined) values.photos = photoDraft.photos;
       submit(values);
     });
     formArea.replaceChildren(editor);
@@ -350,10 +361,10 @@ export function mountInventory(container, {request, getFixtures, onContext, onPr
     ],body=>write("category",body));
   }
 
-  function editObject(item) {
-    const kind = select(Object.entries(kindNames),item?.kind);
+  function editObject(item, draft = null) {
+    const kind = select(Object.entries(kindNames),item?.kind ?? (draft ? "device" : undefined));
     const prefix = select([]);
-    const currentData = item?.data || {};
+    const currentData = item?.data || draft || {};
     const amount = input("number",1);
     amount.min = "1";
     amount.max = "100";
@@ -413,7 +424,7 @@ export function mountInventory(container, {request, getFixtures, onContext, onPr
       const {confirmed,equipment,...details} = values;
       const [profile,mode] = confirmed ? JSON.parse(confirmed) : ["",""];
       write(item ? "edit" : "create",{...details,id:item?.id,version:item?.version,profile,mode});
-    });
+    }, "Speichern", {photos: currentData.photos});
   }
 
   function objectDetail(item) {
@@ -437,6 +448,7 @@ export function mountInventory(container, {request, getFixtures, onContext, onPr
       ...(openLabelEditor?[button("Etikett gestalten",()=>openLabelEditor(item.id))]:[])));
     const planned = item.kind === "cable" ? getPlanUse?.(item.id) : null;
     if (planned) section.append(element("p",`Im Kabelplan: ${planned.planCable} · ${planned.start} → ${planned.target}`));
+    if (item.data.photos?.length) section.append(planPhotoGallery({photos: item.data.photos, editable: false}));
     if (item.safety?.classification === "independent") {
       section.append(element("p","Unabhängige Anlage oder geschützter Versorgungsweg · Durch Showsteuerung nicht steuerbar"));
     }
@@ -880,6 +892,7 @@ export function mountInventory(container, {request, getFixtures, onContext, onPr
       if (options.page && Object.hasOwn(views,options.page)) page = options.page;
       openSubview = options.view;
       openAsset = options.assetId;
+      openAssetDraft = options.assetDraft;
       if (!dialog.open) dialog.showModal();
       formArea.replaceChildren();
       alert.textContent = "Inventar wird geladen …";

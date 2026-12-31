@@ -1,5 +1,6 @@
 import {createLightkeyEngine} from "./lightkey-engine.mjs";
 import {findNamed} from "./ai-words.mjs";
+import {darkMoveView} from "./dark-move-view.mjs";
 import {chooseFixtures} from "./ai-project.mjs";
 
 export const isDiagnosis=text=>/^(?:lichtdiagnose|gerätediagnose|lichtcheck|light check|fixture diagnosis)\b|^(?:warum|wieso|weshalb)\b.*(?:leuchtet|leuchten|dunkel|kein licht|hell|bleibt .* an)|^why\b.*(?:lit|dark|light|bright|glow)/i.test(text.trim());
@@ -106,8 +107,7 @@ export function lightDiagnostic({host,text,chips,raw,select,reply,fault,language
   if (initial) show(initial);
 }
 
-export function comparisonQuery(text,facts) {
-  if (!/^(?:vergleiche?\b|szenenvergleich|cue-vergleich|compare\b|scene comparison)/i.test(text.trim())) return null;
+function cueMentions(text, facts) {
   const hits=findNamed(text,facts.cues).filter(hit=>hit.score>=100).sort((a,b)=>a.at-b.at || b.length-a.length);
   const names=[];
   let end=-1;
@@ -116,7 +116,32 @@ export function comparisonQuery(text,facts) {
     if (hits.filter(other=>other.at===hit.at && other.length===hit.length).length===1) names.push(hit.entry.id);
     end=hit.at+hit.length;
   }
-  return names.length>=2 || /szene|cue|scene/i.test(text) ? names.slice(0,2) : null;
+  return names.slice(0, 2);
+}
+
+export function transitionQuery(text, facts) {
+  if (!/(?:dunkelfahrt|move[ -]in[ -]black|übergang|uebergang|transition|wechsel|→|->)/i.test(text)) return null;
+  const names = cueMentions(text, facts);
+  return names.length === 2 || /dunkelfahrt|move[ -]in[ -]black|übergang|uebergang|transition/i.test(text) ? names : null;
+}
+
+export function comparisonQuery(text, facts) {
+  if (!/^(?:vergleiche?\b|szenenvergleich|cue-vergleich|compare\b|scene comparison)/i.test(text.trim())) return null;
+  const names = cueMentions(text, facts);
+  return names.length >= 2 || /szene|cue|scene/i.test(text) ? names : null;
+}
+
+export function inspectTransition({host, ids, reply, chips, language}) {
+  const t = (de, en) => language === "en" ? en : de;
+  const scope = host.projectId();
+  if (host.facts().cues.length < 2) return reply(t("Für die Übergangsprüfung brauchst du zwei Cues.", "You need two cues to check a transition."));
+  const valid = () => scope === host.projectId();
+  const box = reply(t("Ich prüfe den Wechsel mit der Wiedergabe-Engine von PGB Light.", "I am checking the transition with the PGB Light playback engine."));
+  box.append(darkMoveView({getProgram: () => host.facts().program, from: ids[0], to: ids[1], valid,
+    buttons: (first, next) => chips([first, next].map(id => {
+      const name = host.facts().cues.find(cue => cue.id === id)?.name ?? "";
+      return [t("Öffnen · ", "Open · ") + name, () => { if (valid()) host.open({kind: "cue", id}); }, true];
+    }))}));
 }
 
 // Each cue gets an isolated playback clock. No live engine state, MIDI or DMX.

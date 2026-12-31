@@ -6,6 +6,81 @@
   ],
   "versions": [
     {
+      "line": "0.52",
+      "builds": [
+        {
+          "version": "0.52.0",
+          "releaseDate": "2026-12-31",
+          "overview": {
+            "label": {"de": "Online-Bühnenplan, Fotos und LUMI", "en": "Online stage plan, photos and LUMI"},
+            "text": {
+              "de": "Lege Geräte online an, dokumentiere die Verkabelung mit Fotos und prüfe geplante Änderungen mit LUMI.",
+              "en": "Add fixtures online, document wiring with photos and review planned changes with LUMI."
+            }
+          },
+          "sections": {
+            "new": [
+              {
+                "label": {"de": "Geräte im Web anlegen", "en": "Add fixtures online"},
+                "text": {
+                  "de": "Füge im Online-Bühnenplan Geräte mit Name und Grundprofil hinzu, platziere sie und verbinde sie mit Strom-, DMX- oder anderen Kabeln. Nach der Übernahme kannst du sie im Desktop-Patch zuordnen.",
+                  "en": "Add named fixtures with basic profiles to the online stage plan, position them and connect power, DMX or other cables. Assign their patch after importing them into the desktop app."
+                }
+              },
+              {
+                "label": {"de": "Bis zu 15 Fotos je Eintrag", "en": "Up to 15 photos per item"},
+                "text": {
+                  "de": "Ergänze Geräte, Raumobjekte und Kabel im Web und am Rechner um Fotos und Bildbeschreibungen. Auch die Inventarobjekte in der Desktop-Software haben eine Galerie.",
+                  "en": "Attach photos and captions to fixtures, room objects and cables on the web and desktop. The desktop inventory also includes a gallery for each item."
+                }
+              },
+              {
+                "label": {"de": "Dunkelfahrt bei direkter Szenenwahl", "en": "Move in black on direct scene selection"},
+                "text": {
+                  "de": "Beim Wechsel auf eine zweite Szene kann ein Moving Head abdunkeln, sich neu ausrichten und erst am Ziel wieder aufblenden. Prüfe den Übergang in der Vorschau und mit LUMI.",
+                  "en": "When selecting another scene, a moving head can dim, reposition and fade back up at the target. Review the transition in the preview and with LUMI."
+                }
+              }
+            ],
+            "improved": [
+              {
+                "label": {"de": "LUMI im Projekt", "en": "LUMI in the project"},
+                "text": {
+                  "de": "Nutze Projektkontext und Quellen, prüfe Vorschläge in einer Vorschau, mache übernommene Änderungen rückgängig und halte Aufgaben für das Team fest.",
+                  "en": "Use project context and sources, preview suggestions, undo applied changes and keep track of team tasks."
+                }
+              },
+              {
+                "label": {"de": "Web-Anmeldung und Kabelbearbeitung", "en": "Web sign-in and cable editing"},
+                "text": {
+                  "de": "Wähle beim Anmelden, ob du angemeldet bleiben möchtest. Die Fehlermeldung benennt das betroffene Feld, wenn der Anmeldedienst es zuordnet. Stromkreise, Steckdosen und Kabel sind direkt im Web bearbeitbar.",
+                  "en": "Choose whether to stay signed in. Sign-in errors name the affected field when the sign-in provider identifies it. Circuits, outlets and cables can be edited directly on the web."
+                }
+              }
+            ],
+            "practice": [
+              {
+                "label": {"de": "Online-Änderungen übernehmen", "en": "Import online edits"},
+                "text": {
+                  "de": "Öffne in der Desktop-Software „Bühne und Kabel“, dann „Online-Plan …“ und „Änderungen holen“. Die Vorschau zeigt neue Geräte, Kabel und geänderte Einträge.",
+                  "en": "In the desktop app, open Stage and cables, then Online plan and Fetch changes. The preview lists new fixtures, cables and edited items."
+                }
+              }
+            ],
+            "known": [
+              {
+                "label": {"de": "Fotoübertragung", "en": "Photo transfer"},
+                "text": {
+                  "de": "Fotos reisen mit dem angemeldeten Online-Plan. Die maximale Gesamtgröße des Online-Plans gilt weiterhin.",
+                  "en": "Photos travel with the signed-in online plan. The overall size limit for the online plan still applies."
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
       "line": "0.51",
       "builds": [
         {

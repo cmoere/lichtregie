@@ -50,3 +50,27 @@
 4. **Bridge trennen** entfernt die lokal gespeicherte Verbindung. Falls sich das Bridge-Zertifikat geändert hat, prüfe die Bridge und kopple sie erneut.
 
 Hue verwendet einzelne HTTPS-Befehle über CLIP v2. Master und Blackout am DMX-Pult greifen dafür nicht. Laufende DMX-Effekte gehören in die dafür vorgesehene Ausgabe. [Philips Hue API](https://developers.meethue.com/new-hue-api/) · [OpenHue API](https://www.openhue.io/api/openhue-api/light)
+
+## Dunkelfahrt über Szenentasten
+
+1. Speichere für **Lobpreis** und **Predigt** feste Positionen für den Moving Head. Öffne die Einstellungen der Zieltaste **Predigt** und wähle **Dunkelfahrt je Moving Head**.
+2. Wähle den Moving Head und aktiviere **Bei Aktivierung im Dunkeln fahren**. Stelle ein, wie lange der Kopf vor Fahrtbeginn dunkel bleibt, wie lange er bis zur Zielposition braucht und wie schnell er anschließend einblendet. Trage die am Gerät gemessene Fahrzeit plus Reserve ein.
+3. Klicke im Betrieb auf **Predigt**. Der ausgewählte Kopf wird an seiner bisherigen Position dunkel, erhält dann die neue Position und blendet erst nach der Wartezeit wieder ein. Die Funktion arbeitet mit verbundenen sowie mit getrennten Szenentasten. Andere aktive Cues behalten ihre Werte auf den übrigen Geräten. Für den Rückweg aktiviere die Dunkelfahrt auch für **Lobpreis**. Der Klick ruft diese Position auch dann ab, wenn die ungruppierte Lobpreis-Taste noch aktiv ist.
+4. Öffne **Übergang prüfen …** direkt an der Zieltaste oder frag LUMI „Prüfe den Übergang Lobpreis → Predigt“. Die Vorschau berechnet die Sollpositionen und Pegel ohne DMX. Teste Shutter, Mindestdimmer und die Fahrzeit vor dem Einsatz vor Ort.
+
+Ein Abbruch oder eine blockierte Zielposition kann den betroffenen Kopf dunkel halten. Starte aus dieser Situation eine neue konfigurierte Dunkelfahrt mit einer festen Zielposition. Manuelle Überblendungen zu einem Cue mit Dunkelfahrt sind gesperrt. Starte solche Cues über die Taste oder die normale Weiterschaltung der Cueliste.
+
+## Kontext, Teamboard und Übergaben in LUMI
+
+- Bei genau einem ausgewählten Gerät in Patch oder Raumplan zeigt LUMI den aktuellen Bezug im Chat. Wähle im Kontextfeld ein Gerät direkt oder verwende **Nur Projekt**. „Passt die Adresse so?“ prüft den Patch des Geräts. „Zeige den letzten DMX-Frame“ zeigt die zuletzt gesendeten Kanalwerte für dieses Gerät, falls die Ausgabe läuft. Hänge das passende Herstellerhandbuch an und frage „Vergleiche den Patch mit dem Handbuch“, um erkannte Kanalzahlen mit ihren Fundstellen zu sehen.
+- Frage „Was muss ich vor Sonntag prüfen?“ oder schreibe „Bereite den Sonntagsgottesdienst vor“. Prüfe die vorgeschlagenen Schritte und übernimm die gewünschten Aufgaben. Im **Teamboard** kannst du sie zuweisen, terminieren, verbinden und abhaken. Bei Änderungsvorschlägen bleiben die ursprünglichen Werte sichtbar. **Rückgängig** ist verfügbar, solange der betroffene Bereich seit der Übernahme unverändert ist.
+- **Teamwissen** gehört zur Projektdatei und wird bei Projektfreigaben mitgegeben. Das persönliche Gedächtnis bleibt separat. Ein Wissenseintrag für den Veranstaltungsort gilt lokal für die ausgewählte Installation. Mit **Heute bestätigen** kennzeichnest du geprüftes Teamwissen.
+- **Übergabe** im Teamboard bündelt Aufgaben und Teamwissen zum Herunterladen oder als Entwurf für einen Protokolleintrag. Offene Aufgaben kannst du auch als Technikcheck öffnen. Mit „Inventarentwurf“ kannst du ein Inventarformular aus dem gewählten Gerätekontext vorfüllen. LUMI legt dadurch noch keinen Inventar- oder Protokolleintrag an.
+
+## Strom und Kabel im Browser
+
+Öffne im **Online-Szenenplan** den Bereich **Strom und Kabel**. Dort kannst du Geräte, Stromanschlüsse, Kabelwege und Raumobjekte über die Liste oder im Plan auswählen. Bei der Rolle **Bearbeitung** kannst du Stromkreis, Absicherung, Steckplätze, Leistungen und Kabeldaten dokumentieren. Zum Anlegen eines Kabels wählst du Kabelart, Anfang und Ende. Die Planänderungen lassen sich im Browser speichern und in PGB Light über **Online-Plan …** prüfen und übernehmen.
+
+Mit **Gerät hinzufügen** legst du ein Gerät mit Name und Grundprofil an und platzierst es im Plan. DMX-Adresse und genaues Profil kannst du nach der Übernahme im Desktop-Patch einrichten. Geräte, Kabel und Raumobjekte können jeweils bis zu 15 Fotos mit Bildbeschreibung enthalten. Wähle im Web oder in PGB Light den Eintrag und öffne **Fotos zum Eintrag**. Im Desktop-Inventar findest du die Galerie in der Bearbeitung des Inventareintrags. Fotos im Bühnenplan werden mit dem angemeldeten Online-Plan übertragen.
+
+**Angemeldet bleiben** speichert die Anmeldung im Browser. Ohne Auswahl endet sie mit der Sitzung des Tabs. Ein mehrdeutiger Fehler vom Anmeldedienst erscheint als Hinweis, beide Anmeldedaten zu prüfen.

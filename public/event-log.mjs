@@ -154,12 +154,12 @@ export function mountEvents(container,{data,change,form,openPrint}) {
       render();
     });
   }
-  function addRecord(event,preset) {
+  function addRecord(event,preset,description = "") {
     form("Protokolleintrag erfassen",[
       ["type","Vorgang",preset || "check",Object.entries(types)],
       ["outcome","Dokumentiertes Ergebnis","open",Object.entries(outcomes)],
       ["person","Bearbeitet durch",event.responsible,inputOptions],
-      ["description","Dokumentation","",{required:true,maxLength:1800}]
+      ["description","Dokumentation",description.slice(0,1800),{required:true,maxLength:1800}]
     ],values=>{
       if (!values.person.trim() || !values.description.trim()) throw Error("Erfasse die verantwortliche Person und die Dokumentation.");
       const log = data();
@@ -168,5 +168,10 @@ export function mountEvents(container,{data,change,form,openPrint}) {
       render();
     });
   }
-  return {render};
+  return {render, draftFromTeam(description, type = "handover") {
+    const log = data(), event = log?.events.find(row => row.id === log.active) || log?.events.at(-1);
+    if (!event) throw Error("Lege zuerst eine Veranstaltung an, der du die Übergabe zuordnen kannst.");
+    if (description.length > 1800) throw Error("Die Übergabe ist zu lang für einen einzelnen Protokolleintrag. Lade die vollständige Übergabe herunter.");
+    addRecord(event, type === "check" ? "check" : "handover", description);
+  }};
 }

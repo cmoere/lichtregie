@@ -144,7 +144,7 @@ export function normalizeObject(item) {
     ![item.x, item.y, item.width, item.height].every(value => finite(value, 0, 100))) return null;
   const text = typeof item.text === "string" ? item.text.trim().slice(0, 200) : "";
   const color = hexColor(item.color);
-  return {kind: item.kind, name: item.name.trim().slice(0, 40), x: item.x, y: item.y, width: item.width, height: item.height,
+  return withPlanPhotos({kind: item.kind, name: item.name.trim().slice(0, 40), x: item.x, y: item.y, width: item.width, height: item.height,
     ...(finite(item.z, 0, 60) ? {z: round(item.z)} : {}), ...(finite(item.h, 0.01, 60) ? {h: round(item.h)} : {}),
     ...(finite(item.rotation, -360, 360) && item.rotation ? {rotation: Math.round(item.rotation) % 360} : {}),
     ...(text ? {text} : {}), ...(finite(item.size, 0.05, 5) ? {size: round(item.size)} : {}),
@@ -153,7 +153,7 @@ export function normalizeObject(item) {
     ...(typeof item.id === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(item.id) ? {id: item.id} : {}),
     ...(typeof item.circuit === "string" && item.circuit.trim() ? {circuit: item.circuit.trim().slice(0, 40)} : {}),
     ...(finite(item.amps, 1, 400) ? {amps: Math.round(item.amps)} : {}), ...(finite(item.outlets, 1, 64) ? {outlets: Math.round(item.outlets)} : {}),
-    ...(item.kind === "arc" && finite(item.start, -720, 720) && finite(item.end, -720, 720) ? {start: Math.round(item.start), end: Math.round(item.end)} : {})};
+    ...(item.kind === "arc" && finite(item.start, -720, 720) && finite(item.end, -720, 720) ? {start: Math.round(item.start), end: Math.round(item.end)} : {})}, item.photos);
 }
 
 /** Object in metres: centre (cx, cy), size (w, d), base height z, own height h, rotation. */
@@ -164,11 +164,11 @@ export function objectMeters(item, room) {
   return {kind: item.kind, name: item.name, w, d, cx: item.x / 100 * room.width + w / 2, cy: item.y / 100 * room.depth + d / 2,
     z: item.z ?? kind.z, h: item.h ?? kind.h ?? room.height, rotation: item.rotation ?? 0,
     text: item.text ?? "", size: item.size ?? 0.4, color: item.color ?? null, locked: item.locked === true, hidden3d: item.hidden3d === true,
-    start: item.start ?? 0, end: item.end ?? 90, id: item.id, circuit: item.circuit, amps: item.amps, outlets: item.outlets};
+    start: item.start ?? 0, end: item.end ?? 90, id: item.id, circuit: item.circuit, amps: item.amps, outlets: item.outlets, photos: item.photos};
 }
 
 /** Back to percent (clamped into the room). */
-export function objectFromMeters({kind, name, cx, cy, w, d, z, h, rotation, text, size, color, locked, hidden3d, start, end, id, circuit, amps, outlets}, room) {
+export function objectFromMeters({kind, name, cx, cy, w, d, z, h, rotation, text, size, color, locked, hidden3d, start, end, id, circuit, amps, outlets, photos}, room) {
   const width = Math.min(100, Math.max(0.2, w / room.width * 100));
   const height = Math.min(100, Math.max(0.2, d / room.depth * 100));
   const x = Math.min(100 - width, Math.max(0, (cx - w / 2) / room.width * 100));
@@ -176,7 +176,7 @@ export function objectFromMeters({kind, name, cx, cy, w, d, z, h, rotation, text
   const defaults = objectKinds[kind] ?? objectKinds.box;
   return normalizeObject({kind, name: name ?? "", x: round(x, 0.001), y: round(y, 0.001), width: round(width, 0.001), height: round(height, 0.001),
     ...(Number.isFinite(z) && z !== defaults.z ? {z} : {}), ...(Number.isFinite(h) && h !== defaults.h ? {h} : {}), rotation: rotation || 0,
-    text, ...(Number.isFinite(size) && size !== 0.4 ? {size} : {}), color, locked, hidden3d, start, end, id, circuit, amps, outlets});
+    text, ...(Number.isFinite(size) && size !== 0.4 ? {size} : {}), color, locked, hidden3d, start, end, id, circuit, amps, outlets, photos});
 }
 
 /** The same object in another version: place, turn, colour and own scale stay; the usual name changes with it. */
@@ -257,7 +257,10 @@ const rect = (kind, name, x, y, w, d, extra = {}) => ({kind, name, cx: x + w / 2
 export function venueLayout({room,overlays}) {
   const {width,depth,height}=normalizeRoom(room);
   const objects=(Array.isArray(overlays)?overlays:[]).slice(0,300).map(normalizeObject).filter(Boolean);
-  for (const object of objects) delete object.id;
+  for (const object of objects) {
+    delete object.id;
+    delete object.photos;
+  }
   return {room:{width,depth,height},overlays:objects};
 }
 
@@ -340,3 +343,4 @@ export function besideOthers(item, overlays) {
   }
   return {...item, x: Math.min(100 - item.width, x), y};
 }
+import {withPlanPhotos} from "./plan-photos.mjs";

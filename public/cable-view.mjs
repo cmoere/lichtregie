@@ -27,7 +27,7 @@ export const wiringGroups = Object.freeze({
  * duplicateDevice(fixture id) optional: opens the own copy of a device with other connectors.
  * stock optional, the inventory: {snapshot(), canCreate(), load(), create(rows, done), show(id), labels(ids)}.
  */
-export function createCableDesk({getScene, commit, heightOf, addObject, changeObject, editable, refresh, tell, select, onPrint = null, duplicateDevice = null, stock = null}) {
+export function createCableDesk({getScene, commit, heightOf, addObject, changeObject, editable, refresh, tell, select, onPrint = null, duplicateDevice = null, stock = null, photos = false, onPhotoBusy}) {
   let tool = null, chosen = null, labels = true, picking = "", typing = "";
   // Which parts of the side panel are folded open; kept while the page is open.
   const opened = {Hinweise: true, Verlegung: true, Stecker: true, "Anschlüsse und Kabel": true, "Kabel darin": true, Packliste: true, "Länge und Inventar": true, Inventar: true};
@@ -50,18 +50,19 @@ export function createCableDesk({getScene, commit, heightOf, addObject, changeOb
     const overlays = data.overlays.map((item, index) => { if (!keys.includes(`o:${index}`) || !item || item.id) return item; const id = newId(); ids.set(index, id); return {...item, id}; });
     return {data: {...data, overlays}, ids};
   }
-  function connect(from, to, bends) {
-    if (!editable() || !tool) return;
+  function connect(from, to, bends, type = tool) {
+    if (!editable() || !Object.hasOwn(cableTypes,type ?? "")) return false;
     const {data, ids} = withIds(scene(), [from, to]), ends = endsOf(data), a = refOf(data, from), b = refOf(data, to);
-    const problem = connectProblem(data.plan, ends, tool, a, b);
-    if (problem) return tell(problem, "warning");
+    const problem = connectProblem(data.plan, ends, type, a, b);
+    if (problem) { tell(problem, "warning"); return false; }
     const id = newId();
-    const plan = addCable(data.plan, {id, type: tool, from: a, to: b, points: percent(data, bends)});
+    const plan = addCable(data.plan, {id, type, from: a, to: b, points: percent(data, bends)});
     chosen = id;
     select(null);
     save(plan, ids);
     const cable = plan.cables.at(-1);
-    tell(`${localize(cableTypes[tool].label)}-Kabel ${cable.name}: ${metres(cableLength(cable, ends, data.room, documentPlan(plan, ends)).needed)} mit Reserve.`);
+    tell(`${localize(cableTypes[type].label)}-Kabel ${cable.name}: ${metres(cableLength(cable, ends, data.room, documentPlan(plan, ends)).needed)} mit Reserve.`);
+    return true;
   }
   function bend(id, points) {
     const data = scene();
@@ -263,7 +264,10 @@ export function createCableDesk({getScene, commit, heightOf, addObject, changeOb
     return [title, route, table([["Weg im Plan", metres(way)], ...(fixed ? [["Festes Kabel am Gerät", metres(fixed)]] : []),
       ...(fixed && !needed ? [["Zusatzkabel", localize("nicht nötig")]] : [[`${localize(fixed ? "Zusatzkabel mit Reserve" : "Mit Reserve")} (${plan.reserve} %)`, metres(needed)], ["Passende Länge", metres(usual)]])]),
       part("Stecker", plugs), part("Länge und Inventar", lengthNodes(data, ends, cable, shown, {needed, usual, change})), part("Verlegung", laid),
-      part("Name und Notiz", [input("Bezeichnung", cable.name, {maxLength: 30}, value => value && change({name: value})), input("Notiz", cable.note, {maxLength: 200}, value => change({note: value}))]), actions];
+      part("Name und Notiz", [input("Bezeichnung", cable.name, {maxLength: 30}, value => value && change({name: value})), input("Notiz", cable.note, {maxLength: 200}, value => change({note: value}))]),
+      ...(photos ? [planPhotoGallery({photos: cable.photos, editable: editable(), onBusy: onPhotoBusy, save: images => {
+        if (editable()) save(changeCable(scene().plan, cable.id, {photos: images}));
+      }})] : []), actions];
   }
 
   /** Length in steps and the real cable from the inventory. */
@@ -495,6 +499,7 @@ export function createCableDesk({getScene, commit, heightOf, addObject, changeOb
 
   return {
     bar, renderBar, displayNodes, drawing, deviceNodes, overviewNodes,
+    connectBySelection(type, from, to) { return connect(from, to, [], type); },
     /** Nodes for the side panel when a cable is chosen, otherwise null. */
     cableNodes() { const data = scene(), cable = data.plan.cables.find(({id}) => id === chosen); return cable ? cableNodes(data, endsOf(data), cable) : null; },
     get tool() { return tool; }, get chosen() { return chosen; },
@@ -508,3 +513,4 @@ export function createCableDesk({getScene, commit, heightOf, addObject, changeOb
     hooks: {can: canEnd, connect, bend, choose}
   };
 }
+import {planPhotoGallery} from "./protocol-photos.mjs";

@@ -52,8 +52,8 @@ export function normalizeCable(value) {
   // How it is laid: for the whole cable, and for single stretches between two bends.
   const laid = item => ({...(cableWays[item?.way] ? {way: item.way} : {}), ...(within(item?.z, 0, 60) ? {z: cents(item.z)} : {})});
   const ways = Array.from({length: points.length + 1}, (_, index) => { const own = laid(value.ways?.[index]); return Object.keys(own).length ? own : null; });
-  return {id: value.id, type: value.type, name: text(value.name, 30) || cableTypes[value.type].letter, from: value.from, to: value.to, points,
-    ...laid(value), ...(ways.some(Boolean) ? {ways} : {}), ...(within(value.length, 0.1, 1000) ? {length: cents(value.length)} : {}), ...(assetPattern.test(value.asset?.id ?? "") && text(value.asset.label, 32) ? {asset: {id: value.asset.id, label: text(value.asset.label, 32)}} : {}), ...(Object.keys(plugs).length ? {plugs} : {}), ...(note ? {note} : {})};
+  return withPlanPhotos({id: value.id, type: value.type, name: text(value.name, 30) || cableTypes[value.type].letter, from: value.from, to: value.to, points,
+    ...laid(value), ...(ways.some(Boolean) ? {ways} : {}), ...(within(value.length, 0.1, 1000) ? {length: cents(value.length)} : {}), ...(assetPattern.test(value.asset?.id ?? "") && text(value.asset.label, 32) ? {asset: {id: value.asset.id, label: text(value.asset.label, 32)}} : {}), ...(Object.keys(plugs).length ? {plugs} : {}), ...(note ? {note} : {})}, value.photos);
 }
 
 const refs = value => [...new Set((Array.isArray(value) ? value : []).filter(item => refPattern.test(item)))].slice(0, 1000);
@@ -463,3 +463,4 @@ export function documentedWatts(fixture) {
   const watts = value ? Number(value.replace(",", ".")) : NaN;
   return within(watts, 1, 100000) ? Math.round(watts) : sheetWatts(fixture.definition);
 }
+import {withPlanPhotos} from "./plan-photos.mjs";

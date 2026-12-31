@@ -61,7 +61,7 @@ export function openScenePlan(host, message, transport) {
   const saveButton = button("Speichern", () => save(), "primary");
   const head = el("header", "", "bar");
   head.append(named("strong", transport.label), el("span", editable ? "Bearbeiten" : "Nur lesen", "badge"), el("span", "", "spacer"),
-    ...(editable ? [undoButton, redoButton] : []), button("Neu laden", reload), ...(editable ? [saveButton] : []), button("Abmelden", () => { if (leave()) transport.signOut(); }));
+    ...(editable ? [undoButton, redoButton] : []), button("Neu laden", reload), button("Strom und Kabel", () => { if (leave()) location.href="../kabelplan/"; }), ...(editable ? [saveButton] : []), button("Abmelden", () => { if (leave()) transport.signOut(); }));
   const notice = el("div");
   const list = el("nav", "", "card scenes");
   const stage = el("div", "", "pgb-stage-view");
