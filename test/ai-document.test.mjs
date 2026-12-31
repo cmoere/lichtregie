@@ -35,7 +35,7 @@ test("Lange Dateien werden in Abschnitte mit Seitenzahl geteilt", () => {
   const short = overview(all);
   assert.ok(short.reduce((sum, {text}) => sum + text.length, 0) <= 9000 && short[0].page === 1 && short.at(-1).page > 30);
   assert.ok(findPassages("Kapitel 57", all)[0].page === 57);
-  assert.ok(isDocument({name: "A.PDF"}) && !isDocument({name: "a.docx"}) && isImage({type: "", name: "x.JPG"}));
+  assert.ok(isDocument({name: "A.PDF"}) && isDocument({name: "a.docx"}) && !isDocument({name: "a.doc"}) && isImage({type: "", name: "x.JPG"}));
 });
 
 test("Dateien lesen: Text in alter Kodierung, falsche und leere Dateien", async () => {
@@ -43,7 +43,8 @@ test("Dateien lesen: Text in alter Kodierung, falsche und leere Dateien", async 
   assert.deepEqual(await read("a.txt", Buffer.from("Übergabe", "latin1")), {pages: ["Übergabe"], cut: false});
   assert.deepEqual(await read("a.pdf", "%PDF-1.4 x"), {pages: ["Seite eins", ""], cut: false});
   await assert.rejects(read("a.pdf", "kein PDF"), {status: 400});
-  await assert.rejects(read("a.docx", "PK"), /Dateiart/);
+  await assert.rejects(read("a.docx", "PK"), /Word-Dokument/);
+  await assert.rejects(read("a.doc", "PK"), /Dateiart/);
   await assert.rejects(read("a.txt", " "), {status: 422});
   await assert.rejects(tools.run("document", {name: "a.txt", data: "A".repeat(36 * 1024 * 1024)}), {status: 413});
 });

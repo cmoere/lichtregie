@@ -206,7 +206,8 @@ export function createLivePage({engine, getProgram, color, isBlocked, isLocked, 
     const program = getProgram(), blocked = isBlocked(), node = el("section", "", "lk-cuelist"), head = el("header"), list = el("ol");
     head.append(named("b", item.name));
     head.append(...listControls(item,blocked || editing));
-    if (!blocked) head.append(button("GO", () => engine.cuelistGo(item.id), "lk-go"), iconButton("Zurück", "arrowLeft", () => engine.cuelistBack(item.id), "dk-mod"), iconButton("Stopp", "stop", () => engine.cuelistStop(item.id), "dk-mod"));
+    const pause = button("Pause", () => engine.cuelistPause(item.id, !engine.cuelistState(item.id).paused), "dk-mod");
+    if (!blocked) head.append(pause, button("GO", () => engine.cuelistGo(item.id), "lk-go"), iconButton("Zurück", "arrowLeft", () => engine.cuelistBack(item.id), "dk-mod"), iconButton("Stopp", "stop", () => engine.cuelistStop(item.id), "dk-mod"));
     const open = !blocked && !isLocked();
     item.cues.forEach((id, index) => {
       const cue = program.cues[id], row = el("li"), number = el("small"), skipped = item.skip?.includes(id) === true;
@@ -232,6 +233,10 @@ export function createLivePage({engine, getProgram, color, isBlocked, isLocked, 
     let shown = -2;
     node.show = () => {
       const at = item.scenes ? item.cues.findIndex(id => engine.cueActive(id)) : engine.cuelistState(item.id).index;
+      const state = engine.cuelistState(item.id);
+      pause.disabled = !state.running;
+      const caption = state.paused ? localize("Fortsetzen") : localize("Pause");
+      if (pause.textContent !== caption) pause.textContent = caption;
       if (at === shown) return;
       shown = at;
       const next = engine.cuelistUpcoming(item.id);
@@ -311,11 +316,15 @@ export function createLivePage({engine, getProgram, color, isBlocked, isLocked, 
     if (editing) {
       sheet.dataset.editing = "true";
       makeMovable(sheet, () => data.items, {zoom: () => zoom, raster: () => edit.raster(zoom), chosen: () => edit.chosen, onSelect: edit.choose, onArea: edit.area, onDone: edit.done, onRename: edit.rename});
-      fit.addEventListener("dragover", event => { if (!event.dataTransfer.types.includes("application/x-pgb-preset")) return; event.preventDefault(); event.dataTransfer.dropEffect = "copy"; const over = event.target.closest(".lk-cue,.lk-fader"); for (const item of sheet.querySelectorAll("[data-over]")) if (item !== over) delete item.dataset.over; if (over) over.dataset.over = "true"; });
+      fit.addEventListener("dragover", event => { if (!event.dataTransfer.types.some(type=>type==="application/x-pgb-preset" || type==="application/x-pgb-lines")) return; event.preventDefault(); event.dataTransfer.dropEffect = "copy"; const over = event.target.closest(".lk-cue,.lk-fader"); for (const item of sheet.querySelectorAll("[data-over]")) if (item !== over) delete item.dataset.over; if (over) over.dataset.over = "true"; });
       fit.addEventListener("dragleave", () => { for (const item of sheet.querySelectorAll("[data-over]")) delete item.dataset.over; });
       fit.addEventListener("drop", event => {
         let dropped = null;
-        try { dropped = JSON.parse(event.dataTransfer.getData("application/x-pgb-preset")); } catch { return; }
+        try {
+          const lines=event.dataTransfer.getData("application/x-pgb-lines");
+          dropped=lines ? {...JSON.parse(lines),kind:"lines"} : JSON.parse(event.dataTransfer.getData("application/x-pgb-preset"));
+        } catch { return; }
+        for(const node of sheet.querySelectorAll("[data-over]")) delete node.dataset.over;
         event.preventDefault();
         edit.dropped(dropped, event.target.closest(".lk-cue,.lk-fader")?.dataset.item ?? null, spot(event));
       });

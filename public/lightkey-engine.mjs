@@ -168,38 +168,103 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
   }
   const cuePresets = cueId => new Set((lightkey.cues[cueId]?.items ?? []).filter(item => item.kind === "preset" && lightkey.presets[item.id]?.effects?.length).map(item => item.id));
 
-  function cueFade(cueId, direction, source) {
-    const cue = lightkey.cues[cueId];
+  function cueFadeFor(cue, direction, source) {
     const page = source ? pageOf.get(source) : null;
     const scale = sourceModifier(source).fadeTime;
     const base = direction === "in" ? cue?.fadeIn : cue?.fadeOut;
     return Math.max(0, (base ?? page?.fade ?? .3) * scale);
   }
 
+  /** Capture the transition when GO is pressed. Editing the cue affects its next transition. */
+  function cueTransition(cue, direction, source, fade, ignoreTiming = false) {
+    const incoming = direction === "in";
+    const duration = fade ?? cueFadeFor(cue, direction, source);
+    const curve = (incoming ? cue.curve : cue.curveOut ?? cue.curve) ?? "linear";
+    const properties = Object.create(null), fixtures = Object.create(null);
+    const suffix = incoming ? "In" : "Out";
+    const scale = sourceModifier(source).fadeTime;
+    const seconds = value => Number.isFinite(value) && value >= 0 ? Math.min(value, 600) * scale : undefined;
+    let span = duration;
+    function plan(timing, shape, inherited) {
+      const ownDuration = ignoreTiming ? undefined : seconds(timing?.["fade" + suffix]);
+      const ownDelay = ignoreTiming ? undefined : seconds(timing?.["delay" + suffix]);
+      if (ownDuration === undefined && ownDelay === undefined && typeof shape !== "string") return null;
+      const result = {
+        curve: typeof shape === "string" ? shape : inherited?.curve ?? curve,
+        duration: ownDuration ?? inherited?.duration ?? duration,
+        delay: ownDelay ?? inherited?.delay ?? 0
+      };
+      span = Math.max(span, result.delay + result.duration);
+      return result;
+    }
+    for (const feature of Object.keys(featureKeys)) {
+      const rule = plan(cue.propertyTiming?.[feature], cue.propertyCurves?.[feature]);
+      if (rule) properties[feature] = rule;
+    }
+    const ids = new Set([...Object.keys(cue.fixtureTiming ?? {}), ...Object.keys(cue.fixtureCurves ?? {})]);
+    for (const id of ids) {
+      if (!Object.hasOwn(lightkey.fixtures, id)) continue;
+      const rules = Object.create(null);
+      for (const feature of Object.keys(featureKeys)) {
+        const rule = plan(cue.fixtureTiming?.[id]?.[feature], cue.fixtureCurves?.[id]?.[feature], properties[feature]);
+        if (rule) rules[feature] = rule;
+      }
+      if (Object.keys(rules).length) fixtures[id] = rules;
+    }
+    return {duration, curve, span, properties, fixtures};
+  }
+
   function level(activation, at) {
     if (!activation) return 0;
     if (activation.manual !== undefined) return activation.manual;
-    const progress = activation.duration > 0 ? clamp((at - activation.changed) / activation.duration) : 1;
+    const elapsed = at - activation.changed - (activation.delay ?? 0);
+    if (elapsed < 0) return activation.from;
+    const progress = activation.duration > 0 ? clamp(elapsed / activation.duration) : 1;
     return lerp(activation.from, activation.target, applyCurve(activation.curve, progress));
   }
 
-  function featureLevels(activation,at,curves) {
-    if (!activation || !curves) return null;
-    const values={};
-    for (const feature of Object.keys(featureKeys)) {
-      if (typeof curves[feature]!=="string") continue;
-      values[feature]=level({...activation,curve:curves[feature],from:activation.featureFrom?.[feature] ?? activation.from},at);
+  function featureLevels(activation, at, rules, startingLevels) {
+    if (!rules) return null;
+    const values = {};
+    for (const [feature, timing] of Object.entries(rules)) {
+      const from = startingLevels?.[feature] ?? activation.from;
+      values[feature] = level({...activation, ...timing, from}, at);
     }
     return values;
   }
 
-  function setCue(cueId, on, {source = null, fade, force = false} = {}) {
-    if (!lightkey.cues[cueId]) return false;
-    if (locked && lightkey.cues[cueId].requiresUnlock && !force) return false;
+  function fixtureLevels(activation, at) {
+    if (!activation?.fixtures) return null;
+    const values = Object.create(null);
+    for (const [id, rules] of Object.entries(activation.fixtures)) {
+      const startingLevels = {...activation.featureFrom, ...activation.fixtureFrom?.[id]};
+      values[id] = featureLevels(activation, at, rules, startingLevels);
+    }
+    return values;
+  }
+
+  function setCue(cueId, on, {source = null, fade, force = false, synchronized = false} = {}) {
+    const cue = lightkey.cues[cueId];
+    if (!cue || (locked && cue.requiresUnlock && !force)) return false;
     const at = time();
     const current = cues.get(cueId);
     const from = level(current, at);
-    const featureFrom=featureLevels(current,at,lightkey.cues[cueId].propertyCurves);
+    const featureFrom = featureLevels(current, at, current?.properties, current?.featureFrom);
+    const fixtureFrom = fixtureLevels(current, at);
+    const origin = on ? source ?? current?.source ?? null : current?.source;
+    const timing = cueTransition(cue, on ? "in" : "out", origin, fade, fade !== undefined && !synchronized);
+    // A previous direction can have an override even when the new direction inherits the base time.
+    // Keep its starting level so changing direction does not jump.
+    for (const feature of Object.keys(featureFrom ?? {})) {
+      timing.properties[feature] ??= {duration: timing.duration, curve: timing.curve, delay: 0};
+    }
+    for (const [id, features] of Object.entries(fixtureFrom ?? {})) {
+      if (!Object.hasOwn(lightkey.fixtures, id)) continue;
+      timing.fixtures[id] ??= {};
+      for (const feature of Object.keys(features)) {
+        timing.fixtures[id][feature] ??= timing.properties[feature] ?? {duration: timing.duration, curve: timing.curve, delay: 0};
+      }
+    }
     if (on) {
       // Attached buttons that show the same preset go on with its effect instead of starting it again.
       let shared = current?.target > 0 ? {run: current.run, runAt: current.runAt} : null;
@@ -215,15 +280,16 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
           }
         }
       }
-      const duration = fade ?? cueFade(cueId, "in", source);
-      // A complete scene replaces the other complete scenes in one crossfade.
-      if (lightkey.cues[cueId].whole) for (const [other, state] of cues) {
-        if (other !== cueId && state.target > 0 && lightkey.cues[other]?.whole) setCue(other, false, {fade: duration});
+      // A complete scene uses the incoming cue's base fade for the outgoing scene.
+      if (cue.whole) for (const [other, state] of cues) {
+        if (other !== cueId && state.target > 0 && lightkey.cues[other]?.whole) {
+          setCue(other, false, {fade: timing.duration, synchronized: fade === undefined || synchronized});
+        }
       }
-      cues.set(cueId, {from, featureFrom, target: 1, changed: at, duration, order: ++order, source: source ?? current?.source ?? null,
-        started: current?.target > 0 ? current.started : at, ...shared, curve: lightkey.cues[cueId].curve ?? "linear"});
+      cues.set(cueId, {from, featureFrom, fixtureFrom, target: 1, changed: at, ...timing, order: ++order, source: origin,
+        started: current?.target > 0 ? current.started : at, ...shared});
     } else if (current) {
-      cues.set(cueId, {...current, manual: undefined, from, featureFrom, target: 0, changed: at, duration: fade ?? cueFade(cueId, "out", current.source), curve: lightkey.cues[cueId].curveOut ?? lightkey.cues[cueId].curve ?? "linear"});
+      cues.set(cueId, {...current, manual: undefined, from, featureFrom, fixtureFrom, target: 0, changed: at, ...timing});
     }
     changed();
     return true;
@@ -342,13 +408,13 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
   function evaluate(at = time()) {
     if (frozen) return frozen.result;
     const layers = [];
-    const push = (precedence, weight, intensity, speed, run, modifier = null, weights = null) => (fixtures, effects, stepWeight) => {
+    const push = (precedence, weight, intensity, speed, run, modifier = null, weights = null, byFixture = null) => (fixtures, effects, stepWeight) => {
       const shift = modifier && (modifier.hue || modifier.warmth || modifier.pan || modifier.tilt) ? modifier : null;
-      layers.push({precedence, weights, stepWeight, weight: weight * stepWeight, intensity, fixtures, effects, speed, run, shift});
+      layers.push({precedence, weights, byFixture, stepWeight, weight: weight * stepWeight, intensity, fixtures, effects, speed, run, shift});
     };
     for (const [cueId, activation] of cues) {
       const value = level(activation, at);
-      if (value <= 0 && activation.target === 0 && at - activation.changed >= activation.duration) {
+      if (value <= 0 && activation.target === 0 && at - activation.changed >= (activation.span ?? activation.duration)) {
         cues.delete(cueId);
         continue;
       }
@@ -361,14 +427,17 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
       const fader = activation.source && faders.has(activation.source) ? faderValue(activation.source) : 1;
       const priority = frame?.priority || button?.priority || cue.priority || 0;
       const speed = modifier.speed * (cue.modifiers?.speed ?? 1);
-      if (cue.hold > 0 && activation.target > 0 && at - activation.started >= cueFade(cueId, "in", activation.source) + cue.hold) {
+      // A list owns its hold time, including pause and resume.
+      const owner = cuelists.get(activation.source);
+      if (!(owner?.running && button?.cues?.[owner.index] === cueId) && cue.hold > 0 && activation.target > 0 && at - activation.started >= (activation.span ?? cueTransition(cue, "in", activation.source).span) + cue.hold) {
         setCue(cueId, false);
       }
       const run = runTime(activation, at, speed);
-      const weights=featureLevels(activation,at,cue.propertyCurves);
+      const weights = featureLevels(activation, at, activation.properties, activation.featureFrom);
+      const byFixture = fixtureLevels(activation, at);
       let ended = cue.items.length > 0;
       for (const item of cue.items) {
-        nodeContributions(item, at - run, at, 1, push([1, page?.priority ?? 0, priority, activation.order], value, cue.intensity * modifier.intensity * fader * (cue.modifiers?.intensity ?? 1), speed, run, modifier, weights));
+        nodeContributions(item, at - run, at, 1, push([1, page?.priority ?? 0, priority, activation.order], value, cue.intensity * modifier.intensity * fader * (cue.modifiers?.intensity ?? 1), speed, run, modifier, weights, byFixture));
         if (item.kind !== "sequence" || !sequenceState(lightkey.sequences[item.id], at - run, at, 1)?.ended) ended = false;
       }
       if (ended && activation.target > 0) setCue(cueId, false);
@@ -439,7 +508,8 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
         }
         if (layer.shift) for (const segment of segments) shiftSegment(segment, layer.shift);
         for (const feature of features) {
-          const weight=layer.weights?.[feature]===undefined ? layer.weight : layer.weights[feature]*layer.stepWeight;
+          const override=layer.byFixture?.[fixtureId]?.[feature] ?? layer.weights?.[feature];
+          const weight=override===undefined ? layer.weight : override*layer.stepWeight;
           if (feature.startsWith("custom--")) {
             target.custom = {...target.custom, [feature]: mixValue(feature, feature, target.custom?.[feature], entry.custom?.[feature], layer.weight)};
             continue;
@@ -615,13 +685,25 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
     cuelists.set(listId, {index: -1, running: false});
     changed();
   }
+  // Pause the list clock. Effects and fades keep running, GO/stop remain available.
+  function cuelistPause(listId, paused = true) {
+    const state = cuelists.get(listId);
+    if (!state?.running || Boolean(state.paused) === paused) return;
+    if (paused) state.pausedAt = time();
+    else {
+      state.changed += time() - state.pausedAt;
+      delete state.pausedAt;
+    }
+    state.paused = paused;
+    changed();
+  }
   function cuelistAutoFollow() {
     const at = time();
     for (const [listId, state] of cuelists) {
       const list = cuelist(listId);
       const cueId = list?.cues[state.index];
       const cue = cueId && lightkey.cues[cueId];
-      if (state.running && cue?.hold > 0 && at - state.changed >= cueFade(cueId,"in",listId) + cue.hold) cuelistGo(listId, 1);
+      if (state.running && !state.paused && cue?.hold > 0 && at - state.changed >= (cues.get(cueId)?.span ?? cueTransition(cue, "in", listId).span) + cue.hold) cuelistGo(listId, 1);
     }
   }
 
@@ -654,7 +736,7 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
       if (!cue.shutdown) continue;
       const source = [...buttonOf.values()].find(button => button.cue === cueId)?.id ?? null;
       setCue(cueId, true, {source, force: true});
-      longest = Math.max(longest, Number(cue.fadeIn) || 0);
+      longest = Math.max(longest, cues.get(cueId)?.span ?? 0);
     }
     return longest;
   }
@@ -672,11 +754,12 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
   }
 
   function snapshot() {
-    return {cues: new Map(cues), presets: new Map(presets), sequences: new Map(sequences), overrides: new Map([...overrides].map(([k, v]) => [k, structuredClone(v)])),
+    return {cues: new Map([...cues].map(([key,state])=>[key,{...state}])),
+      cuelists:new Map([...cuelists].map(([key,state])=>[key,{...state}])),fades:new Map(fades),presets: new Map(presets), sequences: new Map(sequences), overrides: new Map([...overrides].map(([k, v]) => [k, structuredClone(v)])),
       faders: new Map(faders), frameModifiers: new Map([...frameModifiers].map(([k, v]) => [k, {...v}])), master};
   }
   function restore(state) {
-    for (const [target, source] of [[cues, state.cues], [presets, state.presets], [sequences, state.sequences], [overrides, state.overrides], [faders, state.faders], [frameModifiers, state.frameModifiers]]) {
+    for (const [target, source] of [[cues, state.cues], [cuelists,state.cuelists], [fades,state.fades], [presets, state.presets], [sequences, state.sequences], [overrides, state.overrides], [faders, state.faders], [frameModifiers, state.frameModifiers]]) {
       target.clear();
       for (const [key, value] of source) target.set(key, value);
     }
@@ -704,6 +787,23 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
     fader: faderValue,
     frameStep,
     setFrameModifier(frameId, key, value) { frameModifiers.set(frameId, {...frameModifiers.get(frameId), [key]: value}); changed(); },
+    intensitySources() {
+      const result = [];
+      for (const [cue, activation] of cues) {
+        if (!activation.target) continue;
+        const source = buttonOf.get(activation.source);
+        const add = (kind, name, value) => {
+          if (Number.isFinite(value) && value !== 1) result.push({cue, name, kind, percent:Math.round(value * 100)});
+        };
+        for (const item of [frameOfButton.get(activation.source), source]) {
+          if (item) add(item.kind, item.name || lightkey.cues[cue]?.name, frameModifier(item).intensity);
+        }
+        if (faders.has(activation.source)) add("fader", source?.name || lightkey.cues[cue]?.name, faderValue(activation.source));
+        const c = lightkey.cues[cue];
+        if (c) add("cue", c.name, (c.intensity ?? 1) * (c.modifiers?.intensity ?? 1));
+      }
+      return result;
+    },
     frameModifierValues: frameId => {
       const frame = (lightkey.pages ?? []).flatMap(page => page.items).find(item => item.id === frameId);
       return frameModifier(frame);
@@ -713,13 +813,20 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
       const frame = (lightkey.pages ?? []).flatMap(page => page.items).find(item => item.id === frameId);
       for (const member of frame?.members ?? []) { const button = buttonOf.get(member); if (button && cueActive(button.cue)) setCue(button.cue, false, {source: member}); }
     },
-    deactivateAll() { for (const id of [...cues.keys()]) if (cueActive(id)) setCue(id, false); presets.clear(); sequences.clear(); changed(); },
+    deactivateAll() {
+      for (const listId of fades.keys()) cancelFade(listId);
+      cuelists.clear();
+      for (const id of [...cues.keys()]) if (cueActive(id)) setCue(id,false);
+      presets.clear();
+      sequences.clear();
+      changed();
+    },
     cuelistFade,
     /** Index of the cue GO starts next; -1 at the end. */
     cuelistUpcoming(listId) { const list = cuelist(listId); if (!list) return -1; return cuelistNext(list, list.scenes ? list.cues.findIndex(cueActive) : cuelists.get(listId)?.index ?? -1, 1); },
     /** Cue that a running list shows now. */
     get runningCue() { for (const [listId, state] of cuelists) if (state.running && state.index >= 0) { const id = cuelist(listId)?.cues[state.index]; if (id && cueActive(id)) return id; } return null; },
-    cuelistGo, cuelistBack: listId => cuelistGo(listId, -1), cuelistStop,
+    cuelistPause, cuelistGo, cuelistBack: listId => cuelistGo(listId, -1), cuelistStop,
     /** Starts one cue of the list directly. */
     cuelistTo(listId, index) {
       const list = cuelist(listId);
@@ -736,7 +843,10 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
     cuelistTiming(listId) {
       const list = cuelist(listId), state = cuelists.get(listId);
       const index = !list ? -1 : list.scenes ? list.cues.findIndex(id => cueActive(id)) : state?.index ?? -1, cue = lightkey.cues[list?.cues[index]];
-      return {index, elapsed: cue && state?.running && state.index === index ? Math.max(0, time() - state.changed) : Infinity, fade: cue?.fadeIn ?? 0, hold: cue?.hold > 0 ? cue.hold : 0};
+      const active = cue && cues.get(list.cues[index]);
+      return {index, elapsed: cue && state?.running && state.index === index ? Math.max(0, (state.pausedAt ?? time()) - state.changed) : Infinity,
+        fade: cue ? active?.span ?? cueTransition(cue, "in", listId).span : 0, hold: cue?.hold > 0 ? cue.hold : 0,
+        release: cue ? cueTransition(cue, "out", listId).span : 0};
     },
     /** The order of a list was edited while it runs: the running cue has another place now. Changes no light. */
     cuelistSeek(listId, index) { const state = cuelists.get(listId); if (state) { state.index = index; if (index < 0) state.running = false; } },
@@ -794,10 +904,12 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
       if (!blind) return evaluate(at);
       const editing = snapshot();
       restore(blind.saved);
-      const live = evaluate(at);
-      blind.saved = snapshot();
-      restore(editing);
-      return live;
+      try {
+        cuelistAutoFollow();
+        const live = evaluate(at);
+        blind.saved = snapshot();
+        return live;
+      } finally {restore(editing);}
     },
     preview: at => evaluate(at ?? time()),
     /** Without DMX output nobody asks for output(): lists with hold times go on in the preview too. */
@@ -807,11 +919,11 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
       const ids = map => [...map.keys()];
       return {version: 1, cues: [...cues].filter(([, activation]) => activation.target > 0).map(([id, activation]) => [id, activation.source ?? null]),
         presets: ids(presets), sequences: ids(sequences), faders: [...faders], frameModifiers: [...frameModifiers],
-        cuelists: [...cuelists].filter(([, state]) => state.index >= 0).map(([id, state]) => [id, state.index]), master, bpm};
+        cuelists: [...cuelists].filter(([, state]) => state.index >= 0).map(([id, state]) => state.paused ? [id, state.index, state.pausedAt - state.changed] : [id, state.index]), master, bpm};
     },
     importState(state) {
       if (state?.version !== 1) return false;
-      cues.clear(); presets.clear(); sequences.clear(); faders.clear(); frameModifiers.clear(); cuelists.clear();
+      cues.clear(); presets.clear(); sequences.clear(); faders.clear(); frameModifiers.clear(); cuelists.clear(); fades.clear();
       const at = time();
       for (const [id, value] of Array.isArray(state.faders) ? state.faders : []) if (buttonOf.has(id) && Number.isFinite(value)) faders.set(id, clamp(value));
       for (const [id, value] of Array.isArray(state.frameModifiers) ? state.frameModifiers : []) if (value && typeof value === "object") frameModifiers.set(id, {...value});
@@ -821,9 +933,11 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
       }
       for (const id of Array.isArray(state.presets) ? state.presets : []) if (lightkey.presets[id]) presets.set(id, {order: ++order, started: at});
       for (const id of Array.isArray(state.sequences) ? state.sequences : []) if (lightkey.sequences[id]) sequences.set(id, {order: ++order, started: at});
-      for (const [id, index] of Array.isArray(state.cuelists) ? state.cuelists : []) {
+      for (const [id, index, elapsed] of Array.isArray(state.cuelists) ? state.cuelists : []) {
         const list = cuelist(id);
-        if (list && Number.isInteger(index) && index >= 0 && index < list.cues.length) cuelists.set(id, {index, running: true, changed: at});
+        if (list && Number.isInteger(index) && index >= 0 && index < list.cues.length) cuelists.set(id, Number.isFinite(elapsed) && elapsed >= 0
+          ? {index, running:true, changed:at-elapsed, paused:true, pausedAt:at}
+          : {index, running:true, changed:at});
       }
       if (Number.isFinite(state.master)) master = clamp(state.master);
       if (Number.isFinite(state.bpm)) bpm = clamp(state.bpm, 20, 300);

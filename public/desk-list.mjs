@@ -46,7 +46,8 @@ export function createListPage({engine, listControls = () => [], getProgram, col
     const loop = iconButton("Nach dem letzten Cue von vorn beginnen", "repeat", () => { edit(() => { item.loops = !item.loops; }); }, "dk-tool");
     loop.setAttribute("aria-pressed", String(item.loops === true));
     for (const control of [go, back, stop]) control.disabled = blocked;
-    head.append(back, go, stop, now, ...listControls(item,blocked), search);
+    const pause=button("Pause",()=>engine.cuelistPause(item.id,!engine.cuelistState(item.id).paused),"dk-tool dk-text");
+    head.append(back, go, pause, stop, now, ...listControls(item,blocked), search);
     if (open) {
       const add = button("Cue", () => newCue(data, placeAfterChoice()), "dk-tool dk-text", "plus"), group = iconButton("Neue Gruppe", "group", () => newGroup(), "dk-tool");
       add.title = localize("Neuer Cue aus aktiven Presets und Einstellungen von Hand");
@@ -253,7 +254,8 @@ export function createListPage({engine, listControls = () => [], getProgram, col
         event.stopPropagation();
         let entry; try { entry = JSON.parse(event.dataTransfer.getData(kind === "lines" ? "application/x-pgb-lines" : "application/x-pgb-preset")); } catch { return; }
         if (kind === "preset") return drop(data, entry, place);
-        if (entry.list !== item.id) return status("Kopiere Cues zwischen zwei Abläufen mit Kopieren und Einfügen.", "warning");
+        if (!Array.isArray(entry?.ids)) return;
+        if (entry.list !== item.id || event.dataTransfer.effectAllowed==="copy") return drop(data,{...entry,kind:"lines"},place);
         if (event.altKey) copyCue(data, entry.ids, place); else edit(() => moveLines(item, entry.ids, place));
       });
       rows.addEventListener("click", event => { if (event.target === rows && picked().size) select([]); });
@@ -292,6 +294,10 @@ export function createListPage({engine, listControls = () => [], getProgram, col
     /** Called for every picture: where the list is and how far. */
     function show() {
       paintChoice();
+      const playback=engine.cuelistState(item.id);
+      pause.disabled=blocked || !playback.running;
+      const caption=localize(playback.paused ? "Fortsetzen" : "Pause");
+      if (pause.textContent!==caption) pause.textContent=caption;
       const time = engine.cuelistTiming(item.id), coming = engine.cuelistUpcoming(item.id), current = item.cues[time.index] ?? null, after = item.cues[coming] ?? null;
       if (current !== at || after !== next) {
         at = current; next = after;

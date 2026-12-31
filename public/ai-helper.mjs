@@ -8,6 +8,7 @@ import {normalizeRoom, objectKinds, objectMeters, roomBodies} from "./room-model
 import {sampleEffect} from "./desk-effects.mjs";
 import {effectChoices, effectColorCount, effectFeature} from "./lightkey-effects.mjs";
 import {mountLumiSpace} from "./lumi-space.mjs";
+import {orderDraftText} from "./service-order.mjs";
 import {photoActions} from "./lumi-photo.mjs";
 import {fileData, imagePicker, jpegData, pictureOf, readPhotoText} from "./ai-tools.mjs";
 import {ableTo, buildEffect, effectPreset, lookPreset} from "./ai-effect.mjs";
@@ -830,7 +831,14 @@ export function createAiHelper(root, host) {
         return;
       }
       if (!docs.length && /^wled(?: steuern| öffnen)?[.!?]?$/i.test(record.text)) {
-        reply(uiLanguage==="en" ? "Direct WLED control is independent of the DMX master and blackout." : "Die direkte WLED-Steuerung läuft unabhängig von DMX-Master und Blackout.",chips([["WLED",()=>host.openWled()]]));
+        reply(uiLanguage==="en" ? "Direct WLED commands are independent. You can link one device to the master and blackout for this session." : "WLED lässt sich direkt steuern. Du kannst ein Gerät für diese Sitzung mit Master und Blackout koppeln.",chips([["WLED",()=>host.openWled()]]));
+        return;
+      }
+      const order=orderDraftText(record.text,docs);
+      if (order!==null && host.openOrder) {
+        reply(uiLanguage==="en" ? "Review the proposed cue list before creating it. Playback stays off." :
+          "Prüfe den Ablauf und die vorgeschlagenen Szenen. Du entscheidest, welche du anlegst. Es wird kein Licht eingeschaltet.",
+          chips([["Ablauf einlesen",()=>host.openOrder(order)]]));
         return;
       }
       if (!docs.length && !webWish(record.text) && await space.respond(record.text,job.abort.signal)) return;

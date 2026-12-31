@@ -1,3 +1,5 @@
+import {previewOptics} from "./desk-space.mjs";
+import {profileMode} from "./patch-model.mjs";
 import {button, el, iconButton, named} from "./lightkey-ui.mjs";
 import {localize} from "./i18n.mjs";
 import {beamOf, distances, fitView, headAngle, iconSize, neighbour, placeLabels, planDrawings, tagAt, tagSpot, rasterSteps, snapBox, snapValue, stageItems} from "./desk-geometry.mjs";
@@ -356,7 +358,13 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
     const plain = !item.fixtureColor && !value.color && !value.cells?.some(cell => cell?.color);
     const cells = item.cells > 1 && value.cells?.length ? Array.from({length: item.cells}, (_, index) => { const cell = value.cells[index] ?? {}; return {level: clamp(cell.intensity ?? value.intensity ?? 0) * master * open, color: plain && item.gel ? item.gel : visibleColor({...value, ...cell}, plain)}; }) : null;
     const level = cells ? Math.max(...cells.map(cell => cell.level)) : clamp(value.intensity ?? 0) * master * open;
-    return {item, value, cells, level, color: cells ? mix(cells) : plain && item.gel ? item.gel : visibleColor(value, plain)};
+    let optics=null;
+    if (inRoom() && value.custom) {
+      const info=getProgram().fixtures[item.uuid];
+      const fixture=getFixtures().find(f=>f.id===info?.fixture);
+      optics=previewOptics(info?.map,profileMode(fixture),value.custom);
+    }
+    return {item, value, cells, level, optics, color: cells ? mix(cells) : plain && item.gel ? item.gel : visibleColor(value, plain)};
   });
   function draw(values, master, time) {
     context.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -884,6 +892,7 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
         if (!value) continue;
         const color = value.color, n = part => Math.round((part ?? -1) * 160);
         key += `${n(value.intensity)},${color ? `${n(color[0])},${n(color[1])},${n(color[2])}` : ""},${n(value.white)},${n(value.pan)},${n(value.tilt)},${n(value.zoom)},${value.shutter ?? 1}`;
+        if (inRoom() && value.custom) key+=JSON.stringify(value.custom);
         if (value.cells) for (const cell of value.cells) key += `/${n(cell?.intensity)},${cell?.color ? `${n(cell.color[0])},${n(cell.color[1])},${n(cell.color[2])}` : ""}`;
         key += ";";
         flashing ||= strobing(value);

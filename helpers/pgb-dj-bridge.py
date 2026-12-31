@@ -7,8 +7,11 @@ import asyncio
 import ipaddress
 import json
 import math
+import os
 import socket
 import struct
+import sys
+import threading
 from functools import partial
 
 
@@ -43,6 +46,59 @@ async def run_link(output, args):
             if link.num_peers or args.allow_solo:
                 output.send(link.tempo)
     finally:
+        link.enabled = False
+
+
+async def run_link_stdio():
+    def emit(**message):
+        print(json.dumps(message, separators=(",", ":")), flush=True)
+
+    try:
+        from aalink import Link
+    except ImportError:
+        emit(kind="error", reason="missing-aalink")
+        raise
+
+    loop = asyncio.get_running_loop()
+    closed = asyncio.Event()
+
+    def watch_parent():
+        try:
+            os.read(sys.stdin.fileno(), 1)
+        finally:
+            try:
+                loop.call_soon_threadsafe(closed.set)
+            except RuntimeError:
+                pass
+
+    threading.Thread(target=watch_parent, daemon=True).start()
+    link = Link(120)
+    link.enabled = True
+
+    async def report_peers():
+        previous = None
+        while True:
+            if previous != link.num_peers:
+                previous = link.num_peers
+                emit(kind="peers", count=previous)
+            await asyncio.sleep(.2)
+
+    async def report_beats():
+        while True:
+            beat = await link.sync(1)
+            if link.num_peers and math.isfinite(beat):
+                emit(kind="beat", bpm=link.tempo, pos=round(beat))
+
+    tasks = [asyncio.create_task(task()) for task in (closed.wait, report_peers, report_beats)]
+    emit(kind="ready")
+    try:
+        done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+        for task in done:
+            task.result()
+    finally:
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
         link.enabled = False
 
 
@@ -120,6 +176,7 @@ def main():
     parser.add_argument("--osc-port", type=port_number, default=49170)
     modes = parser.add_subparsers(dest="mode", required=True)
     link = modes.add_parser("link", help="Receive Ableton Link beat and tempo")
+    link.add_argument("--stdio", action="store_true", help=argparse.SUPPRESS)
     link.add_argument("--allow-solo", action="store_true", help="Send timing even without another Link participant")
     os2l = modes.add_parser("os2l", help="Receive OS2L beat messages")
     os2l.add_argument("--address", default="127.0.0.1")
@@ -127,15 +184,20 @@ def main():
     os2l.add_argument("--port", type=port_number, default=49171)
     os2l.add_argument("--direct", action="store_true", help="Use TCP without DNS-SD advertisement")
     args = parser.parse_args()
-    output = TempoOutput(args.osc_port)
+    managed = args.mode == "link" and args.stdio
+    output = None if managed else TempoOutput(args.osc_port)
     try:
-        asyncio.run(run_link(output, args) if args.mode=="link" else run_os2l(output, args))
+        if managed:
+            asyncio.run(run_link_stdio())
+        else:
+            asyncio.run(run_link(output, args) if args.mode == "link" else run_os2l(output, args))
     except KeyboardInterrupt:
         pass
     except (OSError, ImportError, ValueError) as error:
         parser.exit(1,f"{error}\n")
     finally:
-        output.close()
+        if output:
+            output.close()
 
 
 if __name__=="__main__":

@@ -294,11 +294,11 @@ export function createAiDialogs({request, aiReady, assertIdle = () => {}}) {
   }
 
   /* ---------- Order of service ---------- */
-  async function openOrder({fixtures, cues, limit, onApply}) {
+  async function openOrder({fixtures, cues, limit, onApply, initial=""}) {
     const rig = describeRig(fixtures);
     const shell = dialogShell("Ablauf einlesen");
     const {body, status, actions, close} = shell;
-    const text = Object.assign(document.createElement("textarea"), {rows: 7, maxLength: 20000, placeholder: localize("Ablauf hier einfügen oder als PDF, Textdatei oder Foto laden.")});
+    const text = Object.assign(document.createElement("textarea"), {rows: 7, maxLength: 20000, placeholder: localize("Ablauf hier einfügen oder als PDF, DOCX, Textdatei oder Foto laden.")});
     const ai = input("checkbox", "", {disabled: true});
     const aiLabel = labelled("Eingebaute KI verwenden (für freie Texte)", ai);
     aiLabel.className = "pgb-room-check";
@@ -309,7 +309,7 @@ export function createAiDialogs({request, aiReady, assertIdle = () => {}}) {
         return request("document", {name: file.name, data: await readBase64(file)});
       });
       if (answer) { text.value = answer.text.slice(0, 20000); evaluate(); }
-    }, "image/png,image/jpeg,image/webp,.pdf,.txt,.md,.csv"), labelled("Ablauf", text), aiLabel, result);
+    }, "image/png,image/jpeg,image/webp,.pdf,.docx,.txt,.md,.csv"), labelled("Ablauf", text), aiLabel, result);
     let rows = [];
     const title = input("text", `${localize("Gottesdienst")} ${new Date().toLocaleDateString(uiLocale)}`, {maxLength: 60});
     async function evaluate() {
@@ -355,6 +355,12 @@ export function createAiDialogs({request, aiReady, assertIdle = () => {}}) {
     }, "lk-primary");
     apply.disabled = true;
     actions.append(button("Schließen", close), button("Auswerten", evaluate), apply);
+    text.addEventListener("input",()=>{apply.disabled=true;result.replaceChildren();});
+    if (initial) {
+      text.value=initial.slice(0,20000);
+      await evaluate();
+      if (initial.length>20000) status.textContent=localize("Nur die ersten 20.000 Zeichen wurden ausgewertet.");
+    }
     const ready = await aiReady();
     ai.disabled = !ready;
   }

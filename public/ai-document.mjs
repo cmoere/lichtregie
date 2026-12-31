@@ -3,7 +3,7 @@
 import {plain, withDigits} from "./ai-words.mjs";
 import {matchProfiles} from "./photo-match.mjs";
 
-export const documentTypes = ".pdf,.txt,.md,.csv,.tsv,.log,.json";
+export const documentTypes = ".pdf,.docx,.txt,.md,.csv,.tsv,.log,.json";
 export const imageTypes = "image/png,image/jpeg,image/webp";
 export const isImage = file => /^image\/(?:png|jpeg|webp)$/.test(file.type) || /\.(?:png|jpe?g|webp)$/i.test(file.name);
 export const isDocument = file => new RegExp(`(?:${documentTypes.replaceAll(".", "\\.").replaceAll(",", "|")})$`, "i").test(file.name);

@@ -22,3 +22,21 @@ button:disabled, input:disabled { opacity: .6; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 label { display: grid; grid-template-columns: 1fr auto; margin-block: 8px; gap: 4px; padding: 8px 12px; }
 input[type="range"] { grid-column: 1/-1; inline-size: 100%; min-height: 40px; margin: 0; accent-color: var(--accent); }
+
+[data-active-summary] {font-weight:600; overflow-wrap:anywhere}
+[data-power-check] {padding:10px 14px; border:1px solid var(--line); background:var(--surface); border-radius:12px}
+[data-power-check] summary {font-weight:600; cursor:pointer; padding:6px 0}
+[data-power-state] {white-space:pre-line; margin:4px 0; color:var(--muted)}
+
+[data-edit-favorites] {margin-bottom:14px}
+[data-edit-favorites] summary {padding-block:10px; cursor:pointer; color:var(--accent); font-weight:600}
+[data-favorites] {display:flex; flex-wrap:wrap; gap:8px}
+[data-favorites] button {min-height:44px; padding-inline:14px}
+[data-favorites] [aria-pressed=true] {color:var(--surface); background:var(--accent)}
+
+.large-choice {display:flex; align-items:center; gap:10px; min-height:44px; margin-block:0 12px; width:fit-content; cursor:pointer}
+.large-choice input {accent-color:var(--accent); inline-size:20px; block-size:20px}
+[data-scenes] button {overflow-wrap:anywhere}
+[data-scenes]:has([data-large-buttons]:checked) > div {grid-template-columns:repeat(auto-fit,minmax(min(245px,100%),1fr)); gap:12px}
+[data-scenes]:has([data-large-buttons]:checked) > div button {min-height:100px; font-size:1.25rem}
+[data-scenes] button[aria-current=true]:disabled {opacity:1}

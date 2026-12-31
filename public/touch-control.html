@@ -14,9 +14,20 @@
     <header>
       <h1>PGB Light</h1>
       <p data-connection role="status">Verbindung zum Lichtrechner wird geprüft …</p>
+      <p data-active-summary></p>
+      <details data-power-check hidden>
+        <summary>Technikcheck</summary>
+        <p data-power-state></p>
+      </details>
     </header>
     <section data-scenes hidden>
       <h2>Szenen</h2>
+      <details data-edit-favorites>
+        <summary>Favoriten wählen</summary>
+        <p>Markieren Sie Ihre häufigsten Szenen. Sie erscheinen auf diesem Gerät zuerst.</p>
+        <div data-favorites></div>
+      </details>
+      <label class="large-choice"><input type="checkbox" data-large-buttons><span data-large-label>Große Szenentasten</span></label>
       <div></div>
     </section>
     <section data-faders hidden>

@@ -1,6 +1,6 @@
 import {uiLanguage} from "./i18n.mjs";
 import {ask} from "./ask-dialog.mjs";
-import {records,clean,chatTitle,transcript,projectNotes,memories,sources} from "./lumi-store.mjs";
+import {records,clean,chatTitle,transcript,projectNotes,memories,sources,staleNote,exportNotes,importNotes,insertNotes,matchingPages,solvedFaults} from "./lumi-store.mjs";
 import {matchProfiles} from "./photo-match.mjs";
 import {manualHits} from "./ai-say.mjs";
 
@@ -74,7 +74,7 @@ export function mountLumiSpace({panel,root,head,title,host,restore,attach,detach
       const label=name.value.trim()||area.value.trim().slice(0,64);
       if(!label||note&&!area.value.trim())return;
       action.disabled=true;
-      const next=note?{id:item.id||uid(),kind:"note",group:Number(select.value),title:label,text:area.value.trim()}:{...item,title:label,...(item.kind==="chat"?{custom:label}:{})};
+      const next=note?{id:item.id||uid(),kind:"note",...(item.snapshot && area.value.trim()===item.text.trim() ? {snapshot:item.snapshot}:{}),group:Number(select.value),title:label,text:area.value.trim()}:{...item,title:label,...(item.kind==="chat"?{custom:label}:{})};
       if(await save(next)){
         if(next.id===id)chatName=label;
         close();after?.();
@@ -101,16 +101,45 @@ export function mountLumiSpace({panel,root,head,title,host,restore,attach,detach
     catch{fail();body.textContent=alert.textContent;return;}
     if(round!==generation)return;
     const manual=kind==="doc"?await host.manual():null;
+    if(kind==="note"){
+      const file=el("input","",{type:"file",accept:".json",hidden:true});
+      const download=btn(t("Exportieren","Export"),()=>{
+        const url=URL.createObjectURL(new Blob([exportNotes(list)],{type:"application/json"}));
+        el("a","",{href:url,download:"LUMI-notes.json"}).click();
+        setTimeout(()=>URL.revokeObjectURL(url),5000);
+      });
+      const upload=btn(t("Importieren","Import"),()=>file.click());
+      header.insertBefore(download,header.lastChild);
+      header.insertBefore(upload,header.lastChild);
+      header.append(file);
+      file.onchange=async()=>{
+        const source=file.files[0],owner=scope;
+        file.value="";
+        if(!source || round!==generation)return;
+        try{
+          if(source.size>16000000)throw Error();
+          const additions=importNotes(await source.text(),list);
+          if(round!==generation || owner!==current())return;
+          if(!additions.length){notice.textContent=t("Keine neuen Notizen.","No new notes.");return;}
+          if(!await ask(t("Neue Notizen in diesem Projekt ergänzen?","Add new notes to this project?")+" ("+additions.length+") "+
+            additions.slice(0,4).map(n=>n.title).join(" · "),t("Hinzufügen","Add")))return;
+          if(round!==generation || owner!==current())return;
+          await insertNotes(owner,additions);
+          if(round===generation)refresh();
+        }catch{notice.textContent=t("Import fehlgeschlagen. Prüfe die LUMI-Datei, maximal 16 MB und 2.000 Notizen.","Import failed. Check the LUMI file, up to 16 MB and 2,000 notes.");}
+      };
+    }
     function draw(){
       if(round!==generation)return;
       body.replaceChildren();
       const term=clean(search.value.trim());
+      const currentFacts=kind==="note"?projectNotes(host.facts()):[];
       if(kind==="note"){
-        const currentFacts=projectNotes(host.facts()),info=el("details");
+        const info=el("details");
         info.append(el("summary",t("Aktueller Projektstand","Current project data")));
         for(const [key,text] of currentFacts){
           const group=["Raum","Geräte","Strom","Szenen"].indexOf(key);
-          info.append(el("h4",groups[group]),el("pre",text),btn(t("Als Notiz vormerken","Draft a note"),()=>edit({group,title:groups[group],text:text.slice(0,12000)},refresh)));
+          info.append(el("h4",groups[group]),el("pre",text),btn(t("Als Notiz vormerken","Draft a note"),()=>edit({group,snapshot:key,title:groups[group],text:text.slice(0,12000)},refresh)));
         }
         add(info);
       }
@@ -128,6 +157,11 @@ export function mountLumiSpace({panel,root,head,title,host,restore,attach,detach
         const card=el("article"),actions=el("div","",{className:"lumi-actions"});
         card.append(el("h4",item.title),el("small",[(kind==="note"?groups[item.group]:kind==="doc"?item.pages.length+t(" Seiten"," pages"):null),new Date(item.updated).toLocaleString()].filter(Boolean).join(" · ")));
         if(kind==="note"){
+          if(staleNote(item,currentFacts)){
+            card.append(el("strong",t("Projekt geändert · Diese Notiz wird für Antworten ausgelassen.","Project changed · This note is excluded from answers.")));
+            const fresh=currentFacts.find(([key])=>key===item.snapshot)?.[1];
+            if(fresh) actions.append(btn(t("Aktuellen Stand prüfen","Review latest data"),()=>edit({...item,text:fresh.slice(0,12000)},refresh)));
+          }
           card.append(el("pre",item.text));
           actions.append(btn(t("Szenenentwurf","Scene draft"),()=>{close();host.openScene(item.text);}));
         }
@@ -137,8 +171,15 @@ export function mountLumiSpace({panel,root,head,title,host,restore,attach,detach
           actions.append(btn(t("Öffnen","Open"),()=>{close();restore(item.messages);id=item.id;chatName=item.custom||"";}),btn("Export",()=>exportChat(item)));
         }
         if(kind==="doc"){
-          const page=item.pages.findIndex(p=>clean(p).includes(term));
-          if(page>=0){const offset=Math.max(0,clean(item.pages[page]).indexOf(term)-60);card.append(el("pre",t("Seite ","Page ")+(page+1)+" · "+item.pages[page].slice(offset,offset+320)));}
+          const pages=term?matchingPages(item.pages,term):[{page:1,text:item.pages[0]?.slice(0,320)}];
+          const renderPage=hit=>el("pre",(/\.docx$/i.test(item.title)?t("Haupttext","Document body"):t("Seite ","Page ")+hit.page)+" · "+hit.text);
+          if(pages.length)card.append(renderPage(pages[0]));
+          if(pages.length>1){
+            const more=el("details");
+            more.append(el("summary",t("Weitere Fundstellen","More matches")+" · "+(pages.length-1)));
+            more.ontoggle=()=>{if(more.open && more.childElementCount===1)more.append(...pages.slice(1).map(renderPage));};
+            card.append(more);
+          }
           actions.append(btn(t("Im Chat verwenden","Use in chat"),()=>{close();attach({name:item.title,pages:item.pages,cut:item.cut,storedId:item.id});}));
         }
         actions.append(btn(kind==="note"?t("Bearbeiten","Edit"):t("Umbenennen","Rename"),()=>edit(item,refresh)),btn(t("Löschen","Delete"),async()=>{
@@ -170,6 +211,19 @@ export function mountLumiSpace({panel,root,head,title,host,restore,attach,detach
       box.append(chips([[t("Raumplan","Room plan"),()=>host.open({kind:"view",id:"stage"})]]));
       return true;
     }
+    if(/gelöst|repariert|frühere störungen|alte fehler|damals|solved|repaired|past incidents/i.test(text)){
+      const hits=solvedFaults(text,host.facts().project.eventLog);
+      if(hits.length){
+        const box=reply(t("Als erledigt dokumentierte Störungen","Incidents marked as resolved"));
+        for(const hit of hits){
+          box.append(el("h3",hit.title),el("pre",hit.text),chips([
+            [t("Als Lösung merken","Save solution"),()=>edit({group:5,title:hit.title,text:hit.text})],
+            [t("Störungen","Incidents"),()=>host.open({kind:"view",id:"fault"})]
+          ]));
+        }
+        return true;
+      }
+    }
     const technical=/wissen|handbuch|anleitung|manual|knowledge|dokument|kanal|channel|gerätetyp|datenblatt/i.test(text);
     const question=text.endsWith("?")||technical;
     let items;
@@ -178,7 +232,7 @@ export function mountLumiSpace({panel,root,head,title,host,restore,attach,detach
       items=data.flat();
     }catch{fail();return false;}
     if(signal.aborted||owner!==current()||round!==generation)return true;
-    const notes=memories(text,items),hits=question?sources(text,items):[];
+    const notes=memories(text,items,items.some(n=>n.snapshot)?projectNotes(host.facts()):null),hits=question?sources(text,items):[];
     if(notes.length){
       const box=reply(t("Aus deinem Projektgedächtnis","From project memory"));
       for(const n of notes){
@@ -187,7 +241,7 @@ export function mountLumiSpace({panel,root,head,title,host,restore,attach,detach
     }
     if(hits.length){
       const box=reply(t("Fundstellen in deinem Wissen","From your knowledge base"));
-      for(const h of hits.slice(0,3))box.append(el("h3",h.name+" · "+t("Seite ","Page ")+h.page),el("pre",h.text));
+      for(const h of hits.slice(0,3))box.append(el("h3",h.name+" · "+(/\.docx$/i.test(h.name)?t("Haupttext","Document body"):t("Seite ","Page ")+h.page)),el("pre",h.text));
       box.append(chips([[knowledge,()=>open("doc")]]));
     }
     if(technical && !host.live() && /[a-z][a-z-]*[ -]?\d/i.test(text)){

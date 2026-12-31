@@ -699,3 +699,18 @@
 #lps .dk-storage-hint button:last-child { margin-left:auto; }
 #lps .dk-storage-hint[hidden] { display:none !important; }
 #lps .dk-toast:not([hidden]) + .dk-storage-hint { bottom:76px; }
+
+#lps [data-local-dialog]:has(.dk-audit) {width:min(610px,94vw)}
+#lps [data-local-dialog]:has(.dk-audit) form {grid-template-columns:minmax(0,1fr)}
+#lps .dk-audit {max-height:58vh; overflow:auto; min-width:0; max-width:100%; padding-inline-end:6px; box-sizing:border-box}
+#lps .dk-audit h3 {margin:0 0 8px; overflow-wrap:anywhere}
+#lps .dk-audit > p:first-of-type {padding:0 0 9px; background:none}
+#lps .dk-audit > p:has(strong) {border-inline-start:3px solid var(--warning,#d99526)}
+#lps .dk-audit summary {cursor:pointer; padding:9px 0; font-weight:600}
+#lps .dk-audit p {display:grid; gap:4px; padding:9px; margin:4px 0; background:color-mix(in srgb,currentColor 5%,transparent); border-radius:8px; overflow-wrap:anywhere}
+#lps .dk-audit p span {font-variant-numeric:tabular-nums; color:var(--secondary)}
+#lps .dk-audit p strong {color:var(--warning,currentColor); font-size:.92em}
+
+#lps .lk-transition-timing > .lk-field { margin-bottom:8px; }
+#lps .lk-transition-timing .lk-form { align-items:start; }
+#lps .lk-inspector .lk-transition-timing .lk-form.dk-two { grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr)); }

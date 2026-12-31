@@ -11,21 +11,30 @@ export function inspectViews(views,profiles){
   const matches=matchProfiles(read.join(" "),profiles,4);
   const individual=read.map(text=>matchProfiles(text,profiles,1)[0]?.profile);
   const addresses=new Set(),modes=new Set(),ratings=new Set();
-  for(const view of views){
+  const evidence={addresses:[],modes:[]};
+  for(const [index,view] of views.entries()){
+    const record=(key,value)=>{
+      const rows=evidence[key], image=view.name || "#"+(index+1);
+      const row=rows.find(item=>item.value===value);
+      if(!row)rows.push({value,images:[image]});
+      else if(!row.images.includes(image))row.images.push(image);
+      (key==="addresses"?addresses:modes).add(value);
+    };
     // Do not mistake product numbers (MPX-405) or mains ratings for a DMX address.
     for(const line of view.text.split(/\r?\n/)){
       const {address,channels}=readDisplay(line);
-      const marked=/\b(?:adresse|address|addr|adr|start|dmx|a|d)\s*[.:=-]?\s*\d{1,3}\b(?!\s*(?:ch|v|w|hz)\b)/i.exec(line);
-      if(marked){
-        const explicit=readDisplay(marked[0]).address;
-        if(explicit)addresses.add(explicit);
-      }else if(address && /^\s*\d{3}\s*$/.test(line))addresses.add(address);
-      if(channels)modes.add(channels);
+      const marked=line.matchAll(/\b(?:adresse|address|addr|adr|start|dmx|a|d)\s*[.:=-]?\s*\d{1,3}\b(?!\s*(?:ch|v|w|hz)\b)/gi);
+      for(const match of marked){
+        const explicit=readDisplay(match[0]).address;
+        if(explicit)record("addresses",explicit);
+      }
+      if(address && /^\s*\d{3}\s*$/.test(line))record("addresses",address);
+      if(channels)record("modes",channels);
       for(const match of line.matchAll(/\b\d+(?:[.,]\d+)?(?:\s*[-–]\s*\d+)?\s*(?:V(?:AC|DC)?|W|Hz|mA|A|kW)\b/gi))ratings.add(match[0]);
     }
   }
   const different=new Set(individual.filter(Boolean).map(label)).size>1||addresses.size>1||modes.size>1;
-  return {matches,ratings:[...ratings],addresses:[...addresses],modes:[...modes],different};
+  return {matches,evidence,ratings:[...ratings],addresses:[...addresses],modes:[...modes],different};
 }
 const questions={
   ports:()=>t("Welche Steckverbinder und Kabelenden sind sichtbar? Beschreibe Bauform, Anzahl der Kontakte, Stecker/Buchse und lesbare Beschriftungen einzeln. Trenne Beobachtung und Vermutung. Leite weder Pinbelegung noch elektrische Kompatibilität ab.","Identify visible connectors and cable ends. Describe shape, pin count, plug/socket and markings. Separate observations from guesses. Do not infer pinout or electrical compatibility."),
@@ -76,8 +85,11 @@ export function photoActions({images,host,bubble,chips,reply,guard,thinking,duri
     }
     box.append(rows);
     if(kind==="device"){
-      const {matches,ratings,addresses,modes,different}=inspectViews(views,host.allProfiles?.()??host.profiles());
+      const {matches,ratings,addresses,modes,different,evidence}=inspectViews(views,host.allProfiles?.()??host.profiles());
       if(different)box.append(node("p",t("Widersprüchliche Hinweise. Prüfe, ob die Aufnahmen dasselbe Gerät zeigen.","Conflicting evidence. Check that the photos show the same device.")));
+      for(const [key,unit] of [["addresses","DMX"],["modes","CH"]]) for(const entry of evidence[key]){
+        box.append(node("p",unit+" "+entry.value+" · "+entry.images.join(", ")));
+      }
       if(!available?.installed)box.append(node("p",t("Nur Texterkennung aktiv.","Text recognition only.")));
       if(ratings.length)box.append(node("p",t("Gelesene Nennwerte","Detected ratings")+" · "+ratings.join(" · ")));
       if(addresses.length||modes.length)box.append(node("p",t("Mögliche Anzeige","Possible display")+" · DMX "+(addresses.join(" / ")||"?")+" · "+(modes.join(" / ")||"?")+" CH"));

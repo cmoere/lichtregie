@@ -15,29 +15,27 @@ Bei MTC und LTC entspricht **Show-Start im Timecode** der absoluten Position, an
 
 LTC verarbeitet das Signal lokal mit einem AudioWorklet. Es rastet nach aufeinanderfolgenden gültigen Frames ein. Bildrate, Drop-frame-Kennzeichnung und Signalqualität müssen mit dem Zuspieler übereinstimmen. Bei Signalverlust geht die Musikshow auf ihre Grundstimmung zurück. Die Tonspur mit LTC gehört auf einen separaten Line-Eingang und darf nicht in die Publikumsbeschallung gelangen. Prüfe Startversatz, Signalverlust, Sprünge sowie die Übernahme am Pult vor Einlass. MIDI Full Frame, rückwärts laufendes LTC und höhere LTC-Bildraten sind derzeit offen. [MIDI Time Code](https://midi.org/midi-time-code) · [libltc](https://x42.github.io/libltc/)
 
-## Ableton Link und OS2L
+## DJ-Anbindung am Pult
 
-Die DJ-Bridge ist ein separates Hilfsprogramm. Die Desktop-App erhält ausschließlich Tempo und Beat über ihren vorhandenen lokalen OSC-Eingang. Die ausgelieferte App enthält das Skript unter `resources/helpers/pgb-dj-bridge.py`, unter macOS innerhalb des App-Pakets in `Contents/Resources/helpers`. Im Repository steht es unter `helpers/pgb-dj-bridge.py`. Für die Bridge sind Python und je nach Quelle eine freie Bibliothek erforderlich. Die normale Musikshow benötigt diese Bibliotheken nicht.
+Öffne **Musikshow → DJ-Anbindung**. Wähle **DJ-Synchronisation** als Tempoquelle und starte die Musikshow über die gewohnte Bedienung am Pult. Bei aktiver Verbindung zeigt PGB Light Tempo und, sofern verfügbar, die Beat-Position. Bei Signalausfall blendet die Musikshow auf ihre Grundstimmung zurück.
 
-1. Öffne in PGB Light **Musikshow → OSC-Zeitsynchronisation**, aktiviere den lokalen UDP-Port `49170` und wähle **OSC-Tempo**.
-2. Installiere für die gewünschte Quelle die passende Bibliothek in einer eigenen Python-Umgebung und starte die Bridge.
+### VirtualDJ / OS2L
 
-   ```sh
-   # Ableton Link
-   python -m pip install aalink==0.2.3
-   python helpers/pgb-dj-bridge.py link
+- **Gleicher Rechner**. Wähle **Auf diesem Rechner** und öffne den Eingang. Trage in VirtualDJ bei `os2lDirectIp` beispielsweise `127.0.0.1:49171` ein.
+- **Zwei Rechner**. Wähle die IP-Adresse des Lichtrechners, trage die private IPv4-Adresse des DJ-Rechners ein und öffne den Eingang. Mit **OS2L im Netzwerk ankündigen** kann VirtualDJ das Pult im lokalen Netz finden. Falls die Erkennung nicht verfügbar ist, trage die Adresse des Lichtrechners und den Port bei `os2lDirectIp` ein. Die TCP-Verbindung akzeptiert ausschließlich die eingetragene Absender-IP.
+- Aktiviere OS2L bei Bedarf in den Optionen von VirtualDJ. PGB Light verarbeitet Beat und Tempo. Pad-, Szenen- und Transportbefehle starten keine Aktionen am Pult. [VirtualDJ-Optionen](https://virtualdj.com/manuals/virtualdj/appendix/optionslist.html) · [OS2L-Spezifikation](https://os2l.org/)
 
-   # OS2L standardmäßig auf demselben Computer mit DNS-SD
-   python -m pip install zeroconf==0.150.0
-   python helpers/pgb-dj-bridge.py os2l
-   ```
+### Ableton Link
 
-3. Aktiviere Link oder OS2L im jeweiligen DJ-Programm. Ableton Link liefert Tempo erst bei einem weiteren Teilnehmer im Link-Netz. OS2L veröffentlicht den Dienst `_os2l._tcp` für automatische Erkennung und akzeptiert standardmäßig ausschließlich den lokalen Rechner. Wenn Audio- und Lichtsoftware auf zwei Rechnern laufen, kann OS2L mit `--address <private IPv4>` und `--peer <private IPv4 des DJ-Rechners>` auf genau diese Verbindung beschränkt werden. TCP-Port `49171` ist der Standard der Bridge. `--direct` deaktiviert DNS-SD bei einem Client mit manueller Verbindungsadresse. Bei abweichendem OSC-Port steht `--osc-port` vor `link` oder `os2l`.
+Installiere einmalig `aalink` für deinen Python-3-Interpreter. In einer eigenen Python-Umgebung funktioniert das mit `python -m pip install aalink==0.2.3`. Falls PGB Light einen anderen Interpreter findet, kannst du vor dem App-Start die Umgebungsvariable `PGB_LIGHT_PYTHON` auf den vollständigen Interpreterpfad setzen.
 
-Keine Nachricht der Bridge startet die Musikshow. OS2L-Befehle für Buttons, Szenen und Beleuchtung werden ignoriert. In PGB Light bleibt die bewusste Freigabe am registrierten Pult erforderlich.
+Wähle **Ableton Link → DJ-Eingang öffnen**. Aktiviere **Link** auch in Ableton Live oder deiner Link-fähigen App. Sobald ein weiterer Teilnehmer verbunden ist, übernimmt PGB Light Takt und Tempo. **Eingang schließen** beendet den lokalen Helfer. [Ableton-Handbuch](https://www.ableton.com/en/manual/synchronizing-with-link-tempo-follower-and-midi/) · [aalink](https://pypi.org/project/aalink/)
 
-Getestet sind OS2L-TCP-Nachrichten und lokale DNS-SD-Erkennung, der Austausch zwischen zwei Ableton-Link-Teilnehmern sowie die Umsetzung auf OSC. Ein aktiver Tempo-Sender behält die Eingabe bis zum Ablauf seines Signals. Einen Einsatz mit VirtualDJ, einer konkreten Link-Veranstaltung, Wolfmix und dem EUROLITE MK2 vor Ort muss die Hardwareabnahme separat bestätigen. [Ableton Link](https://www.ableton.com/en/link/) · [aalink](https://pypi.org/project/aalink/) · [OS2L](https://os2l.org/)
+### OSC und bisherige Bridge
 
+**OSC** öffnet weiterhin einen UDP-Eingang auf `127.0.0.1`, standardmäßig auf Port `49170`. Der bestehende Kommandozeilen-Helfer `helpers/pgb-dj-bridge.py` funktioniert weiterhin. In der installierten App liegt er unter `resources/helpers` beziehungsweise `Contents/Resources/helpers` auf dem Mac.
+
+`python helpers/pgb-dj-bridge.py link` sendet über OSC. Für `python helpers/pgb-dj-bridge.py os2l` mit eigener Netzwerkerkennung brauchst du zusätzlich `zeroconf`. Mit `--address` und `--peer` setzt du eigene private Adressen. `--direct` nutzt TCP ohne Ankündigung. Ein abweichender OSC-Port wird mit `--osc-port` vor `link` oder `os2l` angegeben.
 
 ## Automatisch vorgeschlagene Musikabschnitte
 

@@ -1,11 +1,12 @@
 // The stage of the preview as a room: the drawing is seen from the front, this adds the depth. Pure functions in metres:
 // x to the right, y up, z towards the audience. Everything only for the picture, nothing here reaches the light.
+import {rangeTile,channelTopic} from "./desk-tiles.mjs";
 import {figures} from "./desk-figures.mjs";
 import {models} from "./desk-models.mjs";
 import {arcPoints} from "./desk-objects.mjs";
 
 /** Places of the camera, also the entries of its menu. */
-export const cameraViews = Object.freeze({front: "Von vorn", left: "Schräg von links", right: "Schräg von rechts", audience: "Aus dem Publikum", top: "Von oben", back: "Von der Bühne in den Raum"});
+export const cameraViews = Object.freeze({front: "Von vorn", left: "Schräg von links", right: "Schräg von rechts", audience: "Aus dem Publikum", rowFront:"Erste Reihe", rowBack:"Letzte Reihe", rowLeft:"Sitzplatz links", rowRight:"Sitzplatz rechts", top: "Von oben", back: "Von der Bühne in den Raum"});
 
 /** Units of the drawing for one metre: a person is about 34 units tall. */
 export const unitsPerMetre = 19;
@@ -24,6 +25,11 @@ export function stageSpace(items, drawings) {
   const xs = all.map(item => item.x).sort((a, b) => a - b), cut = xs.length > 20 ? Math.floor(xs.length * .06) : 0;
   const left = xs[cut] ?? -60, right = xs[xs.length - 1 - cut] ?? 60, top = Math.min(ground - 60, ...all.map(item => item.y - (item.height ?? 0) / 2));
   return {ground, middle: (left + right) / 2, width: Math.max(6, (right - left) / unitsPerMetre), height: Math.max(3, (ground - top) / unitsPerMetre)};
+}
+// Relative seat presets in the illustrative stage. Coordinates are in metres.
+export function seatPose(name){
+  if (!["rowFront","rowBack","rowLeft","rowRight"].includes(name)) return null;
+  return {eye:1.2,distance:name==="rowFront"?6:name==="rowBack"?16:10,offset:name==="rowLeft"?-.38:name==="rowRight" ? .38 : 0};
 }
 const toX = (space, x) => (x - space.middle) / unitsPerMetre;
 
@@ -90,3 +96,22 @@ export const beamShader = {
   fragmentShader: `uniform vec3 color; uniform float level; uniform float fade; varying float along; varying vec3 side; varying vec3 look;
     void main() { float core = pow(abs(dot(normalize(side), normalize(look))), 1.7); float far = 1.0 - along; float light = core * level * mix(1.0 / (1.0 + far * 5.0), 0.0, smoothstep(1.0 - fade, 1.0, far)); gl_FragColor = vec4(color * light, light); }`
 };
+
+// Illustrative projection, based only on the active profile's named optical ranges.
+export function previewOptics(map,mode,custom) {
+  const result={shape:null,frost:0,iris:0,focus:null};
+  for (const [key,value] of Object.entries(custom ?? {})) {
+    const target=map?.custom?.[key], setting=target?.settings?.[value?.[0]];
+    const channel=mode?.channels?.find(c=>c.id===target?.channel);
+    if (!setting || !channel || !Number.isFinite(value[1])) continue;
+    const range=channel.ranges?.find(r=>r.min===setting[0]);
+    const feature=range?.function || channel.function;
+    if (channelTopic(channel)==="gobo") {
+      const tile=rangeTile("gobo",range?.name,value[0],range?.description);
+      result.shape=tile.shape ?? null;
+    } else if (["iris","focus","frost"].includes(feature)) {
+      result[feature]=Math.max(0,Math.min(1,value[1]));
+    }
+  }
+  return result;
+}

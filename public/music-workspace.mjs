@@ -440,25 +440,95 @@ export function mountMusicWorkspace(host,{getState,save,canLive,beforeLive,appro
     clearTimeout(midiSaveTimer);midiSaveTimer=setTimeout(flushControls,220);
   }
 
-  const oscPanel=el("details");
-  oscPanel.append(el("summary","OSC und OS2L · lokale Musiksynchronisation"));
-  const oscPort=number(1024,65535);oscPort.value=49170;
-  const oscLabel=el("p");oscLabel.setAttribute("role","status");
+  const oscPanel = el("details");
+  oscPanel.append(el("summary", "DJ-Anbindung · OS2L, Ableton Link und OSC"));
+  const protocol = choices([["os2l", "VirtualDJ / OS2L"], ["link", "Ableton Link"], ["osc", "OSC"]]);
+  protocol.setAttribute("aria-label", localize("DJ-Protokoll"));
+  const oscPort = number(1024, 65535); oscPort.value = 49171;
+  const address = choices([["127.0.0.1", "Auf diesem Rechner"]]);
+  address.setAttribute("aria-label", localize("Netzwerkadresse des Lichtrechners"));
+  const peer = el("input");
+  Object.assign(peer, {type: "text", maxLength: 15, placeholder: "192.168.1.50"});
+  const announce = el("input");
+  Object.assign(announce, {type: "checkbox", checked: true});
+  const portField = field("Port", oscPort), networkField = field("Netzwerkadresse des Lichtrechners", address),
+    peerField = field("IP-Adresse des DJ-Rechners", peer), announceField = field("OS2L im Netzwerk ankündigen", announce);
+  const sourceGuide = el("p"), oscLabel = el("p");
+  oscLabel.setAttribute("role", "status");
+  let changingDjInput = false, djGeneration = 0;
+  const activeInput = () => Boolean(osc.port || osc.running);
+
   function showOsc() {
-    setText(oscLabel,osc.port?`${osc.protocol==="os2l" ? "OS2L · TCP" : "OSC · UDP"} · 127.0.0.1:${osc.port} · ${osc.bpm ? osc.bpm+" BPM" : "Warte auf Tempo"}${osc.pos!=null ? " · Beat "+osc.pos : ""}`:"Musikeingang aus");
+    const running = activeInput(), controlsLocked = running || changingDjInput;
+    for (const control of [protocol, oscPort, address, peer, announce]) control.disabled = controlsLocked;
+    startDj.disabled = controlsLocked;
+    stopDj.disabled = changingDjInput || (!running && !osc.problem);
+    const mode = protocol.value;
+    const lan = mode === "os2l" && address.value !== "127.0.0.1";
+    portField.hidden = mode === "link";
+    networkField.hidden = mode !== "os2l";
+    peerField.hidden = announceField.hidden = !lan;
+    setText(sourceGuide, mode === "link" ? "Aktiviere Link in deiner Musiksoftware. PGB Light verwendet den lokalen Python-Helfer mit aalink."
+      : mode === "osc" ? "OSC empfängt Tempo, Beat und Zeitposition von lokalen Zuspielern."
+      : lan ? "Das Pult akzeptiert nur den eingetragenen DJ-Rechner. Für die automatische Erkennung aktiviere OS2L in VirtualDJ."
+      : "Für VirtualDJ auf diesem Rechner trage 127.0.0.1 und den gewählten Port ein.");
+    const label = [];
+    if (!running) label.push(localize(osc.problem || "Musikeingang aus"));
+    else {
+      label.push(osc.protocol === "link" ? "Ableton Link" :
+        (osc.protocol === "os2l" ? "OS2L · TCP" : "OSC · UDP") + " · " + (osc.address || "127.0.0.1") + ":" + osc.port);
+      if (osc.protocol === "link") label.push(localize("Teilnehmer") + " " + (osc.peers || 0));
+      if (osc.protocol === "os2l") {
+        label.push(localize(osc.connected ? "DJ-Rechner verbunden" : "Warte auf DJ-Rechner"));
+        if (osc.discovery) label.push(localize({active: "Erkennung aktiv", unavailable: "Erkennung nicht verfügbar", starting: "Erkennung startet …", off: "Erkennung aus"}[osc.discovery]));
+      }
+      label.push(osc.bpm ? Number(osc.bpm.toFixed(2)) + " BPM" : localize("Warte auf Tempo"));
+      if (osc.pos != null) label.push(localize("Beat") + " " + osc.pos);
+    }
+    setText(oscLabel, label.filter(Boolean).join(" · "));
   }
-  oscPanel.append(el("p","Wähle OSC / OS2L als Tempoquelle. Für OS2L im DJ-Programm 127.0.0.1 und denselben TCP-Port eintragen. Nur Beats und Tempo werden übernommen. Schließe vor einem Wechsel den Eingang."),field("Port",oscPort),button("OSC-Eingang öffnen",async()=>{
-    osc=await request("/music/osc",{action:"start",port:oscPort.valueAsNumber});
+
+  async function changeInput(action) {
+    changingDjInput = true;
+    djGeneration++;
     showOsc();
-  }),button("OS2L-Eingang öffnen",async()=>{
-    osc=await request("/music/osc",{action:"start",protocol:"os2l",port:oscPort.valueAsNumber});
+    tell("");
+    try {
+      osc = await request("/music/osc", {action, port: oscPort.valueAsNumber, protocol: protocol.value,
+        address: address.value, peer: peer.value.trim(), discover: announce.checked});
+      oscAt = performance.now() / 1000;
+    } finally { changingDjInput = false; showOsc(); }
+  }
+  const startDj = button("DJ-Eingang öffnen", () => changeInput("start"));
+  const stopDj = button("Eingang schließen", () => changeInput("stop"));
+
+  protocol.addEventListener("change", () => {
+    if (protocol.value === "os2l" && oscPort.value === "49170") oscPort.value = "49171";
+    if (protocol.value === "osc" && oscPort.value === "49171") oscPort.value = "49170";
     showOsc();
-  }),button("Eingang schließen",async()=>{
-    osc=await request("/music/osc",{action:"stop"});
-    showOsc();
-  }),oscLabel);
-  oscPanel.addEventListener("toggle",()=>{
-    if (oscPanel.open) void request("/music/osc").then(value=>{osc=value;showOsc();}).catch(tell);
+  });
+  address.addEventListener("change", showOsc);
+  oscPanel.append(el("p", "Wähle DJ-Synchronisation als Tempoquelle und starte die Musikshow wie gewohnt am Pult."),
+    field("DJ-Protokoll", protocol), portField, networkField, peerField, announceField, sourceGuide, startDj, stopDj, oscLabel);
+  oscPanel.addEventListener("toggle", () => {
+    if (!oscPanel.open) return;
+    const generation = djGeneration;
+    void Promise.all([request("/music/osc"), request("/music/dj-interfaces")]).then(([source, {interfaces}]) => {
+      if (changingDjInput || generation !== djGeneration) return;
+      osc = source;
+      oscAt = performance.now() / 1000;
+      const previous = source.address || address.value;
+      address.replaceChildren(new Option(localize("Auf diesem Rechner"), "127.0.0.1"),
+        ...interfaces.map(({name, address}) => new Option(name + " · " + address, address)));
+      address.value = interfaces.some(entry => entry.address === previous) ? previous : "127.0.0.1";
+      if (activeInput()) {
+        protocol.value = source.protocol || "osc";
+        if (source.port) oscPort.value = source.port;
+        peer.value = source.peer ?? "";
+        announce.checked = source.discovery !== "off";
+      }
+      showOsc();
+    }).catch(tell);
   });
   showOsc();
 
@@ -960,9 +1030,15 @@ export function mountMusicWorkspace(host,{getState,save,canLive,beforeLive,appro
     updateStatus();
   },65);
   setInterval(()=>{
-    if (!osc.port || oscRead || (!visible() && !live && !preview)) return;
-    oscRead=true;
-    void request("/music/osc").then(value=>{osc=value;oscAt=performance.now()/1000;showOsc();}).catch(()=>{oscAt=0;})
+    if (!activeInput() || changingDjInput || oscRead || (!visible() && !live && !preview)) return;
+    oscRead = true;
+    const generation = djGeneration;
+    void request("/music/osc").then(value => {
+      if (generation !== djGeneration) return;
+      osc = value;
+      oscAt = performance.now() / 1000;
+      showOsc();
+    }).catch(() => { if (generation === djGeneration) oscAt = 0; })
       .finally(()=>{oscRead=false;});
   },230);
   return {reload(value){

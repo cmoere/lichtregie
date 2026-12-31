@@ -334,3 +334,6 @@ body { margin: 0; padding: 18px; background: var(--canvas); }
 
 #lps img.pgb-brand { display:inline-block; width:42px; height:21px; padding:2px; object-fit:contain; background:white; border-radius:4px; vertical-align:middle; margin-right:6px; flex:none; }
 #lps .fl-visual img[src*="/brands/"] { background:white; }
+
+#lps .lp-hue-fingerprint { overflow-wrap: anywhere; user-select: text; }
+#lps .lp-local-dialog label[hidden] { display: none; }

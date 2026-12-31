@@ -18,7 +18,8 @@ const gigabytes = bytes => (bytes / 1e9).toLocaleString("de-DE", {minimumFractio
 
 // The first-run default is auto=true even before the user answers. Switching
 // to an installed tier can turn auto off without disabling the local model.
-export function showLumiShortcut({installed, asked, auto}) {
+export function showLumiShortcut({installed, asked, auto, enabled = true}) {
+  if (!enabled) return false;
   return installed === true || (asked === true && auto === true);
 }
 

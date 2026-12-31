@@ -119,10 +119,17 @@ export function createInspector({getProgram, commit, palette, activeItems, openD
   const nameOf = item => (item.kind === "sequence" ? getProgram().sequences : getProgram().presets)[item.id]?.name;
 
   /** Ordered list with buttons to move and remove entries. */
-  function orderedList(list, label, {edit, missing}) {
+  function orderedList(list, label, {edit, missing, sourceList}) {
     const ol = el("ol", "", "lk-content");
     list.forEach((entry, index) => {
       const li = el("li"), text = label(entry);
+      if (sourceList && text) {
+        li.draggable=true;
+        li.addEventListener("dragstart",event=>{
+          event.dataTransfer.setData("application/x-pgb-lines",JSON.stringify({list:sourceList,ids:[entry]}));
+          event.dataTransfer.effectAllowed="copy";
+        });
+      }
       const move = to => () => { if (to < 0 || to >= list.length) return; [list[index], list[to]] = [list[to], list[index]]; commit(); };
       li.append(text ? named("span", text) : el("span", missing));
       if (edit?.(entry)) li.append(iconButton("Werte in Design bearbeiten", "edit", edit(entry)));
@@ -141,11 +148,79 @@ export function createInspector({getProgram, commit, palette, activeItems, openD
     return row;
   }
 
+  const fadeFeatures = [["Intensity", "Dimmer"], ["Color", "Farbe"], ["PanTilt", "Position"], ["Zoom", "Zoom"], ["Shutter", "Shutter"]];
+  const timingFields = [
+    ["delayIn", "Wartezeit vor Einblenden (s)"],
+    ["fadeIn", "Einblendzeit (s)"],
+    ["delayOut", "Wartezeit vor Ausblenden (s)"],
+    ["fadeOut", "Ausblendzeit (s)"]
+  ];
+
+  function transitionTiming(form, cues) {
+    const section = el("details", "", "lk-transition-timing");
+    const devices = [["", "Alle Geräte"], ...Object.entries(getProgram().fixtures ?? {}).map(([id, fixture]) => [id, fixture.name || id])];
+    const scope = field("Geltungsbereich", "select", "", {choices: devices.slice(0, 1)});
+    for (const [id, name] of devices.slice(1)) scope.input.add(new Option(name, id));
+    const property = field("Eigenschaft", "select", "Intensity", {choices: fadeFeatures});
+    const numbers = el("div", "", "lk-form dk-two");
+    function refresh() {
+      const fixture = scope.input.value;
+      const feature = property.input.value;
+      numbers.replaceChildren();
+      for (const [key, label] of timingFields) {
+        const getRules = cue => fixture ? cue.fixtureTiming?.[fixture]?.[feature] : cue.propertyTiming?.[feature];
+        const values = cues.map(cue => getRules(cue)?.[key]);
+        const mixed = new Set(values).size > 1;
+        const entry = field(label, "number", mixed ? "" : values[0], {
+          min: 0, max: 600, step: .01, placeholder: localize(mixed ? "Verschieden" : fixture ? "Wie Eigenschaft" : "Standard")
+        });
+        entry.input.addEventListener("change", () => {
+          if (!entry.input.validity.valid) {
+            entry.input.reportValidity();
+            return;
+          }
+          const value = read(entry.input);
+          for (const cue of cues) {
+            const rules = {...getRules(cue)};
+            if (Number.isFinite(value)) rules[key] = value;
+            else delete rules[key];
+            if (fixture) {
+              const overrides = {...(Object.hasOwn(cue.fixtureTiming ?? {}, fixture) ? cue.fixtureTiming[fixture] : undefined)};
+              if (Object.keys(rules).length) overrides[feature] = rules;
+              else delete overrides[feature];
+              const devices = {...cue.fixtureTiming};
+              if (Object.keys(overrides).length) Object.defineProperty(devices, fixture, {value: overrides, enumerable: true, configurable: true, writable: true});
+              else delete devices[fixture];
+              if (Object.keys(devices).length) cue.fixtureTiming = devices;
+              else delete cue.fixtureTiming;
+            } else {
+              const properties = {...cue.propertyTiming};
+              if (Object.keys(rules).length) properties[feature] = rules;
+              else delete properties[feature];
+              if (Object.keys(properties).length) cue.propertyTiming = properties;
+              else delete cue.propertyTiming;
+            }
+          }
+          entry.input.placeholder = localize(fixture ? "Wie Eigenschaft" : "Standard");
+          persist();
+        });
+        numbers.append(entry.wrap);
+      }
+    }
+    scope.input.addEventListener("change", refresh);
+    property.input.addEventListener("change", refresh);
+    refresh();
+    section.append(el("summary", "Fade-Zeiten je Eigenschaft und Gerät"),
+      el("p", "Leere Felder erben den allgemeinen Wert. 0 bedeutet sofort. Änderungen gelten beim nächsten Übergang.", "lk-hint"),
+      scope.wrap, property.wrap, numbers);
+    form.append(section);
+  }
+
   /** Fade curve of cues: a ready-made one, or an own one that is drawn below the form. */
   function propertyCurves(form,cues) {
     const section=el("details");
     section.append(el("summary","Fade-Kurven je Eigenschaft"));
-    for (const [feature,label] of [["Intensity","Dimmer"],["Color","Farbe"],["PanTilt","Position"],["Zoom","Zoom"],["Shutter","Shutter"]]) {
+    for (const [feature,label] of fadeFeatures) {
       const current=cues[0].propertyCurves?.[feature] ?? "default";
       const mixed=cues.some(cue=>(cue.propertyCurves?.[feature] ?? "default")!==current);
       control(section,"fade-"+feature,label,"select",mixed ? "" : current,
@@ -158,6 +233,35 @@ export function createInspector({getProgram, commit, palette, activeItems, openD
           }
         });
     }
+    const choose=el("select"), fields=el("div");
+    choose.add(new Option(localize("Gerät auswählen …"),""));
+    for (const [id,fixture] of Object.entries(getProgram().fixtures ?? {})) {
+      const active=cues.some(c=>Object.keys(c.fixtureCurves?.[id] ?? {}).length);
+      choose.add(new Option((active ? "● " : "")+(fixture.name || id),id));
+    }
+    choose.setAttribute("aria-label",localize("Gerät"));
+    choose.addEventListener("change",()=>{
+      const id=choose.value;
+      fields.replaceChildren();
+      if (!id) return;
+      for (const [key,label] of fadeFeatures) {
+        const values=cues.map(c=>c.fixtureCurves?.[id]?.[key] ?? "default");
+        const mixed=new Set(values).size>1;
+        control(fields,"fixture-"+key,label,"select",mixed ? "" : values[0],
+          {choices:[...(mixed ? [["","Verschieden"]] : []),["default","Wie Eigenschaft"],...curveNames]},value=>{
+            if (!value) return;
+            for (const c of cues) {
+              c.fixtureCurves ??= {};
+              if (!Object.hasOwn(c.fixtureCurves,id)) Object.defineProperty(c.fixtureCurves,id,{value:{},configurable:true,enumerable:true,writable:true});
+              if (value==="default") delete c.fixtureCurves[id][key];
+              else c.fixtureCurves[id][key]=value;
+              if (!Object.keys(c.fixtureCurves[id]).length) delete c.fixtureCurves[id];
+              if (!Object.keys(c.fixtureCurves).length) delete c.fixtureCurves;
+            }
+          });
+      }
+    });
+    section.append(el("h4","Ausnahmen je Gerät"),choose,fields);
     form.append(section);
   }
   function fadeCurve(form, key, label, cues, usual) {
@@ -195,6 +299,7 @@ export function createInspector({getProgram, commit, palette, activeItems, openD
       number("fadeIn", "Einblendzeit (s)", cue.fadeIn, {min: 0, step: .1}, value => { cue.fadeIn = Math.max(0, value); });
       number("fadeOut", "Ausblendzeit (s)", cue.fadeOut, {min: 0, step: .1}, value => { cue.fadeOut = Math.max(0, value); });
       propertyCurves(form,[cue]);
+      transitionTiming(form,[cue]);
       drawn.push(fadeCurve(form, "curve", "Kurve beim Einblenden", [cue], "linear"), fadeCurve(form, "curveOut", "Kurve beim Ausblenden", [cue], "same"));
       number("hold", "Haltezeit (s, leer = bis zum Ausschalten)", cue.hold > 0 ? cue.hold : "", {min: 0, step: .1, empty: true}, value => { cue.hold = value > 0 ? value : -1; });
       if (item.kind === "button") control(form, "behavior", "Verhalten", "select", item.behavior ?? "toggle", {choices: [["toggle", "Umschalten"], ["flash", "Flash (solange gedrückt)"]]}, value => { item.behavior = value; });
@@ -274,6 +379,7 @@ export function createInspector({getProgram, commit, palette, activeItems, openD
     number("fadeOut", "Ausblendzeit (s)", cue => cue.fadeOut, {min: 0, step: .1}, (cue, value) => { cue.fadeOut = Math.max(0, value); });
     if (items.every(item => item.kind === "line")) number("hold", "Haltezeit (s, 0 = bis GO)", cue => cue.hold > 0 ? cue.hold : 0, {min: 0, step: .1}, (cue, value) => { cue.hold = value > 0 ? value : -1; });
     propertyCurves(form,cues);
+    transitionTiming(form,cues);
     fadeCurve(form, "curve", "Kurve beim Einblenden", cues, "linear");
     fadeCurve(form, "curveOut", "Kurve beim Ausblenden", cues, "same");
     number("priority", "Priorität", cue => cue.priority, {step: 1}, (cue, value) => { cue.priority = Math.trunc(value); });
@@ -296,7 +402,7 @@ export function createInspector({getProgram, commit, palette, activeItems, openD
     control(form, "name", "Name", "text", item.name, {maxLength: 60}, value => { item.name = value.trim().slice(0, 60); });
     control(form, "loops", "Nach dem letzten Cue von vorn beginnen", "checkbox", item.loops === true, {}, value => { item.loops = value; });
     const box = el("section", "", "lk-content-box");
-    box.append(el("h4", "Reihenfolge"), item.cues.length ? orderedList(item.cues, id => program.cues[id]?.name, {missing: "Cue fehlt"}) : el("p", "Noch keine Cues. GO spielt sie später in dieser Reihenfolge.", "lk-hint"));
+    box.append(el("h4", "Reihenfolge"), item.cues.length ? orderedList(item.cues, id => program.cues[id]?.name, {missing: "Cue fehlt",sourceList:item.id}) : el("p", "Noch keine Cues. GO spielt sie später in dieser Reihenfolge.", "lk-hint"));
     const seen = new Set(), choices = [];
     for (const other of [page, ...program.pages.filter(entry => entry !== page)]) for (const entry of other.items) {
       if (entry.kind !== "button" || seen.has(entry.cue) || !program.cues[entry.cue]) continue;

@@ -73,6 +73,11 @@ const facets = count => Array.from({length: count}, (_, index) => {
   const gap = .1, from = index * 2 * Math.PI / count - Math.PI / 2 + gap, to = (index + 1) * 2 * Math.PI / count - Math.PI / 2 - gap, at = (angle, r) => `${(Math.cos(angle) * r).toFixed(2)} ${(Math.sin(angle) * r).toFixed(2)}`, middle = (from + to) / 2;
   return `<path d="M${at(middle, 1.300)}L${at(from, 8)}A8 8 0 0 1 ${at(to, 8)}z"/>`;
 }).join("");
+export function goboMask(shape) {
+  if (!Object.hasOwn(pictures,shape)) return "";
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="-11 -11 22 22"><g fill="white">${pictures[shape]}</g></svg>`;
+}
+
 export function tilePicture(tile) {
   const wrap = inner => `<svg viewBox="-11 -11 22 22" aria-hidden="true"><circle r="10" fill="#0c0c0f"/><g fill="#fff">${inner}</g></svg>`;
   if (tile.open) return wrap(`<circle r="8"/>`);

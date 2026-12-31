@@ -1,4 +1,6 @@
 // Fixed rules that look for gaps in a project. No AI involved; the built-in AI may explain the result.
+import {newCue} from "./desk-convert.mjs";
+import {createLightkeyEngine} from "./lightkey-engine.mjs";
 import {localize} from "./i18n.mjs";
 import {isMovingHead} from "./moving-head-geometry.mjs";
 import {movementAxes} from "./moving-head-aim.mjs";
@@ -62,6 +64,112 @@ export function checkProject(project) {
   const emptyPresets = (deskPresets.length ? deskPresets.filter(preset => !Object.keys(preset.fixtures ?? {}).length && !preset.effects?.length && preset.dark !== true)
     : presets.filter(preset => !Object.keys(preset.lights ?? {}).length)).map(preset => preset.name);
   if (emptyPresets.length) add("hint", `Presets ohne Geräte: ${list(emptyPresets)}.`, "presets");
+  if (project.lightkey) {
+    const rows=auditCues(project.lightkey);
+    const stored=rows.filter(row=>row.stored.length);
+    if (stored.length) add("warning","Cues mit Geräten im Lager · "+list(stored.map(row=>row.name+" ("+list(row.stored)+")")),"cues");
+    const unclear=rows.filter(row=>row.missingIntensity.length);
+    if (unclear.length) add("warning","Dimmer ohne gespeicherten Wert · "+list(unclear.map(row=>row.name)),"cues");
+    const empty=rows.filter(row=>row.status!=="values");
+    if (empty.length) add("hint","Cues ohne erkennbare Gerätewerte · "+list(empty.map(row=>row.name)),"cues");
+    for (const b of project.lightkey.bindings ?? []) if (b.action?.type==="Unbekannt") add("warning",b.source.toUpperCase()+" · Unbekannte Zuordnung prüfen","live");
+  }
   const order = {error: 0, warning: 1, hint: 2};
   return findings.sort((a, b) => order[a.level] - order[b.level]);
+}
+
+// Inspect references without activating any cue. An explicit zero is a value.
+export function auditCues(program) {
+  const storage=new Set(program.storage ?? []);
+  const name=id=>program.fixtures?.[id]?.name || id;
+  return Object.entries(program.cues ?? {}).map(([id,cue])=>{
+    const stored=new Set(), missing=new Set();
+    let values=false;
+    const inspect=preset=>{
+      for (const [key,entry] of Object.entries(preset?.fixtures ?? {})) {
+        if (storage.has(key)) stored.add(name(key));
+        const segments=entry.segments ?? [];
+        if (entry.features?.includes("Intensity") && !segments.some(s=>Number.isFinite(s.intensity))) missing.add(name(key));
+        if (segments.some(s=>Object.keys(s).length) || Object.keys(entry.custom ?? {}).length) values=true;
+      }
+      for (const effect of preset?.effects ?? []) {
+        values=true;
+        for (const key of effect.fixtures ?? []) if (storage.has(key)) stored.add(name(key));
+      }
+    };
+    for (const part of cue.items ?? []) {
+      if (part.kind==="sequence") for (const step of program.sequences?.[part.id]?.steps ?? []) inspect(program.presets?.[step.preset]);
+      else inspect(program.presets?.[part.id]);
+    }
+    return {id,name:cue.name || id,stored:[...stored],missingIntensity:[...missing],
+      status:values ? "values" : cue.items?.length ? "check" : "empty"};
+  });
+}
+
+// Sample one pass with the real mixer and a private clock. Never opens an output.
+export function rehearseList(program,listId) {
+  const list=program.pages.flatMap(p=>p.items).find(i=>i.kind==="cuelist" && i.id===listId);
+  if (!list) return [];
+  let at=0, previous={}, tail=0;
+  const engine=createLightkeyEngine(program,{now:()=>at});
+  const rows=[], stored=new Set(program.storage ?? []);
+  for (const [index,id] of list.cues.entries()) {
+    if (list.skip?.includes(id)) continue;
+    const cue=program.cues[id];
+    if (!cue || !engine.cuelistTo(listId,index)) {
+      rows.push({id,name:cue?.name ?? id,error:true});
+      continue;
+    }
+    const {fade,hold,release}=engine.cuelistTiming(listId);
+    const span=hold ? fade+hold : Math.max(fade,tail,1);
+    const start=at;
+    let lit=0, peak=0, movement=0, minimum=Infinity, known=false;
+    for (const fraction of [0,.25,.5,.75,1]) {
+      at=start+span*fraction;
+      const {values}=engine.preview();
+      lit=0;
+      for (const [key,value] of Object.entries(values)) {
+        if (stored.has(key)) continue;
+        const level=value.intensity;
+        if (Number.isFinite(level)) known=true;
+        if (level>0 && value.shutter!==0) lit++;
+        const last=previous[key];
+        peak=Math.max(peak,Math.abs((level ?? 0)-(last?.intensity ?? 0)));
+        for (const axis of ["pan","tilt"]) if (Number.isFinite(last?.[axis]) && Number.isFinite(value[axis]))
+          movement=Math.max(movement,Math.abs(value[axis]-last[axis])*180/Math.PI);
+      }
+      if (fraction>0 && fraction<1) minimum=Math.min(minimum,lit);
+      previous=values;
+    }
+    rows.push({id,name:cue.name,lit,known,dark:known && lit===0,dip:minimum===0 && lit>0 && rows.at(-1)?.lit>0,
+      jump:Math.round(peak*100),movement:Math.round(movement),start,span,manual:!hold});
+    tail=release;
+  }
+  return rows;
+}
+
+export function dimmerTargets(program,id) {
+  const cue=program.cues[id], first=cue?.items?.[0];
+  if (cue?.items?.length!==1 || first.kind!=="preset" || cue.requiresUnlock ||
+      !program.pages.some(page=>page.items.some(item=>item.kind==="fader" && item.cue===id))) return [];
+  const preset=program.presets[first.id], entries=Object.entries(preset?.fixtures ?? {});
+  if (preset?.effects?.length || entries.some(([key,entry])=>!program.fixtures[key] ||
+      entry.features?.length!==1 || entry.features[0]!=="Intensity" ||
+      entry.segments?.some(s=>Object.keys(s).length) || Object.keys(entry.custom ?? {}).length)) return [];
+  return entries.map(([key])=>key);
+}
+
+// Explicit alternative on a separate page, never a guess about the source's intent.
+export function createDimmerCopy(program,id,page) {
+  const targets=dimmerTargets(program,id);
+  if (!targets.length) return null;
+  const preset=crypto.randomUUID(), cue=crypto.randomUUID();
+  const name=("Dimmer · "+program.cues[id].name).slice(0,60);
+  const fixtures=Object.fromEntries(targets.map(key=>[key,{features:["Intensity"],segments:[{intensity:1}]}]));
+  program.presets[preset]={name,fixtures,effects:[]};
+  program.palette.push({kind:"preset",id:preset});
+  program.cues[cue]=newCue(name,preset,{fade:0,priority:program.cues[id].priority ?? 0});
+  const item={kind:"fader",id:crypto.randomUUID(),cue,vertical:true,behavior:"toggle",rect:{x:20,y:20,width:118,height:220}};
+  page.items.push(item);
+  return item;
 }

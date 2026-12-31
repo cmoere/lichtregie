@@ -334,3 +334,36 @@ export function assertIncidentSession(plan, {outputs, fixturePatch}) {
     throw Error("Der aktive Gerätepatch entspricht dem freigegebenen Notfallplan nicht.");
   }
 }
+
+// Session-only, explicitly armed. WLED brightness and power apply to the entire device.
+export function followWled(config,{master,blackout}){
+  const level=Number.isFinite(master) ? Math.round(config.brightness*clamp(master,0,100)/100) : 0;
+  return {...config,on:Boolean(config.on && !blackout && level>0),brightness:Math.max(1,level)};
+}
+
+export function wledLink(send,failed) {
+  let target=null, pending=null, sending=false, previous=null;
+  function stop(){target=null;pending=null;previous=null;}
+  async function flush(){
+    if (sending || !pending) return;
+    sending=true;
+    const owner=target, command=pending;
+    pending=null;
+    try{await send(command);}
+    catch(error){if(target===owner){stop();failed(error);}}
+    finally{sending=false;if(pending)void flush();}
+  }
+  function update(state){
+    if (!target)return;
+    const command=followWled(target,state);
+    if (previous?.on===command.on && (!command.on || previous.brightness===command.brightness)) return;
+    previous=command;
+    pending=command;
+    void flush();
+  }
+  return {
+    get active(){return Boolean(target);},get busy(){return sending;},
+    start(config,state){stop();target={...config};update(state);},
+    update,stop
+  };
+}

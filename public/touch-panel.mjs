@@ -56,12 +56,25 @@ export function mountTouchPanel(trigger, host, {request, snapshot, apply, onErro
   function showConnection(connection) {
     const title = element("h3","iPad-Steuerung freigegeben");
     const explanation = element("p","Scannen Sie den QR-Code mit dem iPad im selben WLAN. Vergleichen Sie bei der Zertifikatsprüfung den Fingerabdruck des Lichtrechners.");
-    const image = Object.assign(element("img"),{src:connection.qr,alt:"QR-Code zur iPad-Steuerung",width:144,height:144});
-    const link = Object.assign(element("input"),{value:connection.url,readOnly:true});
+    const image = Object.assign(element("img"),{width:180,height:180});
+    const link = Object.assign(element("input"),{readOnly:true});
     link.setAttribute("aria-label",localize("Persönlicher Freigabelink"));
     link.addEventListener("focus",()=>link.select());
     const fingerprint = element("code",connection.fingerprint);
-    host.replaceChildren(title,explanation,image,link,fingerprint,button("Freigabe beenden",()=>void stop(),"stop"));
+    const choose = element("label","Berechtigung für diesen QR-Code");
+    const role = element("select");
+    role.append(new Option(localize("Nur Ansicht"),"view"),new Option(localize("Szenen und Fader steuern"),"control"));
+    choose.append(role);
+    const update = () => {
+      const viewer = role.value==="view";
+      image.src = viewer ? connection.viewerQr : connection.qr;
+      image.alt = localize(viewer ? "Nur Ansicht" : "Szenen und Fader steuern");
+      link.value = viewer ? connection.viewerUrl : connection.url;
+    };
+    role.addEventListener("change",update);
+    update();
+    const hint = element("p","Beide Links gelten bis zum Ende der Freigabe. Die Auswahl ändert nur den angezeigten Code.");
+    host.replaceChildren(title,explanation,choose,image,link,hint,fingerprint,button("Freigabe beenden",()=>void stop(),"stop"));
   }
 
   async function render() {

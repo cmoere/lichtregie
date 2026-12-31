@@ -177,3 +177,24 @@ test("profile knowledge contributions use the configured local authorization bef
   assert.equal((await request("knowledge/save", {kind: "profile", token: "operator", author: "Ungeprüft", confirmed: true})).status, 200);
   assert.deepEqual(writes, [["correction", undefined], ["profile", "Bestätigte Person"]]);
 });
+
+function wordDocument(xml) {
+  const name=Buffer.from("word/document.xml"), data=Buffer.from(xml);
+  const local=Buffer.alloc(30), index=Buffer.alloc(46), end=Buffer.alloc(22);
+  local.writeUInt32LE(0x04034b50);local.writeUInt16LE(20,4);
+  local.writeUInt32LE(require("node:zlib").crc32(data),14);
+  local.writeUInt32LE(data.length,18);local.writeUInt32LE(data.length,22);local.writeUInt16LE(name.length,26);
+  index.writeUInt32LE(0x02014b50);index.writeUInt16LE(20,4);local.copy(index,6,4,30);
+  end.writeUInt32LE(0x06054b50);end.writeUInt16LE(1,8);end.writeUInt16LE(1,10);
+  end.writeUInt32LE(index.length+name.length,12);end.writeUInt32LE(local.length+name.length+data.length,16);
+  return Buffer.concat([local,name,data,index,name,end]).toString("base64");
+}
+
+test("Word service order keeps paragraph breaks and ignores deleted text",async t=>{
+  const request=await start(t);
+  const data=wordDocument('<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Einlass &amp; Musik</w:t></w:r></w:p><w:p><w:del><w:r><w:delText>Veraltet</w:delText></w:r></w:del><w:r><w:t>Predigt</w:t></w:r></w:p></w:body></w:document>');
+  const response=await request("document",{name:"Sonntag.docx",data});
+  assert.equal((await response.json()).text,"Einlass & Musik\nPredigt");
+  const invalid=await request("document",{name:"Sonntag.docx",data:wordDocument("<html>wrong format</html>")});
+  assert.equal(invalid.ok,false);
+});

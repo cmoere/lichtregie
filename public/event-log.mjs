@@ -12,6 +12,30 @@ const day = value => {
   return Number.isFinite(time.valueOf()) && time.toISOString().slice(0,10)===clean ? clean : "";
 };
 
+// Local all-day calendar file. Keep internal records and contact details in PGB Light.
+export function calendarFile(event,now=new Date()) {
+  const date=day(event.day);
+  if (!date || !id(event.id)) return null;
+  const encode=value=>String(value??"").replaceAll("\\","\\\\").replace(/\r\n?|\n/g,"\\n").replace(/[,;]/g,"\\$&");
+  const next=new Date(date+"T00:00:00Z");
+  next.setUTCDate(next.getUTCDate()+1);
+  const bytes=new TextEncoder();
+  function fold(line) {
+    let count=0,result="";
+    for (const point of line) {
+      const length=bytes.encode(point).length;
+      if (count+length>75) {result+="\r\n ";count=1;}
+      count+=length;
+      result+=point;
+    }
+    return result;
+  }
+  return ["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//PGB Light//Events//DE","BEGIN:VEVENT",
+    "UID:"+event.id+"@pgb-light.local","DTSTAMP:"+now.toISOString().replace(/[-:]|\.\d{3}/g,""),
+    "DTSTART;VALUE=DATE:"+date.replaceAll("-",""),"DTEND;VALUE=DATE:"+next.toISOString().slice(0,10).replaceAll("-",""),
+    "SUMMARY:"+encode(event.title),"LOCATION:"+encode(event.place),"END:VEVENT","END:VCALENDAR",""].map(fold).join("\r\n");
+}
+
 export function normalizeEventLog(value) {
   const events = (Array.isArray(value?.events)?value.events:[]).slice(0,100).flatMap(event=>{
     const title = text(event?.title,100);
@@ -88,6 +112,16 @@ export function mountEvents(container,{data,change,form,openPrint}) {
       change({...eventLog,active:displayed.id===eventLog.active ? null : displayed.id});
       render();
     }));
+    if(eventLog.events.length<100)controls.append(action("Als Vorlage verwenden",()=>editEvent(displayed,true)));
+    if(displayed.day)controls.append(action("Kalenderdatei (.ics)",()=>{
+      const content=calendarFile(displayed);
+      if(!content)return;
+      const link=element("a");
+      link.href=URL.createObjectURL(new Blob([content],{type:"text/calendar;charset=utf-8"}));
+      link.download="PGB-Light-"+displayed.day+".ics";
+      link.click();
+      setTimeout(()=>URL.revokeObjectURL(link.href),5000);
+    }));
     const heading = element("h3",displayed.title);
     const summary = element("p",[displayed.day.split("-").reverse().join("."),displayed.place,displayed.responsible].filter(Boolean).join(" · "));
     const recordControls = element("div");
@@ -105,18 +139,18 @@ export function mountEvents(container,{data,change,form,openPrint}) {
       records.map(row=>[formatEventTime(row.at),types[row.type],outcomes[row.outcome],row.person,row.description]))
       : element("p","Für diese Auswahl sind noch keine Vorgänge dokumentiert."));
   }
-  function editEvent(event) {
-    form(event?"Veranstaltung bearbeiten":"Veranstaltung anlegen",[
+  function editEvent(event,copy=false) {
+    form(event && !copy?"Veranstaltung bearbeiten":"Veranstaltung anlegen",[
       ["title","Veranstaltungsname",event?.title,inputOptions],
-      ["day","Datum",event?.day,{type:"date"}],
+      ["day","Datum",copy ? "" : event?.day,{type:"date"}],
       ["place","Ort",event?.place,{maxLength:100}],
       ["responsible","Verantwortlich",event?.responsible,{maxLength:100}]
     ],values=>{
       if (!values.title.trim()) throw Error("Gib einen Veranstaltungsnamen ein.");
       const log = data() || normalizeEventLog();
-      const entry = {...values,id:event?.id || crypto.randomUUID()};
+      const entry = {...values,id:copy ? crypto.randomUUID() : event?.id || crypto.randomUUID()};
       selected = entry.id;
-      change({...log,events:event ? log.events.map(item=>item.id===event.id ? entry : item) : [...log.events,entry]});
+      change({...log,events:event && !copy ? log.events.map(item=>item.id===event.id ? entry : item) : [...log.events,entry]});
       render();
     });
   }

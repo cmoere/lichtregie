@@ -155,3 +155,38 @@ export function numberAfter(program, item, ids) {
     if (last && cue) cue.name = write(Number(last[1]) + 1, last[1].length, last[2], numbered.exec(cue.name)?.[3] ?? cue.name);
   }
 }
+
+// Resolve IDs against this project. Drag data never supplies executable cue content.
+export function draggedLines(program,entry) {
+  if (!Array.isArray(entry?.ids) || typeof entry.list!=="string") return null;
+  const list=program.pages.flatMap(page=>page.items).find(item=>item.kind==="cuelist" && item.id===entry.list);
+  return list ? clipLines(program,list,entry.ids) : null;
+}
+
+export function dropCueButtons(program,page,entry,x,y) {
+  const clip=draggedLines(program,entry);
+  if (!clip || !Number.isFinite(x) || !Number.isFinite(y)) return [];
+  const added=[];
+  for(const node of clip.nodes) for (const id of node.group ? node.cues : [node.cue]) {
+    const copy=clip.cues[id];
+    if (!copy) continue;
+    const cue=uid(), itemId=uid(), index=added.length;
+    delete copy.shortcut;
+    delete copy.scene;
+    program.cues[cue]=copy;
+    const rect={x:Math.max(0,x-60)+130*(index%5),y:Math.max(0,y-20)+50*Math.floor(index/5),width:120,height:40};
+    while(page.items.some(item=>item.rect && item.kind!=="frame" && rect.x<item.rect.x+item.rect.width &&
+      rect.x+rect.width>item.rect.x && rect.y<item.rect.y+item.rect.height && rect.y+rect.height>item.rect.y)) rect.y+=50;
+    page.items.push({id:itemId,kind:"button",cue,behavior:"toggle",rect,color:null});
+    added.push(itemId);
+  }
+  return added;
+}
+
+export function copyModifiers(source,target={}) {
+  for (const key of ["controls","controlBounds","modifiers"]) {
+    if (source[key]===undefined) delete target[key];
+    else target[key]=clone(source[key]);
+  }
+  return target;
+}

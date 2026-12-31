@@ -1,3 +1,4 @@
+import {frameControls,controlRange} from "./lightkey-engine.mjs";
 import {localize} from "./i18n.mjs";
 import {createDmxInputs, createJoystick, dmxName} from "./desk-inputs.mjs";
 
@@ -39,6 +40,11 @@ export function keyName(key) {
   return String(key || "").toLowerCase();
 }
 
+export function learnMidiTrigger(port, status, note) {
+  const kind = status >> 4;
+  return {port:port || null, channel:status & 15, note, command: (kind === 8 ? 9 : kind) << 4 | 15, onOff:false, shift:false, kind:0};
+}
+
 export function describeTrigger(binding) {
   const trigger = binding.trigger ?? {};
   if (binding.source === "key") {
@@ -52,6 +58,38 @@ export function describeTrigger(binding) {
   if (binding.source === "pad") return `${localize("Joystick-Taste")} ${trigger.button + 1}`;
   if (binding.source === "dmx" && Number.isInteger(trigger.channel)) return `${trigger.protocol ? dmxName[trigger.protocol] : "DMX"} ${trigger.universe} · ${localize("Kanal")} ${trigger.channel}`;
   return localize("DMX-Eingang (gespeichert)");
+}
+
+// CC 0–31 (MSB) and 32–63 (LSB). Never borrow a coarse value from another input.
+export function controllerValue(state,trigger,port,note,byte,current=0) {
+  if (trigger.mode==="14bit" && trigger.note<32) {
+    const key=JSON.stringify([port,trigger.channel,trigger.note]);
+    if (note===trigger.note) state.set(key,byte);
+    else if (note!==trigger.note+32 || !state.has(key)) return;
+    return (state.get(key)*128+(note===trigger.note ? 0 : byte))/16383;
+  }
+  if (note!==trigger.note) return;
+  if (trigger.mode==="relative") {
+    const delta=byte<64 ? byte : byte-128;
+    return Math.max(0,Math.min(1,current+delta/127));
+  }
+  return byte/127;
+}
+
+export function feedbackMessages(bindings,engine,buttonFor,port) {
+  const messages=new Map();
+  for (const binding of bindings) {
+    const data=midiFeedback(binding,engine,buttonFor,port);
+    if (!data || binding.trigger.mode==="relative") continue;
+    const [status,note]=data;
+    if (binding.trigger.mode==="14bit" && note<32 && (status>>4)===11) {
+      const value=/Master/i.test(binding.action.type) ? engine.master : engine.fader(buttonFor(binding.action.cue));
+      const raw=Math.round(Math.max(0,Math.min(1,value))*16383);
+      messages.set(status*128+note,[status,note,raw>>7]);
+      messages.set(status*128+note+32,[status,note+32,raw&127]);
+    } else messages.set(status*128+note,data);
+  }
+  return [...messages.values()];
 }
 
 // Generic MIDI feedback uses the learned channel and note/CC number.
@@ -90,6 +128,7 @@ export function createLightkeyControl({engine, getProgram, selectPage, request, 
   const log = [];
 
   const dmx = createDmxInputs({request, changed: () => renderPanel(), onChannel({protocol, universe, channel, value, pressed, edge}) {
+    if(monitor)trace("DMX ← "+protocol+" U"+universe+"."+channel+" · "+value);
     if (learning?.source === "dmx") { if (value >= 100) finishLearning({source: "dmx", trigger: {protocol, universe, channel}}); return; }
     for (const binding of getProgram().bindings) {
       const trigger = binding.trigger;
@@ -181,26 +220,35 @@ export function createLightkeyControl({engine, getProgram, selectPage, request, 
   document.addEventListener("keyup", keyUp);
 
   // Feedback is opt-in for this session. Send only changes at most 25 times/s.
-  let outputId="",feedbackTimer=null;
-  const sent=new Map();
+  let feedbackTimer=null, monitor=false;
+  const outputs=new Set(), sent=new Map(), coarse=new Map();
+  let nextLog=0;
+  function trace(line) {
+    if (!monitor || performance.now()<nextLog) return;
+    nextLog=performance.now()+80;
+    remember(line);
+  }
   function feedback() {
-    if (!outputId || feedbackTimer!=null) return;
+    if (!outputs.size || feedbackTimer!=null) return;
     feedbackTimer=setTimeout(()=>{
       feedbackTimer=null;
-      const out=midi?.outputs?.get(outputId);
-      if (!out || out.state==="disconnected") return;
-      const messages=new Map();
-      for (const binding of getProgram().bindings) {
-        const data=midiFeedback(binding,engine,buttonFor,out.name);
-        if (data) messages.set(data[0]*128+data[1],data);
-      }
-      for (const key of sent.keys()) if (!messages.has(key)) sent.delete(key);
-      for (const [key,data] of messages) {
-        if (sent.get(key)?.value===data[2]) continue;
-        sent.set(key,{value:data[2],time:performance.now()});
-        try {out.send(data);} catch {
-          outputId="";sent.clear();midiState="MIDI-Rückmeldung unterbrochen";renderPanel();break;
+      for (const id of outputs) {
+        const out=midi?.outputs?.get(id);
+        if (!out || out.state==="disconnected") continue;
+        const cache=sent.get(id) ?? new Map();
+        sent.set(id,cache);
+        const keys=new Set();
+        for (const data of feedbackMessages(getProgram().bindings,engine,buttonFor,out.name || id)) {
+          const key=data[0]*128+data[1];
+          keys.add(key);
+          if (cache.get(key)?.value===data[2]) continue;
+          cache.set(key,{value:data[2],time:performance.now()});
+          try {out.send(data);trace("MIDI → "+out.name+" · "+data.join(" "));}
+          catch {
+            outputs.delete(id);sent.delete(id);midiState="MIDI-Rückmeldung unterbrochen";renderPanel();break;
+          }
         }
+        for(const key of cache.keys()) if(!keys.has(key)) cache.delete(key);
       }
     },40);
   }
@@ -210,18 +258,21 @@ export function createLightkeyControl({engine, getProgram, selectPage, request, 
       midi.onstatechange=null;
       for (const input of midi.inputs.values()) input.onmidimessage=null;
     }
-    clearTimeout(feedbackTimer);feedbackTimer=null;sent.clear();outputId="";
+    clearTimeout(feedbackTimer);feedbackTimer=null;sent.clear();outputs.clear();coarse.clear();
   }
   function onMidi(event, port) {
     const [status, data1 = 0, data2 = 0] = event.data;
-    const echo=sent.get(status*128+data1);
-    if (echo && echo.value===data2 && performance.now()-echo.time<100 && midi?.outputs?.get(outputId)?.name===port) return;
+    for (const [id,cache] of sent) {
+      const echo=cache.get(status*128+data1);
+      if (echo && echo.value===data2 && performance.now()-echo.time<100 && (midi?.outputs?.get(id)?.name || id)===port) return;
+    }
+    trace("MIDI ← "+port+" · "+[status,data1,data2].join(" "));
     const kind = status >> 4;
     const channel = status & 0xf;
     if (![0x8, 0x9, 0xb, 0xc].includes(kind)) return;
     const pressed = kind === 0x9 ? data2 > 0 : kind === 0xb ? data2 >= 64 : kind === 0xc;
     if (learning?.source === "midi" && (pressed || kind === 0xb && learning.behavior === "fader")) {
-      finishLearning({source: "midi", trigger: {port: null, channel, note: data1, command: (kind === 0x8 ? 0x9 : kind) << 4 | 0xf, onOff: false, shift: false, kind: 0}});
+      finishLearning({source: "midi", trigger: learnMidiTrigger(port, status, data1)});
       return;
     }
     for (const binding of getProgram().bindings) {
@@ -229,9 +280,15 @@ export function createLightkeyControl({engine, getProgram, selectPage, request, 
       const trigger = binding.trigger;
       const expected = trigger.command >> 4 || 0x9;
       const sameKind = expected === kind || (expected === 0x9 && kind === 0x8);
-      if (!sameKind || trigger.channel !== channel || trigger.note !== data1) continue;
+      if (!sameKind || trigger.channel !== channel) continue;
       if (trigger.port && trigger.port !== port) continue;
-      if (kind === 0xb && isFader(binding.action) || kind === 0xb && /Master/i.test(binding.action.type)) perform(binding.action, {value: data2 / 127});
+      if (kind === 0xb && (isFader(binding.action) || /Master/i.test(binding.action.type))) {
+        const current=/Master/i.test(binding.action.type) ? engine.master : engine.fader(buttonFor(binding.action.cue));
+        const value=controllerValue(coarse,trigger,port,data1,data2,current);
+        if (value!==undefined) perform(binding.action,{value});
+        continue;
+      }
+      if (trigger.note!==data1) continue;
       else if (trigger.onOff) { if (pressed || kind === 0x8 || data2 === 0) perform({...binding.action, behavior: binding.action.behavior === "flash" ? "toggle" : binding.action.behavior}, {pressed: true}); }
       else perform(binding.action, {pressed});
       if (pressed) remember(`${describeTrigger(binding)} → ${label(binding.action)}`);
@@ -244,8 +301,9 @@ export function createLightkeyControl({engine, getProgram, selectPage, request, 
       detachMidi();
       midi=access;
       const attach = () => {
-        if (outputId && midi.outputs?.get(outputId)?.state!=="connected") {outputId="";sent.clear();}
-        for (const input of midi.inputs.values()) input.onmidimessage = event => onMidi(event, input.name);
+        coarse.clear();
+        for (const id of outputs) if(midi.outputs?.get(id)?.state!=="connected"){outputs.delete(id);sent.delete(id);}
+        for (const input of midi.inputs.values()) input.onmidimessage = event => onMidi(event, input.name || input.id);
         midiState = `${midi.inputs.size} ${localize(midi.inputs.size === 1 ? "Eingang" : "Eingänge")}`;
         renderPanel();
       };
@@ -265,6 +323,7 @@ export function createLightkeyControl({engine, getProgram, selectPage, request, 
     } catch { /* The next poll retries. */ }
   }
   function handleOsc(address, args) {
+    if (isLocked()) return;
     const program = getProgram();
     const value = typeof args[0] === "number" ? args[0] : null;
     const fade = value;
@@ -308,7 +367,10 @@ export function createLightkeyControl({engine, getProgram, selectPage, request, 
     const shortcut = parts[1];
     const lists = program.pages.flatMap(page => page.items.filter(item => item.kind === "cuelist"));
     const cuelistCommand = (list, command) => {
-      if (["start", "nextCue", "resume"].includes(command)) engine.cuelistGo(list.id, 1);
+      if (["pause","resume","togglePaused"].includes(command)) {
+        const paused = command === "togglePaused" ? !engine.cuelistState(list.id).paused : command === "pause";
+        engine.cuelistPause(list.id, paused);
+      } else if (["start", "nextCue"].includes(command)) engine.cuelistGo(list.id, 1);
       else if (command === "previousCue") engine.cuelistGo(list.id, -1);
       else if (["stop"].includes(command)) engine.cuelistStop(list.id);
       else if (command === "toggle") engine.cuelistState(list.id).running ? engine.cuelistStop(list.id) : engine.cuelistGo(list.id, 1);
@@ -317,7 +379,20 @@ export function createLightkeyControl({engine, getProgram, selectPage, request, 
     for (const page of program.pages) {
       if (!match(parts[1] ?? "", page.name)) continue;
       if (parts[2] === "select") { selectPage(page.id); continue; }
-      if (parts[2] === "cuelist") { const list = page.items.find(item => item.kind === "cuelist"); if (list) cuelistCommand(list, parts[3]); continue; }
+      if (parts[2] === "cuelist") {
+        const candidates = page.items.filter(item => item.kind === "cuelist");
+        const selected = parts.length === 4 ? candidates.slice(0,1)
+          : candidates.filter(item => item.id === parts[3] || oscName(item.name || "") === parts[3]);
+        if (selected.length!==1) continue;
+        if (parts.length===6 && parts[4]==="modifier" && Number.isFinite(value)) {
+          const entry=frameControls.find(([key])=>key===parts[5]);
+          if (entry) {
+            const [lo,hi]=controlRange(selected[0],entry);
+            engine.setFrameModifier(selected[0].id,entry[0],lo+(hi-lo)*Math.max(0,Math.min(1,value)));
+          }
+        } else if (parts.length===4 || parts.length===5) cuelistCommand(selected[0], parts.at(-1));
+        continue;
+      }
       const frame = parts[2] === "frame" ? page.items.find(item => item.kind === "frame" && match(parts[3], item.name)) : null;
       const offset = frame ? 4 : 2;
       if (frame && ["previousCue", "nextCue"].includes(parts[4])) { engine.frameStep(frame.id, parts[4] === "nextCue" ? 1 : -1); continue; }
@@ -385,12 +460,15 @@ export function createLightkeyControl({engine, getProgram, selectPage, request, 
     const midiRow = make("section", "", "lk-control-row");
     midiRow.append(make("h3", "MIDI"), make("p", midiState), action(midi ? "MIDI-Geräte neu suchen" : "MIDI verbinden", connectMidi));
     if (midi?.outputs?.size) {
-      const destination=make("select");
-      destination.setAttribute("aria-label",localize("MIDI-Rückmeldung"));
-      destination.add(new Option(localize("Rückmeldung aus"),""));
-      for (const out of midi.outputs.values()) if (out.state!=="disconnected") destination.add(new Option(out.name || out.id,out.id));
-      destination.value=outputId;
-      destination.addEventListener("change",()=>{sent.clear();outputId=destination.value;feedback();});
+      const destination=make("div");
+      for (const out of midi.outputs.values()) if (out.state!=="disconnected") {
+        const label=make("label"),box=Object.assign(make("input"),{type:"checkbox",checked:outputs.has(out.id)});
+        box.addEventListener("change",()=>{
+          if (box.checked) outputs.add(out.id); else outputs.delete(out.id);
+          sent.delete(out.id); feedback();
+        });
+        label.append(box,document.createTextNode(out.name || out.id));destination.append(label);
+      }
       midiRow.append(make("span","MIDI-Rückmeldung"),destination,make("small","LEDs und Motorfader über Note und CC. Beim Einschalten können sich Fader bewegen.","lk-hint"));
       feedback();
     }
@@ -437,13 +515,23 @@ export function createLightkeyControl({engine, getProgram, selectPage, request, 
       const row = make("tr");
       row.append(make("td", describeTrigger(binding)), make("td", label(binding.action)));
       const remove = make("td");
+      if (binding.source==="midi" && binding.trigger.command>>4===11 && isFader(binding.action)) {
+        const mode=make("select");
+        mode.setAttribute("aria-label",localize("Reglertyp"));
+        mode.add(new Option("CC · 7 bit","cc"));
+        if (binding.trigger.note<32) mode.add(new Option("CC · 14 bit (+"+32+")","14bit"));
+        mode.add(new Option(localize("Relativ · Zweierkomplement"),"relative"));
+        mode.value=binding.trigger.mode ?? "cc";
+        mode.onchange=()=>{binding.trigger.mode=mode.value;coarse.clear();sent.clear();save();feedback();};
+        remove.append(mode);
+      }
       remove.append(action("Entfernen", () => { program.bindings.splice(index, 1); save(); renderPanel(); }));
       row.append(remove);
       table.append(row);
     });
     const logList = make("ul", "", "lk-log");
     logList.replaceChildren(...log.map(line => Object.assign(document.createElement("li"), {textContent: line})));
-    node.append(dmx.panel(), midiRow, joystick.panel(), oscRow, learnRow, make("h3", "Zuordnungen"), table, make("h3", "Protokoll"), logList);
+    node.append(dmx.panel(), midiRow, joystick.panel(), oscRow, learnRow, make("h3", "Zuordnungen"), table, make("h3", "Protokoll"), action(monitor ? "Monitor stoppen" : "MIDI und DMX mitlesen",()=>{monitor=!monitor;renderPanel();}), logList);
   }
 
   return {

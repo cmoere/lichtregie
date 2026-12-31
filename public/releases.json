@@ -6,6 +6,177 @@
   ],
   "versions": [
     {
+      "line": "0.51",
+      "builds": [
+        {
+          "version": "0.51.0",
+          "releaseDate": "2026-12-31",
+          "overview": {
+            "label": {
+              "de": "Philips Hue, DJ-Anbindung und mehr Kontrolle am Lichtpult",
+              "en": "Philips Hue, DJ connections and more desk controls"
+            },
+            "text": {
+              "de": "Steuere Philips Hue am Pult, übernimm Tempo aus VirtualDJ oder Ableton Link und prüfe deinen Ablauf mit der virtuellen Generalprobe. LUMI und die iPad-Steuerung sind ebenfalls erweitert.",
+              "en": "Control Philips Hue at the desk, receive tempo from VirtualDJ or Ableton Link, and check a cue list in a virtual rehearsal. LUMI and the iPad remote also have new features."
+            }
+          },
+          "sections": {
+            "new": [
+              {
+                "label": {
+                  "de": "Philips Hue",
+                  "en": "Philips Hue"
+                },
+                "text": {
+                  "de": "Kopple eine lokale Hue Bridge. Schalte Leuchten, Räume und Zonen, passe Helligkeit und Farbe an oder rufe gespeicherte Hue-Szenen auf.",
+                  "en": "Pair a local Hue Bridge. Switch lights, rooms and zones, adjust brightness and colour, or recall saved Hue scenes."
+                }
+              },
+              {
+                "label": {
+                  "de": "DJ-Anbindung",
+                  "en": "DJ connections"
+                },
+                "text": {
+                  "de": "VirtualDJ kann den OS2L-Eingang im Netzwerk finden. Gib den DJ-Rechner per IP frei. Ableton Link lässt sich mit dem lokalen Python-Helfer direkt am Pult starten und stoppen.",
+                  "en": "VirtualDJ can discover the OS2L input on the network. Specify the DJ computer by IP address. Start and stop Ableton Link at the desk with its local Python helper."
+                }
+              },
+              {
+                "label": {
+                  "de": "Cue-Prüfung und virtuelle Generalprobe",
+                  "en": "Cue audit and virtual rehearsal"
+                },
+                "text": {
+                  "de": "Finde leere Cues, Geräte im Lager und fehlende Dimmerwerte. Simuliere eine Cueliste ohne DMX-Ausgabe und prüfe Dunkelphasen, Pegelsprünge und Bewegungen.",
+                  "en": "Find empty cues, stored fixtures and missing dimmer values. Simulate a cue list without DMX output and review dark gaps, changes in level and movement."
+                }
+              },
+              {
+                "label": {
+                  "de": "iPad-Ansicht und Favoriten",
+                  "en": "iPad viewing and favourites"
+                },
+                "text": {
+                  "de": "Erstelle einen QR-Code für die Steuerung oder für Nur Ansicht. Häufig genutzte Szenen erscheinen auf Wunsch zuerst. Große Tasten, aktuelle Werte und der Technikcheck erleichtern die Bedienung.",
+                  "en": "Create a QR code for control or view-only access. Put frequently used scenes first. Large buttons, current levels and the technical check simplify operation."
+                }
+              },
+              {
+                "label": {
+                  "de": "Art-Net und sACN",
+                  "en": "Art-Net and sACN"
+                },
+                "text": {
+                  "de": "Suche Art-Net-Nodes auf der gewählten Netzwerkschnittstelle. Lege die sACN-Priorität für jedes Universum fest.",
+                  "en": "Find Art-Net nodes on the selected network interface. Set an sACN priority for each universe."
+                }
+              }
+            ],
+            "improved": [
+              {
+                "label": {
+                  "de": "Fade-Zeiten und Cuelisten",
+                  "en": "Fade timings and cue lists"
+                },
+                "text": {
+                  "de": "Stelle Wartezeit und Dauer beim Ein- und Ausblenden je Eigenschaft und Gerät ein. Pausiere die automatische Weiterschaltung und setze sie fort. Sprich einzelne Cuelisten über OSC an.",
+                  "en": "Set the delay and duration for fades in and out by property and fixture. Pause and resume automatic advance. Address individual cue lists over OSC."
+                }
+              },
+              {
+                "label": {
+                  "de": "LUMI",
+                  "en": "LUMI"
+                },
+                "text": {
+                  "de": "Erstelle einen Ablaufentwurf aus einer Word-Datei. LUMI findet passende Handbuchseiten und gespeicherte Lösungen und zeigt widersprüchliche Fotoergebnisse samt Quelle. Sichere dein Projektgedächtnis als JSON und prüfe veraltete Einträge.",
+                  "en": "Draft a running order from a Word file. LUMI finds relevant manual pages and saved fixes, and shows conflicting photo readings with their sources. Back up project memory as JSON and review outdated entries."
+                }
+              },
+              {
+                "label": {
+                  "de": "WLAN-Steuerung",
+                  "en": "Wi-Fi remote control"
+                },
+                "text": {
+                  "de": "Nach einer Unterbrechung wird der Lichtstatus neu geladen. Technikhinweise für Ambientelicht und Bühne lassen sich nach jeweils sechs sichtbaren Sekunden bestätigen.",
+                  "en": "The lighting status refreshes after a connection loss. Ambient and stage lighting notices can be acknowledged after six seconds on screen."
+                }
+              },
+              {
+                "label": {
+                  "de": "MIDI und WLED",
+                  "en": "MIDI and WLED"
+                },
+                "text": {
+                  "de": "Unterscheide MIDI-Eingänge beim Anlernen und nutze 14-Bit-CC oder relative Drehgeber. WLED kann für eine DMX-Sitzung Master und Blackout folgen.",
+                  "en": "Distinguish MIDI inputs when learning controls and use 14-bit CC or relative encoders. WLED can follow the master and blackout for one DMX session."
+                }
+              },
+              {
+                "label": {
+                  "de": "Raumplanung und Veranstaltungen",
+                  "en": "Room planning and events"
+                },
+                "text": {
+                  "de": "Vergleiche zwei WebScan-Messungen, prüfe die Bühne aus vier Zuschauerperspektiven und sieh Gobo-Projektionen in der 3D-Vorschau. Nutze Veranstaltungen als Vorlagen und exportiere Termine als Kalenderdatei.",
+                  "en": "Compare two WebScan measurements, view the stage from four audience positions and see gobo projections in the 3D preview. Reuse events as templates and export calendar files."
+                }
+              }
+            ],
+            "fixed": [
+              {
+                "label": {
+                  "de": "Live-Wiedergabe und Blind-Modus",
+                  "en": "Live playback and Blind mode"
+                },
+                "text": {
+                  "de": "Nach Alle Cues aus startet keine automatische Folgeszene. Änderungen im Blind-Modus lassen die tatsächlich laufende Liste weiterlaufen.",
+                  "en": "Turning all cues off clears automatic follow-ons. Edits in Blind mode leave the live cue list running."
+                }
+              },
+              {
+                "label": {
+                  "de": "LUMI abschalten",
+                  "en": "Disable LUMI"
+                },
+                "text": {
+                  "de": "Der Schalter in den KI-Einstellungen blendet LUMI samt Symbol und Chat aus.",
+                  "en": "The AI settings switch hides LUMI, including its toolbar icon and chat."
+                }
+              }
+            ],
+            "known": [
+              {
+                "label": {
+                  "de": "Hue und DJ vor Ort",
+                  "en": "Hue and DJ in the venue"
+                },
+                "text": {
+                  "de": "Hue-Schaltbefehle wirken unabhängig von DMX-Master und Blackout. OS2L und Ableton Link liefern Timing. Für Ableton Link sind Python 3 und aalink erforderlich. Der Betrieb mit einer echten Hue Bridge und VirtualDJ vor Ort steht noch als Praxistest aus.",
+                  "en": "Hue commands are independent of the DMX master and blackout. OS2L and Ableton Link supply timing. Ableton Link requires Python 3 and aalink. A venue test with a physical Hue Bridge and VirtualDJ is still pending."
+                }
+              }
+            ],
+            "practice": [
+              {
+                "label": {
+                  "de": "Ablauf vor Einlass prüfen",
+                  "en": "Rehearse before doors open"
+                },
+                "text": {
+                  "de": "Öffne unter Live zuerst Cues prüfen und dann die virtuelle Generalprobe. Philips Hue findest du bei DMX-Ausgabe, VirtualDJ und Ableton Link in der Musikshow.",
+                  "en": "Open the cue audit and then the virtual rehearsal from Live. Find Philips Hue under DMX Output and VirtualDJ and Ableton Link in Music Show."
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
       "line": "0.50",
       "builds": [
         {

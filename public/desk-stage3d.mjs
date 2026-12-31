@@ -7,7 +7,8 @@ import {modelSizes} from "./desk-model-sizes.mjs";
 import {lampsPerModel, lightModel, litMaterial, modelGeometry} from "./model-mesh.mjs";
 import {fitPicture, hasScreen, screenFaces} from "./screen-signal.mjs";
 import {bulbs, glowsOnly, isLong, isWide} from "./desk-bodies.mjs";
-import {beamShader, beamEnd, cameraDistance, fixturePlace, isHanging, lightDirection, linePoints, objectPlace, stageSpace, unitsPerMetre} from "./desk-space.mjs";
+import {goboMask} from "./desk-tiles.mjs";
+import {seatPose, beamShader, beamEnd, cameraDistance, fixturePlace, isHanging, lightDirection, linePoints, objectPlace, stageSpace, unitsPerMetre} from "./desk-space.mjs";
 
 /* 3D view of the preview: the same stage and the same values as the drawing, with light beams in the haze, light on the
    floor and on the people. Drag turns, the wheel zooms, Shift or the right button moves, a click chooses a fixture. */
@@ -171,6 +172,29 @@ export async function createStage3d({onPick = () => {}, onMenu = () => {}, onOpe
   }
 
   /* ---------- fixtures with their light ---------- */
+  const masks=new Map();
+  function projection(optics) {
+    if (!optics?.shape) return poolTexture;
+    const softness=Math.round(Math.min(1,optics.frost+Math.abs((optics.focus ?? .5)-.5))*4);
+    const key=optics.shape+":"+softness;
+    if (masks.has(key)) return masks.get(key);
+    const svg=goboMask(optics.shape);
+    if (!svg) return poolTexture;
+    const texture=gradient(context=>{
+      const image=new Image();
+      image.onload=()=>{
+        if (!masks.has(key)) return;
+        context.filter="blur("+(softness*2.5+.6)+"px)";
+        context.drawImage(image,0,0);
+        texture.needsUpdate=true;
+        dirty=true;
+      };
+      image.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg);
+    });
+    masks.set(key,texture);
+    shared.add(texture);
+    return texture;
+  }
   function newBeam() {
     const material = new THREE.ShaderMaterial({...beamShader, uniforms: {color: {value: new THREE.Color(1, 1, 1)}, level: {value: 0}, fade: {value: .5}}, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide});
     const mesh = new THREE.Mesh(cone, material), pool = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({map: poolTexture, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0}));
@@ -278,7 +302,10 @@ export async function createStage3d({onPick = () => {}, onMenu = () => {}, onOpe
     const rays = [];
     for (const [index, unit] of units.entries()) {
       const {value = {}, cells = null, level = 0, color = [1, 1, 1]} = lit[index] ?? {}, {item, place} = unit, direction = lightDirection(item, value, place, unit.hanging), bright = level ** .75;
-      const spread = value.zoom !== undefined && value.zoom !== null ? (5 + clamp(value.zoom) * 45) * Math.PI / 180 : (item.spread || (item.kind === "lamp" ? 46 : item.kind === "blinder" ? 60 : 24)) * Math.PI / 180;
+      const optics=lit[index]?.optics;
+      const aperture=optics ? (1-.82*optics.iris)*(1+.45*optics.frost) : 1;
+      for(const beam of unit.beams)beam.pool.material.map=projection(optics);
+      const spread = aperture*(value.zoom !== undefined && value.zoom !== null ? (5 + clamp(value.zoom) * 45) * Math.PI / 180 : (item.spread || (item.kind === "lamp" ? 46 : item.kind === "blinder" ? 60 : 24)) * Math.PI / 180);
       if (unit.head) {
         unit.head.quaternion.setFromUnitVectors(up, spot.set(...direction));
         const yoke = unit.group.userData.yoke;
@@ -317,6 +344,16 @@ export async function createStage3d({onPick = () => {}, onMenu = () => {}, onOpe
     // As far away as everything needs to be in the picture; a few things that hang far away do not count.
     const wide = Math.tan(camera.fov * Math.PI / 360), need = cameraDistance(corners, {yaw: view.yaw, pitch: view.pitch, middle: [0, space.height * .46, .6], wide: wide * .9, aspect: camera.aspect}), far = need / view.zoom, middle = new Vector3(view.x, space.height * .46 + view.y, .6);
     camera.position.set(middle.x + Math.sin(view.yaw) * Math.cos(view.pitch) * far, Math.max(-.1, middle.y + Math.sin(view.pitch) * far), middle.z + Math.cos(view.yaw) * Math.cos(view.pitch) * far);
+    const seat=seatPose(view.seat);
+    if (seat) {
+      camera.position.set(space.width*seat.offset,seat.eye,seat.distance);
+      const target=new Vector3(view.x,1.35+view.y,.6);
+      target.sub(camera.position).applyAxisAngle(up,view.yaw);
+      target.y+=Math.tan(view.pitch)*seat.distance;
+      middle.copy(target.add(camera.position));
+    }
+    const lens=seat ? view.zoom : 1;
+    if (camera.zoom!==lens) {camera.zoom=lens;camera.updateProjectionMatrix();}
     camera.lookAt(middle);
     // Seen from behind the wall would hide everything.
     for (const child of fixed.children) if (child.material === wallMaterial) child.visible = camera.position.z > wall;
@@ -324,10 +361,12 @@ export async function createStage3d({onPick = () => {}, onMenu = () => {}, onOpe
   function look(name) {
     if (name && typeof name==="object") {
       if (!["yaw","pitch","zoom","x","y"].every(k=>Number.isFinite(name[k]))) return;
-      view={yaw:name.yaw,pitch:clamp(name.pitch,-.12,1.5),zoom:clamp(name.zoom,.4,6),x:clamp(name.x,-20,20),y:clamp(name.y,-6,10)};
+      view={seat:seatPose(name.seat)?name.seat:null,yaw:name.yaw,pitch:clamp(name.pitch,-.12,1.5),zoom:clamp(name.zoom,.4,6),x:clamp(name.x,-20,20),y:clamp(name.y,-6,10)};
       dirty=true;
       return;
     }
+    view.seat=seatPose(name) ? name : null;
+    if (view.seat) { Object.assign(view,{yaw:0,pitch:0,x:0,y:0,zoom:1});dirty=true;return; }
     Object.assign(view, {zoom: 1, x: 0, y: 0}, {front: {yaw: 0, pitch: .1}, left: {yaw: -.62, pitch: .2}, right: {yaw: .62, pitch: .2}, audience: {yaw: .12, pitch: -.02, zoom: 1.12}, top: {yaw: 0, pitch: 1.45}, back: {yaw: Math.PI + .25, pitch: .16, zoom: 1.2}}[name] ?? {yaw: .32, pitch: .16});
     dirty = true;
   }
@@ -402,6 +441,11 @@ export async function createStage3d({onPick = () => {}, onMenu = () => {}, onOpe
     },
     /** Picture of the view, for "Als Bild sichern". */
     snapshot() { place(); renderer.render(scene, camera); return canvas.toDataURL("image/png"); },
-    destroy() { dispose(fixed); dispose(lights); renderer.dispose(); canvas.remove(); }
+    destroy() {
+      dispose(fixed); dispose(lights);
+      for(const texture of masks.values()) texture.dispose();
+      masks.clear();
+      renderer.dispose();canvas.remove();
+    }
   };
 }

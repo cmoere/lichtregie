@@ -41,7 +41,10 @@ test("Pult sperrt sofort und liest nach WLAN-Rückkehr nur den Status",async()=>
   vm.runInContext(source("public/touch-control.js"),ctx);
   await new Promise(setImmediate);
   assert.equal(vm.runInContext("ready",ctx),true);
+  vm.runInContext('render({ready:true,cues:[{id:"a",name:"Bühne"}],faders:[],active:["a"]})',ctx);
+  assert.match(nodes["[data-active-summary]"]?.textContent ?? "",/Bühne/);
   events.offline();
+  assert.doesNotMatch(nodes["[data-active-summary]"].textContent,/Bühne/);
   assert.equal(vm.runInContext("ready",ctx),false);
   events.online();
   await new Promise(setImmediate);
@@ -67,4 +70,40 @@ test("Okay erst nach sechs sichtbaren Sekunden pro Hinweis, Abbrechen ohne Schal
   advance(60);okay.onclick();assert.equal(applied,1);
   api.show(api.defaults,false,()=>applied++);
   dialog.children[1].children[0].onclick();assert.equal(applied,1);assert.equal(api.open,false);
+});
+
+test("iPad favorites reorder approved scenes locally without sending lighting commands",async()=>{
+  const calls=[],nodes={},saved=new Map([["pgb-light-touch","key"]]);
+  const element=()=>({setAttribute(){},addEventListener(key,fn){this[key]=fn;},replaceChildren(...args){this.children=args}});
+  const ctx=vm.createContext({location:{hash:""},sessionStorage:saved,localStorage:{getItem:key=>saved.get(key),setItem:(k,v)=>saved.set(k,v)},
+    window:{addEventListener(){}},document:{addEventListener(){},createElement:element,querySelector:key=>nodes[key]??={...element(),lastElementChild:element()}},
+    AbortSignal,setInterval(){},fetch:async path=>{calls.push(path);return {ok:true,json:async()=>({ready:true,cues:[{id:"a",name:"Einlass"},{id:"b",name:"Predigt"}],active:[],faders:[]})}}});
+  ctx.sessionStorage.getItem=k=>saved.get(k);
+  vm.runInContext(source("public/power-notices.js"),ctx);
+  vm.runInContext(source("public/touch-control.js"),ctx);
+  await new Promise(setImmediate);
+  const edit=nodes["[data-favorites]"];
+  assert.equal(edit?.children?.length,2);
+  edit.children[1].click();
+  assert.match(nodes["[data-scenes]"].lastElementChild.children[0].textContent,/Predigt/);
+  assert.deepEqual(calls,["/api/state"]);
+});
+
+test("iPad viewer displays current state with locked controls and keeps large buttons local",async()=>{
+  const calls=[],nodes={},prefs=new Map();
+  const element=()=>({addEventListener(key,fn){this[key]=fn},setAttribute(){},replaceChildren(...args){this.children=args}});
+  const ctx=vm.createContext({location:{hash:""},sessionStorage:{getItem:()=>"view"},localStorage:{getItem:key=>prefs.get(key),setItem:(k,v)=>prefs.set(k,v)},window:{addEventListener(){}},
+    document:{addEventListener(){},createElement:element,querySelector:key=>nodes[key]??={...element(),lastElementChild:element()}},AbortSignal,setInterval(){},
+    fetch:async path=>{calls.push(path);return {ok:true,json:async()=>({ready:true,readOnly:true,cues:[{id:"a",name:"Einlass"}],faders:[],active:["a"]})}}});
+  vm.runInContext(source("public/power-notices.js"),ctx);
+  vm.runInContext(source("public/touch-control.js"),ctx);
+  await new Promise(setImmediate);
+  assert.match(nodes["[data-connection]"].textContent,/Nur Ansicht/);
+  assert.match(nodes["[data-active-summary]"].textContent,/Einlass/);
+  assert.equal(nodes["[data-scenes]"].lastElementChild.children[0].disabled,true);
+  const large=nodes["[data-large-buttons]"];
+  large.checked=true; large.change();
+  assert.equal(prefs.get("pgb-touch-large"),"1");
+  await vm.runInContext('send({kind:"cue",id:"a"})',ctx);
+  assert.deepEqual(calls,["/api/state"]);
 });

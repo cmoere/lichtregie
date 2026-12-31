@@ -15,7 +15,7 @@ test("iPad-Freigabe trennt den HTTPS-Endpunkt vom Lichtpult und akzeptiert nur a
     }
   });
   t.after(()=>control.stop());
-  const {url,fingerprint} = await control.start({address:"127.0.0.1",cues:[{id:"cue-1",name:"Bühne"}],
+  const {url,fingerprint,viewerUrl,viewerQr} = await control.start({address:"127.0.0.1",cues:[{id:"cue-1",name:"Bühne"}],
     faders:[{id:"master",name:"Grand Master"}]});
   const pairing = new URL(url);
   const authorization = "Bearer "+pairing.hash.slice(1);
@@ -35,6 +35,16 @@ test("iPad-Freigabe trennt den HTTPS-Endpunkt vom Lichtpult und akzeptiert nur a
   assert.equal((await request("/api/state",{origin:"https://other.invalid"})).status,403);
   assert.equal((await request("/api/action",{body:{kind:"cue",id:"cue-1"}})).status,409);
   const snapshot = {ready:true,cues:["cue-1"],faders:[{id:"master",value:55}],active:null};
+  assert.deepEqual(control.poll(snapshot).commands,[]);
+  assert.ok(viewerUrl && viewerUrl!==url && viewerQr.startsWith("data:image/"));
+  const token="Bearer "+new URL(viewerUrl).hash.slice(1);
+  const remote=JSON.parse((await request("/api/state",{token})).body);
+  assert.equal(remote.readOnly,true);
+  assert.equal(remote.faders[0].value,55);
+  assert.equal(JSON.parse((await request("/api/state")).body).readOnly,false);
+  for(const body of [{kind:"cue",id:"cue-1"},{kind:"fader",id:"master",value:42}]) {
+    assert.equal((await request("/api/action",{token,body})).status,403);
+  }
   assert.deepEqual(control.poll(snapshot).commands,[]);
   assert.equal((await request("/api/action",{body:{kind:"cue",id:"cue-2"}})).status,400);
   assert.equal((await request("/api/action",{body:{kind:"fader",id:"master",value:120}})).status,400);

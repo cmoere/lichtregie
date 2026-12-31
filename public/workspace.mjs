@@ -47,7 +47,7 @@ function sectionRows(host, title, rows, expanded) {
   host.append(section);
 }
 
-export function mountWorkspace(root, {navigation: allNavigation, simpleNavigation = null, simpleShortcuts = [], actions, find, getCommands, inspect, overview, allow = () => true}) {
+export function mountWorkspace(root, {navigation: allNavigation, simpleNavigation = null, simpleShortcuts = [], actions, find, getCommands, inspect, overview, visible = () => true, allow = () => true}) {
   const field = name => root.querySelector("[data-" + name + "]");
   const workspace = root.querySelector(".pgb-workspace");
   const nav = field("workspace-nav");
@@ -125,7 +125,7 @@ export function mountWorkspace(root, {navigation: allNavigation, simpleNavigatio
 
   function navigate(id) {
     const item = navigation.flatMap(([,items])=>items).find(entry=>entry.id===id) ?? navItems.get(id);
-    if (!item || !allow(id)) return;
+    if (!item || !visible(id) || !allow(id)) return;
     if (settings.recent[0] !== id) {
       settings.recent = [id,...settings.recent.filter(entry=>entry !== id)].slice(0,6);
       save();
@@ -192,7 +192,7 @@ export function mountWorkspace(root, {navigation: allNavigation, simpleNavigatio
     ];
     const direct = shortcuts.map(id=>row(navItems.get(id),false,true));
     const menus = groups.map(([title,items,secondary])=>{
-      const entries = items.filter(item=>!shortcuts.includes(item.id));
+      const entries = items.filter(item=>visible(item.id) && !shortcuts.includes(item.id));
       if (!entries.length) return null;
       const group = element("details","","pgb-nav-group");
       group.dataset.group = title;
@@ -279,7 +279,7 @@ export function mountWorkspace(root, {navigation: allNavigation, simpleNavigatio
       card.append(head);
       if (groupHints[title]) card.append(element("p",groupHints[title],"pgb-area-hint"));
       const links = element("div","","pgb-area-links");
-      for (const item of items) if (item.id !== "overview") links.append(control(item.label,()=>navigate(item.id),item.icon));
+      for (const item of items) if (visible(item.id) && item.id !== "overview") links.append(control(item.label,()=>navigate(item.id),item.icon));
       card.append(links);
       areas.append(card);
     }
@@ -326,7 +326,7 @@ export function mountWorkspace(root, {navigation: allNavigation, simpleNavigatio
     const terms = query.split(/\s+/).filter(Boolean);
     const match = item=>terms.every(term=>normalize([item.label,item.detail,item.search].join(" ")).includes(term));
     const sections = searchScope === "global" ? [["Befehle",getCommands()],
-      ["Bereiche",[...navItems.values()].map(item=>({...item,open:()=>navigate(item.id)}))]]
+      ["Bereiche",[...navItems.values()].filter(item=>visible(item.id)).map(item=>({...item,open:()=>navigate(item.id)}))]]
       : [];
     let other = [];
     if (query || searchScope !== "global") {

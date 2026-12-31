@@ -587,6 +587,10 @@ export function importLightkeyProject(bytes, {fileName = "", existingUniverses =
     if (configurations.length > 1) report.approximated.push(`${configurations.length} Konfigurationen für ${source.toUpperCase()}; aktiv übernommen wird „${text(current?.name) || "Standard"}“, die übrigen bleiben gespeichert.`);
   }
 
+  for (const {action,source,trigger} of bindings) if (action.type === "Unbekannt") {
+    const address = source === "dmx" ? ` U${trigger.universe} · Kanal ${trigger.channel}` : "";
+    report.warnings.push(`${source.toUpperCase()}${address} · Aktion unbekannt. Bitte in den Zuordnungen neu anlernen.`);
+  }
   if (bindings.some(binding => binding.source === "dmx" && binding.action.type !== "Unbekannt")) report.approximated.push("DMX-Zuordnungen: Universum und Kanal sind übernommen. Prüfe sie unter „Ansicht und Optionen → Tasten, MIDI, DMX und Joystick“, sobald das Pult angeschlossen ist.");
   // Effects and anything else
   const effectCount = Object.values(presets).reduce((sum, preset) => sum + preset.effects.length, 0);

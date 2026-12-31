@@ -87,3 +87,15 @@ export function scanDimensions(raw){
   }
   return room;
 }
+
+// Compare measurements, not sensor accuracy. Small rounding differences are expected.
+export function compareScans(reference,current){
+  const a=scanDimensions(reference), b=scanDimensions(current);
+  const delta={}, issues=[];
+  const close=(x,y)=>Math.abs(x-y)<=Math.max(.05,x*.02)+1e-8;
+  for(const key of ["width","depth","height"]){
+    delta[key]=Math.round(100*(b[key]-a[key]));
+    if(!close(a[key],b[key]))issues.push(key);
+  }
+  return {delta,issues,swapped:issues.includes("width") && issues.includes("depth") && close(a.width,b.depth) && close(a.depth,b.width)};
+}

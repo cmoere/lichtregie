@@ -77,6 +77,10 @@ export function normalizeUniverse(item) {
   if (item.kind === "artnet" || item.kind === "sacn") {
     const min = item.kind === "sacn" ? 1 : 0;
     const max = item.kind === "sacn" ? 63999 : 32767;
+    if (item.kind === "sacn" && item.priority !== undefined) {
+      if (!Number.isInteger(item.priority) || item.priority < 1 || item.priority > 200) return null;
+      universe.priority=item.priority;
+    }
     if (item.kind === "sacn" && item.multicast === true) {
       if (!Number.isInteger(item.address) || item.address < min || item.address > max) return null;
       return {...universe, multicast:true, address:item.address, host:"239.255."+(item.address>>8)+"."+(item.address&255)};

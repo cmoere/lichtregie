@@ -17,6 +17,7 @@ export function inspectLight(facts,fixture,outputs) {
   const active=cues.filter(cue=>cue.active && cue.fixtures.includes(fixture.id));
   const manual=runtime.design?.manual?.find(item=>item.id===fixture.id)?.words ?? [];
   const presets=Object.entries(program?.presets ?? {}).filter(([id,preset])=>runtime.presetIds?.has(id) && ids.some(uuid=>preset.fixtures?.[uuid] || preset.effects?.some(fx=>fx.fixtures?.includes(uuid)))).map(([,preset])=>preset.name);
+  const dimmers=(runtime.design?.levels ?? []).filter(source=>active.some(cue=>cue.id===source.cue));
   const reasons=[];
   if (stored) reasons.push("storage");
   if (!patched) reasons.push("patch");
@@ -28,7 +29,7 @@ export function inspectLight(facts,fixture,outputs) {
   if (runtime.design?.frozen) reasons.push("freeze");
   if (level===0) reasons.push("zero");
   return {id:fixture.id,name:fixture.name,channel:patched ? "U"+route.id+" · "+fixture.start+"–"+fixture.end : "—",
-    route:route?.kind,level,channels,sending,active,manual,presets,reasons,master:runtime.master};
+    route:route?.kind,dimmers,level,channels,sending,active,manual,presets,reasons,master:runtime.master};
 }
 
 export function lightChanges(previous,current) {
@@ -67,6 +68,11 @@ export function lightDiagnostic({host,text,chips,raw,select,reply,fault,language
     const row=(key,value)=>raw("p",labels[key]+" · "+fmt(key,value));
     content.replaceChildren(raw("h3",fixture.name+" · "+data.channel),
       raw("p",[data.route?.toUpperCase(),data.sending ? t("DMX aktiv","DMX active") : t("Vorschau","Preview"),fmt("level",data.level),"Master "+data.master+" %"].filter(Boolean).join(" · ")));
+    const kinds={cuelist:t("Szenenliste","Cue list"),frame:t("Rahmen","Frame"),button:t("Taste","Button"),fader:"Fader",cue:"Cue"};
+    for (const source of data.dimmers) {
+      const cue=data.active.find(item=>item.id===source.cue);
+      content.append(raw("p",`${cue.name} → ${kinds[source.kind] ?? "Dimmer"} „${source.name}“ · ${source.percent} %`));
+    }
     for (const key of data.reasons) content.append(raw("p","• "+notes[key]));
     content.append(row("active",data.active.map(c=>c.name+(c.effects ? " · FX" : ""))),row("presets",data.presets),row("manual",data.manual));
     if (data.channels.length) {

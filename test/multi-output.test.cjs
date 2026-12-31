@@ -312,3 +312,46 @@ test("eine Notfallaktivierung verdrängt einen noch wartenden gewöhnlichen Fram
   await manager.shutdown();
   assert.deepEqual(sent.map(({packet}) => packet[18]), [34, 91, 91, 91, 91, 91]);
 });
+
+test("sACN uses per-universe priorities and limits takeover to assigned universes",async()=>{
+  const {createSocket,sent}=udpFixture((message,done)=>done());
+  const manager=createOutputManager({createSocket,repeatDelayMs:1});
+  const routes=[{...sacn,priority:76},{...sacn,address:16,universe:3,priority:105}];
+  const frames={2:levels(20),3:levels(30)};
+  try {
+    await manager.start(routes,frames);
+    assert.deepEqual(sent.slice(0,2).map(m=>m.packet[108]),[76,105]);
+    manager.setPriority(120,[2]);
+  } finally {await manager.shutdown();}
+  assert.deepEqual([...new Set(sent.slice(2).map(m=>m.packet[108]))].sort(),[105,120]);
+});
+
+const discovery=require("../lib/network-dmx.cjs");
+test("ArtPoll sends a directed request to the selected interface only",async()=>{
+  const interfaces={LAN:[{family:"IPv4",address:"192.168.3.15",netmask:"255.255.254.0",internal:false}]};
+  const targets=discovery.artNetworks?.(interfaces);
+  assert.equal(targets?.[0].broadcast,"192.168.3.255");
+  const {createSocket,sent}=udpFixture((message,done)=>done());
+  const open=type=>{
+    const s=createSocket(type);
+    s.bind=(port,ip,ready)=>{s.localPort=port;ready();};
+    s.setBroadcast=()=>{};
+    return s;
+  };
+  await discovery.pollNodes("192.168.3.15",{interfaces,createSocket:open,timeout:10});
+  assert.equal(sent.length,1);
+  assert.equal(sent[0].host,"192.168.3.255");
+  assert.equal(sent[0].port,6454);
+  assert.equal(sent[0].packet.toString("ascii",0,8),"Art-Net\0");
+  assert.equal(sent[0].packet.readUInt16LE(8),0x2000);
+  assert.equal(sent[0].packet.readUInt16BE(10),14);
+  await assert.rejects(discovery.pollNodes("10.0.0.1",{interfaces,createSocket:open}),/Netz/);
+});
+test("ArtPollReply decodes only DMX outputs and rejects truncated replies",()=>{
+  const packet=Buffer.alloc(239);
+  packet.write("Art-Net\0");packet.writeUInt16LE(0x2100,8);
+  packet.write("Stage left",26);packet[18]=2;packet[19]=3;
+  packet[173]=2;packet[174]=128;packet[175]=64;packet[190]=4;
+  assert.deepEqual(discovery.readArtNode?.(packet,"192.168.3.100"),{host:"192.168.3.100",name:"Stage left",addresses:[564]});
+  assert.equal(discovery.readArtNode(packet.subarray(0,198),"192.168.3.100"),null);
+});

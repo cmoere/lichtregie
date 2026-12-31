@@ -1,6 +1,6 @@
 import {uiLanguage} from "./i18n.mjs";
 import {takeWebScan} from "./phone-photo.mjs";
-import {markerPDF,scanDimensions} from "./webscan.mjs";
+import {markerPDF,scanDimensions,compareScans} from "./webscan.mjs";
 
 export function openWebScan({apply,hasWalls}){
   const t=(de,en)=>uiLanguage==="en"?en:de;
@@ -43,8 +43,30 @@ export function openWebScan({apply,hasWalls}){
     return image.toDataURL("image/png");
   }
   const submit=node("button",t("Entwurf übernehmen","Apply draft"),{type:"submit"});
-  const info=node("p");
-  preview.append(info,plan,sizes,add,traceLabel,node("small",t("Bitte vor Ort nachmessen. Vorhandene Objekte bleiben erhalten. Außerhalb liegende Geräte werden an den Rand verschoben.","Verify on site. Existing objects are kept. Fixtures outside the new room move to the edge.")));
+  let reference=null;
+  const comparison=node("p"), info=node("p");
+  const measured=()=>scanDimensions(Object.fromEntries(keys.map((k,i)=>[k,fields[i].valueAsNumber])));
+  const pin=button(t("Als Vergleich merken","Use as reference"),()=>{
+    try{reference=measured();draw();}catch{form.reportValidity();}
+  });
+  const clear=button(t("Vergleich entfernen","Clear reference"),()=>{reference=null;draw();});
+  const compareTools=node("div","",{className:"pgb-venue-actions"});
+  compareTools.append(pin,clear);
+  function compare(){
+    clear.hidden=!reference;
+    comparison.textContent="";
+    if(!reference)return;
+    try{
+      const {delta,issues,swapped}=compareScans(reference,measured());
+      const axis=t(["Breite","Länge","Höhe"],["Width","Depth","Height"]);
+      const differences=keys.map((key,i)=>axis[i]+" "+(delta[key]>0?"+":"")+delta[key]+" cm");
+      const summary=swapped?t("Breite und Länge möglicherweise vertauscht.","Width and depth may be reversed."):
+        issues.length?t("Abweichung über 2 % und 5 cm. Bitte nachmessen.","Difference exceeds both 2% and 5 cm. Please remeasure."):
+        t("Maße ähnlich. Die Genauigkeit bleibt unbekannt.","Similar measurements. Accuracy is unknown.");
+      comparison.textContent=summary+" "+differences.join(" · ");
+    }catch{comparison.textContent=t("Prüfe die Maße.","Check dimensions.");}
+  }
+  preview.append(info,plan,sizes,compareTools,comparison,add,traceLabel,node("small",t("Bitte vor Ort nachmessen. Vorhandene Objekte bleiben erhalten. Außerhalb liegende Geräte werden an den Rand verschoben.","Verify on site. Existing objects are kept. Fixtures outside the new room move to the edge.")));
   let draft,worker,timer;
   function stop(){clearTimeout(timer);worker?.terminate();worker=null;}
   function reset(){
@@ -53,6 +75,7 @@ export function openWebScan({apply,hasWalls}){
   }
   reset();
   function draw(){
+    compare();
     const [w,d]=fields.map(f=>f.valueAsNumber),c=plan.getContext("2d");
     c.fillStyle="#101d2a";c.fillRect(0,0,840,320);
     if(!draft||!(w>=2&&w<=200&&d>=2&&d<=200))return;
@@ -121,7 +144,7 @@ export function openWebScan({apply,hasWalls}){
   form.onsubmit=e=>{
     e.preventDefault();if(!draft)return;
     try{
-      const size=scanDimensions(Object.fromEntries(keys.map((k,i)=>[k,fields[i].valueAsNumber])));
+      const size=measured();
       const objects=geometry.checked?[...(draft.objects??[])]:[];
       if(objects.length&&keys.some(k=>size[k]<draft.room[k]))throw Error(t("Für kleinere Maße deaktiviere die Bauteile oder korrigiere den Scan.","To reduce dimensions, deselect elements or correct the scan."));
       apply({size,objects,background:trace.checked&&draft.points?pointImage(size):undefined,outerWalls:geometry.checked&&!draft.objects});

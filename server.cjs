@@ -31,7 +31,8 @@ const {createShowWorkspace} = require("./lib/show-workspace.cjs");
 const {createProjectLibrary} = require("./lib/project-library.cjs");
 const {createDailyTestHistory} = require("./lib/daily-test-history.cjs");
 const {createChangeHistory} = require("./lib/change-history.cjs");
-const {createMusicOsc} = require("./lib/music-osc.cjs");
+const {createMusicOsc, djInterfaces} = require("./lib/music-osc.cjs");
+const {createHue} = require("./lib/hue.cjs");
 const {createLightkeyOsc} = require("./lib/lightkey-osc.cjs");
 const {createDmxInput} = require("./lib/dmx-input.cjs");
 const {createInspectionPortal} = require("./lib/inspection-portal.cjs");
@@ -95,6 +96,7 @@ let activeOutput;
 let inspectionPortal;
 let appLock;
 let touchControl;
+let hue;
 const firebaseEmulator = process.env.PGB_FIREBASE_EMULATOR==="1";
 const firebaseWorkspace = createFirebaseWorkspace({emulator:firebaseEmulator,
   workstationId:()=>showWorkspace.status().workstation,
@@ -235,13 +237,30 @@ async function route(req, res) {
       try {return response(res,200,await require("./lib/wled.cjs").sendWled(await requestJson(req,1024)));}
       catch(error) {return response(res,400,{error:error.message});}
     }
+    if (req.url === "/hue" && req.method === "POST") {
+      try { return response(res, 200, await hue.run(await requestJson(req, 2048))); }
+      catch (error) { return response(res, error.status ?? 502, {error: error.status ? error.message : "Hue ist derzeit nicht erreichbar."}); }
+    }
+    if (req.url === "/music/dj-interfaces" && req.method === "GET") return response(res, 200, {interfaces: djInterfaces()});
     if (req.url==="/music/osc" && req.method==="GET") return response(res,200,musicOsc.status());
     if (req.url==="/music/osc" && req.method==="POST") {
-      const {action,port,protocol}=await requestJson(req);
-      if (action==="start") await musicOsc.start(port,protocol);
-      else if (action==="stop") await musicOsc.stop();
-      else return response(res,400,{error:"Unbekannte OSC-Aktion."});
+      try {
+        const {action, port, protocol, address, peer, discover} = await requestJson(req);
+        if (action === "start") await musicOsc.start(port, protocol, {address, peer, discover});
+        else if (action === "stop") await musicOsc.stop();
+        else return response(res, 400, {error: "Unbekannte OSC-Aktion."});
+      } catch (error) { return response(res, 400, {error: error.message}); }
       return response(res,200,musicOsc.status());
+    }
+    if (req.url==="/artnet/discovery" && req.method==="POST") {
+      const {artNetworks,pollNodes}=require("./lib/network-dmx.cjs");
+      const {address}=await requestJson(req,1024);
+      if (!address) return response(res,200,{networks:artNetworks().map(({name,address})=>({name,address}))});
+      showWorkspace.assertPhysical();
+      if (outputs.busy || openingOutputs || dmxInput.status().protocols.includes("artnet"))
+        return response(res,409,{error:"Beende vor der Suche die Ausgabe und den Art-Net-Eingang."});
+      try { return response(res,200,{nodes:await pollNodes(address)}); }
+      catch(error){return response(res,400,{error:error.code==="EADDRINUSE"?"Der Art-Net-Port ist bereits belegt.":error.message});}
     }
     if (req.url==="/dmx-input" && req.method==="POST") {
       try {
@@ -356,8 +375,8 @@ async function route(req, res) {
         if (action === "inspect") return response(res, 200, await roomLink.inspect(address, resolve || null));
         if (action === "pair") return response(res, 200, await roomLink.pair({address, resolve: resolve || null, fingerprint, code}));
         if (action === "forget") return response(res, 200, roomLink.forget());
-        if (action === "acquire") { showWorkspace.assertPhysical(); const taken = await roomLink.acquire(Array.isArray(wanted) ? wanted.slice(0, 64) : [], force === true); outputs.setPriority(taken.priority); return response(res, 200, taken); }
-        if (action === "release") { await roomLink.handBack(); return response(res, 200, {}); }
+        if (action === "acquire") { showWorkspace.assertPhysical(); const taken = await roomLink.acquire(Array.isArray(wanted) ? wanted.slice(0, 64) : [], force === true); outputs.setPriority(taken.priority,Object.keys(taken.frames ?? {}).map(Number)); return response(res, 200, taken); }
+        if (action === "release") { await roomLink.handBack(); outputs.setPriority(null); return response(res, 200, {}); }
         if (action === "offline") return response(res, 200, roomLink.allowOffline());
         if (action === "lock") { await roomLink.lock(on === true); return response(res, 200, {}); }
         if (action === "import") return response(res, 200, await roomLink.send(data));
@@ -462,7 +481,7 @@ async function route(req, res) {
           if (roomLink.leased) {
             roomLink.note(body.frames);
             // Another project without these outputs: nobody would send there, so the room server gets them back.
-            if (body.outputs.some(roomLink.mine)) await roomLink.confirm(); else await roomLink.handBack();
+            if (body.outputs.some(roomLink.mine)) await roomLink.confirm(); else { await roomLink.handBack(); outputs.setPriority(null); }
           }
           const plan=recovery.incidentPlan;
           const mode=recovery.incidentMode;
@@ -531,6 +550,13 @@ async function startServer({inventoryPath = process.env.LICHTREGIE_INVENTORY_DB 
     isBusy:()=>probing || openingOutputs || outputs.busy});
   inventory = createInventoryApi(inventoryPath, inventoryEnvironment);
   appLock = createAppLock({file: inventoryPath + ".app-lock.json"});
+  hue = createHue({
+    store: secureStore ? createSessionStore({file: inventoryPath + ".hue.bin", ...secureStore}) : null,
+    allowed() {
+      const current = showWorkspace.status();
+      return current.mode === "local" && current.authorized && !appLock.status().locked && !shuttingDown;
+    }
+  });
   touchControl = createTouchControl({readJson:requestJson,canControl(){
     const workplace = showWorkspace.status();
     return outputs.active && outputs.mode === "show" && workplace.mode === "local" && workplace.authorized && !appLock.status().locked && !shuttingDown;

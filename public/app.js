@@ -12,6 +12,7 @@ import {normalizeRoomLight, roomLightModes} from "./room-light.mjs";
 import {mountFixtureLibrary} from "./fixture-library.mjs";
 import {openWebScan} from "./webscan-dialog.mjs";
 import {attachPhonePhoto,configurePhonePhoto} from "./phone-photo.mjs";
+import {wledLink} from "./universe-output.mjs";
 import {createAiHelper} from "./ai-helper.mjs";
 import {createLearning,learnKey} from "./ai-learn.mjs";
 import {mountLearning} from "./ai-learn-settings.mjs";
@@ -127,6 +128,14 @@ let changeTracker;
 let librarySyncTimer;
 let onlineRevision = null;
 let session = null;
+const wledFollow=wledLink(data=>request("/wled/state",data),error=>{
+  field("wled").textContent=localize("WLED steuern");
+  status("WLED · "+error.message+" "+localize("Kopplung beendet. Bitte prüfe die Leuchte."),"warning");
+});
+function endWledLink(){
+  wledFollow.stop();
+  field("wled").textContent=localize("WLED steuern");
+}
 let transmission = null;
 let busy = false;
 let tester = null;
@@ -438,6 +447,10 @@ function renderSelection() {
   workspace?.updateInspector();
 }
 function renderTransport() {
+  if(wledFollow.active) {
+    if(!session || incidentFrames) endWledLink();
+    else wledFollow.update(state);
+  }
   const ready = Boolean(session) && !busy && !incidentFrames;
   if (!ready || view !== "live" || tester) liveKeyboardArmed = false;
   field("live-keyboard").disabled = !ready || !window.lichtregie?.platform || Boolean(tester);
@@ -1260,6 +1273,7 @@ function configureUniverse(universe, create = false, method = "") {
     ["path", "Erkannter serieller Anschluss", "", [["", "Anschluss wählen"]]],
     ["profile", "Interface-Protokoll", profile, [["", "Protokoll wählen"], ["eurolite-mk2", "EUROLITE MK2 · seriell (VCP)"],
       ["eurolite-direct", "EUROLITE MK2 · direktes USB (macOS)"], ["usb-dmx-pro", "Enttec USB-DMX Pro oder kompatibel"]]],
+    ["priority","sACN-Priorität · Standard 100",universe.priority ?? 100,{type:"number",min:1,max:200}],
     ["multicast","sACN-Multicast · an alle Empfänger dieses Universums senden",universe.multicast,{type:"checkbox"}],
     ["host", "IPv4-Adresse des Nodes", universe.multicast ? "" : universe.host, {placeholder: "192.168.1.50", maxLength: 15}],
     ["address", "Universum am Node", universe.address ?? 1, {type: "number", min: 0, max: 63999}]
@@ -1296,6 +1310,42 @@ function configureUniverse(universe, create = false, method = "") {
     }));
   });
   inputs.profile.parentElement.after(feedback);
+  const discovery=document.createElement("section"), networks=document.createElement("select"), result=document.createElement("p");
+  discovery.className="lp-field";
+  networks.setAttribute("aria-label",localize("Netzwerk"));
+  result.setAttribute("role","status");
+  const search=button("Art-Net-Nodes suchen",async()=>{
+    search.disabled=true;
+    result.textContent=localize("Suche läuft …");
+    try {
+      const {nodes}=await request("/artnet/discovery",{address:networks.value});
+      result.replaceChildren();
+      if (!nodes.length) result.textContent=localize("Keine DMX-Ausgänge gefunden.");
+      for (const node of nodes) {
+        const choose=button("Übernehmen",()=>{
+          inputs.host.value=node.host;
+          inputs.address.value=String(node.address);
+          result.textContent=localize("Bitte prüfe Adresse und Universum vor dem Speichern.");
+        });
+        choose.textContent=node.name+" · "+node.host+" · U"+node.address;
+        result.append(choose);
+      }
+    } catch (error) {result.textContent=error.message;}
+    finally {search.disabled=!networks.value;}
+  });
+  search.disabled=true;
+  discovery.append(networks,search,result);
+  inputs.host.parentElement.after(discovery);
+  let queried=false;
+  async function loadNetworks(){
+    queried=true;
+    try {
+      const data=await request("/artnet/discovery",{});
+      for (const net of data.networks) networks.add(new Option(net.name+" · "+net.address,net.address));
+      search.disabled=!networks.value;
+      if (!networks.value) result.textContent=localize("Kein Netzwerk verfügbar.");
+    } catch(error){result.textContent=error.message;queried=false;}
+  }
   function selectedPort() {
     return assignedUsbPort({kind:"usb", profile:inputs.profile.value, path:chosenPath, identity:chosenIdentity}, usbPorts);
   }
@@ -1305,6 +1355,10 @@ function configureUniverse(universe, create = false, method = "") {
     const network = ["artnet", "sacn"].includes(inputs.kind.value);
     for (const key of ["profile", "path"]) inputs[key].parentElement.hidden = !usb;
     for (const key of ["host", "address"]) inputs[key].parentElement.hidden = !network;
+    discovery.hidden=inputs.kind.value!=="artnet";
+    if (!discovery.hidden && !queried) void loadNetworks();
+    inputs.priority.parentElement.hidden = inputs.kind.value !== "sacn";
+    inputs.priority.disabled = inputs.kind.value !== "sacn";
     inputs.multicast.parentElement.hidden = inputs.kind.value !== "sacn";
     inputs.host.parentElement.hidden = !network || inputs.kind.value==="sacn" && inputs.multicast.checked;
     inputs.address.min = inputs.kind.value==="sacn" ? 1 : 0;
@@ -1791,8 +1845,8 @@ function renderOutputSettings() {
 async function request(path, data, {signal} = {}) {
   const headers = {"X-Lichtpult-Key": dmxKey};
   const timeout = AbortSignal.timeout(["/profiles/ai/analyze","/local-assistant/chat"].includes(path) ? 900000 :
-    ["/outputs/start","/inventory","/show-workspace","/inspection-portal"].includes(path) ? 15000 : ["/project-library","/change-history"].includes(path) ? 30000 :
-    path === "/firebase/workspace" ? (String(data?.action).startsWith("inventory-") ? 300000 : 28000) :
+    ["/hue","/artnet/discovery","/outputs/start","/inventory","/show-workspace","/inspection-portal"].includes(path) ? 15000 : ["/project-library","/change-history"].includes(path) ? 30000 :
+    path === "/music/osc" && data ? 7000 : path === "/firebase/workspace" ? (String(data?.action).startsWith("inventory-") ? 300000 : 28000) :
     ["/usb-devices", "/eurolite-usb", "/probe"].includes(path) ? 13500 : path === "/ports" ? 5000 : 2500);
   const options = {headers, signal: signal ? AbortSignal.any([signal, timeout]) : timeout};
   if (data !== undefined) {
@@ -1954,6 +2008,7 @@ async function probeInterface({path, profile, identity}) {
   }
 }
 function forgetSession() {
+  endWledLink();
   clearInterval(transmission);
   transmission = null;
   session = null;
@@ -2129,6 +2184,7 @@ async function reopenOutput() {
   transmission=null;
   try { await request("/outputs/stop",{id:current.id,safeFrames:hold,reopening:true}); } catch { /* The connection was already gone. */ }
   session=null;
+  endWledLink();
   busy=false;
   await startDmx({quiet:true,hold});
   if (!session) {
@@ -2495,6 +2551,12 @@ field("dmx-assignment-probe").addEventListener("click", async () => {
 });
 function openWled() {
   if (appLock?.locked) return;
+  if (wledFollow.active) {
+    endWledLink();
+    status("Kopplung beendet. Bitte prüfe die Leuchte.","warning");
+    return;
+  }
+  if (wledFollow.busy) return status("WLED · "+localize("Bitte warten …"));
   let last;
   try {last=JSON.parse(localStorage.getItem("pgb-wled"));} catch {}
   showForm("WLED direkt steuern",[
@@ -2502,9 +2564,19 @@ function openWled() {
     ["on","Gerät", "on",[["on","Einschalten und Farbe setzen"],["off","Ganzes Gerät ausschalten"]]],
     ["segment","Segment für die feste Farbe",last?.segment ?? 0,{type:"number",min:0,max:31,required:true}],
     ["color","Farbe",last?.color ?? "#ffbd72",{type:"color"}],
+    ["follow","Nur für diese DMX-Sitzung an Master und Blackout koppeln",false,{type:"checkbox"}],
     ["brightness","Gerätehelligkeit (1–255)",last?.brightness ?? 80,{type:"number",min:1,max:255,required:true}]
   ],async values=>{
     const on=values.on==="on";
+    if (values.follow) {
+      const current=session;
+      if (!current || !on || busy || incidentFrames || tester) throw Error(localize("Starte zuerst die DMX-Ausgabe und wähle Einschalten."));
+      if (!await ask("WLED "+values.host+" · "+localize("Master und Blackout steuern das gesamte Gerät. Beim Aufheben des Blackouts kann es wieder leuchten. Bei Verbindungsverlust oder Sitzungsende bleibt der letzte Gerätezustand möglich. Nur für Showbeleuchtung verwenden."),localize("Jetzt koppeln"))) return false;
+      if (current!==session || appLock?.locked || busy || incidentFrames || tester) return false;
+      wledFollow.start({...values,on},state);
+      field("wled").textContent=localize("WLED-Kopplung beenden")+" · "+values.host;
+      return;
+    }
     if (!await ask("WLED "+values.host+(on ? " einschalten und Segment "+values.segment+" auf eine feste Farbe setzen?" : " vollständig ausschalten?")+" Diese direkte Steuerung ist unabhängig von DMX, Master und Blackout.","Jetzt senden")) return false;
     if (appLock?.locked) throw Error("PGB Light ist gesperrt.");
     await request("/wled/state",{...values,on});
@@ -2513,6 +2585,98 @@ function openWled() {
   },null,"Weiter");
 }
 field("wled").addEventListener("click",openWled);
+
+function huePair() {
+  let reviewed;
+  const help = document.createElement("p");
+  help.className = "lp-hue-fingerprint";
+  help.setAttribute("role", "status");
+  const instructions = "Prüfe die IP-Adresse in der Hue-App. Nach der Prüfung drücke die Taste an deiner Bridge und bestätige den Fingerabdruck.";
+  help.textContent = localize(instructions);
+  showForm("Hue Bridge koppeln", [["host", "Private IPv4-Adresse", "", {required: true, maxLength: 15, placeholder: "192.168.1.50"}]], async ({host}) => {
+    host = host.trim();
+    if (reviewed?.host !== host || Date.now() >= reviewed.until) {
+      const identity = await request("/hue", {action: "inspect", host});
+      reviewed = {...identity, until: Date.now() + 110_000};
+      help.textContent = [identity.identity, identity.pin, localize("Drücke jetzt die Taste an deiner Bridge und wähle Weiter.")].filter(Boolean).join(" · ");
+      return false;
+    }
+    if (!await ask(help.textContent, "Bridge koppeln")) return false;
+    const connection = await request("/hue", {action: "pair", host, pin: reviewed.pin});
+    status(connection.persistent ? "Hue Bridge verbunden." : "Hue Bridge für diese Sitzung verbunden.");
+  }, ({inputs}) => inputs.host.closest("label").after(help), "Weiter");
+}
+
+async function openHue() {
+  if (appLock?.locked) return;
+  const connection = await request("/hue", {action: "status"});
+  if (!connection.paired) return huePair();
+  const address = document.createElement("p");
+  address.textContent = connection.host + (connection.persistent ? "" : " · " + localize("Nur diese Sitzung"));
+  let inputs, actions;
+  const resources = await request("/hue", {action: "list"}).catch(error => {
+    address.textContent += " · " + error.message;
+    return {resources: []};
+  });
+  const targets = resources.resources;
+  const typeNames = {light: "Leuchte", room: "Raum", zone: "Zone", scene: "Hue-Szene"};
+  const labels = targets.map((target, index) => {
+    const kind = target.type === "grouped_light" ? target.group : target.type;
+    const name = [localize(typeNames[kind]), target.name, target.type === "scene" ? target.group : ""].filter(Boolean).join(" · ");
+    return [target.id, targets.some((other, i) => i !== index && other.name === target.name && other.type === target.type) ? name + " · " + target.id.slice(0, 8) : name];
+  });
+  const note = document.createElement("p");
+  note.textContent = localize("Hue wird hier unabhängig vom DMX-Master und Blackout gesteuert.");
+  const problem = document.createElement("p");
+  const update = () => {
+    const target = targets.find(entry => entry.id === inputs.id.value);
+    const isLight = target && target.type !== "scene";
+    inputs.power.closest("label").hidden = !isLight;
+    const on = isLight && inputs.power.value === "on";
+    inputs.brightness.closest("label").hidden = !on || !target.dimmable;
+    inputs.changeColor.closest("label").hidden = !on || !target.color;
+    inputs.color.closest("label").hidden = !on || !target.color || !inputs.changeColor.checked;
+    problem.textContent = target && isLight ? localize(target.on ? "Beim Laden eingeschaltet" : "Beim Laden ausgeschaltet") : "";
+    actions.lastElementChild.disabled = !target;
+  };
+  showForm("Philips Hue", [
+    ["id", "Hue-Ziel", "", [["", "Auswählen …"], ...labels]],
+    ["power", "Leuchte", "on", [["on", "Ein"], ["off", "Aus"]]],
+    ["brightness", "Helligkeit (%) · leer lassen zum Beibehalten", "", {type: "number", min: 1, max: 100}],
+    ["changeColor", "Farbe setzen", false, {type: "checkbox"}],
+    ["color", "Farbe", "#ffb36b", {type: "color"}]
+  ], async values => {
+    const target = targets.find(entry => entry.id === values.id);
+    if (!target) return false;
+    const on = values.power === "on";
+    const params = target.type === "scene" ? {} : {on};
+    if (on && target.dimmable && Number.isFinite(values.brightness)) params.brightness = values.brightness;
+    if (on && target.color && values.changeColor) params.color = values.color;
+    await request("/hue", {action: "set", id: target.id, ...params});
+    status("Hue hat die Änderung bestätigt.");
+  }, ({inputs: fields, actions: buttons, dialog}) => {
+    inputs = fields;
+    actions = buttons;
+    inputs.id.closest("label").before(address, note, problem);
+    actions.append(button("Bridge trennen", async () => {
+      if (!await ask("PGB Light entfernt seine lokale Hue-Verbindung.", "Bridge trennen")) return;
+      try {
+        await request("/hue", {action: "forget"});
+        dialog.close();
+        status("Hue Bridge getrennt.");
+      } catch (error) { problem.textContent = error.message; }
+    }));
+    inputs.id.addEventListener("change", () => {
+      inputs.brightness.value = "";
+      inputs.changeColor.checked = false;
+      update();
+    });
+    inputs.changeColor.addEventListener("change", update);
+    inputs.power.addEventListener("change", update);
+  }, "Anwenden");
+  update();
+}
+field("hue").addEventListener("click", () => { void openHue().catch(error => status(error.message, "warning")); });
 field("dmx-refresh").addEventListener("click", () => {
   void refreshInterfaces();
   renderEurolitePath();
@@ -2571,10 +2735,29 @@ const inventory = mountInventory(field("inventory"), {
       mode: ref?.modeId || "", address: address ? "U" + String(fixture.universe).padStart(2, "0") + ":" + String(address).padStart(3, "0") : "Ungepatcht"};
   })
 });
+const lumiSwitch=field("lumi-enabled");
+try { lumiSwitch.checked=localStorage.getItem("pgb-light-lumi")!=="off"; } catch {}
+const lumiEnabled=()=>lumiSwitch.checked;
+let lumiStatus={};
+function updateLumiTools(){
+  const enabled=lumiEnabled();
+  field("ai-helper").hidden=!showLumiShortcut({...lumiStatus,enabled});
+  root.toggleAttribute("data-lumi-off",!enabled);
+  field("ai-online").disabled=!enabled;
+  if (!enabled) aiHelper?.close();
+}
+updateLumiTools();
+lumiSwitch.addEventListener("change",()=>{
+  try { localStorage.setItem("pgb-light-lumi",lumiEnabled() ? "on" : "off"); } catch {}
+  updateLumiTools();
+  if (!lumiEnabled() && root.dataset.page==="assistant") showView("start");
+  workspace.refreshNavigation();
+  menuBar?.changed();
+});
 const assistant = mountLocalAssistant(field("assistant-content"),{apiKey:dmxKey});
 const aiSettings = mountBuiltinAi(field("ai-settings"),{
   request:(path,body)=>request(path,body ?? {}),
-  onStatus:state=>{ field("ai-helper").hidden=!showLumiShortcut(state); }
+  onStatus:state=>{ lumiStatus=state; updateLumiTools(); }
 });
 const visionSettings = mountVisionAi(field("vision-settings"),{request:(path,body)=>request(path,body ?? {})});
 /** First start: what the AI does, before anything is downloaded. Closing it asks again next time. */
@@ -2914,6 +3097,7 @@ function deskNames() {
   return {...state,cues:cues.map(([id,name])=>({id,name})),presets:presets.map(([id,name])=>({id,name}))};
 }
 workspace = mountWorkspace(root,{navigation:nav,simpleNavigation:simpleNav,simpleShortcuts:["start","live","build","patch"],
+  visible:id=>lumiEnabled() || !["ai-helper","assistant"].includes(id),
   allow:id=>(appLock?.mode!=="live" || liveRoutes.has(id)) &&
     (!projectLibrary?.closed || closedProjectViews.has(id)),
   actions:{
@@ -3073,7 +3257,7 @@ lightkeyWorkspace=mountLightkeyWorkspace(field("lightkey-desk"),{
   menuNodes:[field("ai-order"),field("ai-scene")],
   openPatch:()=>workspace.navigate("patch"),
   openStorageHelp:()=>openHelp("lager"),
-  askStorage:()=>aiHelper.open(localize("Wie hole ich Geräte aus dem Lager zurück?")),
+  askStorage:()=>lumiEnabled() && aiHelper.open(localize("Wie hole ich Geräte aus dem Lager zurück?")),
   onTabChange:tab=>{ if (view==="live") workspace?.selectPage("live",tab==="live" || tab==="extras" ? "live" : "build"); },
   onConverted:({scenes,presets})=>{
     // The desk starts dark; the scenes themselves stay in the project as they were.
@@ -3408,7 +3592,7 @@ function appMenus() {
       ["Vollbild",toggleFullScreen,{combo:isMac ? "Primary+Ctrl+F" : "F11",checked:Boolean(document.fullscreenElement) || root.dataset.fullScreen==="true"}]]],
     ["Fenster",[["Neues Live-Fenster",()=>lightkeyWorkspace.openWindow(),{combo:"Primary+Shift+L",disabled:closed || !lightkeyWorkspace.hasPages()}],null,...(isMac && native ? [["Im Dock ablegen",()=>{},{role:"minimize",combo:"Primary+M"}],["Zoomen",()=>{},{role:"zoom"}],null] : []),
       ...(window.lichtregie?.openMonitor ? [["Ausgabemonitor öffnen",()=>window.lichtregie.openMonitor()]] : []),...(window.lichtregie?.windowLayouts ? [["Bühnenfenster öffnen",()=>window.lichtregie.openMonitor("stage")],["Fensteranordnungen …",()=>openWindowLayoutSettings()]] : [])]],
-    ["Hilfe",[["LUMI …",()=>openHelper(),{combo:"Primary+Shift+K",disabled:closed || locked}],["Handbuch",()=>openHelp("start"),{key:"F1"}],["Tastenkürzel",()=>{ openPlay(); lightkeyWorkspace.showShortcuts(); },{key:"?",disabled:closed}],["Sicherheitsleitfaden",()=>showView("safety-guide")],null,
+    ["Hilfe",[...(lumiEnabled() ? [["LUMI …",()=>openHelper(),{combo:"Primary+Shift+K",disabled:closed || locked}]] : []),["Handbuch",()=>openHelp("start"),{key:"F1"}],["Tastenkürzel",()=>{ openPlay(); lightkeyWorkspace.showShortcuts(); },{key:"?",disabled:closed}],["Sicherheitsleitfaden",()=>showView("safety-guide")],null,
       ...(window.lichtregie?.updates ? [["Nach Updates suchen …",()=>window.lichtregie.update()]] : []),["Version und Updates",()=>openSettings("updates")]]]
   ].filter(([,entries])=>entries.some(Boolean));
 }
@@ -4353,7 +4537,8 @@ function openVenues() {
     const start=action=>()=>{dialog.close();action();};
     const tools=document.createElement("div");
     tools.className="pgb-venue-actions";
-    tools.append(button("LUMI WebScan",start(startWebScan)),button("Maße & Vorlagen",start(openRoomSettings)),
+    tools.append(button("LUMI WebScan",start(startWebScan)),button("Maße & Vorlagen",start(openRoomSettings)));
+    if(lumiEnabled()) tools.append(
       button("Grundriss fotografieren",start(()=>field("ai-floorplan").click())),
       button("Bühnenfoto mit LUMI",start(()=>void aiHelper.stagePhoto())));
     queueMicrotask(()=>dialog.querySelector("h2")?.after(tools));
@@ -4511,9 +4696,9 @@ function openSceneDraft(description="") {
     status(`Cue „${draft.name}“ auf der Seite „${page}“ angelegt. Er ist noch nicht eingeschaltet.`);
   }});
 }
-function openOrderDraft() {
+function openOrderDraft(initial="") {
   const cues=lightkeyWorkspace.cueNames();
-  void aiDialogs.openOrder({fixtures:state.fixtures,cues,limit:cueLimit,onApply:({name,scenes})=>{
+  void aiDialogs.openOrder({initial,fixtures:state.fixtures,cues,limit:cueLimit,onApply:({name,scenes})=>{
     draftAllowed();
     const created=lightkeyWorkspace.addLooks({page:name,list:true,looks:scenes.map(scene=>({name:scene.name,fade:scene.fade,
       cue:scene.cue===null ? null : cues[scene.cue].id,changes:lightkeyChanges(scene.changes)}))});
@@ -4522,7 +4707,7 @@ function openOrderDraft() {
 }
 function openCheckResult(action) {
   if (action==="stage") { showView("stage"); setStageMode("2d"); return; }
-  if (action==="cues") return openPlay();
+  if (action==="cues" || action==="live") return openPlay();
   if (action==="presets") return openBuild();
   showView({patch:"patch",outputs:"outputs"}[action] ?? "stage");
 }
@@ -4641,7 +4826,7 @@ async function helperRequest(name,body,{signal,onText}={}) {
     if (done) throw Error("Die Verbindung zur lokalen App wurde unterbrochen.");
   }
 }
-const openHelper=()=>{ if (!appLock?.locked && !projectLibrary?.closed) aiHelper.open(); };
+const openHelper=()=>{ if (lumiEnabled() && !appLock?.locked && !projectLibrary?.closed) aiHelper.open(); };
 /** Whether LUMI may ask for the internet at all; it asks before every single search. */
 const helperOnline=()=>{ try { return localStorage.getItem("pgb-light-ai-online")!=="off"; } catch { return true; } };
 field("ai-online").checked=helperOnline();
@@ -4697,7 +4882,7 @@ aiHelper=createAiHelper(root,{
     return values;
   },openWled,
   now:id=>{ const output=stageViewOutputs().outputs.get(id); return output ? {level:output.level,color:output.color} : null; },
-  openScene:text=>openSceneDraft(text),openCheck:()=>void aiDialogs.openCheck({findings:checkProject(state),open:openCheckResult}),openHelp,
+  openOrder:openOrderDraft,openScene:text=>openSceneDraft(text),openCheck:()=>void aiDialogs.openCheck({findings:checkProject(state),open:openCheckResult}),openHelp,
   webScan:()=>{ showView("stage"); startWebScan(); },
   openVenues:()=>{ showView("stage"); openVenues(); },
   storedFixtures:()=>lightkeyWorkspace.storedFixtures(),

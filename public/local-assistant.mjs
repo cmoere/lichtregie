@@ -8,7 +8,7 @@ const textLimit = 150_000;
 const sourceBudget = 16_000;
 const fileLimit = 8 * 1024 * 1024;
 const imageLimit = 5 * 1024 * 1024;
-const textExtensions = ".txt,.md,.csv,.tsv,.log,.json";
+const textExtensions = ".docx,.txt,.md,.csv,.tsv,.log,.json";
 const imageTypes = ["image/png", "image/jpeg", "image/webp"];
 const scopeLabels = {manufacturer: "Hersteller", model: "Exaktes Modell", firmware: "Firmware", mode: "DMX-Modus"};
 const kindNames = {correction: "Korrektur", profile: "Geräteprofil", document: "Quellenauszug", alias: "Funktionssynonym", solution: "Bestätigte Lösung"};
@@ -355,8 +355,8 @@ export function mountLocalAssistant(container, {apiKey}) {
       modelDetails = status.selected;
       elements.status.textContent = status.selected?.vision ? `${status.message} Bildunterstützung verfügbar.` : status.message;
       elements.upload.elements.file.accept = textExtensions + (status.pdf ? ",.pdf" : "");
-      elements.pdf.textContent = status.pdf ? "Unterstützt PDF und UTF-8-Textdateien bis 8 MB." :
-        "UTF-8-Textdateien bis 8 MB. Für PDF wird der lokale PDF-Textleser pdftotext benötigt.";
+      elements.pdf.textContent = status.pdf ? "Unterstützt PDF, DOCX und UTF-8-Textdateien bis 8 MB." :
+        "DOCX und UTF-8-Textdateien bis 8 MB. Für PDF wird der lokale PDF-Textleser pdftotext benötigt.";
     } catch (error) {
       if (!current.signal.aborted) elements.status.textContent = error.message;
     } finally {

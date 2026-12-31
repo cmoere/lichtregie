@@ -50,3 +50,10 @@ export function planScenes(items, cues, rig) {
     return {...item, cue: similar >= 0 ? similar : null, draft: keywordDraft(item.title, rig, {name: item.title, kind: item.kind})};
   });
 }
+
+export function orderDraftText(text,docs=[]) {
+  if (!/^(?:plane|bereite|erstelle|erstelle mir|erstellt|mache?|entwirf|create|plan|prepare|draft)\b/i.test(text.trim()) ||
+      !/\b(?:gottesdienst|gottesdienstablauf|ablauf|ablaufplan|szenenliste|service order|order of service|church service|cue list)\b/i.test(text)) return null;
+  const inline=text.split("\n").slice(1).join("\n");
+  return [inline,...docs.flatMap(file=>file.pages ?? [])].join("\n").trim();
+}

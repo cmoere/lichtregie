@@ -1,6 +1,7 @@
+import {auditCues,rehearseList,createDimmerCopy,dimmerTargets} from "./project-check.mjs";
 import {ask, askSecret} from "./ask-dialog.mjs";
 import {readNativeEffects} from "./lightkey-native.mjs";
-import {localize} from "./i18n.mjs";
+import {localize,uiLocale} from "./i18n.mjs";
 import {keyboardShortcut, shortcutLabel} from "./commands.mjs";
 import {createLightkeyEngine} from "./lightkey-engine.mjs";
 import {effectFeature} from "./lightkey-effects.mjs";
@@ -19,7 +20,7 @@ import {screenSignal} from "./screen-signal.mjs";
 import {createSignalPanel} from "./signal-panel.mjs";
 import {createLiveWindows} from "./live-window.mjs";
 import {createListPage} from "./desk-list.mjs";
-import {clipLines, copyLines, groupLines, insertCues, isListPage, linesOf, listOf, numberAfter, pasteLines, removeLines, renumber, stripNumbers, treeOf, ungroupLines} from "./cue-list.mjs";
+import {copyModifiers,draggedLines,dropCueButtons,clipLines, copyLines, groupLines, insertCues, isListPage, linesOf, listOf, numberAfter, pasteLines, removeLines, renumber, stripNumbers, treeOf, ungroupLines} from "./cue-list.mjs";
 import {createStageTools, objectGroups} from "./desk-stage-tools.mjs";
 import {createDesign} from "./desk-design.mjs";
 import {normalizeCurve} from "./effect-curves.mjs";
@@ -80,7 +81,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
   let activePane = 0;
   let editing = false;
   let chosen = new Set();   // elements of the live page chosen while editing
-  let clipboard = null;
+  let clipboard = null, modifierClipboard=null;
   const history = createHistory();
   const autoColors = new Map();
   let selection = new Set();
@@ -693,8 +694,10 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
   function dismissStorage() { clearTimeout(storageTimer); storageHint.hidden = true; }
   const dismiss = button("×", dismissStorage);
   dismiss.setAttribute("aria-label",localize("Hinweis schließen"));
+  const askLumi = button("LUMI",askStorage);
+  askLumi.dataset.lumiTool="";
   storageHint.append(el("span","Im Lager bleiben Geräte dunkel."), button("Lager öffnen",openStorage),
-    button("Hilfe",openStorageHelp), button("LUMI",askStorage), dismiss);
+    button("Hilfe",openStorageHelp), askLumi, dismiss);
   dismissStorage();
   host.append(main, toast, storageHint);
 
@@ -871,6 +874,65 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     });
   }
 
+  function cueAudit() {
+    const rows=auditCues(program), section=el("section","","dk-audit");
+    const groups=[
+      ["Prüfen",row=>row.status==="check" || row.missingIntensity.length || row.stored.length],
+      ["Leer",row=>row.status==="empty"],
+      ["Werte vorhanden",row=>row.status==="values" && !row.missingIntensity.length && !row.stored.length]
+    ];
+    section.append(el("h3","Cues im aktuellen Projekt"),el("p","Leere Cues können beabsichtigt sein. Prüfe fehlende Werte im Originalprojekt, bevor du sie ergänzt."));
+    for (const [title,match] of groups) {
+      const entries=rows.filter(match), details=el("details");
+      if (!entries.length) continue;
+      details.append(el("summary",localize(title)+" · "+entries.length));
+      for (const row of entries) {
+        const name=named("b",row.name), p=el("p");
+        p.append(name);
+        if (row.missingIntensity.length) p.append(named("span",localize("Dimmer ohne Wert")+" · "+row.missingIntensity.join(", ")));
+        if (row.stored.length) p.append(named("span",localize("Im Lager")+" · "+row.stored.join(", ")));
+        if (row.status==="check") p.append(el("span","Keine erkennbaren Gerätewerte"));
+        if (row.missingIntensity.length && !isLocked() && dimmerTargets(program,row.id).length) {
+          const owner=program;
+          p.append(button("Separaten Dimmer anlegen …",async()=>{
+            const warning=localize("Ein neuer Fader auf einer eigenen Seite regelt die genannten Geräte bis 100 %. Bei null gibt er die Geräte an andere Cues zurück. Das Original bleibt erhalten. Der neue Fader startet ausgeschaltet.");
+            if (!await ask(warning+"\n\n"+row.missingIntensity.join(", "),localize("Anlegen"))) return;
+            if (owner!==program || isLocked() || !p.isConnected || !dimmerTargets(program,row.id).length) return;
+            try {assertImportAllowed();} catch (error) {status(error.message,"warning");return;}
+            p.closest("dialog")?.close();
+            addPage(freeName("Dimmer",new Set(program.pages.map(page=>page.name))),"buttons",page=>createDimmerCopy(program,row.id,page));
+          }));
+        }
+        details.append(p);
+      }
+      section.append(details);
+    }
+    return section;
+  }
+  function rehearsal(list) {
+    const content=el("div","","lk-report dk-audit");
+    content.append(named("h3",list.name),el("p","Ein Durchlauf ohne DMX. Fünf Stichproben je Cue im virtuellen Pult, ohne manuelle Eingriffe. Bei manuellem GO wird mindestens eine Sekunde simuliert."));
+    const rows=rehearseList(program,list.id);
+    const seconds=new Intl.NumberFormat(uiLocale,{minimumFractionDigits:1,maximumFractionDigits:1});
+    for (const [i,row] of rows.entries()) {
+      const item=el("p"), issues=[];
+      item.append(named("b",(i+1)+" · "+row.name));
+      if (row.error) issues.push("Cue fehlt");
+      else {
+        item.append(named("span",seconds.format(row.start)+" s · "+seconds.format(row.span)+" s "+(row.manual ? "GO" : "Auto")+" · "+
+          localize("Dimmer über null")+" "+row.lit+" · Δ "+row.jump+" % · "+row.movement+"°"));
+        if (!row.known) issues.push("Keine Dimmerwerte");
+        if (row.dark) issues.push("Am Ende dunkel");
+        if (row.dip) issues.push("Dunkelphase im Übergang");
+        if (row.jump>=75) issues.push("Großer Pegelwechsel");
+        if (row.movement>=45) issues.push("Große Bewegung");
+      }
+      if (issues.length) item.append(named("strong",issues.map(s=>localize(s)).join(" · ")));
+      content.append(item);
+    }
+    if (!rows.length) content.append(el("p","Keine abspielbaren Cues."));
+    infoDialog("Virtuelle Generalprobe",content);
+  }
   function showReport() {
     const report = lastReport ?? program.source?.report;
     const content = el("div", "", "lk-report");
@@ -892,6 +954,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
       }
       content.append(el("p", "Pan und Tilt rechnet PGB Light aus den Lightkey-Winkeln um. Prüfe die Ausrichtung der Moving Heads in der Design-Ansicht unter „Montage“ einmal an der Anlage. Stroboskop- und Makrokanäle bleiben durch die Sicherheitsprüfung von PGB Light gesperrt."));
     }
+    content.append(cueAudit());
     infoDialog("Lightkey-Importbericht", content);
   }
 
@@ -1055,6 +1118,15 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
       render();
     },
     dropped(entry, over, [x, y]) {
+      if (isLocked()) return;
+      if (entry?.kind==="lines") {
+        activePane=index;
+        return change(page,()=>{
+          const added=dropCueButtons(program,page,entry,x,y);
+          updateFrames(page);
+          return added;
+        },ids=>ids);
+      }
       const source = entry?.kind === "sequence" ? program.sequences[entry.id] : entry?.kind === "preset" ? program.presets[entry.id] : null, target = page.items.find(item => item.id === over);
       if (!source) return;
       // On a button the preset joins its cue, on free space it becomes a new button.
@@ -1236,6 +1308,11 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
   const removeFromList = (page, ids) => changeList(page, item => { const order = linesOf(item).map(line => line.id), at = order.findIndex(id => ids.includes(id)), gone = removeLines(item, ids); forgetCues(gone); const left = linesOf(item).map(line => line.id); return left.length ? [left[Math.min(at, left.length - 1)]] : []; }, next => next);
   const copyInList = (page, ids, place = null) => changeList(page, item => copyLines(program, item, ids, place), added => added);
   function dropOnList(page, entry, place) {
+    if (entry?.kind==="lines" && !isLocked()) {
+      const clip=draggedLines(program,entry);
+      if (clip) changeList(page,item=>pasteLines(program,item,clip,place),ids=>ids);
+      return;
+    }
     const source = entry?.kind === "sequence" ? program.sequences[entry.id] : entry?.kind === "preset" ? program.presets[entry.id] : null;
     if (!source || isLocked()) return;
     if (place.side === "on" && program.cues[place.near]) return void changeList(page, () => { const {items} = program.cues[place.near]; if (!items.some(item => item.id === entry.id)) items.push({kind: entry.kind, id: entry.id}); return [place.near]; }, ids => ids);
@@ -1248,6 +1325,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
     const ids = [...lineChoice(page)], item = listOf(page), cues = ids.filter(id => item.cues.includes(id)), locked = isLocked(), groups = ids.filter(id => item.groups?.some(group => group.id === id)), one = cues.length === 1 ? program.cues[cues[0]] : null;
     const all = groups.length ? [...cues, ...treeOf(item).filter(node => node.group && groups.includes(node.group.id)).flatMap(node => node.cues)] : cues, preset = one?.items.find(entry => entry.kind === "preset" && program.presets[entry.id]);
     openContextMenu(root, event, [
+      ["Virtuelle Generalprobe …",()=>rehearsal(item),{disabled:!item.cues.length}],
       line?.kind === "cue" ? ["Diesen Cue jetzt starten", () => engine.cuelistTo(item.id, line.index), {icon: "play", combo: "Primary+Enter", disabled: cuesLocked()}] : false,
       line && !locked ? ["Umbenennen", () => activeList()?.rename(line.id), {icon: "edit", key: "F2"}] : false, preset && !locked ? ["Werte in Design bearbeiten", () => editPresetInDesign(preset.id)] : false, null,
       ...(locked ? [] : [["Neuer Cue", () => newLine(page, line ? {near: line.id, side: line.kind === "group" ? "inside" : "after"} : {}), {icon: "plus"}], ["Neue Gruppe", () => { let made; changeList(page, entry => { made = groupLines(entry, localize("Neue Gruppe"), [], line ? {near: line.id, side: "after"} : {}); listPages.nameNext(made); return [made]; }, next => next); }, {icon: "group"}],
@@ -1314,7 +1392,8 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
   function liveMenu() {
     const locked = isLocked(), page = pageOf(activePane), listed = onList(), ids = listed ? [...lineChoice(page)] : [], cues = listed ? ids.filter(id => listOf(page).cues.includes(id)) : [], step = by => { const at = program.pages.indexOf(page); tab = "live"; showPage(program.pages[(at + by + program.pages.length) % program.pages.length].id); };
     const list = firstCuelist(), off = cuesLocked() || !list;
-    return [["GO · Nächster Cue", nextCue, {key: localize("Leertaste"), disabled: off}], ["Voriger Cue", () => engine.cuelistBack(list.id), {combo: "Shift+Enter", disabled: off}], ["Ablauf anhalten", () => engine.cuelistStop(list.id), {disabled: off}], ["Gewählten Cue starten", () => activeList()?.key({key: "Enter"}, true), {combo: "Primary+Enter", disabled: off || !cues.length}], ["Alle Cues aus", () => { engine.deactivateAll(); render(); }, {combo: "Shift+Backspace", disabled: cuesLocked()}], null,
+    return [["GO · Nächster Cue", nextCue, {key: localize("Leertaste"), disabled: off}], ["Voriger Cue", () => engine.cuelistBack(list.id), {combo: "Shift+Enter", disabled: off}], [list && engine.cuelistState(list.id).paused ? "Fortsetzen" : "Pause",()=>engine.cuelistPause(list.id,!engine.cuelistState(list.id).paused),{disabled:off || !engine.cuelistState(list.id).running}], ["Ablauf stoppen", () => engine.cuelistStop(list.id), {disabled: off}],
+      ["Virtuelle Generalprobe …",()=>rehearsal(list),{disabled:!list}],["Cues prüfen …",()=>infoDialog("Cues prüfen",cueAudit())], ["Gewählten Cue starten", () => activeList()?.key({key: "Enter"}, true), {combo: "Primary+Enter", disabled: off || !cues.length}], ["Alle Cues aus", () => { engine.deactivateAll(); render(); }, {combo: "Shift+Backspace", disabled: cuesLocked()}], null,
       ["Neuer Cue", () => listed ? newLine(page, ids.length ? {near: ids.at(-1), side: "after"} : {}) : cueFromPalette(page), {combo: "Primary+Alt+N", disabled: locked || !page}], ["Neue Gruppe", () => cues.length ? groupChoice(page) : activeList() && changeList(page, item => { const made = groupLines(item, localize("Neue Gruppe"), [], ids.length ? {near: ids.at(-1), side: "after"} : {}); listPages.nameNext(made); return [made]; }, next => next), {combo: "Primary+Shift+N", disabled: locked || !listed}],
       ["Neu nummerieren", () => changeList(page, item => renumber(program, item, cues.length > 1 ? cues : item.cues)), {disabled: locked || !listed}], ["Nummern entfernen", () => changeList(page, item => stripNumbers(program, item, cues.length > 1 ? cues : [...item.cues])), {disabled: locked || !listed}], null,
       ["Vorige Seite", () => step(-1), {combo: "Primary+ArrowUp", disabled: program.pages.length < 2}], ["Nächste Seite", () => step(1), {combo: "Primary+ArrowDown", disabled: program.pages.length < 2}], null,
@@ -1390,6 +1469,11 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
       if (items.length === 1) entries.push(["Umbenennen", () => { const id = items[0].id; editing = true; tab = "live"; chosen = new Set([id]); render(); renameElement(page, id); }, {icon: "edit", key: "F2"}]);
       if (only) entries.push(["Werte in Design bearbeiten", () => editPresetInDesign(only), {icon: "edit"}]);
       if (items.length > 1 && items.some(entry => entry.kind === "button")) entries.push(["Rahmen um die Auswahl", () => frameAround(page, items), {icon: "box"}]);
+      const adjustable=items.filter(entry=>["frame","button","fader","cuelist"].includes(entry.kind));
+      if (adjustable.length===1) entries.push(["Reglereinstellungen kopieren",()=>{modifierClipboard=copyModifiers(adjustable[0]);}]);
+      if (adjustable.length) entries.push(["Reglereinstellungen einfügen",()=>change(page,()=>{
+        for (const entry of adjustable) copyModifiers(modifierClipboard,entry);
+      }),{disabled:!modifierClipboard}]);
       entries.push(null, ["Kopieren", () => { clipboard = copyElements(program, page, ids); }, {icon: "copy"}], ...elementActions(page, items).slice(0, -1), null);
       for (const other of program.pages.filter(entry => entry !== page).slice(0, 8)) entries.push([`${localize("Verschieben nach")} „${other.name}“`, () => moveElements(page, items, other.id), {icon: "arrowRight", own: true}]);
       entries.push(null, elementActions(page, items).at(-1));
@@ -2175,7 +2259,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
         for (const key of Object.keys(data.custom ?? {})) { const slot = wheel?.key === key && wheel.slots.find(({index}) => index === data.custom[key]?.[0]); words.push(slot ? `Farbrad ${slot.name}` : "Funktion"); }
         if (fixtureOf(uuid)) manual.push({id: fixtureOf(uuid), words: [...new Set(words)]});
       }
-      return {tab, blind: engine.blind, frozen: engine.frozen, selected: [...selection].map(fixtureOf).filter(Boolean), manual};
+      return {tab, levels:engine.intensitySources(), blind: engine.blind, frozen: engine.frozen, selected: [...selection].map(fixtureOf).filter(Boolean), manual};
     },
     activePresetIds() { return new Set(Object.keys(program.presets).filter(id=>engine.presetActive(id))); },
     activeIds() { return new Set(Object.keys(program.cues).filter(id => engine.cueActive(id))); },

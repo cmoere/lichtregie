@@ -49,6 +49,23 @@ const prop = (label, group, w, d, z, h, material, parts, keywords = "") =>
   ({label, group, w, d, z, h, shape:"prop", material, parts, keywords});
 
 export const roomProps = Object.freeze({
+  adventWreath: prop("Adventskranz","church",1,1,0,.4,"wood",[
+    ...Array.from({length:16},(_,i)=>sphere(.22,.31,.22,.38*Math.cos(i*Math.PI/8),.16,.38*Math.sin(i*Math.PI/8),"dark")),
+    ...[[-.38,0],[.38,0],[0,.38],[0,-.38]].map(([x,z])=>cylinder(.13,.74,.13,x,.62,z,"accent"))
+  ],"Advent Weihnachten Kranz"),
+  offeringBox: prop("Opferstock","church",.42,.39,0,.95,"wood",[
+    box(1,.08,1,0,.04,0),box(.62,.67,.62,0,.41,0),box(.95,.26,.95,0,.87,0),box(.55,.01,.09,0,.995,0,"dark")
+  ],"Spenden Kollekte"),
+  baptismCandle: prop("Taufkerze","church",.28,.28,0,1.3,"metal",[
+    cylinder(1,.04,1,0,.02,0,"frame"),cylinder(.14,.57,.14,0,.32,0,"frame"),
+    cylinder(.71,.03,.71,0,.61,0,"accent"),cylinder(.36,.37,.36,0,.81,0,"face")
+  ],"Osterkerze Taufe"),
+  playbackWing: prop("Playback-Wing","power",.42,.35,.82,.08,"desk",[
+    box(1,.65,1,0,.325,0,"frame"),...Array.from({length:8},(_,i)=>{
+      const x=(i-3.5)*.117;
+      return [box(.018,.04,.58,x,.67,0,"dark"),box(.086,.26,.11,x,.82,.22*(i%3-1),"face"),box(.077,.16,.09,x,.73,-.39,"accent")];
+    }).flat()
+  ],"Bühnenflügel Fader Programmer DMX Lichtpult USB"),
   cameraTripod: prop("Kamera auf Stativ", "stage", .78,.78,0,1.65,"metal",tallStand([
     box(.42,.14,.42,0,.91,0,"dark"),box(.26,.1,.18,0,.91,.29,"face")]),"Livestream Video Kamera Stream"),
   confidenceMonitor: prop("Vorschaumonitor", "stage", .84,.36,0,.54,"screen",[
@@ -186,7 +203,6 @@ export const roomProps = Object.freeze({
   dmxDesk: prop("DMX-Lichtpult", "power", .82, .48, .82, .13, "desk", enclosure(12), "DMX Konsole Steuerung FOH"),
   faderWing: prop("Fader-Wing", "power", .34, .35, .82, .08, "desk", enclosure(10), "Lichtpult DMX USB"),
   programmerWing: prop("Programmer-Wing", "power", .38, .35, .82, .08, "desk", enclosure(4), "Lichtpult DMX USB"),
-  playbackWing: prop("Playback-Wing", "power", .42, .35, .82, .08, "desk", enclosure(8), "Lichtpult DMX USB"),
   dimmerPack: prop("Dimmerpack", "power", .48, .3, 0, .13, "metal", enclosure(4), "Dimmer Switchpack Strom DMX"),
   dmxWall: prop("DMX-Wanddose", "power", .09, .05, .3, .09, "metal", [
     box(1,1,.6,0,.5,-.2), cylinder(.6,.1,.5,0,.5,.2,"dark")

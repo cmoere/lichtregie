@@ -295,6 +295,7 @@
   <div class="lp-titlebar">
     <h2 id="lp-outputs-heading">DMX-Ausgabe</h2>
     <button type="button" data-wled>WLED steuern</button>
+    <button type="button" data-hue>Philips Hue</button>
     <button type="button" data-dmx-refresh>Hardware neu suchen</button>
   </div>
   <label class="pgb-switch-row"><input type="checkbox" role="switch" data-dmx-toggle checked>
@@ -578,6 +579,10 @@
         <section data-pane="ai" data-icon="bot" data-title="KI">
           <p class="pgb-settings-intro">LUMI beantwortet Fragen zum Projekt, hilft bei Fehlern und bereitet Bühne, Licht und Effekte vor. Die KI läuft auf diesem Computer: kostenlos, ohne Konto und nach dem Download ohne Internet.</p>
           <div class="pgb-set-box">
+            <div class="pgb-set">
+              <div><label for="pgb-lumi-enabled">LUMI aktivieren</label><p>Blendet Chat und KI-Werkzeuge auf diesem Computer ein. Gespeicherte Gespräche, Modelle und Download-Einstellungen bleiben erhalten.</p></div>
+              <input type="checkbox" role="switch" id="pgb-lumi-enabled" data-lumi-enabled checked>
+            </div>
             <div class="pgb-set">
               <div><label for="pgb-ai-online">Im Internet nachsehen</label><p>Wenn LUMI eine Websuche vorschlägt, siehst du vor jeder Suche, was gesendet wird. Du entscheidest, ob LUMI suchen darf. Ohne diese Option bleibt LUMI offline.</p></div>
               <input type="checkbox" role="switch" id="pgb-ai-online" data-ai-online checked>
