@@ -9,6 +9,37 @@
       "line": "0.52",
       "builds": [
         {
+          "version": "0.52.1",
+          "releaseDate": "2026-12-31",
+          "overview": {
+            "label": {"de": "Inventarfotos und Änderungsprotokoll", "en": "Inventory photos and audit log"},
+            "text": {
+              "de": "Das Inventarprotokoll speichert die Anzahl der hinzugefügten Fotos. Die Bilder selbst gehören zum Inventareintrag.",
+              "en": "The inventory log records the number of attached photos. The images belong to the inventory item."
+            }
+          },
+          "sections": {
+            "fixed": [
+              {
+                "label": {"de": "Kompaktere Inventarhistorie", "en": "Smaller inventory audit log"},
+                "text": {
+                  "de": "Beim Anlegen oder Bearbeiten eines Inventareintrags bleiben die Bilddaten in seiner Galerie und werden nicht im Änderungsprotokoll dupliziert.",
+                  "en": "When an inventory item is created or edited, its image data stays in its gallery and is no longer duplicated in the audit log."
+                }
+              }
+            ],
+            "practice": [
+              {
+                "label": {"de": "Fotos im Inventar", "en": "Inventory photos"},
+                "text": {
+                  "de": "Öffne im Inventar die Details eines Geräts, Kabels oder Standorts und wähle „Bearbeiten“, um Fotos zu ergänzen oder zu entfernen.",
+                  "en": "Open the details of an inventory device, cable or location and choose Edit to add or remove photos."
+                }
+              }
+            ]
+          }
+        },
+        {
           "version": "0.52.0",
           "releaseDate": "2026-12-31",
           "overview": {

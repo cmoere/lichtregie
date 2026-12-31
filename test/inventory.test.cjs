@@ -26,6 +26,21 @@ function memory(t, options) {
   };
 }
 
+test("Inventarfotos sind auf 15 je Objekt begrenzt und stehen nicht als Bilddaten im Protokoll", t => {
+  const apply = memory(t);
+  const photo = {src:"data:image/jpeg;base64,/9j/2Q==",caption:"Anschlüsse"};
+  const photos = Array(15).fill(photo);
+  const [{id}] = apply("create",{kind:"cable",code:"DMX5",name:"Testkabel",photos});
+  const saved = () => apply("snapshot").assets.find(item=>item.id===id);
+  assert.deepEqual(saved().data.photos, photos);
+  assert.throws(()=>apply("edit",{id,version:1,photos:[...photos,photo]}),/15/);
+  apply("edit",{id,version:1,photos:[]});
+  assert.equal(saved().data.photos, undefined);
+  const {audit} = apply("snapshot");
+  assert.deepEqual(audit.map(item=>item.body.details.photoCount), [0,15]);
+  assert.doesNotMatch(JSON.stringify(audit), /data:image/);
+});
+
 test("inventarisiert einzeln, reserviert normalisierte Kennungen und erhält ID und Inventarnummer bei Archivierung", t => {
   const apply = memory(t);
   const items = apply("create",{...device,count:3});
