@@ -183,7 +183,7 @@ export function placeLabels(boxes, window = {width: Infinity, height: Infinity})
       top: [x - width / 2, y - ry - gap - height, x + width / 2, y - ry - gap], bottom: [x - width / 2, y + ry + gap, x + width / 2, y + ry + gap + height],
       right: [x + rx + gap, y - height / 2, x + rx + gap + width, y + height / 2], left: [x - rx - gap - width, y - height / 2, x - rx - gap, y + height / 2]
     };
-    if (box.spot) return {side: "free", crowded: false};
+    if (box.spot) return {side: "free", crowded: false, offset: box.spot};
     let best = null;
     // A side that was chosen by hand counts more than any overlap.
     for (const [side, spot] of Object.entries(spots).filter(([name]) => !box.side || name === box.side)) {
@@ -194,7 +194,8 @@ export function placeLabels(boxes, window = {width: Infinity, height: Infinity})
       if (!best || cost < best.cost - .01) best = {side, cost, spot};
     }
     taken.push(best.spot);
-    return {side: best.side, crowded: best.cost > width * height * .45};
+    return {side: best.side, crowded: best.cost > width * height * .45,
+      offset: {x: (best.spot[0] + best.spot[2]) / 2 - x, y: (best.spot[1] + best.spot[3]) / 2 - y}};
   });
 }
 

@@ -162,8 +162,14 @@ test("Kurzname rund um das Gerät: bleibt bei jeder Größe und Drehung direkt a
 test("Von Hand verschobene Kurznamen bleiben, andere weichen ihnen aus", () => {
   const box = {x: 100, y: 100, rx: 8, ry: 8, width: 30, height: 15}, spots = placeLabels([{...box, y: 130}, {...box, spot: {x: 0, y: 17.5}}], {width: 400, height: 400});
   assert.equal(spots[1].side, "free");
+  assert.deepEqual(spots[1].offset, {x: 0, y: 17.5});
   assert.notEqual(spots[0].side, "top");
   const [item] = stageItems({fixtures: {a: {fixture: "f"}}, stage: {items: {a: {x: 1, y: 2, label: [0, -1]}}}}, [{id: "f", name: "PAR"}]);
   assert.deepEqual(item.tag, [0, -1]);
   assert.equal(item.side, undefined);
+});
+
+test("Kurznamen nutzen für die Darstellung dieselbe Kante wie die Kollisionsprüfung", () => {
+  const [label] = placeLabels([{x:100, y:100, rx:20, ry:10, width:30, height:15, side:"right"}]);
+  assert.deepEqual(label.offset, {x:37, y:0});
 });

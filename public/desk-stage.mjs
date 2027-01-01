@@ -172,6 +172,7 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
       item.node.dataset.marked = String(marked(item.uuid));
       item.order.textContent = index >= 0 && picked.length > 1 && picked.length < 13 ? String(index + 1) : "";
     }
+    if (map && width && height) layoutLabels();
     node.dataset.selectable = String(can);
     node.dataset.editing = String(editing);
     dirty = true;
@@ -213,24 +214,34 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
     zoomAll.lastChild.textContent = `${Math.round(view.zoom * 100)} %`;
     zoomOut.disabled = view.zoom <= 1; zoomIn.disabled = view.zoom >= 8;
     zoomBox.dataset.quiet = String(view.zoom === 1);
-    const boxes = items.map(item => {
-      const x = map.x(item.x), y = map.y(item.y), turn = item.rotation * degree, w = px(item) / 2, h = py(item) / 2;
+    for (const item of items) {
+      const x = map.x(item.x), y = map.y(item.y), turn = isWide(item.kind) ? item.rotation * degree : 0, w = px(item) / 2, h = py(item) / 2;
       item.rx = Math.abs(Math.cos(turn)) * w + Math.abs(Math.sin(turn)) * h; item.ry = Math.abs(Math.sin(turn)) * w + Math.abs(Math.cos(turn)) * h;
       Object.assign(item.node.style, {left: `${x - item.rx - 2}px`, top: `${y - item.ry - 2}px`, width: `${item.rx * 2 + 4}px`, height: `${item.ry * 2 + 4}px`});
-      item.wide ??= item.label.offsetWidth;
-      return {x, y, rx: item.rx, ry: item.ry, width: item.wide || 24, height: 15, side: item.side, ...(item.tag ? {spot: tagSpot(item.tag, bodyOf(item), {width: item.wide || 24, height: 15})} : {})};
-    });
-    placeLabels(boxes, {width, height}).forEach(({side, crowded}, index) => { const spot = boxes[index].spot; items[index].node.dataset.side = side; items[index].node.dataset.crowded = String(crowded);
-      Object.assign(items[index].label.style, spot ? {left: `calc(50% + ${spot.x}px)`, top: `calc(50% + ${spot.y}px)`} : {left: "", top: ""});
-      // A name that lies on another light must not catch the click meant for that light.
-      const {x, y, rx, ry, width: wide, height: high} = boxes[index], cx = x + (spot?.x ?? ({left: -1, right: 1}[side] ?? 0) * (rx + 2 + wide / 2)), cy = y + (spot?.y ?? ({top: -1, bottom: 1}[side] ?? 0) * (ry + 2 + high / 2));
-      items[index].node.dataset.over = String(boxes.some((other, at) => at !== index && Math.abs(other.x - cx) < wide / 2 + other.rx * .7 && Math.abs(other.y - cy) < high / 2 + other.ry * .7));
-    });
+    }
+    layoutLabels();
     paintDrawings();
     dirty = true;
     placeArrow();
     placeGrips();
     placeRaster();
+  }
+  function layoutLabels() {
+    const boxes = items.map(item => {
+      const size = {width: item.label.offsetWidth || 24, height: item.label.offsetHeight || 15};
+      return {x: map.x(item.x), y: map.y(item.y), rx: item.rx, ry: item.ry, side: item.side, ...size,
+        spot: item.tag && tagSpot(item.tag, bodyOf(item), size)};
+    });
+    placeLabels(boxes, {width, height}).forEach(({crowded, offset}, index) => {
+      const item = items[index], box = boxes[index];
+      item.node.dataset.crowded = String(crowded);
+      item.label.style.left = `${item.rx + 2 + offset.x}px`;
+      item.label.style.top = `${item.ry + 2 + offset.y}px`;
+      // The exact drawn label bounds also decide whether it may intercept clicks.
+      item.node.dataset.over = String(boxes.some((other, at) => at !== index &&
+        Math.abs(other.x - box.x - offset.x) < box.width / 2 + other.rx * .7 &&
+        Math.abs(other.y - box.y - offset.y) < box.height / 2 + other.ry * .7));
+    });
   }
   const layer = () => { const sheet = document.createElement("canvas"); sheet.width = canvas.width; sheet.height = canvas.height; const paint = sheet.getContext("2d"); paint.scale(dpr, dpr); return [sheet, paint]; };
 
@@ -556,6 +567,7 @@ export function createStage({host, getProgram, getFixtures, getObjects, getRoom,
       if (join) Object.assign(guides.lastChild.style, {left: `${map.x(join.x)}px`, top: `${map.y(join.y)}px`});
       for (const entry of press.chosen) { entry.item.x = entry.x + x - press.lead.x; entry.item.y = entry.y + y - press.lead.y; Object.assign(entry.item.node.style, {left: `${map.x(entry.item.x) - entry.item.rx - 2}px`, top: `${map.y(entry.item.y) - entry.item.ry - 2}px`}); }
       if (chosen.size) { drawings = [...press.objects.values()].map(item => chosen.has(item.id) ? moveObject(item, x - press.lead.x, y - press.lead.y) : item); paintDrawings(); }
+      layoutLabels();
       placeArrow(); placeGrips();
       dirty = true;
       return;

@@ -46,6 +46,13 @@
             ],
             "fixed": [
               {
+                "label": {"de": "Kurznamen beim Bearbeiten der Bühne", "en": "Fixture labels while editing the stage"},
+                "text": {
+                  "de": "Die Vorschau richtet Kurznamen an der gezeichneten Gerätekante aus und berechnet ihre Position beim Verschieben der Geräte neu.",
+                  "en": "The preview anchors fixture labels to the drawn fixture outline and recalculates their position when fixtures are moved."
+                }
+              },
+              {
                 "label": {"de": "Moving-Head-Fokus", "en": "Moving-head focus"},
                 "text": {
                   "de": "Der Fokusregler arbeitet mit unterschiedlichen Fokuskanälen in der Geräteauswahl und nutzt bei 16-Bit-Profilen beide DMX-Bytes. Die 3D-Vorschau zeigt die Veränderung auch mit offenem Strahl.",
