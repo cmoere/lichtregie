@@ -21,6 +21,13 @@
           "sections": {
             "new": [
               {
+                "label": {"de": "Projekt importieren auf dem Startbildschirm", "en": "Import a project from the start screen"},
+                "text": {
+                  "de": "Öffne über „Projekt importieren …“ eine .pgblight-, .json- oder .lightkeyproj-Datei. Der Import wird als eigenes Projekt gespeichert.",
+                  "en": "Choose Import project to open a .pgblight, .json or .lightkeyproj file. The import is saved as a separate project."
+                }
+              },
+              {
                 "label": {"de": "Abspielbare Übergangsvorschau", "en": "Playable transition preview"},
                 "text": {
                   "de": "Starte oder pausiere die Vorschau und springe direkt zum Abdunkeln, zur Fahrt oder zum Einblenden. Bei mehrfach belegten Cues kannst du die konkreten Tasten auswählen.",

@@ -50,7 +50,7 @@ import {mountFirebaseWorkspace} from "./firebase-workspace.mjs";
 import {createMenuBar} from "./menu-bar.mjs";
 import {commandDefinitions,createCommands,keyboardShortcut,musicCommands,shortcutLabel} from "./commands.mjs";
 import {mountKeyboardSettings} from "./keyboard-settings.mjs";
-import {applyShowProgramming,compareInstallation,ensureShowIds,offlineShow} from "./show-project.mjs";
+import {applyShowProgramming,compareInstallation,ensureShowIds,offlineShow,showFormat} from "./show-project.mjs";
 import {mountRemoteWorkspace} from "./remote-workspace.mjs";
 import {mountMusicWorkspace} from "./music-workspace.mjs";
 import {mountLightkeyWorkspace} from "./lightkey-workspace.mjs";
@@ -5089,7 +5089,7 @@ projectLibrary=mountProjectLibrary(field("start-content"),{
   async importLightkey(bytes,name) {
     if (!await lightkeyWorkspace.importBytes(bytes,name,{ask:false,report:false})) throw Error("Die Lightkey-Datei konnte nicht übernommen werden.");
   },
-  readProject:value=>value?.format==="lichtregie-project" || value?.fixtures ? restoreProject(value) : null,
+  readProject:value=>value?.format===showFormat ? offlineShow(value) : value?.format==="lichtregie-project" || value?.fixtures ? restoreProject(value) : null,
   picture:onlyLit=>lightkeyWorkspace.picture(onlyLit),
   lightsOn:()=>lightkeyWorkspace.lit || Boolean(musicWorkspace?.running),
   // As when the program quits: the cues "Beim Beenden aktivieren" run first, then everything goes dark.

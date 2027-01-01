@@ -63,7 +63,7 @@ export function mountProjectLibrary(host, {request, getProject, applyProject, em
 
   const message = element("p", "", "pgb-start-message");
   message.setAttribute("role", "status");
-  const fileInput = Object.assign(element("input"), {type: "file", accept: ".json,.lightkeyproj", hidden: true});
+  const fileInput = Object.assign(element("input"), {type: "file", accept: ".json,.pgblight,.lightkeyproj", hidden: true});
   const side = element("aside", "", "pgb-start-side"), shelf = element("div", "", "pgb-start-shelf"), foot = element("footer", "", "pgb-start-foot");
   const panel = element("div", "", "pgb-start-panel");
   panel.append(side, shelf, foot);
@@ -439,7 +439,7 @@ export function mountProjectLibrary(host, {request, getProject, applyProject, em
     brand.append(number);
     const actions = element("div", "", "pgb-start-new");
     const choice = (label, icon, run) => { const node = element("button", label); node.type = "button"; attachIcon(node, icon); node.addEventListener("click", run); return node; };
-    actions.append(choice("Neues Projekt …", "filePlus", askNew), choice("Projekt öffnen …", "folderOpen", () => fileInput.click()));
+    actions.append(choice("Neues Projekt …", "filePlus", askNew), choice("Projekt importieren …", "upload", () => fileInput.click()));
     const links = element("div", "", "pgb-start-links");
     links.append(choice("Einstellungen", "settings", openSettings), choice("Hilfe", "book", openHelp));
     side.replaceChildren(brand, actions, links);
