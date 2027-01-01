@@ -19,7 +19,6 @@
 #lps .pgb-helper-said h3 { font-size:13px; font-weight:600; }
 #lps .pgb-helper-said.is-me { justify-self:end; align-self:flex-end; max-width:86%; border-color:transparent; background:var(--selection); }
 #lps .pgb-helper-said.is-me img { max-width:100%; max-height:180px; border-radius:6px; }
-@keyframes pgb-helper-turn { to { transform:rotate(1turn); } }
 #lps .pgb-helper-work { padding:2px 4px; color:var(--secondary); font-size:12.5px; }
 #lps .pgb-helper-work > summary { cursor:pointer; list-style:none; }
 #lps .pgb-helper-work:not(.is-done) > summary { display:none; }
@@ -28,10 +27,14 @@
 #lps .pgb-helper-work ol { display:grid; gap:5px; margin:0; padding:0; list-style:none; }
 #lps .pgb-helper-work.is-done ol { margin-top:6px; padding-left:18px; }
 #lps .pgb-helper-work li { display:grid; grid-template-columns:16px minmax(0,1fr); gap:6px; line-height:1.4; overflow-wrap:anywhere; }
-#lps .pgb-helper-work li::before { content:"✓"; color:var(--brand-accent); font-weight:700; }
 #lps .pgb-helper-work li.is-now { color:var(--text); }
-#lps .pgb-helper-work li.is-now::before { content:""; box-sizing:border-box; width:11px; height:11px; margin-top:3px; border:2px solid var(--brand-accent); border-right-color:transparent; border-radius:50%; animation:pgb-helper-turn 1s linear infinite; }
-@media (prefers-reduced-motion:reduce) { #lps .pgb-helper-work li.is-now::before { animation:none; } }
+#lps .pgb-helper-work li > .lp-icon { width:14px; height:14px; color:var(--brand-accent); margin-top:2px; }
+@media (prefers-reduced-motion:no-preference) {
+  #lps .pgb-helper-work li.is-now > .lp-icon { animation:lumi-action-confirm .28s ease-out; }
+  #lps :is(.pgb-helper,.lumi-work) button:active > .lp-icon { transform:scale(.88); }
+  #lps .lumi-action-result > .lp-icon { animation:lumi-action-confirm .28s ease-out; }
+}
+@keyframes lumi-action-confirm { from { opacity:.4; transform:scale(.78); } to { opacity:1; transform:scale(1); } }
 #lps .pgb-helper-text { display:grid; gap:7px; }
 #lps .pgb-helper-text :is(ul,ol) { display:grid; gap:3px; margin:0; padding-left:20px; }
 #lps .pgb-helper-text p { white-space:pre-wrap; }

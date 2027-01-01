@@ -116,7 +116,8 @@ export function createWebPlan({request, getProject, review, openPage, openCloud,
     const rows = [["Organisation", organization ?? ""]];
     if (stage) rows.push(["Plan im Web", stage.name || "–"], ["Stand", updatedAt ? stamp(updatedAt) : "–"]);
     view.body.replaceChildren(facts(rows), ...(!editor ? [el("p", "Zum Hochladen brauchst du die Rolle Administrator oder Bearbeitung.", "lp-caption")] : []));
-    const foreign = stage && stage.name !== planCopy(getProject()).name;
+    const localName = planCopy(getProject()).name;
+    const foreign = stage && stage.name !== localName && stage.name !== localName.slice(0, 60).trimEnd();
     const upload = () => {
       if (!count && !foreign) return void send(view, answer);
       view.status.textContent = count ? `Neue Änderungen im Web: ${count}. Beim Hochladen gehen sie verloren.` : `Im Web liegt der Plan eines anderen Projekts. Beim Hochladen wird er durch „${projectName}“ ersetzt.`;

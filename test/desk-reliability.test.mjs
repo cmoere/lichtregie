@@ -318,6 +318,21 @@ test("cancel stays dark and a second configured button can take over without reo
   assert.equal(at(4).values.head.intensity, 1);
 });
 
+test("Moving-head focus uses both DMX bytes and reaches the projection without a gobo", async () => {
+  const {p,desk,at} = movingDesk(false);
+  const {previewOptics} = await import("../public/desk-space.mjs");
+  const focus = {id:"focus-coarse", function:"focus", fine:2, ranges:[{min:0,max:255,function:"custom"}]};
+  const mode = {channels:[focus]};
+  p.fixtures.head.map.custom = {"custom--focus-coarse":{channel:focus.id,settings:[[0,255]]}};
+  desk.override("head","custom--focus-coarse",{value:[0,.5]});
+  const frame = at(0);
+  const [light] = desk.lights(frame,[{id:"mh"}],()=>mode);
+  assert.equal(light.values[focus.id],32768);
+  assert.equal(previewOptics(p.fixtures.head.map,mode,frame.values.head.custom).focus,.5);
+  desk.override("head","custom--focus-coarse",{value:[0,1]});
+  assert.equal(desk.lights(at(1),[{id:"mh"}],()=>mode)[0].values[focus.id],65535);
+});
+
 test("rehearsal and LUMI use the same Lobpreis to Predigt transition without touching live state", async () => {
   const {transitionQuery} = await import("../public/lumi-diagnosis.mjs");
   const {p, desk, at} = movingDesk(false);

@@ -6,6 +6,74 @@
   ],
   "versions": [
     {
+      "line": "0.53",
+      "builds": [
+        {
+          "version": "0.53.0",
+          "releaseDate": "2027-01-01",
+          "overview": {
+            "label": {"de": "Dunkelfahrt, Fokus und schneller zurück zu Live", "en": "Move in black, focus and a quicker return to Live"},
+            "text": {
+              "de": "Spiele eine Dunkelfahrt vorab ab, stelle den Fokus mehrerer Moving Heads gemeinsam ein und kehre aus dem Patch direkt zu Live zurück.",
+              "en": "Play back a move-in-black preview, adjust focus on multiple moving heads together and return directly to Live from the patch."
+            }
+          },
+          "sections": {
+            "new": [
+              {
+                "label": {"de": "Abspielbare Übergangsvorschau", "en": "Playable transition preview"},
+                "text": {
+                  "de": "Starte oder pausiere die Vorschau und springe direkt zum Abdunkeln, zur Fahrt oder zum Einblenden. Bei mehrfach belegten Cues kannst du die konkreten Tasten auswählen.",
+                  "en": "Play or pause the preview and jump straight to blackout, movement or fade-in. When a cue is assigned to multiple buttons, choose the exact buttons to test."
+                }
+              }
+            ],
+            "improved": [
+              {
+                "label": {"de": "Projektname bis zu 140 Zeichen", "en": "Project names up to 140 characters"},
+                "text": {
+                  "de": "Beim Anlegen und Umbenennen zeigt der Zeichenzähler die aktuelle Länge. Der volle Name bleibt beim Speichern und im Online-Plan erhalten.",
+                  "en": "A character counter shows the current length when creating or renaming a project. The full name is preserved when saving and in the online plan."
+                }
+              },
+              {
+                "label": {"de": "LUMI-Symbole passend zur Aktion", "en": "LUMI icons for each action"},
+                "text": {
+                  "de": "LUMI verwendet eigene Symbole für Fotoanalyse, Dokumente, Suche, Handbuch und Lichtaktionen. Das jeweilige Symbol animiert sich kurz. Die Systemeinstellung für reduzierte Bewegung wird berücksichtigt.",
+                  "en": "LUMI uses distinct icons for photo analysis, documents, search, the manual and lighting actions. The relevant icon animates briefly, respecting the system's reduced-motion preference."
+                }
+              }
+            ],
+            "fixed": [
+              {
+                "label": {"de": "Moving-Head-Fokus", "en": "Moving-head focus"},
+                "text": {
+                  "de": "Der Fokusregler arbeitet mit unterschiedlichen Fokuskanälen in der Geräteauswahl und nutzt bei 16-Bit-Profilen beide DMX-Bytes. Die 3D-Vorschau zeigt die Veränderung auch mit offenem Strahl.",
+                  "en": "The focus control works across different focus channels in the selection and uses both DMX bytes in 16-bit profiles. The 3D preview also shows the change with an open beam."
+                }
+              },
+              {
+                "label": {"de": "Web-Anmeldung bei Verbindungsfehlern", "en": "Web sign-in after connection errors"},
+                "text": {
+                  "de": "Bei einem vorübergehenden Verbindungsfehler bleiben die Eingaben im Formular, damit du die Anmeldung direkt wiederholen kannst.",
+                  "en": "After a temporary connection error, the form keeps your input so you can retry sign-in directly."
+                }
+              }
+            ],
+            "practice": [
+              {
+                "label": {"de": "Fertig im DMX-Patch", "en": "Done in the DMX patch"},
+                "text": {
+                  "de": "Öffne die Geräteverwaltung über das Patchpanel-Symbol. Oben rechts im DMX-Patch bringt dich „Fertig“ zurück zu Live.",
+                  "en": "Open fixture management with the patch-panel icon. In the DMX patch, select Done at the top right to return to Live."
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
       "line": "0.52",
       "builds": [
         {

@@ -722,4 +722,11 @@
 #lps .lk-transition-fixture { border:1px solid var(--line); border-radius:8px; padding:.45rem .7rem; }
 #lps .lk-transition-fixture :is(h4,p) { margin:.25rem 0; }
 #lps .lk-transition-fixture strong { color:var(--warn,#e1ae55); font-size:.9em; }
+#lps .lk-transition-preview [hidden] { display:none; }
+#lps .lk-transition-controls,
+#lps .lk-transition-phases { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+#lps .lk-transition-controls output { font-variant-numeric:tabular-nums; }
+#lps .lk-transition-fixture .lp-has-icon { justify-content:flex-start; }
+#lps .lk-transition-phases button[aria-current="step"] { outline:2px solid var(--accent,#65a7ff); outline-offset:-2px; }
+#lps .lk-transition-fixture [data-icon="moving"] > .lp-icon { color:var(--accent,#65a7ff); }
 #lps .lk-dark-move-settings :is(p,label,button) { margin-block:.3rem; }

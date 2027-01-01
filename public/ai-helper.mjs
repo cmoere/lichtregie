@@ -99,7 +99,17 @@ export function createAiHelper(root, host) {
   const linksOf = (known = [], sources = []) => ({known, sources, open(url) { const place = /^pgb:([a-z-]+)$/.exec(url)?.[1]; if (!place) host.openUrl(url); else if (place === "help") host.openHelp("start"); else if (place === "settings") host.openSettings(); else if (["live", "build", "patch", "stage", "outputs", "cloud"].includes(place)) host.open({kind: "view", id: place}); }});
   const addresses = text => String(text ?? "").match(/https?:\/\/[^\s<>"“”„]+/g)?.map(url => url.replace(/[.,;:!?)]+$/, "")) ?? [];
   const reply = (text, ...rest) => { const node = bubble(); if (text) node.append(richText(inWords(text), linksOf())); node.append(...rest); scroll(); return node; };
-  const chips = entries => { const row = el("div", "", "pgb-helper-chips"); for (const entry of entries) { if (entry instanceof Node) { row.append(entry); continue; } const [label, action, name] = entry; const chip = button(name ? "" : label, action); if (name) { chip.textContent = label; chip.dataset.localized = ""; } row.append(chip); } return row; };
+  const chips = entries => {
+    const row = el("div", "", "pgb-helper-chips");
+    for (const entry of entries) {
+      if (entry instanceof Node) { row.append(entry); continue; }
+      const [label, action, name, icon] = entry;
+      const chip = button(label, action, "", icon);
+      if (name) chip.dataset.localized = "";
+      row.append(chip);
+    }
+    return row;
+  };
   const fail = error => reply(error.message);
   const guard = action => async () => { try { await action(); } catch (error) { if(!error.gone)fail(error); } };
   const list = (rows, more = shown) => {
@@ -152,18 +162,18 @@ export function createAiHelper(root, host) {
             if (host.projectId()!==project || !step.same()) throw Error(localize("Seit der Übernahme hat sich dieser Bereich geändert. Die neueren Änderungen bleiben erhalten."));
             step.undo();
             card.classList.remove("is-applied");
-            foot.replaceChildren(el("span", "Zurückgenommen."));
+            foot.replaceChildren(attachIcon(el("span", "Zurückgenommen.", "lumi-action-result"), "undo"));
             if (last?.step === step) last = null;
           } catch (error) { note.textContent = error.message; }
         };
         const undo = button("Rückgängig", back, "", "undo");
         last = {step, back};
-        foot.replaceChildren(el("span", "Übernommen.", "is-ok"), undo, ...(open || done?.open ? [link("Ansehen", () => host.open(done?.open ?? open))] : []), ...(done?.more ?? []));
+        foot.replaceChildren(attachIcon(el("span", "Übernommen.", "is-ok lumi-action-result"), "check"), undo, ...(open || done?.open ? [link("Ansehen", () => host.open(done?.open ?? open))] : []), ...(done?.more ?? []));
         after?.(done);
         scroll();
       } catch (error) { note.textContent = error.message; }
-    }, "lk-primary");
-    foot.append(take, button("Verwerfen", () => { card.classList.add("is-done"); foot.replaceChildren(el("span", "Verworfen.")); }));
+    }, "lk-primary", "check");
+    foot.append(take, button("Verwerfen", () => { card.classList.add("is-done"); foot.replaceChildren(el("span", "Verworfen.")); }, "", "close"));
     const redraw = () => { const result = options.draw(redraw); body.replaceChildren(...result.nodes); take.disabled = result.disabled === true; scroll(); };
     card.append(said("h3", heading), ...(options.lead ? [said("p", options.lead)] : []), body, note, foot);
     redraw();
@@ -488,7 +498,7 @@ export function createAiHelper(root, host) {
       host.assertIdle();
       const canvas = await pictureOf(file, 1280);
       if (!given) bubble("is-me").append(Object.assign(new Image(), {src: canvas.toDataURL("image/jpeg", .7), alt: ""}));
-      const answer = await thinking(async options => host.request("look", {data: await jpegData(canvas), kind, ...(question ? {question: question.value.trim() || localize("Was ist auf dem Bild zu sehen?")} : {})}, options), kind === "stage" ? "Ich suche auf dem Foto nach Möbeln, Instrumenten und Personen. Das kann ein paar Minuten dauern …" : "Ich sehe mir das Foto an. Das kann ein paar Minuten dauern …");
+      const answer = await thinking(async options => host.request("look", {data: await jpegData(canvas), kind, ...(question ? {question: question.value.trim() || localize("Was ist auf dem Bild zu sehen?")} : {})}, options), kind === "stage" ? "Ich suche auf dem Foto nach Möbeln, Instrumenten und Personen. Das kann ein paar Minuten dauern …" : "Ich sehe mir das Foto an. Das kann ein paar Minuten dauern …", "picture");
       if (kind === "question") { const box = bubble("is-ai"); box.append(richText(answer.text)); copies.set(box, answer.text); return; }
       if (kind === "device") return seenDevice(answer);
       const facts = host.facts(), found = fromPicture(answer.items, {room: facts.room, overlays: facts.project.overlays ?? []});
@@ -536,7 +546,7 @@ export function createAiHelper(root, host) {
   async function addDocument(file, count = "") {
     if (file.size > 25 * 1024 * 1024) throw Error("Die Datei ist zu groß. Möglich sind bis zu 25 MB.");
     host.assertIdle("Während der DMX-Ausgabe werden keine Dateien gelesen. Schalte dafür unter DMX-Ausgabe die Ausgabe kurz aus.");
-    const {pages, cut} = await thinking(async options => host.request("document", {name: file.name, data: await fileData(file)}, options), `${count}Ich lese „${file.name}“ …`);
+    const {pages, cut} = await thinking(async options => host.request("document", {name: file.name, data: await fileData(file)}, options), `${count}Ich lese „${file.name}“ …`, "file");
     settle(pages.length === 1 ? `„${file.name}“ gelesen, 1 Seite.` : `„${file.name}“ gelesen, ${pages.length} Seiten.`);
     keepDocument({name: file.name, file, pages, cut});
   }
@@ -603,7 +613,7 @@ export function createAiHelper(root, host) {
   const summaryWish = /zusammenfass|(?:fass\w*|fasse) .*zusammen|kurzfassung|uberblick|summar|overview/;
   async function askDocument(question, record) {
     const mine = run, passages = docs.flatMap(doc => doc.passages), names = docs.length === 1 ? `„${docs[0].name}“` : `${docs.length} Dateien`, whole = summaryWish.test(plain(question)), before = context.question ?? "";
-    step(whole ? `Ich gehe ${names} von vorne bis hinten durch …` : `Ich suche in ${names} nach passenden Stellen …`);
+    step(whole ? `Ich gehe ${names} von vorne bis hinten durch …` : `Ich suche in ${names} nach passenden Stellen …`, whole ? "file" : "find");
     const found = whole ? overview(passages) : passagesFor(question, passages, before), ready = await host.aiReady();
     if (mine !== run) throw gone();
     if (!found.length) { settle("Nichts Passendes gefunden."); reply("Dazu finde ich in der Datei nichts. Versuche es mit einem anderen Wort.", chips([["Im Projekt nachsehen", () => { docs = []; drawFiles(); void resend(record, record.text, {again: true, files: []}); }]])); return; }
@@ -622,12 +632,12 @@ export function createAiHelper(root, host) {
   }
   /** A picture that was attached or dropped: what to do with it is asked first. */
   async function imageStep(file) {
-    const canvas = await thinking(()=>pictureOf(file, 1280),file.name), view = Object.assign(new Image(), {src: canvas.toDataURL("image/jpeg", .7), alt: file.name});
+    const canvas = await thinking(()=>pictureOf(file, 1280),file.name,"picture"), view = Object.assign(new Image(), {src: canvas.toDataURL("image/jpeg", .7), alt: file.name});
     bubble("is-me").append(view);
     photoChoices([file]);
     reply("Was soll ich mit dem Bild machen?").append(chips([["Text lesen", () => void guard(async () => {
       host.assertIdle();
-      const {text} = await thinking(async options => readPhotoText(await pictureOf(file, 2400), async image => host.request("ocr", {data:await jpegData(image), words:false}, options), host.assertIdle), "Ich lese den Text auf dem Bild …");
+      const {text} = await thinking(async options => readPhotoText(await pictureOf(file, 2400), async image => host.request("ocr", {data:await jpegData(image), words:false}, options), host.assertIdle), "Ich lese den Text auf dem Bild …", "scan");
       if ((text ?? "").trim().length < 3) { reply("Auf dem Bild habe ich keinen Text erkannt."); return; }
       keepDocument({name: file.name, file, pages: [text], cut: false});
     })()], ["Bühnenaufbau", () => void picture("stage", file)], ["Gerät", () => void picture("device", file)], ["Frage zum Bild", () => void picture("question", file)]]));
@@ -657,7 +667,8 @@ export function createAiHelper(root, host) {
     const {box, steps} = own;
     if (box) {
       const seconds = Math.round((performance.now() - own.started) / 1000);
-      steps.at(-1)?.node.classList.remove("is-now");
+      const current = steps.at(-1)?.node;
+      current?.classList.remove("is-now");
       box.open = false;
       box.classList.add("is-done");
       box.querySelector("summary").replaceChildren(raw("span", steps.length === 1 ? steps[0].node.textContent.replace(/\s*…$/, "") : `${localize(`${steps.length} Schritte`)}${seconds > 1 ? ` · ${seconds} s` : ""}`));
@@ -680,23 +691,28 @@ export function createAiHelper(root, host) {
   /** Ends the work without a word: something else takes its place. */
   function drop() { const own = job; if (!own) return; run++; own.abort.abort(); own.box?.remove(); own.partial?.remove(); job = null; setBusy(false); }
   /** What is being done right now, in plain words: shown one below the other while the work goes on. */
-  function step(text) {
+  function step(text, icon = "bot") {
     if (!job) return;
     if (!job.box) { const box = job.box = el("details", "", "pgb-helper-work"), list = el("ol"); box.open = true; box.append(el("summary", "Arbeitet …"), list); feed.append(box); }
     job.steps.at(-1)?.node.classList.remove("is-now");
-    const node = said("li", text, "is-now");
+    const node = attachIcon(said("li", text, "is-now"), icon);
     job.box.querySelector("ol").append(node);
     job.steps.push({node});
     scroll(false);
   }
   /** The step is done: says what came out of it. */
-  function settle(text) { const node = job?.steps.at(-1)?.node; if (!node) return; node.textContent = inWords(text); node.classList.remove("is-now"); }
+  function settle(text) {
+    const node = job?.steps.at(-1)?.node;
+    if (!node) return;
+    node.replaceChildren(node.firstElementChild, document.createTextNode(inWords(text)));
+    node.classList.remove("is-now");
+  }
   /** Runs one request with its step; call gets {signal}. */
-  function thinking(call, text) {
+  function thinking(call, text, icon) {
     return during(async () => {
       const mine = run, own = job;
       own.model = true;
-      step(text);
+      step(text, icon);
       try { const value = await call({signal: own.abort.signal}); if (mine !== run) throw gone(); return value; }
       catch (error) { throw mine !== run || own.abort.signal.aborted ? gone() : error; }
       finally { own.model = false; }
@@ -932,22 +948,24 @@ export function createAiHelper(root, host) {
         compareDocumentPatch(readWorkContext());return;
       }
       if (docs.length) { await askDocument(record.text, record); await until(patience); return; }
-      step("Ich lese deine Nachricht.");
+      step("Ich lese deine Nachricht.", "type");
       const meant = learning.meaning(record.text), facts = host.facts();
       const fixture=contextualFixture(readWorkContext(),facts);
       const phrased=!meant && fixture ? record.text.replace(/\b(?:diese[snr]? (?:gerät|leuchte|scheinwerfer)|this (?:fixture|light))\b/gi,fixture.name) : record.text;
       const {text: clear, read} = corrected(meant ?? phrased, facts);
       const online = webWish(record.text);
-      if (online) { step("Dafür brauche ich das Internet."); await until(patience); askWeb(online.url ? online : {...online, question: record.text}, record); return; }
+      if (online) { step("Dafür brauche ich das Internet.", "external"); await until(patience); askWeb(online.url ? online : {...online, question: record.text}, record); return; }
       if (meant) reply(`Du meinst damit: „${meant}“`).append(el("small", "Aus deinem Feedback gelernt.", "pgb-helper-ai"));
-      for (const [written, word] of read.slice(0, 3)) step(`„${written}“ lese ich als „${word}“.`);
+      for (const [written, word] of read.slice(0, 3)) step(`„${written}“ lese ich als „${word}“.`, "edit");
       const {result, text, joined} = reading(clear, facts, before);
-      if (joined) step("Ich nehme deine Nachricht davor dazu.");
+      if (joined) step("Ich nehme deine Nachricht davor dazu.", "history");
       // "Neu generieren" asks the language model, if it is there, instead of giving the same answer again.
       const fresh = record.again && !meant && result.intent !== "undo" && await host.aiReady();
       if (mine !== run) return;
       if (result.intent && !fresh) {
-        step(plans[result.intent] ?? "Ich bereite die Antwort vor.");
+        const icons = {effect:"effect", look:"lamp", paint:"palette", place:"ruler", stage:"stage", undo:"undo",
+          fault:"wrench", group:"layers", names:"edit", answer:"book", check:"checklist"};
+        step(plans[result.intent] ?? "Ich bereite die Antwort vor.", icons[result.intent]);
         // The same answer a second time helps nobody: ask what is missing instead.
         const print = result.intent === "answer" ? JSON.stringify([result.answer.text, result.answer.rows]) : null, repeated = print && print === context.printed && !record.again;
         context.printed = print;
@@ -1025,7 +1043,7 @@ export function createAiHelper(root, host) {
   /** One request with its step, without the language model: the DMX output may go on meanwhile. */
   async function thinkingless(call, text) {
     const mine = run, own = job;
-    step(text);
+    step(text, "external");
     try { const value = await call({signal: own.abort.signal}); if (mine !== run) throw gone(); return value; }
     catch (error) { throw mine !== run || own.abort.signal.aborted ? gone() : error; }
   }
@@ -1054,14 +1072,14 @@ export function createAiHelper(root, host) {
         // A short command that nobody understands: ask back instead of guessing.
         if (!asks && (kind !== "question" || /^(?:bitte |please )?(?:mach|stell|setz|bau|änder|gestalt|verbesser|make|change|build|set)/i.test(text)) && text.split(/\s+/).length <= 8) {
           settle("Das ist mir noch nicht klar.");
-          step("Mir fehlt noch etwas, ich frage nach.");
+          step("Mir fehlt noch etwas, ich frage nach.", "info");
           await until(patience);
           askBack({about: null, text});
           return;
         }
         if (!asks) settle("Das ist keine Aufgabe für das Pult, ich beantworte es.");
-        step(`Ich sehe in deinem Projekt nach: ${some(facts.fixtures.length, "ein Gerät", "Geräte")}, ${some(facts.cues.length, "ein Cue", "Cues")}, ${some(facts.overlays.length, "ein Objekt", "Objekte")}.`);
-        if (hits.length) step(`Im Handbuch passt das Kapitel „${hits[0].chapterTitle}“.`);
+        step(`Ich sehe in deinem Projekt nach: ${some(facts.fixtures.length, "ein Gerät", "Geräte")}, ${some(facts.cues.length, "ein Cue", "Cues")}, ${some(facts.overlays.length, "ein Objekt", "Objekte")}.`, "projects");
+        if (hits.length) step(`Im Handbuch passt das Kapitel „${hits[0].chapterTitle}“.`, "book");
         const box = await write("ask", {text, facts: factsText(text, facts), manual: hits.map(hit => `${hit.title}: ${hit.text}`).join("\n\n")}, record, "Ich schreibe die Antwort …", {mayAsk: true});
         if (box.wanted) { await until(patience); askWeb({query: box.wanted, question: text}, record); return; }
         const further = hits.length ? [link(`${localize("Im Handbuch")}: ${hits[0].chapterTitle}`, () => host.openHelp(hits[0].chapter), true)] : [];
@@ -1074,7 +1092,7 @@ export function createAiHelper(root, host) {
         return;
       } catch (error) { if (error.gone) throw error; trouble = error.message; }
     }
-    step(hits.length ? `Im Handbuch passt das Kapitel „${hits[0].chapterTitle}“.` : "Mir fehlt noch etwas, ich frage nach.");
+    step(hits.length ? `Im Handbuch passt das Kapitel „${hits[0].chapterTitle}“.` : "Mir fehlt noch etwas, ich frage nach.", hits.length ? "book" : "info");
     await until(patience);
     if (hits.length && (isQuestion(text) || text.split(/\s+/).length > 2)) {
       const box = reply(trouble || "Das steht dazu im Handbuch:");
@@ -1224,7 +1242,7 @@ export function createAiHelper(root, host) {
   focusControl.append(new Option(localize("Projektkontext"),"auto"),new Option(localize("Nur Projekt"),"project"));
   focusControl.onchange=()=>{focusMode=focusControl.value;};
   const workBoard=mountLumiWork({root,host});
-  const team=button("Teamboard",()=>{if(!job)workBoard.open();});
+  const team=button("Teamboard",()=>{if(!job)workBoard.open();},"","team");
   const focusBar=el("div","","lumi-toolbar lumi-work-toolbar");
   focusBar.append(focusControl,team);
   const space=mountLumiSpace({panel,root,head,title,host,restore,readChat,reply,chips,busy:()=>Boolean(job),

@@ -705,8 +705,12 @@ export function createLightkeyEngine(program, {now = () => performance.now() / 1
         const channel = target && channelById.get(target.channel);
         if (!range || !channel || guardedChannels?.has(channel.id)) continue;
         // Colour channels of fixtures without a dimmer get darker together with the others.
-        const byte = Math.round((range[0] + (range[1] - range[0]) * clamp(value?.[1] ?? 0)) * (target.gain ? intensity : 1));
-        raw[target.channel] = channel.fine ? byte * 256 : byte;
+        const fraction = clamp(value?.[1] ?? 0);
+        const byte = (range[0] + (range[1] - range[0]) * fraction) * (target.gain ? intensity : 1);
+        if (channel.fine && channel.function === "focus") {
+          // A whole fine channel is available at each coarse value in the selected range.
+          raw[target.channel] = Math.round(range[0] * 256 + ((range[1] - range[0]) * 256 + 255) * fraction);
+        } else raw[target.channel] = Math.round(byte) * (channel.fine ? 256 : 1);
       }
       if (guard?.closed) {
         // Enforce darkness after raw/custom channels, including minimum-dimmer and pixel mappings.

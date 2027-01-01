@@ -1,10 +1,11 @@
 import {uiLanguage} from "./i18n.mjs";
 import {records, clean} from "./lumi-store.mjs";
 import {addressEvidence, contextualFixture, handoverText, normalizeLumiWork} from "./lumi-work.mjs";
+import {attachIcon} from "./icons.mjs";
 
 const t = (de, en) => uiLanguage === "en" ? en : de;
 const el = (tag, text = "") => Object.assign(document.createElement(tag), {textContent: text});
-const button = (label, run) => Object.assign(el("button", label), {type: "button", onclick: run});
+const button = (label, run, icon) => attachIcon(Object.assign(el("button", label), {type: "button", onclick: run}),icon);
 const label = (name, control) => {const node = el("label", name); node.append(control); return node;};
 const input = (value, limit, type = "text") => Object.assign(el("input"), {value, type, maxLength: limit});
 const today = () => new Date().toISOString().slice(0, 10);
@@ -90,13 +91,13 @@ export function mountLumiWork({root, host}) {
     const token = ++round;
     const data = work(), bar = el("header"), error = el("p"); error.setAttribute("role","alert");
     const selected = el("section");
-    const tab = (name,id) => {
-      const control = button(name,()=>{view=id;render();});
+    const tab = (name,id,icon) => {
+      const control = button(name,()=>{view=id;render();},icon);
       control.setAttribute("aria-pressed",String(view===id));
       return control;
     };
-    bar.append(el("h3",t("LUMI Teamboard","LUMI team board")),tab(t("Aufgaben","Tasks"),"tasks"),tab(t("Teamwissen","Team knowledge"),"notes"),
-      tab(t("Übergabe","Handover"),"handover"),button(t("Schließen","Close"),close));
+    bar.append(el("h3",t("LUMI Teamboard","LUMI team board")),tab(t("Aufgaben","Tasks"),"tasks","check"),tab(t("Teamwissen","Team knowledge"),"notes","library"),
+      tab(t("Übergabe","Handover"),"handover","send"),button(t("Schließen","Close"),close,"close"));
     if (previous?.owner===owner && previous.version===JSON.stringify(data)) bar.append(button(t("Rückgängig","Undo"),()=>{
       try {
         if (!valid() || previous?.owner!==owner || previous.version!==JSON.stringify(work())) throw Error(t("Das Teamboard wurde inzwischen geändert.","The team board changed."));
@@ -185,7 +186,7 @@ export function evidenceCard({host, message, context, reply, chips}) {
   const contents = clean(message);
   const addTarget = (box, id, type = "fixture") => box.append(chips([[t("Quelle öffnen","Open source"),()=>{
     if (host.projectId()===scope) host.openWorkTarget({kind:type,id});
-  }]]));
+  }, false, "arrowOut"]]));
   if (/^(?:was|welch|zeig|list|which|what).*(?:im lager|in storage)/i.test(contents)) {
     const items = (facts.program?.storage ?? []).map(id=>facts.program.fixtures?.[id]?.name || id);
     const box = reply(items.length?t("Geräte im Lager","Fixtures in storage"):t("Im Projekt ist kein Gerät im Lager.","No fixtures are in storage for this project."));

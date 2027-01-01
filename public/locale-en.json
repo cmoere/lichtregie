@@ -9651,5 +9651,14 @@
   "Die DMX-Adresse richtest du nach der Übernahme in PGB Light ein.": "Set the DMX address in PGB Light after importing the device.",
   "Fotos zum Eintrag": "Photos for this item",
   "Pro Eintrag sind höchstens 15 Fotos möglich.": "You can add up to 15 photos per item.",
-  "Erlaubt sind bis zu 15 vorbereitete JPEG-Fotos pro Inventarobjekt.": "You can save up to 15 prepared JPEG photos per inventory item."
+  "Erlaubt sind bis zu 15 vorbereitete JPEG-Fotos pro Inventarobjekt.": "You can save up to 15 prepared JPEG photos per inventory item.",
+  "Ausgangstaste": "Source button",
+  "Zieltaste": "Destination button",
+  "Zum Anfang": "Back to start",
+  "Vorschau abspielen": "Play preview",
+  "Vorschau pausieren": "Pause preview",
+  "Am Ziel": "At target",
+  "Die Zieltaste konnte in der Vorschau nicht gestartet werden.": "The destination button could not be activated in the preview.",
+  "Dieses Gerät öffnet am Ziel den Shutter. Stufenloses Einblenden benötigt einen Dimmer.": "This fixture opens its shutter at the target. A smooth fade-in requires a dimmer.",
+  "Aktiviere für diesen Moving Head die Dunkelfahrt im Zielcue und prüfe den Wechsel erneut.": "Enable move in black for this moving head in the destination cue, then check the transition again."
 }

@@ -355,7 +355,7 @@ export function mountLightkeyWorkspace(host, {getState, save, assertImportAllowe
   const elementIcons = {button: "play", fader: "faders", cuelist: "columns", frame: "box", text: "edit"};
   const blackSlot = el("div", "", "dk-black");
   const pill = (...nodes) => { const box = el("div", "", "dk-pill"); box.append(...nodes); return box; };
-  const manageButton = iconButton("Geräte verwalten (Patch)", "manage", () => openPatch(), "dk-tool");
+  const manageButton = iconButton("Geräte verwalten (Patch)", "patchPanel", () => openPatch(), "dk-tool");
   /** Raster of the stage or of the Live pages: on or off, its size, and putting things onto it. */
   function rasterButton(kind) {
     const node = iconButton("Raster", "raster", () => {

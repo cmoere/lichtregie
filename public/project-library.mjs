@@ -6,6 +6,7 @@ import {attachIcon} from "./icons.mjs";
 import {localize, uiLocale} from "./i18n.mjs";
 import {named} from "./lightkey-ui.mjs";
 import {createSeason, greeting} from "./start-season.mjs";
+import {cleanProjectName, projectNameField} from "./project-name.mjs";
 
 const activeKey = "pgb-light-library-active", closedKey = "pgb-light-library-closed", amountKey = "pgb-light-library-amount";
 const amounts = [6, 12, 24, 0];
@@ -169,14 +170,14 @@ export function mountProjectLibrary(host, {request, getProject, applyProject, em
   /** A name nobody has yet: "Neues Projekt", "Neues Projekt 2" … */
   function freeName(name) {
     const taken = new Set(projects.map(item => item.name));
-    for (let number = 1; ; number++) { const next = number > 1 ? `${name.slice(0, 76)} ${number}` : name; if (!taken.has(next)) return next; }
+    for (let number = 1; ; number++) { const next = cleanProjectName(name, number > 1 ? ` ${number}` : ""); if (!taken.has(next)) return next; }
   }
 
   /** New project: first the name, then the first steps in the desk. */
   function askNew() {
     const reason = blocked();
     if (reason) { say(reason, "error"); return; }
-    form("Neues Projekt", [["name", "Name", freeName(localize("Neues Projekt")), {maxLength: 80, required: true}]], ({name}) => { void perform(() => createEmpty(name.trim())); }, "Anlegen");
+    form("Neues Projekt", [["name", "Name", freeName(localize("Neues Projekt")), {...projectNameField, required: true}]], ({name}) => { void perform(() => createEmpty(name.trim())); }, "Anlegen");
   }
 
   async function createEmpty(name) {
@@ -190,7 +191,7 @@ export function mountProjectLibrary(host, {request, getProject, applyProject, em
   /** A file from the computer becomes a project of its own; the open project stays as it is. */
   async function openFile(file) {
     guard();
-    const title = file.name.replace(/\.[^.]+$/, "").slice(0, 80);
+    const title = cleanProjectName(file.name.replace(/\.[^.]+$/, ""));
     if (/\.lightkeyproj$/i.test(file.name)) {
       const bytes = new Uint8Array(await file.arrayBuffer()), before = getProject();
       await saveCurrent();
@@ -206,7 +207,7 @@ export function mountProjectLibrary(host, {request, getProject, applyProject, em
       if (!project) throw Error("Diese Datei enthält kein Projekt von PGB Light oder Lightkey.");
       await saveCurrent();
       const {locked, ...rest} = project;
-      await createFrom(rest, {name: freeName((project.projectName || title).slice(0, 80)), by: project.createdBy ?? ""});
+      await createFrom(rest, {name: freeName(project.projectName || title), by: project.createdBy ?? ""});
     }
     status(`Projekt „${getProject().projectName}“ geöffnet.`);
     enter();
@@ -239,17 +240,17 @@ export function mountProjectLibrary(host, {request, getProject, applyProject, em
     await saveCurrent();
     const record = await send("read", {id});
     const {locked, ...project} = record.project;
-    await createFrom(project, {name: freeName(`${record.name} (${localize("Kopie")})`.slice(0, 76))});
+    await createFrom(project, {name: freeName(cleanProjectName(record.name, ` (${localize("Kopie")})`))});
     status(`Bearbeitbare Kopie von „${record.name}“ angelegt und geöffnet.`);
     enter();
   }
 
   function rename(record) {
-    form("Projekt umbenennen", [["name", "Name", record.name, {maxLength: 80, required: true}]], ({name}) => {
+    form("Projekt umbenennen", [["name", "Name", record.name, {...projectNameField, required: true}]], ({name}) => {
       const next = name.trim();
       if (next && next !== record.name) void perform(async () => {
         projects = await send("rename", {id: record.id, name: next});
-        if (record.id === active) applyProject({...getProject(), projectName: next.slice(0, 80)}, {keepView: true});
+        if (record.id === active) applyProject({...getProject(), projectName: cleanProjectName(next)}, {keepView: true});
       });
     });
   }
@@ -484,7 +485,7 @@ export function mountProjectLibrary(host, {request, getProject, applyProject, em
       guard();
       await saveCurrent();
       const {locked: _locked, ...rest} = project;
-      const saved = await createFrom(rest, {name: freeName(name.slice(0, 80))});
+      const saved = await createFrom(rest, {name: freeName(name)});
       status(`Früherer Stand als „${saved.name}“ geöffnet.`);
       enter();
     },

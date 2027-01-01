@@ -301,11 +301,11 @@ export function createDesign({engine, getProgram, selection, cellsOf, modeOf, st
     chosen.textContent = "–";
   }
 
-  /** Focus, iris and frost with one plain range get a bar of their own. */
-  function single(first, key, channel, title) {
-    const part = column(key, title, null, key, "dk-narrow");
+  /** Optical controls can address different channel IDs in each selected profile. */
+  function single(first, key, channel, title, targets = able(key).map(uuid => [uuid, key])) {
+    const part = column(key, title, null, [...new Set(targets.map(([, id]) => id))], "dk-narrow");
     part.head.title = channel?.name ?? "";
-    const bar = levelBar({label: title, format: value => `${Math.round(value * 100)} %`, onInput: value => { for (const uuid of able(key)) engine.override(uuid, key, {value: [0, value]}); }});
+    const bar = levelBar({label: title, format: value => `${Math.round(value * 100)} %`, onInput: value => { for (const [uuid, id] of targets) engine.override(uuid, id, {value: [0, value]}); }});
     part.box.append(bar.node);
     part.bar = bar;
     part.tick = () => bar.set(values[first]?.custom?.[key]?.[1] ?? null);
@@ -319,10 +319,20 @@ export function createDesign({engine, getProgram, selection, cellsOf, modeOf, st
   }
   function functions() {
     const first = uuids()[0], all = Object.entries(mapOf(first).custom ?? {}), old = values[first]?.custom?.["custom--shutter"], custom = [];
+    const focus = uuids().flatMap(uuid => {
+      const entry = Object.entries(mapOf(uuid).custom ?? {}).find(([, target]) =>
+        target.settings.length === 1 && beamKind(topicOf(uuid,target).channel) === "Fokus");
+      return entry ? [{uuid, key:entry[0], channel:topicOf(uuid,entry[1]).channel}] : [];
+    });
+    if (focus.length) {
+      const item = focus[0];
+      single(item.uuid, item.key, item.channel, "Fokus", focus.map(({uuid,key}) => [uuid,key]));
+    }
     for (const [key, target] of all) {
       const channel = modeOf(first)?.channels.find(item => item.id === target.channel), topic = channelTopic(channel);
       if (topic === "color" && target.settings.length > 1 && !able("Color").length) continue;
       const beam = beamKind(channel);
+      if (beam === "Fokus" && focus.some(item => item.uuid === first && item.key === key)) continue;
       if (beam && target.settings.length === 1) single(first, key, channel, beam);
       else if (topic !== "list" && target.settings.length > 1) pictures(first, key, target, channel, topic); else custom.push([key, target, channel]);
     }

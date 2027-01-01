@@ -2,6 +2,7 @@ import {createLightkeyEngine} from "./lightkey-engine.mjs";
 import {findNamed} from "./ai-words.mjs";
 import {darkMoveView} from "./dark-move-view.mjs";
 import {chooseFixtures} from "./ai-project.mjs";
+import {attachIcon} from "./icons.mjs";
 
 export const isDiagnosis=text=>/^(?:lichtdiagnose|gerätediagnose|lichtcheck|light check|fixture diagnosis)\b|^(?:warum|wieso|weshalb)\b.*(?:leuchtet|leuchten|dunkel|kein licht|hell|bleibt .* an)|^why\b.*(?:lit|dark|light|bright|glow)/i.test(text.trim());
 
@@ -136,11 +137,13 @@ export function inspectTransition({host, ids, reply, chips, language}) {
   const scope = host.projectId();
   if (host.facts().cues.length < 2) return reply(t("Für die Übergangsprüfung brauchst du zwei Cues.", "You need two cues to check a transition."));
   const valid = () => scope === host.projectId();
-  const box = reply(t("Ich prüfe den Wechsel mit der Wiedergabe-Engine von PGB Light.", "I am checking the transition with the PGB Light playback engine."));
+  const box = reply();
+  const heading = Object.assign(document.createElement("h3"), {textContent:t("Dunkelfahrt und Szenenwechsel prüfen", "Check move in black and scene transition")});
+  box.append(attachIcon(heading, "moving"));
   box.append(darkMoveView({getProgram: () => host.facts().program, from: ids[0], to: ids[1], valid,
     buttons: (first, next) => chips([first, next].map(id => {
       const name = host.facts().cues.find(cue => cue.id === id)?.name ?? "";
-      return [t("Öffnen · ", "Open · ") + name, () => { if (valid()) host.open({kind: "cue", id}); }, true];
+      return [t("Öffnen · ", "Open · ") + name, () => { if (valid()) host.open({kind: "cue", id}); }, true, "arrowOut"];
     }))}));
 }
 

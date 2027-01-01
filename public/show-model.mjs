@@ -12,6 +12,7 @@ import {bindDefinition, cleanChannelValues, defaultUniverses, normalizeFixtureDe
 import {normalizeEventLog} from "./event-log.mjs";
 import {normalizeLumiWork} from "./lumi-work.mjs";
 import {withPlanPhotos} from "./plan-photos.mjs";
+import {cleanProjectName} from "./project-name.mjs";
 
 export const channelNames = ["Dimmer", "Rot", "Grün", "Blau", "Pan", "Tilt", "Zoom", "Gobo", "Shutter"];
 export const fixtureLimit = 256;
@@ -192,7 +193,7 @@ export function restoreProject(value, oldPatch) {
     .map(item => normalizeObject(item) ?? normalizeObject({...item, kind: "box"})).filter(Boolean);
   const aimTargets = normalizeTargets(value.aimTargets);
   const cablePlan = normalizeCablePlan(value.cablePlan);
-  const projectName = typeof value.projectName === "string" ? value.projectName.trim().slice(0,80) : "";
+  const projectName = cleanProjectName(value.projectName);
   // Who made the project; absent in projects from before 0.43.
   const createdBy = typeof value.createdBy === "string" ? value.createdBy.replace(/\s+/g," ").trim().slice(0,60) : "";
   const activeList=validShowId(value.cueListId) ? {cueListId:value.cueListId,

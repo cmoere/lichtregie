@@ -73,4 +73,6 @@ Ein Abbruch oder eine blockierte Zielposition kann den betroffenen Kopf dunkel h
 
 Mit **Gerät hinzufügen** legst du ein Gerät mit Name und Grundprofil an und platzierst es im Plan. DMX-Adresse und genaues Profil kannst du nach der Übernahme im Desktop-Patch einrichten. Geräte, Kabel und Raumobjekte können jeweils bis zu 15 Fotos mit Bildbeschreibung enthalten. Wähle im Web oder in PGB Light den Eintrag und öffne **Fotos zum Eintrag**. Im Desktop-Inventar findest du die Galerie in der Bearbeitung des Inventareintrags. Fotos im Bühnenplan werden mit dem angemeldeten Online-Plan übertragen.
 
+Für die Raumplanung vor Ort öffnest du am Rechner **Bühne und Kabel → Online-Plan …** und lädst den Bühnenplan hoch. Über **Auf dem Handy öffnen** bekommst du einen QR-Code für Safari auf dem iPad. Im Plan kannst du Steckdosen, Kabelwege und Raumobjekte hinzufügen und verschieben. Wähle in der 2D-Ansicht eine Kabelart, tippe auf den Startpunkt, dann bei Bedarf auf den Boden für Knicke und zuletzt auf den Zielpunkt. Nach dem Speichern holst du die Änderungen am Rechner über **Online-Plan … → Änderungen holen**. Im DMX-Patch bringt dich **Fertig** zurück zu **Live**.
+
 **Angemeldet bleiben** speichert die Anmeldung im Browser. Ohne Auswahl endet sie mit der Sitzung des Tabs. Ein mehrdeutiger Fehler vom Anmeldedienst erscheint als Hinweis, beide Anmeldedaten zu prüfen.

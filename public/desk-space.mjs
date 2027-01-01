@@ -105,7 +105,7 @@ export function previewOptics(map,mode,custom) {
     const channel=mode?.channels?.find(c=>c.id===target?.channel);
     if (!setting || !channel || !Number.isFinite(value[1])) continue;
     const range=channel.ranges?.find(r=>r.min===setting[0]);
-    const feature=range?.function || channel.function;
+    const feature=channel.function === "focus" ? "focus" : range?.function || channel.function;
     if (channelTopic(channel)==="gobo") {
       const tile=rangeTile("gobo",range?.name,value[0],range?.description);
       result.shape=tile.shape ?? null;

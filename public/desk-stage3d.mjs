@@ -174,17 +174,26 @@ export async function createStage3d({onPick = () => {}, onMenu = () => {}, onOpe
   /* ---------- fixtures with their light ---------- */
   const masks=new Map();
   function projection(optics) {
-    if (!optics?.shape) return poolTexture;
-    const softness=Math.round(Math.min(1,optics.frost+Math.abs((optics.focus ?? .5)-.5))*4);
-    const key=optics.shape+":"+softness;
+    if (!optics?.shape && optics?.focus == null) return poolTexture;
+    const softness=Math.round(Math.min(1,optics.frost+2*Math.abs((optics.focus ?? .5)-.5))*16);
+    const key=(optics.shape ?? "open")+":"+softness;
     if (masks.has(key)) return masks.get(key);
-    const svg=goboMask(optics.shape);
-    if (!svg) return poolTexture;
+    const svg=optics.shape && goboMask(optics.shape);
     const texture=gradient(context=>{
+      if (!svg) {
+        const edge = .24 + softness / 16 * .56;
+        const shade = context.createRadialGradient(64,64,0,64,64,64);
+        shade.addColorStop(0,"#fff");
+        shade.addColorStop(1-edge,"#fff");
+        shade.addColorStop(1,"#fff0");
+        context.fillStyle = shade;
+        context.fillRect(0,0,128,128);
+        return;
+      }
       const image=new Image();
       image.onload=()=>{
         if (!masks.has(key)) return;
-        context.filter="blur("+(softness*2.5+.6)+"px)";
+        context.filter="blur("+(softness*.65+.6)+"px)";
         context.drawImage(image,0,0);
         texture.needsUpdate=true;
         dirty=true;

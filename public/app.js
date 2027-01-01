@@ -1,4 +1,5 @@
 import {ask, tell} from "./ask-dialog.mjs";
+import {cleanProjectName, projectNameField} from "./project-name.mjs";
 import {
   channelNames, cueLimit, deviceProfiles, emptyChannels, fixtureLimit, legacyFixtures, newLight, normalizeCues, normalizeFixture,
   profileChannels, restoreProject, supports, validNumber, validatePatch
@@ -1217,12 +1218,24 @@ function showForm(title, fields, submit, extra, submitLabel = "") {
     if (Array.isArray(options)) {
       for (const [option, text] of options) input.add(new Option(text, option));
     } else {
-      Object.assign(input, options);
+      const {showCount, ...attributes} = options ?? {};
+      Object.assign(input, attributes);
+      if (showCount) {
+        const counter = document.createElement("small");
+        counter.className = "pgb-name-count";
+        counter.id = `pgb-local-dialog-count-${name}`;
+        input.setAttribute("aria-describedby", counter.id);
+        const update = () => { counter.textContent = `${input.value.length}/${input.maxLength}`; };
+        input.addEventListener("input", update);
+        input.value = value ?? "";
+        update();
+        label.append(input, counter);
+      }
     }
     input.value = value ?? "";
     input.setAttribute("aria-label",labelText);
     if (input.type === "checkbox") input.checked = value === true;
-    label.append(input);
+    if (!input.parentNode) label.append(input);
     inputs[name] = input;
     form.append(label);
   }
@@ -2879,6 +2892,7 @@ async function refreshInventory() {
 }
 function updateWorkspaceStatus() {
   field("project-title").textContent = projectTitle();
+  for (const title of root.querySelectorAll("[data-project-title]")) title.title = projectTitle();
   field("installation-title").textContent = installationTitle();
   field("status-config").textContent = `${state.universes.length} konfiguriert · ${session?.destinations.length || 0} aktiv`;
   field("status-operations").textContent = incidentMode==="incident" ? "Zusätzlicher Notfallmodus aktiv" : incidentMode==="neutral" ?
@@ -3036,6 +3050,7 @@ const nav = [
   ]]
 ];
 const openPlay=()=>showView("live",{route:"live",tab:"live"});
+attachIcon(field("patch-done"), "check").addEventListener("click", openPlay);
 const openBuild=()=>appLock?.mode==="live" ? openPlay() : state.locked ? void copyTemplate(()=>openBuild()) : showView("live",{route:"build",tab:"design"});
 const simpleNav = [
   ["Mehr",[
@@ -3110,8 +3125,8 @@ workspace = mountWorkspace(root,{navigation:nav,simpleNavigation:simpleNav,simpl
     safety:openSafety,
     protocols:id=>openProtocols({kind:"fixture",id}),
     fullscreen:toggleFullScreen,
-    rename:()=>showForm("Projekt benennen",[["name","Projektname",state.projectName || "",{maxLength:80}]],({name})=>{
-      state.projectName = cleanText(name,80);
+    rename:()=>showForm("Projekt benennen",[["name","Projektname",state.projectName || "",projectNameField]],({name})=>{
+      state.projectName = cleanProjectName(name);
       persist();
     })
   },

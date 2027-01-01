@@ -21,6 +21,7 @@ const paths = {
   stop: "M6 6h12v12H6z",
   faders: "M6 3v5m0 4v9m6-18v10m0 4v4m6-18v2m0 4v12M3 8h6v4H3zm6 5h6v4H9zm6-8h6v4h-6z",
   patch: "M4 4h16v16H4zm0 5h16M4 15h16M9 4v16m6-16v16",
+  patchPanel: "M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM10 10a2 2 0 1 1-4 0 2 2 0 1 1 4 0zm8 0a2 2 0 1 1-4 0 2 2 0 1 1 4 0zM7 16h2m6 0h2",
   library: "M4 4h4v16H4zm5 0h4v16H9zm6 1 4-1 4 15-4 1z",
   box: "M3 7l9-4 9 4v10l-9 4-9-4zm0 0 9 4 9-4M12 11v10M7 5l9 4",
   settings: "M4 6h16M4 12h16M4 18h16M8 3v6m8 0v6m-7 0v6",

@@ -36,6 +36,22 @@ test("Demo-Projekt ist ein gültiges PGB-Light-Projekt", async () => {
   assert.equal(restoreProject({...demoProject(), locked: true}).locked, true);
 });
 
+test("Der Projektname bleibt mit 140 Zeichen in Projektliste, Datei und Online-Plan erhalten", async t => {
+  const {planCopy, readPlan} = await import("../public/plan-edit.mjs");
+  const {cleanProjectName} = await import("../public/project-name.mjs");
+  const {restoreProject} = await import("../public/show-model.mjs");
+  const library = createProjectLibrary(":memory:");
+  t.after(() => library.close());
+  const name = "A".repeat(139) + "Z";
+  const project = restoreProject({version:2, projectName:name + "!", fixtures:[], cues:[], lights:[], active:-1, master:100, blackout:false});
+  const saved = library.run("save", {project});
+  assert.equal(library.run("read",{id:saved.id}).project.projectName, name);
+  assert.equal(library.run("list")[0].name, name);
+  assert.equal(readPlan(planCopy(project)).name,name);
+  assert.equal(cleanProjectName(name," – Kopie").length,140);
+  assert.ok(cleanProjectName(name," – Kopie").endsWith(" – Kopie"));
+});
+
 test("Projekte merken sich Bild und letztes Öffnen, auch schreibgeschützte", async t => {
   const dir = await mkdtemp(join(tmpdir(), "pgb-library-"));
   const library = createProjectLibrary(join(dir, "projects.sqlite"));

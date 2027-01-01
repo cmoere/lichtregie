@@ -192,10 +192,11 @@ export function rehearseTransition(program, from, to, {source, destination} = {}
   const possible = Object.entries(program.fixtures ?? {}).filter(([id, fixture]) => (fixture.map?.pan || fixture.map?.tilt) &&
     !program.storage?.includes(id));
   const rows = new Map(possible.map(([id, fixture]) => [id, {id, name: fixture.name || id, before: before[id] ?? {},
-    configured: configured.includes(id), phases: [], samples: [], litMove: false, last: before[id] ?? {}, timing: cueB.darkMove?.[id]}]));
+    configured: configured.includes(id), shutterOnly: !fixture.map.intensity && !fixture.map.dimmers?.length,
+    phases: [], samples: [], litMove: false, last: before[id] ?? {}, timing: cueB.darkMove?.[id]}]));
   const guardSpan = Math.max(0, ...configured.map(id => Object.values(darkMoveTiming(cueB.darkMove[id])).reduce((sum, n) => sum + n, 0)));
-  const ends = Math.min(95, Math.max(1, cueB.fadeIn || 0, cueA.fadeOut || 0, guardSpan + .4));
-  for (let tick = 0; tick <= Math.ceil(ends * 20); tick++) {
+  const endTick = Math.ceil(20 * Math.min(95, Math.max(1, cueB.fadeIn || 0, cueA.fadeOut || 0, guardSpan + .4)));
+  for (let tick = 0; tick <= endTick; tick++) {
     at = tick / 20;
     const frame = engine.preview();
     for (const row of rows.values()) {
@@ -207,12 +208,12 @@ export function rehearseTransition(program, from, to, {source, destination} = {}
       if (changed && lit(current) && (!guard || lit(row.last))) row.litMove = true;
       const phaseChanged = phase !== row.phases.at(-1)?.phase;
       if (phaseChanged) row.phases.push({at, phase});
-      if (phaseChanged || tick % 5 === 0 || tick === Math.ceil(ends * 20)) {
+      if (phaseChanged || tick % 5 === 0 || tick === endTick) {
         row.samples.push({at, phase, pan: current.pan, tilt: current.tilt, level: lit(current) ? current.intensity : 0});
       }
       row.last = current;
     }
   }
-  return {started, failure, from: cueA.name, to: cueB.name, ends, rows: [...rows.values()].filter(row =>
+  return {started, failure, from: cueA.name, to: cueB.name, ends: endTick / 20, rows: [...rows.values()].filter(row =>
     row.configured || row.litMove || ["pan","tilt"].some(axis => row.before[axis] !== row.last[axis]))};
 }
